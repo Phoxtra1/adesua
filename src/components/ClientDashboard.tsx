@@ -747,9 +747,9 @@ export default function ClientDashboard() {
                         </div>
                       ) : (
                         activeConversationMessages.map((msg) => {
-                          // FIX: Determine ownership by senderRole, NOT just senderId
-                          const isOwnMessage = msg.senderRole === "client" && msg.senderId === currentUser?.id;
-                          const isSystemOrAdmin = msg.senderRole === "system" || msg.senderRole === "admin";
+                          // FIX: Determine ownership by fromRole, NOT just fromId
+                          const isOwnMessage = msg.fromRole === "client" && msg.fromId === currentUser?.id;
+                          const isSystemOrAdmin = msg.fromRole === "system" || msg.fromRole === "admin";
                           // Display sender label: "AGIS Team" for system/admin, client name for own messages
                           const senderLabel = isSystemOrAdmin ? "AGIS Team" : (currentUser?.name ?? "You");
                           return (
