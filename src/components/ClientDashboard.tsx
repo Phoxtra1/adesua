@@ -1,12 +1,12 @@
 // =============================================================================
-// ClientDashboard.tsx — REFINED VERSION (no dummy data, real-time ready)
+// ClientDashboard.tsx — REFINED VERSION (ComsSystem messaging, no self-messaging)
 // =============================================================================
 import { useState, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, FileText, FolderOpen, CreditCard, MessageSquare, Bell, Settings, LogOut,
   Plus, Search, User, Download, Eye, Send, ChevronRight, Camera, Lock, Mail, Banknote, Upload,
-  CheckCircle, Clock, AlertTriangle, X, InboxIcon
+  CheckCircle, Clock, AlertTriangle, X, InboxIcon, Reply, Trash2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProgressTracker, Stage } from "@/components/dashboard/ProgressTracker";
@@ -20,7 +20,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { useAdminStore, type Invoice as StoreInvoice } from "@/stores/adminStore";
-import aminevaLogo from "@/assets/amv_logo.png";
+import aminevaLogo from "@/assets/amineva-logo.png";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -72,6 +72,8 @@ export default function ClientDashboard() {
     currentUser,
     updateUserProfile,
     sendPasswordResetEmail,
+    markMessageRead,
+    softDeleteMessage,
   } = useAdminStore();
 
   // ── State ────────────────────────────────────────────────────────────────
@@ -89,8 +91,12 @@ export default function ClientDashboard() {
     evidenceFile: null as File | null,
   });
   const [deliverables, setDeliverables]               = useState<Deliverable[]>([]);
-  const [messageInput, setMessageInput]               = useState("");
-  const [selectedConversation, setSelectedConversation] = useState<string | null>(null);
+  const [isComposeOpen, setIsComposeOpen]              = useState(false);
+  const [composeSubject, setComposeSubject]            = useState("");
+  const [composeBody, setComposeBody]                  = useState("");
+  const [replyingTo, setReplyingTo]                    = useState<string | null>(null);
+  const [replyText, setReplyText]                      = useState("");
+  const [selectedMessageId, setSelectedMessageId]      = useState<string | null>(null);
 
   // Settings state — seeded from the authenticated user
   const [profileName,       setProfileName]       = useState(currentUser?.name  ?? "");
@@ -122,21 +128,13 @@ export default function ClientDashboard() {
     status: i.status as "paid" | "unpaid",
   }));
 
-  // Only show messages where receiver is the current user (inbox) — no cross-user leakage
-  const inboxMessages = messages.filter(
-    m => m.folder === "inbox" && m.toId === currentUser?.id && !m.isDeleted
+  // Messages from ComsSystem — only show messages sent TO this client (from system/admin)
+  const comsMessages = messages.filter(
+    m => m.toId === currentUser?.id && !m.isDeleted && (m.fromRole === "system" || m.fromRole === "admin")
   );
-  const activeConversationMessages = selectedConversation
-    ? messages.filter(
-        m =>
-          m.threadId === selectedConversation &&
-          (m.toId === currentUser?.id || m.fromId === currentUser?.id) &&
-          !m.isDeleted
-      )
-    : [];
 
   const unreadCount    = notificationList.filter(n => !n.read).length;
-  const unreadMessages = messages.filter(m => !m.read).length;
+  const unreadMessages = comsMessages.filter(m => !m.read).length;
 
   // ── Helpers ──────────────────────────────────────────────────────────────
   const handleMarkRead = (id: string) =>
@@ -187,14 +185,44 @@ export default function ClientDashboard() {
     setBankPaymentForm({ reference: "", amount: 0, date: "", notes: "", evidenceFile: null });
   };
 
-  const handleSendMessage = () => {
-    if (!messageInput.trim() || !currentUser) return;
-    // Client-initiated messages: sender is the client, receiver is admin/system
+  // Send a new message to ComsSystem
+  const handleComposeMessage = () => {
+    if (!composeBody.trim() || !currentUser) return;
     sendClientMessage({
-      content: messageInput.trim(),
-      threadId: selectedConversation ?? undefined,
+      content: composeBody.trim(),
+      threadId: undefined,
     });
-    setMessageInput("");
+    toast.success("Message sent to ComsSystem");
+    setComposeBody("");
+    setComposeSubject("");
+    setIsComposeOpen(false);
+  };
+
+  // Reply to a received ComsSystem message
+  const handleReplyMessage = () => {
+    if (!replyText.trim() || !currentUser || !replyingTo) return;
+    const originalMsg = messages.find(m => m.id === replyingTo);
+    sendClientMessage({
+      content: replyText.trim(),
+      threadId: originalMsg?.threadId ?? replyingTo,
+    });
+    toast.success("Reply sent to ComsSystem");
+    setReplyText("");
+    setReplyingTo(null);
+  };
+
+  // Delete a received message
+  const handleDeleteMessage = (msgId: string) => {
+    softDeleteMessage(msgId);
+    toast.success("Message deleted");
+    if (selectedMessageId === msgId) setSelectedMessageId(null);
+  };
+
+  // Mark message as read when opened
+  const handleOpenMessage = (msgId: string) => {
+    setSelectedMessageId(msgId);
+    const msg = messages.find(m => m.id === msgId);
+    if (msg && !msg.read) markMessageRead(msgId);
   };
 
   const handleProfileImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -217,7 +245,6 @@ export default function ClientDashboard() {
     }
   };
 
-  // ── New Request handler ──────────────────────────────────────────────────
   const handleNewRequest = () => {
     if (!currentUser) {
       toast.error("You must be logged in to submit a request.");
@@ -228,8 +255,7 @@ export default function ClientDashboard() {
       description: "Client-initiated request from dashboard",
     });
     if (request) {
-      console.log("REQUEST CREATED:", request);
-      toast.success("Request submitted! The AGIS team will review it shortly.");
+      toast.success("Request submitted! The Amineva team will review it shortly.");
       setActiveTab("messages");
     }
   };
@@ -244,6 +270,8 @@ export default function ClientDashboard() {
     }
   };
 
+  const selectedMsg = comsMessages.find(m => m.id === selectedMessageId);
+
   // ── Render ────────────────────────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-background flex">
@@ -252,7 +280,7 @@ export default function ClientDashboard() {
       <aside className="hidden lg:flex w-64 flex-col bg-navy border-r border-navy-light fixed h-full">
         <div className="p-6 border-b border-navy-light">
           <Link to="/" className="flex items-center gap-3">
-            <img src={aminevaLogo} alt="AGIS" className="h-10 w-10" />
+            <img src={aminevaLogo} alt="Amineva" className="h-10 w-10" />
             <div>
               <span className="text-lg font-bold text-gold">AGIS</span>
               <p className="text-[10px] text-gold/60">Client Portal</p>
@@ -326,7 +354,7 @@ export default function ClientDashboard() {
                 {activeTab === "projects"      && "Track progress across all your active projects."}
                 {activeTab === "deliverables"  && "Download your reports, datasets, and documents."}
                 {activeTab === "invoices"      && "View and pay your invoices."}
-                {activeTab === "messages"      && "Communicate with the AGIS team."}
+                {activeTab === "messages"      && "Messages from Amineva ComsSystem."}
                 {activeTab === "notifications" && "Stay updated on your project activities."}
                 {activeTab === "settings"      && "Manage your account and preferences."}
               </p>
@@ -349,7 +377,7 @@ export default function ClientDashboard() {
                     { label: "Active Projects",    value: projects.filter(p => p.status === "In Progress").length.toString(), trend: `${projects.length} total`, icon: FolderOpen },
                     { label: "Pending Invoices",   value: invoices.filter(i => i.status === "unpaid").length.toString(), trend: `$${invoices.filter(i => i.status === "unpaid").reduce((a, b) => a + b.amount, 0).toLocaleString()} due`, icon: FileText },
                     { label: "Deliverables Ready", value: deliverables.filter(d => d.status === "available").length.toString(), trend: `${deliverables.filter(d => d.status === "pending").length} pending`, icon: Download },
-                    { label: "Unread Messages",    value: unreadMessages.toString(), trend: "From team", icon: MessageSquare },
+                    { label: "Unread Messages",    value: unreadMessages.toString(), trend: "From ComsSystem", icon: MessageSquare },
                   ].map((stat) => (
                     <div key={stat.label} className="bg-card rounded-2xl border border-border/50 p-6 shadow-card">
                       <div className="flex items-center justify-between mb-4">
@@ -508,11 +536,7 @@ export default function ClientDashboard() {
                   <div className="flex items-center gap-4 mb-6">
                     <div className="relative flex-1 max-w-md">
                       <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <input
-                        type="text"
-                        placeholder="Search deliverables..."
-                        className="w-full pl-10 pr-4 py-2 bg-muted rounded-xl text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-gold/50"
-                      />
+                      <input type="text" placeholder="Search deliverables..." className="w-full pl-10 pr-4 py-2 bg-muted rounded-xl text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-gold/50" />
                     </div>
                   </div>
                   <div className="bg-card rounded-2xl border border-border/50 shadow-card overflow-hidden">
@@ -680,40 +704,48 @@ export default function ClientDashboard() {
             </div>
           )}
 
-          {/* ══════════════ MESSAGES TAB ══════════════ */}
+          {/* ══════════════ MESSAGES TAB (ComsSystem) ══════════════ */}
           {activeTab === "messages" && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {/* Conversation list */}
+              {/* Message inbox list */}
               <div className="lg:col-span-1 bg-card rounded-2xl border border-border/50 shadow-card overflow-hidden">
-                <div className="p-4 border-b border-border/50">
-                  <h3 className="font-semibold text-foreground">Conversations</h3>
+                <div className="p-4 border-b border-border/50 flex items-center justify-between">
+                  <h3 className="font-semibold text-foreground flex items-center gap-2">
+                    <InboxIcon className="h-4 w-4" /> ComsSystem Inbox
+                  </h3>
+                  <Button variant="secondary" size="sm" className="gap-1" onClick={() => setIsComposeOpen(true)}>
+                    <Plus className="h-3.5 w-3.5" /> New
+                  </Button>
                 </div>
-                {inboxMessages.length === 0 ? (
+                {comsMessages.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
                     <InboxIcon className="h-10 w-10 text-muted-foreground mb-3" />
                     <p className="text-sm font-medium text-foreground mb-1">No messages yet</p>
-                    <p className="text-xs text-muted-foreground">Messages from the AGIS team will appear here.</p>
+                    <p className="text-xs text-muted-foreground">Messages from Amineva ComsSystem will appear here.</p>
+                    <Button variant="outline" size="sm" className="mt-4 gap-1" onClick={() => setIsComposeOpen(true)}>
+                      <Send className="h-3.5 w-3.5" /> Send a Message
+                    </Button>
                   </div>
                 ) : (
-                  <div className="divide-y divide-border/50">
-                    {inboxMessages.slice(0, 10).map((msg) => (
+                  <div className="divide-y divide-border/50 max-h-[600px] overflow-y-auto">
+                    {comsMessages.map((msg) => (
                       <button
                         key={msg.id}
-                        onClick={() => setSelectedConversation(msg.threadId ?? msg.id)}
-                        className={`w-full text-left p-4 hover:bg-muted/50 transition-colors ${!msg.read ? "bg-gold/5" : ""} ${selectedConversation === (msg.threadId ?? msg.id) ? "bg-muted/60" : ""}`}
+                        onClick={() => handleOpenMessage(msg.id)}
+                        className={`w-full text-left p-4 hover:bg-muted/50 transition-colors ${!msg.read ? "bg-gold/5" : ""} ${selectedMessageId === msg.id ? "bg-muted/60 border-l-2 border-l-gold" : ""}`}
                       >
                         <div className="flex items-start gap-3">
-                          <div className="w-10 h-10 rounded-full bg-gold/20 flex items-center justify-center shrink-0">
-                            <User className="h-5 w-5 text-gold" />
+                          <div className="w-9 h-9 rounded-full bg-gold/20 flex items-center justify-center shrink-0">
+                            <MessageSquare className="h-4 w-4 text-gold" />
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between">
-                              <p className="font-medium text-foreground truncate">{msg.from}</p>
-                              {!msg.read && <div className="w-2 h-2 rounded-full bg-coral" />}
+                              <p className="text-sm font-medium text-foreground">Amineva ComsSystem</p>
+                              {!msg.read && <div className="w-2 h-2 rounded-full bg-coral shrink-0" />}
                             </div>
-                            <p className="text-xs text-muted-foreground">{msg.subject}</p>
-                            <p className="text-sm text-muted-foreground truncate mt-1">{msg.preview}</p>
-                            <p className="text-xs text-muted-foreground mt-2">{msg.date}</p>
+                            <p className="text-xs font-medium text-muted-foreground mt-0.5">{msg.subject}</p>
+                            <p className="text-xs text-muted-foreground truncate mt-1">{msg.preview}</p>
+                            <p className="text-[10px] text-muted-foreground mt-1.5">{msg.date}</p>
                           </div>
                         </div>
                       </button>
@@ -722,75 +754,104 @@ export default function ClientDashboard() {
                 )}
               </div>
 
-              {/* Message content area */}
+              {/* Message detail / reader */}
               <div className="lg:col-span-2 bg-card rounded-2xl border border-border/50 shadow-card flex flex-col">
-                {selectedConversation ? (
+                {selectedMsg ? (
                   <>
                     <div className="p-4 border-b border-border/50">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-gold/20 flex items-center justify-center">
-                          <User className="h-5 w-5 text-gold" />
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-full bg-gold/20 flex items-center justify-center">
+                            <MessageSquare className="h-5 w-5 text-gold" />
+                          </div>
+                          <div>
+                            <p className="font-medium text-foreground">Amineva ComsSystem</p>
+                            <p className="text-xs text-muted-foreground">{selectedMsg.subject}</p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="font-medium text-foreground">AGIS Team</p>
-                          <p className="text-xs text-muted-foreground">Project Manager</p>
+                        <div className="flex items-center gap-2">
+                          <Button variant="ghost" size="icon" className="h-8 w-8" title="Reply" onClick={() => { setReplyingTo(selectedMsg.id); setReplyText(""); }}>
+                            <Reply className="h-4 w-4 text-muted-foreground" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8" title="Delete" onClick={() => handleDeleteMessage(selectedMsg.id)}>
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
                         </div>
                       </div>
                     </div>
-                    <div className="flex-1 p-6 space-y-4 min-h-[400px] overflow-y-auto">
-                      {activeConversationMessages.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center h-full text-center py-12">
-                          <MessageSquare className="h-10 w-10 text-muted-foreground mb-3" />
-                          <p className="text-sm font-medium text-foreground mb-1">Start the conversation</p>
-                          <p className="text-xs text-muted-foreground">Send a message below to get started.</p>
+                    <div className="flex-1 p-6 min-h-[350px] overflow-y-auto">
+                      <div className="space-y-4">
+                        {/* Original message */}
+                        <div className="bg-muted/50 rounded-2xl p-5">
+                          <div className="flex items-center justify-between mb-3">
+                            <p className="text-xs font-semibold text-gold">Amineva ComsSystem</p>
+                            <p className="text-[10px] text-muted-foreground">{selectedMsg.date}</p>
+                          </div>
+                          <p className="text-sm text-foreground leading-relaxed">{selectedMsg.body ?? selectedMsg.preview}</p>
                         </div>
-                      ) : (
-                        activeConversationMessages.map((msg) => {
-                          // FIX: Determine ownership by fromRole, NOT just fromId
-                          const isOwnMessage = msg.fromRole === "client" && msg.fromId === currentUser?.id;
-                          const isSystemOrAdmin = msg.fromRole === "system" || msg.fromRole === "admin";
-                          // Display sender label: "AGIS Team" for system/admin, client name for own messages
-                          const senderLabel = isSystemOrAdmin ? "AGIS Team" : (currentUser?.name ?? "You");
-                          return (
-                            <div key={msg.id} className={`flex gap-3 ${isOwnMessage ? "flex-row-reverse" : ""}`}>
-                              <div className="w-8 h-8 rounded-full bg-gold/20 flex items-center justify-center shrink-0">
-                                <User className="h-4 w-4 text-gold" />
+
+                        {/* Thread replies */}
+                        {messages
+                          .filter(m =>
+                            m.threadId === (selectedMsg.threadId ?? selectedMsg.id) &&
+                            m.id !== selectedMsg.id &&
+                            !m.isDeleted
+                          )
+                          .map(reply => {
+                            const isClient = reply.fromRole === "client";
+                            return (
+                              <div key={reply.id} className={`rounded-2xl p-4 max-w-[85%] ${isClient ? "bg-gold/10 ml-auto rounded-tr-none" : "bg-muted/50 rounded-tl-none"}`}>
+                                <div className="flex items-center justify-between mb-2">
+                                  <p className="text-[10px] font-semibold text-muted-foreground">
+                                    {isClient ? (currentUser?.name ?? "You") : "Amineva ComsSystem"}
+                                  </p>
+                                  <p className="text-[10px] text-muted-foreground">{reply.date}</p>
+                                </div>
+                                <p className="text-sm text-foreground">{reply.body ?? reply.preview}</p>
                               </div>
-                              <div className={`rounded-2xl p-4 max-w-md ${isOwnMessage ? "bg-gold/10 rounded-tr-none" : "bg-muted rounded-tl-none"}`}>
-                                <p className="text-[10px] font-semibold text-muted-foreground mb-1">{senderLabel}</p>
-                                <p className="text-sm text-foreground">{msg.body ?? msg.preview}</p>
-                                <p className="text-xs text-muted-foreground mt-2">{msg.date}</p>
-                              </div>
-                            </div>
-                          );
-                        })
-                      )}
+                            );
+                          })}
+                      </div>
                     </div>
-                    <div className="p-4 border-t border-border/50">
-                      <div className="flex items-center gap-3">
-                        <input
-                          type="text"
-                          value={messageInput}
-                          onChange={(e) => setMessageInput(e.target.value)}
-                          onKeyDown={(e) => e.key === "Enter" && handleSendMessage()}
-                          placeholder="Type your message..."
-                          className="flex-1 px-4 py-3 bg-muted rounded-xl text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-gold/50"
-                        />
-                        <Button variant="secondary" className="gap-2" onClick={handleSendMessage}>
-                          <Send className="h-4 w-4" />Send
+
+                    {/* Reply input area */}
+                    {replyingTo === selectedMsg.id ? (
+                      <div className="p-4 border-t border-border/50 space-y-3">
+                        <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+                          <Reply className="h-3 w-3" /> Replying to ComsSystem
+                        </p>
+                        <Textarea value={replyText} onChange={(e) => setReplyText(e.target.value)} placeholder="Type your reply..." rows={3} className="text-sm resize-none" />
+                        <div className="flex gap-2 justify-end">
+                          <Button variant="outline" size="sm" onClick={() => setReplyingTo(null)}>Cancel</Button>
+                          <Button variant="secondary" size="sm" className="gap-1" onClick={handleReplyMessage}>
+                            <Send className="h-3.5 w-3.5" /> Send Reply
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="p-4 border-t border-border/50">
+                        <Button variant="outline" className="w-full gap-2" onClick={() => { setReplyingTo(selectedMsg.id); setReplyText(""); }}>
+                          <Reply className="h-4 w-4" /> Reply to this message
                         </Button>
                       </div>
-                    </div>
+                    )}
                   </>
                 ) : (
                   <div className="flex flex-col items-center justify-center h-full min-h-[400px] text-center px-6">
                     <MessageSquare className="h-12 w-12 text-muted-foreground mb-4" />
-                    <h3 className="text-lg font-semibold text-foreground mb-2">Select a Conversation</h3>
-                    <p className="text-muted-foreground text-sm">
-                      {inboxMessages.length > 0
-                        ? "Choose a conversation from the list to read and reply."
-                        : "No messages yet. The AGIS team will reach out once your project is underway."}
+                    <h3 className="text-lg font-semibold text-foreground mb-2">
+                      {comsMessages.length > 0 ? "Select a Message" : "No Messages"}
+                    </h3>
+                    <p className="text-muted-foreground text-sm mb-4">
+                      {comsMessages.length > 0
+                        ? "Choose a message from ComsSystem inbox to read and reply."
+                        : "Messages from Amineva ComsSystem will appear here. Send a message to get started."}
                     </p>
+                    {comsMessages.length === 0 && (
+                      <Button variant="secondary" size="sm" className="gap-1" onClick={() => setIsComposeOpen(true)}>
+                        <Send className="h-3.5 w-3.5" /> Compose Message
+                      </Button>
+                    )}
                   </div>
                 )}
               </div>
@@ -819,11 +880,8 @@ export default function ClientDashboard() {
           {/* ══════════════ SETTINGS TAB ══════════════ */}
           {activeTab === "settings" && (
             <div className="max-w-2xl space-y-8">
-
-              {/* Profile Information */}
               <div className="bg-card rounded-2xl border border-border/50 p-6 shadow-card">
                 <h3 className="text-lg font-semibold text-foreground mb-6">Profile Information</h3>
-
                 <div className="flex items-center gap-6 mb-8">
                   <div className="relative">
                     <div className="w-24 h-24 rounded-full bg-gold/20 flex items-center justify-center overflow-hidden">
@@ -831,20 +889,10 @@ export default function ClientDashboard() {
                         ? <img src={profileImage} alt="Profile" className="w-full h-full object-cover" />
                         : <User className="h-10 w-10 text-gold" />}
                     </div>
-                    <button
-                      onClick={() => profileImageRef.current?.click()}
-                      className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-secondary text-secondary-foreground flex items-center justify-center hover:bg-secondary/80 transition-colors"
-                      title="Change profile picture"
-                    >
+                    <button onClick={() => profileImageRef.current?.click()} className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-secondary text-secondary-foreground flex items-center justify-center hover:bg-secondary/80 transition-colors" title="Change profile picture">
                       <Camera className="h-4 w-4" />
                     </button>
-                    <input
-                      ref={profileImageRef}
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={handleProfileImageChange}
-                    />
+                    <input ref={profileImageRef} type="file" accept="image/*" className="hidden" onChange={handleProfileImageChange} />
                   </div>
                   <div>
                     <p className="font-medium text-foreground">{currentUser?.name ?? ""}</p>
@@ -854,77 +902,71 @@ export default function ClientDashboard() {
                     )}
                   </div>
                 </div>
-
                 <div className="space-y-4">
-                  {/* Editable: Name */}
                   <div>
                     <label className="block text-sm font-medium text-foreground mb-2">Full Name</label>
-                    <input
-                      type="text"
-                      value={profileName}
-                      onChange={(e) => setProfileName(e.target.value)}
-                      className="w-full px-4 py-3 bg-muted rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-gold/50"
-                    />
+                    <input type="text" value={profileName} onChange={(e) => setProfileName(e.target.value)} className="w-full px-4 py-3 bg-muted rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-gold/50" />
                   </div>
-
-                  {/* Read-only: Email */}
                   <div>
                     <label className="block text-sm font-medium text-foreground mb-2">Email Address</label>
                     <div className="flex items-center gap-3">
-                      <input
-                        type="email"
-                        value={currentUser?.email ?? ""}
-                        disabled
-                        className="flex-1 px-4 py-3 bg-muted rounded-xl text-sm text-muted-foreground cursor-not-allowed"
-                      />
-                      <span className="text-xs text-muted-foreground flex items-center gap-1 shrink-0">
-                        <Lock className="h-3 w-3" />View only
-                      </span>
+                      <input type="email" value={currentUser?.email ?? ""} disabled className="flex-1 px-4 py-3 bg-muted rounded-xl text-sm text-muted-foreground cursor-not-allowed" />
+                      <span className="text-xs text-muted-foreground flex items-center gap-1 shrink-0"><Lock className="h-3 w-3" />View only</span>
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">Email cannot be changed. Contact support if needed.</p>
                   </div>
-
-                  {/* Account Status */}
                   <div>
                     <label className="block text-sm font-medium text-foreground mb-2">Account Status</label>
                     <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium bg-success/10 text-success">
-                      <div className="w-2 h-2 rounded-full bg-success" />
-                      Active
+                      <div className="w-2 h-2 rounded-full bg-success" />Active
                     </span>
                   </div>
                 </div>
-
-                <Button
-                  variant="secondary"
-                  className="mt-6"
-                  onClick={handleSaveProfile}
-                  disabled={isSavingProfile}
-                >
+                <Button variant="secondary" className="mt-6" onClick={handleSaveProfile} disabled={isSavingProfile}>
                   {isSavingProfile ? "Saving…" : "Save Changes"}
                 </Button>
               </div>
-
-              {/* Password Management */}
               <div className="bg-card rounded-2xl border border-border/50 p-6 shadow-card">
                 <h3 className="text-lg font-semibold text-foreground mb-2">Password Management</h3>
-                <p className="text-sm text-muted-foreground mb-6">
-                  For security, password changes are handled via a reset email sent to your registered address.
-                </p>
+                <p className="text-sm text-muted-foreground mb-6">For security, password changes are handled via a reset email sent to your registered address.</p>
                 <Button variant="secondary" className="gap-2" onClick={handlePasswordReset}>
-                  <Mail className="h-4 w-4" />
-                  Send Password Reset Email
+                  <Mail className="h-4 w-4" /> Send Password Reset Email
                 </Button>
                 <p className="text-xs text-muted-foreground mt-3">
-                  A reset link will be sent to{" "}
-                  <span className="font-medium text-foreground">{currentUser?.email ?? "your email"}</span>.
+                  A reset link will be sent to <span className="font-medium text-foreground">{currentUser?.email ?? "your email"}</span>.
                 </p>
               </div>
-
             </div>
           )}
 
         </div>
       </main>
+
+      {/* ── Compose Message Dialog (New message to ComsSystem) ────────────── */}
+      <Dialog open={isComposeOpen} onOpenChange={setIsComposeOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><Send className="h-4 w-4" /> Message ComsSystem</DialogTitle>
+            <DialogDescription>Send a message to Amineva's centralized communication system.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label className="text-xs">Subject (optional)</Label>
+              <Input value={composeSubject} onChange={(e) => setComposeSubject(e.target.value)} placeholder="e.g. Project inquiry, Support request..." className="h-9 text-sm" />
+            </div>
+            <div>
+              <Label className="text-xs">Message *</Label>
+              <Textarea value={composeBody} onChange={(e) => setComposeBody(e.target.value)} placeholder="Type your message to the Amineva team..." rows={4} className="text-sm resize-none" />
+            </div>
+            <div className="flex gap-2 justify-end">
+              <Button variant="outline" size="sm" onClick={() => setIsComposeOpen(false)}>Cancel</Button>
+              <Button variant="secondary" size="sm" className="gap-1" onClick={handleComposeMessage} disabled={!composeBody.trim()}>
+                <Send className="h-3.5 w-3.5" /> Send
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* ── Invoice Detail Dialog ─────────────────────────────────────────── */}
       <Dialog open={isInvoiceDetailOpen} onOpenChange={setIsInvoiceDetailOpen}>
