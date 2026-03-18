@@ -38,6 +38,16 @@ All colors MUST be HSL.
 
     --radius: 0.5rem;
 
+    --navy: 220 40% 13%;
+    --navy-light: 220 30% 20%;
+    --gold: 43 74% 49%;
+    --gold-light: 43 80% 60%;
+    --coral: 0 78% 62%;
+    --success: 142 71% 45%;
+    --warning: 38 92% 50%;
+    --warning-foreground: 38 92% 30%;
+    --info: 217 91% 60%;
+
     --sidebar-background: 0 0% 98%;
 
     --sidebar-foreground: 240 5.3% 26.1%;
