@@ -121,10 +121,16 @@ export default function ClientDashboard() {
     status: i.status as "paid" | "unpaid",
   }));
 
-  // Only the current user's inbox — no cross-user leakage
-  const inboxMessages = messages.filter(m => m.folder === "inbox");
+  // Only show messages where receiver is the current user (inbox) — no cross-user leakage
+  const inboxMessages = messages.filter(
+    m => m.folder === "inbox" && m.receiverId === currentUser?.id
+  );
   const activeConversationMessages = selectedConversation
-    ? messages.filter(m => m.conversationId === selectedConversation)
+    ? messages.filter(
+        m =>
+          m.conversationId === selectedConversation &&
+          (m.receiverId === currentUser?.id || m.senderId === currentUser?.id)
+      )
     : [];
 
   const unreadCount    = notificationList.filter(n => !n.read).length;
