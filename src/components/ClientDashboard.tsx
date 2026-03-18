@@ -379,12 +379,10 @@ export default function ClientDashboard() {
                   <p className="text-muted-foreground mb-6 max-w-md mx-auto">
                     Your overview will populate with real-time metrics once you have active projects, invoices, or deliverables.
                   </p>
-                  <Link to="/dashboard/new-request">
-                    <Button variant="secondary" className="gap-2">
-                      <Plus className="h-4 w-4" />
-                      Start Your First Project
-                    </Button>
-                  </Link>
+                  <Button variant="secondary" className="gap-2" onClick={handleNewRequest}>
+                    <Plus className="h-4 w-4" />
+                    Start Your First Project
+                  </Button>
                 </div>
               )}
 
