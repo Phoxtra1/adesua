@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { useAdminStore, Invoice as StoreInvoice } from "@/stores/adminStore";
+import { useAdminStore, type Invoice as StoreInvoice } from "@/stores/adminStore";
 // Logo — replace path once asset is available
 const aminevaLogo = "/placeholder.svg";
 
@@ -68,7 +68,7 @@ export default function ClientDashboard() {
     submitBankPaymentEvidence,
     createStripeCheckoutSession,
     messages,
-    addMessage,
+    sendClientMessage,
     createRequest,
     currentUser,
     updateUserProfile,
@@ -125,13 +125,14 @@ export default function ClientDashboard() {
 
   // Only show messages where receiver is the current user (inbox) — no cross-user leakage
   const inboxMessages = messages.filter(
-    m => m.folder === "inbox" && m.receiverId === currentUser?.id
+    m => m.folder === "inbox" && m.toId === currentUser?.id && !m.isDeleted
   );
   const activeConversationMessages = selectedConversation
     ? messages.filter(
         m =>
-          m.conversationId === selectedConversation &&
-          (m.receiverId === currentUser?.id || m.senderId === currentUser?.id)
+          m.threadId === selectedConversation &&
+          (m.toId === currentUser?.id || m.fromId === currentUser?.id) &&
+          !m.isDeleted
       )
     : [];
 
@@ -190,17 +191,9 @@ export default function ClientDashboard() {
   const handleSendMessage = () => {
     if (!messageInput.trim() || !currentUser) return;
     // Client-initiated messages: sender is the client, receiver is admin/system
-    addMessage({
+    sendClientMessage({
       content: messageInput.trim(),
-      conversationId: selectedConversation ?? undefined,
-      senderId: currentUser.id,
-      senderRole: "client",
-      receiverId: "admin", // Routed to admin inbox
-    });
-    console.log("MESSAGE SENT:", {
-      senderId: currentUser.id,
-      senderRole: "client",
-      content: messageInput.trim(),
+      threadId: selectedConversation ?? undefined,
     });
     setMessageInput("");
   };
@@ -707,8 +700,8 @@ export default function ClientDashboard() {
                     {inboxMessages.slice(0, 10).map((msg) => (
                       <button
                         key={msg.id}
-                        onClick={() => setSelectedConversation(msg.conversationId ?? msg.id)}
-                        className={`w-full text-left p-4 hover:bg-muted/50 transition-colors ${!msg.read ? "bg-gold/5" : ""} ${selectedConversation === (msg.conversationId ?? msg.id) ? "bg-muted/60" : ""}`}
+                        onClick={() => setSelectedConversation(msg.threadId ?? msg.id)}
+                        className={`w-full text-left p-4 hover:bg-muted/50 transition-colors ${!msg.read ? "bg-gold/5" : ""} ${selectedConversation === (msg.threadId ?? msg.id) ? "bg-muted/60" : ""}`}
                       >
                         <div className="flex items-start gap-3">
                           <div className="w-10 h-10 rounded-full bg-gold/20 flex items-center justify-center shrink-0">
@@ -754,9 +747,9 @@ export default function ClientDashboard() {
                         </div>
                       ) : (
                         activeConversationMessages.map((msg) => {
-                          // FIX: Determine ownership by senderRole, NOT just senderId
-                          const isOwnMessage = msg.senderRole === "client" && msg.senderId === currentUser?.id;
-                          const isSystemOrAdmin = msg.senderRole === "system" || msg.senderRole === "admin";
+                          // FIX: Determine ownership by fromRole, NOT just fromId
+                          const isOwnMessage = msg.fromRole === "client" && msg.fromId === currentUser?.id;
+                          const isSystemOrAdmin = msg.fromRole === "system" || msg.fromRole === "admin";
                           // Display sender label: "AGIS Team" for system/admin, client name for own messages
                           const senderLabel = isSystemOrAdmin ? "AGIS Team" : (currentUser?.name ?? "You");
                           return (
