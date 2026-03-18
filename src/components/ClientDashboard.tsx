@@ -20,7 +20,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { useAdminStore, Invoice as StoreInvoice } from "@/stores/adminStore";
-import aminevaLogo from "@/assets/amineva-logo.png";
+// Logo — replace path once asset is available
+const aminevaLogo = "/placeholder.svg";
 
 // ---------------------------------------------------------------------------
 // Types
