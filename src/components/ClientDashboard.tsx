@@ -465,12 +465,10 @@ export default function ClientDashboard() {
                   <p className="text-muted-foreground mb-6 max-w-md mx-auto">
                     Once you submit a service request, your projects will appear here with live progress tracking.
                   </p>
-                  <Link to="/dashboard/new-request">
-                    <Button variant="secondary" className="gap-2">
-                      <Plus className="h-4 w-4" />
-                      Submit a Request
-                    </Button>
-                  </Link>
+                  <Button variant="secondary" className="gap-2" onClick={handleNewRequest}>
+                    <Plus className="h-4 w-4" />
+                    Submit a Request
+                  </Button>
                 </div>
               ) : (
                 projects.map((project) => (
