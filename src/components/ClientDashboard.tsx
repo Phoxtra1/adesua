@@ -125,13 +125,14 @@ export default function ClientDashboard() {
 
   // Only show messages where receiver is the current user (inbox) — no cross-user leakage
   const inboxMessages = messages.filter(
-    m => m.folder === "inbox" && m.receiverId === currentUser?.id
+    m => m.folder === "inbox" && m.toId === currentUser?.id && !m.isDeleted
   );
   const activeConversationMessages = selectedConversation
     ? messages.filter(
         m =>
-          m.conversationId === selectedConversation &&
-          (m.receiverId === currentUser?.id || m.senderId === currentUser?.id)
+          m.threadId === selectedConversation &&
+          (m.toId === currentUser?.id || m.fromId === currentUser?.id) &&
+          !m.isDeleted
       )
     : [];
 
