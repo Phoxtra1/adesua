@@ -700,8 +700,8 @@ export default function ClientDashboard() {
                     {inboxMessages.slice(0, 10).map((msg) => (
                       <button
                         key={msg.id}
-                        onClick={() => setSelectedConversation(msg.conversationId ?? msg.id)}
-                        className={`w-full text-left p-4 hover:bg-muted/50 transition-colors ${!msg.read ? "bg-gold/5" : ""} ${selectedConversation === (msg.conversationId ?? msg.id) ? "bg-muted/60" : ""}`}
+                        onClick={() => setSelectedConversation(msg.threadId ?? msg.id)}
+                        className={`w-full text-left p-4 hover:bg-muted/50 transition-colors ${!msg.read ? "bg-gold/5" : ""} ${selectedConversation === (msg.threadId ?? msg.id) ? "bg-muted/60" : ""}`}
                       >
                         <div className="flex items-start gap-3">
                           <div className="w-10 h-10 rounded-full bg-gold/20 flex items-center justify-center shrink-0">
