@@ -741,13 +741,18 @@ export default function ClientDashboard() {
                         </div>
                       ) : (
                         activeConversationMessages.map((msg) => {
-                          const isOwn = msg.senderId === currentUser?.id;
+                          // FIX: Determine ownership by senderRole, NOT just senderId
+                          const isOwnMessage = msg.senderRole === "client" && msg.senderId === currentUser?.id;
+                          const isSystemOrAdmin = msg.senderRole === "system" || msg.senderRole === "admin";
+                          // Display sender label: "AGIS Team" for system/admin, client name for own messages
+                          const senderLabel = isSystemOrAdmin ? "AGIS Team" : (currentUser?.name ?? "You");
                           return (
-                            <div key={msg.id} className={`flex gap-3 ${isOwn ? "flex-row-reverse" : ""}`}>
+                            <div key={msg.id} className={`flex gap-3 ${isOwnMessage ? "flex-row-reverse" : ""}`}>
                               <div className="w-8 h-8 rounded-full bg-gold/20 flex items-center justify-center shrink-0">
                                 <User className="h-4 w-4 text-gold" />
                               </div>
-                              <div className={`rounded-2xl p-4 max-w-md ${isOwn ? "bg-gold/10 rounded-tr-none" : "bg-muted rounded-tl-none"}`}>
+                              <div className={`rounded-2xl p-4 max-w-md ${isOwnMessage ? "bg-gold/10 rounded-tr-none" : "bg-muted rounded-tl-none"}`}>
+                                <p className="text-[10px] font-semibold text-muted-foreground mb-1">{senderLabel}</p>
                                 <p className="text-sm text-foreground">{msg.body ?? msg.preview}</p>
                                 <p className="text-xs text-muted-foreground mt-2">{msg.date}</p>
                               </div>
