@@ -340,8 +340,8 @@ export default function AdminProjects() {
               <p><strong>Client:</strong> {viewProject.client}</p>
               <p><strong>Status:</strong> {viewProject.status}</p>
               <p><strong>Priority:</strong> {viewProject.priority}</p>
-              {viewProject.serviceId && (
-                <p><strong>Service:</strong> {getServiceName(viewProject.serviceId)}</p>
+              {viewProject.service && (
+                <p><strong>Service:</strong> {getServiceName(viewProject.service)}</p>
               )}
               <p><strong>Progress:</strong> {viewProject.progress}%</p>
             </div>
