@@ -68,7 +68,7 @@ export default function ClientDashboard() {
     submitBankPaymentEvidence,
     createStripeCheckoutSession,
     messages,
-    addMessage,
+    sendClientMessage,
     createRequest,
     currentUser,
     updateUserProfile,
