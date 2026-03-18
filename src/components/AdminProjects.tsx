@@ -16,11 +16,14 @@ const stages = ["not-started", "planning", "in-progress", "review", "completed",
 
 export default function AdminProjects() {
   const requests = useAdminStore((s) => s.requests);
-  const projects = useAdminStore((s) => s.projects.filter((p) => !p.isDeleted));
+  const allProjects = useAdminStore((s) => s.projects);
   const clients = useAdminStore((s) => s.clients);
-  const teamMembers = useAdminStore((s) => s.teamMembers.filter((m) => !m.isDeleted));
+  const allTeamMembers = useAdminStore((s) => s.teamMembers);
   const serviceCategories = useAdminStore((s) => s.serviceCategories);
   const assignRequest = useAdminStore((s) => s.assignRequest);
+
+  const projects = useMemo(() => allProjects.filter((p) => !p.isDeleted), [allProjects]);
+  const teamMembers = useMemo(() => allTeamMembers.filter((m) => !m.isDeleted), [allTeamMembers]);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState("");
