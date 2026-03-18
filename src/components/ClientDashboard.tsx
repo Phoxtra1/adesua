@@ -320,12 +320,10 @@ export default function ClientDashboard() {
                 {activeTab === "settings"      && "Manage your account and preferences."}
               </p>
             </div>
-            <Link to="/dashboard/new-request">
-              <Button variant="secondary" className="gap-2">
-                <Plus className="h-4 w-4" />
-                New Request
-              </Button>
-            </Link>
+            <Button variant="secondary" className="gap-2" onClick={handleNewRequest}>
+              <Plus className="h-4 w-4" />
+              New Request
+            </Button>
           </div>
         </header>
 
