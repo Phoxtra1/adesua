@@ -68,6 +68,7 @@ export default function ClientDashboard() {
     createStripeCheckoutSession,
     messages,
     addMessage,
+    createRequest,
     currentUser,
     updateUserProfile,
     sendPasswordResetEmail,
