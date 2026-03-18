@@ -224,6 +224,23 @@ export default function ClientDashboard() {
     }
   };
 
+  // ── New Request handler ──────────────────────────────────────────────────
+  const handleNewRequest = () => {
+    if (!currentUser) {
+      toast.error("You must be logged in to submit a request.");
+      return;
+    }
+    const request = createRequest({
+      title: "New Service Request",
+      description: "Client-initiated request from dashboard",
+    });
+    if (request) {
+      console.log("REQUEST CREATED:", request);
+      toast.success("Request submitted! The AGIS team will review it shortly.");
+      setActiveTab("messages");
+    }
+  };
+
   const handlePasswordReset = async () => {
     if (!currentUser?.email) return;
     try {
