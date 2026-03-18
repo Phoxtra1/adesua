@@ -191,17 +191,9 @@ export default function ClientDashboard() {
   const handleSendMessage = () => {
     if (!messageInput.trim() || !currentUser) return;
     // Client-initiated messages: sender is the client, receiver is admin/system
-    addMessage({
+    sendClientMessage({
       content: messageInput.trim(),
-      conversationId: selectedConversation ?? undefined,
-      senderId: currentUser.id,
-      senderRole: "client",
-      receiverId: "admin", // Routed to admin inbox
-    });
-    console.log("MESSAGE SENT:", {
-      senderId: currentUser.id,
-      senderRole: "client",
-      content: messageInput.trim(),
+      threadId: selectedConversation ?? undefined,
     });
     setMessageInput("");
   };
