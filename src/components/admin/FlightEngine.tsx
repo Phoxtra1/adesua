@@ -99,7 +99,7 @@ export default function FlightEngine() {
   };
 
   const statusIcon = (s: string) => {
-    if (s === "connected") return <CheckCircle className="h-4 w-4 text-green-500" />;
+    if (s === "connected") return <CheckCircle className="h-4 w-4 text-primary" />;
     if (s === "error") return <XCircle className="h-4 w-4 text-destructive" />;
     return <Globe className="h-4 w-4 text-muted-foreground" />;
   };

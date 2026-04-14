@@ -29,23 +29,15 @@ export default function SecurityPanel() {
   useEffect(() => { fetchData(); }, []);
 
   const fetchData = async () => {
-    const sevenDaysAgo = new Date(Date.now() - 7 * 86400000).toISOString();
+    const { data: all } = await supabase.from("profiles").select("id, display_name, created_at, region, country").order("created_at", { ascending: false });
 
-    const [{ count }, { data: recent }] = await Promise.all([
-      supabase.from("profiles").select("id", { count: "exact", head: true }),
-      supabase
-        .from("profiles")
-        .select("id, display_name, created_at, region, country")
-        .gte("created_at", sevenDaysAgo)
-        .order("created_at", { ascending: false })
-        .limit(20),
-    ]);
+    const allUsers = all || [];
+    setTotalUsers(allUsers.length);
 
-    setTotalUsers(count ?? 0);
-    if (recent) {
-      setRecentSignups(recent);
-      setRecentCount(recent.length);
-    }
+    const sevenDaysAgo = Date.now() - 7 * 86400000;
+    const recent = allUsers.filter(u => new Date(u.created_at).getTime() > sevenDaysAgo).slice(0, 20);
+    setRecentSignups(recent);
+    setRecentCount(recent.length);
   };
 
   const suspiciousPatterns = recentSignups.filter(u => {
