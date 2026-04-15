@@ -822,28 +822,8 @@ export default function Alerts() {
     dismiss,
   } = useUserAlerts(forecast, position.locationName);
 
-  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
-  const [dbAlerts, setDbAlerts] = useState<any[]>([]);
+  const { alerts: dbAlerts } = useRealtimeAlerts();
   const [showTicketForm, setShowTicketForm] = useState(false);
-  const [ticketLoading, setTicketLoading] = useState(false);
-  const [ticket, setTicket] = useState({
-    subject: "",
-    description: "",
-    category: "general",
-  });
-  const [activeTagFilter, setActiveTagFilter] = useState<IndustryTag | "all">("all");
-
-  // Fetch database disaster alerts
-  useEffect(() => {
-    supabase
-      .from("disaster_alerts")
-      .select("*")
-      .eq("active", true)
-      .order("created_at", { ascending: false })
-      .then(({ data }) => {
-        if (data) setDbAlerts(data);
-      });
-  }, []);
 
   /**
    * Generate proactive alerts from weather data.
