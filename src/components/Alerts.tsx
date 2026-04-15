@@ -1027,9 +1027,9 @@ export default function Alerts() {
                     <p className="text-sm text-muted-foreground">
                       {alert.description}
                     </p>
-                    {alert.affected_regions?.length > 0 && (
+                    {(alert as any).affected_regions?.length > 0 && (
                       <p className="text-xs text-muted-foreground mt-1">
-                        Regions: {alert.affected_regions.join(", ")}
+                        Regions: {(alert as any).affected_regions.join(", ")}
                       </p>
                     )}
                     <p className="text-xs text-muted-foreground mt-1">
