@@ -29,6 +29,7 @@ import { useGeolocation } from "@/hooks/useGeolocation";
 import { useWeather } from "@/hooks/useWeather";
 import { useToast } from "@/hooks/use-toast";
 import { useUserAlerts } from "@/hooks/useUserAlerts";
+import { useRealtimeAlerts } from "@/hooks/useRealtimeAlerts";
 import {
   Bell, ChevronDown, ChevronUp, Check, Trash2,
   MessageSquarePlus, Send, Loader2,
