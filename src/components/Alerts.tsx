@@ -29,6 +29,7 @@ import { useGeolocation } from "@/hooks/useGeolocation";
 import { useWeather } from "@/hooks/useWeather";
 import { useToast } from "@/hooks/use-toast";
 import { useUserAlerts } from "@/hooks/useUserAlerts";
+import { useRealtimeAlerts } from "@/hooks/useRealtimeAlerts";
 import {
   Bell, ChevronDown, ChevronUp, Check, Trash2,
   MessageSquarePlus, Send, Loader2,
@@ -821,8 +822,8 @@ export default function Alerts() {
     dismiss,
   } = useUserAlerts(forecast, position.locationName);
 
+  const { alerts: dbAlerts } = useRealtimeAlerts();
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
-  const [dbAlerts, setDbAlerts] = useState<any[]>([]);
   const [showTicketForm, setShowTicketForm] = useState(false);
   const [ticketLoading, setTicketLoading] = useState(false);
   const [ticket, setTicket] = useState({
@@ -831,18 +832,6 @@ export default function Alerts() {
     category: "general",
   });
   const [activeTagFilter, setActiveTagFilter] = useState<IndustryTag | "all">("all");
-
-  // Fetch database disaster alerts
-  useEffect(() => {
-    supabase
-      .from("disaster_alerts")
-      .select("*")
-      .eq("active", true)
-      .order("created_at", { ascending: false })
-      .then(({ data }) => {
-        if (data) setDbAlerts(data);
-      });
-  }, []);
 
   /**
    * Generate proactive alerts from weather data.
@@ -1038,9 +1027,9 @@ export default function Alerts() {
                     <p className="text-sm text-muted-foreground">
                       {alert.description}
                     </p>
-                    {alert.affected_regions?.length > 0 && (
+                    {(alert as any).affected_regions?.length > 0 && (
                       <p className="text-xs text-muted-foreground mt-1">
-                        Regions: {alert.affected_regions.join(", ")}
+                        Regions: {(alert as any).affected_regions.join(", ")}
                       </p>
                     )}
                     <p className="text-xs text-muted-foreground mt-1">
