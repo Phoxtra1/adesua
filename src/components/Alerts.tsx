@@ -823,7 +823,15 @@ export default function Alerts() {
   } = useUserAlerts(forecast, position.locationName);
 
   const { alerts: dbAlerts } = useRealtimeAlerts();
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [showTicketForm, setShowTicketForm] = useState(false);
+  const [ticketLoading, setTicketLoading] = useState(false);
+  const [ticket, setTicket] = useState({
+    subject: "",
+    description: "",
+    category: "general",
+  });
+  const [activeTagFilter, setActiveTagFilter] = useState<IndustryTag | "all">("all");
 
   /**
    * Generate proactive alerts from weather data.
