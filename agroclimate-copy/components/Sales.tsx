@@ -391,22 +391,19 @@ function OverviewSection({ refreshKey }: { refreshKey: number }) {
 
   useEffect(() => { fetchStats(); }, [fetchStats, refreshKey]);
 
-  // Real-time subscription
+  // Real-time subscription — unique channel name per mount + safe cleanup
   useEffect(() => {
-    if (!session.employeeShopId) return;
+    const shopId = session.employeeShopId;
+    if (!shopId) return;
+    const channelName = `emp-movements-${shopId}-${Math.random().toString(36).slice(2)}`;
     const channel = supabase
-      .channel(`emp-movements-${session.employeeShopId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "stock_movements", filter: `shop_id=eq.${session.employeeShopId}` }, () => {
-        fetchStats();
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "sales", filter: `shop_id=eq.${session.employeeShopId}` }, () => {
-        fetchStats();
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "inventory", filter: `shop_id=eq.${session.employeeShopId}` }, () => {
-        fetchStats();
-      })
+      .channel(channelName)
+      .on("postgres_changes", { event: "*", schema: "public", table: "stock_movements", filter: `shop_id=eq.${shopId}` }, () => fetchStats())
+      .on("postgres_changes", { event: "*", schema: "public", table: "sales", filter: `shop_id=eq.${shopId}` }, () => fetchStats())
+      .on("postgres_changes", { event: "*", schema: "public", table: "inventory", filter: `shop_id=eq.${shopId}` }, () => fetchStats())
+      .on("postgres_changes", { event: "*", schema: "public", table: "requisitions", filter: `shop_id=eq.${shopId}` }, () => fetchStats())
       .subscribe();
-    return () => { supabase.removeChannel(channel); };
+    return () => { try { supabase.removeChannel(channel); } catch { /* noop */ } };
   }, [fetchStats, session.employeeShopId]);
 
   const salesName = session.employeeName || "";
