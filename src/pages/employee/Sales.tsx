@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
-
-const db = supabase as any;
 import { toast } from "sonner";
 import { Search, X, Package, CheckCircle2, ScanLine, ArrowDownCircle, ArrowUpCircle, ShoppingCart, RefreshCw, Camera, AlertCircle, Banknote, Smartphone, CreditCard, Receipt, TrendingUp } from "lucide-react";
+
+const db = supabase as any;
 
 /* ─────────────────────────────────────────
    Safe inline useShopCurrency
@@ -50,6 +50,8 @@ function useShopCurrency(shopId?: string): ShopCurrency {
     })();
 
     // Build the channel: ALL .on() calls must happen before .subscribe()
+    if (typeof db.channel !== "function") return;
+
     const channel = db
       .channel(channelKey)
       .on(
@@ -94,7 +96,7 @@ async function fireStockAlert(params: {
   const outOfStock = newQty === 0;
 
   try {
-    await supabase.from("notifications").insert({
+    await db.from("notifications").insert({
       shop_id: shopId,
       type: "stock",
       title: outOfStock ? "🚨 Out of Stock!" : "⚠️ Low Stock Alert",
