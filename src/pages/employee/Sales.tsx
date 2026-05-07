@@ -223,7 +223,7 @@ function ProductSearch({
     if (!shopId) return;
     setLoading(true);
     try {
-      const { data } = await supabase
+      const { data } = await db
         .from("inventory")
         .select("id, name, quantity, cost_price, selling_price, sku, barcode")
         .eq("shop_id", shopId)
@@ -337,8 +337,31 @@ function ProductSearch({
           )}
         </div>
       )}
-
-      <BarcodeScanner isOpen={scannerOpen} onClose={() => setScannerOpen(false)} onScan={handleScan} />
+      {scannerOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 p-4">
+          <div className="w-full max-w-sm rounded-xl border bg-card p-4 shadow-lg space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold text-sm">Enter barcode / SKU</h3>
+              <button type="button" onClick={() => setScannerOpen(false)} className="text-muted-foreground hover:text-foreground">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form
+              className="space-y-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const data = new FormData(form);
+                const code = String(data.get("barcode") || "").trim();
+                if (code) handleScan(code);
+              }}
+            >
+              <input name="barcode" autoFocus placeholder="Scan or type code" className="border p-3 rounded-xl w-full bg-background text-foreground" />
+              <button type="submit" className="w-full rounded-xl py-2.5 font-semibold bg-primary text-primary-foreground">Search</button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
