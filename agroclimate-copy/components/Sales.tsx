@@ -1,8 +1,75 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useShopCurrency } from "@/hooks/useShopCurrency";
-
 import { toast } from "sonner";
+
+/* ─────────────────────────────────────────
+   Safe inline useShopCurrency
+   Replaces the broken hook that crashed with:
+   "cannot add `postgres_changes` callbacks ... after `subscribe()`"
+   Root cause: in React StrictMode the effect ran twice and re-used
+   the same channel name, attaching .on() AFTER .subscribe(). We now:
+     • Use a unique channel name per mount (uuid-ish)
+     • Register every .on() BEFORE calling .subscribe()
+     • Always remove the channel on cleanup, even on error
+───────────────────────────────────────── */
+type ShopCurrency = { code: string; symbol: string; formatAmount: (n: number) => string };
+
+function useShopCurrency(shopId?: string): ShopCurrency {
+  const [code, setCode] = useState("GHS");
+  const [symbol, setSymbol] = useState("₵");
+
+  const channelKey = useMemo(
+    () => `shop-currency-${shopId || "none"}-${Math.random().toString(36).slice(2)}`,
+    [shopId]
+  );
+
+  useEffect(() => {
+    if (!shopId) return;
+    let cancelled = false;
+
+    const apply = (row: any) => {
+      if (cancelled || !row) return;
+      if (row.currency_code) setCode(row.currency_code);
+      if (row.currency_symbol) setSymbol(row.currency_symbol);
+    };
+
+    (async () => {
+      try {
+        const { data } = await supabase
+          .from("shops")
+          .select("currency_code,currency_symbol")
+          .eq("id", shopId)
+          .maybeSingle();
+        apply(data);
+      } catch (err: any) {
+        console.warn("[useShopCurrency]", err?.message);
+      }
+    })();
+
+    // Build the channel: ALL .on() calls must happen before .subscribe()
+    const channel = supabase
+      .channel(channelKey)
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "shops", filter: `id=eq.${shopId}` },
+        (payload: any) => apply(payload?.new),
+      )
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      try { supabase.removeChannel(channel); } catch { /* noop */ }
+    };
+  }, [shopId, channelKey]);
+
+  const formatAmount = useCallback(
+    (n: number) => `${symbol}${(Number(n) || 0).toFixed(2)}`,
+    [symbol]
+  );
+
+  return { code, symbol, formatAmount };
+}
+
 import { Search, X, Package, CheckCircle2, ScanLine, ArrowDownCircle, ArrowUpCircle, ShoppingCart, RefreshCw, Camera, AlertCircle, Banknote, Smartphone, CreditCard, Receipt, TrendingUp } from "lucide-react";
 import { BarcodeScanner } from "@/components/scanner/BarcodeScanner";
 import RequisitionPanel from "@/components/employeePanels/RequisitionPanel";
