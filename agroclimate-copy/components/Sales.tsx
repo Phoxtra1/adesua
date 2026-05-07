@@ -73,9 +73,7 @@ function useShopCurrency(shopId?: string): ShopCurrency {
   return { code, symbol, formatAmount };
 }
 
-import { Search, X, Package, CheckCircle2, ScanLine, ArrowDownCircle, ArrowUpCircle, ShoppingCart, RefreshCw, Camera, AlertCircle, Banknote, Smartphone, CreditCard, Receipt, TrendingUp } from "lucide-react";
-import { BarcodeScanner } from "@/components/scanner/BarcodeScanner";
-import RequisitionPanel from "@/components/employeePanels/RequisitionPanel";
+
 
 /* ─────────────────────────────────────────
    Low-stock alert helper (Supabase)
