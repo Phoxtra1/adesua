@@ -420,6 +420,7 @@ function OverviewSection({ refreshKey }: { refreshKey: number }) {
   useEffect(() => {
     const shopId = session.employeeShopId;
     if (!shopId) return;
+    if (typeof db.channel !== "function") return;
     const channelName = `emp-movements-${shopId}-${Math.random().toString(36).slice(2)}`;
     const channel = db
       .channel(channelName)
