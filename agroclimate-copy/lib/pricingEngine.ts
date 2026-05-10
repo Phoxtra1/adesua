@@ -32,7 +32,7 @@
  * Safe to call before the supplier submits — pure function, no IO.
  */
 
-export type PriceCurrency = "GHS" | "NGN" | "USD" | "KES" | "XOF" | "EUR" | string;
+export type PriceCurrency = "GHS" | "NGN" | "USD" | "KES" | "XOF" | "EUR" | (string & {});
 
 export interface SupplyLike {
   crop_name: string;
