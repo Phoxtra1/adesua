@@ -4,6 +4,10 @@
 // Pricing is ALWAYS quoted in USD on the UI. Conversion happens here, once,
 // at checkout time. The Paystack payload carries exactly ONE currency and ONE
 // amount. Never a mixed display string like "$59 - GHS 59".
+//
+// FX rates are fetched LIVE (exchangerate.host) and cached in memory per
+// edge instance for 1 hour. If the live call fails, we fall back to a
+// static USD_FX table so checkout never blocks.
 // ──────────────────────────────────────────────────────────────────────────────
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
@@ -21,25 +25,60 @@ const PLAN_USD: Record<string, { name: string; usd: number }> = {
   premium: { name: "Premium", usd: 89 },
 };
 
-type PaystackCurrency = "NGN" | "GHS" | "ZAR" | "KES" | "USD";
-const PAYSTACK_SUPPORTED: PaystackCurrency[] = ["NGN", "GHS", "ZAR", "KES", "USD"];
+type PaystackCurrency = "NGN" | "GHS" | "ZAR" | "KES" | "EGP" | "XOF" | "USD";
+const PAYSTACK_SUPPORTED: PaystackCurrency[] = ["NGN", "GHS", "ZAR", "KES", "EGP", "XOF", "USD"];
 
+// Expanded country → currency map (all Paystack-served regions).
 const COUNTRY_TO_CURRENCY: Record<string, PaystackCurrency> = {
-  NG: "NGN", GH: "GHS", ZA: "ZAR", KE: "KES",
+  NG: "NGN",
+  GH: "GHS",
+  ZA: "ZAR",
+  KE: "KES",
+  EG: "EGP",
+  // West African CFA franc zone (XOF)
+  CI: "XOF", SN: "XOF", BJ: "XOF", BF: "XOF",
+  ML: "XOF", NE: "XOF", TG: "XOF", GW: "XOF",
 };
 
-// Static USD → local FX. Swap for a live FX provider when ready.
-const USD_FX: Record<PaystackCurrency, number> = {
-  USD: 1, NGN: 1600, GHS: 15.5, ZAR: 18.4, KES: 129,
+// Static fallback FX (USD → X). Only used if the live API fails.
+const USD_FX_FALLBACK: Record<PaystackCurrency, number> = {
+  USD: 1, NGN: 1600, GHS: 15.5, ZAR: 18.4, KES: 129, EGP: 49, XOF: 605,
 };
+
+// ── Live FX cache (per edge instance) ──────────────────────────────────────
+const FX_TTL_MS = 60 * 60 * 1000; // 1 hour
+let fxCache: { rates: Record<string, number>; at: number } | null = null;
+
+async function getRates(): Promise<{ rates: Record<string, number>; source: "live" | "fallback" }> {
+  const now = Date.now();
+  if (fxCache && now - fxCache.at < FX_TTL_MS) {
+    return { rates: fxCache.rates, source: "live" };
+  }
+  try {
+    const res = await fetch("https://api.exchangerate.host/latest?base=USD");
+    if (!res.ok) throw new Error(`fx ${res.status}`);
+    const json = await res.json();
+    const rates = (json?.rates || {}) as Record<string, number>;
+    if (!rates.NGN) throw new Error("fx payload missing currencies");
+    fxCache = { rates, at: now };
+    return { rates, source: "live" };
+  } catch (e) {
+    console.warn("[paystack-init] live FX failed, using static fallback", e);
+    return { rates: USD_FX_FALLBACK as unknown as Record<string, number>, source: "fallback" };
+  }
+}
 
 function resolveCurrency(country: string): PaystackCurrency {
   const c = COUNTRY_TO_CURRENCY[country?.toUpperCase?.() ?? ""];
   return c && PAYSTACK_SUPPORTED.includes(c) ? c : "USD";
 }
 
-function convertUsdToSubunit(usd: number, currency: PaystackCurrency): number {
-  return Math.round(usd * (USD_FX[currency] ?? 1) * 100);
+async function convertUsdToSubunit(usd: number, currency: PaystackCurrency) {
+  const { rates, source } = await getRates();
+  const liveRate = rates[currency];
+  const rate = liveRate ?? USD_FX_FALLBACK[currency] ?? 1;
+  const amount = Math.round(usd * rate * 100);
+  return { amount, rate, source: liveRate ? source : "fallback" as const };
 }
 
 async function detectCountryFromIp(ip: string | null): Promise<string> {
@@ -77,12 +116,12 @@ serve(async (req) => {
     const ip = fwd.split(",")[0].trim() || req.headers.get("cf-connecting-ip");
     const country = (explicitCountry || (await detectCountryFromIp(ip))).toUpperCase();
 
-    // ── Currency resolution + conversion ────────────────────────────────────
+    // ── Currency resolution + LIVE conversion ───────────────────────────────
     const currency = resolveCurrency(country);
-    const amount = convertUsdToSubunit(plan.usd, currency); // smallest unit
+    const { amount, rate, source } = await convertUsdToSubunit(plan.usd, currency);
 
     console.log("[paystack-init] resolved", {
-      planId, usd: plan.usd, country, currency,
+      planId, usd: plan.usd, country, currency, rate, source,
       amountSubunit: amount, amountMajor: amount / 100,
     });
 
@@ -97,6 +136,8 @@ serve(async (req) => {
         plan_name: plan.name,
         usd_price: plan.usd,
         country,
+        fx_rate: rate,
+        fx_source: source,
         user_id: userId,
       },
     };
@@ -124,6 +165,8 @@ serve(async (req) => {
         currency,
         amount,
         country,
+        fx_rate: rate,
+        fx_source: source,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
