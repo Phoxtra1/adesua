@@ -82,7 +82,7 @@ export function PlaceOrderForm({ onPlaced }: { onPlaced?: () => void }) {
     if (!product.trim() || !qty || !price.trim()) { toast.error("Product, quantity and target price required"); return; }
     setBusy(true);
     try {
-      const { error } = await supabase.from("buyer_orders" as any).insert({
+      const payload: Record<string, any> = {
         buyer_id: user.id,
         buyer_name: name || user.email || null,
         crop_name: product.trim(),
@@ -101,7 +101,16 @@ export function PlaceOrderForm({ onPlaced }: { onPlaced?: () => void }) {
         notes: notes || null,
         order_status: "active",
         negotiation_status: "pending",
-      } as any);
+      };
+      let { error } = await supabase.from("buyer_orders" as any).insert(payload as any);
+      // Resilient to missing optional columns before db/migrations.sql is applied.
+      while (error && (error as any).code === "PGRST204") {
+        const m = /'([^']+)' column/.exec(error.message || "");
+        const missing = m?.[1];
+        if (!missing || !(missing in payload)) break;
+        delete payload[missing];
+        ({ error } = await supabase.from("buyer_orders" as any).insert(payload as any));
+      }
       if (error) throw error;
       toast.success("Order posted to Market Link");
       setProduct(""); setQty(""); setPrice(""); setNotes("");
