@@ -120,7 +120,8 @@ function SupplyForm({ onAdded }: { onAdded: () => void }) {
       const finalPrice = price.trim() ? parseMarketPrice(price) : est.estimatedPrice;
       const finalLabel = price.trim() || est.priceLabel;
 
-      const { error } = await supabase.from("farmer_inputs" as any).insert({
+      // Base payload only includes columns guaranteed to exist on farmer_inputs.
+      const basePayload: Record<string, any> = {
         user_id: user.id,
         crop_name: product.trim(),
         category,
@@ -133,15 +134,32 @@ function SupplyForm({ onAdded }: { onAdded: () => void }) {
         delivery_timeline: delivery || null,
         suggested_price: finalPrice,
         price_label: finalLabel,
-        estimated_price: est.estimatedPrice,
-        demand_level: est.demandLevel,
-        listing_status: "active",
-        risk_level: risk,
         image_url,
         contact_email: email || user.email || null,
         contact_phone: phone || null,
         notes: notes || null,
-      } as any);
+      };
+      // Optional columns added by the workflow-correction migration. If the
+      // migration has not been applied to the connected Supabase project yet,
+      // we strip the unknown columns and retry so publishing still works.
+      const optionalPayload: Record<string, any> = {
+        estimated_price: est.estimatedPrice,
+        demand_level: est.demandLevel,
+        listing_status: "active",
+        risk_level: risk,
+        owner_id: user.id,
+      };
+      let payload: Record<string, any> = { ...basePayload, ...optionalPayload };
+      let { error } = await supabase.from("farmer_inputs" as any).insert(payload as any);
+      // PostgREST returns PGRST204 ("Could not find the 'X' column ... in the schema cache")
+      // when an optional column is missing. Strip unknown columns and retry once.
+      while (error && (error as any).code === "PGRST204") {
+        const m = /'([^']+)' column/.exec(error.message || "");
+        const missing = m?.[1];
+        if (!missing || !(missing in payload)) break;
+        delete payload[missing];
+        ({ error } = await supabase.from("farmer_inputs" as any).insert(payload as any));
+      }
       if (error) throw error;
       toast.success(`Published — estimated ${est.priceLabel} · demand ${est.demandLevel}`);
       setProduct(""); setQty(""); setStart(""); setEnd(""); setNotes(""); setFile(null); setPrice("");
