@@ -76,3 +76,16 @@ Run `agroclimate-copy/db/migrations.sql` once. It is **additive** and migration-
 6. Self-negotiation is blocked everywhere via `assertDifferentParties`.
 7. Accept triggers `agreements` row creation; the Contracts page consumes `agreement_id`.
 8. Marketplace top bar: brand → `/marketplace`, Home icon → `/`. Buyers never reach `/dashboard`.
+
+## Schema-cache error fix (`demand_level`, `estimated_price`, `listing_status`, `risk_level`, `owner_id`)
+
+If publishing a supply listing fails with:
+
+> Could not find the 'demand_level' column of 'farmer_inputs' in the schema cache
+
+it means `db/migrations.sql` has **not** been run yet on the connected Supabase project. `MarketLink.tsx` (the supplier publish form) is now resilient to this:
+
+- It first attempts the insert with the new optional columns (`estimated_price`, `demand_level`, `listing_status`, `risk_level`, `owner_id`).
+- On a PostgREST `PGRST204` (missing column) error, it automatically strips the offending column and retries until the insert succeeds.
+
+So publishing keeps working even before the migration runs. **Run `db/migrations.sql` once** in the Supabase SQL editor to unlock the full pricing-engine UI (demand badges, estimated price column, listing status filters).
