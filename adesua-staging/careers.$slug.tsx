@@ -286,7 +286,7 @@ function CareerDetail() {
               <Section icon={Award} title="Professional Certifications">
                 <RouteList items={c.certifications} />
               </Section>
-          </div>
+            </div>
 
           {/* Think Deeper Section */}
           <ThinkDeeperSection
