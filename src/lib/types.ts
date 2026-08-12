@@ -1,0 +1,177 @@
+export type Level = "JHS" | "SHS" | "Tertiary" | "Professional";
+export type AccountType = "individual" | "institution" | "admin";
+export type UserStatus =
+  | "pending"
+  | "info_requested"
+  | "approved"
+  | "rejected"
+  | "suspended";
+export type Plan = "none" | "basic" | "growth" | "pro";
+
+export interface UploadedDoc {
+  name: string;
+  dataUrl: string;
+  uploadedAt: string;
+}
+
+export interface User {
+  id: string;
+  adesuaId: string;
+  recoveryCode: string;
+  pin: string;
+  name: string;
+  institution: string;
+  level: Level;
+  accountType: AccountType;
+  status: UserStatus;
+  createdAt: string;
+  lastSeen: string;
+  plan: Plan;
+  photo?: string;
+  bio?: string;
+  skills: string[];
+  goals: string[];
+  careerInterests: string[];
+  documents: UploadedDoc[];
+  online: boolean;
+}
+
+export interface Notification {
+  id: string;
+  audience: "all" | string;
+  kind: "system" | "verification" | "announcement" | "reply";
+  title: string;
+  body: string;
+  createdAt: string;
+  read: boolean;
+  needsResponse?: boolean;
+  response?: { message: string; docs: UploadedDoc[]; at: string };
+  fromUserId?: string;
+}
+
+export type ContentKind = "adesua" | "third_party" | "external";
+export type ContentStatus =
+  | "draft"
+  | "pending_review"
+  | "approved"
+  | "rejected"
+  | "published"
+  | "archived";
+
+export interface Lesson {
+  title: string;
+  body: string;
+}
+
+export interface Book {
+  id: string;
+  title: string;
+  author: string;
+  kind: ContentKind;
+  category: string;
+  subjectTag?: string;
+  level: "JHS" | "SHS" | "Tertiary" | "General";
+  price?: number;
+  description: string;
+  objectives?: string;
+  cover?: string;
+  fileName?: string;
+  externalUrl?: string;
+  raw?: string;
+  lessons: Lesson[];
+  status: ContentStatus;
+  dipaNotes?: string;
+  createdAt: string;
+  updatedAt: string;
+  versions: { at: string; note: string }[];
+  access: "free" | "basic" | "growth" | "pro" | "one_time" | "external";
+}
+
+export interface Career {
+  id: string;
+  name: string;
+  focusPrograms: string;
+  cover?: string;
+  description: string;
+  income: string;
+  training: string;
+  apprenticeships: string;
+  partTime: string;
+  opportunities: string;
+  benefits: string;
+  risks: string;
+  challenges: string;
+  jurisdictions: string;
+  published: boolean;
+  createdAt: string;
+}
+
+export interface Institution {
+  id: string;
+  name: string;
+  location: string;
+  category:
+    | "SHS"
+    | "TVET"
+    | "Technical University"
+    | "University"
+    | "Apprenticeship"
+    | "Training Programs";
+  requirements: string;
+  programs: string;
+  website: string;
+  cover?: string;
+  description: string;
+  fees: string;
+  published: boolean;
+  createdAt: string;
+}
+
+export interface Scholarship {
+  id: string;
+  name: string;
+  location: string;
+  category: string;
+  eligibility: string;
+  programsCovered: string;
+  website: string;
+  cover?: string;
+  description: string;
+  duration: string;
+  funding: "Partial" | "Fully funded";
+  published: boolean;
+  createdAt: string;
+}
+
+export interface Announcement {
+  id: string;
+  title: string;
+  body: string;
+  audience: "all" | string[];
+  status: "draft" | "published" | "scheduled";
+  scheduledFor?: string;
+  createdAt: string;
+}
+
+export interface AssessmentResult {
+  section: string;
+  score: number;
+  total: number;
+  completedAt: string;
+}
+
+export interface ProgressState {
+  reading: Record<string, number>;
+  streak: number;
+  completedLessons: number;
+  achievements: string[];
+  assessments: AssessmentResult[];
+  answers: Record<string, number>;
+}
+
+export interface SavedState {
+  books: string[];
+  careers: string[];
+  scholarships: string[];
+  institutions: string[];
+}
