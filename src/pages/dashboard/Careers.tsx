@@ -1,0 +1,187 @@
+import { useState } from "react";
+import { useApp, useSaved } from "@/lib/store";
+import { UserLayout } from "./UserLayout";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Bookmark, Compass, Search, MapPin, DollarSign, ExternalLink } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SubscriptionModal } from "@/components/SubscriptionModal";
+import { EmptyState } from "@/components/States";
+
+export default function UserCareers() {
+  const careers = useApp((s) => s.careers.filter((c) => c.published));
+  const saved = useSaved();
+  const toggleSaved = useApp((s) => s.toggleSaved);
+  const hasAccess = useApp((s) => s.hasAccess);
+
+  const [q, setQ] = useState("");
+  const [subOpen, setSubOpen] = useState(false);
+  const [activeCareerId, setActiveCareerId] = useState<string | null>(null);
+
+  const isGated = !hasAccess("growth");
+
+  const filtered = careers.filter((c) =>
+    [c.name, c.focusPrograms, c.description].join(" ").toLowerCase().includes(q.toLowerCase()),
+  );
+
+  const active = careers.find((c) => c.id === activeCareerId);
+
+  const handleOpenCareer = (id: string) => {
+    if (isGated) {
+      setSubOpen(true);
+      return;
+    }
+    setActiveCareerId(id);
+  };
+
+  return (
+    <UserLayout activeKey="careers">
+      <div className="mb-6">
+        <h1 className="display text-2xl font-semibold text-[#0F172A]">Career Pathways</h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Structured guidance on training, income, options, and critical risks
+        </p>
+      </div>
+
+      <div className="relative mb-6 max-w-md">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          className="pl-9 bg-card"
+          placeholder="Search professional pathways..."
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+      </div>
+
+      {filtered.length === 0 ? (
+        <EmptyState title="No careers matches found" description="Adjust filters or check back later." />
+      ) : (
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((c) => (
+            <article
+              key={c.id}
+              className="group flex flex-col justify-between overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md"
+            >
+              <div>
+                <div className="flex items-start justify-between">
+                  <h3 className="font-bold font-serif text-[#0F172A] group-hover:text-[#5B3E96] leading-tight">
+                    {c.name}
+                  </h3>
+                  <button onClick={() => toggleSaved("careers", c.id)}>
+                    <Bookmark
+                      className={`h-4 w-4 transition-colors ${
+                        saved.careers.includes(c.id) ? "fill-[#E87A24] text-[#E87A24]" : "text-muted-foreground"
+                      }`}
+                    />
+                  </button>
+                </div>
+                <p className="mt-1 text-xs text-[#E87A24] font-medium">{c.focusPrograms}</p>
+                <p className="mt-3 text-xs text-muted-foreground line-clamp-3 leading-relaxed">
+                  {c.description}
+                </p>
+                {c.income && (
+                  <div className="mt-4 flex items-center gap-1.5 text-xs text-emerald-700 font-semibold bg-emerald-50 w-fit px-2.5 py-1 rounded-full">
+                    <DollarSign className="h-3 w-3" />
+                    <span>Est. {c.income}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-5">
+                <Button variant="outline" className="w-full text-xs font-semibold" onClick={() => handleOpenCareer(c.id)}>
+                  Explore Career
+                </Button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {/* Sefaria-Style Reading/Detail View */}
+      <Dialog open={!!active} onOpenChange={() => setActiveCareerId(null)}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader className="border-b pb-4 mb-4">
+            <DialogTitle className="font-serif text-2xl font-bold text-[#0F172A]">
+              {active?.name}
+            </DialogTitle>
+            <p className="text-xs text-[#E87A24] font-semibold mt-1">{active?.focusPrograms}</p>
+          </DialogHeader>
+
+          <div className="space-y-5 text-sm leading-relaxed text-slate-700">
+            <div>
+              <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Career Overview</h4>
+              <p>{active?.description}</p>
+            </div>
+
+            {active?.income && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Estimated Yearly Income</h4>
+                <p className="text-emerald-700 font-semibold">{active.income}</p>
+              </div>
+            )}
+
+            {active?.training && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Training & Higher Education</h4>
+                <p className="whitespace-pre-wrap">{active.training}</p>
+              </div>
+            )}
+
+            {active?.apprenticeships && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Apprenticeship Modules</h4>
+                <p className="whitespace-pre-wrap">{active.apprenticeships}</p>
+              </div>
+            )}
+
+            {active?.partTime && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Part-time & Hybrid Alternatives</h4>
+                <p className="whitespace-pre-wrap">{active.partTime}</p>
+              </div>
+            )}
+
+            {active?.opportunities && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Market Outlook & Job Opportunities</h4>
+                <p className="whitespace-pre-wrap">{active.opportunities}</p>
+              </div>
+            )}
+
+            <div className="grid gap-4 sm:grid-cols-2 border-t pt-4">
+              {active?.benefits && (
+                <div>
+                  <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1 text-emerald-800">Pros & Benefits</h4>
+                  <p className="whitespace-pre-wrap text-xs text-muted-foreground">{active.benefits}</p>
+                </div>
+              )}
+              {active?.risks && (
+                <div>
+                  <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1 text-rose-800">Cons & Risks</h4>
+                  <p className="whitespace-pre-wrap text-xs text-muted-foreground">{active.risks}</p>
+                </div>
+              )}
+            </div>
+
+            {active?.challenges && (
+              <div className="border-t pt-4">
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1 text-amber-800">Day-to-day Challenges</h4>
+                <p className="whitespace-pre-wrap text-xs text-muted-foreground">{active.challenges}</p>
+              </div>
+            )}
+
+            {active?.jurisdictions && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Jurisdiction & Relevance</h4>
+                <p className="text-xs text-muted-foreground">{active.jurisdictions}</p>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <SubscriptionModal open={subOpen} onOpenChange={setSubOpen} requiredTier="growth" />
+    </UserLayout>
+  );
+}

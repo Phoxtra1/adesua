@@ -1,0 +1,172 @@
+import { useState } from "react";
+import { useApp, useSaved } from "@/lib/store";
+import { UserLayout } from "./UserLayout";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Bookmark, Search, MapPin, ExternalLink, GraduationCap } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SubscriptionModal } from "@/components/SubscriptionModal";
+import { EmptyState } from "@/components/States";
+
+export default function UserScholarships() {
+  const scholarships = useApp((s) => s.scholarships.filter((sc) => sc.published));
+  const saved = useSaved();
+  const toggleSaved = useApp((s) => s.toggleSaved);
+  const hasAccess = useApp((s) => s.hasAccess);
+
+  const [q, setQ] = useState("");
+  const [subOpen, setSubOpen] = useState(false);
+  const [activeId, setActiveId] = useState<string | null>(null);
+
+  const isGated = !hasAccess("growth");
+
+  const filtered = scholarships.filter((s) =>
+    [s.name, s.category, s.description, s.location].join(" ").toLowerCase().includes(q.toLowerCase()),
+  );
+
+  const active = scholarships.find((s) => s.id === activeId);
+
+  const handleOpenScholarship = (id: string) => {
+    if (isGated) {
+      setSubOpen(true);
+      return;
+    }
+    setActiveId(id);
+  };
+
+  return (
+    <UserLayout activeKey="scholarships">
+      <div className="mb-6">
+        <h1 className="display text-2xl font-semibold text-[#0F172A]">Scholarships Catalog</h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Explore fully and partially funded opportunities (Premium feature)
+        </p>
+      </div>
+
+      <div className="relative mb-6 max-w-md">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          className="pl-9 bg-card"
+          placeholder="Search scholarship opportunities..."
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+      </div>
+
+      {filtered.length === 0 ? (
+        <EmptyState title="No scholarships listed" description="Check back later or adjust keywords." />
+      ) : (
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((s) => (
+            <article
+              key={s.id}
+              className="group flex flex-col justify-between overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="font-bold font-serif text-[#0F172A] group-hover:text-[#5B3E96] line-clamp-1">
+                    {s.name}
+                  </h3>
+                  <button onClick={() => toggleSaved("scholarships", s.id)}>
+                    <Bookmark
+                      className={`h-4 w-4 transition-colors ${
+                        saved.scholarships.includes(s.id)
+                          ? "fill-[#E87A24] text-[#E87A24]"
+                          : "text-muted-foreground"
+                      }`}
+                    />
+                  </button>
+                </div>
+                <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                  <MapPin className="h-3 w-3 shrink-0" />
+                  <span>{s.location}</span>
+                </div>
+                <div className="mt-3 flex gap-1.5">
+                  <Badge variant="secondary" className="text-[10px] uppercase font-bold tracking-wider">
+                    {s.category}
+                  </Badge>
+                  <Badge className="bg-success/15 text-success text-[10px] uppercase font-bold tracking-wider border-none">
+                    {s.funding}
+                  </Badge>
+                </div>
+                <p className="mt-3 text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                  {s.description}
+                </p>
+              </div>
+
+              <div className="mt-5 space-y-2">
+                <Button variant="outline" className="w-full text-xs font-semibold" onClick={() => handleOpenScholarship(s.id)}>
+                  View Scholarship
+                </Button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {/* Sefaria-Style Reading/Detail View */}
+      <Dialog open={!!active} onOpenChange={() => setActiveId(null)}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader className="border-b pb-4 mb-4">
+            <DialogTitle className="font-serif text-2xl font-bold text-[#0F172A]">
+              {active?.name}
+            </DialogTitle>
+            <div className="flex flex-wrap items-center gap-2 mt-1">
+              <Badge className="bg-slate-100 text-slate-800 hover:bg-slate-100 text-[10px] font-bold uppercase tracking-wider">
+                {active?.category}
+              </Badge>
+              <Badge className="bg-success/15 text-success text-[10px] font-bold uppercase tracking-wider border-none">
+                {active?.funding}
+              </Badge>
+              <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                <MapPin className="h-3 w-3" />
+                <span>{active?.location}</span>
+              </div>
+            </div>
+          </DialogHeader>
+
+          <div className="space-y-5 text-sm leading-relaxed text-slate-700">
+            <div>
+              <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Scholarship Overview</h4>
+              <p>{active?.description}</p>
+            </div>
+
+            {active?.eligibility && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Eligibility Criteria</h4>
+                <p className="whitespace-pre-wrap">{active.eligibility}</p>
+              </div>
+            )}
+
+            {active?.programsCovered && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Covered Academic Programs</h4>
+                <p className="whitespace-pre-wrap">{active.programsCovered}</p>
+              </div>
+            )}
+
+            {active?.duration && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Grant Duration</h4>
+                <p className="font-semibold text-[#5B3E96]">{active.duration}</p>
+              </div>
+            )}
+
+            {active?.website && (
+              <div className="border-t pt-4">
+                <Button className="action-bg w-full text-xs font-semibold" asChild>
+                  <a href={active.website} target="_blank" rel="noopener noreferrer">
+                    Official Application Portal <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+                  </a>
+                </Button>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <SubscriptionModal open={subOpen} onOpenChange={setSubOpen} requiredTier="growth" />
+    </UserLayout>
+  );
+}
