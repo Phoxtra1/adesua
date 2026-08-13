@@ -102,6 +102,7 @@ export default function AdminInstitutions() {
                 <th className="p-4">Institution Name</th>
                 <th className="p-4">Location</th>
                 <th className="p-4">Category</th>
+                <th className="p-4">Status</th>
                 <th className="p-4">Estimated Fees</th>
                 <th className="p-4 text-right">Actions</th>
               </tr>
@@ -121,10 +122,42 @@ export default function AdminInstitutions() {
                       {i.category}
                     </Badge>
                   </td>
+                  <td className="p-4">
+                    <Badge className={i.published ? "bg-emerald-50 text-emerald-700 border-emerald-100 hover:bg-emerald-50" : "bg-slate-100 text-slate-700 hover:bg-slate-100"}>
+                      {i.published ? "published" : "draft"}
+                    </Badge>
+                  </td>
                   <td className="p-4 font-semibold text-slate-700">
                     {i.fees || "Contact Admin"}
                   </td>
                   <td className="p-4 text-right space-x-2">
+                    {!i.published ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 text-xs font-semibold text-emerald-700 border-emerald-200 bg-emerald-50 hover:bg-emerald-100"
+                        onClick={async () => {
+                          const updated = { ...i, published: true };
+                          await saveInst(updated);
+                          toast.success(`"${i.name}" successfully published.`);
+                        }}
+                      >
+                        Publish
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                        onClick={async () => {
+                          const updated = { ...i, published: false };
+                          await saveInst(updated);
+                          toast.warning(`"${i.name}" reverted to draft mode.`);
+                        }}
+                      >
+                        Unpublish
+                      </Button>
+                    )}
                     <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600 hover:text-slate-900" onClick={() => handleOpenForm(i)}>
                       <Edit className="h-4 w-4" />
                     </Button>
