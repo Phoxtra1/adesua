@@ -2,83 +2,28 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Logo } from "@/components/site/Logo";
 import { AuthDialog } from "@/components/site/AuthDialog";
+import { PlatformLoader } from "@/components/ui/platform-loader";
 import { Button } from "@/components/ui/button";
 import {
-  BookOpen,
-  Brain,
-  Compass,
-  GraduationCap,
-  Landmark,
-  Languages,
-  LineChart,
-  Sparkles,
-  Trophy,
-  Wallet,
-  Menu,
-} from "lucide-react";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Sparkles, ShieldCheck, ArrowRight, Building2 } from "lucide-react";
 import hero1 from "@/assets/hero-1.jpg";
 import hero2 from "@/assets/hero-2.jpg";
 import hero3 from "@/assets/hero-3.jpg";
-import {
-  Sheet,
-  SheetContent,
-  SheetTrigger,
-} from "@/components/ui/sheet";
 
 const heroes = [hero1, hero2, hero3];
-
-const features = [
-  {
-    icon: BookOpen,
-    title: "Interactive Learning",
-    body: "Structured lessons, curated books and study material built around your level and pace.",
-  },
-  {
-    icon: Compass,
-    title: "Career Guidance",
-    body: "Explore real pathways with income ranges, training routes, benefits and risks laid bare.",
-  },
-  {
-    icon: Brain,
-    title: "Dipa AI",
-    body: "Your study companion — explains, summarises and guides you through every lesson.",
-  },
-  {
-    icon: Landmark,
-    title: "Explore Institutions",
-    body: "Compare SHS, TVET, technical universities and apprenticeship programmes in one place.",
-  },
-  {
-    icon: GraduationCap,
-    title: "Scholarships",
-    body: "Partial and fully funded opportunities with eligibility, duration and how to apply.",
-  },
-  {
-    icon: LineChart,
-    title: "Progress Tracking",
-    body: "Streaks, achievements and assessment insight that show exactly how far you have come.",
-  },
-  {
-    icon: Trophy,
-    title: "Skill Portfolio",
-    body: "Turn what you learn into a shareable portfolio of skills, goals and interests.",
-  },
-  {
-    icon: Languages,
-    title: "Multilingual",
-    body: "Learn in English, Twi, Swahili, Hausa or Igbo — the platform adapts to you.",
-  },
-  {
-    icon: Wallet,
-    title: "Flexible Access",
-    body: "Free foundations, with Basic, Growth and Pro plans when you are ready for more.",
-  },
-];
 
 export default function Index() {
   const [authOpen, setAuthOpen] = useState(false);
   const [tab, setTab] = useState<"signin" | "signup">("signup");
   const [slide, setSlide] = useState(0);
+  const [applyModalOpen, setApplyModalOpen] = useState(false);
+  const [previewLoader, setPreviewLoader] = useState(false);
 
   useEffect(() => {
     const t = setInterval(() => setSlide((s) => (s + 1) % heroes.length), 5000);
@@ -90,234 +35,188 @@ export default function Index() {
     setAuthOpen(true);
   };
 
-  const nav = (
-    <>
-      <a href="#features" className="text-sm font-medium hover:text-action">
-        Features
-      </a>
-      <a href="#how" className="text-sm font-medium hover:text-action">
-        How it works
-      </a>
-      <a href="#plans" className="text-sm font-medium hover:text-action">
-        Plans
-      </a>
-      <Button variant="ghost" onClick={() => open("signin")}>
-        Sign in
-      </Button>
-      <Button className="action-bg" onClick={() => open("signup")}>
-        Get Started
-      </Button>
-    </>
-  );
-
   return (
-    <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
-          <Logo />
-          <nav className="hidden items-center gap-6 md:flex">{nav}</nav>
-          <Sheet>
-            <SheetTrigger asChild className="md:hidden">
-              <Button variant="ghost" size="icon">
-                <Menu className="h-5 w-5" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="right" className="w-72">
-              <div className="mt-10 flex flex-col items-start gap-4">{nav}</div>
-            </SheetContent>
-          </Sheet>
-        </div>
-      </header>
-
-      {/* Hero */}
-      <section className="soft-bg">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-16 md:grid-cols-2 md:py-24">
-          <div className="rise-in">
-            <span className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs font-semibold">
-              <Sparkles className="h-3.5 w-3.5 text-accent" /> AI-Powered
-              Learning Platform
-            </span>
-            <h1 className="mt-5 text-4xl font-semibold leading-[1.05] md:text-6xl">
-              Learn Smarter.
-              <br />
-              Grow Confidently.
-              <br />
-              <span className="text-action">Rise Higher.</span>
-            </h1>
-            <p className="mt-5 max-w-md text-base text-muted-foreground">
-              Adesua brings structured lessons, honest career guidance,
-              institutions and scholarships together — guided by Dipa, your AI
-              learning companion.
-            </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <Button
-                size="lg"
-                className="action-bg"
-                onClick={() => open("signup")}
-              >
-                Start learning free
-              </Button>
-              <Button size="lg" variant="outline" asChild>
-                <a href="#features">Explore the platform</a>
-              </Button>
-            </div>
-            <dl className="mt-10 grid max-w-sm grid-cols-3 gap-4">
-              {[
-                ["9", "Learning modules"],
-                ["5", "Languages"],
-                ["100%", "Offline ready"],
-              ].map(([v, l]) => (
-                <div key={l}>
-                  <dt className="display text-2xl font-semibold">{v}</dt>
-                  <dd className="text-xs text-muted-foreground">{l}</dd>
-                </div>
-              ))}
-            </dl>
+    <div className="min-h-screen bg-background flex flex-col justify-between">
+      {/* Floating Unique Navigation Menu Bar */}
+      <div className="sticky top-0 z-40 px-4 pt-3 pb-2">
+        <header className="mx-auto flex h-14 max-w-5xl items-center justify-between rounded-full border border-border/80 bg-card/90 px-5 shadow-sm backdrop-blur-md">
+          {/* Top Left: Logo Icon ONLY (No Adesua text beside icon) */}
+          <div className="flex items-center gap-3">
+            <Logo withText={false} size={36} />
+            {/* Apply link leading to institutional onboarding (inactive for now) */}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setApplyModalOpen(true)}
+              className="text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 rounded-full px-3"
+            >
+              <Building2 className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />
+              Apply
+            </Button>
           </div>
 
-          <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[2rem] border shadow-[var(--shadow-lift)]">
-            {heroes.map((src, i) => (
-              <img
-                key={src}
-                src={src}
-                alt="Students learning with Adesua"
-                loading={i === 0 ? "eager" : "lazy"}
-                className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${
-                  i === slide ? "opacity-100" : "opacity-0"
-                }`}
-              />
-            ))}
-            <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2">
-              {heroes.map((_, i) => (
+          {/* Top Right: Sign in & Get Started */}
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => open("signin")}
+              className="text-xs font-medium text-muted-foreground hover:text-foreground rounded-full px-3.5"
+            >
+              Sign in
+            </Button>
+            <Button
+              size="sm"
+              className="action-bg rounded-full px-4 text-xs font-semibold shadow-sm"
+              onClick={() => open("signup")}
+            >
+              Get Started
+            </Button>
+          </div>
+        </header>
+      </div>
+
+      {/* Main Product Hero Section */}
+      <main className="flex-1 flex items-center">
+        <section className="w-full py-10 md:py-16">
+          <div className="mx-auto grid max-w-5xl items-center gap-10 px-6 md:grid-cols-2">
+            <div className="rise-in space-y-6">
+              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                <Sparkles className="h-3.5 w-3.5" /> Adesua Academic Platform
+              </span>
+              
+              <h1 className="text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl leading-[1.1]">
+                Unified Learning & <br />
+                <span className="text-action">Academic Portal</span>
+              </h1>
+              
+              <p className="max-w-md text-sm sm:text-base text-muted-foreground leading-relaxed">
+                Access structured study materials, track your learning progress, and connect with academic opportunities.
+              </p>
+
+              <div className="flex flex-wrap gap-3 pt-2">
+                <Button
+                  size="lg"
+                  className="action-bg rounded-xl px-6 text-sm font-semibold shadow-md"
+                  onClick={() => open("signup")}
+                >
+                  Get Started <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+                <Button
+                  size="lg"
+                  variant="outline"
+                  className="rounded-xl px-5 text-sm"
+                  onClick={() => open("signin")}
+                >
+                  Sign in with ID
+                </Button>
+              </div>
+
+              {/* Loader Demo Switch */}
+              <div className="pt-4">
                 <button
-                  key={i}
-                  aria-label={`Slide ${i + 1}`}
-                  onClick={() => setSlide(i)}
-                  className={`h-1.5 rounded-full transition-all ${
-                    i === slide ? "w-6 bg-gold" : "w-1.5 bg-card/70"
+                  type="button"
+                  onClick={() => setPreviewLoader(true)}
+                  className="text-xs text-muted-foreground hover:text-action underline underline-offset-4"
+                >
+                  Preview Platform Loader
+                </button>
+              </div>
+            </div>
+
+            {/* Platform Preview Carousel */}
+            <div className="relative aspect-[4/3] sm:aspect-[16/10] md:aspect-[4/3] w-full overflow-hidden rounded-2xl border bg-card shadow-lg">
+              {heroes.map((src, i) => (
+                <img
+                  key={src}
+                  src={src}
+                  alt="Adesua academic platform interface preview"
+                  loading={i === 0 ? "eager" : "lazy"}
+                  className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${
+                    i === slide ? "opacity-100" : "opacity-0"
                   }`}
                 />
               ))}
+              <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5">
+                {heroes.map((_, i) => (
+                  <button
+                    key={i}
+                    aria-label={`Slide ${i + 1}`}
+                    onClick={() => setSlide(i)}
+                    className={`h-1.5 rounded-full transition-all ${
+                      i === slide ? "w-5 bg-gold" : "w-1.5 bg-card/80"
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* Footer matching exact requested design spec */}
+      <footer className="border-t border-border/60 bg-card/40 py-4">
+        <div className="mx-auto flex max-w-5xl flex-col sm:flex-row items-center justify-between gap-3 px-6 text-xs text-muted-foreground">
+          <p>© 2026 Adesua. Powered by Amineva Global. All rights reserved.</p>
+          
+          <div className="flex items-center gap-4">
+            <Link to="/admin" className="text-xs text-muted-foreground hover:text-foreground">
+              Admin
+            </Link>
+            
+            {/* Blinking green security indicator tag */}
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-background px-3.5 py-1 text-xs font-medium text-foreground shadow-sm">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </span>
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Security • Systems Operational</span>
             </div>
           </div>
         </div>
-      </section>
-
-      {/* Features */}
-      <section id="features" className="mx-auto max-w-6xl px-5 py-20">
-        <h2 className="display max-w-lg text-3xl font-semibold md:text-4xl">
-          Everything a learner needs, in one calm workspace
-        </h2>
-        <p className="mt-3 max-w-xl text-muted-foreground">
-          From first lesson to first opportunity — Adesua carries you through.
-        </p>
-        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {features.map((f) => (
-            <article key={f.title} className="surface lift p-6">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent/10">
-                <f.icon className="h-5 w-5 text-accent" />
-              </div>
-              <h3 className="mt-4 text-lg font-semibold">{f.title}</h3>
-              <p className="mt-2 text-sm text-muted-foreground">{f.body}</p>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      {/* How it works */}
-      <section id="how" className="border-y bg-secondary/50">
-        <div className="mx-auto max-w-6xl px-5 py-20">
-          <h2 className="display text-3xl font-semibold md:text-4xl">
-            How Adesua works
-          </h2>
-          <ol className="mt-10 grid gap-6 md:grid-cols-4">
-            {[
-              ["Create your ID", "No email required — just a name, institution, level and private PIN."],
-              ["Get approved", "An administrator verifies you, then your dashboard unlocks."],
-              ["Learn with Dipa", "Read, practise, and ask Dipa AI anything as you go."],
-              ["Rise higher", "Track progress, build a portfolio, apply to institutions and scholarships."],
-            ].map(([t, b], i) => (
-              <li key={t} className="surface p-6">
-                <span className="display text-3xl font-semibold text-gold">
-                  0{i + 1}
-                </span>
-                <h3 className="mt-3 text-base font-semibold">{t}</h3>
-                <p className="mt-2 text-sm text-muted-foreground">{b}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      {/* Plans */}
-      <section id="plans" className="mx-auto max-w-6xl px-5 py-20">
-        <h2 className="display text-3xl font-semibold md:text-4xl">
-          Simple plans that grow with you
-        </h2>
-        <div className="mt-10 grid gap-5 md:grid-cols-4">
-          {[
-            ["Free", "GHS 0", ["Foundation lessons", "Career explorer", "Community announcements"]],
-            ["Basic", "GHS 25", ["Full library access", "Assessments", "Progress tracking"]],
-            ["Growth", "GHS 60", ["Everything in Basic", "Dipa AI tutoring", "Scholarship alerts"]],
-            ["Pro", "GHS 120", ["Everything in Growth", "Portfolio & mentorship", "Priority approval"]],
-          ].map(([name, price, items], i) => (
-            <article
-              key={name as string}
-              className={`surface p-6 ${i === 2 ? "ring-2 ring-action" : ""}`}
-            >
-              {i === 2 && (
-                <span className="mb-3 inline-block rounded-full bg-action/15 px-2.5 py-1 text-xs font-semibold text-action">
-                  Most chosen
-                </span>
-              )}
-              <h3 className="text-lg font-semibold">{name as string}</h3>
-              <p className="display mt-1 text-3xl font-semibold">
-                {price as string}
-                <span className="text-sm text-muted-foreground">/mo</span>
-              </p>
-              <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
-                {(items as string[]).map((it) => (
-                  <li key={it}>· {it}</li>
-                ))}
-              </ul>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      {/* CTA */}
-      <section className="mx-auto max-w-6xl px-5 pb-20">
-        <div className="action-bg rounded-[2rem] px-8 py-14 text-center">
-          <h2 className="display text-3xl font-semibold md:text-4xl">
-            Ready to elevate your academic journey?
-          </h2>
-          <p className="mx-auto mt-3 max-w-lg text-sm opacity-90">
-            Join learners across Africa using Adesua to study smarter and step
-            confidently into the next opportunity.
-          </p>
-          <Button
-            size="lg"
-            className="mt-7 bg-primary text-primary-foreground hover:bg-primary/90"
-            onClick={() => open("signup")}
-          >
-            Create your free account
-          </Button>
-        </div>
-      </section>
-
-      <footer className="border-t">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 py-10 text-sm text-muted-foreground md:flex-row md:items-center md:justify-between">
-          <Logo />
-          <p>
-            © {new Date().getFullYear()} Adesua — a product of Amineva Global.
-          </p>
-          <Link to="/admin" className="hover:text-action">
-            Administrator access
-          </Link>
-        </div>
       </footer>
 
+      {/* Auth Dialog */}
       <AuthDialog open={authOpen} onOpenChange={setAuthOpen} defaultTab={tab} />
+
+      {/* Inactive Institutional Onboarding Modal */}
+      <Dialog open={applyModalOpen} onOpenChange={setApplyModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="display flex items-center gap-2 text-lg">
+              <Building2 className="h-5 w-5 text-action" /> Institutional Onboarding
+            </DialogTitle>
+            <DialogDescription className="pt-2 text-sm text-muted-foreground">
+              Institutional application and partner onboarding for SHS, TVET, and Tertiary institutions is currently inactive.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
+            Please check back soon or contact support for institutional inquiries.
+          </div>
+          <Button
+            className="w-full action-bg mt-2"
+            onClick={() => setApplyModalOpen(false)}
+          >
+            Understood
+          </Button>
+        </DialogContent>
+      </Dialog>
+
+      {/* Platform Loader Preview Modal */}
+      <Dialog open={previewLoader} onOpenChange={setPreviewLoader}>
+        <DialogContent className="sm:max-w-xs text-center">
+          <PlatformLoader size={72} label="Adesua System Initializing..." />
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-4"
+            onClick={() => setPreviewLoader(false)}
+          >
+            Close Loader
+          </Button>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

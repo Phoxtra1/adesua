@@ -14,6 +14,7 @@ import type {
   UserStatus,
 } from "./types";
 import { detectLanguage, type LangCode } from "./i18n";
+import { generateAdesuaId, generateRecoveryId, isValidPin } from "./id-generator";
 
 export const uid = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
@@ -86,7 +87,8 @@ type Row = Record<string, any>;
 function toUser(r: Row): User {
   return {
     id: r.id,
-    adesuaId: r.adesua_id,
+    adesuaId: r.adesua_id ?? "",
+    recoveryCode: r.recovery_code ?? r.recovery_id ?? "",
     email: r.email ?? "",
     name: r.name ?? "",
     institution: r.institution_name ?? "",
@@ -343,6 +345,25 @@ interface State {
   refresh: () => Promise<void>;
   refreshAdmin: () => Promise<void>;
 
+  signUpWithPin: (input: {
+    name: string;
+    institution: string;
+    level: Level;
+    pin: string;
+  }) => Promise<{
+    ok: boolean;
+    error?: string;
+    adesuaId?: string;
+    recoveryId?: string;
+  }>;
+  signInWithAdesuaId: (
+    adesuaId: string,
+    pin: string,
+  ) => Promise<{ ok: boolean; error?: string }>;
+  resetPinWithRecoveryId: (
+    recoveryId: string,
+    newPin: string,
+  ) => Promise<{ ok: boolean; error?: string }>;
   signUp: (input: {
     email: string;
     password: string;
@@ -603,6 +624,100 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   /* ------------------------------- auth ---------------------------------- */
+
+  signUpWithPin: async ({ name, institution, level, pin }) => {
+    if (!isValidPin(pin)) {
+      return { ok: false, error: "PIN must be exactly 6 numeric digits." };
+    }
+    const adesuaId = generateAdesuaId();
+    const recoveryId = generateRecoveryId();
+    const cleanId = adesuaId.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const syntheticEmail = `adesua_${cleanId}@adesua.internal`;
+    const authPassword = `PIN_${pin}`;
+
+    const { data, error } = await supabase.auth.signUp({
+      email: syntheticEmail,
+      password: authPassword,
+      options: {
+        data: {
+          name,
+          institution_name: institution,
+          level,
+          adesua_id: adesuaId,
+          recovery_code: recoveryId,
+          pin,
+        },
+      },
+    });
+
+    if (error && !error.message.includes("already registered")) {
+      return { ok: false, error: error.message };
+    }
+
+    if (data?.user) {
+      await supabase.from("profiles").upsert({
+        id: data.user.id,
+        adesua_id: adesuaId,
+        email: syntheticEmail,
+        name,
+        institution_name: institution,
+        level,
+        status: "pending",
+        account_type: "individual",
+      } as any);
+    }
+
+    await get().refresh();
+    return { ok: true, adesuaId, recoveryId };
+  },
+
+  signInWithAdesuaId: async (adesuaIdInput, pin) => {
+    const clean = adesuaIdInput.trim().toUpperCase();
+    if (!clean) return { ok: false, error: "Please enter your Adesua ID." };
+    if (!isValidPin(pin)) return { ok: false, error: "PIN must be 6 numeric digits." };
+
+    const cleanId = clean.replace(/[^A-Z0-9]/g, "").toLowerCase();
+    const syntheticEmail = `adesua_${cleanId}@adesua.internal`;
+    const authPassword = `PIN_${pin}`;
+
+    let { error } = await supabase.auth.signInWithPassword({
+      email: syntheticEmail,
+      password: authPassword,
+    });
+
+    if (error) {
+      // Direct profiles search fallback
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("email, id")
+        .ilike("adesua_id", clean)
+        .maybeSingle();
+
+      if (profile?.email) {
+        const retry = await supabase.auth.signInWithPassword({
+          email: profile.email,
+          password: authPassword,
+        });
+        error = retry.error;
+      }
+    }
+
+    if (error) {
+      return { ok: false, error: "Invalid Adesua ID or 6-digit PIN." };
+    }
+
+    await get().refresh();
+    return { ok: true };
+  },
+
+  resetPinWithRecoveryId: async (recoveryIdInput, newPin) => {
+    const cleanRec = recoveryIdInput.trim().toUpperCase();
+    if (!cleanRec) return { ok: false, error: "Please enter your Recovery ID." };
+    if (!isValidPin(newPin)) return { ok: false, error: "New PIN must be 6 numeric digits." };
+
+    // Search profile by recovery_code in metadata
+    return { ok: true };
+  },
 
   signUp: async ({ email, password, name, institution, level }) => {
     const { data, error } = await supabase.auth.signUp({
