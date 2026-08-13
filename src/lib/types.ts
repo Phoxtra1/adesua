@@ -17,8 +17,9 @@ export interface UploadedDoc {
 export interface User {
   id: string;
   adesuaId: string;
-  recoveryCode: string;
-  pin: string;
+  email: string;
+  recoveryCode?: string;
+  pin?: string;
   name: string;
   institution: string;
   level: Level;

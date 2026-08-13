@@ -563,11 +563,11 @@ export const useApp = create<State>()((set, get) => ({
       announcements: (annRes.data ?? []).map(toAnnouncement),
       progress: {
         [uidNow]: {
-          reading: p?.reading ?? {},
+          reading: (p?.reading as Record<string, number>) ?? {},
           streak: p?.streak ?? 0,
           completedLessons: p?.completed_lessons ?? 0,
           achievements: p?.achievements ?? [],
-          answers: p?.answers ?? {},
+          answers: (p?.answers as Record<string, number>) ?? {},
           assessments: (assessRes.data ?? []).map((a: Row) => ({
             section: a.section,
             score: a.score,
@@ -627,14 +627,11 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   signInWithGoogle: async () => {
-    const { lovable } = await import("@/integrations/lovable/index");
-    const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: window.location.origin },
     });
-    if (result.error) return { ok: false, error: String(result.error) };
-    if (result.redirected) return { ok: true };
-    await get().refresh();
-    return { ok: true };
+    return error ? { ok: false, error: error.message } : { ok: true };
   },
 
   resetPassword: async (email) => {
@@ -658,7 +655,7 @@ export const useApp = create<State>()((set, get) => ({
   updateUser: async (id, patch) => {
     const row = fromUser(patch);
     if (Object.keys(row).length === 0) return;
-    await supabase.from("profiles").update(row).eq("id", id);
+    await supabase.from("profiles").update(row as never).eq("id", id);
     await get().refresh();
   },
 
@@ -721,7 +718,7 @@ export const useApp = create<State>()((set, get) => ({
   /* ------------------------------ content -------------------------------- */
 
   saveBook: async (b) => {
-    await supabase.from("books").upsert(fromBook(b));
+    await supabase.from("books").upsert(fromBook(b) as never);
     await get().refresh();
   },
   removeBook: async (id) => {
@@ -729,7 +726,7 @@ export const useApp = create<State>()((set, get) => ({
     await get().refresh();
   },
   saveCareer: async (c) => {
-    await supabase.from("careers").upsert(fromCareer(c));
+    await supabase.from("careers").upsert(fromCareer(c) as never);
     await get().refresh();
   },
   removeCareer: async (id) => {
@@ -737,7 +734,7 @@ export const useApp = create<State>()((set, get) => ({
     await get().refresh();
   },
   saveInstitution: async (i) => {
-    await supabase.from("schools").upsert(fromSchool(i));
+    await supabase.from("schools").upsert(fromSchool(i) as never);
     await get().refresh();
   },
   removeInstitution: async (id) => {
@@ -745,7 +742,7 @@ export const useApp = create<State>()((set, get) => ({
     await get().refresh();
   },
   saveScholarship: async (s) => {
-    await supabase.from("scholarships").upsert(fromScholarship(s));
+    await supabase.from("scholarships").upsert(fromScholarship(s) as never);
     await get().refresh();
   },
   removeScholarship: async (id) => {
@@ -792,7 +789,7 @@ export const useApp = create<State>()((set, get) => ({
       remote.payments_enabled = patch.paymentsEnabled;
     if (patch.pwaPrompt !== undefined) remote.pwa_prompt = patch.pwaPrompt;
     if (Object.keys(remote).length && get().isAdmin) {
-      await supabase.from("platform_settings").update(remote).eq("id", true);
+      await supabase.from("platform_settings").update(remote as never).eq("id", true);
     }
   },
 
