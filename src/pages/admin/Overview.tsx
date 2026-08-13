@@ -1,0 +1,85 @@
+import { useApp } from "@/lib/store";
+import { AdminLayout } from "./AdminLayout";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { useNavigate } from "react-router-dom";
+import { Users, BookOpen, Compass, Landmark, GraduationCap, PlusCircle, ArrowRight } from "lucide-react";
+
+export default function AdminOverview() {
+  const navigate = useNavigate();
+  const users = useApp((s) => s.users);
+  const books = useApp((s) => s.books);
+  const careers = useApp((s) => s.careers);
+  const institutions = useApp((s) => s.institutions);
+  const scholarships = useApp((s) => s.scholarships);
+
+  const learners = users.filter((u) => u.accountType !== "admin");
+  const pendingCount = learners.filter((u) => u.status === "pending" || u.status === "info_requested").length;
+  const onlineCount = learners.filter((u) => u.online).length;
+
+  const metrics = [
+    { label: "Total Students", value: learners.length, icon: Users, color: "text-[#5B3E96] bg-purple-50" },
+    { label: "Pending Approvals", value: pendingCount, icon: Users, color: "text-amber-600 bg-amber-50" },
+    { label: "Students Online", value: onlineCount, icon: Users, color: "text-emerald-600 bg-emerald-50" },
+    { label: "Learning Materials", value: books.length, icon: BookOpen, color: "text-blue-600 bg-blue-50" },
+  ];
+
+  const quickActions = [
+    { label: "Add Learning Material", path: "/admin/learning-materials/create", desc: "Upload PDFs, EPUBs or processed text" },
+    { label: "Create Career Pathway", path: "/admin/career-pathways/create", desc: "Define salaries, training, and pros/cons" },
+    { label: "Add Institution", path: "/admin/institutions/create", desc: "Catalog universities, SHS, and TVET centers" },
+    { label: "Create Scholarship", path: "/admin/scholarships/create", desc: "Announce fully or partially funded grants" },
+  ];
+
+  return (
+    <AdminLayout activeKey="overview">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="display text-2xl font-semibold text-[#0F172A]">Admin Console</h1>
+          <p className="text-sm text-muted-foreground mt-1">Platform management, stats, and real-time user configurations</p>
+        </div>
+        <Badge className="bg-emerald-50 text-emerald-700 hover:bg-emerald-50 font-bold px-3 py-1 border border-emerald-100">
+          ● Platform Online
+        </Badge>
+      </div>
+
+      {/* Metrics Row */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {metrics.map((m) => (
+          <div key={m.label} className="surface p-5 rounded-2xl border bg-card shadow-sm flex items-center justify-between">
+            <div>
+              <p className="text-2xl font-bold font-serif text-slate-900">{m.value}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">{m.label}</p>
+            </div>
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${m.color}`}>
+              <m.icon className="h-5 w-5" />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Quick Actions Panel */}
+      <div className="mt-8">
+        <h2 className="font-bold font-serif text-slate-900 text-sm mb-4">Quick Administrative Tasks</h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {quickActions.map((act) => (
+            <div
+              key={act.label}
+              onClick={() => navigate(act.path)}
+              className="group surface p-5 rounded-2xl border bg-card cursor-pointer hover:border-[#5B3E96] transition-all flex flex-col justify-between"
+            >
+              <div>
+                <h3 className="font-bold text-xs text-slate-800 group-hover:text-[#5B3E96]">{act.label}</h3>
+                <p className="text-[10px] text-muted-foreground mt-1 leading-relaxed">{act.desc}</p>
+              </div>
+              <div className="mt-4 flex items-center gap-1 text-[10px] font-bold text-[#5B3E96]">
+                <span>Launch form</span>
+                <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </AdminLayout>
+  );
+}
