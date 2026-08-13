@@ -14,7 +14,7 @@ export default function Pending() {
   const respond = useApp((s) => s.respondToRequest);
   const signOut = useApp((s) => s.signOut);
   const [message, setMessage] = useState("");
-  const [docs, setDocs] = useState<{ name: string; dataUrl: string }[]>([]);
+  const [docs, setDocs] = useState<File[]>([]);
 
   if (!user) {
     navigate("/");
@@ -31,12 +31,7 @@ export default function Pending() {
 
   const onFiles = (files: FileList | null) => {
     if (!files) return;
-    Array.from(files).forEach((f) => {
-      const reader = new FileReader();
-      reader.onload = () =>
-        setDocs((d) => [...d, { name: f.name, dataUrl: String(reader.result) }]);
-      reader.readAsDataURL(f);
-    });
+    setDocs((d) => [...d, ...Array.from(files)]);
   };
 
   return (

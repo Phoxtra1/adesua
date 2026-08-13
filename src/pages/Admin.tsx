@@ -533,7 +533,6 @@ function Announcements() {
   const items = useApp((s) => s.announcements);
   const save = useApp((s) => s.saveAnnouncement);
   const remove = useApp((s) => s.removeAnnouncement);
-  const notify = useApp((s) => s.notify);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   return (
@@ -547,7 +546,6 @@ function Announcements() {
           onClick={() => {
             if (!title.trim()) return;
             save({ id: uid(), title, body, audience: "all", status: "published", createdAt: now() });
-            notify({ audience: "all", kind: "announcement", title, body });
             setTitle(""); setBody("");
             toast.success("Announcement published");
           }}
