@@ -9,7 +9,6 @@ import type {
   User,
 } from "@/lib/types";
 import { Logo } from "@/components/site/Logo";
-import { AuthDialog } from "@/components/site/AuthDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -533,7 +532,6 @@ function Announcements() {
   const items = useApp((s) => s.announcements);
   const save = useApp((s) => s.saveAnnouncement);
   const remove = useApp((s) => s.removeAnnouncement);
-  const notify = useApp((s) => s.notify);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   return (
@@ -547,7 +545,6 @@ function Announcements() {
           onClick={() => {
             if (!title.trim()) return;
             save({ id: uid(), title, body, audience: "all", status: "published", createdAt: now() });
-            notify({ audience: "all", kind: "announcement", title, body });
             setTitle(""); setBody("");
             toast.success("Announcement published");
           }}
@@ -627,28 +624,10 @@ function AdminSettings() {
 
 export default function Admin() {
   const navigate = useNavigate();
-  const admin = useApp((s) =>
-    s.users.find((u) => u.id === s.currentUserId && u.accountType === "admin"),
-  );
+  const admin = useApp((s) => s.users.find((u) => u.id === s.currentUserId));
   const signOut = useApp((s) => s.signOut);
   const [active, setActive] = useState<Key>("overview");
   const [open, setOpen] = useState(false);
-  const [authOpen, setAuthOpen] = useState(true);
-
-  if (!admin) {
-    return (
-      <div className="soft-bg flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
-        <ShieldCheck className="h-10 w-10 text-accent" />
-        <h1 className="display text-2xl font-semibold">Administrator access</h1>
-        <p className="max-w-sm text-sm text-muted-foreground">
-          Sign in with an administrator Adesua ID to open the control room.
-        </p>
-        <Button className="action-bg" onClick={() => setAuthOpen(true)}>Sign in</Button>
-        <Button variant="ghost" onClick={() => navigate("/")}>Back to homepage</Button>
-        <AuthDialog open={authOpen} onOpenChange={setAuthOpen} defaultTab="signin" />
-      </div>
-    );
-  }
 
   const render = () => {
     switch (active) {
@@ -689,7 +668,7 @@ export default function Admin() {
         <div className="mb-6 px-2"><Logo to="/admin" /></div>
         <NavList />
         <div className="mt-auto border-t pt-4">
-          <p className="truncate px-3 text-xs text-muted-foreground">{admin.name}</p>
+          <p className="truncate px-3 text-xs text-muted-foreground">{admin?.name ?? "Adesua administrator"}</p>
           <Button variant="ghost" className="mt-2 w-full justify-start" onClick={() => { signOut(); navigate("/"); }}>
             <LogOut className="mr-2 h-4 w-4" /> Sign out
           </Button>

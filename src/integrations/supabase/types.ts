@@ -1,0 +1,1363 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.15"
+  }
+  public: {
+    Tables: {
+      announcements: {
+        Row: {
+          audience: string
+          body: string
+          created_at: string
+          created_by: string | null
+          id: string
+          institution_id: string | null
+          scheduled_for: string | null
+          status: Database["public"]["Enums"]["announcement_status"]
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          audience?: string
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          institution_id?: string | null
+          scheduled_for?: string | null
+          status?: Database["public"]["Enums"]["announcement_status"]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          audience?: string
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          institution_id?: string | null
+          scheduled_for?: string | null
+          status?: Database["public"]["Enums"]["announcement_status"]
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "announcements_institution_id_fkey"
+            columns: ["institution_id"]
+            isOneToOne: false
+            referencedRelation: "institutions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      assessments: {
+        Row: {
+          answers: Json
+          completed_at: string
+          id: string
+          score: number
+          section: string
+          total: number
+          user_id: string
+        }
+        Insert: {
+          answers?: Json
+          completed_at?: string
+          id?: string
+          score?: number
+          section: string
+          total?: number
+          user_id: string
+        }
+        Update: {
+          answers?: Json
+          completed_at?: string
+          id?: string
+          score?: number
+          section?: string
+          total?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      audit_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          id: string
+          metadata: Json
+          target: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          metadata?: Json
+          target?: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          metadata?: Json
+          target?: string
+        }
+        Relationships: []
+      }
+      books: {
+        Row: {
+          access: Database["public"]["Enums"]["access_tier"]
+          author: string
+          category: string
+          cover_url: string | null
+          created_at: string
+          created_by: string | null
+          description: string
+          dipa_notes: string | null
+          external_url: string | null
+          file_path: string | null
+          id: string
+          kind: Database["public"]["Enums"]["content_kind"]
+          lessons: Json
+          level: string
+          objectives: string | null
+          price: number | null
+          status: Database["public"]["Enums"]["content_status"]
+          subject_tag: string | null
+          title: string
+          updated_at: string
+          versions: Json
+        }
+        Insert: {
+          access?: Database["public"]["Enums"]["access_tier"]
+          author?: string
+          category?: string
+          cover_url?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          dipa_notes?: string | null
+          external_url?: string | null
+          file_path?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["content_kind"]
+          lessons?: Json
+          level?: string
+          objectives?: string | null
+          price?: number | null
+          status?: Database["public"]["Enums"]["content_status"]
+          subject_tag?: string | null
+          title: string
+          updated_at?: string
+          versions?: Json
+        }
+        Update: {
+          access?: Database["public"]["Enums"]["access_tier"]
+          author?: string
+          category?: string
+          cover_url?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          dipa_notes?: string | null
+          external_url?: string | null
+          file_path?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["content_kind"]
+          lessons?: Json
+          level?: string
+          objectives?: string | null
+          price?: number | null
+          status?: Database["public"]["Enums"]["content_status"]
+          subject_tag?: string | null
+          title?: string
+          updated_at?: string
+          versions?: Json
+        }
+        Relationships: []
+      }
+      careers: {
+        Row: {
+          apprenticeships: string
+          benefits: string
+          challenges: string
+          cover_url: string | null
+          created_at: string
+          created_by: string | null
+          description: string
+          focus_programs: string
+          id: string
+          income: string
+          jurisdictions: string
+          name: string
+          opportunities: string
+          part_time: string
+          published: boolean
+          risks: string
+          training: string
+          updated_at: string
+        }
+        Insert: {
+          apprenticeships?: string
+          benefits?: string
+          challenges?: string
+          cover_url?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          focus_programs?: string
+          id?: string
+          income?: string
+          jurisdictions?: string
+          name: string
+          opportunities?: string
+          part_time?: string
+          published?: boolean
+          risks?: string
+          training?: string
+          updated_at?: string
+        }
+        Update: {
+          apprenticeships?: string
+          benefits?: string
+          challenges?: string
+          cover_url?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          focus_programs?: string
+          id?: string
+          income?: string
+          jurisdictions?: string
+          name?: string
+          opportunities?: string
+          part_time?: string
+          published?: boolean
+          risks?: string
+          training?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      dipa_messages: {
+        Row: {
+          book_id: string | null
+          content: string
+          created_at: string
+          id: string
+          role: string
+          thread_id: string
+          user_id: string
+        }
+        Insert: {
+          book_id?: string | null
+          content: string
+          created_at?: string
+          id?: string
+          role: string
+          thread_id?: string
+          user_id: string
+        }
+        Update: {
+          book_id?: string | null
+          content?: string
+          created_at?: string
+          id?: string
+          role?: string
+          thread_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dipa_messages_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "books"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      institution_assignments: {
+        Row: {
+          book_id: string | null
+          cohort_id: string | null
+          created_at: string
+          created_by: string | null
+          due_at: string | null
+          id: string
+          institution_id: string
+          instructions: string
+          title: string
+        }
+        Insert: {
+          book_id?: string | null
+          cohort_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          due_at?: string | null
+          id?: string
+          institution_id: string
+          instructions?: string
+          title: string
+        }
+        Update: {
+          book_id?: string | null
+          cohort_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          due_at?: string | null
+          id?: string
+          institution_id?: string
+          instructions?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "institution_assignments_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "books"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "institution_assignments_cohort_id_fkey"
+            columns: ["cohort_id"]
+            isOneToOne: false
+            referencedRelation: "institution_cohorts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "institution_assignments_institution_id_fkey"
+            columns: ["institution_id"]
+            isOneToOne: false
+            referencedRelation: "institutions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      institution_campuses: {
+        Row: {
+          created_at: string
+          id: string
+          institution_id: string
+          location: string | null
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          institution_id: string
+          location?: string | null
+          name: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          institution_id?: string
+          location?: string | null
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "institution_campuses_institution_id_fkey"
+            columns: ["institution_id"]
+            isOneToOne: false
+            referencedRelation: "institutions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      institution_cohorts: {
+        Row: {
+          academic_year: string | null
+          created_at: string
+          department_id: string | null
+          id: string
+          institution_id: string
+          name: string
+        }
+        Insert: {
+          academic_year?: string | null
+          created_at?: string
+          department_id?: string | null
+          id?: string
+          institution_id: string
+          name: string
+        }
+        Update: {
+          academic_year?: string | null
+          created_at?: string
+          department_id?: string | null
+          id?: string
+          institution_id?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "institution_cohorts_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "institution_departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "institution_cohorts_institution_id_fkey"
+            columns: ["institution_id"]
+            isOneToOne: false
+            referencedRelation: "institutions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      institution_departments: {
+        Row: {
+          campus_id: string | null
+          created_at: string
+          id: string
+          institution_id: string
+          name: string
+        }
+        Insert: {
+          campus_id?: string | null
+          created_at?: string
+          id?: string
+          institution_id: string
+          name: string
+        }
+        Update: {
+          campus_id?: string | null
+          created_at?: string
+          id?: string
+          institution_id?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "institution_departments_campus_id_fkey"
+            columns: ["campus_id"]
+            isOneToOne: false
+            referencedRelation: "institution_campuses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "institution_departments_institution_id_fkey"
+            columns: ["institution_id"]
+            isOneToOne: false
+            referencedRelation: "institutions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      institution_invitations: {
+        Row: {
+          accepted_at: string | null
+          cohort_id: string | null
+          created_at: string
+          created_by: string | null
+          email: string
+          expires_at: string
+          id: string
+          institution_id: string
+          role: Database["public"]["Enums"]["institution_role"]
+          token: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          cohort_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          email: string
+          expires_at?: string
+          id?: string
+          institution_id: string
+          role?: Database["public"]["Enums"]["institution_role"]
+          token?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          cohort_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          email?: string
+          expires_at?: string
+          id?: string
+          institution_id?: string
+          role?: Database["public"]["Enums"]["institution_role"]
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "institution_invitations_cohort_id_fkey"
+            columns: ["cohort_id"]
+            isOneToOne: false
+            referencedRelation: "institution_cohorts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "institution_invitations_institution_id_fkey"
+            columns: ["institution_id"]
+            isOneToOne: false
+            referencedRelation: "institutions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      institution_members: {
+        Row: {
+          campus_id: string | null
+          cohort_id: string | null
+          created_at: string
+          department_id: string | null
+          id: string
+          institution_id: string
+          role: Database["public"]["Enums"]["institution_role"]
+          status: Database["public"]["Enums"]["user_status"]
+          user_id: string
+        }
+        Insert: {
+          campus_id?: string | null
+          cohort_id?: string | null
+          created_at?: string
+          department_id?: string | null
+          id?: string
+          institution_id: string
+          role?: Database["public"]["Enums"]["institution_role"]
+          status?: Database["public"]["Enums"]["user_status"]
+          user_id: string
+        }
+        Update: {
+          campus_id?: string | null
+          cohort_id?: string | null
+          created_at?: string
+          department_id?: string | null
+          id?: string
+          institution_id?: string
+          role?: Database["public"]["Enums"]["institution_role"]
+          status?: Database["public"]["Enums"]["user_status"]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_member_campus"
+            columns: ["campus_id"]
+            isOneToOne: false
+            referencedRelation: "institution_campuses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_member_cohort"
+            columns: ["cohort_id"]
+            isOneToOne: false
+            referencedRelation: "institution_cohorts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_member_department"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "institution_departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "institution_members_institution_id_fkey"
+            columns: ["institution_id"]
+            isOneToOne: false
+            referencedRelation: "institutions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      institutions: {
+        Row: {
+          address: string | null
+          ai_config: Json
+          brand_primary: string | null
+          brand_secondary: string | null
+          contact_email: string | null
+          contact_phone: string | null
+          country: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          institution_id: string | null
+          license_expires_at: string | null
+          license_seats: number
+          logo_url: string | null
+          name: string
+          plan: Database["public"]["Enums"]["plan_tier"]
+          region: string | null
+          status: Database["public"]["Enums"]["institution_status"]
+          type: Database["public"]["Enums"]["institution_type"]
+          updated_at: string
+          website: string | null
+        }
+        Insert: {
+          address?: string | null
+          ai_config?: Json
+          brand_primary?: string | null
+          brand_secondary?: string | null
+          contact_email?: string | null
+          contact_phone?: string | null
+          country?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          institution_id?: string | null
+          license_expires_at?: string | null
+          license_seats?: number
+          logo_url?: string | null
+          name: string
+          plan?: Database["public"]["Enums"]["plan_tier"]
+          region?: string | null
+          status?: Database["public"]["Enums"]["institution_status"]
+          type?: Database["public"]["Enums"]["institution_type"]
+          updated_at?: string
+          website?: string | null
+        }
+        Update: {
+          address?: string | null
+          ai_config?: Json
+          brand_primary?: string | null
+          brand_secondary?: string | null
+          contact_email?: string | null
+          contact_phone?: string | null
+          country?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          institution_id?: string | null
+          license_expires_at?: string | null
+          license_seats?: number
+          logo_url?: string | null
+          name?: string
+          plan?: Database["public"]["Enums"]["plan_tier"]
+          region?: string | null
+          status?: Database["public"]["Enums"]["institution_status"]
+          type?: Database["public"]["Enums"]["institution_type"]
+          updated_at?: string
+          website?: string | null
+        }
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          body: string
+          created_at: string
+          from_user_id: string | null
+          id: string
+          kind: Database["public"]["Enums"]["notification_kind"]
+          needs_response: boolean
+          read: boolean
+          response: Json | null
+          title: string
+          to_admin: boolean
+          user_id: string | null
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          from_user_id?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["notification_kind"]
+          needs_response?: boolean
+          read?: boolean
+          response?: Json | null
+          title: string
+          to_admin?: boolean
+          user_id?: string | null
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          from_user_id?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["notification_kind"]
+          needs_response?: boolean
+          read?: boolean
+          response?: Json | null
+          title?: string
+          to_admin?: boolean
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      platform_settings: {
+        Row: {
+          dipa_enabled: boolean
+          id: boolean
+          payments_enabled: boolean
+          platform_name: string
+          pwa_prompt: boolean
+          support_email: string
+          test_mode: boolean
+          updated_at: string
+        }
+        Insert: {
+          dipa_enabled?: boolean
+          id?: boolean
+          payments_enabled?: boolean
+          platform_name?: string
+          pwa_prompt?: boolean
+          support_email?: string
+          test_mode?: boolean
+          updated_at?: string
+        }
+        Update: {
+          dipa_enabled?: boolean
+          id?: boolean
+          payments_enabled?: boolean
+          platform_name?: string
+          pwa_prompt?: boolean
+          support_email?: string
+          test_mode?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      portfolio_items: {
+        Row: {
+          created_at: string
+          description: string
+          file_path: string | null
+          id: string
+          kind: string
+          link: string | null
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string
+          file_path?: string | null
+          id?: string
+          kind?: string
+          link?: string | null
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          file_path?: string | null
+          id?: string
+          kind?: string
+          link?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          account_type: Database["public"]["Enums"]["account_type"]
+          adesua_id: string
+          bio: string | null
+          career_interests: string[]
+          created_at: string
+          email: string | null
+          goals: string[]
+          id: string
+          institution_name: string
+          language: string
+          last_seen: string
+          level: Database["public"]["Enums"]["learning_level"]
+          name: string
+          online: boolean
+          photo_url: string | null
+          plan: Database["public"]["Enums"]["plan_tier"]
+          skills: string[]
+          status: Database["public"]["Enums"]["user_status"]
+          updated_at: string
+        }
+        Insert: {
+          account_type?: Database["public"]["Enums"]["account_type"]
+          adesua_id: string
+          bio?: string | null
+          career_interests?: string[]
+          created_at?: string
+          email?: string | null
+          goals?: string[]
+          id: string
+          institution_name?: string
+          language?: string
+          last_seen?: string
+          level?: Database["public"]["Enums"]["learning_level"]
+          name?: string
+          online?: boolean
+          photo_url?: string | null
+          plan?: Database["public"]["Enums"]["plan_tier"]
+          skills?: string[]
+          status?: Database["public"]["Enums"]["user_status"]
+          updated_at?: string
+        }
+        Update: {
+          account_type?: Database["public"]["Enums"]["account_type"]
+          adesua_id?: string
+          bio?: string | null
+          career_interests?: string[]
+          created_at?: string
+          email?: string | null
+          goals?: string[]
+          id?: string
+          institution_name?: string
+          language?: string
+          last_seen?: string
+          level?: Database["public"]["Enums"]["learning_level"]
+          name?: string
+          online?: boolean
+          photo_url?: string | null
+          plan?: Database["public"]["Enums"]["plan_tier"]
+          skills?: string[]
+          status?: Database["public"]["Enums"]["user_status"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      progress: {
+        Row: {
+          achievements: string[]
+          answers: Json
+          completed_lessons: number
+          last_active_date: string | null
+          reading: Json
+          streak: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          achievements?: string[]
+          answers?: Json
+          completed_lessons?: number
+          last_active_date?: string | null
+          reading?: Json
+          streak?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          achievements?: string[]
+          answers?: Json
+          completed_lessons?: number
+          last_active_date?: string | null
+          reading?: Json
+          streak?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      saved_items: {
+        Row: {
+          created_at: string
+          id: string
+          item_id: string
+          item_type: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          item_id: string
+          item_type: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          item_id?: string
+          item_type?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      scholarships: {
+        Row: {
+          category: string
+          cover_url: string | null
+          created_at: string
+          created_by: string | null
+          description: string
+          duration: string
+          eligibility: string
+          funding: string
+          id: string
+          location: string
+          name: string
+          programs_covered: string
+          published: boolean
+          updated_at: string
+          website: string
+        }
+        Insert: {
+          category?: string
+          cover_url?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          duration?: string
+          eligibility?: string
+          funding?: string
+          id?: string
+          location?: string
+          name: string
+          programs_covered?: string
+          published?: boolean
+          updated_at?: string
+          website?: string
+        }
+        Update: {
+          category?: string
+          cover_url?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          duration?: string
+          eligibility?: string
+          funding?: string
+          id?: string
+          location?: string
+          name?: string
+          programs_covered?: string
+          published?: boolean
+          updated_at?: string
+          website?: string
+        }
+        Relationships: []
+      }
+      schools: {
+        Row: {
+          category: string
+          cover_url: string | null
+          created_at: string
+          created_by: string | null
+          description: string
+          fees: string
+          id: string
+          location: string
+          name: string
+          programs: string
+          published: boolean
+          requirements: string
+          updated_at: string
+          website: string
+        }
+        Insert: {
+          category?: string
+          cover_url?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          fees?: string
+          id?: string
+          location?: string
+          name: string
+          programs?: string
+          published?: boolean
+          requirements?: string
+          updated_at?: string
+          website?: string
+        }
+        Update: {
+          category?: string
+          cover_url?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          fees?: string
+          id?: string
+          location?: string
+          name?: string
+          programs?: string
+          published?: boolean
+          requirements?: string
+          updated_at?: string
+          website?: string
+        }
+        Relationships: []
+      }
+      subscriptions: {
+        Row: {
+          created_at: string
+          id: string
+          institution_id: string | null
+          period_end: string | null
+          period_start: string | null
+          plan: Database["public"]["Enums"]["plan_tier"]
+          provider: string | null
+          provider_ref: string | null
+          seats: number
+          status: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          institution_id?: string | null
+          period_end?: string | null
+          period_start?: string | null
+          plan?: Database["public"]["Enums"]["plan_tier"]
+          provider?: string | null
+          provider_ref?: string | null
+          seats?: number
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          institution_id?: string | null
+          period_end?: string | null
+          period_start?: string | null
+          plan?: Database["public"]["Enums"]["plan_tier"]
+          provider?: string | null
+          provider_ref?: string | null
+          seats?: number
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscriptions_institution_id_fkey"
+            columns: ["institution_id"]
+            isOneToOne: false
+            referencedRelation: "institutions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      verification_docs: {
+        Row: {
+          file_name: string
+          file_path: string
+          id: string
+          uploaded_at: string
+          user_id: string
+        }
+        Insert: {
+          file_name?: string
+          file_path: string
+          id?: string
+          uploaded_at?: string
+          user_id: string
+        }
+        Update: {
+          file_name?: string
+          file_path?: string
+          id?: string
+          uploaded_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      admin_metrics: { Args: never; Returns: Json }
+      generate_adesua_id: { Args: never; Returns: string }
+      generate_institution_id: { Args: never; Returns: string }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      is_admin: { Args: never; Returns: boolean }
+      is_approved: { Args: never; Returns: boolean }
+      is_institution_admin: {
+        Args: { _institution_id: string }
+        Returns: boolean
+      }
+      is_institution_member: {
+        Args: { _institution_id: string }
+        Returns: boolean
+      }
+      request_user_info: {
+        Args: { _message: string; _user_id: string }
+        Returns: string
+      }
+      respond_to_request: {
+        Args: { _docs?: Json; _message: string; _notification_id: string }
+        Returns: undefined
+      }
+      set_user_role: {
+        Args: {
+          _grant?: boolean
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: undefined
+      }
+      set_user_status: {
+        Args: {
+          _note?: string
+          _status: Database["public"]["Enums"]["user_status"]
+          _user_id: string
+        }
+        Returns: undefined
+      }
+      touch_progress: { Args: never; Returns: Json }
+      write_audit: {
+        Args: { _action: string; _metadata?: Json; _target: string }
+        Returns: undefined
+      }
+    }
+    Enums: {
+      access_tier: "free" | "basic" | "growth" | "pro" | "one_time" | "external"
+      account_type: "individual" | "institution" | "admin"
+      announcement_status: "draft" | "published" | "scheduled"
+      app_role: "admin" | "moderator" | "user"
+      content_kind: "adesua" | "third_party" | "external"
+      content_status:
+        | "draft"
+        | "pending_review"
+        | "approved"
+        | "rejected"
+        | "published"
+        | "archived"
+      institution_role:
+        | "institution_admin"
+        | "institution_staff"
+        | "institution_learner"
+      institution_status: "pending" | "approved" | "suspended" | "rejected"
+      institution_type:
+        | "school"
+        | "college"
+        | "university"
+        | "tvet"
+        | "apprenticeship"
+        | "government_agency"
+        | "ngo"
+        | "corporate"
+      learning_level: "JHS" | "SHS" | "Tertiary" | "Professional"
+      notification_kind:
+        | "system"
+        | "verification"
+        | "announcement"
+        | "reply"
+        | "assignment"
+      plan_tier: "none" | "basic" | "growth" | "pro"
+      user_status:
+        | "pending"
+        | "info_requested"
+        | "approved"
+        | "rejected"
+        | "suspended"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      access_tier: ["free", "basic", "growth", "pro", "one_time", "external"],
+      account_type: ["individual", "institution", "admin"],
+      announcement_status: ["draft", "published", "scheduled"],
+      app_role: ["admin", "moderator", "user"],
+      content_kind: ["adesua", "third_party", "external"],
+      content_status: [
+        "draft",
+        "pending_review",
+        "approved",
+        "rejected",
+        "published",
+        "archived",
+      ],
+      institution_role: [
+        "institution_admin",
+        "institution_staff",
+        "institution_learner",
+      ],
+      institution_status: ["pending", "approved", "suspended", "rejected"],
+      institution_type: [
+        "school",
+        "college",
+        "university",
+        "tvet",
+        "apprenticeship",
+        "government_agency",
+        "ngo",
+        "corporate",
+      ],
+      learning_level: ["JHS", "SHS", "Tertiary", "Professional"],
+      notification_kind: [
+        "system",
+        "verification",
+        "announcement",
+        "reply",
+        "assignment",
+      ],
+      plan_tier: ["none", "basic", "growth", "pro"],
+      user_status: [
+        "pending",
+        "info_requested",
+        "approved",
+        "rejected",
+        "suspended",
+      ],
+    },
+  },
+} as const
