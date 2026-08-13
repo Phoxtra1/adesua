@@ -20,12 +20,48 @@ import {
   GraduationCap,
   LineChart,
   Building2,
+  ArrowRight,
 } from "lucide-react";
-import hero1 from "@/assets/hero-1.jpg";
-import hero2 from "@/assets/hero-2.jpg";
-import hero3 from "@/assets/hero-3.jpg";
 
-const heroes = [hero1, hero2, hero3];
+// Premium High-Quality Unsplash Images aligned to the required slide descriptions:
+// SLIDE 1 - LEARNING: African students learning collaboratively in a modern library, classroom or university environment.
+const slide1Img = "https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1200&q=80";
+// SLIDE 2 - CAREER DISCOVERY: African student(s) exploring technology, science, engineering, business or another professional environment.
+const slide2Img = "https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=1200&q=80";
+// SLIDE 3 - APPRENTICESHIP: A young apprentice successfully completing a practical task in skilled-trade (technology, engineering, construction, automotive, etc)
+const slide3Img = "https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&w=1200&q=80";
+// SLIDE 4 - DIPA: African student using a laptop/tablet in a modern learning environment, subtle intelligent/technology atmosphere.
+const slide4Img = "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1200&q=80";
+// SLIDE 5 - OPPORTUNITY: Students celebrating academic or skilled achievement, graduation, or a meaningful milestone.
+const slide5Img = "https://images.unsplash.com/photo-1543269865-cbf427effbad?auto=format&fit=crop&w=1200&q=80";
+
+const carouselSlides = [
+  {
+    image: slide1Img,
+    headline: "Skills that lead to real opportunity.",
+    alt: "African students studying together collaboratively in a modern university library",
+  },
+  {
+    image: slide2Img,
+    headline: "Discover where your potential can take you.",
+    alt: "African student working on software technology and professional business planning",
+  },
+  {
+    image: slide3Img,
+    headline: "Your Career Is More Than Academics.",
+    alt: "Young skilled engineering apprentice completing a practical design project with a sense of accomplishment",
+  },
+  {
+    image: slide4Img,
+    headline: "Learn with intelligent guidance from Dipa.",
+    alt: "African student using advanced software on a laptop in a modern study environment",
+  },
+  {
+    image: slide5Img,
+    headline: "Your next opportunity starts here.",
+    alt: "Graduates and students celebrating successful completion of learning milestones",
+  },
+];
 
 const landingFeatures = [
   {
@@ -66,6 +102,7 @@ export default function Index() {
   const [slide, setSlide] = useState(0);
   const [applyModalOpen, setApplyModalOpen] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
+  const [touchStart, setTouchStart] = useState<number | null>(null);
 
   // Smooth initial page load animation
   useEffect(() => {
@@ -75,15 +112,40 @@ export default function Index() {
     return () => clearTimeout(loaderTimer);
   }, []);
 
-  // Hero image carousel
+  // Hero image carousel automatic progression (5-6 seconds)
   useEffect(() => {
-    const t = setInterval(() => setSlide((s) => (s + 1) % heroes.length), 5000);
+    const t = setInterval(() => {
+      setSlide((s) => (s + 1) % carouselSlides.length);
+    }, 5500);
     return () => clearInterval(t);
   }, []);
 
   const open = (t: "signin" | "signup") => {
     setTab(t);
     setAuthOpen(true);
+  };
+
+  // Mobile swipe support for carousel
+  const handleTouchStart = (e: React.TouchEvent) => {
+    setTouchStart(e.targetTouches[0].clientX);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (touchStart === null) return;
+    const currentTouch = e.targetTouches[0].clientX;
+    const diff = touchStart - currentTouch;
+
+    // Trigger on meaningful swipe distance (50px)
+    if (Math.abs(diff) > 50) {
+      if (diff > 0) {
+        // Swiped left, show next slide
+        setSlide((s) => (s + 1) % carouselSlides.length);
+      } else {
+        // Swiped right, show previous slide
+        setSlide((s) => (s - 1 + carouselSlides.length) % carouselSlides.length);
+      }
+      setTouchStart(null);
+    }
   };
 
   if (initialLoading) {
@@ -95,25 +157,33 @@ export default function Index() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF6F0] flex flex-col justify-between text-slate-900 font-sans">
-      {/* Top Header Menu Bar - Matches Left Screenshot Spec */}
-      <header className="w-full bg-[#FAF6F0] border-b border-amber-900/5">
+    <div className="min-h-screen bg-[#FAF6F0] flex flex-col justify-between text-slate-900 font-sans antialiased overflow-x-hidden">
+      {/*
+        1. HEADER / NAVIGATION REFINEMENT
+        Subtle warm/off-white translucent sticky/backdrop-blur navigation bar.
+        Added border-b border-slate-200/40, modern visual balance, and premium shadows.
+      */}
+      <header className="sticky top-0 z-40 w-full bg-[#FAF6F0]/85 backdrop-blur-md border-b border-slate-200/40 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.02)] transition-all duration-300">
         <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-6 md:px-10">
-          {/* Top Left: Logo Icon ONLY (No Adesua text beside icon) */}
+          {/* Logo with perfect vertical centering */}
           <div className="flex items-center">
-            <Logo withText={false} size={46} />
+            <Logo withText={false} size={44} />
           </div>
 
-          {/* Top Right: Apply text link & Get Started Pill Button */}
-          <div className="flex items-center gap-6">
+          {/*
+            Navigation Items & Actions
+            Dark Navy Hover Transition (Not Orange) to indicate Interaction/Navigation vs Action.
+          */}
+          <div className="flex items-center gap-8">
             <button
               onClick={() => setApplyModalOpen(true)}
-              className="text-sm font-medium text-slate-700 hover:text-slate-950 transition-colors"
+              className="relative text-sm font-semibold text-[#0F172A] hover:text-[#1E293B] transition-colors duration-200 py-1.5 group font-sans"
             >
               Apply
+              <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-[#0F172A] transition-all duration-300 group-hover:w-full" />
             </button>
             <Button
-              className="rounded-full bg-[#E87A24] hover:bg-[#D66C1B] text-white px-6 py-2.5 text-sm font-semibold shadow-sm transition-transform active:scale-95"
+              className="rounded-full bg-[#E87A24] hover:bg-[#0F172A] text-white px-6 py-2.5 text-sm font-bold shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 active:scale-95"
               onClick={() => open("signup")}
             >
               Get Started
@@ -122,31 +192,45 @@ export default function Index() {
         </div>
       </header>
 
-      {/* Main Hero Section - Matches Left Screenshot Spec */}
-      <section className="relative w-full bg-gradient-to-br from-[#FAF5EE] via-[#F8F1E9] to-[#F2EBFA] py-10 md:py-20">
-        <div className="mx-auto max-w-7xl px-6 md:px-10 grid grid-cols-1 md:grid-cols-12 gap-12 items-center">
+      {/*
+        Main Hero Section
+        Foundation: Warm cream/off-white background.
+        Visual depth: Soft purple atmospheric glow, subtle warmth around CTA, and extremely subtle decorative gradients.
+      */}
+      <section className="relative w-full bg-[#FAF6F0] overflow-hidden py-10 md:py-20">
+        {/* Soft, beautiful abstract glowing elements */}
+        <div className="absolute top-1/4 right-1/4 w-[450px] h-[450px] bg-purple-200/20 rounded-full blur-[100px] pointer-events-none" />
+        <div className="absolute bottom-1/4 left-1/4 w-[350px] h-[350px] bg-amber-100/30 rounded-full blur-[80px] pointer-events-none" />
+
+        <div className="mx-auto max-w-7xl px-6 md:px-10 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center relative z-10">
           
-          {/* Left Hero Content */}
-          <div className="md:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/60 bg-[#F7EEDD] px-4 py-1.5 text-xs font-semibold text-amber-900 shadow-sm">
-              <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+          {/* Left Hero Content with Staggered Entrance Animations */}
+          <div className="lg:col-span-6 space-y-6 flex flex-col justify-center animate-in fade-in slide-in-from-bottom-6 duration-1000 ease-out fill-mode-both">
+            {/* 1. Badge (Fades & slides in first) */}
+            <div className="self-start inline-flex items-center gap-2 rounded-full border border-amber-300/40 bg-[#F7EEDD]/90 px-4 py-1.5 text-xs font-bold text-amber-900 shadow-sm animate-in fade-in slide-in-from-bottom-3 delay-150 duration-700 fill-mode-both">
+              <Sparkles className="h-3.5 w-3.5 text-amber-600 animate-pulse" />
               <span>AI-Powered Learning Platform</span>
             </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-900 leading-[1.08] font-serif">
+            {/* 2. Headline */}
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-900 leading-[1.08] font-serif animate-in fade-in slide-in-from-bottom-4 delay-300 duration-700 fill-mode-both">
               Learn Smarter. <br />
               Grow Confidently. <br />
-              <span className="text-[#5B3E96]">Rise Higher.</span>
+              <span className="text-[#5B3E96] relative">
+                Rise Higher.
+              </span>
             </h1>
 
-            <p className="max-w-xl text-base md:text-lg text-slate-600 leading-relaxed font-sans">
+            {/* 3. Description */}
+            <p className="max-w-xl text-base md:text-lg text-slate-600 leading-relaxed font-sans animate-in fade-in slide-in-from-bottom-4 delay-500 duration-700 fill-mode-both">
               Discover a modern learning experience designed to help students explore career pathways, prepare for their future, access trusted educational resources, and learn with intelligent guidance from Dipa. Whether you're building skills, planning your career, or pursuing scholarships, Adesua empowers you every step of the way.
             </p>
 
-            <div className="flex flex-wrap items-center gap-4 pt-3">
+            {/* 4. Main CTAs */}
+            <div className="flex flex-wrap items-center gap-4 pt-3 animate-in fade-in slide-in-from-bottom-4 delay-700 duration-700 fill-mode-both">
               <Button
                 size="lg"
-                className="rounded-full bg-[#E87A24] hover:bg-[#D66C1B] text-white px-8 py-6 text-base font-semibold shadow-md transition-all active:scale-95"
+                className="rounded-full bg-[#E87A24] hover:bg-[#0F172A] text-white px-8 py-6 text-base font-bold shadow-md hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 active:scale-95"
                 onClick={() => open("signup")}
               >
                 Get Started
@@ -154,7 +238,7 @@ export default function Index() {
               <Button
                 size="lg"
                 variant="outline"
-                className="rounded-full border-slate-300 bg-white/90 hover:bg-white text-slate-800 px-7 py-6 text-base font-medium shadow-sm transition-all"
+                className="rounded-full border-slate-200 bg-white/95 hover:bg-white text-slate-800 px-7 py-6 text-base font-semibold shadow-sm hover:shadow-md hover:border-slate-300 transition-all duration-200 active:scale-95"
                 onClick={() => setApplyModalOpen(true)}
               >
                 Explore Institutions
@@ -162,36 +246,97 @@ export default function Index() {
             </div>
           </div>
 
-          {/* Right Hero Image Card */}
-          <div className="md:col-span-5 relative w-full aspect-[4/3] md:aspect-[4/3.4] overflow-hidden rounded-[2.2rem] border border-slate-200/70 shadow-2xl">
-            {heroes.map((src, i) => (
-              <img
-                key={src}
-                src={src}
-                alt="Skills that lead to real opportunity"
-                loading={i === 0 ? "eager" : "lazy"}
-                className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${
-                  i === slide ? "opacity-100" : "opacity-0"
-                }`}
-              />
-            ))}
-            
-            {/* Card Overlay Text & Indicator Dots */}
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent p-7 flex flex-col justify-end">
-              <h2 className="text-xl md:text-2xl font-serif text-white font-medium drop-shadow-sm mb-4">
-                Skills that lead to real opportunity
-              </h2>
-              <div className="flex items-center gap-2">
-                {heroes.map((_, i) => (
-                  <button
-                    key={i}
-                    aria-label={`Slide ${i + 1}`}
-                    onClick={() => setSlide(i)}
-                    className={`h-1.5 rounded-full transition-all ${
-                      i === slide ? "w-7 bg-[#E87A24]" : "w-2 bg-white/60"
-                    }`}
+          {/* Right Hero Carousel with Interactive Floating Cards & Smooth Scale Animation */}
+          <div className="lg:col-span-6 relative flex items-center justify-center animate-in fade-in zoom-in-95 delay-300 duration-1000 ease-out fill-mode-both">
+            {/*
+              Floating Card 1: Dipa
+              Positioned upper-left to stand out elegantly without covering faces.
+            */}
+            <div className="absolute -left-4 sm:left-4 top-4 z-20 bg-white/95 backdrop-blur-md rounded-2xl p-4 shadow-[0_10px_30px_rgba(0,0,0,0.06)] border border-slate-100 max-w-[190px] animate-in fade-in slide-in-from-left-6 delay-1000 duration-1000 fill-mode-both motion-safe:animate-[float_6s_ease-in-out_infinite]">
+              <div className="flex items-center gap-1.5 mb-1">
+                <span className="text-sm">✨</span>
+                <span className="font-bold text-xs text-[#5B3E96] tracking-wide uppercase">Dipa</span>
+              </div>
+              <p className="text-[11px] text-slate-500 font-sans leading-relaxed mb-2">
+                Your intelligent learning companion
+              </p>
+              <button
+                onClick={() => open("signup")}
+                className="text-[11px] font-bold text-[#5B3E96] hover:text-[#422D70] inline-flex items-center gap-1 transition-colors"
+              >
+                Ask Dipa <ArrowRight className="h-3 w-3" />
+              </button>
+            </div>
+
+            {/*
+              Floating Card 2: Career Pathway
+              Positioned lower-right as requested.
+            */}
+            <div className="absolute -right-4 sm:right-4 bottom-14 sm:bottom-16 z-20 bg-white/95 backdrop-blur-md rounded-2xl p-4 shadow-[0_10px_30px_rgba(0,0,0,0.06)] border border-slate-100 max-w-[200px] animate-in fade-in slide-in-from-right-6 delay-1000 duration-1000 fill-mode-both motion-safe:animate-[float-delayed_6s_ease-in-out_infinite]">
+              <div className="flex items-center gap-1.5 mb-1">
+                <span className="text-sm">🎓</span>
+                <span className="font-bold text-xs text-[#E87A24] tracking-wide uppercase">Career Pathway</span>
+              </div>
+              <p className="text-[11px] text-slate-500 font-sans leading-relaxed mb-2">
+                Discover where your skills can take you
+              </p>
+              <button
+                onClick={() => open("signup")}
+                className="text-[11px] font-bold text-[#E87A24] hover:text-[#C56417] inline-flex items-center gap-1 transition-colors"
+              >
+                Explore <ArrowRight className="h-3 w-3" />
+              </button>
+            </div>
+
+            {/* Carousel Container */}
+            <div
+              className="relative w-full aspect-[4/3] sm:aspect-[4/3.2] overflow-hidden rounded-[2.2rem] border border-slate-200/50 shadow-2xl bg-slate-900 group"
+              onTouchStart={handleTouchStart}
+              onTouchMove={handleTouchMove}
+            >
+              {/* Carousel Images Crossfade */}
+              {carouselSlides.map((slideObj, i) => (
+                <div
+                  key={slideObj.image}
+                  className={`absolute inset-0 h-full w-full transition-all duration-1000 ease-in-out ${
+                    i === slide ? "opacity-100 scale-100 pointer-events-auto" : "opacity-0 scale-105 pointer-events-none"
+                  }`}
+                >
+                  <img
+                    src={slideObj.image}
+                    alt={slideObj.alt}
+                    loading={i === 0 ? "eager" : "lazy"}
+                    className="absolute inset-0 h-full w-full object-cover select-none"
                   />
-                ))}
+
+                  {/* Subtle Dark Gradient Overlay at the bottom where text overlay sits */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent" />
+                </div>
+              ))}
+
+              {/* Editorial typography overlay displaying concise bottom-aligned titles */}
+              <div className="absolute bottom-0 inset-x-0 p-6 sm:p-8 flex flex-col justify-end z-10">
+                <div className="min-h-[50px] flex items-end">
+                  <h2 className="text-lg sm:text-2xl font-serif text-white font-medium drop-shadow-sm mb-4 leading-snug tracking-tight transition-all duration-500">
+                    {carouselSlides[slide].headline}
+                  </h2>
+                </div>
+
+                {/* Dot Navigation Indicators */}
+                <div className="flex items-center gap-2.5">
+                  {carouselSlides.map((_, i) => (
+                    <button
+                      key={i}
+                      aria-label={`Slide ${i + 1}`}
+                      onClick={() => setSlide(i)}
+                      className={`h-2 rounded-full transition-all duration-300 ${
+                        i === slide
+                          ? "w-8 bg-[#E87A24]"
+                          : "w-2 bg-white/40 hover:bg-white/70"
+                      }`}
+                    />
+                  ))}
+                </div>
               </div>
             </div>
           </div>
@@ -199,7 +344,25 @@ export default function Index() {
         </div>
       </section>
 
-      {/* 6 Feature Cards Section - Matches Right Screenshot Spec */}
+      {/* CSS Floating Animation Keyframes (Injected dynamically into page for smooth visual support) */}
+      <style>{`
+        @keyframes float {
+          0%, 100% { transform: translateY(0px); }
+          50% { transform: translateY(-8px); }
+        }
+        @keyframes float-delayed {
+          0%, 100% { transform: translateY(0px); }
+          50% { transform: translateY(8px); }
+        }
+        .motion-safe\\:animate-\\[float_6s_ease-in-out_infinite\\] {
+          animation: float 6s ease-in-out infinite;
+        }
+        .motion-safe\\:animate-\\[float-delayed_6s_ease-in-out_infinite\\] {
+          animation: float-delayed 6s ease-in-out infinite;
+        }
+      `}</style>
+
+      {/* 6 Feature Cards Section (UNTOUCHED / KEPT AS IS) */}
       <section className="w-full bg-[#FAF7F2] py-16 md:py-24 border-t border-slate-200/50">
         <div className="mx-auto max-w-7xl px-6 md:px-10">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
@@ -225,7 +388,51 @@ export default function Index() {
         </div>
       </section>
 
-      {/* Security Operational Footer */}
+      {/*
+        NEW FINAL CTA SECTION — IMMEDIATELY BEFORE FOOTER
+        Large rounded container using a premium deep navy/purple gradient.
+        Features soft glowing backgrounds, light supporting text, a primary orange CTA,
+        and an outlined secondary CTA which matches the hover actions premium layout.
+      */}
+      <section className="w-full bg-[#FAF7F2] pb-20 px-6 md:px-10">
+        <div className="mx-auto max-w-6xl relative overflow-hidden rounded-[2.5rem] bg-gradient-to-tr from-[#0F172A] via-[#1E1B4B] to-[#5B3E96] p-8 sm:p-12 md:p-16 text-center shadow-2xl border border-white/5">
+          {/* Subtle atmospheric orange/purple glowing orbs inside final CTA */}
+          <div className="absolute -top-12 -left-12 w-48 h-48 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-24 -right-12 w-72 h-72 bg-purple-500/20 rounded-full blur-3xl pointer-events-none" />
+
+          <div className="relative z-10 max-w-2xl mx-auto space-y-6">
+            <span className="text-xs font-bold uppercase tracking-widest text-[#E87A24] bg-amber-500/10 px-4 py-1.5 rounded-full inline-block">
+              Start Your Journey
+            </span>
+            <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold font-serif text-white tracking-tight leading-tight">
+              Your Future Starts With One Step.
+            </h2>
+            <p className="text-sm sm:text-base text-slate-300 font-sans leading-relaxed">
+              Learn something new. Discover your path. Find your opportunity. Get intelligent guidance from Dipa.
+            </p>
+
+            <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
+              <Button
+                size="lg"
+                className="rounded-full bg-[#E87A24] hover:bg-white hover:text-[#0F172A] text-white px-8 py-6 text-base font-bold shadow-md hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 active:scale-95"
+                onClick={() => open("signup")}
+              >
+                Get Started
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                className="rounded-full border-white/20 bg-white/5 hover:bg-white/15 text-white px-7 py-6 text-base font-semibold shadow-sm transition-all duration-200 active:scale-95 hover:border-white/40"
+                onClick={() => setApplyModalOpen(true)}
+              >
+                Explore Adesua
+              </Button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Security Operational Footer (UNTOUCHED / KEPT AS IS) */}
       <footer className="border-t border-slate-200/70 bg-[#FAF6F0] py-5">
         <div className="mx-auto flex max-w-7xl flex-col sm:flex-row items-center justify-between gap-4 px-6 md:px-10 text-xs text-slate-500">
           <p>© 2026 Adesua. Powered by Amineva Global. All rights reserved.</p>
