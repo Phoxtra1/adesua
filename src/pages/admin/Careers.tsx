@@ -140,6 +140,33 @@ export default function AdminCareers() {
                     </Badge>
                   </td>
                   <td className="p-4 text-right space-x-2">
+                    {!c.published ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 text-xs font-semibold text-emerald-700 border-emerald-200 bg-emerald-50 hover:bg-emerald-100"
+                        onClick={async () => {
+                          const updated = { ...c, published: true };
+                          await saveCareer(updated);
+                          toast.success(`"${c.name}" pathway published to student dashboard.`);
+                        }}
+                      >
+                        Publish
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                        onClick={async () => {
+                          const updated = { ...c, published: false };
+                          await saveCareer(updated);
+                          toast.warning(`"${c.name}" pathway reverted to draft mode.`);
+                        }}
+                      >
+                        Unpublish
+                      </Button>
+                    )}
                     <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600 hover:text-slate-900" onClick={() => handleOpenForm(c)}>
                       <Edit className="h-4 w-4" />
                     </Button>

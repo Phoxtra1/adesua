@@ -106,6 +106,7 @@ export default function AdminScholarships() {
                 <th className="p-4">Provider / Grant Name</th>
                 <th className="p-4">Location</th>
                 <th className="p-4">Category</th>
+                <th className="p-4">Status</th>
                 <th className="p-4">Funding Status</th>
                 <th className="p-4 text-right">Actions</th>
               </tr>
@@ -122,11 +123,43 @@ export default function AdminScholarships() {
                   </td>
                   <td className="p-4 font-semibold">{s.category}</td>
                   <td className="p-4">
+                    <Badge className={s.published ? "bg-emerald-50 text-emerald-700 border-emerald-100 hover:bg-emerald-50" : "bg-slate-100 text-slate-700 hover:bg-slate-100"}>
+                      {s.published ? "published" : "draft"}
+                    </Badge>
+                  </td>
+                  <td className="p-4">
                     <Badge className={s.funding === "Fully funded" ? "bg-emerald-50 text-emerald-700 border-emerald-100 hover:bg-emerald-50" : "bg-blue-50 text-blue-700 border-blue-100"}>
                       {s.funding}
                     </Badge>
                   </td>
                   <td className="p-4 text-right space-x-2">
+                    {!s.published ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 text-xs font-semibold text-emerald-700 border-emerald-200 bg-emerald-50 hover:bg-emerald-100"
+                        onClick={async () => {
+                          const updated = { ...s, published: true };
+                          await saveSchol(updated);
+                          toast.success(`"${s.name}" successfully published.`);
+                        }}
+                      >
+                        Publish
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                        onClick={async () => {
+                          const updated = { ...s, published: false };
+                          await saveSchol(updated);
+                          toast.warning(`"${s.name}" retracted to draft mode.`);
+                        }}
+                      >
+                        Unpublish
+                      </Button>
+                    )}
                     <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600 hover:text-slate-900" onClick={() => handleOpenForm(s)}>
                       <Edit className="h-4 w-4" />
                     </Button>
