@@ -1095,6 +1095,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_metrics: { Args: never; Returns: Json }
       generate_adesua_id: { Args: never; Returns: string }
       generate_institution_id: { Args: never; Returns: string }
       has_role: {
@@ -1113,6 +1114,35 @@ export type Database = {
       is_institution_member: {
         Args: { _institution_id: string }
         Returns: boolean
+      }
+      request_user_info: {
+        Args: { _message: string; _user_id: string }
+        Returns: string
+      }
+      respond_to_request: {
+        Args: { _docs?: Json; _message: string; _notification_id: string }
+        Returns: undefined
+      }
+      set_user_role: {
+        Args: {
+          _grant?: boolean
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: undefined
+      }
+      set_user_status: {
+        Args: {
+          _note?: string
+          _status: Database["public"]["Enums"]["user_status"]
+          _user_id: string
+        }
+        Returns: undefined
+      }
+      touch_progress: { Args: never; Returns: Json }
+      write_audit: {
+        Args: { _action: string; _metadata?: Json; _target: string }
+        Returns: undefined
       }
     }
     Enums: {
