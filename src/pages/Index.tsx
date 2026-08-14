@@ -102,16 +102,7 @@ export default function Index() {
   const [tab, setTab] = useState<"signin" | "signup">("signup");
   const [slide, setSlide] = useState(0);
   const [applyModalOpen, setApplyModalOpen] = useState(false);
-  const [initialLoading, setInitialLoading] = useState(true);
   const [touchStart, setTouchStart] = useState<number | null>(null);
-
-  // Smooth initial page load animation
-  useEffect(() => {
-    const loaderTimer = setTimeout(() => {
-      setInitialLoading(false);
-    }, 1400);
-    return () => clearTimeout(loaderTimer);
-  }, []);
 
   // Hero image carousel automatic progression (5-6 seconds)
   useEffect(() => {
@@ -148,14 +139,6 @@ export default function Index() {
       setTouchStart(null);
     }
   };
-
-  if (initialLoading) {
-    return (
-      <div className="fixed inset-x-0 inset-y-0 z-50 flex items-center justify-center bg-[#FAF6F0]">
-        <PlatformLoader size={80} label="Initializing Adesua Platform..." />
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-[#FAF6F0] flex flex-col justify-between text-slate-900 font-sans antialiased overflow-x-hidden">
@@ -433,7 +416,7 @@ export default function Index() {
                 className="rounded-full border-white/20 bg-white/5 hover:bg-white/15 text-white px-7 py-6 text-base font-semibold shadow-sm transition-all duration-200 active:scale-95 hover:border-white/40"
                 asChild
               >
-                <a href="https://as.amineva.com/apps/adesua">
+                <a href="https://www.amineva.com/apps/adesua" target="_blank" rel="noopener noreferrer">
                   Explore Adesua
                 </a>
               </Button>
