@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useEffect } from "react";
 import { useApp } from "@/lib/store";
+import { PlatformLoader } from "@/components/ui/platform-loader";
 import Index from "./pages/Index";
 import Pending from "./pages/Pending";
 import Dashboard from "./pages/Dashboard";
@@ -22,7 +23,15 @@ function ThemeSync() {
 }
 
 function RequireUser({ children }: { children: JSX.Element }) {
+  const ready = useApp((s) => s.ready);
   const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId));
+  if (!ready) {
+    return (
+      <div className="fixed inset-0 flex items-center justify-center bg-[#FAF6F0]">
+        <PlatformLoader size={60} label="Loading session..." />
+      </div>
+    );
+  }
   if (!user) return <Navigate to="/" replace />;
   if (user.accountType === "admin") return <Navigate to="/admin" replace />;
   if (user.status !== "approved") return <Navigate to="/pending" replace />;

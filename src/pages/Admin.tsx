@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -36,6 +37,10 @@ import {
   ShieldCheck,
   Trash2,
   Users,
+  MessageSquare,
+  Send,
+  FileText,
+  CheckCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -153,56 +158,189 @@ function Overview() {
 
 function UsersPanel() {
   const users = useApp((s) => s.users.filter((u) => u.accountType !== "admin"));
+  const notifications = useApp((s) => s.notifications);
   const setStatus = useApp((s) => s.setUserStatus);
   const requestInfo = useApp((s) => s.requestInfo);
   const remove = useApp((s) => s.deleteUser);
-  const [ask, setAsk] = useState<User | null>(null);
+
+  const [subTab, setSubTab] = useState<"all" | "pending" | "info_requested" | "approved" | "suspended">("all");
+  const [askUser, setAskUser] = useState<User | null>(null);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [selectedUserId, setSelectedUserId] = useState<string>("");
   const [msg, setMsg] = useState("");
+  const [activeDialogTab, setActiveDialogTab] = useState<"compose" | "history">("compose");
+
+  const pendingUsers = users.filter((u) => u.status === "pending");
+  const infoUsers = users.filter((u) => u.status === "info_requested");
+  const approvedUsers = users.filter((u) => u.status === "approved");
+  const suspendedUsers = users.filter((u) => u.status === "suspended");
+
+  const filteredUsers = subTab === "all" 
+    ? users 
+    : subTab === "pending" 
+    ? pendingUsers 
+    : subTab === "info_requested" 
+    ? infoUsers 
+    : subTab === "approved" 
+    ? approvedUsers 
+    : suspendedUsers;
+
+  const PRESET_TEMPLATES = [
+    {
+      label: "Student ID Card",
+      text: "Please upload a clear scanned copy or photo of your official Student ID card for account verification."
+    },
+    {
+      label: "Enrollment Proof",
+      text: "Please provide an official admission letter, fee statement, or enrolment confirmation from your institution."
+    },
+    {
+      label: "Level & Program Details",
+      text: "Please confirm your exact academic program/department and current year level."
+    },
+    {
+      label: "General Clarification",
+      text: "An administrator requires further information regarding your application before granting full access."
+    }
+  ];
+
+  const handleOpenComposer = (u?: User) => {
+    if (u) {
+      setAskUser(u);
+      setSelectedUserId(u.id);
+    } else {
+      const defaultUser = pendingUsers[0] || infoUsers[0] || users[0];
+      setAskUser(defaultUser || null);
+      setSelectedUserId(defaultUser?.id || "");
+    }
+    setMsg("");
+    setActiveDialogTab("compose");
+    setComposerOpen(true);
+  };
+
+  const handleSendRequest = async () => {
+    const targetId = askUser?.id || selectedUserId;
+    if (!targetId) {
+      toast.error("Please select a learner to send request info.");
+      return;
+    }
+    if (!msg.trim()) {
+      toast.error("Please enter a request message.");
+      return;
+    }
+
+    try {
+      await requestInfo(targetId, msg.trim());
+      toast.success("Information request sent successfully!");
+      setComposerOpen(false);
+      setAskUser(null);
+      setMsg("");
+    } catch (err: any) {
+      toast.error(err.message || "Failed to send information request.");
+    }
+  };
+
+  const currentUserNotifs = notifications.filter(
+    (n) => askUser && (n.audience === askUser.id || n.fromUserId === askUser.id)
+  );
 
   return (
     <div>
-      <Head title="Users & approvals" sub="Review applications and manage accounts" />
-      {users.length === 0 ? (
-        <div className="surface p-10 text-center text-sm text-muted-foreground">
-          No learner accounts yet.
+      <Head 
+        title="Users & Approvals" 
+        sub="Review learner applications, manage access statuses, and send information requests" 
+      />
+
+      {/* Action Bar & Sub-Tabs Navigation */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <Tabs value={subTab} onValueChange={(v) => setSubTab(v as any)} className="w-full sm:w-auto">
+          <TabsList className="grid grid-cols-5 w-full sm:w-auto">
+            <TabsTrigger value="all" className="text-xs">
+              All ({users.length})
+            </TabsTrigger>
+            <TabsTrigger value="pending" className="text-xs">
+              Pending ({pendingUsers.length})
+            </TabsTrigger>
+            <TabsTrigger value="info_requested" className="text-xs">
+              Request Info ({infoUsers.length})
+            </TabsTrigger>
+            <TabsTrigger value="approved" className="text-xs">
+              Approved ({approvedUsers.length})
+            </TabsTrigger>
+            <TabsTrigger value="suspended" className="text-xs">
+              Suspended ({suspendedUsers.length})
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+
+        <Button 
+          className="action-bg gap-2"
+          onClick={() => handleOpenComposer()}
+        >
+          <MessageSquare className="h-4 w-4" /> Message / Request Info
+        </Button>
+      </div>
+
+      {/* User Cards List */}
+      {filteredUsers.length === 0 ? (
+        <div className="surface p-12 text-center rounded-2xl border bg-card">
+          <Users className="mx-auto h-8 w-8 text-muted-foreground/60 mb-2" />
+          <p className="font-semibold text-foreground">No accounts found</p>
+          <p className="text-xs text-muted-foreground mt-1">
+            There are no learner accounts in this view status.
+          </p>
         </div>
       ) : (
         <div className="space-y-3">
-          {users.map((u) => (
-            <div key={u.id} className="surface flex flex-wrap items-start justify-between gap-4 p-5">
-              <div>
-                <p className="font-semibold">
-                  {u.name}{" "}
+          {filteredUsers.map((u) => (
+            <div key={u.id} className="surface flex flex-wrap items-center justify-between gap-4 p-5 rounded-xl border bg-card hover:shadow-sm transition-all">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-foreground">{u.name}</span>
                   <Badge
-                    variant={u.status === "approved" ? "default" : "secondary"}
-                    className="ml-1 align-middle"
+                    variant={
+                      u.status === "approved"
+                        ? "default"
+                        : u.status === "info_requested"
+                        ? "outline"
+                        : u.status === "rejected"
+                        ? "destructive"
+                        : "secondary"
+                    }
+                    className="text-[11px]"
                   >
-                    {u.status}
+                    {u.status === "info_requested" ? "Info Requested" : u.status}
                   </Badge>
-                </p>
+                </div>
                 <p className="text-xs text-muted-foreground">
-                  {u.adesuaId} · {u.level} · {u.institution} · joined{" "}
-                  {new Date(u.createdAt).toLocaleDateString()}
+                  <span className="font-mono">{u.adesuaId}</span> · {u.level} · {u.institution || "No Institution"} · joined {new Date(u.createdAt).toLocaleDateString()}
                 </p>
                 {u.documents.length > 0 && (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {u.documents.length} document(s) submitted
+                  <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1 font-medium">
+                    <FileText className="h-3.5 w-3.5" /> {u.documents.length} verification document(s) attached
                   </p>
                 )}
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" className="action-bg" onClick={() => setStatus(u.id, "approved")}>
-                  Approve
+
+              <div className="flex flex-wrap items-center gap-2">
+                {u.status !== "approved" && (
+                  <Button size="sm" className="action-bg" onClick={() => setStatus(u.id, "approved")}>
+                    <CheckCircle className="mr-1.5 h-3.5 w-3.5" /> Approve
+                  </Button>
+                )}
+                <Button size="sm" variant="outline" className="gap-1 text-xs" onClick={() => handleOpenComposer(u)}>
+                  <MessageSquare className="h-3.5 w-3.5 text-action" /> Request Info
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => setAsk(u)}>
-                  Request info
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => setStatus(u.id, "rejected")}>
-                  Reject
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => setStatus(u.id, "suspended")}>
-                  Suspend
-                </Button>
+                {u.status !== "rejected" && (
+                  <Button size="sm" variant="outline" onClick={() => setStatus(u.id, "rejected")}>
+                    Reject
+                  </Button>
+                )}
+                {u.status !== "suspended" && (
+                  <Button size="sm" variant="outline" onClick={() => setStatus(u.id, "suspended")}>
+                    Suspend
+                  </Button>
+                )}
                 <Button size="sm" variant="destructive" onClick={() => remove(u.id)}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
@@ -211,27 +349,121 @@ function UsersPanel() {
           ))}
         </div>
       )}
-      <Dialog open={!!ask} onOpenChange={() => setAsk(null)}>
-        <DialogContent>
+
+      {/* Dedicated Request Info & Message Dialog / Composer */}
+      <Dialog open={composerOpen} onOpenChange={setComposerOpen}>
+        <DialogContent className="sm:max-w-xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="display">Request more information</DialogTitle>
+            <DialogTitle className="display flex items-center gap-2 text-xl font-bold">
+              <MessageSquare className="h-5 w-5 text-action" /> Send Information Request
+            </DialogTitle>
           </DialogHeader>
-          <Textarea
-            placeholder="Explain what the learner should provide…"
-            value={msg}
-            onChange={(e) => setMsg(e.target.value)}
-          />
-          <Button
-            className="action-bg"
-            onClick={() => {
-              if (ask) requestInfo(ask.id, msg);
-              setAsk(null);
-              setMsg("");
-              toast.success("Request sent");
-            }}
-          >
-            Send request
-          </Button>
+
+          <Tabs value={activeDialogTab} onValueChange={(v) => setActiveDialogTab(v as any)} className="w-full">
+            <TabsList className="grid grid-cols-2 w-full mb-4">
+              <TabsTrigger value="compose">Compose Message</TabsTrigger>
+              <TabsTrigger value="history" disabled={!askUser}>Request & Response History</TabsTrigger>
+            </TabsList>
+
+            {/* Compose Message Tab */}
+            <TabsContent value="compose" className="space-y-4">
+              {/* Target User Selector */}
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Target Learner</Label>
+                {askUser ? (
+                  <div className="flex items-center justify-between rounded-lg border bg-muted/40 p-3 text-xs">
+                    <div>
+                      <p className="font-bold text-foreground">{askUser.name}</p>
+                      <p className="text-muted-foreground font-mono">{askUser.adesuaId} · {askUser.institution} ({askUser.level})</p>
+                    </div>
+                    <Badge variant="outline">{askUser.status}</Badge>
+                  </div>
+                ) : (
+                  <select
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                    value={selectedUserId}
+                    onChange={(e) => {
+                      setSelectedUserId(e.target.value);
+                      setAskUser(users.find((u) => u.id === e.target.value) || null);
+                    }}
+                  >
+                    <option value="" disabled>Select a pending user...</option>
+                    {users.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name} ({u.adesuaId}) - Status: {u.status}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              {/* Quick Template Presets */}
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Preset Templates</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  {PRESET_TEMPLATES.map((tmpl) => (
+                    <button
+                      key={tmpl.label}
+                      type="button"
+                      onClick={() => setMsg(tmpl.text)}
+                      className="rounded-lg border bg-card p-2.5 text-left text-xs font-medium hover:border-action hover:bg-action/5 transition-colors"
+                    >
+                      <span className="font-bold text-foreground block">{tmpl.label}</span>
+                      <span className="text-[11px] text-muted-foreground line-clamp-1">{tmpl.text}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Message Input */}
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Information Request Message</Label>
+                <Textarea
+                  placeholder="Explain clearly what information or document the learner needs to submit..."
+                  rows={4}
+                  value={msg}
+                  onChange={(e) => setMsg(e.target.value)}
+                  className="text-xs"
+                />
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <Button variant="outline" className="w-1/2" onClick={() => setComposerOpen(false)}>
+                  Cancel
+                </Button>
+                <Button className="action-bg w-1/2 gap-1.5" onClick={handleSendRequest}>
+                  <Send className="h-3.5 w-3.5" /> Send Request Info
+                </Button>
+              </div>
+            </TabsContent>
+
+            {/* History Tab */}
+            <TabsContent value="history" className="space-y-3">
+              {currentUserNotifs.length === 0 ? (
+                <p className="text-xs text-muted-foreground text-center py-6">
+                  No prior message requests recorded for this learner.
+                </p>
+              ) : (
+                <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
+                  {currentUserNotifs.map((n) => (
+                    <div key={n.id} className="rounded-lg border bg-muted/20 p-3 text-xs space-y-1.5">
+                      <div className="flex justify-between font-bold text-foreground">
+                        <span>{n.title}</span>
+                        <span className="text-[10px] text-muted-foreground">{new Date(n.createdAt).toLocaleDateString()}</span>
+                      </div>
+                      <p className="text-muted-foreground">{n.body}</p>
+                      {n.response && (
+                        <div className="mt-2 rounded border border-action/30 bg-action/10 p-2 text-foreground">
+                          <p className="font-bold text-[11px] text-action">Learner Response:</p>
+                          <p>{n.response.message}</p>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </TabsContent>
+          </Tabs>
         </DialogContent>
       </Dialog>
     </div>

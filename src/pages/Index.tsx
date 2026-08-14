@@ -20,6 +20,7 @@ import {
   GraduationCap,
   LineChart,
   Building2,
+  ExternalLink,
 } from "lucide-react";
 import hero1 from "@/assets/hero-1.jpg";
 import hero2 from "@/assets/hero-2.jpg";
@@ -104,8 +105,16 @@ export default function Index() {
             <Logo withText={false} size={46} />
           </div>
 
-          {/* Top Right: Apply text link & Get Started Pill Button */}
+          {/* Top Right: Apply text link, Explore link & Get Started Pill Button */}
           <div className="flex items-center gap-6">
+            <a
+              href="https://www.amineva.com/apps/adesua"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm font-medium text-slate-700 hover:text-slate-950 transition-colors flex items-center gap-1"
+            >
+              Explore Adesua <ExternalLink className="h-3.5 w-3.5 text-slate-500" />
+            </a>
             <button
               onClick={() => setApplyModalOpen(true)}
               className="text-sm font-medium text-slate-700 hover:text-slate-950 transition-colors"
@@ -154,10 +163,12 @@ export default function Index() {
               <Button
                 size="lg"
                 variant="outline"
-                className="rounded-full border-slate-300 bg-white/90 hover:bg-white text-slate-800 px-7 py-6 text-base font-medium shadow-sm transition-all"
-                onClick={() => setApplyModalOpen(true)}
+                asChild
+                className="rounded-full border-slate-300 bg-white/90 hover:bg-white text-slate-800 px-7 py-6 text-base font-medium shadow-sm transition-all flex items-center gap-2"
               >
-                Explore Institutions
+                <a href="https://www.amineva.com/apps/adesua" target="_blank" rel="noopener noreferrer">
+                  Explore Adesua <ExternalLink className="h-4 w-4 text-slate-500" />
+                </a>
               </Button>
             </div>
           </div>
