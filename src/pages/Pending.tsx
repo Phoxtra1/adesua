@@ -125,7 +125,7 @@ export default function Pending() {
                   <div className={`p-2 rounded-lg border ${user.status === "pending" ? "bg-amber-500 text-white border-amber-500" : "bg-white text-slate-400"}`}>
                     Under Review
                   </div>
-                  <div className={`p-2 rounded-lg border ${user.status === "approved" ? "bg-emerald-600 text-white border-emerald-600" : user.status === "rejected" ? "bg-rose-600 text-white border-rose-600" : "bg-white text-slate-400"}`}>
+                  <div className={`p-2 rounded-lg border ${(user.status as string) === "approved" ? "bg-emerald-600 text-white border-emerald-600" : user.status === "rejected" ? "bg-rose-600 text-white border-rose-600" : "bg-white text-slate-400"}`}>
                     Approved/Rejected
                   </div>
                 </div>
