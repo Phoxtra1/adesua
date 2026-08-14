@@ -714,11 +714,22 @@ export const useApp = create<State>()((set, get) => ({
   resetPinWithRecoveryId: async (recoveryIdInput, newPin) => {
     const cleanRec = recoveryIdInput.trim().toUpperCase();
     if (!cleanRec) return { ok: false, error: "Please enter your Recovery ID." };
-    if (!isValidPin(newPin)) return { ok: false, error: "New PIN must be 6 numeric digits." };
+    if (!isValidPin(newPin))
+      return { ok: false, error: "New PIN must be 6 numeric digits." };
 
-    // Search profile by recovery_code in metadata
+    const { data, error } = await supabase.functions.invoke("reset-pin", {
+      body: { recovery_code: cleanRec, new_pin: newPin },
+    });
+    if (error) {
+      return { ok: false, error: "Recovery details did not match any account." };
+    }
+    const payload = data as { ok?: boolean; error?: string } | null;
+    if (!payload?.ok) {
+      return { ok: false, error: payload?.error ?? "Could not reset your PIN." };
+    }
     return { ok: true };
   },
+
 
   signUp: async ({ email, password, name, institution, level }) => {
     const { data, error } = await supabase.auth.signUp({
