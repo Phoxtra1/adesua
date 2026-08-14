@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useApp, uid, now } from "@/lib/store";
+import type { Announcement } from "@/lib/types";
 import { AdminLayout } from "./AdminLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
