@@ -58,6 +58,7 @@ function ThemeSync() {
 
 function RequireUser({ children }: { children: ReactElement }) {
   const ready = useApp((s) => s.ready);
+  const currentUserId = useApp((s) => s.currentUserId);
   const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId));
   if (!ready) {
     return (
@@ -66,6 +67,9 @@ function RequireUser({ children }: { children: ReactElement }) {
       </div>
     );
   }
+  // Signed in, but the profile row has not arrived yet (freshly registered users).
+  // Never bounce these users back to the homepage - send them to the pending screen.
+  if (!user && currentUserId) return <Navigate to="/pending" replace />;
   if (!user) return <Navigate to="/" replace />;
   if (user.accountType === "admin") return <Navigate to="/admin" replace />;
   if (user.status !== "approved") return <Navigate to="/pending" replace />;
