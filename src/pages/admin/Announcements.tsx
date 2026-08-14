@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useApp, uid, now } from "@/lib/store";
+import type { Announcement } from "@/lib/types";
 import { AdminLayout } from "./AdminLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,7 +28,7 @@ export default function AdminAnnouncements() {
       return;
     }
 
-    const payload = {
+    const payload: Announcement = {
       id: uid(),
       title,
       body,
@@ -36,6 +37,7 @@ export default function AdminAnnouncements() {
       scheduledFor: status === "scheduled" ? scheduledFor : undefined,
       createdAt: now(),
     };
+
 
     await saveAnn(payload);
     toast.success(`Announcement successfully ${status === "published" ? "broadcast" : "saved"}!`);
