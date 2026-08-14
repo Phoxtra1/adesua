@@ -22,7 +22,6 @@ import {
   ArrowRight,
 } from "lucide-react";
 
-// Premium High-Quality Unsplash Images aligned to the required slide descriptions:
 // SLIDE 1 - LEARNING: African students learning collaboratively in a modern library, classroom or university environment.
 const slide1Img = "https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1200&q=80";
 // SLIDE 2 - CAREER DISCOVERY: African student(s) exploring technology, science, engineering, business or another professional environment.
@@ -152,6 +151,8 @@ export default function Index() {
             <Logo withText={false} size={44} />
           </div>
 
+          {/* Right-side actions */}
+          <nav className="flex items-center gap-6">
             <button
               onClick={() => setApplyModalOpen(true)}
               className="relative text-sm font-semibold text-[#0F172A] hover:text-[#1E293B] transition-colors duration-200 py-1.5 group font-sans"
@@ -165,7 +166,7 @@ export default function Index() {
             >
               Get Started
             </Button>
-          </div>
+          </nav>
         </div>
       </header>
 
