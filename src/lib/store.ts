@@ -659,6 +659,7 @@ export const useApp = create<State>()((set, get) => ({
       await supabase.from("profiles").upsert({
         id: data.user.id,
         adesua_id: adesuaId,
+        recovery_code: recoveryId,
         email: syntheticEmail,
         name,
         institution_name: institution,
@@ -667,6 +668,7 @@ export const useApp = create<State>()((set, get) => ({
         account_type: "individual",
       } as any);
     }
+
 
     await get().refresh();
     return { ok: true, adesuaId, recoveryId };
