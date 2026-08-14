@@ -163,7 +163,7 @@ export default function Index() {
         Subtle warm/off-white translucent sticky/backdrop-blur navigation bar.
         Added border-b border-slate-200/40, modern visual balance, and premium shadows.
       */}
-      <header className="sticky top-0 z-40 w-full bg-[#FAF6F0]/85 backdrop-blur-md border-b border-slate-200/40 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.02)] transition-all duration-300">
+      <header className="sticky top-0 z-40 w-full bg-[#FAF6F0]/85 backdrop-blur-md border-b-2 border-[#0F172A] shadow-[0_2px_15px_-3px_rgba(0,0,0,0.02)] transition-all duration-300">
         <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-6 md:px-10">
           {/* Logo with perfect vertical centering */}
           <div className="flex items-center">
@@ -423,9 +423,11 @@ export default function Index() {
                 size="lg"
                 variant="outline"
                 className="rounded-full border-white/20 bg-white/5 hover:bg-white/15 text-white px-7 py-6 text-base font-semibold shadow-sm transition-all duration-200 active:scale-95 hover:border-white/40"
-                onClick={() => setApplyModalOpen(true)}
+                asChild
               >
-                Explore Adesua
+                <a href="https://as.amineva.com/apps/adesua">
+                  Explore Adesua
+                </a>
               </Button>
             </div>
           </div>
@@ -438,10 +440,6 @@ export default function Index() {
           <p>© 2026 Adesua. Powered by Amineva Global. All rights reserved.</p>
 
           <div className="flex items-center gap-5">
-            <Link to="/admin" className="text-xs text-slate-500 hover:text-slate-800 transition-colors">
-              Admin
-            </Link>
-
             {/* Blinking green security status indicator tag */}
             <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-1.5 text-xs font-medium text-slate-800 shadow-sm">
               <span className="relative flex h-2 w-2">

@@ -10,6 +10,13 @@ import { useApp } from "@/lib/store";
 import Index from "./pages/Index";
 import Pending from "./pages/Pending";
 import NotFound from "./pages/NotFound";
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import ResetPin from "./pages/ResetPin";
+
+import InstitutionLogin from "./pages/institution/Login";
+import InstitutionRegister from "./pages/institution/Register";
+import InstitutionPortal from "./pages/institution/Portal";
 
 // User pages
 import UserOverview from "./pages/dashboard/Overview";
@@ -56,6 +63,13 @@ function RequireUser({ children }: { children: JSX.Element }) {
   return children;
 }
 
+function RequireInstitution({ children }: { children: JSX.Element }) {
+  const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId));
+  if (!user) return <Navigate to="/institution/login" replace />;
+  if (user.accountType !== "institution") return <Navigate to="/" replace />;
+  return children;
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
@@ -67,6 +81,14 @@ const App = () => (
           {/* Public Entrance */}
           <Route path="/" element={<Index />} />
           <Route path="/pending" element={<Pending />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/reset-pin" element={<ResetPin />} />
+
+          {/* Institution Portal */}
+          <Route path="/institution/login" element={<InstitutionLogin />} />
+          <Route path="/institution/register" element={<InstitutionRegister />} />
+          <Route path="/institution/portal" element={<RequireInstitution><InstitutionPortal /></RequireInstitution>} />
 
           {/* User authenticated dashboard section */}
           <Route path="/dashboard" element={<RequireUser><UserOverview /></RequireUser>} />
