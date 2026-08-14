@@ -1,3 +1,4 @@
+import { useEffect, type ReactElement } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -55,7 +56,7 @@ function ThemeSync() {
   return null;
 }
 
-function RequireUser({ children }: { children: JSX.Element }) {
+function RequireUser({ children }: { children: ReactElement }) {
   const ready = useApp((s) => s.ready);
   const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId));
   if (!ready) {
@@ -71,7 +72,7 @@ function RequireUser({ children }: { children: JSX.Element }) {
   return children;
 }
 
-function RequireInstitution({ children }: { children: JSX.Element }) {
+function RequireInstitution({ children }: { children: ReactElement }) {
   const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId));
   if (!user) return <Navigate to="/institution/login" replace />;
   if (user.accountType !== "institution") return <Navigate to="/" replace />;
