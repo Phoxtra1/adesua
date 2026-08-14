@@ -27,7 +27,7 @@ export default function AdminAnnouncements() {
       return;
     }
 
-    const payload = {
+    const payload: Announcement = {
       id: uid(),
       title,
       body,
@@ -36,6 +36,7 @@ export default function AdminAnnouncements() {
       scheduledFor: status === "scheduled" ? scheduledFor : undefined,
       createdAt: now(),
     };
+
 
     await saveAnn(payload);
     toast.success(`Announcement successfully ${status === "published" ? "broadcast" : "saved"}!`);
