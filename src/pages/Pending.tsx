@@ -1,5 +1,5 @@
 import { useNavigate, Navigate } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
 import { Logo } from "@/components/site/Logo";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,13 @@ export default function Pending() {
   const [message, setMessage] = useState("");
   const [docs, setDocs] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  // profile row has been synced into the store.
+  const [graceOver, setGraceOver] = useState(false);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setGraceOver(true), 4000);
+    return () => window.clearTimeout(t);
+  }, []);
 
   // 1. Loading state guard while initial session & profiles load
   if (!ready) {
@@ -30,8 +37,16 @@ export default function Pending() {
     );
   }
 
-  // 2. Not logged in guard
+  // 2. Not logged in guard (only after the grace period, so the page never
+  // flashes back to the homepage while the session/profile is still resolving)
   if (!user && !currentUserId) {
+    if (!graceOver) {
+      return (
+        <div className="fixed inset-0 flex flex-col items-center justify-center bg-[#FAF6F0]">
+          <PlatformLoader size={60} label="Verifying account status..." />
+        </div>
+      );
+    }
     return <Navigate to="/" replace />;
   }
 
