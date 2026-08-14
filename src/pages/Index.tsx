@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { Logo } from "@/components/site/Logo";
 import { AuthDialog } from "@/components/site/AuthDialog";
-import { PlatformLoader } from "@/components/ui/platform-loader";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
