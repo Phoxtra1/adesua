@@ -782,6 +782,7 @@ export type Database = {
           online: boolean
           photo_url: string | null
           plan: Database["public"]["Enums"]["plan_tier"]
+          recovery_code: string | null
           skills: string[]
           status: Database["public"]["Enums"]["user_status"]
           updated_at: string
@@ -803,6 +804,7 @@ export type Database = {
           online?: boolean
           photo_url?: string | null
           plan?: Database["public"]["Enums"]["plan_tier"]
+          recovery_code?: string | null
           skills?: string[]
           status?: Database["public"]["Enums"]["user_status"]
           updated_at?: string
@@ -824,6 +826,7 @@ export type Database = {
           online?: boolean
           photo_url?: string | null
           plan?: Database["public"]["Enums"]["plan_tier"]
+          recovery_code?: string | null
           skills?: string[]
           status?: Database["public"]["Enums"]["user_status"]
           updated_at?: string
