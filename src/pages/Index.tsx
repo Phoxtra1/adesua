@@ -152,16 +152,6 @@ export default function Index() {
             <Logo withText={false} size={44} />
           </div>
 
-          {/* Top Right: Apply text link, Explore link & Get Started Pill Button */}
-          <div className="flex items-center gap-6 md:gap-8">
-            <a
-              href="https://www.amineva.com/apps/adesua"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm font-semibold text-slate-700 hover:text-slate-950 transition-colors flex items-center gap-1 font-sans"
-            >
-              Explore Adesua <ExternalLink className="h-3.5 w-3.5 text-slate-500" />
-            </a>
             <button
               onClick={() => setApplyModalOpen(true)}
               className="relative text-sm font-semibold text-[#0F172A] hover:text-[#1E293B] transition-colors duration-200 py-1.5 group font-sans"
