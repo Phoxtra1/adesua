@@ -10,6 +10,7 @@ import type {
   ProgressState,
   SavedState,
   Scholarship,
+  UploadedDoc,
   User,
   UserStatus,
 } from "./types";
