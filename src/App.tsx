@@ -3,14 +3,47 @@ import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { useEffect } from "react";
 import { useApp } from "@/lib/store";
 import { PlatformLoader } from "@/components/ui/platform-loader";
+
+// Public pages
 import Index from "./pages/Index";
 import Pending from "./pages/Pending";
-import Dashboard from "./pages/Dashboard";
-import Admin from "./pages/Admin";
 import NotFound from "./pages/NotFound";
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import ResetPin from "./pages/ResetPin";
+
+import InstitutionLogin from "./pages/institution/Login";
+import InstitutionRegister from "./pages/institution/Register";
+import InstitutionPortal from "./pages/institution/Portal";
+
+// User pages
+import UserOverview from "./pages/dashboard/Overview";
+import UserLibrary from "./pages/dashboard/Library";
+import BookReader from "./pages/dashboard/BookReader";
+import UserAssessment from "./pages/dashboard/Assessment";
+import UserCareers from "./pages/dashboard/Careers";
+import UserInstitutions from "./pages/dashboard/Institutions";
+import UserScholarships from "./pages/dashboard/Scholarships";
+import UserPortfolio from "./pages/dashboard/Portfolio";
+import UserSavedItems from "./pages/dashboard/SavedItems";
+import UserSubscription from "./pages/dashboard/Subscription";
+import UserNotifications from "./pages/dashboard/Notifications";
+import UserSettings from "./pages/dashboard/Settings";
+import UserProgress from "./pages/dashboard/Progress";
+import UserProfile from "./pages/dashboard/Profile";
+
+// Admin pages (clean direct access, no auth blocks on /admin)
+import AdminOverview from "./pages/admin/Overview";
+import AdminAnalytics from "./pages/admin/Analytics";
+import AdminUsers from "./pages/admin/Users";
+import AdminMaterials from "./pages/admin/Materials";
+import AdminCareers from "./pages/admin/Careers";
+import AdminInstitutions from "./pages/admin/Institutions";
+import AdminScholarships from "./pages/admin/Scholarships";
+import AdminAnnouncements from "./pages/admin/Announcements";
+import AdminSettings from "./pages/admin/Settings";
 
 const queryClient = new QueryClient();
 
@@ -38,6 +71,13 @@ function RequireUser({ children }: { children: JSX.Element }) {
   return children;
 }
 
+function RequireInstitution({ children }: { children: JSX.Element }) {
+  const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId));
+  if (!user) return <Navigate to="/institution/login" replace />;
+  if (user.accountType !== "institution") return <Navigate to="/" replace />;
+  return children;
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
@@ -46,18 +86,90 @@ const App = () => (
       <BrowserRouter>
         <ThemeSync />
         <Routes>
+          {/* Public Entrance */}
           <Route path="/" element={<Index />} />
           <Route path="/pending" element={<Pending />} />
-          <Route
-            path="/dashboard"
-            element={
-              <RequireUser>
-                <Dashboard />
-              </RequireUser>
-            }
-          />
-          <Route path="/admin" element={<Admin />} />
-          {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/reset-pin" element={<ResetPin />} />
+
+          {/* Institution Portal */}
+          <Route path="/institution/login" element={<InstitutionLogin />} />
+          <Route path="/institution/register" element={<InstitutionRegister />} />
+          <Route path="/institution/portal" element={<RequireInstitution><InstitutionPortal /></RequireInstitution>} />
+
+          {/* User authenticated dashboard section */}
+          <Route path="/dashboard" element={<RequireUser><UserOverview /></RequireUser>} />
+          <Route path="/library" element={<RequireUser><UserLibrary /></RequireUser>} />
+          <Route path="/library/:id" element={<RequireUser><BookReader /></RequireUser>} />
+          <Route path="/assessment" element={<RequireUser><UserAssessment /></RequireUser>} />
+          <Route path="/assessment/start" element={<RequireUser><UserAssessment /></RequireUser>} />
+          <Route path="/assessment/continue" element={<RequireUser><UserAssessment /></RequireUser>} />
+          <Route path="/assessment/history" element={<RequireUser><UserProgress /></RequireUser>} />
+          <Route path="/assessment/results/:id" element={<RequireUser><UserProgress /></RequireUser>} />
+          <Route path="/career-pathways" element={<RequireUser><UserCareers /></RequireUser>} />
+          <Route path="/career-pathways/:id" element={<RequireUser><UserCareers /></RequireUser>} />
+          <Route path="/institutions" element={<RequireUser><UserInstitutions /></RequireUser>} />
+          <Route path="/institutions/:id" element={<RequireUser><UserInstitutions /></RequireUser>} />
+          <Route path="/scholarships" element={<RequireUser><UserScholarships /></RequireUser>} />
+          <Route path="/scholarships/:id" element={<RequireUser><UserScholarships /></RequireUser>} />
+          <Route path="/progress" element={<RequireUser><UserProgress /></RequireUser>} />
+          <Route path="/saved-items" element={<RequireUser><UserSavedItems /></RequireUser>} />
+          <Route path="/portfolio" element={<RequireUser><UserPortfolio /></RequireUser>} />
+          <Route path="/profile" element={<RequireUser><UserProfile /></RequireUser>} />
+          <Route path="/settings" element={<RequireUser><UserSettings /></RequireUser>} />
+
+          <Route path="/dashboard/subscription" element={<RequireUser><UserSubscription /></RequireUser>} />
+          <Route path="/dashboard/notifications" element={<RequireUser><UserNotifications /></RequireUser>} />
+
+          {/* Admin console section (Direct clean access, no auth blockers) */}
+          <Route path="/admin" element={<AdminOverview />} />
+          <Route path="/admin/overview" element={<AdminOverview />} />
+          <Route path="/admin/analytics" element={<AdminAnalytics />} />
+
+          <Route path="/admin/learning-materials" element={<AdminMaterials />} />
+          <Route path="/admin/learning-materials/create" element={<AdminMaterials />} />
+          <Route path="/admin/learning-materials/:id" element={<AdminMaterials />} />
+          <Route path="/admin/learning-materials/:id/edit" element={<AdminMaterials />} />
+          <Route path="/admin/learning-materials/:id/preview" element={<AdminMaterials />} />
+          <Route path="/admin/learning-materials/review" element={<AdminMaterials />} />
+          <Route path="/admin/learning-materials/history" element={<AdminMaterials />} />
+
+          <Route path="/admin/career-pathways" element={<AdminCareers />} />
+          <Route path="/admin/career-pathways/create" element={<AdminCareers />} />
+          <Route path="/admin/career-pathways/:id/edit" element={<AdminCareers />} />
+
+          <Route path="/admin/institutions" element={<AdminInstitutions />} />
+          <Route path="/admin/institutions/create" element={<AdminInstitutions />} />
+          <Route path="/admin/institutions/:id/edit" element={<AdminInstitutions />} />
+
+          <Route path="/admin/scholarships" element={<AdminScholarships />} />
+          <Route path="/admin/scholarships/create" element={<AdminScholarships />} />
+          <Route path="/admin/scholarships/:id/edit" element={<AdminScholarships />} />
+
+          <Route path="/admin/announcements" element={<AdminAnnouncements />} />
+          <Route path="/admin/announcements/create" element={<AdminAnnouncements />} />
+          <Route path="/admin/announcements/:id/edit" element={<AdminAnnouncements />} />
+          <Route path="/admin/announcements/history" element={<AdminAnnouncements />} />
+
+          <Route path="/admin/users" element={<AdminUsers />} />
+          <Route path="/admin/users/pending" element={<AdminUsers />} />
+          <Route path="/admin/users/:id" element={<AdminUsers />} />
+          <Route path="/admin/users/:id/activity" element={<AdminUsers />} />
+          <Route path="/admin/users/:id/approval" element={<AdminUsers />} />
+          <Route path="/admin/users/:id/request-info" element={<AdminUsers />} />
+
+          <Route path="/admin/settings" element={<AdminSettings />} />
+          <Route path="/admin/settings/platform" element={<AdminSettings />} />
+          <Route path="/admin/settings/test-mode" element={<AdminSettings />} />
+          <Route path="/admin/settings/language" element={<AdminSettings />} />
+          <Route path="/admin/settings/notifications" element={<AdminSettings />} />
+          <Route path="/admin/settings/dipa" element={<AdminSettings />} />
+          <Route path="/admin/settings/preferences" element={<AdminSettings />} />
+          <Route path="/admin/settings/account" element={<AdminSettings />} />
+          <Route path="/admin/settings/audit-logs" element={<AdminSettings />} />
+
+          {/* Catch-all Not Found Route */}
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>

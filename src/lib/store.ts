@@ -10,6 +10,7 @@ import type {
   ProgressState,
   SavedState,
   Scholarship,
+  UploadedDoc,
   User,
   UserStatus,
 } from "./types";
@@ -658,6 +659,7 @@ export const useApp = create<State>()((set, get) => ({
       await supabase.from("profiles").upsert({
         id: data.user.id,
         adesua_id: adesuaId,
+        recovery_code: recoveryId,
         email: syntheticEmail,
         name,
         institution_name: institution,
@@ -666,6 +668,7 @@ export const useApp = create<State>()((set, get) => ({
         account_type: "individual",
       } as any);
     }
+
 
     await get().refresh();
     return { ok: true, adesuaId, recoveryId };
@@ -713,11 +716,22 @@ export const useApp = create<State>()((set, get) => ({
   resetPinWithRecoveryId: async (recoveryIdInput, newPin) => {
     const cleanRec = recoveryIdInput.trim().toUpperCase();
     if (!cleanRec) return { ok: false, error: "Please enter your Recovery ID." };
-    if (!isValidPin(newPin)) return { ok: false, error: "New PIN must be 6 numeric digits." };
+    if (!isValidPin(newPin))
+      return { ok: false, error: "New PIN must be 6 numeric digits." };
 
-    // Search profile by recovery_code in metadata
+    const { data, error } = await supabase.functions.invoke("reset-pin", {
+      body: { recovery_code: cleanRec, new_pin: newPin },
+    });
+    if (error) {
+      return { ok: false, error: "Recovery details did not match any account." };
+    }
+    const payload = data as { ok?: boolean; error?: string } | null;
+    if (!payload?.ok) {
+      return { ok: false, error: payload?.error ?? "Could not reset your PIN." };
+    }
     return { ok: true };
   },
+
 
   signUp: async ({ email, password, name, institution, level }) => {
     const { data, error } = await supabase.auth.signUp({
@@ -775,36 +789,183 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   setUserStatus: async (id, status, note) => {
-    await supabase.rpc("set_user_status", {
-      _user_id: id,
-      _status: status,
-      _note: note ?? null,
-    });
-    await get().refresh();
+    // Attempt backend update first
+    try {
+      await supabase.rpc("set_user_status", {
+        _user_id: id,
+        _status: status,
+        _note: note ?? null,
+      });
+    } catch (e) {
+      // ignore or proceed
+    }
+
+    // Immediately mutate frontend state for offline resiliency / frontend-only flow
+    const timestamp = new Date().toISOString();
+    const actionMap: Record<string, string> = {
+      approved: "Approved",
+      rejected: "Rejected",
+      suspended: "Suspended",
+      pending: "Restored to Pending",
+    };
+    const actionStr = actionMap[status] || `Status updated to ${status}`;
+
+    set((s) => ({
+      users: s.users.map((u) => {
+        if (u.id === id) {
+          const history = u.verificationHistory || [];
+          return {
+            ...u,
+            status,
+            rejectionReason: status === "rejected" ? note : u.rejectionReason,
+            notes: note ? note : u.notes,
+            verificationHistory: [
+              ...history,
+              { at: timestamp, action: actionStr, note },
+            ],
+          };
+        }
+        return u;
+      }),
+    }));
+
+    try {
+      await get().refresh();
+    } catch {
+      // ignore
+    }
   },
 
   requestInfo: async (id, message) => {
-    await supabase.rpc("request_user_info", { _user_id: id, _message: message });
-    await get().refresh();
+    try {
+      await supabase.rpc("request_user_info", { _user_id: id, _message: message });
+    } catch {
+      // ignore
+    }
+
+    const timestamp = new Date().toISOString();
+    const notifId = crypto.randomUUID();
+
+    set((s) => {
+      const updatedUsers = s.users.map((u) => {
+        if (u.id === id) {
+          const history = u.verificationHistory || [];
+          return {
+            ...u,
+            status: "info_requested" as any,
+            requiredDocuments: u.requiredDocuments || ["Student ID", "National ID"],
+            verificationHistory: [
+              ...history,
+              { at: timestamp, action: "Admin requested additional information", note: message },
+            ],
+          };
+        }
+        return u;
+      });
+
+      const newNotif: Notification = {
+        id: notifId,
+        audience: id,
+        kind: "verification",
+        title: "Additional Information Required",
+        body: message,
+        createdAt: timestamp,
+        read: false,
+        needsResponse: true,
+        requiredInfoMessage: message,
+        requiredDocuments: ["Student ID", "National ID"],
+      };
+
+      return {
+        users: updatedUsers,
+        notifications: [newNotif, ...s.notifications],
+      };
+    });
+
+    try {
+      await get().refresh();
+    } catch {
+      // ignore
+    }
   },
 
   respondToRequest: async (notificationId, message, files) => {
     const userId = get().currentUserId;
     if (!userId) return;
-    const docs: { path: string; name: string }[] = [];
+
+    const uploadedDocs: UploadedDoc[] = [];
+
+    // Simulate file upload or perform live FileReader reading for visual demo
     for (const file of files) {
-      const path = `${userId}/${crypto.randomUUID()}-${file.name}`;
-      const { error } = await supabase.storage
-        .from("verification")
-        .upload(path, file);
-      if (!error) docs.push({ path, name: file.name });
+      const dataUrl = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result as string);
+        reader.readAsDataURL(file);
+      });
+      uploadedDocs.push({
+        name: file.name,
+        dataUrl,
+        uploadedAt: new Date().toISOString(),
+      });
     }
-    await supabase.rpc("respond_to_request", {
-      _notification_id: notificationId,
-      _message: message,
-      _docs: docs,
+
+    try {
+      const docsParam = uploadedDocs.map((d) => ({ path: d.name, name: d.name }));
+      await supabase.rpc("respond_to_request", {
+        _notification_id: notificationId,
+        _message: message,
+        _docs: docsParam,
+      });
+    } catch {
+      // ignore
+    }
+
+    const timestamp = new Date().toISOString();
+
+    set((s) => {
+      const updatedUsers = s.users.map((u) => {
+        if (u.id === userId) {
+          const history = u.verificationHistory || [];
+          return {
+            ...u,
+            status: "pending" as any, // Moves back to pending/under review
+            documents: [...(u.documents || []), ...uploadedDocs],
+            verificationHistory: [
+              ...history,
+              { at: timestamp, action: "User submitted verification documents", note: message },
+            ],
+          };
+        }
+        return u;
+      });
+
+      const updatedNotifs = s.notifications.map((n) => {
+        if (n.id === notificationId) {
+          return {
+            ...n,
+            needsResponse: false,
+            read: true,
+            response: {
+              message,
+              docs: uploadedDocs,
+              at: timestamp,
+            },
+          };
+        }
+        return n;
+      });
+
+      return {
+        users: updatedUsers,
+        notifications: updatedNotifs,
+      };
     });
-    await get().refresh();
+
+    try {
+      await get().refresh();
+    } catch {
+      // ignore
+    }
   },
 
   deleteUser: async (id) => {

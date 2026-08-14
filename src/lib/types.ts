@@ -35,6 +35,10 @@ export interface User {
   careerInterests: string[];
   documents: UploadedDoc[];
   online: boolean;
+  rejectionReason?: string;
+  notes?: string;
+  verificationHistory?: { at: string; action: string; note?: string }[];
+  requiredDocuments?: string[];
 }
 
 export interface Notification {
@@ -48,6 +52,8 @@ export interface Notification {
   needsResponse?: boolean;
   response?: { message: string; docs: UploadedDoc[]; at: string };
   fromUserId?: string;
+  requiredDocuments?: string[];
+  requiredInfoMessage?: string;
 }
 
 export type ContentKind = "adesua" | "third_party" | "external";

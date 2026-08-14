@@ -30,10 +30,14 @@ export function AuthDialog({
   open,
   onOpenChange,
   defaultTab = "signup",
+  externalCredentials,
+  onExternalCredentialsChange,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   defaultTab?: "signin" | "signup";
+  externalCredentials?: { adesuaId: string; recoveryId: string } | null;
+  onExternalCredentialsChange?: (v: { adesuaId: string; recoveryId: string } | null) => void;
 }) {
   const navigate = useNavigate();
   const signUpWithPin = useApp((s) => s.signUpWithPin);
@@ -67,10 +71,20 @@ export function AuthDialog({
   });
 
   // Post-registration modal state
-  const [createdCredentials, setCreatedCredentials] = useState<{
+  const [createdCredentialsInternal, setCreatedCredentialsInternal] = useState<{
     adesuaId: string;
     recoveryId: string;
   } | null>(null);
+
+  const createdCredentials = externalCredentials !== undefined ? externalCredentials : createdCredentialsInternal;
+  const setCreatedCredentials = (val: { adesuaId: string; recoveryId: string } | null) => {
+    if (onExternalCredentialsChange !== undefined) {
+      onExternalCredentialsChange(val);
+    } else {
+      setCreatedCredentialsInternal(val);
+    }
+  };
+
   const [copiedId, setCopiedId] = useState<"adesua" | "recovery" | null>(null);
 
   useEffect(() => {

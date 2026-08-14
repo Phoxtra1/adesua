@@ -1,1 +1,4 @@
 project_id = "oktygrjgcipplasmxxzp"
+
+[functions.reset-pin]
+verify_jwt = false

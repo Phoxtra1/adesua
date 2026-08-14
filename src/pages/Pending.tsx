@@ -174,50 +174,112 @@ export default function Pending() {
 
           {/* Active Verification Request Box */}
           {request && (
-            <div className="mt-6 space-y-4 rounded-xl border border-amber-500/40 bg-amber-50/50 p-5">
+            <div className="mt-6 space-y-4 rounded-xl border border-amber-500/40 bg-amber-50/50 p-5 shadow-xs">
               <div className="flex items-center justify-between">
-                <p className="flex items-center gap-2 text-sm font-bold text-amber-900">
-                  <ShieldCheck className="h-4 w-4 text-[#E87A24]" /> Information Requested
-                </p>
+                <div className="flex items-center gap-2 text-sm font-bold text-amber-900">
+                  <ShieldCheck className="h-4 w-4 text-[#E87A24] animate-pulse" />
+                  <span>Verification Request Details</span>
+                </div>
                 <span className="text-[11px] text-amber-700">
                   {new Date(request.createdAt).toLocaleDateString()}
                 </span>
               </div>
-              
-              <div className="rounded-lg bg-white p-3 border border-amber-200/80 text-sm text-slate-700 shadow-sm">
-                {request.body}
+
+              <div className="bg-white border border-amber-200/80 rounded-lg p-3 space-y-1 text-slate-700 shadow-sm">
+                <p className="text-xs font-bold text-slate-800">Administrator Message:</p>
+                <p className="text-xs text-slate-600 leading-relaxed italic">"{request.body}"</p>
               </div>
 
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-slate-700">Your Response</label>
+              {/* Checklist items dynamic representation */}
+              {user.requiredDocuments && user.requiredDocuments.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">Requested Documents Checklist:</p>
+                  <div className="grid gap-1.5 sm:grid-cols-2">
+                    {user.requiredDocuments.map((doc) => (
+                      <div key={doc} className="flex items-center gap-2 bg-white border px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700">
+                        <div className="w-1.5 h-1.5 rounded-full bg-[#E87A24]" />
+                        <span>{doc}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Tracker status preview */}
+              <div className="border-t border-amber-200/60 pt-3 space-y-2">
+                <p className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">Verification Flow State Tracker:</p>
+
+                <div className="grid grid-cols-4 gap-1 text-[9px] font-bold text-center uppercase tracking-wider">
+                  <div className={`p-2 rounded-lg border ${user.status === "info_requested" ? "bg-[#5B3E96] text-white border-[#5B3E96]" : "bg-white text-slate-400"}`}>
+                    Info Requested
+                  </div>
+                  <div className={`p-2 rounded-lg border ${!request.needsResponse && user.status === "pending" && user.documents.length > 0 ? "bg-[#E87A24] text-white border-[#E87A24]" : "bg-white text-slate-400"}`}>
+                    Submitted
+                  </div>
+                  <div className={`p-2 rounded-lg border ${user.status === "pending" ? "bg-amber-500 text-white border-amber-500" : "bg-white text-slate-400"}`}>
+                    Under Review
+                  </div>
+                  <div className={`p-2 rounded-lg border ${(user.status as string) === "approved" ? "bg-emerald-600 text-white border-emerald-600" : user.status === "rejected" ? "bg-rose-600 text-white border-rose-600" : "bg-white text-slate-400"}`}>
+                    Approved/Rejected
+                  </div>
+                </div>
+
+                <div className="text-[10px] text-muted-foreground italic text-center">
+                  {user.status === "info_requested" && "Status: Please upload files to respond to our request."}
+                  {user.status === "pending" && "Status: Under review. Your documents are being checked by an administrator."}
+                  {user.status === "rejected" && "Status: Rejected. Please check administrator notes."}
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-slate-800 block">Provide Response Message *</label>
                 <Textarea
-                  placeholder="Provide details or explanations requested by administrator..."
+                  placeholder="Tell the administration team about the uploaded credentials..."
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  className="bg-white border-slate-300 focus:border-[#E87A24] focus:ring-[#E87A24]"
+                  className="bg-white min-h-[80px] border-slate-300 focus:border-[#E87A24]"
                 />
               </div>
 
-              <div className="space-y-2">
-                <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors w-fit">
-                  <FileUp className="h-4 w-4 text-[#E87A24]" />
-                  Attach Supporting Documents (ID, Admission letter, etc.)
+              {/* Drag and Drop file upload */}
+              <div className="space-y-1.5">
+                <p className="text-xs font-bold text-slate-800">Attach Document Scans (PDF, JPG, PNG)</p>
+                <div
+                  className="border border-dashed border-slate-300 rounded-xl p-4 bg-white hover:bg-slate-50 text-center relative cursor-pointer transition-colors"
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    if (e.dataTransfer.files) onFiles(e.dataTransfer.files);
+                  }}
+                >
                   <input
                     type="file"
                     multiple
-                    className="hidden"
+                    className="absolute inset-0 opacity-0 cursor-pointer"
                     onChange={(e) => onFiles(e.target.files)}
                   />
-                </label>
+                  <FileUp className="h-5 w-5 text-slate-400 mx-auto mb-1.5" />
+                  <p className="text-xs font-bold text-slate-700">Drag & drop files or click to browse</p>
+                  <p className="text-[10px] text-muted-foreground mt-0.5">Supports PDF, JPEG, PNG up to 10MB</p>
+                </div>
 
                 {docs.length > 0 && (
-                  <div className="space-y-1 pt-1">
-                    {docs.map((d, index) => (
-                      <p key={`${d.name}-${index}`} className="text-xs text-slate-600 flex items-center gap-1.5">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                        <span className="truncate">{d.name}</span>
-                        <span className="text-[10px] text-slate-400">({(d.size / 1024).toFixed(1)} KB)</span>
-                      </p>
+                  <div className="space-y-1.5 bg-white border p-3 rounded-lg">
+                    <p className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">Selected Scan Attachments ({docs.length}):</p>
+                    {docs.map((d, i) => (
+                      <div key={i} className="flex items-center justify-between p-1.5 bg-slate-50 border rounded-md text-xs">
+                        <span className="truncate font-medium text-slate-600 max-w-[200px]">{d.name}</span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[9px] font-bold text-emerald-600 uppercase bg-emerald-50 px-1.5 py-0.5 rounded">Ready to Send</span>
+                          <button
+                            type="button"
+                            onClick={() => setDocs((curr) => curr.filter((_, idx) => idx !== i))}
+                            className="text-rose-600 hover:text-rose-950 font-bold px-1"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      </div>
                     ))}
                   </div>
                 )}
