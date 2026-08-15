@@ -1,7 +1,7 @@
 import { AdminLayout } from "./AdminLayout";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { LineChart, Download, ArrowUpRight, BarChart3, PieChart } from "lucide-react";
+import { Download, ArrowUpRight, BarChart3, PieChart } from "lucide-react";
 
 export default function AdminAnalytics() {
   const exportData = (type: "pdf" | "csv" | "excel" | "png") => {
@@ -9,7 +9,7 @@ export default function AdminAnalytics() {
   };
 
   const chartMock = [
-    { label: "User Growth", val: "+24%", color: "text-emerald-700 bg-emerald-50", text: "New student signups are trending up." },
+    { label: "User Growth", val: "+24%", color: "text-emerald-700 bg-emerald-50", text: "New learner signups are trending up." },
     { label: "Active Engagement", val: "4.8h", color: "text-[#5B3E96] bg-purple-50", text: "Average daily reading sessions per user." },
     { label: "TVET Interest", val: "+18%", color: "text-amber-700 bg-amber-50", text: "Vocational & technical training searches." },
     { label: "Scholarship Matches", val: "1.2k", color: "text-blue-700 bg-blue-50", text: "Automated alert deliveries sent." },
@@ -60,7 +60,7 @@ export default function AdminAnalytics() {
         <div className="surface p-6 rounded-2xl border bg-card space-y-4 shadow-sm min-h-[300px] flex flex-col justify-between">
           <div>
             <h3 className="font-bold font-serif text-sm text-slate-900 flex items-center gap-1.5">
-              <BarChart3 className="h-4 w-4 text-[#5B3E96]" /> Student Cohort Distribution
+              <BarChart3 className="h-4 w-4 text-[#5B3E96]" /> Learner Cohort Distribution
             </h3>
             <p className="text-[10px] text-muted-foreground mt-0.5">Categorized by educational levels</p>
           </div>

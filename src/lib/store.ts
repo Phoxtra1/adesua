@@ -850,7 +850,7 @@ export const useApp = create<State>()((set, get) => ({
           return {
             ...u,
             status: "info_requested" as any,
-            requiredDocuments: u.requiredDocuments || ["Student ID", "National ID"],
+            requiredDocuments: u.requiredDocuments || ["Learner ID", "National ID"],
             verificationHistory: [
               ...history,
               { at: timestamp, action: "Admin requested additional information", note: message },
@@ -870,7 +870,7 @@ export const useApp = create<State>()((set, get) => ({
         read: false,
         needsResponse: true,
         requiredInfoMessage: message,
-        requiredDocuments: ["Student ID", "National ID"],
+        requiredDocuments: ["Learner ID", "National ID"],
       };
 
       return {

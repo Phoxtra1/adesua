@@ -22,27 +22,27 @@ import {
   ArrowRight,
 } from "lucide-react";
 
-// SLIDE 1 - LEARNING: African students learning collaboratively in a modern library, classroom or university environment.
+// SLIDE 1 - LEARNING: African learners learning collaboratively in a modern library, classroom or university environment.
 const slide1Img = "https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1200&q=80";
-// SLIDE 2 - CAREER DISCOVERY: African student(s) exploring technology, science, engineering, business or another professional environment.
+// SLIDE 2 - CAREER DISCOVERY: African learner(s) exploring technology, science, engineering, business or another professional environment.
 const slide2Img = "https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=1200&q=80";
 // SLIDE 3 - APPRENTICESHIP: A young apprentice successfully completing a practical task in skilled-trade (technology, engineering, construction, automotive, etc)
 const slide3Img = "https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&w=1200&q=80";
-// SLIDE 4 - DIPA: African student using a laptop/tablet in a modern learning environment, subtle intelligent/technology atmosphere.
+// SLIDE 4 - DIPA: African learner using a laptop/tablet in a modern learning environment, subtle intelligent/technology atmosphere.
 const slide4Img = "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1200&q=80";
-// SLIDE 5 - OPPORTUNITY: Students celebrating academic or skilled achievement, graduation, or a meaningful milestone.
+// SLIDE 5 - OPPORTUNITY: Learners celebrating academic or skilled achievement, graduation, or a meaningful milestone.
 const slide5Img = "https://images.unsplash.com/photo-1543269865-cbf427effbad?auto=format&fit=crop&w=1200&q=80";
 
 const carouselSlides = [
   {
     image: slide1Img,
     headline: "Skills that lead to real opportunity.",
-    alt: "African students studying together collaboratively in a modern university library",
+    alt: "African learners studying together collaboratively in a modern university library",
   },
   {
     image: slide2Img,
     headline: "Discover where your potential can take you.",
-    alt: "African student working on software technology and professional business planning",
+    alt: "African learner working on software technology and professional business planning",
   },
   {
     image: slide3Img,
@@ -52,12 +52,12 @@ const carouselSlides = [
   {
     image: slide4Img,
     headline: "Learn with intelligent guidance from Dipa.",
-    alt: "African student using advanced software on a laptop in a modern study environment",
+    alt: "African learner using advanced software on a laptop in a modern study environment",
   },
   {
     image: slide5Img,
     headline: "Your next opportunity starts here.",
-    alt: "Graduates and students celebrating successful completion of learning milestones",
+    alt: "Graduates and learners celebrating successful completion of learning milestones",
   },
 ];
 
@@ -201,7 +201,7 @@ export default function Index() {
 
             {/* 3. Description */}
             <p className="max-w-xl text-base md:text-lg text-slate-600 leading-relaxed font-sans animate-in fade-in slide-in-from-bottom-4 delay-500 duration-700 fill-mode-both">
-              Discover a modern learning experience designed to help students explore career pathways, prepare for their future, access trusted educational resources, and learn with intelligent guidance from Dipa. Whether you're building skills, planning your career, or pursuing scholarships, Adesua empowers you every step of the way.
+              Discover a modern learning experience designed to help learners explore career pathways, prepare for their future, access trusted educational resources, and learn with intelligent guidance from Dipa. Whether you're building skills, planning your career, or pursuing scholarships, Adesua empowers you every step of the way.
             </p>
 
             {/* 4. Main CTAs */}

@@ -7,10 +7,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  Search, Eye, ShieldCheck, Mail, AlertTriangle, CheckSquare,
-  XSquare, Trash, RefreshCw, Filter, Calendar, Users as UsersIcon, Clock, CheckCircle, XCircle, AlertCircle, Ban, ArrowUpRight
+  Search, Eye, RefreshCw, Filter, Clock, CheckCircle, XCircle, AlertCircle, Ban, AlertTriangle
 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
@@ -40,7 +39,7 @@ export default function AdminUsers() {
   const [activeUser, setActiveUser] = useState<any>(null);
   const [reqModalOpen, setReqModalOpen] = useState(false);
   const [reqMessage, setReqMessage] = useState("");
-  const [reqDocumentsList, setReqDocumentsList] = useState<string[]>(["Student ID"]);
+  const [reqDocumentsList, setReqDocumentsList] = useState<string[]>(["Learner ID"]);
   const [newDocReq, setNewDocReq] = useState("");
 
   const [approveConfirmOpen, setApproveConfirmOpen] = useState(false);
@@ -62,7 +61,7 @@ export default function AdminUsers() {
     };
   }, [users]);
 
-  // Handle manual Refresh simulation
+  // Handle manual Refresh
   const handleRefresh = async () => {
     toast.promise(
       new Promise((resolve) => setTimeout(resolve, 800)),
@@ -72,6 +71,22 @@ export default function AdminUsers() {
         error: "Failed to reload users.",
       }
     );
+  };
+
+  // Row-level action handlers
+  const handleRowApprove = async (u: any) => {
+    try {
+      await userService.approveUser(u.id);
+      toast.success(`${u.name}'s application approved and activated!`);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to approve user.");
+    }
+  };
+
+  const handleRowRequestInfo = (u: any) => {
+    setActiveUser(u);
+    setReqMessage("");
+    setReqModalOpen(true);
   };
 
   // Helper to add dynamic document checklist item
@@ -134,7 +149,6 @@ export default function AdminUsers() {
       }
       if (filterDateTo) {
         const toDate = new Date(filterDateTo);
-        // set to end of day
         toDate.setHours(23, 59, 59, 999);
         const userDate = new Date(u.createdAt);
         if (userDate > toDate) return false;
@@ -149,7 +163,7 @@ export default function AdminUsers() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="display text-2xl font-semibold text-[#0F172A]">User Management</h1>
-          <p className="text-sm text-muted-foreground mt-1">Review student applications, verify educational credentials, and dispatch feedback</p>
+          <p className="text-sm text-muted-foreground mt-1">Review learner applications, verify credentials, and dispatch feedback</p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={handleRefresh} className="h-9 gap-1.5 text-xs">
@@ -214,7 +228,7 @@ export default function AdminUsers() {
         </div>
       </div>
 
-      {/* Filtering Drawer / Section */}
+      {/* Filtering Section */}
       {showFilters && (
         <div className="mb-6 p-4 rounded-xl border bg-slate-50/60 grid gap-4 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6 text-xs">
           <div className="space-y-1">
@@ -293,13 +307,12 @@ export default function AdminUsers() {
           />
         </div>
 
-        {/* Dynamic list rendering placeholder */}
         <div className="text-xs text-muted-foreground italic mb-2">
           Displaying {filteredUsers.length} of {users.length} users
         </div>
 
         {filteredUsers.length === 0 ? (
-          <EmptyState title="No registered students found" description="Adjust filters, search keywords, or active tabs." />
+          <EmptyState title="No registered learners found" description="Adjust filters, search keywords, or active tabs." />
         ) : (
           <>
             {/* Desktop Table view */}
@@ -367,8 +380,30 @@ export default function AdminUsers() {
                           {u.plan}
                         </Badge>
                       </td>
-                      <td className="p-4 text-right space-x-1">
-                        <Button variant="outline" size="sm" className="h-8 text-xs font-semibold" onClick={() => setActiveUser(u)}>
+                      <td className="p-4 text-right space-x-1 whitespace-nowrap">
+                        {u.status !== "approved" && (
+                          <Button
+                            size="sm"
+                            className="h-8 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
+                            onClick={() => handleRowApprove(u)}
+                          >
+                            <CheckCircle className="h-3.5 w-3.5 mr-1" /> Approve
+                          </Button>
+                        )}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-8 text-xs font-semibold border-blue-200 text-blue-700 bg-blue-50 hover:bg-blue-100"
+                          onClick={() => handleRowRequestInfo(u)}
+                        >
+                          <AlertCircle className="h-3.5 w-3.5 mr-1" /> Request Info
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-8 text-xs font-semibold"
+                          onClick={() => setActiveUser(u)}
+                        >
                           <Eye className="h-3.5 w-3.5 mr-1" /> View
                         </Button>
                       </td>
@@ -414,15 +449,34 @@ export default function AdminUsers() {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between pt-1">
+                  <div className="flex flex-wrap items-center justify-between pt-1 gap-2">
                     <div className="flex gap-1.5">
                       <Badge className={u.status === "approved" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}>
                         {u.status}
                       </Badge>
                     </div>
-                    <Button variant="outline" size="sm" className="h-8 text-xs font-semibold" onClick={() => setActiveUser(u)}>
-                      <Eye className="h-3.5 w-3.5 mr-1" /> View Profile
-                    </Button>
+                    <div className="flex items-center gap-1.5">
+                      {u.status !== "approved" && (
+                        <Button
+                          size="sm"
+                          className="h-8 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
+                          onClick={() => handleRowApprove(u)}
+                        >
+                          <CheckCircle className="h-3.5 w-3.5 mr-1" /> Approve
+                        </Button>
+                      )}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-xs font-semibold border-blue-200 text-blue-700 bg-blue-50 hover:bg-blue-100"
+                        onClick={() => handleRowRequestInfo(u)}
+                      >
+                        <AlertCircle className="h-3.5 w-3.5 mr-1" /> Request Info
+                      </Button>
+                      <Button variant="outline" size="sm" className="h-8 text-xs font-semibold" onClick={() => setActiveUser(u)}>
+                        <Eye className="h-3.5 w-3.5 mr-1" /> View Profile
+                      </Button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -431,11 +485,11 @@ export default function AdminUsers() {
         )}
       </Tabs>
 
-      {/* Detailed student profiling, review workspace & verification timeline */}
+      {/* Detailed learner profiling, review workspace & verification timeline */}
       <Dialog open={!!activeUser && !reqModalOpen && !approveConfirmOpen && !rejectModalOpen && !suspendModalOpen && !deleteConfirmOpen} onOpenChange={() => setActiveUser(null)}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader className="border-b pb-4 mb-4">
-            <DialogTitle className="font-serif text-xl font-bold text-[#0F172A]">Student Profile & Verification dossier</DialogTitle>
+            <DialogTitle className="font-serif text-xl font-bold text-[#0F172A]">Learner Profile & Verification dossier</DialogTitle>
             <DialogDescription className="text-xs">
               Review submitted credentials, activity timelines, subscription access levels, and audit logs.
             </DialogDescription>
@@ -540,7 +594,7 @@ export default function AdminUsers() {
                 ) : (
                   <div className="flex items-center gap-2 p-4 bg-amber-50/50 border border-amber-100 rounded-xl text-amber-800">
                     <AlertTriangle className="h-4 w-4 shrink-0" />
-                    <span className="font-medium text-[11px]">No formal verification credentials uploaded yet by student.</span>
+                    <span className="font-medium text-[11px]">No formal verification credentials uploaded yet by learner.</span>
                   </div>
                 )}
               </div>
@@ -596,7 +650,7 @@ export default function AdminUsers() {
                     Suspend User
                   </Button>
                 ) : (
-                  <Button className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold" onClick={async () => { await setStatus(activeUser.id, "approved"); setActiveUser(null); toast.success("Student restored to active status"); }}>
+                  <Button className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold" onClick={async () => { await setStatus(activeUser.id, "approved"); setActiveUser(null); toast.success("Learner restored to active status"); }}>
                     Restore Account
                   </Button>
                 )}
@@ -636,7 +690,7 @@ export default function AdminUsers() {
           <DialogHeader>
             <DialogTitle className="font-serif text-lg font-bold">Reject User Application</DialogTitle>
             <DialogDescription className="text-xs">
-              Provide a clear, detailed explanation on why the student profile or submitted documents were rejected.
+              Provide a clear, detailed explanation on why the learner profile or submitted documents were rejected.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 pt-3">
@@ -645,7 +699,7 @@ export default function AdminUsers() {
               <Textarea
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
-                placeholder="e.g. Scanned copy of Student Identification card is blurred and unreadable. Please upload a clear photo."
+                placeholder="e.g. Scanned copy of Identification card is blurred and unreadable. Please upload a clear photo."
                 className="min-h-[100px]"
               />
             </div>
@@ -671,7 +725,7 @@ export default function AdminUsers() {
       <Dialog open={suspendModalOpen} onOpenChange={setSuspendModalOpen}>
         <DialogContent className="max-w-md text-xs">
           <DialogHeader>
-            <DialogTitle className="font-serif text-lg font-bold">Suspend Student Account</DialogTitle>
+            <DialogTitle className="font-serif text-lg font-bold">Suspend Learner Account</DialogTitle>
             <DialogDescription className="text-xs">
               Temporarily block this user from logging into Adesua dashboards and studying.
             </DialogDescription>
@@ -713,7 +767,7 @@ export default function AdminUsers() {
             <Button variant="outline" className="flex-1 font-semibold" onClick={() => setDeleteConfirmOpen(false)}>Cancel</Button>
             <Button variant="destructive" className="flex-1 font-bold" onClick={async () => {
               await deleteUser(activeUser.id);
-              toast.success(`Student profile for ${activeUser.name} has been permanently deleted.`);
+              toast.success(`Learner profile for ${activeUser.name} has been permanently deleted.`);
               setDeleteConfirmOpen(false);
               setActiveUser(null);
             }}>Delete Account</Button>
@@ -727,7 +781,7 @@ export default function AdminUsers() {
           <DialogHeader>
             <DialogTitle className="font-serif text-lg font-bold">Request More Information</DialogTitle>
             <DialogDescription className="text-xs">
-              Inform the student exactly what credentials, certificates, or letters are missing to secure approval.
+              Inform the learner exactly what credentials, certificates, or letters are missing to secure approval.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 pt-3">
@@ -736,7 +790,7 @@ export default function AdminUsers() {
               <Textarea
                 value={reqMessage}
                 onChange={(e) => setReqMessage(e.target.value)}
-                placeholder="e.g. Please upload your scanned high school admission letter or WASSCE results certificate to complete registration."
+                placeholder="e.g. Please upload your scanned identification or training enrollment letter to complete registration."
                 className="min-h-[100px]"
               />
             </div>
@@ -791,7 +845,7 @@ export default function AdminUsers() {
                   setReqModalOpen(false);
                   setActiveUser(null);
                 } catch (err: any) {
-                  toast.error(err?.message || "Could not send the request. Sign in as an admin and try again.");
+                  toast.error(err?.message || "Could not send the request.");
                 }
               }}>Send Request</Button>
             </div>

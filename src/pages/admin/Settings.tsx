@@ -67,7 +67,7 @@ export default function AdminSettings() {
             <div className="flex items-center justify-between py-1 border-t pt-4">
               <div className="space-y-0.5">
                 <Label className="text-xs font-semibold">Dipa AI Assistance Widget</Label>
-                <p className="text-[10px] text-muted-foreground">Enable floating conversational widget for students</p>
+                <p className="text-[10px] text-muted-foreground">Enable floating conversational widget for learners</p>
               </div>
               <Switch
                 checked={settings.dipaEnabled}
