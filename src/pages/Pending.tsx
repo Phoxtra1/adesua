@@ -188,7 +188,7 @@ export default function Pending() {
           )}
 
           {/* Active Verification Request Box */}
-          {request && (
+          {request && user && (
             <div className="mt-6 space-y-4 rounded-xl border border-amber-500/40 bg-amber-50/50 p-5 shadow-xs">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm font-bold text-amber-900">

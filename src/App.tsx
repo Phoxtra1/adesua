@@ -106,6 +106,7 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <ThemeSync />
+        <StoreBootstrap />
         <Routes>
           {/* Public Entrance */}
           <Route path="/" element={<Index />} />
