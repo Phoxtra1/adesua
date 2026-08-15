@@ -774,20 +774,28 @@ export default function AdminUsers() {
             <div className="flex gap-2.5">
               <Button variant="outline" className="flex-1 font-semibold" onClick={() => setReqModalOpen(false)}>Cancel</Button>
               <Button className="flex-1 action-bg font-bold" onClick={async () => {
+                if (!activeUser) return;
                 if (!reqMessage.trim()) {
                   toast.error("Please enter a message directive first.");
                   return;
                 }
-                // Update local storage representation
-                useApp.setState((s) => ({
-                  users: s.users.map((u) => u.id === activeUser.id ? { ...u, requiredDocuments: reqDocumentsList } : u)
-                }));
-                await requestInfo(activeUser.id, reqMessage);
-                toast.success(`Information request dispatched to ${activeUser.name}`);
-                setReqModalOpen(false);
-                setActiveUser(null);
+                const fullMessage = reqDocumentsList.length
+                  ? `${reqMessage.trim()}\n\nRequested documents: ${reqDocumentsList.join(", ")}`
+                  : reqMessage.trim();
+                try {
+                  await requestInfo(activeUser.id, fullMessage);
+                  useApp.setState((s) => ({
+                    users: s.users.map((u) => u.id === activeUser.id ? { ...u, requiredDocuments: reqDocumentsList } : u)
+                  }));
+                  toast.success(`Information request dispatched to ${activeUser.name}`);
+                  setReqModalOpen(false);
+                  setActiveUser(null);
+                } catch (err: any) {
+                  toast.error(err?.message || "Could not send the request. Sign in as an admin and try again.");
+                }
               }}>Send Request</Button>
             </div>
+
           </div>
         </DialogContent>
       </Dialog>
