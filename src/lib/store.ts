@@ -789,16 +789,13 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   setUserStatus: async (id, status, note) => {
-    // Attempt backend update first
-    try {
-      await supabase.rpc("set_user_status", {
-        _user_id: id,
-        _status: status,
-        _note: note ?? null,
-      });
-    } catch (e) {
-      // ignore or proceed
-    }
+    // Backend is the source of truth - surface real failures to the caller.
+    const { error } = await supabase.rpc("set_user_status", {
+      _user_id: id,
+      _status: status,
+      _note: note ?? null,
+    });
+    if (error) throw new Error(error.message);
 
     // Immediately mutate frontend state for offline resiliency / frontend-only flow
     const timestamp = new Date().toISOString();
@@ -837,11 +834,11 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   requestInfo: async (id, message) => {
-    try {
-      await supabase.rpc("request_user_info", { _user_id: id, _message: message });
-    } catch {
-      // ignore
-    }
+    const { error } = await supabase.rpc("request_user_info", {
+      _user_id: id,
+      _message: message,
+    });
+    if (error) throw new Error(error.message);
 
     const timestamp = new Date().toISOString();
     const notifId = crypto.randomUUID();
@@ -909,16 +906,13 @@ export const useApp = create<State>()((set, get) => ({
       });
     }
 
-    try {
-      const docsParam = uploadedDocs.map((d) => ({ path: d.name, name: d.name }));
-      await supabase.rpc("respond_to_request", {
-        _notification_id: notificationId,
-        _message: message,
-        _docs: docsParam,
-      });
-    } catch {
-      // ignore
-    }
+    const docsParam = uploadedDocs.map((d) => ({ path: d.name, name: d.name }));
+    const { error: respondError } = await supabase.rpc("respond_to_request", {
+      _notification_id: notificationId,
+      _message: message,
+      _docs: docsParam,
+    });
+    if (respondError) throw new Error(respondError.message);
 
     const timestamp = new Date().toISOString();
 
