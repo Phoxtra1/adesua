@@ -56,6 +56,22 @@ function ThemeSync() {
   return null;
 }
 
+/**
+ * Boots the Supabase session listener, realtime channels and the first data
+ * load exactly once. Without this the store never leaves `ready: false`,
+ * which is what made /pending (and every guarded route) render blank.
+ */
+function StoreBootstrap() {
+  useEffect(() => {
+    const dispose = useApp.getState().init();
+    return () => {
+      if (typeof dispose === "function") dispose();
+    };
+  }, []);
+  return null;
+}
+
+
 function RequireUser({ children }: { children: ReactElement }) {
   const ready = useApp((s) => s.ready);
   const currentUserId = useApp((s) => s.currentUserId);
