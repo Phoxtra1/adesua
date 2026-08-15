@@ -346,7 +346,7 @@ export default function AdminMaterials() {
 
             <div className="space-y-1">
               <Label htmlFor="m-obj" className="font-bold">Compiled Learning Objectives</Label>
-              <Textarea id="m-obj" value={objectives} onChange={(e) => setObjectives(e.target.value)} placeholder="What students will master..." className="min-h-[60px]" />
+              <Textarea id="m-obj" value={objectives} onChange={(e) => setObjectives(e.target.value)} placeholder="What learners will master..." className="min-h-[60px]" />
             </div>
 
             <Button type="submit" className="action-bg w-full font-bold py-2.5 mt-4 text-xs">

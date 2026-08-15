@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Trash2, Edit, Plus, Compass } from "lucide-react";
+import { Trash2, Edit, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
 
@@ -148,7 +148,7 @@ export default function AdminCareers() {
                         onClick={async () => {
                           const updated = { ...c, published: true };
                           await saveCareer(updated);
-                          toast.success(`"${c.name}" pathway published to student dashboard.`);
+                          toast.success(`"${c.name}" pathway published to learner dashboard.`);
                         }}
                       >
                         Publish

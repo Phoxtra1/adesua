@@ -1,26 +1,22 @@
 import { useApp } from "@/lib/store";
 import { AdminLayout } from "./AdminLayout";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
-import { Users, BookOpen, Compass, Landmark, GraduationCap, PlusCircle, ArrowRight } from "lucide-react";
+import { Users, BookOpen, ArrowRight } from "lucide-react";
 
 export default function AdminOverview() {
   const navigate = useNavigate();
   const users = useApp((s) => s.users);
   const books = useApp((s) => s.books);
-  const careers = useApp((s) => s.careers);
-  const institutions = useApp((s) => s.institutions);
-  const scholarships = useApp((s) => s.scholarships);
 
   const learners = users.filter((u) => u.accountType !== "admin");
   const pendingCount = learners.filter((u) => u.status === "pending" || u.status === "info_requested").length;
   const onlineCount = learners.filter((u) => u.online).length;
 
   const metrics = [
-    { label: "Total Students", value: learners.length, icon: Users, color: "text-[#5B3E96] bg-purple-50" },
+    { label: "Total Learners", value: learners.length, icon: Users, color: "text-[#5B3E96] bg-purple-50" },
     { label: "Pending Approvals", value: pendingCount, icon: Users, color: "text-amber-600 bg-amber-50" },
-    { label: "Students Online", value: onlineCount, icon: Users, color: "text-emerald-600 bg-emerald-50" },
+    { label: "Learners Online", value: onlineCount, icon: Users, color: "text-emerald-600 bg-emerald-50" },
     { label: "Learning Materials", value: books.length, icon: BookOpen, color: "text-blue-600 bg-blue-50" },
   ];
 

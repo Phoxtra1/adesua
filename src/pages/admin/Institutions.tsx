@@ -232,7 +232,7 @@ export default function AdminInstitutions() {
 
             <div className="space-y-1">
               <Label htmlFor="i-desc" className="font-bold">Campus Description</Label>
-              <Textarea id="i-desc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Tell students about the university resources..." className="min-h-[60px]" />
+              <Textarea id="i-desc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Tell learners about the institution resources..." className="min-h-[60px]" />
             </div>
 
             <div className="space-y-1">

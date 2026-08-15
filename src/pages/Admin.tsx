@@ -34,7 +34,6 @@ import {
   Menu,
   Megaphone,
   Settings,
-  ShieldCheck,
   Trash2,
   Users,
   MessageSquare,
@@ -187,8 +186,8 @@ function UsersPanel() {
 
   const PRESET_TEMPLATES = [
     {
-      label: "Student ID Card",
-      text: "Please upload a clear scanned copy or photo of your official Student ID card for account verification."
+      label: "Learner ID Card",
+      text: "Please upload a clear scanned copy or photo of your official Learner / Student ID card for account verification."
     },
     {
       label: "Enrollment Proof",
