@@ -88,6 +88,9 @@ export interface Book {
   lessons: Lesson[];
   status: ContentStatus;
   dipaNotes?: string;
+  customApplySolve?: string;
+  customReflection?: string;
+  customLeadershipScenario?: string;
   createdAt: string;
   updatedAt: string;
   versions: { at: string; note: string }[];
@@ -110,6 +113,7 @@ export interface Career {
   challenges: string;
   jurisdictions: string;
   published: boolean;
+  customThinkDeeper?: string;
   createdAt: string;
 }
 

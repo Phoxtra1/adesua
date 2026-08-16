@@ -170,6 +170,9 @@ function toBook(r: Row): Book {
     lessons: r.lessons ?? [],
     status: r.status,
     dipaNotes: r.dipa_notes ?? undefined,
+    customApplySolve: r.custom_apply_solve ?? undefined,
+    customReflection: r.custom_reflection ?? undefined,
+    customLeadershipScenario: r.custom_leadership_scenario ?? undefined,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     versions: r.versions ?? [],
@@ -193,6 +196,9 @@ function fromBook(b: Book): Row {
     external_url: b.externalUrl ?? null,
     lessons: b.lessons ?? [],
     dipa_notes: b.dipaNotes ?? null,
+    custom_apply_solve: b.customApplySolve ?? null,
+    custom_reflection: b.customReflection ?? null,
+    custom_leadership_scenario: b.customLeadershipScenario ?? null,
     access: b.access,
     status: b.status,
     versions: b.versions ?? [],
@@ -216,6 +222,7 @@ function toCareer(r: Row): Career {
     challenges: r.challenges ?? "",
     jurisdictions: r.jurisdictions ?? "",
     published: !!r.published,
+    customThinkDeeper: r.custom_think_deeper ?? undefined,
     createdAt: r.created_at,
   };
 }
@@ -236,6 +243,7 @@ function fromCareer(c: Career): Row {
     challenges: c.challenges,
     jurisdictions: c.jurisdictions,
     published: c.published,
+    custom_think_deeper: c.customThinkDeeper ?? null,
   };
 }
 

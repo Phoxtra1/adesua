@@ -7,6 +7,9 @@ import { Progress } from "@/components/ui/progress";
 import { ArrowLeft, ArrowRight, Bookmark, CheckCircle } from "lucide-react";
 import { toast } from "sonner";
 import { LoadingState, EmptyState } from "@/components/States";
+import { ApplySolveSection } from "@/components/interactive/ApplySolveSection";
+import { LeadershipExperience } from "@/components/interactive/LeadershipExperience";
+import { LiteratureReflectionSection } from "@/components/interactive/LiteratureReflectionSection";
 
 export default function BookReader() {
   const { id } = useParams<{ id: string }>();
@@ -40,6 +43,18 @@ export default function BookReader() {
       </UserLayout>
     );
   }
+
+  const isLeadership =
+    book.category?.toLowerCase().includes("leadership") ||
+    book.category?.toLowerCase() === "l&g";
+
+  const isThirdPartyLiterature =
+    book.kind === "third_party" ||
+    ["novel", "novels", "poem", "poems", "drama", "storybook", "storybooks", "literature"].some(
+      (k) =>
+        book.category?.toLowerCase().includes(k) ||
+        book.title?.toLowerCase().includes(k)
+    );
 
   const chapters = book.lessons?.length
     ? book.lessons
@@ -117,18 +132,32 @@ export default function BookReader() {
           </div>
         </div>
 
-        {/* Clean, Distraction-Free Reading Pane */}
-        <div className="lg:col-span-3 surface flex flex-col justify-between p-6 sm:p-8 rounded-2xl border bg-card min-h-[60vh] relative">
-          <div>
-            <h1 className="font-serif text-2xl font-bold text-slate-900 border-b pb-3 mb-6">
-              {currentText?.title}
-            </h1>
-            <div className="prose prose-slate max-w-none text-slate-700 text-sm leading-relaxed whitespace-pre-wrap">
-              {currentText?.body}
-            </div>
-          </div>
+        {/* Main Content Area: L&G Interactive Experience or Standard Lesson + Interactive AI Component */}
+        <div className="lg:col-span-3 space-y-6">
+          {isLeadership ? (
+            <LeadershipExperience book={book} lessonIndex={currentChapter} />
+          ) : (
+            <div className="surface flex flex-col justify-between p-6 sm:p-8 rounded-2xl border bg-card min-h-[50vh] relative">
+              <div>
+                <h1 className="font-serif text-2xl font-bold text-slate-900 border-b pb-3 mb-6">
+                  {currentText?.title}
+                </h1>
+                <div className="prose prose-slate max-w-none text-slate-700 text-sm leading-relaxed whitespace-pre-wrap">
+                  {currentText?.body}
+                </div>
+              </div>
 
-          <div className="mt-12 flex items-center justify-between border-t pt-5">
+              {/* Embedded Interactive AI Section */}
+              {isThirdPartyLiterature ? (
+                <LiteratureReflectionSection book={book} lesson={currentText} />
+              ) : (
+                <ApplySolveSection book={book} lesson={currentText} />
+              )}
+            </div>
+          )}
+
+          {/* Bottom Lesson Navigation */}
+          <div className="surface p-4 rounded-2xl border bg-card flex items-center justify-between">
             <Button
               variant="outline"
               disabled={currentChapter === 0}
