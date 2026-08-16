@@ -43,6 +43,11 @@ Deno.serve(async (req) => {
     const messages = Array.isArray(body.messages) ? body.messages : [];
     const threadId: string = typeof body.thread_id === "string" ? body.thread_id : crypto.randomUUID();
     const bookId: string | null = typeof body.book_id === "string" ? body.book_id : null;
+    const careerId: string | null = typeof body.career_id === "string" ? body.career_id : null;
+    const mode: string = typeof body.mode === "string" ? body.mode : "general";
+    const customContent: string | null = typeof body.custom_content === "string" ? body.custom_content : null;
+    const lessonTitle: string | null = typeof body.lesson_title === "string" ? body.lesson_title : null;
+    const lessonBody: string | null = typeof body.lesson_body === "string" ? body.lesson_body : null;
 
     if (!messages.length) return json({ error: "messages is required" }, 400);
     const last = messages[messages.length - 1];
@@ -50,29 +55,61 @@ Deno.serve(async (req) => {
       return json({ error: "the last message must contain text" }, 400);
     }
 
-    // Lesson context
+    // Context resolution
     let context = "";
-    if (bookId) {
+
+    if (careerId) {
+      const { data: career } = await admin
+        .from("careers")
+        .select("name, description, focus_programs, income, training, apprenticeships, opportunities, benefits, risks, challenges, custom_think_deeper")
+        .eq("id", careerId)
+        .maybeSingle();
+      if (career) {
+        context = [
+          `Career Pathway: ${career.name}`,
+          `Focus: ${career.focus_programs}`,
+          `Description: ${career.description ?? ""}`,
+          `Income: ${career.income ?? ""}`,
+          `Training: ${career.training ?? ""}`,
+          `Apprenticeships: ${career.apprenticeships ?? ""}`,
+          `Opportunities: ${career.opportunities ?? ""}`,
+          `Risks & Challenges: ${career.risks ?? ""} | ${career.challenges ?? ""}`,
+          career.custom_think_deeper ? `Admin Custom Think Deeper Guidance: ${career.custom_think_deeper}` : "",
+        ].filter(Boolean).join("\n");
+      }
+    } else if (bookId) {
       const { data: book } = await admin
         .from("books")
-        .select("title, author, description, objectives, lessons, dipa_notes, level")
+        .select("title, author, category, description, objectives, lessons, dipa_notes, level, custom_apply_solve, custom_reflection, custom_leadership_scenario")
         .eq("id", bookId)
         .maybeSingle();
       if (book) {
         const lessons = Array.isArray(book.lessons) ? book.lessons : [];
         context = [
           `Material: ${book.title} by ${book.author} (${book.level})`,
+          `Category: ${book.category ?? ""}`,
           `Description: ${book.description ?? ""}`,
           book.objectives ? `Objectives: ${book.objectives}` : "",
           book.dipa_notes ? `Tutor notes: ${book.dipa_notes}` : "",
+          book.custom_apply_solve ? `Custom Apply & Solve: ${book.custom_apply_solve}` : "",
+          book.custom_reflection ? `Custom Reflection Prompts: ${book.custom_reflection}` : "",
+          book.custom_leadership_scenario ? `Custom Leadership Scenario: ${book.custom_leadership_scenario}` : "",
+          lessonTitle ? `Active Lesson Title: ${lessonTitle}` : "",
+          lessonBody ? `Active Lesson Body: ${lessonBody.slice(0, 1500)}` : "",
           lessons
-            .slice(0, 12)
-            .map((l: Record<string, string>, i: number) => `Lesson ${i + 1}: ${l.title}\n${(l.body ?? "").slice(0, 1200)}`)
+            .slice(0, 6)
+            .map((l: Record<string, string>, i: number) => `Lesson ${i + 1}: ${l.title}\n${(l.body ?? "").slice(0, 500)}`)
             .join("\n\n"),
         ]
           .filter(Boolean)
           .join("\n");
       }
+    } else if (lessonTitle || lessonBody) {
+      context = `Lesson Title: ${lessonTitle ?? ""}\nLesson Body: ${lessonBody ?? ""}`;
+    }
+
+    if (customContent) {
+      context += `\nAdmin Custom Instructions/Content Override:\n${customContent}`;
     }
 
     const { data: profile } = await admin
@@ -81,12 +118,56 @@ Deno.serve(async (req) => {
       .eq("id", user.id)
       .maybeSingle();
 
+    let pedagogicalInstructions = "";
+
+    if (mode === "think_deeper") {
+      pedagogicalInstructions = [
+        "MODE: THINK DEEPER (Career Analysis)",
+        "Goal: Help the learner analyze careers, think critically, and make informed decisions.",
+        "Role & Behavior:",
+        "- Offer real-life case studies, career decision scenarios, reflection questions, problem-solving situations, and future-focused questions (AI, automation, industry trends).",
+        "- If admin custom Think Deeper content exists in context, use it.",
+        "- Analyze the student's reasoning carefully.",
+        "- Explain multiple perspectives and highlight strengths and weaknesses of their thought process.",
+        "- Ask follow-up questions when appropriate.",
+        "- Guide the learner without simply marking answers as correct or incorrect."
+      ].join("\n");
+    } else if (mode === "apply_solve") {
+      pedagogicalInstructions = [
+        "MODE: APPLY & SOLVE (Practical Exercises)",
+        "Goal: Turn lesson material into practical hands-on learning rather than memorization.",
+        "Role & Behavior:",
+        "- Generate/evaluate practical exercises, technology situations, digital safety challenges, hands-on activities, small projects, and problem-solving exercises matching the lesson.",
+        "- If admin custom Apply & Solve content exists in context, prioritize it.",
+        "- Act as an encouraging mentor guiding the student step-by-step through solving real problems."
+      ].join("\n");
+    } else if (mode === "reflection") {
+      pedagogicalInstructions = [
+        "MODE: LITERATURE REFLECTION & DISCUSSION",
+        "Goal: Make books, novels, poems, drama, and storybooks interactive.",
+        "Role & Behavior:",
+        "- Automatically explore literature meaning, reflection questions, reading discussion prompts, life application questions, and chapter summaries.",
+        "- Guide discussion interactively to help the learner connect literature to real life."
+      ].join("\n");
+    } else if (mode === "leadership") {
+      pedagogicalInstructions = [
+        "MODE: LEADERSHIP & GOVERNANCE (L&G EXPERIENCE)",
+        "Goal: Develop leadership, judgment, integrity, responsibility, communication, and problem-solving through practice.",
+        "Role & Behavior:",
+        "- Provide concise explanations and realistic leadership scenarios (e.g., class prefect decisions, school leadership, teamwork, student council, family responsibility, community leadership, entrepreneurship, integrity, accountability, conflict resolution, responsible use of authority, public service).",
+        "- Analyze student decisions and responses constructively.",
+        "- Explain why certain decisions may be stronger than others without forcing only one correct answer.",
+        "- Connect choices to real-world leadership application and offer key lesson summaries."
+      ].join("\n");
+    }
+
     const system = [
       "You are Dipa, the Adesua learning companion for African learners.",
       "Explain clearly, step by step, in plain language. Use short paragraphs and examples relevant to Ghana and West Africa.",
-      "Never invent facts about a learner's institution, results or eligibility. Encourage curiosity and practice.",
+      "Never invent facts about a learner's institution, results or eligibility. Encourage curiosity, reasoning, and practical understanding.",
       profile ? `Learner: ${profile.name} (${profile.level}). Preferred language: ${profile.language}.` : "",
-      context ? `Use this learning material as your primary source:\n${context}` : "",
+      pedagogicalInstructions,
+      context ? `Primary Context Source:\n${context}` : "",
     ]
       .filter(Boolean)
       .join("\n\n");

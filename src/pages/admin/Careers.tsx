@@ -32,6 +32,7 @@ export default function AdminCareers() {
   const [risks, setRisks] = useState("");
   const [challenges, setChallenges] = useState("");
   const [jurisdictions, setJurisdictions] = useState("");
+  const [customThinkDeeper, setCustomThinkDeeper] = useState("");
 
   const handleOpenForm = (c: any = null) => {
     if (c) {
@@ -48,6 +49,7 @@ export default function AdminCareers() {
       setRisks(c.risks || "");
       setChallenges(c.challenges || "");
       setJurisdictions(c.jurisdictions || "");
+      setCustomThinkDeeper(c.customThinkDeeper || "");
     } else {
       setActiveCareer(null);
       setName("");
@@ -62,6 +64,7 @@ export default function AdminCareers() {
       setRisks("");
       setChallenges("");
       setJurisdictions("");
+      setCustomThinkDeeper("");
     }
     setOpen(true);
   };
@@ -87,6 +90,7 @@ export default function AdminCareers() {
       risks,
       challenges,
       jurisdictions,
+      customThinkDeeper,
       published: activeCareer ? activeCareer.published : true,
       createdAt: activeCareer ? activeCareer.createdAt : now(),
     };
@@ -265,6 +269,20 @@ export default function AdminCareers() {
                 <Label htmlFor="c-chall" className="font-bold">Day-To-Day Challenges</Label>
                 <Textarea id="c-chall" value={challenges} onChange={(e) => setChallenges(e.target.value)} placeholder="Long commuting shifts, changing codes..." className="min-h-[50px]" />
               </div>
+            </div>
+
+            <div className="space-y-1 p-3 bg-purple-50 rounded-xl border border-purple-100">
+              <Label htmlFor="c-think" className="font-bold text-[#5B3E96]">Custom Think Deeper Content (Optional)</Label>
+              <p className="text-[10px] text-slate-500 mb-1">
+                If custom scenarios are provided below, Dipa AI will present them during learner evaluation. If left empty, Dipa automatically generates Think Deeper case studies and scenarios from the career info.
+              </p>
+              <Textarea
+                id="c-think"
+                value={customThinkDeeper}
+                onChange={(e) => setCustomThinkDeeper(e.target.value)}
+                placeholder="Specify custom case studies, reflection questions, or decision scenarios..."
+                className="bg-background min-h-[70px]"
+              />
             </div>
 
             <Button type="submit" className="action-bg w-full font-bold py-2.5 mt-4 text-xs">

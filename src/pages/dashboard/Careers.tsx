@@ -8,6 +8,7 @@ import { Bookmark, Compass, Search, MapPin, DollarSign, ExternalLink } from "luc
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { EmptyState } from "@/components/States";
+import { ThinkDeeperSection } from "@/components/interactive/ThinkDeeperSection";
 
 export default function UserCareers() {
   const careers = useApp((s) => s.careers.filter((c) => c.published));
@@ -177,6 +178,8 @@ export default function UserCareers() {
                 <p className="text-xs text-muted-foreground">{active.jurisdictions}</p>
               </div>
             )}
+
+            {active && <ThinkDeeperSection career={active} />}
           </div>
         </DialogContent>
       </Dialog>
