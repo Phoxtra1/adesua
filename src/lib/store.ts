@@ -13,6 +13,10 @@ import type {
   UploadedDoc,
   User,
   UserStatus,
+  PortfolioProject,
+  Certificate,
+  CriticalThinkingLog,
+  LeadershipActivity,
 } from "./types";
 import { detectLanguage, type LangCode } from "./i18n";
 import { generateAdesuaId, generateRecoveryId, isValidPin } from "./id-generator";
@@ -580,6 +584,7 @@ export const useApp = create<State>()((set, get) => ({
       progressRes,
       assessRes,
       savedRes,
+      projectsRes,
     ] = await Promise.all([
       supabase.from("profiles").select("*").order("created_at", { ascending: false }),
       supabase.from("user_roles").select("role").eq("user_id", uidNow),
@@ -599,6 +604,11 @@ export const useApp = create<State>()((set, get) => ({
         .eq("user_id", uidNow)
         .order("completed_at", { ascending: false }),
       supabase.from("saved_items").select("*").eq("user_id", uidNow),
+      supabase
+        .from("portfolio_items")
+        .select("*")
+        .eq("user_id", uidNow)
+        .order("created_at", { ascending: false }),
     ]);
 
     const isAdmin = (rolesRes.data ?? []).some((r: Row) => r.role === "admin");
@@ -630,6 +640,14 @@ export const useApp = create<State>()((set, get) => ({
             score: a.score,
             total: a.total,
             completedAt: a.completed_at,
+          })),
+          projects: (projectsRes.data ?? []).map((pj: Row) => ({
+            id: pj.id,
+            title: pj.title,
+            description: pj.description ?? "",
+            kind: (pj.kind as any) ?? "other",
+            link: pj.link ?? undefined,
+            createdAt: pj.created_at,
           })),
         },
       },

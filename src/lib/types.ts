@@ -171,6 +171,50 @@ export interface AssessmentResult {
   completedAt: string;
 }
 
+export interface PortfolioProject {
+  id: string;
+  title: string;
+  description: string;
+  kind: "tech" | "tvet" | "business" | "academic" | "other";
+  link?: string;
+  createdAt: string;
+}
+
+export interface Certificate {
+  id: string;
+  title: string;
+  issuer: string;
+  issuedAt: string;
+  category: string;
+  code: string;
+}
+
+export interface BadgeItem {
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
+  unlockedAt: string;
+  category: "ict" | "leadership" | "critical_thinking" | "assessment" | "general";
+}
+
+export interface CriticalThinkingLog {
+  id: string;
+  contextTitle: string;
+  prompt: string;
+  response: string;
+  feedback?: string;
+  completedAt: string;
+}
+
+export interface LeadershipActivity {
+  id: string;
+  scenarioTitle: string;
+  decision: string;
+  reflection: string;
+  completedAt: string;
+}
+
 export interface ProgressState {
   reading: Record<string, number>;
   streak: number;
@@ -178,6 +222,10 @@ export interface ProgressState {
   achievements: string[];
   assessments: AssessmentResult[];
   answers: Record<string, number>;
+  criticalThinkingLogs?: CriticalThinkingLog[];
+  leadershipActivities?: LeadershipActivity[];
+  certificates?: Certificate[];
+  projects?: PortfolioProject[];
 }
 
 export interface SavedState {
