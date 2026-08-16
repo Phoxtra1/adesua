@@ -789,16 +789,17 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   setUserStatus: async (id, status, note) => {
+    // Invoke Edge Function for privileged status operations with fallback to RPC
     let edgeSuccess = false;
     try {
       const { data, error } = await supabase.functions.invoke("approve-user", {
-        body: { user_id: id, status, note, action: status },
+        body: { user_id: id, status, note: note ?? null },
       });
       if (!error && data?.ok) {
         edgeSuccess = true;
       }
     } catch {
-      /* ignore edge function error */
+      // Edge function call failed or not deployed; fallback to RPC
     }
 
     if (!edgeSuccess) {
@@ -807,9 +808,7 @@ export const useApp = create<State>()((set, get) => ({
         _status: status,
         _note: note ?? null,
       });
-      if (error) {
-        await supabase.from("profiles").update({ status } as never).eq("id", id);
-      }
+      if (error) throw new Error(error.message);
     }
 
     // Immediately mutate frontend state for offline resiliency / frontend-only flow
@@ -849,16 +848,17 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   requestInfo: async (id, message) => {
+    // Invoke Edge Function for info_requested status with message as note
     let edgeSuccess = false;
     try {
       const { data, error } = await supabase.functions.invoke("approve-user", {
-        body: { user_id: id, action: "request_info", message },
+        body: { user_id: id, status: "info_requested", note: message },
       });
       if (!error && data?.ok) {
         edgeSuccess = true;
       }
     } catch {
-      /* ignore edge function error */
+      // Fallback to RPC
     }
 
     if (!edgeSuccess) {
@@ -866,9 +866,7 @@ export const useApp = create<State>()((set, get) => ({
         _user_id: id,
         _message: message,
       });
-      if (error) {
-        await supabase.from("profiles").update({ status: "info_requested" as any }).eq("id", id);
-      }
+      if (error) throw new Error(error.message);
     }
 
     const timestamp = new Date().toISOString();
