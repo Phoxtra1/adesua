@@ -104,9 +104,36 @@ function toUser(r: Row): User {
     skills: r.skills ?? [],
     goals: r.goals ?? [],
     careerInterests: r.career_interests ?? [],
-    documents: [],
+    documents: (r.documents as UploadedDoc[] | null) ?? [],
+    notes: r.notes ?? undefined,
+    rejectionReason: r.rejection_reason ?? undefined,
+    requiredDocuments: r.required_documents ?? undefined,
+    verificationHistory: r.verification_history ?? [],
     online: !!r.online,
   };
+}
+
+/**
+ * Merge freshly fetched profile rows with any client-side fields that the
+ * database does not (yet) persist, so an approve / reject / request-info
+ * action is never wiped out by the next refresh().
+ */
+function mergeUsers(incoming: User[], existing: User[]): User[] {
+  const prev = new Map(existing.map((u) => [u.id, u]));
+  return incoming.map((u) => {
+    const old = prev.get(u.id);
+    if (!old) return u;
+    return {
+      ...u,
+      documents: u.documents?.length ? u.documents : old.documents ?? [],
+      notes: u.notes ?? old.notes,
+      rejectionReason: u.rejectionReason ?? old.rejectionReason,
+      requiredDocuments: u.requiredDocuments ?? old.requiredDocuments,
+      verificationHistory: u.verificationHistory?.length
+        ? u.verificationHistory
+        : old.verificationHistory ?? [],
+    };
+  });
 }
 
 function fromUser(patch: Partial<User>): Row {
@@ -580,7 +607,7 @@ export const useApp = create<State>()((set, get) => ({
     set({
       ready: true,
       isAdmin,
-      users: (profilesRes.data ?? []).map(toUser),
+      users: mergeUsers((profilesRes.data ?? []).map(toUser), get().users),
       notifications: (notifRes.data ?? []).map(toNotification),
       announcements: (annRes.data ?? []).map(toAnnouncement),
       progress: {
