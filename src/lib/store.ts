@@ -789,13 +789,27 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   setUserStatus: async (id, status, note) => {
-    // Backend is the source of truth - surface real failures to the caller.
-    const { error } = await supabase.rpc("set_user_status", {
-      _user_id: id,
-      _status: status,
-      _note: note ?? null,
-    });
-    if (error) throw new Error(error.message);
+    // Invoke Edge Function for privileged status operations with fallback to RPC
+    let edgeSuccess = false;
+    try {
+      const { data, error } = await supabase.functions.invoke("approve-user", {
+        body: { user_id: id, status, note: note ?? null },
+      });
+      if (!error && data?.ok) {
+        edgeSuccess = true;
+      }
+    } catch {
+      // Edge function call failed or not deployed; fallback to RPC
+    }
+
+    if (!edgeSuccess) {
+      const { error } = await supabase.rpc("set_user_status", {
+        _user_id: id,
+        _status: status,
+        _note: note ?? null,
+      });
+      if (error) throw new Error(error.message);
+    }
 
     // Immediately mutate frontend state for offline resiliency / frontend-only flow
     const timestamp = new Date().toISOString();
@@ -834,11 +848,26 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   requestInfo: async (id, message) => {
-    const { error } = await supabase.rpc("request_user_info", {
-      _user_id: id,
-      _message: message,
-    });
-    if (error) throw new Error(error.message);
+    // Invoke Edge Function for info_requested status with message as note
+    let edgeSuccess = false;
+    try {
+      const { data, error } = await supabase.functions.invoke("approve-user", {
+        body: { user_id: id, status: "info_requested", note: message },
+      });
+      if (!error && data?.ok) {
+        edgeSuccess = true;
+      }
+    } catch {
+      // Fallback to RPC
+    }
+
+    if (!edgeSuccess) {
+      const { error } = await supabase.rpc("request_user_info", {
+        _user_id: id,
+        _message: message,
+      });
+      if (error) throw new Error(error.message);
+    }
 
     const timestamp = new Date().toISOString();
     const notifId = crypto.randomUUID();

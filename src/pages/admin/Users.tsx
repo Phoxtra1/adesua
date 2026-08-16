@@ -63,14 +63,12 @@ export default function AdminUsers() {
 
   // Handle manual Refresh
   const handleRefresh = async () => {
-    toast.promise(
-      new Promise((resolve) => setTimeout(resolve, 800)),
-      {
-        loading: "Refreshing user dataset...",
-        success: "User records successfully updated.",
-        error: "Failed to reload users.",
-      }
-    );
+    try {
+      await useApp.getState().refresh();
+      toast.success("User records successfully updated.");
+    } catch {
+      toast.error("Failed to reload users.");
+    }
   };
 
   // Row-level action handlers
@@ -675,10 +673,14 @@ export default function AdminUsers() {
           <div className="flex gap-2.5 pt-4">
             <Button variant="outline" className="flex-1 font-semibold" onClick={() => setApproveConfirmOpen(false)}>Cancel</Button>
             <Button className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold" onClick={async () => {
-              await setStatus(activeUser.id, "approved");
-              toast.success(`${activeUser.name} application approved and activated!`);
-              setApproveConfirmOpen(false);
-              setActiveUser(null);
+              try {
+                await setStatus(activeUser.id, "approved");
+                toast.success(`${activeUser.name}'s application approved and activated!`);
+                setApproveConfirmOpen(false);
+                setActiveUser(null);
+              } catch (err: any) {
+                toast.error(err?.message || "Failed to approve user.");
+              }
             }}>Approve User</Button>
           </div>
         </DialogContent>
