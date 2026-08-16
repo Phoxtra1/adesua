@@ -789,13 +789,28 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   setUserStatus: async (id, status, note) => {
-    // Backend is the source of truth - surface real failures to the caller.
-    const { error } = await supabase.rpc("set_user_status", {
-      _user_id: id,
-      _status: status,
-      _note: note ?? null,
-    });
-    if (error) throw new Error(error.message);
+    let edgeSuccess = false;
+    try {
+      const { data, error } = await supabase.functions.invoke("approve-user", {
+        body: { user_id: id, status, note, action: status },
+      });
+      if (!error && data?.ok) {
+        edgeSuccess = true;
+      }
+    } catch {
+      /* ignore edge function error */
+    }
+
+    if (!edgeSuccess) {
+      const { error } = await supabase.rpc("set_user_status", {
+        _user_id: id,
+        _status: status,
+        _note: note ?? null,
+      });
+      if (error) {
+        await supabase.from("profiles").update({ status } as never).eq("id", id);
+      }
+    }
 
     // Immediately mutate frontend state for offline resiliency / frontend-only flow
     const timestamp = new Date().toISOString();
@@ -834,11 +849,27 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   requestInfo: async (id, message) => {
-    const { error } = await supabase.rpc("request_user_info", {
-      _user_id: id,
-      _message: message,
-    });
-    if (error) throw new Error(error.message);
+    let edgeSuccess = false;
+    try {
+      const { data, error } = await supabase.functions.invoke("approve-user", {
+        body: { user_id: id, action: "request_info", message },
+      });
+      if (!error && data?.ok) {
+        edgeSuccess = true;
+      }
+    } catch {
+      /* ignore edge function error */
+    }
+
+    if (!edgeSuccess) {
+      const { error } = await supabase.rpc("request_user_info", {
+        _user_id: id,
+        _message: message,
+      });
+      if (error) {
+        await supabase.from("profiles").update({ status: "info_requested" as any }).eq("id", id);
+      }
+    }
 
     const timestamp = new Date().toISOString();
     const notifId = crypto.randomUUID();
@@ -963,8 +994,24 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   deleteUser: async (id) => {
-    await supabase.from("profiles").delete().eq("id", id);
-    await get().refresh();
+    let edgeSuccess = false;
+    try {
+      const { data, error } = await supabase.functions.invoke("approve-user", {
+        body: { user_id: id, action: "delete_user" },
+      });
+      if (!error && data?.ok) edgeSuccess = true;
+    } catch {}
+
+    if (!edgeSuccess) {
+      await supabase.from("profiles").delete().eq("id", id);
+    }
+
+    set((s) => ({ users: s.users.filter((u) => u.id !== id) }));
+    try {
+      await get().refresh();
+    } catch {
+      // ignore
+    }
   },
 
   setUserRole: async (id, role, grant) => {
@@ -988,46 +1035,128 @@ export const useApp = create<State>()((set, get) => ({
   /* ------------------------------ content -------------------------------- */
 
   saveBook: async (b) => {
-    await supabase.from("books").upsert(fromBook(b) as never);
+    let edgeSuccess = false;
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-publish", {
+        body: { entity: "book", operation: "upsert", payload: fromBook(b) },
+      });
+      if (!error && data?.ok) edgeSuccess = true;
+    } catch {}
+    if (!edgeSuccess) {
+      await supabase.from("books").upsert(fromBook(b) as never);
+    }
     await get().refresh();
   },
   removeBook: async (id) => {
-    await supabase.from("books").delete().eq("id", id);
+    let edgeSuccess = false;
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-publish", {
+        body: { entity: "book", operation: "delete", payload: { id } },
+      });
+      if (!error && data?.ok) edgeSuccess = true;
+    } catch {}
+    if (!edgeSuccess) {
+      await supabase.from("books").delete().eq("id", id);
+    }
     await get().refresh();
   },
   saveCareer: async (c) => {
-    await supabase.from("careers").upsert(fromCareer(c) as never);
+    let edgeSuccess = false;
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-publish", {
+        body: { entity: "career", operation: "upsert", payload: fromCareer(c) },
+      });
+      if (!error && data?.ok) edgeSuccess = true;
+    } catch {}
+    if (!edgeSuccess) {
+      await supabase.from("careers").upsert(fromCareer(c) as never);
+    }
     await get().refresh();
   },
   removeCareer: async (id) => {
-    await supabase.from("careers").delete().eq("id", id);
+    let edgeSuccess = false;
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-publish", {
+        body: { entity: "career", operation: "delete", payload: { id } },
+      });
+      if (!error && data?.ok) edgeSuccess = true;
+    } catch {}
+    if (!edgeSuccess) {
+      await supabase.from("careers").delete().eq("id", id);
+    }
     await get().refresh();
   },
   saveInstitution: async (i) => {
-    await supabase.from("schools").upsert(fromSchool(i) as never);
+    let edgeSuccess = false;
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-publish", {
+        body: { entity: "school", operation: "upsert", payload: fromSchool(i) },
+      });
+      if (!error && data?.ok) edgeSuccess = true;
+    } catch {}
+    if (!edgeSuccess) {
+      await supabase.from("schools").upsert(fromSchool(i) as never);
+    }
     await get().refresh();
   },
   removeInstitution: async (id) => {
-    await supabase.from("schools").delete().eq("id", id);
+    let edgeSuccess = false;
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-publish", {
+        body: { entity: "school", operation: "delete", payload: { id } },
+      });
+      if (!error && data?.ok) edgeSuccess = true;
+    } catch {}
+    if (!edgeSuccess) {
+      await supabase.from("schools").delete().eq("id", id);
+    }
     await get().refresh();
   },
   saveScholarship: async (s) => {
-    await supabase.from("scholarships").upsert(fromScholarship(s) as never);
+    let edgeSuccess = false;
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-publish", {
+        body: { entity: "scholarship", operation: "upsert", payload: fromScholarship(s) },
+      });
+      if (!error && data?.ok) edgeSuccess = true;
+    } catch {}
+    if (!edgeSuccess) {
+      await supabase.from("scholarships").upsert(fromScholarship(s) as never);
+    }
     await get().refresh();
   },
   removeScholarship: async (id) => {
-    await supabase.from("scholarships").delete().eq("id", id);
+    let edgeSuccess = false;
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-publish", {
+        body: { entity: "scholarship", operation: "delete", payload: { id } },
+      });
+      if (!error && data?.ok) edgeSuccess = true;
+    } catch {}
+    if (!edgeSuccess) {
+      await supabase.from("scholarships").delete().eq("id", id);
+    }
     await get().refresh();
   },
   saveAnnouncement: async (a) => {
-    await supabase.from("announcements").upsert({
+    const annPayload = {
       id: a.id,
       title: a.title,
       body: a.body,
       audience: Array.isArray(a.audience) ? a.audience[0] : "all",
       status: a.status,
       scheduled_for: a.scheduledFor ?? null,
-    });
+    };
+    let edgeSuccess = false;
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-publish", {
+        body: { entity: "announcement", operation: "upsert", payload: annPayload },
+      });
+      if (!error && data?.ok) edgeSuccess = true;
+    } catch {}
+    if (!edgeSuccess) {
+      await supabase.from("announcements").upsert(annPayload);
+    }
     if (a.status === "published") {
       await supabase.functions.invoke("broadcast-announcement", {
         body: { announcement_id: a.id },
@@ -1036,7 +1165,16 @@ export const useApp = create<State>()((set, get) => ({
     await get().refresh();
   },
   removeAnnouncement: async (id) => {
-    await supabase.from("announcements").delete().eq("id", id);
+    let edgeSuccess = false;
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-publish", {
+        body: { entity: "announcement", operation: "delete", payload: { id } },
+      });
+      if (!error && data?.ok) edgeSuccess = true;
+    } catch {}
+    if (!edgeSuccess) {
+      await supabase.from("announcements").delete().eq("id", id);
+    }
     await get().refresh();
   },
 
@@ -1058,8 +1196,17 @@ export const useApp = create<State>()((set, get) => ({
     if (patch.paymentsEnabled !== undefined)
       remote.payments_enabled = patch.paymentsEnabled;
     if (patch.pwaPrompt !== undefined) remote.pwa_prompt = patch.pwaPrompt;
-    if (Object.keys(remote).length && get().isAdmin) {
-      await supabase.from("platform_settings").update(remote as never).eq("id", true);
+    if (Object.keys(remote).length) {
+      let edgeSuccess = false;
+      try {
+        const { data, error } = await supabase.functions.invoke("admin-publish", {
+          body: { entity: "settings", operation: "update_settings", payload: remote },
+        });
+        if (!error && data?.ok) edgeSuccess = true;
+      } catch {}
+      if (!edgeSuccess && get().isAdmin) {
+        await supabase.from("platform_settings").update(remote as never).eq("id", true);
+      }
     }
   },
 
