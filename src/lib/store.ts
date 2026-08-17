@@ -789,24 +789,34 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   setUserStatus: async (id, status, note) => {
-    // Attempt backend update first
-    try {
-      await supabase.rpc("set_user_status", {
-        _user_id: id,
-        _status: status,
-        _note: note ?? null,
-      });
-    } catch (e) {
-      // ignore or proceed
+    // Attempt backend RPC update first
+    const { error: rpcErr } = await supabase.rpc("set_user_status", {
+      _user_id: id,
+      _status: status,
+      _note: note ?? null,
+    });
+
+    if (rpcErr) {
+      console.warn("set_user_status RPC failed, trying direct table update fallback...", rpcErr);
+      const { error: directErr } = await supabase
+        .from("profiles")
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq("id", id);
+
+      if (directErr) {
+        console.error("Direct profile update also failed:", directErr);
+        throw new Error(rpcErr.message || directErr.message || "Unauthorized: Admin privileges required to update user status.");
+      }
     }
 
-    // Immediately mutate frontend state for offline resiliency / frontend-only flow
+    // Mutate local state
     const timestamp = new Date().toISOString();
     const actionMap: Record<string, string> = {
       approved: "Approved",
       rejected: "Rejected",
       suspended: "Suspended",
       pending: "Restored to Pending",
+      info_requested: "Information Requested",
     };
     const actionStr = actionMap[status] || `Status updated to ${status}`;
 
@@ -832,7 +842,7 @@ export const useApp = create<State>()((set, get) => ({
     try {
       await get().refresh();
     } catch {
-      // ignore
+      // ignore refresh errors
     }
   },
 

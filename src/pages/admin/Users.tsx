@@ -621,10 +621,14 @@ export default function AdminUsers() {
           <div className="flex gap-2.5 pt-4">
             <Button variant="outline" className="flex-1 font-semibold" onClick={() => setApproveConfirmOpen(false)}>Cancel</Button>
             <Button className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold" onClick={async () => {
-              await setStatus(activeUser.id, "approved");
-              toast.success(`${activeUser.name} application approved and activated!`);
-              setApproveConfirmOpen(false);
-              setActiveUser(null);
+              try {
+                await setStatus(activeUser.id, "approved");
+                toast.success(`${activeUser.name} application approved and activated!`);
+                setApproveConfirmOpen(false);
+                setActiveUser(null);
+              } catch (err: any) {
+                toast.error(`Approval failed: ${err.message || "Unauthorized action"}`);
+              }
             }}>Approve User</Button>
           </div>
         </DialogContent>
@@ -656,11 +660,15 @@ export default function AdminUsers() {
                   toast.error("Please enter a reason for the rejection.");
                   return;
                 }
-                await setStatus(activeUser.id, "rejected", rejectionReason);
-                toast.error(`Application for ${activeUser.name} has been rejected.`);
-                setRejectModalOpen(false);
-                setActiveUser(null);
-                setRejectionReason("");
+                try {
+                  await setStatus(activeUser.id, "rejected", rejectionReason);
+                  toast.error(`Application for ${activeUser.name} has been rejected.`);
+                  setRejectModalOpen(false);
+                  setActiveUser(null);
+                  setRejectionReason("");
+                } catch (err: any) {
+                  toast.error(`Rejection failed: ${err.message || "Unauthorized action"}`);
+                }
               }}>Reject User</Button>
             </div>
           </div>
@@ -689,11 +697,15 @@ export default function AdminUsers() {
             <div className="flex gap-2.5">
               <Button variant="outline" className="flex-1 font-semibold" onClick={() => setSuspendModalOpen(false)}>Cancel</Button>
               <Button className="flex-1 bg-slate-800 hover:bg-slate-900 text-white font-bold" onClick={async () => {
-                await setStatus(activeUser.id, "suspended", suspensionReason || undefined);
-                toast.warning(`Account for ${activeUser.name} has been suspended.`);
-                setSuspendModalOpen(false);
-                setActiveUser(null);
-                setSuspensionReason("");
+                try {
+                  await setStatus(activeUser.id, "suspended", suspensionReason || undefined);
+                  toast.warning(`Account for ${activeUser.name} has been suspended.`);
+                  setSuspendModalOpen(false);
+                  setActiveUser(null);
+                  setSuspensionReason("");
+                } catch (err: any) {
+                  toast.error(`Suspension failed: ${err.message || "Unauthorized action"}`);
+                }
               }}>Suspend User</Button>
             </div>
           </div>
