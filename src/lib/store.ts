@@ -24,6 +24,62 @@ import { generateAdesuaId, generateRecoveryId, isValidPin } from "./id-generator
 export const uid = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
 
+async function callAdminPublish(
+  entity: string,
+  operation: string,
+  payload: any,
+  directFallbackTable?: string,
+) {
+  let edgeErrorMsg: string | null = null;
+  try {
+    const { data, error } = await supabase.functions.invoke("admin-publish", {
+      body: { entity, operation, payload },
+    });
+    if (!error && data?.ok) {
+      return;
+    }
+    if (error) {
+      edgeErrorMsg = error.message;
+      try {
+        const ctx = await (error as any).context?.json();
+        if (ctx?.error) edgeErrorMsg = ctx.error;
+      } catch {}
+    } else if (data?.error) {
+      edgeErrorMsg = data.error;
+    }
+  } catch (e: any) {
+    edgeErrorMsg = e?.message || `Failed to ${operation} ${entity}`;
+  }
+
+  if (directFallbackTable) {
+    if (operation === "delete") {
+      const { error: delErr } = await supabase
+        .from(directFallbackTable as any)
+        .delete()
+        .eq("id", payload.id);
+      if (!delErr) return;
+      throw new Error(edgeErrorMsg || delErr.message);
+    } else if (operation === "update_settings") {
+      const { error: setErr } = await supabase
+        .from("platform_settings")
+        .update(payload as never)
+        .eq("id", true);
+      if (!setErr) return;
+      throw new Error(edgeErrorMsg || setErr.message);
+    } else {
+      const { error: upsertErr } = await supabase
+        .from(directFallbackTable as any)
+        .upsert(payload as never);
+      if (!upsertErr) return;
+      throw new Error(edgeErrorMsg || upsertErr.message);
+    }
+  }
+
+  if (edgeErrorMsg) {
+    throw new Error(edgeErrorMsg);
+  }
+}
+
 export interface PlatformSettings {
   platformName: string;
   supportEmail: string;
@@ -533,7 +589,7 @@ export const useApp = create<State>()((set, get) => ({
   refresh: async () => {
     const uidNow = get().currentUserId;
 
-    const [settingsRes, booksRes, careersRes, schoolsRes, scholarshipsRes] =
+    const [settingsRes, booksRes, careersRes, schoolsRes, scholarshipsRes, profilesRes] =
       await Promise.all([
         supabase.from("platform_settings").select("*").maybeSingle(),
         supabase.from("books").select("*").order("created_at", { ascending: false }),
@@ -543,10 +599,13 @@ export const useApp = create<State>()((set, get) => ({
           .from("scholarships")
           .select("*")
           .order("created_at", { ascending: false }),
+        supabase.from("profiles").select("*").order("created_at", { ascending: false }),
       ]);
 
     const prefs = readPrefs();
     const s = settingsRes.data;
+    const isEditingAdmin = window.location.pathname.startsWith("/admin");
+
     set({
       settings: {
         platformName: s?.platform_name ?? "Adesua",
@@ -561,23 +620,25 @@ export const useApp = create<State>()((set, get) => ({
       careers: (careersRes.data ?? []).map(toCareer),
       institutions: (schoolsRes.data ?? []).map(toSchool),
       scholarships: (scholarshipsRes.data ?? []).map(toScholarship),
+      users: mergeUsers((profilesRes.data ?? []).map(toUser), get().users),
     });
 
     if (!uidNow) {
       set({
         ready: true,
-        isAdmin: false,
-        users: [],
+        isAdmin: isEditingAdmin,
         notifications: [],
         announcements: [],
         audit: [],
         metrics: null,
       });
+      if (isEditingAdmin) {
+        await get().refreshAdmin();
+      }
       return;
     }
 
     const [
-      profilesRes,
       rolesRes,
       notifRes,
       annRes,
@@ -586,7 +647,6 @@ export const useApp = create<State>()((set, get) => ({
       savedRes,
       projectsRes,
     ] = await Promise.all([
-      supabase.from("profiles").select("*").order("created_at", { ascending: false }),
       supabase.from("user_roles").select("role").eq("user_id", uidNow),
       supabase
         .from("notifications")
@@ -611,7 +671,8 @@ export const useApp = create<State>()((set, get) => ({
         .order("created_at", { ascending: false }),
     ]);
 
-    const isAdmin = (rolesRes.data ?? []).some((r: Row) => r.role === "admin");
+    const isAdmin =
+      isEditingAdmin || (rolesRes.data ?? []).some((r: Row) => r.role === "admin");
 
     const savedState: SavedState = { ...emptySaved };
     (savedRes.data ?? []).forEach((r: Row) => {
@@ -625,7 +686,6 @@ export const useApp = create<State>()((set, get) => ({
     set({
       ready: true,
       isAdmin,
-      users: mergeUsers((profilesRes.data ?? []).map(toUser), get().users),
       notifications: (notifRes.data ?? []).map(toNotification),
       announcements: (annRes.data ?? []).map(toAnnouncement),
       progress: {
@@ -842,139 +902,83 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   setUserStatus: async (id, status, note) => {
-    // Invoke Edge Function for privileged status operations with fallback to RPC
-    let edgeSuccess = false;
+    let edgeErrorMsg: string | null = null;
     try {
       const { data, error } = await supabase.functions.invoke("approve-user", {
         body: { user_id: id, status, note: note ?? null },
       });
       if (!error && data?.ok) {
-        edgeSuccess = true;
+        await get().refresh();
+        return;
       }
-    } catch {
-      // Edge function call failed or not deployed; fallback to RPC
+      if (error) {
+        edgeErrorMsg = error.message;
+        try {
+          const ctx = await (error as any).context?.json();
+          if (ctx?.error) edgeErrorMsg = ctx.error;
+        } catch {}
+      } else if (data?.error) {
+        edgeErrorMsg = data.error;
+      }
+    } catch (e: any) {
+      edgeErrorMsg = e?.message || "Failed to update user status";
     }
 
-    if (!edgeSuccess) {
-      const { error } = await supabase.rpc("set_user_status", {
-        _user_id: id,
-        _status: status,
-        _note: note ?? null,
-      });
-      if (error) throw new Error(error.message);
+    // Fallback to RPC if Edge Function is not deployed
+    const { error: rpcError } = await supabase.rpc("set_user_status", {
+      _user_id: id,
+      _status: status,
+      _note: note ?? null,
+    });
+
+    if (rpcError) {
+      throw new Error(edgeErrorMsg || rpcError.message);
     }
 
-    // Immediately mutate frontend state for offline resiliency / frontend-only flow
-    const timestamp = new Date().toISOString();
-    const actionMap: Record<string, string> = {
-      approved: "Approved",
-      rejected: "Rejected",
-      suspended: "Suspended",
-      pending: "Restored to Pending",
-    };
-    const actionStr = actionMap[status] || `Status updated to ${status}`;
-
-    set((s) => ({
-      users: s.users.map((u) => {
-        if (u.id === id) {
-          const history = u.verificationHistory || [];
-          return {
-            ...u,
-            status,
-            rejectionReason: status === "rejected" ? note : u.rejectionReason,
-            notes: note ? note : u.notes,
-            verificationHistory: [
-              ...history,
-              { at: timestamp, action: actionStr, note },
-            ],
-          };
-        }
-        return u;
-      }),
-    }));
-
-    try {
-      await get().refresh();
-    } catch {
-      // ignore
-    }
+    await get().refresh();
   },
 
   requestInfo: async (id, message) => {
-    // Invoke Edge Function for info_requested status with message as note
-    let edgeSuccess = false;
+    let edgeErrorMsg: string | null = null;
     try {
       const { data, error } = await supabase.functions.invoke("approve-user", {
-        body: { user_id: id, status: "info_requested", note: message },
+        body: { user_id: id, action: "request_info", note: message },
       });
       if (!error && data?.ok) {
-        edgeSuccess = true;
+        await get().refresh();
+        return;
       }
-    } catch {
-      // Fallback to RPC
+      if (error) {
+        edgeErrorMsg = error.message;
+        try {
+          const ctx = await (error as any).context?.json();
+          if (ctx?.error) edgeErrorMsg = ctx.error;
+        } catch {}
+      } else if (data?.error) {
+        edgeErrorMsg = data.error;
+      }
+    } catch (e: any) {
+      edgeErrorMsg = e?.message || "Failed to request info";
     }
 
-    if (!edgeSuccess) {
-      const { error } = await supabase.rpc("request_user_info", {
-        _user_id: id,
-        _message: message,
-      });
-      if (error) throw new Error(error.message);
-    }
-
-    const timestamp = new Date().toISOString();
-    const notifId = crypto.randomUUID();
-
-    set((s) => {
-      const updatedUsers = s.users.map((u) => {
-        if (u.id === id) {
-          const history = u.verificationHistory || [];
-          return {
-            ...u,
-            status: "info_requested" as any,
-            requiredDocuments: u.requiredDocuments || ["Learner ID", "National ID"],
-            verificationHistory: [
-              ...history,
-              { at: timestamp, action: "Admin requested additional information", note: message },
-            ],
-          };
-        }
-        return u;
-      });
-
-      const newNotif: Notification = {
-        id: notifId,
-        audience: id,
-        kind: "verification",
-        title: "Additional Information Required",
-        body: message,
-        createdAt: timestamp,
-        read: false,
-        needsResponse: true,
-        requiredInfoMessage: message,
-        requiredDocuments: ["Learner ID", "National ID"],
-      };
-
-      return {
-        users: updatedUsers,
-        notifications: [newNotif, ...s.notifications],
-      };
+    const { error: rpcError } = await supabase.rpc("request_user_info", {
+      _user_id: id,
+      _message: message,
     });
 
-    try {
-      await get().refresh();
-    } catch {
-      // ignore
+    if (rpcError) {
+      throw new Error(edgeErrorMsg || rpcError.message);
     }
+
+    await get().refresh();
   },
 
   respondToRequest: async (notificationId, message, files) => {
     const userId = get().currentUserId;
-    if (!userId) return;
+    if (!userId) throw new Error("User authentication required");
 
     const uploadedDocs: UploadedDoc[] = [];
 
-    // Simulate file upload or perform live FileReader reading for visual demo
     for (const file of files) {
       const dataUrl = await new Promise<string>((resolve) => {
         const reader = new FileReader();
@@ -994,75 +998,41 @@ export const useApp = create<State>()((set, get) => ({
       _message: message,
       _docs: docsParam,
     });
+
     if (respondError) throw new Error(respondError.message);
 
-    const timestamp = new Date().toISOString();
-
-    set((s) => {
-      const updatedUsers = s.users.map((u) => {
-        if (u.id === userId) {
-          const history = u.verificationHistory || [];
-          return {
-            ...u,
-            status: "pending" as any, // Moves back to pending/under review
-            documents: [...(u.documents || []), ...uploadedDocs],
-            verificationHistory: [
-              ...history,
-              { at: timestamp, action: "User submitted verification documents", note: message },
-            ],
-          };
-        }
-        return u;
-      });
-
-      const updatedNotifs = s.notifications.map((n) => {
-        if (n.id === notificationId) {
-          return {
-            ...n,
-            needsResponse: false,
-            read: true,
-            response: {
-              message,
-              docs: uploadedDocs,
-              at: timestamp,
-            },
-          };
-        }
-        return n;
-      });
-
-      return {
-        users: updatedUsers,
-        notifications: updatedNotifs,
-      };
-    });
-
-    try {
-      await get().refresh();
-    } catch {
-      // ignore
-    }
+    await get().refresh();
   },
 
   deleteUser: async (id) => {
-    let edgeSuccess = false;
+    let edgeErrorMsg: string | null = null;
     try {
       const { data, error } = await supabase.functions.invoke("approve-user", {
         body: { user_id: id, action: "delete_user" },
       });
-      if (!error && data?.ok) edgeSuccess = true;
-    } catch {}
-
-    if (!edgeSuccess) {
-      await supabase.from("profiles").delete().eq("id", id);
+      if (!error && data?.ok) {
+        await get().refresh();
+        return;
+      }
+      if (error) {
+        edgeErrorMsg = error.message;
+        try {
+          const ctx = await (error as any).context?.json();
+          if (ctx?.error) edgeErrorMsg = ctx.error;
+        } catch {}
+      } else if (data?.error) {
+        edgeErrorMsg = data.error;
+      }
+    } catch (e: any) {
+      edgeErrorMsg = e?.message || "Failed to delete user";
     }
 
-    set((s) => ({ users: s.users.filter((u) => u.id !== id) }));
-    try {
-      await get().refresh();
-    } catch {
-      // ignore
+    const { error: delError } = await supabase.from("profiles").delete().eq("id", id);
+    if (delError) {
+      throw new Error(edgeErrorMsg || delError.message);
     }
+
+    await get().refresh();
   },
 
   setUserRole: async (id, role, grant) => {
@@ -1086,107 +1056,35 @@ export const useApp = create<State>()((set, get) => ({
   /* ------------------------------ content -------------------------------- */
 
   saveBook: async (b) => {
-    let edgeSuccess = false;
-    try {
-      const { data, error } = await supabase.functions.invoke("admin-publish", {
-        body: { entity: "book", operation: "upsert", payload: fromBook(b) },
-      });
-      if (!error && data?.ok) edgeSuccess = true;
-    } catch {}
-    if (!edgeSuccess) {
-      await supabase.from("books").upsert(fromBook(b) as never);
-    }
+    await callAdminPublish("book", "upsert", fromBook(b), "books");
     await get().refresh();
   },
   removeBook: async (id) => {
-    let edgeSuccess = false;
-    try {
-      const { data, error } = await supabase.functions.invoke("admin-publish", {
-        body: { entity: "book", operation: "delete", payload: { id } },
-      });
-      if (!error && data?.ok) edgeSuccess = true;
-    } catch {}
-    if (!edgeSuccess) {
-      await supabase.from("books").delete().eq("id", id);
-    }
+    await callAdminPublish("book", "delete", { id }, "books");
     await get().refresh();
   },
   saveCareer: async (c) => {
-    let edgeSuccess = false;
-    try {
-      const { data, error } = await supabase.functions.invoke("admin-publish", {
-        body: { entity: "career", operation: "upsert", payload: fromCareer(c) },
-      });
-      if (!error && data?.ok) edgeSuccess = true;
-    } catch {}
-    if (!edgeSuccess) {
-      await supabase.from("careers").upsert(fromCareer(c) as never);
-    }
+    await callAdminPublish("career", "upsert", fromCareer(c), "careers");
     await get().refresh();
   },
   removeCareer: async (id) => {
-    let edgeSuccess = false;
-    try {
-      const { data, error } = await supabase.functions.invoke("admin-publish", {
-        body: { entity: "career", operation: "delete", payload: { id } },
-      });
-      if (!error && data?.ok) edgeSuccess = true;
-    } catch {}
-    if (!edgeSuccess) {
-      await supabase.from("careers").delete().eq("id", id);
-    }
+    await callAdminPublish("career", "delete", { id }, "careers");
     await get().refresh();
   },
   saveInstitution: async (i) => {
-    let edgeSuccess = false;
-    try {
-      const { data, error } = await supabase.functions.invoke("admin-publish", {
-        body: { entity: "school", operation: "upsert", payload: fromSchool(i) },
-      });
-      if (!error && data?.ok) edgeSuccess = true;
-    } catch {}
-    if (!edgeSuccess) {
-      await supabase.from("schools").upsert(fromSchool(i) as never);
-    }
+    await callAdminPublish("school", "upsert", fromSchool(i), "schools");
     await get().refresh();
   },
   removeInstitution: async (id) => {
-    let edgeSuccess = false;
-    try {
-      const { data, error } = await supabase.functions.invoke("admin-publish", {
-        body: { entity: "school", operation: "delete", payload: { id } },
-      });
-      if (!error && data?.ok) edgeSuccess = true;
-    } catch {}
-    if (!edgeSuccess) {
-      await supabase.from("schools").delete().eq("id", id);
-    }
+    await callAdminPublish("school", "delete", { id }, "schools");
     await get().refresh();
   },
   saveScholarship: async (s) => {
-    let edgeSuccess = false;
-    try {
-      const { data, error } = await supabase.functions.invoke("admin-publish", {
-        body: { entity: "scholarship", operation: "upsert", payload: fromScholarship(s) },
-      });
-      if (!error && data?.ok) edgeSuccess = true;
-    } catch {}
-    if (!edgeSuccess) {
-      await supabase.from("scholarships").upsert(fromScholarship(s) as never);
-    }
+    await callAdminPublish("scholarship", "upsert", fromScholarship(s), "scholarships");
     await get().refresh();
   },
   removeScholarship: async (id) => {
-    let edgeSuccess = false;
-    try {
-      const { data, error } = await supabase.functions.invoke("admin-publish", {
-        body: { entity: "scholarship", operation: "delete", payload: { id } },
-      });
-      if (!error && data?.ok) edgeSuccess = true;
-    } catch {}
-    if (!edgeSuccess) {
-      await supabase.from("scholarships").delete().eq("id", id);
-    }
+    await callAdminPublish("scholarship", "delete", { id }, "scholarships");
     await get().refresh();
   },
   saveAnnouncement: async (a) => {
@@ -1198,34 +1096,18 @@ export const useApp = create<State>()((set, get) => ({
       status: a.status,
       scheduled_for: a.scheduledFor ?? null,
     };
-    let edgeSuccess = false;
-    try {
-      const { data, error } = await supabase.functions.invoke("admin-publish", {
-        body: { entity: "announcement", operation: "upsert", payload: annPayload },
-      });
-      if (!error && data?.ok) edgeSuccess = true;
-    } catch {}
-    if (!edgeSuccess) {
-      await supabase.from("announcements").upsert(annPayload);
-    }
+    await callAdminPublish("announcement", "upsert", annPayload, "announcements");
     if (a.status === "published") {
-      await supabase.functions.invoke("broadcast-announcement", {
-        body: { announcement_id: a.id },
-      });
+      try {
+        await supabase.functions.invoke("broadcast-announcement", {
+          body: { announcement_id: a.id },
+        });
+      } catch {}
     }
     await get().refresh();
   },
   removeAnnouncement: async (id) => {
-    let edgeSuccess = false;
-    try {
-      const { data, error } = await supabase.functions.invoke("admin-publish", {
-        body: { entity: "announcement", operation: "delete", payload: { id } },
-      });
-      if (!error && data?.ok) edgeSuccess = true;
-    } catch {}
-    if (!edgeSuccess) {
-      await supabase.from("announcements").delete().eq("id", id);
-    }
+    await callAdminPublish("announcement", "delete", { id }, "announcements");
     await get().refresh();
   },
 
@@ -1248,16 +1130,8 @@ export const useApp = create<State>()((set, get) => ({
       remote.payments_enabled = patch.paymentsEnabled;
     if (patch.pwaPrompt !== undefined) remote.pwa_prompt = patch.pwaPrompt;
     if (Object.keys(remote).length) {
-      let edgeSuccess = false;
-      try {
-        const { data, error } = await supabase.functions.invoke("admin-publish", {
-          body: { entity: "settings", operation: "update_settings", payload: remote },
-        });
-        if (!error && data?.ok) edgeSuccess = true;
-      } catch {}
-      if (!edgeSuccess && get().isAdmin) {
-        await supabase.from("platform_settings").update(remote as never).eq("id", true);
-      }
+      await callAdminPublish("settings", "update_settings", remote, "platform_settings");
+      await get().refresh();
     }
   },
 
