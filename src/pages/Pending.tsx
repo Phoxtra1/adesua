@@ -34,6 +34,16 @@ export default function Pending() {
     return () => window.clearTimeout(t);
   }, []);
 
+  // 0. Signing out: hold a stable screen so the approval card never flickers
+  // through intermediate states while the session is being cleared.
+  if (leaving) {
+    return (
+      <div className="fixed inset-0 flex flex-col items-center justify-center bg-[#FAF6F0]">
+        <PlatformLoader size={60} label="Signing out..." />
+      </div>
+    );
+  }
+
   // 1. Loading state guard while initial session & profiles load
   if (!ready) {
     return (
