@@ -20,3 +20,7 @@ verify_jwt = false
 
 [functions.broadcast-announcement]
 verify_jwt = false
+
+[functions.dipa-structure]
+verify_jwt = false
+
