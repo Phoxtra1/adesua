@@ -24,6 +24,9 @@ import {
   UserCheck,
 } from "lucide-react";
 import { toast } from "sonner";
+import { LicensePanel, useLicenseState } from "@/components/institution/LicensePanel";
+import { MembersPanel } from "@/components/institution/MembersPanel";
+
 
 export default function InstitutionPortal() {
   const navigate = useNavigate();
