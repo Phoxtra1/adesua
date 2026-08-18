@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useApp, useProgress } from "@/lib/store";
 import { UserLayout } from "./UserLayout";
 import { Button } from "@/components/ui/button";
@@ -41,7 +41,8 @@ export default function UserPortfolio() {
   const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId))!;
   const updateProfile = useApp((s) => s.updateUser);
   const books = useApp((s) => s.books);
-  const careers = useApp((s) => s.careers.filter((c) => c.published));
+  const allCareers = useApp((s) => s.careers);
+  const careers = useMemo(() => allCareers.filter((c) => c.published), [allCareers]);
   const progress = useProgress();
 
   const [bio, setBio] = useState(user?.bio || "");

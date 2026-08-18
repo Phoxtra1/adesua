@@ -24,61 +24,41 @@ import { generateAdesuaId, generateRecoveryId, isValidPin } from "./id-generator
 export const uid = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
 
-async function callAdminPublish(
-  entity: string,
-  operation: string,
-  payload: any,
-  directFallbackTable?: string,
-) {
-  let edgeErrorMsg: string | null = null;
+/**
+ * Every privileged operation goes through an edge function that holds the
+ * service-role key server-side. There is deliberately NO direct-table fallback:
+ * a learner session must never be able to perform an administrative write, and
+ * a failure here is surfaced instead of silently faked.
+ */
+export async function callAdminFn<T = any>(
+  name: string,
+  body: Record<string, unknown>,
+): Promise<T> {
+  let message = `Request to ${name} failed`;
   try {
-    const { data, error } = await supabase.functions.invoke("admin-publish", {
-      body: { entity, operation, payload },
-    });
-    if (!error && data?.ok) {
-      return;
-    }
+    const { data, error } = await supabase.functions.invoke(name, { body });
+    if (!error && data && (data as any).error === undefined) return data as T;
     if (error) {
-      edgeErrorMsg = error.message;
+      message = error.message;
       try {
         const ctx = await (error as any).context?.json();
-        if (ctx?.error) edgeErrorMsg = ctx.error;
-      } catch {}
-    } else if (data?.error) {
-      edgeErrorMsg = data.error;
+        if (ctx?.error) message = ctx.error;
+      } catch {
+        /* ignore */
+      }
+    } else if ((data as any)?.error) {
+      message = (data as any).error;
     }
   } catch (e: any) {
-    edgeErrorMsg = e?.message || `Failed to ${operation} ${entity}`;
+    message = e?.message || message;
   }
-
-  if (directFallbackTable) {
-    if (operation === "delete") {
-      const { error: delErr } = await supabase
-        .from(directFallbackTable as any)
-        .delete()
-        .eq("id", payload.id);
-      if (!delErr) return;
-      throw new Error(edgeErrorMsg || delErr.message);
-    } else if (operation === "update_settings") {
-      const { error: setErr } = await supabase
-        .from("platform_settings")
-        .update(payload as never)
-        .eq("id", true);
-      if (!setErr) return;
-      throw new Error(edgeErrorMsg || setErr.message);
-    } else {
-      const { error: upsertErr } = await supabase
-        .from(directFallbackTable as any)
-        .upsert(payload as never);
-      if (!upsertErr) return;
-      throw new Error(edgeErrorMsg || upsertErr.message);
-    }
-  }
-
-  if (edgeErrorMsg) {
-    throw new Error(edgeErrorMsg);
-  }
+  throw new Error(message);
 }
+
+async function callAdminPublish(entity: string, operation: string, payload: any) {
+  await callAdminFn("admin-publish", { entity, operation, payload });
+}
+
 
 export interface PlatformSettings {
   platformName: string;
@@ -479,6 +459,7 @@ interface State {
   updateUser: (id: string, patch: Partial<User>) => Promise<void>;
   setUserStatus: (id: string, status: UserStatus, note?: string) => Promise<void>;
   requestInfo: (id: string, message: string) => Promise<void>;
+  sendMessage: (userId: string | null, title: string, body: string) => Promise<void>;
   respondToRequest: (
     notificationId: string,
     message: string,
@@ -718,24 +699,44 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   refreshAdmin: async () => {
-    const [metricsRes, auditRes] = await Promise.all([
-      supabase.rpc("admin_metrics"),
-      supabase
-        .from("audit_log")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(200),
-    ]);
-    set({
-      metrics: (metricsRes.data as unknown as AdminMetrics) ?? null,
-      audit: (auditRes.data ?? []).map((r: Row) => ({
-        id: r.id,
-        action: r.action,
-        target: r.target,
-        at: r.created_at,
-      })),
-    });
+    // Administrative reads are served by the privileged admin-data edge
+    // function, so the console no longer depends on an is_admin(auth.uid())
+    // session for visibility.
+    try {
+      const data = await callAdminFn<{
+        profiles: Row[];
+        audit: Row[];
+        notifications: Row[];
+        announcements: Row[];
+        documents: Record<string, UploadedDoc[]>;
+        metrics: AdminMetrics;
+      }>("admin-data", {});
+
+      const docs = data.documents ?? {};
+      const users = (data.profiles ?? []).map((r) => {
+        const u = toUser(r);
+        return { ...u, documents: docs[r.id] ?? u.documents ?? [] };
+      });
+
+      set((s) => ({
+        metrics: data.metrics ?? null,
+        users: mergeUsers(users, s.users),
+        announcements: (data.announcements ?? []).map(toAnnouncement),
+        notifications: s.currentUserId
+          ? s.notifications
+          : (data.notifications ?? []).map(toNotification),
+        audit: (data.audit ?? []).map((r: Row) => ({
+          id: r.id,
+          action: r.action,
+          target: r.target,
+          at: r.created_at,
+        })),
+      }));
+    } catch (e) {
+      console.error("admin data load failed", e);
+    }
   },
+
 
   /* ------------------------------- auth ---------------------------------- */
 
@@ -897,79 +898,38 @@ export const useApp = create<State>()((set, get) => ({
   updateUser: async (id, patch) => {
     const row = fromUser(patch);
     if (Object.keys(row).length === 0) return;
-    await supabase.from("profiles").update(row as never).eq("id", id);
+    const isSelf = get().currentUserId === id;
+    if (isSelf) {
+      const { error } = await supabase.from("profiles").update(row as never).eq("id", id);
+      if (error) throw new Error(error.message);
+    } else {
+      await callAdminFn("approve-user", { user_id: id, action: "update_profile", patch: row });
+    }
     await get().refresh();
   },
 
   setUserStatus: async (id, status, note) => {
-    let edgeErrorMsg: string | null = null;
-    try {
-      const { data, error } = await supabase.functions.invoke("approve-user", {
-        body: { user_id: id, status, note: note ?? null },
-      });
-      if (!error && data?.ok) {
-        await get().refresh();
-        return;
-      }
-      if (error) {
-        edgeErrorMsg = error.message;
-        try {
-          const ctx = await (error as any).context?.json();
-          if (ctx?.error) edgeErrorMsg = ctx.error;
-        } catch {}
-      } else if (data?.error) {
-        edgeErrorMsg = data.error;
-      }
-    } catch (e: any) {
-      edgeErrorMsg = e?.message || "Failed to update user status";
-    }
-
-    // Fallback to RPC if Edge Function is not deployed
-    const { error: rpcError } = await supabase.rpc("set_user_status", {
-      _user_id: id,
-      _status: status,
-      _note: note ?? null,
-    });
-
-    if (rpcError) {
-      throw new Error(edgeErrorMsg || rpcError.message);
-    }
-
+    await callAdminFn("approve-user", { user_id: id, status, note: note ?? null });
     await get().refresh();
   },
 
   requestInfo: async (id, message) => {
-    let edgeErrorMsg: string | null = null;
-    try {
-      const { data, error } = await supabase.functions.invoke("approve-user", {
-        body: { user_id: id, action: "request_info", note: message },
-      });
-      if (!error && data?.ok) {
-        await get().refresh();
-        return;
-      }
-      if (error) {
-        edgeErrorMsg = error.message;
-        try {
-          const ctx = await (error as any).context?.json();
-          if (ctx?.error) edgeErrorMsg = ctx.error;
-        } catch {}
-      } else if (data?.error) {
-        edgeErrorMsg = data.error;
-      }
-    } catch (e: any) {
-      edgeErrorMsg = e?.message || "Failed to request info";
-    }
-
-    const { error: rpcError } = await supabase.rpc("request_user_info", {
-      _user_id: id,
-      _message: message,
+    await callAdminFn("approve-user", {
+      user_id: id,
+      action: "request_info",
+      note: message,
     });
+    await get().refresh();
+  },
 
-    if (rpcError) {
-      throw new Error(edgeErrorMsg || rpcError.message);
-    }
-
+  sendMessage: async (userId, title, body) => {
+    await callAdminFn("admin-notify", {
+      action: "send",
+      user_id: userId ?? null,
+      audience: userId ? "user" : "all",
+      title,
+      body,
+    });
     await get().refresh();
   },
 
@@ -977,26 +937,33 @@ export const useApp = create<State>()((set, get) => ({
     const userId = get().currentUserId;
     if (!userId) throw new Error("User authentication required");
 
-    const uploadedDocs: UploadedDoc[] = [];
+    const uploadedDocs: { path: string; name: string }[] = [];
 
     for (const file of files) {
-      const dataUrl = await new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result as string);
-        reader.readAsDataURL(file);
-      });
-      uploadedDocs.push({
-        name: file.name,
-        dataUrl,
-        uploadedAt: new Date().toISOString(),
-      });
+      const path = `${userId}/${crypto.randomUUID()}-${file.name}`;
+      const { error } = await supabase.storage.from("verification").upload(path, file);
+      if (error) {
+        // Private bucket policies may not allow a direct learner upload; fall
+        // back to a short-lived signed upload token issued server-side.
+        const signed = await callAdminFn<{ token: string }>("admin-storage", {
+          action: "upload_url",
+          bucket: "verification",
+          path,
+        });
+        const { error: tokenErr } = await supabase.storage
+          .from("verification")
+          .uploadToSignedUrl(path, signed.token, file);
+        if (tokenErr) throw new Error(tokenErr.message);
+      }
+      uploadedDocs.push({ path, name: file.name });
     }
 
-    const docsParam = uploadedDocs.map((d) => ({ path: d.name, name: d.name }));
+    // The database function records the reply, stores the documents and moves
+    // the profile back to "pending" server-side.
     const { error: respondError } = await supabase.rpc("respond_to_request", {
       _notification_id: notificationId,
       _message: message,
-      _docs: docsParam,
+      _docs: uploadedDocs,
     });
 
     if (respondError) throw new Error(respondError.message);
@@ -1005,44 +972,20 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   deleteUser: async (id) => {
-    let edgeErrorMsg: string | null = null;
-    try {
-      const { data, error } = await supabase.functions.invoke("approve-user", {
-        body: { user_id: id, action: "delete_user" },
-      });
-      if (!error && data?.ok) {
-        await get().refresh();
-        return;
-      }
-      if (error) {
-        edgeErrorMsg = error.message;
-        try {
-          const ctx = await (error as any).context?.json();
-          if (ctx?.error) edgeErrorMsg = ctx.error;
-        } catch {}
-      } else if (data?.error) {
-        edgeErrorMsg = data.error;
-      }
-    } catch (e: any) {
-      edgeErrorMsg = e?.message || "Failed to delete user";
-    }
-
-    const { error: delError } = await supabase.from("profiles").delete().eq("id", id);
-    if (delError) {
-      throw new Error(edgeErrorMsg || delError.message);
-    }
-
+    await callAdminFn("approve-user", { user_id: id, action: "delete_user" });
     await get().refresh();
   },
 
   setUserRole: async (id, role, grant) => {
-    await supabase.rpc("set_user_role", {
-      _user_id: id,
-      _role: role,
-      _grant: grant,
+    await callAdminFn("approve-user", {
+      user_id: id,
+      action: "set_role",
+      role,
+      grant,
     });
     await get().refresh();
   },
+
 
   markRead: async (id) => {
     await supabase.from("notifications").update({ read: true }).eq("id", id);
@@ -1056,35 +999,35 @@ export const useApp = create<State>()((set, get) => ({
   /* ------------------------------ content -------------------------------- */
 
   saveBook: async (b) => {
-    await callAdminPublish("book", "upsert", fromBook(b), "books");
+    await callAdminPublish("book", "upsert", fromBook(b));
     await get().refresh();
   },
   removeBook: async (id) => {
-    await callAdminPublish("book", "delete", { id }, "books");
+    await callAdminPublish("book", "delete", { id });
     await get().refresh();
   },
   saveCareer: async (c) => {
-    await callAdminPublish("career", "upsert", fromCareer(c), "careers");
+    await callAdminPublish("career", "upsert", fromCareer(c));
     await get().refresh();
   },
   removeCareer: async (id) => {
-    await callAdminPublish("career", "delete", { id }, "careers");
+    await callAdminPublish("career", "delete", { id });
     await get().refresh();
   },
   saveInstitution: async (i) => {
-    await callAdminPublish("school", "upsert", fromSchool(i), "schools");
+    await callAdminPublish("school", "upsert", fromSchool(i));
     await get().refresh();
   },
   removeInstitution: async (id) => {
-    await callAdminPublish("school", "delete", { id }, "schools");
+    await callAdminPublish("school", "delete", { id });
     await get().refresh();
   },
   saveScholarship: async (s) => {
-    await callAdminPublish("scholarship", "upsert", fromScholarship(s), "scholarships");
+    await callAdminPublish("scholarship", "upsert", fromScholarship(s));
     await get().refresh();
   },
   removeScholarship: async (id) => {
-    await callAdminPublish("scholarship", "delete", { id }, "scholarships");
+    await callAdminPublish("scholarship", "delete", { id });
     await get().refresh();
   },
   saveAnnouncement: async (a) => {
@@ -1096,7 +1039,7 @@ export const useApp = create<State>()((set, get) => ({
       status: a.status,
       scheduled_for: a.scheduledFor ?? null,
     };
-    await callAdminPublish("announcement", "upsert", annPayload, "announcements");
+    await callAdminPublish("announcement", "upsert", annPayload);
     if (a.status === "published") {
       try {
         await supabase.functions.invoke("broadcast-announcement", {
@@ -1107,7 +1050,7 @@ export const useApp = create<State>()((set, get) => ({
     await get().refresh();
   },
   removeAnnouncement: async (id) => {
-    await callAdminPublish("announcement", "delete", { id }, "announcements");
+    await callAdminPublish("announcement", "delete", { id });
     await get().refresh();
   },
 
@@ -1130,7 +1073,7 @@ export const useApp = create<State>()((set, get) => ({
       remote.payments_enabled = patch.paymentsEnabled;
     if (patch.pwaPrompt !== undefined) remote.pwa_prompt = patch.pwaPrompt;
     if (Object.keys(remote).length) {
-      await callAdminPublish("settings", "update_settings", remote, "platform_settings");
+      await callAdminPublish("settings", "update_settings", remote);
       await get().refresh();
     }
   },
@@ -1210,13 +1153,30 @@ export const useApp = create<State>()((set, get) => ({
 
   uploadCover: async (file) => {
     const path = `${crypto.randomUUID()}-${file.name}`;
-    const { error } = await supabase.storage.from("covers").upload(path, file);
-    if (error) return null;
-    const { data } = await supabase.storage
-      .from("covers")
-      .createSignedUrl(path, 60 * 60 * 24 * 365);
-    return data?.signedUrl ?? null;
+    try {
+      // Privileged, server-issued upload token — no service key in the browser.
+      const signed = await callAdminFn<{ token: string }>("admin-storage", {
+        action: "upload_url",
+        bucket: "covers",
+        path,
+      });
+      const { error: upErr } = await supabase.storage
+        .from("covers")
+        .uploadToSignedUrl(path, signed.token, file);
+      if (upErr) throw new Error(upErr.message);
+      const read = await callAdminFn<{ url: string }>("admin-storage", {
+        action: "read_url",
+        bucket: "covers",
+        path,
+        expires_in: 60 * 60 * 24 * 365,
+      });
+      return read.url ?? null;
+    } catch (e) {
+      console.error("cover upload failed", e);
+      return null;
+    }
   },
+
 }));
 
 export function useProgress() {

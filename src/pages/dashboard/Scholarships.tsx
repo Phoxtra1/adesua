@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useApp, useSaved } from "@/lib/store";
 import { UserLayout } from "./UserLayout";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,8 @@ import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { EmptyState } from "@/components/States";
 
 export default function UserScholarships() {
-  const scholarships = useApp((s) => s.scholarships.filter((sc) => sc.published));
+  const allScholarships = useApp((s) => s.scholarships);
+  const scholarships = useMemo(() => allScholarships.filter((sc) => sc.published), [allScholarships]);
   const saved = useSaved();
   const toggleSaved = useApp((s) => s.toggleSaved);
   const hasAccess = useApp((s) => s.hasAccess);

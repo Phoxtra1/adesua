@@ -9,8 +9,12 @@ export type UserStatus =
 export type Plan = "none" | "basic" | "growth" | "pro";
 
 export interface UploadedDoc {
+  id?: string;
   name: string;
-  dataUrl: string;
+  dataUrl?: string;
+  /** Signed URL for private verification storage objects. */
+  url?: string;
+  path?: string;
   uploadedAt: string;
 }
 

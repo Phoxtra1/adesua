@@ -1,12 +1,16 @@
+import { useMemo } from "react";
 import { useApp, useProgress } from "@/lib/store";
 import { UserLayout } from "./UserLayout";
 import { BookOpen, Flame, Trophy, Star } from "lucide-react";
 
 export default function UserOverview() {
   const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId))!;
-  const books = useApp((s) => s.books.filter((b) => b.status === "published"));
-  const careers = useApp((s) => s.careers.filter((c) => c.published));
-  const scholarships = useApp((s) => s.scholarships.filter((x) => x.published));
+  const allBooks = useApp((s) => s.books);
+  const allCareers = useApp((s) => s.careers);
+  const allScholarships = useApp((s) => s.scholarships);
+  const books = useMemo(() => allBooks.filter((b) => b.status === "published"), [allBooks]);
+  const careers = useMemo(() => allCareers.filter((c) => c.published), [allCareers]);
+  const scholarships = useMemo(() => allScholarships.filter((x) => x.published), [allScholarships]);
   const progress = useProgress();
 
   const stats = [

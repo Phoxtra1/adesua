@@ -1,38 +1,14 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
-import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { audit, callerId, json, preflight, readBody, serviceClient } from "../_shared/admin.ts";
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-
-  const json = (body: unknown, status = 200) =>
-    new Response(JSON.stringify(body), {
-      status,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+  const pre = preflight(req);
+  if (pre) return pre;
 
   try {
-    const authHeader = req.headers.get("Authorization") ?? "";
-    if (!authHeader) return json({ error: "unauthorized" }, 401);
+    const admin = serviceClient();
+    const actor = await callerId(req);
+    const body = await readBody<Record<string, unknown>>(req);
 
-    const url = Deno.env.get("SUPABASE_URL")!;
-    const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
-    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-
-    const caller = createClient(url, anon, {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const { data: userData } = await caller.auth.getUser();
-    if (!userData.user) return json({ error: "unauthorized" }, 401);
-
-    const admin = createClient(url, service);
-    const { data: roles } = await admin
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", userData.user.id)
-      .eq("role", "admin");
-    if (!roles?.length) return json({ error: "forbidden" }, 403);
-
-    const body = await req.json().catch(() => ({}));
     const announcementId = String(body.announcement_id ?? "");
     if (!announcementId) return json({ error: "announcement_id is required" }, 400);
 
@@ -42,11 +18,12 @@ Deno.serve(async (req) => {
       .eq("id", announcementId)
       .maybeSingle();
     if (!ann) return json({ error: "announcement not found" }, 404);
-    if (ann.status !== "published") return json({ error: "not published" }, 400);
+    if (ann.status !== "published") return json({ error: "announcement is not published" }, 400);
 
     let query = admin.from("profiles").select("id").eq("status", "approved");
-    if (ann.audience !== "all") query = query.eq("level", ann.audience);
-    const { data: recipients } = await query;
+    if (ann.audience && ann.audience !== "all") query = query.eq("level", ann.audience);
+    const { data: recipients, error } = await query;
+    if (error) return json({ error: error.message }, 400);
 
     const rows = (recipients ?? []).map((r: { id: string }) => ({
       user_id: r.id,
@@ -54,17 +31,15 @@ Deno.serve(async (req) => {
       title: ann.title,
       body: ann.body,
     }));
-    if (rows.length) await admin.from("notifications").insert(rows);
+    if (rows.length) {
+      const { error: insertErr } = await admin.from("notifications").insert(rows);
+      if (insertErr) return json({ error: insertErr.message }, 400);
+    }
 
-    await admin.from("audit_log").insert({
-      actor_id: userData.user.id,
-      action: "broadcast_announcement",
-      target: ann.title,
-      metadata: { delivered: rows.length },
-    });
-
-    return json({ delivered: rows.length });
-  } catch (err) {
-    return json({ error: err instanceof Error ? err.message : "unknown error" }, 500);
+    await audit(admin, "broadcast_announcement", ann.title, { delivered: rows.length }, actor);
+    return json({ ok: true, delivered: rows.length });
+  } catch (e) {
+    console.error(e);
+    return json({ error: e instanceof Error ? e.message : "unexpected error" }, 500);
   }
 });

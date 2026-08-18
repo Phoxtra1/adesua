@@ -13,7 +13,8 @@ import { SubscriptionModal } from "@/components/SubscriptionModal";
 
 export default function UserLibrary() {
   const navigate = useNavigate();
-  const books = useApp((s) => s.books.filter((b) => b.status === "published"));
+  const allBooks = useApp((s) => s.books);
+  const books = useMemo(() => allBooks.filter((b) => b.status === "published"), [allBooks]);
   const hasAccess = useApp((s) => s.hasAccess);
   const toggleSaved = useApp((s) => s.toggleSaved);
   const saved = useSaved();
