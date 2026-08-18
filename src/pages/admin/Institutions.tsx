@@ -75,9 +75,23 @@ export default function AdminInstitutions() {
       createdAt: activeInst ? activeInst.createdAt : now(),
     };
 
-    await saveInst(payload);
-    toast.success(`Institution ${activeInst ? "updated" : "saved"} successfully!`);
-    setOpen(false);
+    try {
+      await saveInst(payload);
+      toast.success(`Institution ${activeInst ? "updated" : "saved"} successfully!`);
+      setOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save this institution.");
+    }
+  };
+
+  const setInstPublished = async (i: any, published: boolean) => {
+    try {
+      await saveInst({ ...i, published });
+      if (published) toast.success(`"${i.name}" successfully published.`);
+      else toast.warning(`"${i.name}" reverted to draft mode.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not update this institution.");
+    }
   };
 
   return (
