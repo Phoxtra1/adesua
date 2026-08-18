@@ -19,6 +19,9 @@ import ResetPin from "./pages/ResetPin";
 import InstitutionLogin from "./pages/institution/Login";
 import InstitutionRegister from "./pages/institution/Register";
 import InstitutionPortal from "./pages/institution/Portal";
+import InstitutionJoin from "./pages/institution/Join";
+import AdminPartners from "./pages/admin/Partners";
+
 
 // User pages
 import UserOverview from "./pages/dashboard/Overview";
@@ -121,6 +124,9 @@ const App = () => (
           <Route path="/institution/login" element={<InstitutionLogin />} />
           <Route path="/institution/register" element={<InstitutionRegister />} />
           <Route path="/institution/portal" element={<RequireInstitution><InstitutionPortal /></RequireInstitution>} />
+          <Route path="/institution/join/:token" element={<InstitutionJoin />} />
+          <Route path="/institution/join" element={<InstitutionJoin />} />
+
 
           {/* User authenticated dashboard section */}
           <Route path="/dashboard" element={<RequireUser><UserOverview /></RequireUser>} />
@@ -166,6 +172,9 @@ const App = () => (
           <Route path="/admin/institutions" element={<AdminInstitutions />} />
           <Route path="/admin/institutions/create" element={<AdminInstitutions />} />
           <Route path="/admin/institutions/:id/edit" element={<AdminInstitutions />} />
+
+          <Route path="/admin/partners" element={<AdminPartners />} />
+
 
           <Route path="/admin/scholarships" element={<AdminScholarships />} />
           <Route path="/admin/scholarships/create" element={<AdminScholarships />} />

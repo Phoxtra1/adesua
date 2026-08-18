@@ -1098,6 +1098,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_institution_invitation: { Args: { _token: string }; Returns: Json }
       admin_metrics: { Args: never; Returns: Json }
       generate_adesua_id: { Args: never; Returns: string }
       generate_institution_id: { Args: never; Returns: string }
@@ -1107,6 +1108,14 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      institution_license_state: {
+        Args: { _institution_id: string }
+        Returns: Json
+      }
+      institution_seat_usage: {
+        Args: { _institution_id: string }
+        Returns: number
       }
       is_admin: { Args: never; Returns: boolean }
       is_approved: { Args: never; Returns: boolean }
@@ -1118,6 +1127,10 @@ export type Database = {
         Args: { _institution_id: string }
         Returns: boolean
       }
+      remove_institution_member: {
+        Args: { _member_id: string }
+        Returns: undefined
+      }
       request_user_info: {
         Args: { _message: string; _user_id: string }
         Returns: string
@@ -1125,6 +1138,27 @@ export type Database = {
       respond_to_request: {
         Args: { _docs?: Json; _message: string; _notification_id: string }
         Returns: undefined
+      }
+      set_institution_license: {
+        Args: {
+          _expires_at?: string
+          _institution_id: string
+          _plan?: Database["public"]["Enums"]["plan_tier"]
+          _seats?: number
+          _status?: Database["public"]["Enums"]["institution_status"]
+        }
+        Returns: Json
+      }
+      set_institution_member: {
+        Args: {
+          _campus_id?: string
+          _cohort_id?: string
+          _department_id?: string
+          _member_id: string
+          _role?: Database["public"]["Enums"]["institution_role"]
+          _status?: Database["public"]["Enums"]["user_status"]
+        }
+        Returns: Json
       }
       set_user_role: {
         Args: {

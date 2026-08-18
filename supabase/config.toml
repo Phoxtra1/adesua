@@ -24,3 +24,7 @@ verify_jwt = false
 [functions.dipa-structure]
 verify_jwt = false
 
+[functions.institution-admin]
+verify_jwt = false
+
+

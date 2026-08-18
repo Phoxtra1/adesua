@@ -24,6 +24,9 @@ import {
   UserCheck,
 } from "lucide-react";
 import { toast } from "sonner";
+import { LicensePanel, useLicenseState } from "@/components/institution/LicensePanel";
+import { MembersPanel } from "@/components/institution/MembersPanel";
+
 
 export default function InstitutionPortal() {
   const navigate = useNavigate();
@@ -46,12 +49,17 @@ export default function InstitutionPortal() {
   const [campusName, setCampusName] = useState("");
   const [campusLocation, setCampusLocation] = useState("");
   const [deptName, setDeptName] = useState("");
+  const [deptCampus, setDeptCampus] = useState("");
   const [cohortName, setCohortName] = useState("");
   const [cohortYear, setCohortYear] = useState("");
+  const [cohortDept, setCohortDept] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("institution_learner");
 
   const [actionBusy, setBusy] = useState(false);
+  const [licenseKey, setLicenseKey] = useState(0);
+  const license = useLicenseState(institution?.id, licenseKey);
+
 
   useEffect(() => {
     if (!user) {
@@ -128,7 +136,9 @@ export default function InstitutionPortal() {
         setCohorts(cohortsRes.data ?? []);
         setInvitations(invitesRes.data ?? []);
         setMembers(membersRes.data ?? []);
+        setLicenseKey((k) => k + 1);
       }
+
     } catch (err: any) {
       toast.error(err.message || "An unexpected error occurred.");
     } finally {
@@ -188,7 +198,9 @@ export default function InstitutionPortal() {
       .insert({
         institution_id: institution.id,
         name: deptName.trim(),
+        campus_id: deptCampus || null,
       })
+
       .select()
       .single();
 
@@ -223,7 +235,9 @@ export default function InstitutionPortal() {
         institution_id: institution.id,
         name: cohortName.trim(),
         academic_year: cohortYear.trim() || null,
+        department_id: cohortDept || null,
       })
+
       .select()
       .single();
 
@@ -443,6 +457,10 @@ export default function InstitutionPortal() {
           </div>
         </div>
 
+        <LicensePanel license={license} />
+
+
+
         {/* Tabs for Managing Subsections */}
         <Tabs defaultValue="campuses" className="space-y-6">
           <TabsList className="grid grid-cols-5 w-full bg-slate-100 p-1 rounded-xl h-11">
@@ -521,6 +539,16 @@ export default function InstitutionPortal() {
                     <Label htmlFor="dept-name" className="text-xs font-semibold">Department Name *</Label>
                     <Input id="dept-name" value={deptName} onChange={(e) => setDeptName(e.target.value)} placeholder="e.g. Faculty of Engineering" required className="h-10 text-xs" />
                   </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="dept-campus" className="text-xs font-semibold">Campus</Label>
+                    <select id="dept-campus" value={deptCampus} onChange={(e) => setDeptCampus(e.target.value)} className="w-full h-10 px-3 border border-slate-200 rounded-md bg-white text-xs">
+                      <option value="">Institution-wide</option>
+                      {campuses.map((c) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
                   <Button type="submit" disabled={actionBusy} className="w-full bg-[#E87A24] hover:bg-[#0F172A] text-white font-bold h-10 text-xs mt-2">
                     Create Department
                   </Button>
@@ -575,6 +603,16 @@ export default function InstitutionPortal() {
                     <Label htmlFor="coh-year" className="text-xs font-semibold">Academic Year</Label>
                     <Input id="coh-year" value={cohortYear} onChange={(e) => setCohortYear(e.target.value)} placeholder="e.g. 2025/2026" className="h-10 text-xs" />
                   </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="coh-dept" className="text-xs font-semibold">Department</Label>
+                    <select id="coh-dept" value={cohortDept} onChange={(e) => setCohortDept(e.target.value)} className="w-full h-10 px-3 border border-slate-200 rounded-md bg-white text-xs">
+                      <option value="">Unassigned</option>
+                      {departments.map((d) => (
+                        <option key={d.id} value={d.id}>{d.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
                   <Button type="submit" disabled={actionBusy} className="w-full bg-[#E87A24] hover:bg-[#0F172A] text-white font-bold h-10 text-xs mt-2">
                     Create Cohort
                   </Button>
@@ -617,48 +655,16 @@ export default function InstitutionPortal() {
 
           {/* MEMBERS TAB */}
           <TabsContent value="members" className="space-y-6 animate-in fade-in-50 duration-300">
-            <div className="bg-white border rounded-2xl overflow-hidden shadow-sm">
-              <div className="p-5 border-b bg-slate-50/50">
-                <h3 className="font-bold text-sm text-slate-800 flex items-center gap-1.5">
-                  <Users className="h-4 w-4 text-[#5B3E96]" /> Linked Staff & Learner Directory
-                </h3>
-              </div>
-              {members.length === 0 ? (
-                <p className="p-8 text-center text-xs text-muted-foreground">No institutional members found.</p>
-              ) : (
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="border-b bg-slate-50 text-muted-foreground font-semibold">
-                      <th className="p-4">Full Name</th>
-                      <th className="p-4">Adesua ID</th>
-                      <th className="p-4">Email</th>
-                      <th className="p-4">Role Badge</th>
-                      <th className="p-4">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {members.map((m) => (
-                      <tr key={m.id} className="border-b last:border-b-0 hover:bg-slate-50/50 transition-colors">
-                        <td className="p-4 font-bold text-slate-800">{(m.profiles as any)?.name || "Unknown Scholar"}</td>
-                        <td className="p-4 font-mono text-slate-600 font-bold">{(m.profiles as any)?.adesua_id || "N/A"}</td>
-                        <td className="p-4 text-slate-600">{(m.profiles as any)?.email || "N/A"}</td>
-                        <td className="p-4">
-                          <Badge variant="secondary" className="text-[10px] font-bold uppercase tracking-wide">
-                            {m.role === "institution_admin" ? "Admin" : m.role === "institution_staff" ? "Staff" : "Learner"}
-                          </Badge>
-                        </td>
-                        <td className="p-4">
-                          <Badge className="bg-emerald-50 text-emerald-700 hover:bg-emerald-50 font-bold uppercase text-[10px]">
-                            {m.status}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
+            <MembersPanel
+              members={members as any}
+              campuses={campuses}
+              departments={departments}
+              cohorts={cohorts}
+              canManage={memberRecord?.role === "institution_admin"}
+              onChanged={loadPortalData}
+            />
           </TabsContent>
+
 
           {/* INVITATIONS TAB */}
           <TabsContent value="invitations" className="space-y-6 animate-in fade-in-50 duration-300">
@@ -697,7 +703,7 @@ export default function InstitutionPortal() {
                     <thead>
                       <tr className="border-b bg-slate-50 text-muted-foreground font-semibold">
                         <th className="p-4">Invited Email</th>
-                        <th className="p-4">Token Code</th>
+                        <th className="p-4">Invitation link</th>
                         <th className="p-4">Assigned Role</th>
                         <th className="p-4 text-right">Action</th>
                       </tr>
@@ -706,8 +712,22 @@ export default function InstitutionPortal() {
                       {invitations.map((i) => (
                         <tr key={i.id} className="border-b last:border-b-0 hover:bg-slate-50/50 transition-colors">
                           <td className="p-4 font-bold text-slate-800">{i.email}</td>
-                          <td className="p-4 font-mono text-slate-500">{i.token}</td>
-                          <td className="p-4 font-semibold text-slate-600">{i.role}</td>
+                          <td className="p-4">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void navigator.clipboard.writeText(`${window.location.origin}/institution/join/${i.token}`);
+                                toast.success("Invitation link copied.");
+                              }}
+                              className="font-mono text-[11px] text-[#5B3E96] underline underline-offset-2"
+                            >
+                              Copy join link
+                            </button>
+                            <p className="text-[10px] text-muted-foreground">
+                              {i.accepted_at ? "Accepted" : `Expires ${new Date(i.expires_at).toLocaleDateString()}`}
+                            </p>
+                          </td>
+                          <td className="p-4 font-semibold text-slate-600">{i.role.replace("institution_", "")}</td>
                           <td className="p-4 text-right">
                             <Button size="sm" variant="ghost" className="text-rose-600 hover:text-rose-900" onClick={() => revokeInvitation(i.id)}>
                               <Trash2 className="h-4 w-4" />
@@ -715,6 +735,7 @@ export default function InstitutionPortal() {
                           </td>
                         </tr>
                       ))}
+
                     </tbody>
                   </table>
                 )}
