@@ -49,12 +49,17 @@ export default function InstitutionPortal() {
   const [campusName, setCampusName] = useState("");
   const [campusLocation, setCampusLocation] = useState("");
   const [deptName, setDeptName] = useState("");
+  const [deptCampus, setDeptCampus] = useState("");
   const [cohortName, setCohortName] = useState("");
   const [cohortYear, setCohortYear] = useState("");
+  const [cohortDept, setCohortDept] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("institution_learner");
 
   const [actionBusy, setBusy] = useState(false);
+  const [licenseKey, setLicenseKey] = useState(0);
+  const license = useLicenseState(institution?.id, licenseKey);
+
 
   useEffect(() => {
     if (!user) {
