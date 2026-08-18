@@ -459,6 +459,7 @@ interface State {
   updateUser: (id: string, patch: Partial<User>) => Promise<void>;
   setUserStatus: (id: string, status: UserStatus, note?: string) => Promise<void>;
   requestInfo: (id: string, message: string) => Promise<void>;
+  sendMessage: (userId: string | null, title: string, body: string) => Promise<void>;
   respondToRequest: (
     notificationId: string,
     message: string,
