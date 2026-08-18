@@ -124,6 +124,9 @@ const App = () => (
           <Route path="/institution/login" element={<InstitutionLogin />} />
           <Route path="/institution/register" element={<InstitutionRegister />} />
           <Route path="/institution/portal" element={<RequireInstitution><InstitutionPortal /></RequireInstitution>} />
+          <Route path="/institution/join/:token" element={<InstitutionJoin />} />
+          <Route path="/institution/join" element={<InstitutionJoin />} />
+
 
           {/* User authenticated dashboard section */}
           <Route path="/dashboard" element={<RequireUser><UserOverview /></RequireUser>} />
