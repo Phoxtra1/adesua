@@ -698,24 +698,44 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   refreshAdmin: async () => {
-    const [metricsRes, auditRes] = await Promise.all([
-      supabase.rpc("admin_metrics"),
-      supabase
-        .from("audit_log")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(200),
-    ]);
-    set({
-      metrics: (metricsRes.data as unknown as AdminMetrics) ?? null,
-      audit: (auditRes.data ?? []).map((r: Row) => ({
-        id: r.id,
-        action: r.action,
-        target: r.target,
-        at: r.created_at,
-      })),
-    });
+    // Administrative reads are served by the privileged admin-data edge
+    // function, so the console no longer depends on an is_admin(auth.uid())
+    // session for visibility.
+    try {
+      const data = await callAdminFn<{
+        profiles: Row[];
+        audit: Row[];
+        notifications: Row[];
+        announcements: Row[];
+        documents: Record<string, UploadedDoc[]>;
+        metrics: AdminMetrics;
+      }>("admin-data", {});
+
+      const docs = data.documents ?? {};
+      const users = (data.profiles ?? []).map((r) => {
+        const u = toUser(r);
+        return { ...u, documents: docs[r.id] ?? u.documents ?? [] };
+      });
+
+      set((s) => ({
+        metrics: data.metrics ?? null,
+        users: mergeUsers(users, s.users),
+        announcements: (data.announcements ?? []).map(toAnnouncement),
+        notifications: s.currentUserId
+          ? s.notifications
+          : (data.notifications ?? []).map(toNotification),
+        audit: (data.audit ?? []).map((r: Row) => ({
+          id: r.id,
+          action: r.action,
+          target: r.target,
+          at: r.created_at,
+        })),
+      }));
+    } catch (e) {
+      console.error("admin data load failed", e);
+    }
   },
+
 
   /* ------------------------------- auth ---------------------------------- */
 
