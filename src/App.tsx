@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useApp } from "@/lib/store";
 import { PlatformLoader } from "@/components/ui/platform-loader";
+import { LanguagePrompt } from "@/components/site/LanguagePrompt";
 
 // Public pages
 import Index from "./pages/Index";
@@ -107,6 +108,7 @@ const App = () => (
       <BrowserRouter>
         <ThemeSync />
         <StoreBootstrap />
+        <LanguagePrompt />
         <Routes>
           {/* Public Entrance */}
           <Route path="/" element={<Index />} />

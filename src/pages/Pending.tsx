@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { PlatformLoader } from "@/components/ui/platform-loader";
+import { MessageDialog, MessageList } from "@/components/site/MessageCenter";
+import type { Notification } from "@/lib/types";
 import { Clock, FileUp, LogOut, ShieldCheck, AlertCircle, Bell, MessageSquare } from "lucide-react";
 import { toast } from "sonner";
 
@@ -16,12 +18,15 @@ export default function Pending() {
   const user = useApp((s) => s.users.find((u) => u.id === currentUserId));
   const notifications = useApp((s) => s.notifications);
   const respond = useApp((s) => s.respondToRequest);
+  const markRead = useApp((s) => s.markRead);
   const signOut = useApp((s) => s.signOut);
   const [message, setMessage] = useState("");
   const [docs, setDocs] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [active, setActive] = useState<Notification | null>(null);
   // profile row has been synced into the store.
   const [graceOver, setGraceOver] = useState(false);
+
 
   useEffect(() => {
     const t = window.setTimeout(() => setGraceOver(true), 4000);
@@ -191,29 +196,24 @@ export default function Pending() {
             </dl>
           )}
 
-          {latestNotification && (
-            <section
-              aria-live="polite"
-              className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4"
-            >
-              <div className="flex items-start gap-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm">
-                  <Bell className="h-4 w-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-3">
-                    <p className="text-sm font-bold text-slate-900">{latestNotification.title}</p>
-                    <time className="shrink-0 text-[10px] text-slate-500">
-                      {new Date(latestNotification.createdAt).toLocaleString()}
-                    </time>
-                  </div>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                    {latestNotification.body}
-                  </p>
-                </div>
-              </div>
-            </section>
-          )}
+          <section aria-live="polite" className="mt-6">
+            <div className="mb-2 flex items-center gap-2">
+              <Bell className="h-4 w-4 text-slate-700" />
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                Messages from the review team
+              </h2>
+            </div>
+            <MessageList
+              items={learnerNotifications}
+              empty="No messages yet. You will see administrator requests here."
+              onOpen={(n) => {
+                setActive(n);
+                if (!n.read) void markRead(n.id);
+              }}
+            />
+            <MessageDialog notification={active} onOpenChange={(o) => !o && setActive(null)} />
+          </section>
+
 
           {/* Active Verification Request Box */}
           {request && user && (

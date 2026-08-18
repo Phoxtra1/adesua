@@ -3,7 +3,6 @@ import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Logo } from "@/components/site/Logo";
-import { Badge } from "@/components/ui/badge";
 import {
   LayoutDashboard,
   BookOpen,
@@ -14,12 +13,12 @@ import {
   UserRound,
   Bookmark,
   CreditCard,
-  Bell,
   Settings,
   LogOut,
   Menu,
 } from "lucide-react";
 import { useState } from "react";
+import { NotificationBell } from "@/components/site/NotificationBell";
 
 const nav = [
   { key: "overview", path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -31,7 +30,6 @@ const nav = [
   { key: "portfolio", path: "/portfolio", label: "Portfolio", icon: UserRound },
   { key: "saved", path: "/saved-items", label: "Saved", icon: Bookmark },
   { key: "subscription", path: "/dashboard/subscription", label: "Subscription", icon: CreditCard },
-  { key: "notifications", path: "/dashboard/notifications", label: "Notifications", icon: Bell },
   { key: "settings", path: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -39,12 +37,6 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
   const navigate = useNavigate();
   const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId))!;
   const signOut = useApp((s) => s.signOut);
-  const unread = useApp(
-    (s) =>
-      s.notifications.filter(
-        (n) => !n.read && (n.audience === "all" || n.audience === s.currentUserId),
-      ).length,
-  );
   const [open, setOpen] = useState(false);
 
   const NavList = ({ onPick }: { onPick?: () => void }) => (
@@ -64,11 +56,6 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
         >
           <item.icon className="h-4 w-4" />
           {item.label}
-          {item.key === "notifications" && unread > 0 && (
-            <Badge className="ml-auto bg-action text-action-foreground">
-              {unread}
-            </Badge>
-          )}
         </button>
       ))}
     </nav>
@@ -78,8 +65,9 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
     <div className="flex min-h-screen bg-[#FAF6F0]">
       {/* Sidebar for Desktop */}
       <aside className="fixed hidden h-full w-64 flex-col border-r bg-card p-4 md:flex">
-        <div className="mb-6 px-2">
+        <div className="mb-6 flex items-center justify-between px-2">
           <Logo />
+          <NotificationBell />
         </div>
         <NavList />
         <div className="mt-auto border-t pt-4">
@@ -102,6 +90,8 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
       {/* Header Mobile Menu */}
       <div className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b bg-card px-4 md:hidden">
         <Logo size={30} />
+        <div className="flex items-center gap-1">
+        <NotificationBell />
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
             <Button variant="ghost" size="icon">
@@ -125,6 +115,7 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
             </Button>
           </SheetContent>
         </Sheet>
+        </div>
       </div>
 
       <main className="flex-1 p-5 pt-20 md:ml-64 md:p-8 overflow-y-auto min-h-screen">
