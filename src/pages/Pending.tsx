@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { PlatformLoader } from "@/components/ui/platform-loader";
-import { Clock, FileUp, LogOut, ShieldCheck, AlertCircle, CheckCircle2, MessageSquare } from "lucide-react";
+import { Clock, FileUp, LogOut, ShieldCheck, AlertCircle, Bell, MessageSquare } from "lucide-react";
 import { toast } from "sonner";
 
 export default function Pending() {
@@ -55,7 +55,11 @@ export default function Pending() {
     return <Navigate to={user.accountType === "admin" ? "/admin" : "/dashboard"} replace />;
   }
 
-  const request = notifications.find(
+  const learnerNotifications = notifications.filter(
+    (n) => n.audience === user?.id || n.audience === "all",
+  );
+  const latestNotification = learnerNotifications[0];
+  const request = learnerNotifications.find(
     (n) => (n.audience === user?.id || n.audience === "all") && n.needsResponse,
   );
 
@@ -185,6 +189,30 @@ export default function Pending() {
                 <dd className="font-medium text-slate-800 mt-0.5">{user.level || "General"}</dd>
               </div>
             </dl>
+          )}
+
+          {latestNotification && (
+            <section
+              aria-live="polite"
+              className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4"
+            >
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm">
+                  <Bell className="h-4 w-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="text-sm font-bold text-slate-900">{latestNotification.title}</p>
+                    <time className="shrink-0 text-[10px] text-slate-500">
+                      {new Date(latestNotification.createdAt).toLocaleString()}
+                    </time>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                    {latestNotification.body}
+                  </p>
+                </div>
+              </div>
+            </section>
           )}
 
           {/* Active Verification Request Box */}

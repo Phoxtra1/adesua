@@ -543,16 +543,46 @@ export const useApp = create<State>()((set, get) => ({
     });
 
     const channel = supabase
-      .channel("adesua-live")
+      .channel(`adesua-live-${crypto.randomUUID()}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "notifications" },
-        () => void get().refresh(),
+        (payload) => {
+          const row = payload.new as Row;
+          if (payload.eventType === "DELETE") {
+            const oldRow = payload.old as Row;
+            set((state) => ({
+              notifications: state.notifications.filter((item) => item.id !== oldRow.id),
+            }));
+            return;
+          }
+          if (!row?.id) return;
+          const incoming = toNotification(row);
+          set((state) => ({
+            notifications: [
+              incoming,
+              ...state.notifications.filter((item) => item.id !== incoming.id),
+            ].slice(0, 200),
+          }));
+        },
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "profiles" },
-        () => void get().refresh(),
+        (payload) => {
+          const row = payload.new as Row;
+          if (!row?.id) return;
+          const incoming = toUser(row);
+          set((state) => ({
+            users: state.users.some((item) => item.id === incoming.id)
+              ? state.users.map((item) =>
+                  item.id === incoming.id
+                    ? mergeUsers([incoming], [item])[0]
+                    : item,
+                )
+              : [...state.users, incoming],
+          }));
+        },
       )
       .on(
         "postgres_changes",
@@ -929,6 +959,8 @@ export const useApp = create<State>()((set, get) => ({
       audience: userId ? "user" : "all",
       title,
       body,
+      kind: userId ? "verification" : "system",
+      needs_response: Boolean(userId),
     });
     await get().refresh();
   },
