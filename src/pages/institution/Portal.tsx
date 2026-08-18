@@ -233,7 +233,9 @@ export default function InstitutionPortal() {
         institution_id: institution.id,
         name: cohortName.trim(),
         academic_year: cohortYear.trim() || null,
+        department_id: cohortDept || null,
       })
+
       .select()
       .single();
 
