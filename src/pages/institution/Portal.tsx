@@ -457,6 +457,10 @@ export default function InstitutionPortal() {
           </div>
         </div>
 
+        <LicensePanel license={license} />
+
+
+
         {/* Tabs for Managing Subsections */}
         <Tabs defaultValue="campuses" className="space-y-6">
           <TabsList className="grid grid-cols-5 w-full bg-slate-100 p-1 rounded-xl h-11">
