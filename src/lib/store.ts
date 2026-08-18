@@ -1153,13 +1153,30 @@ export const useApp = create<State>()((set, get) => ({
 
   uploadCover: async (file) => {
     const path = `${crypto.randomUUID()}-${file.name}`;
-    const { error } = await supabase.storage.from("covers").upload(path, file);
-    if (error) return null;
-    const { data } = await supabase.storage
-      .from("covers")
-      .createSignedUrl(path, 60 * 60 * 24 * 365);
-    return data?.signedUrl ?? null;
+    try {
+      // Privileged, server-issued upload token — no service key in the browser.
+      const signed = await callAdminFn<{ token: string }>("admin-storage", {
+        action: "upload_url",
+        bucket: "covers",
+        path,
+      });
+      const { error: upErr } = await supabase.storage
+        .from("covers")
+        .uploadToSignedUrl(path, signed.token, file);
+      if (upErr) throw new Error(upErr.message);
+      const read = await callAdminFn<{ url: string }>("admin-storage", {
+        action: "read_url",
+        bucket: "covers",
+        path,
+        expires_in: 60 * 60 * 24 * 365,
+      });
+      return read.url ?? null;
+    } catch (e) {
+      console.error("cover upload failed", e);
+      return null;
+    }
   },
+
 }));
 
 export function useProgress() {
