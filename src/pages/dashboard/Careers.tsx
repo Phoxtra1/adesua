@@ -11,7 +11,7 @@ import { EmptyState } from "@/components/States";
 import { ThinkDeeperSection } from "@/components/interactive/ThinkDeeperSection";
 
 export default function UserCareers() {
-  const careers = useApp((s) => s.careers.filter((c) => c.published));
+  const careers = useMemo(() => allCareers.filter((c) => c.published), [allCareers]);
   const saved = useSaved();
   const toggleSaved = useApp((s) => s.toggleSaved);
   const hasAccess = useApp((s) => s.hasAccess);

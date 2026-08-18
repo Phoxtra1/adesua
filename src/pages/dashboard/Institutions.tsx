@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { EmptyState } from "@/components/States";
 
 export default function UserInstitutions() {
-  const institutions = useApp((s) => s.institutions.filter((i) => i.published));
+  const institutions = useMemo(() => allInstitutions.filter((i) => i.published), [allInstitutions]);
   const saved = useSaved();
   const toggleSaved = useApp((s) => s.toggleSaved);
 

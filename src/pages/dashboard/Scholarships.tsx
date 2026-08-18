@@ -10,7 +10,7 @@ import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { EmptyState } from "@/components/States";
 
 export default function UserScholarships() {
-  const scholarships = useApp((s) => s.scholarships.filter((sc) => sc.published));
+  const scholarships = useMemo(() => allScholarships.filter((sc) => sc.published), [allScholarships]);
   const saved = useSaved();
   const toggleSaved = useApp((s) => s.toggleSaved);
   const hasAccess = useApp((s) => s.hasAccess);
