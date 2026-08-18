@@ -832,8 +832,12 @@ export const useApp = create<State>()((set, get) => ({
     set({
       ready: true,
       isAdmin,
-      notifications: (notifRes.data ?? []).map(toNotification),
-      announcements: (annRes.data ?? []).map(toAnnouncement),
+      notifications: notifRes.error
+        ? get().notifications
+        : (notifRes.data ?? []).map(toNotification),
+      announcements: annRes.error
+        ? get().announcements
+        : (annRes.data ?? []).map(toAnnouncement),
       progress: {
         [uidNow]: {
           reading: (p?.reading as Record<string, number>) ?? {},
