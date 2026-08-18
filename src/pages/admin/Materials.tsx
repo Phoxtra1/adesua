@@ -265,27 +265,21 @@ export default function AdminMaterials() {
                       <Button
                         size="sm"
                         variant="outline"
+                        disabled={busyId === b.id}
                         className="h-8 text-xs font-semibold text-emerald-700 border-emerald-200 bg-emerald-50 hover:bg-emerald-100"
-                        onClick={async () => {
-                          const updated = { ...b, status: "published" as const };
-                          await saveBook(updated);
-                          toast.success(`"${b.title}" successfully published to Library.`);
-                        }}
+                        onClick={() => setPublished(b, true)}
                       >
-                        Publish
+                        {busyId === b.id ? "Publishing…" : "Publish"}
                       </Button>
                     ) : (
                       <Button
                         size="sm"
                         variant="outline"
+                        disabled={busyId === b.id}
                         className="h-8 text-xs font-semibold text-slate-600 hover:bg-slate-100"
-                        onClick={async () => {
-                          const updated = { ...b, status: "draft" as const };
-                          await saveBook(updated);
-                          toast.warning(`"${b.title}" retracted to draft mode.`);
-                        }}
+                        onClick={() => setPublished(b, false)}
                       >
-                        Unpublish
+                        {busyId === b.id ? "Working…" : "Unpublish"}
                       </Button>
                     )}
                     <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600 hover:text-slate-900" onClick={() => handleOpenForm(b)}>
