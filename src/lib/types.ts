@@ -81,7 +81,7 @@ export interface Book {
   kind: ContentKind;
   category: string;
   subjectTag?: string;
-  level: "JHS" | "SHS" | "Tertiary" | "General";
+  level: "JHS" | "SHS" | "Tertiary" | "Professional" | "General";
   price?: number;
   description: string;
   objectives?: string;
