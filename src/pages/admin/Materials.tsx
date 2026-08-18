@@ -495,8 +495,8 @@ export default function AdminMaterials() {
               </div>
             </div>
 
-            <Button type="submit" className="action-bg w-full font-bold py-2.5 mt-4 text-xs">
-              {activeBook ? "Save Revised Material" : "Publish to Library Catalog"}
+            <Button type="submit" disabled={saving} className="action-bg w-full font-bold py-2.5 mt-4 text-xs">
+              {saving ? "Saving…" : activeBook ? "Save Revised Material" : "Publish to Library Catalog"}
             </Button>
           </form>
         </DialogContent>
