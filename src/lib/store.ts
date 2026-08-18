@@ -1293,11 +1293,10 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   setSubscription: async (plan) => {
-    const { error } = await supabase.functions.invoke("subscription-manage", {
-      body: { plan },
-    });
-    if (!error) await get().refresh();
+    await callAdminFn("subscription-manage", { plan });
+    await get().refresh();
   },
+
 
   hasAccess: (need) => {
     const s = get();
