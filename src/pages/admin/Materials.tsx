@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useApp, uid, now } from "@/lib/store";
+import { useApp, uid, now, callAdminFn } from "@/lib/store";
+import { supabase } from "@/integrations/supabase/client";
 import { AdminLayout } from "./AdminLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Trash2, Edit, Plus, FileText, Sparkles, UploadCloud } from "lucide-react";
+import { Trash2, Edit, Plus, FileText, Sparkles, UploadCloud, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
 
@@ -30,6 +31,8 @@ export default function AdminMaterials() {
   const [description, setDescription] = useState("");
   const [objectives, setObjectives] = useState("");
   const [raw, setRaw] = useState("");
+  const [externalUrl, setExternalUrl] = useState("");
+  const [lessons, setLessons] = useState<{ title: string; body: string }[]>([]);
   const [access, setAccess] = useState<"free" | "basic" | "growth" | "pro" | "one_time" | "external">("free");
 
   // Custom AI Overrides
@@ -37,9 +40,9 @@ export default function AdminMaterials() {
   const [customReflection, setCustomReflection] = useState("");
   const [customLeadershipScenario, setCustomLeadershipScenario] = useState("");
 
-  // Drag & drop file upload simulators
+  // Real storage-backed upload state
   const [uploadedFileName, setUploadedFileName] = useState("");
-  const [uploadStatus, setUploadStatus] = useState<"idle" | "processing" | "success">("idle");
+  const [uploadStatus, setUploadStatus] = useState<"idle" | "processing" | "success" | "error">("idle");
   const [processingWithDipa, setProcessingWithDipa] = useState(false);
 
   const handleOpenForm = (b: any = null) => {
@@ -55,6 +58,8 @@ export default function AdminMaterials() {
       setDescription(b.description || "");
       setObjectives(b.objectives || "");
       setRaw(b.raw || "");
+      setExternalUrl(b.externalUrl || "");
+      setLessons(Array.isArray(b.lessons) ? b.lessons : []);
       setAccess(b.access || "free");
       setCustomApplySolve(b.customApplySolve || "");
       setCustomReflection(b.customReflection || "");
@@ -73,6 +78,8 @@ export default function AdminMaterials() {
       setDescription("");
       setObjectives("");
       setRaw("");
+      setExternalUrl("");
+      setLessons([]);
       setAccess("free");
       setCustomApplySolve("");
       setCustomReflection("");
@@ -83,40 +90,74 @@ export default function AdminMaterials() {
     setOpen(true);
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  /** Real upload into the private `materials` bucket via a server-issued token. */
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setUploadedFileName(file.name);
-      setUploadStatus("processing");
-      setTimeout(() => {
-        setUploadStatus("success");
-        toast.success(`Successfully uploaded and scanned ${file.name}`);
-      }, 1200);
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) {
+      toast.error("File exceeds the 25MB limit.");
+      return;
+    }
+    setUploadStatus("processing");
+    const path = `${crypto.randomUUID()}-${file.name}`;
+    try {
+      const signed = await callAdminFn<{ token: string }>("admin-storage", {
+        action: "upload_url",
+        bucket: "materials",
+        path,
+      });
+      const { error } = await supabase.storage
+        .from("materials")
+        .uploadToSignedUrl(path, signed.token, file);
+      if (error) throw new Error(error.message);
+      setUploadedFileName(path);
+      setUploadStatus("success");
+      toast.success(`${file.name} uploaded to the materials library.`);
+    } catch (err) {
+      setUploadStatus("error");
+      toast.error(err instanceof Error ? err.message : "Upload failed.");
     }
   };
 
-  const handleDipaProcess = () => {
+  /** Sends the raw chapter text to Dipa and stores the returned lesson outline. */
+  const handleDipaProcess = async () => {
     if (!raw.trim() && !description.trim()) {
       toast.error("Please add raw lesson text or a description first.");
       return;
     }
     setProcessingWithDipa(true);
-    setTimeout(() => {
+    try {
+      const data = await callAdminFn<{
+        objectives: string[];
+        lessons: { title: string; body: string }[];
+        summary: string;
+      }>("dipa-structure", { raw, title, level, category, description });
+
+      if (data.objectives?.length) {
+        setObjectives(data.objectives.map((o, i) => `${i + 1}. ${o}`).join("\n"));
+      }
+      if (data.lessons?.length) {
+        setLessons(data.lessons);
+        setRaw(data.lessons.map((l) => `# ${l.title}\n\n${l.body}`).join("\n\n"));
+      }
+      toast.success(
+        `Dipa restructured your content into ${data.lessons?.length ?? 0} lessons.`,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Dipa could not process this content.");
+    } finally {
       setProcessingWithDipa(false);
-      setObjectives(
-        "1. Master core operational constraints\n2. Solve multi-category modular variables\n3. Leverage intelligent tool suggestions efficiently."
-      );
-      setRaw(
-        `# Lesson 1: Framework Fundamentals\n\nDipa-Assisted Restructuring completed.\n\n${raw}`
-      );
-      toast.success("Dipa has successfully analyzed, proofread, and restructured your course content!");
-    }, 1800);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !category.trim()) {
       toast.error("Title and Category are required.");
+      return;
+    }
+    if (kind === "external" && !externalUrl.trim()) {
+      toast.error("An external resource link is required for external materials.");
       return;
     }
 
@@ -132,12 +173,13 @@ export default function AdminMaterials() {
       description,
       objectives,
       raw,
+      externalUrl: externalUrl.trim() || undefined,
       access,
       customApplySolve,
       customReflection,
       customLeadershipScenario,
       fileName: uploadedFileName,
-      lessons: activeBook ? activeBook.lessons : [],
+      lessons,
       status: activeBook ? activeBook.status : "draft",
       createdAt: activeBook ? activeBook.createdAt : now(),
       updatedAt: now(),
@@ -319,6 +361,39 @@ export default function AdminMaterials() {
               <Label htmlFor="m-desc" className="font-bold">Short Course Description</Label>
               <Textarea id="m-desc" value={description} onChange={(e) => setDescription(e.target.value)} className="min-h-[60px]" />
             </div>
+
+            {/* External resource link — required for external-link materials */}
+            {(kind === "external" || access === "external") && (
+              <div className="space-y-1">
+                <Label htmlFor="m-external" className="font-bold flex items-center gap-1.5">
+                  <Link2 className="h-3.5 w-3.5 text-[#5B3E96]" /> External Resource Link *
+                </Label>
+                <Input
+                  id="m-external"
+                  type="url"
+                  value={externalUrl}
+                  onChange={(e) => setExternalUrl(e.target.value)}
+                  placeholder="https://partner-site.com/course"
+                  className="h-10 text-xs"
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  Learners open this link directly instead of the in-app reader.
+                </p>
+              </div>
+            )}
+
+            {lessons.length > 0 && (
+              <div className="rounded-xl border bg-emerald-50/60 border-emerald-100 p-3 space-y-1">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                  {lessons.length} structured lesson{lessons.length === 1 ? "" : "s"} attached
+                </p>
+                <ul className="text-[10px] text-slate-700 space-y-0.5 list-decimal list-inside">
+                  {lessons.slice(0, 6).map((l, i) => (
+                    <li key={i} className="truncate">{l.title || `Lesson ${i + 1}`}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* Drag & Drop File Upload Panel */}
             <div className="space-y-1">

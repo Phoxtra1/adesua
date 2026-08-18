@@ -23,6 +23,7 @@ import {
   RefreshCw,
   Search,
   Send,
+  HelpCircle,
   Users,
   XCircle,
   AlertTriangle,
@@ -39,6 +40,7 @@ export default function AdminUsers() {
   );
   const setStatus = useApp((s) => s.setUserStatus);
   const requestInfo = useApp((s) => s.requestInfo);
+  const sendMessage = useApp((s) => s.sendMessage);
   const refresh = useApp((s) => s.refresh);
 
   const [q, setQ] = useState("");
@@ -107,7 +109,12 @@ export default function AdminUsers() {
     }
   };
 
-  const handleSendMessage = async (u: User) => {
+  /**
+   * `message` delivers a plain notification and leaves the account status alone.
+   * `request_info` moves the learner into `info_requested` so they can reply
+   * with documents — the two are deliberately separate actions.
+   */
+  const handleSendMessage = async (u: User, mode: "message" | "request_info") => {
     const msg = (messages[u.id] || "").trim();
     if (!msg) {
       toast.error("Please enter a message before sending.");
@@ -115,8 +122,13 @@ export default function AdminUsers() {
     }
     setSendingMap((prev) => ({ ...prev, [u.id]: true }));
     try {
-      await requestInfo(u.id, msg);
-      toast.success(`Message sent to ${u.name}.`);
+      if (mode === "request_info") {
+        await requestInfo(u.id, msg);
+        toast.success(`Information requested from ${u.name}.`);
+      } else {
+        await sendMessage(u.id, "Message from the Adesua team", msg);
+        toast.success(`Message sent to ${u.name}.`);
+      }
       setMessages((prev) => ({ ...prev, [u.id]: "" }));
     } catch (err) {
       toast.error(
@@ -126,6 +138,7 @@ export default function AdminUsers() {
       setSendingMap((prev) => ({ ...prev, [u.id]: false }));
     }
   };
+
 
   const filteredUsers = useMemo(() => {
     return users.filter((u) => {
@@ -281,11 +294,21 @@ export default function AdminUsers() {
               <Button
                 variant="outline"
                 disabled={!!sendingMap[u.id]}
-                onClick={() => handleSendMessage(u)}
+                onClick={() => handleSendMessage(u, "request_info")}
+                className="h-11 rounded-xl text-sm font-semibold border-amber-200 text-amber-700 hover:bg-amber-50"
+              >
+                <HelpCircle className="h-4 w-4 mr-1.5" /> Request Info
+              </Button>
+
+              <Button
+                variant="outline"
+                disabled={!!sendingMap[u.id]}
+                onClick={() => handleSendMessage(u, "message")}
                 className="h-11 rounded-xl text-sm font-semibold border-slate-200 text-muted-foreground"
               >
                 <Send className="h-4 w-4 mr-1.5" /> Send
               </Button>
+
 
               {isPending && (
                 <Button
