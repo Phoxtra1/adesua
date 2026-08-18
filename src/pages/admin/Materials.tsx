@@ -180,15 +180,22 @@ export default function AdminMaterials() {
       customLeadershipScenario,
       fileName: uploadedFileName,
       lessons,
-      status: activeBook ? activeBook.status : "draft",
+      status: activeBook ? activeBook.status : "published",
       createdAt: activeBook ? activeBook.createdAt : now(),
       updatedAt: now(),
       versions: activeBook ? [...(activeBook.versions || []), { at: now(), note: "revision" }] : [{ at: now(), note: "initial creation" }],
     };
 
-    await saveBook(payload);
-    toast.success(`Learning Material ${activeBook ? "updated" : "saved"} successfully!`);
-    setOpen(false);
+    setSaving(true);
+    try {
+      await saveBook(payload);
+      toast.success(`Learning Material ${activeBook ? "updated" : "published"} successfully!`);
+      setOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save this material.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
