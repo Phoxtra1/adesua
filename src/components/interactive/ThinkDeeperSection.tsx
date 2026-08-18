@@ -47,25 +47,29 @@ export function ThinkDeeperSection({ career }: ThinkDeeperProps) {
         },
       });
 
-      if (error || !data?.reply) {
+      const failure = error?.message || (data as { error?: string } | null)?.error;
+      if (failure || !data?.reply) {
         setMessages((prev) => [
           ...prev,
           {
             role: "assistant",
             content:
-              "Dipa analyzed your reasoning: That's a thoughtful perspective! You balanced short-term operational risks with long-term strategy. What potential counter-perspectives or automation trends might challenge your approach?",
+              failure === "unauthorized"
+                ? "Please sign in to your learner account to continue this Think Deeper session."
+                : `Dipa could not respond just now. ${failure ?? "Please try again in a moment."}`,
           },
         ]);
       } else {
         setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
       }
-    } catch {
+    } catch (e) {
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
-          content:
-            "Dipa analyzed your reasoning: Excellent analysis! Consider how ethical considerations and emerging AI tools might further impact this decision.",
+          content: `Dipa could not be reached. ${
+            e instanceof Error ? e.message : "Check your connection and try again."
+          }`,
         },
       ]);
     } finally {
