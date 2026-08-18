@@ -163,11 +163,7 @@ export default function AdminCareers() {
                         size="sm"
                         variant="outline"
                         className="h-8 text-xs font-semibold text-emerald-700 border-emerald-200 bg-emerald-50 hover:bg-emerald-100"
-                        onClick={async () => {
-                          const updated = { ...c, published: true };
-                          await saveCareer(updated);
-                          toast.success(`"${c.name}" pathway published to learner dashboard.`);
-                        }}
+                        onClick={() => setCareerPublished(c, true)}
                       >
                         Publish
                       </Button>
@@ -176,11 +172,7 @@ export default function AdminCareers() {
                         size="sm"
                         variant="outline"
                         className="h-8 text-xs font-semibold text-slate-600 hover:bg-slate-100"
-                        onClick={async () => {
-                          const updated = { ...c, published: false };
-                          await saveCareer(updated);
-                          toast.warning(`"${c.name}" pathway reverted to draft mode.`);
-                        }}
+                        onClick={() => setCareerPublished(c, false)}
                       >
                         Unpublish
                       </Button>
