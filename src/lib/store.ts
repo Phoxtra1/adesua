@@ -721,6 +721,12 @@ export const useApp = create<State>()((set, get) => ({
 
 
   refresh: async () => {
+    // Coalesce overlapping refreshes (auth events, realtime reconnects and
+    // manual saves can fire together) so the UI never re-renders in bursts.
+    if (refreshRunning) return;
+    refreshRunning = true;
+    try {
+      await (async () => {
     const uidNow = get().currentUserId;
 
     const [settingsRes, booksRes, careersRes, schoolsRes, scholarshipsRes, profilesRes] =
