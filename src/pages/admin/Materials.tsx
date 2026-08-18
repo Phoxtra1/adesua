@@ -31,6 +31,8 @@ export default function AdminMaterials() {
   const [description, setDescription] = useState("");
   const [objectives, setObjectives] = useState("");
   const [raw, setRaw] = useState("");
+  const [externalUrl, setExternalUrl] = useState("");
+  const [lessons, setLessons] = useState<{ title: string; body: string }[]>([]);
   const [access, setAccess] = useState<"free" | "basic" | "growth" | "pro" | "one_time" | "external">("free");
 
   // Custom AI Overrides
@@ -38,9 +40,9 @@ export default function AdminMaterials() {
   const [customReflection, setCustomReflection] = useState("");
   const [customLeadershipScenario, setCustomLeadershipScenario] = useState("");
 
-  // Drag & drop file upload simulators
+  // Real storage-backed upload state
   const [uploadedFileName, setUploadedFileName] = useState("");
-  const [uploadStatus, setUploadStatus] = useState<"idle" | "processing" | "success">("idle");
+  const [uploadStatus, setUploadStatus] = useState<"idle" | "processing" | "success" | "error">("idle");
   const [processingWithDipa, setProcessingWithDipa] = useState(false);
 
   const handleOpenForm = (b: any = null) => {
