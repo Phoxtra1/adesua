@@ -108,7 +108,12 @@ export default function AdminUsers() {
     }
   };
 
-  const handleSendMessage = async (u: User) => {
+  /**
+   * `message` delivers a plain notification and leaves the account status alone.
+   * `request_info` moves the learner into `info_requested` so they can reply
+   * with documents — the two are deliberately separate actions.
+   */
+  const handleSendMessage = async (u: User, mode: "message" | "request_info") => {
     const msg = (messages[u.id] || "").trim();
     if (!msg) {
       toast.error("Please enter a message before sending.");
@@ -116,8 +121,13 @@ export default function AdminUsers() {
     }
     setSendingMap((prev) => ({ ...prev, [u.id]: true }));
     try {
-      await requestInfo(u.id, msg);
-      toast.success(`Message sent to ${u.name}.`);
+      if (mode === "request_info") {
+        await requestInfo(u.id, msg);
+        toast.success(`Information requested from ${u.name}.`);
+      } else {
+        await sendMessage(u.id, "Message from the Adesua team", msg);
+        toast.success(`Message sent to ${u.name}.`);
+      }
       setMessages((prev) => ({ ...prev, [u.id]: "" }));
     } catch (err) {
       toast.error(
@@ -127,6 +137,7 @@ export default function AdminUsers() {
       setSendingMap((prev) => ({ ...prev, [u.id]: false }));
     }
   };
+
 
   const filteredUsers = useMemo(() => {
     return users.filter((u) => {
