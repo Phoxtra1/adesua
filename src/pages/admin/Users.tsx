@@ -39,6 +39,7 @@ export default function AdminUsers() {
   );
   const setStatus = useApp((s) => s.setUserStatus);
   const requestInfo = useApp((s) => s.requestInfo);
+  const sendMessage = useApp((s) => s.sendMessage);
   const refresh = useApp((s) => s.refresh);
 
   const [q, setQ] = useState("");
