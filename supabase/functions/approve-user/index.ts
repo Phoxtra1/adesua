@@ -42,6 +42,45 @@ Deno.serve(async (req) => {
 
     if (!profile) return json({ error: "user not found" }, 404);
 
+    if (action === "update_profile") {
+      const patch = (body.patch ?? {}) as Record<string, unknown>;
+      // Never let a profile write mutate identity or role-bearing columns.
+      delete patch.id;
+      delete patch.adesua_id;
+      delete patch.recovery_code;
+      if (!Object.keys(patch).length) return json({ ok: true, user_id: userId, unchanged: true });
+      const { error } = await admin
+        .from("profiles")
+        .update({ ...patch, updated_at: new Date().toISOString() })
+        .eq("id", userId);
+      if (error) return json({ error: error.message }, 400);
+      await audit(admin, "update_profile", profile.name ?? userId, { user_id: userId, patch }, actor);
+      return json({ ok: true, user_id: userId });
+    }
+
+    if (action === "set_role") {
+      const role = String(body.role ?? "");
+      if (!["admin", "moderator", "user"].includes(role)) {
+        return json({ error: "invalid role" }, 400);
+      }
+      const grant = body.grant !== false;
+      if (grant) {
+        const { error } = await admin
+          .from("user_roles")
+          .upsert({ user_id: userId, role }, { onConflict: "user_id,role" });
+        if (error) return json({ error: error.message }, 400);
+      } else {
+        const { error } = await admin
+          .from("user_roles")
+          .delete()
+          .eq("user_id", userId)
+          .eq("role", role);
+        if (error) return json({ error: error.message }, 400);
+      }
+      await audit(admin, grant ? "grant_role" : "revoke_role", profile.name ?? userId, { user_id: userId, role }, actor);
+      return json({ ok: true, user_id: userId, role, granted: grant });
+    }
+
     if (action === "delete_user" || action === "delete") {
       // Remove the auth identity too — the profile row cascades from auth.users.
       const { error: authErr } = await admin.auth.admin.deleteUser(userId);
