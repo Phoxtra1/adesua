@@ -19,6 +19,9 @@ import ResetPin from "./pages/ResetPin";
 import InstitutionLogin from "./pages/institution/Login";
 import InstitutionRegister from "./pages/institution/Register";
 import InstitutionPortal from "./pages/institution/Portal";
+import InstitutionJoin from "./pages/institution/Join";
+import AdminPartners from "./pages/admin/Partners";
+
 
 // User pages
 import UserOverview from "./pages/dashboard/Overview";
