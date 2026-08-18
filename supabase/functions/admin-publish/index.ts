@@ -1,87 +1,97 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
-import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { audit, callerId, json, preflight, readBody, serviceClient } from "../_shared/admin.ts";
+
+const TABLES: Record<string, string> = {
+  book: "books",
+  books: "books",
+  career: "careers",
+  careers: "careers",
+  school: "schools",
+  schools: "schools",
+  institution: "schools",
+  institutions: "schools",
+  scholarship: "scholarships",
+  scholarships: "scholarships",
+  announcement: "announcements",
+  announcements: "announcements",
+  settings: "platform_settings",
+  platform_settings: "platform_settings",
+};
+
+/** Tables where "published" is a boolean rather than a status enum. */
+const BOOLEAN_PUBLISH = new Set(["careers", "schools", "scholarships"]);
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-
-  const json = (body: unknown, status = 200) =>
-    new Response(JSON.stringify(body), {
-      status,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+  const pre = preflight(req);
+  if (pre) return pre;
 
   try {
-    const url = Deno.env.get("SUPABASE_URL")!;
-    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const admin = createClient(url, service);
+    const admin = serviceClient();
+    const actor = await callerId(req);
+    const body = await readBody<Record<string, unknown>>(req);
 
-    const body = await req.json().catch(() => ({}));
-    const entity = String(body.entity ?? "").toLowerCase(); // "book", "career", "school", "scholarship", "announcement", "settings"
-    const operation = String(body.operation ?? "upsert").toLowerCase(); // "upsert", "delete", "update_settings"
-    const payload = body.payload ?? body.data ?? {};
+    const entity = String(body.entity ?? "").toLowerCase();
+    const operation = String(body.operation ?? "upsert").toLowerCase();
+    const payload = { ...((body.payload ?? body.data ?? {}) as Record<string, unknown>) };
 
     if (!entity) return json({ error: "entity is required" }, 400);
-
-    const tableMap: Record<string, string> = {
-      book: "books",
-      books: "books",
-      career: "careers",
-      careers: "careers",
-      school: "schools",
-      schools: "schools",
-      institution: "schools",
-      institutions: "schools",
-      scholarship: "scholarships",
-      scholarships: "scholarships",
-      announcement: "announcements",
-      announcements: "announcements",
-      settings: "platform_settings",
-      platform_settings: "platform_settings",
-    };
-
-    const targetTable = tableMap[entity];
-    if (!targetTable) return json({ error: "invalid entity type" }, 400);
+    const table = TABLES[entity];
+    if (!table) return json({ error: "invalid entity type" }, 400);
 
     if (operation === "delete") {
       const id = String(payload.id ?? body.id ?? "");
       if (!id) return json({ error: "id is required for delete" }, 400);
-
-      const { error: deleteErr } = await admin.from(targetTable).delete().eq("id", id);
-      if (deleteErr) return json({ error: deleteErr.message }, 400);
-
-      await admin.from("audit_log").insert({
-        action: `delete_${entity}`,
-        target: id,
-        metadata: { entity, id },
-      });
-
+      const { error } = await admin.from(table).delete().eq("id", id);
+      if (error) return json({ error: error.message }, 400);
+      await audit(admin, `delete_${entity}`, id, { entity, id }, actor);
       return json({ ok: true, entity, operation, id });
     }
 
-    if (targetTable === "platform_settings") {
-      const { error: settingsErr } = await admin
-        .from("platform_settings")
-        .update(payload)
-        .eq("id", true);
-
-      if (settingsErr) return json({ error: settingsErr.message }, 400);
-
+    if (table === "platform_settings") {
+      const { error } = await admin.from("platform_settings").update(payload).eq("id", true);
+      if (error) return json({ error: error.message }, 400);
+      await audit(admin, "update_settings", "platform_settings", payload, actor);
       return json({ ok: true, entity: "platform_settings", operation: "update" });
     }
 
-    // Default upsert operation
-    const { error: upsertErr } = await admin.from(targetTable).upsert(payload);
-    if (upsertErr) return json({ error: upsertErr.message }, 400);
+    // Draft vs production publish are explicit, separate states.
+    if (operation === "publish" || operation === "unpublish") {
+      const id = String(payload.id ?? body.id ?? "");
+      if (!id) return json({ error: "id is required" }, 400);
+      const publish = operation === "publish";
+      const patch = BOOLEAN_PUBLISH.has(table)
+        ? { published: publish }
+        : { status: publish ? "published" : "draft" };
+      const { error } = await admin.from(table).update(patch).eq("id", id);
+      if (error) return json({ error: error.message }, 400);
+      await audit(admin, `${operation}_${entity}`, id, { entity, id }, actor);
+      return json({ ok: true, entity, operation, id });
+    }
 
-    await admin.from("audit_log").insert({
-      action: `publish_${entity}`,
-      target: payload.title ?? payload.name ?? payload.id ?? "entity",
-      metadata: { entity, payload },
-    });
+    // Draft save / upsert — never silently promotes anything to production.
+    if (operation === "draft") {
+      if (BOOLEAN_PUBLISH.has(table)) payload.published = false;
+      else if (table !== "announcements") payload.status = "draft";
+      else payload.status = "draft";
+    }
 
-    return json({ ok: true, entity, operation: "upsert" });
+    const { data, error } = await admin.from(table).upsert(payload).select("id").maybeSingle();
+    if (error) return json({ error: error.message }, 400);
+
+    const published = BOOLEAN_PUBLISH.has(table)
+      ? payload.published === true
+      : payload.status === "published";
+
+    await audit(
+      admin,
+      published ? `publish_${entity}` : `save_${entity}`,
+      String(payload.title ?? payload.name ?? payload.id ?? entity),
+      { entity, id: data?.id ?? payload.id ?? null, published },
+      actor,
+    );
+
+    return json({ ok: true, entity, operation: operation === "draft" ? "draft" : "upsert", id: data?.id ?? payload.id ?? null, published });
   } catch (e) {
     console.error(e);
-    return json({ error: "unexpected error" }, 500);
+    return json({ error: e instanceof Error ? e.message : "unexpected error" }, 500);
   }
 });
