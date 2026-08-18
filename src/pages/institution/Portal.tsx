@@ -603,6 +603,16 @@ export default function InstitutionPortal() {
                     <Label htmlFor="coh-year" className="text-xs font-semibold">Academic Year</Label>
                     <Input id="coh-year" value={cohortYear} onChange={(e) => setCohortYear(e.target.value)} placeholder="e.g. 2025/2026" className="h-10 text-xs" />
                   </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="coh-dept" className="text-xs font-semibold">Department</Label>
+                    <select id="coh-dept" value={cohortDept} onChange={(e) => setCohortDept(e.target.value)} className="w-full h-10 px-3 border border-slate-200 rounded-md bg-white text-xs">
+                      <option value="">Unassigned</option>
+                      {departments.map((d) => (
+                        <option key={d.id} value={d.id}>{d.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
                   <Button type="submit" disabled={actionBusy} className="w-full bg-[#E87A24] hover:bg-[#0F172A] text-white font-bold h-10 text-xs mt-2">
                     Create Cohort
                   </Button>
