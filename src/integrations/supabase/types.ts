@@ -207,6 +207,7 @@ export type Database = {
           cover_url: string | null
           created_at: string
           created_by: string | null
+          custom_think_deeper: string | null
           description: string
           focus_programs: string
           id: string
@@ -227,6 +228,7 @@ export type Database = {
           cover_url?: string | null
           created_at?: string
           created_by?: string | null
+          custom_think_deeper?: string | null
           description?: string
           focus_programs?: string
           id?: string
@@ -247,6 +249,7 @@ export type Database = {
           cover_url?: string | null
           created_at?: string
           created_by?: string | null
+          custom_think_deeper?: string | null
           description?: string
           focus_programs?: string
           id?: string
