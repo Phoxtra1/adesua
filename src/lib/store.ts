@@ -542,60 +542,145 @@ export const useApp = create<State>()((set, get) => ({
       void get().refresh();
     });
 
-    const channel = supabase
-      .channel(`adesua-live-${crypto.randomUUID()}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "notifications" },
-        (payload) => {
-          const row = payload.new as Row;
-          if (payload.eventType === "DELETE") {
-            const oldRow = payload.old as Row;
+    let disposed = false;
+    let attempt = 0;
+    let retryTimer: number | undefined;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+
+    // Catch-up fetch after a reconnect: rows changed while the socket was down
+    // never arrive as events, so re-pull and merge by id (no duplicates).
+    const catchUpNotifications = async () => {
+      const { data, error } = await supabase
+        .from("notifications")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(200);
+      if (error || !data) return;
+      const fresh = data.map(toNotification);
+      const freshIds = new Set(fresh.map((n) => n.id));
+      set((state) => ({
+        notifications: [
+          ...fresh,
+          ...state.notifications.filter((n) => !freshIds.has(n.id)),
+        ].slice(0, 200),
+      }));
+    };
+
+    const upsertNotification = (payload: Row) => {
+      const row = payload.new as Row;
+      if (payload.eventType === "DELETE") {
+        const oldRow = payload.old as Row;
+        set((state) => ({
+          notifications: state.notifications.filter((item) => item.id !== oldRow.id),
+        }));
+        return;
+      }
+      if (!row?.id) return;
+      const incoming = toNotification(row);
+      set((state) => ({
+        notifications: [
+          incoming,
+          ...state.notifications.filter((item) => item.id !== incoming.id),
+        ].slice(0, 200),
+      }));
+    };
+
+    const scheduleReconnect = () => {
+      if (disposed || retryTimer) return;
+      const delay = Math.min(30000, 1000 * 2 ** attempt) + Math.random() * 500;
+      attempt += 1;
+      retryTimer = window.setTimeout(() => {
+        retryTimer = undefined;
+        connect();
+      }, delay);
+    };
+
+    const connect = () => {
+      if (disposed) return;
+      if (channel) {
+        const stale = channel;
+        channel = null;
+        void supabase.removeChannel(stale);
+      }
+
+      channel = supabase
+        .channel(`adesua-live-${crypto.randomUUID()}`)
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "notifications" },
+          (payload) => upsertNotification(payload as unknown as Row),
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "profiles" },
+          (payload) => {
+            const row = payload.new as Row;
+            if (!row?.id) return;
+            const incoming = toUser(row);
             set((state) => ({
-              notifications: state.notifications.filter((item) => item.id !== oldRow.id),
+              users: state.users.some((item) => item.id === incoming.id)
+                ? state.users.map((item) =>
+                    item.id === incoming.id
+                      ? mergeUsers([incoming], [item])[0]
+                      : item,
+                  )
+                : [...state.users, incoming],
             }));
+          },
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "announcements" },
+          () => void get().refresh(),
+        )
+        .subscribe((status) => {
+          if (disposed) return;
+          if (status === "SUBSCRIBED") {
+            attempt = 0;
+            void catchUpNotifications();
+            void get().refresh();
             return;
           }
-          if (!row?.id) return;
-          const incoming = toNotification(row);
-          set((state) => ({
-            notifications: [
-              incoming,
-              ...state.notifications.filter((item) => item.id !== incoming.id),
-            ].slice(0, 200),
-          }));
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "profiles" },
-        (payload) => {
-          const row = payload.new as Row;
-          if (!row?.id) return;
-          const incoming = toUser(row);
-          set((state) => ({
-            users: state.users.some((item) => item.id === incoming.id)
-              ? state.users.map((item) =>
-                  item.id === incoming.id
-                    ? mergeUsers([incoming], [item])[0]
-                    : item,
-                )
-              : [...state.users, incoming],
-          }));
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "announcements" },
-        () => void get().refresh(),
-      )
-      .subscribe();
+          if (
+            status === "CHANNEL_ERROR" ||
+            status === "TIMED_OUT" ||
+            status === "CLOSED"
+          ) {
+            scheduleReconnect();
+          }
+        });
+    };
+
+    // Browser-level recovery hooks: coming back online or refocusing the tab
+    // forces an immediate reconnect instead of waiting on the backoff timer.
+    const wake = () => {
+      if (disposed) return;
+      if (retryTimer) {
+        window.clearTimeout(retryTimer);
+        retryTimer = undefined;
+      }
+      attempt = 0;
+      connect();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") wake();
+    };
+
+    window.addEventListener("online", wake);
+    document.addEventListener("visibilitychange", onVisible);
+
+    connect();
 
     return () => {
+      disposed = true;
+      if (retryTimer) window.clearTimeout(retryTimer);
+      window.removeEventListener("online", wake);
+      document.removeEventListener("visibilitychange", onVisible);
       sub.subscription.unsubscribe();
-      void supabase.removeChannel(channel);
+      if (channel) void supabase.removeChannel(channel);
     };
   },
+
 
   refresh: async () => {
     const uidNow = get().currentUserId;
