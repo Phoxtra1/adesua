@@ -95,9 +95,23 @@ export default function AdminCareers() {
       createdAt: activeCareer ? activeCareer.createdAt : now(),
     };
 
-    await saveCareer(payload);
-    toast.success(`Career Pathway ${activeCareer ? "updated" : "created"} successfully!`);
-    setOpen(false);
+    try {
+      await saveCareer(payload);
+      toast.success(`Career Pathway ${activeCareer ? "updated" : "created"} successfully!`);
+      setOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save this pathway.");
+    }
+  };
+
+  const setCareerPublished = async (c: any, published: boolean) => {
+    try {
+      await saveCareer({ ...c, published });
+      if (published) toast.success(`"${c.name}" pathway published to learner dashboard.`);
+      else toast.warning(`"${c.name}" pathway reverted to draft mode.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not update this pathway.");
+    }
   };
 
   return (
