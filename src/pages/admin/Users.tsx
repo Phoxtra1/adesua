@@ -291,14 +291,8 @@ export default function AdminUsers() {
                 </Button>
               )}
 
-              <Button
-                variant="outline"
-                disabled={!!sendingMap[u.id]}
-                onClick={() => handleSendMessage(u, "request_info")}
-                className="h-11 rounded-xl text-sm font-semibold border-amber-200 text-amber-700 hover:bg-amber-50"
-              >
-                <HelpCircle className="h-4 w-4 mr-1.5" /> Request Info
-              </Button>
+
+
 
               <Button
                 variant="outline"
