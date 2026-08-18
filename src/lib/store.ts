@@ -30,30 +30,68 @@ export const now = () => new Date().toISOString();
  * a learner session must never be able to perform an administrative write, and
  * a failure here is surfaced instead of silently faked.
  */
+const FUNCTIONS_BASE = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
+const PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
+
+/**
+ * Direct transport to the edge functions. We do NOT use supabase.functions.invoke
+ * here: that wrapper collapses every transport hiccup into an opaque
+ * "Failed to send request to the Edge Function" with no status or body, and it
+ * has no retry. A plain fetch gives us the real status, the real server message,
+ * and a bounded retry for cold starts / transient network drops.
+ */
 export async function callAdminFn<T = any>(
   name: string,
   body: Record<string, unknown>,
+  attempts = 3,
 ): Promise<T> {
-  let message = `Request to ${name} failed`;
-  try {
-    const { data, error } = await supabase.functions.invoke(name, { body });
-    if (!error && data && (data as any).error === undefined) return data as T;
-    if (error) {
-      message = error.message;
+  let lastMessage = `Request to ${name} failed`;
+
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      const session = (await supabase.auth.getSession()).data.session;
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        apikey: PUBLISHABLE_KEY,
+      };
+      if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+
+      const res = await fetch(`${FUNCTIONS_BASE}/${name}`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body ?? {}),
+      });
+
+      const text = await res.text();
+      let payload: any = null;
       try {
-        const ctx = await (error as any).context?.json();
-        if (ctx?.error) message = ctx.error;
+        payload = text ? JSON.parse(text) : null;
       } catch {
-        /* ignore */
+        payload = null;
       }
-    } else if ((data as any)?.error) {
-      message = (data as any).error;
+
+      if (res.ok && payload && payload.error === undefined) return payload as T;
+
+      lastMessage =
+        payload?.error ||
+        (text && text.slice(0, 300)) ||
+        `${name} responded with ${res.status}`;
+
+      // 4xx are deterministic — retrying cannot help.
+      if (res.status >= 400 && res.status < 500) break;
+    } catch (e: any) {
+      lastMessage =
+        e?.message === "Failed to fetch"
+          ? `Could not reach ${name}. Please check your connection and try again.`
+          : e?.message || lastMessage;
     }
-  } catch (e: any) {
-    message = e?.message || message;
+
+    if (attempt < attempts) await new Promise((r) => setTimeout(r, 400 * attempt));
   }
-  throw new Error(message);
+
+  throw new Error(lastMessage);
 }
+
 
 async function callAdminPublish(entity: string, operation: string, payload: any) {
   await callAdminFn("admin-publish", { entity, operation, payload });
@@ -948,17 +986,19 @@ export const useApp = create<State>()((set, get) => ({
     if (!isValidPin(newPin))
       return { ok: false, error: "New PIN must be 6 numeric digits." };
 
-    const { data, error } = await supabase.functions.invoke("reset-pin", {
-      body: { recovery_code: cleanRec, new_pin: newPin },
-    });
-    if (error) {
-      return { ok: false, error: "Recovery details did not match any account." };
+    try {
+      const payload = await callAdminFn<{ ok?: boolean; error?: string }>("reset-pin", {
+        recovery_code: cleanRec,
+        new_pin: newPin,
+      });
+      if (!payload?.ok) {
+        return { ok: false, error: payload?.error ?? "Could not reset your PIN." };
+      }
+      return { ok: true };
+    } catch (e: any) {
+      return { ok: false, error: e?.message || "Recovery details did not match any account." };
     }
-    const payload = data as { ok?: boolean; error?: string } | null;
-    if (!payload?.ok) {
-      return { ok: false, error: payload?.error ?? "Could not reset your PIN." };
-    }
-    return { ok: true };
+
   },
 
 
@@ -1159,9 +1199,8 @@ export const useApp = create<State>()((set, get) => ({
     await callAdminPublish("announcement", "upsert", annPayload);
     if (a.status === "published") {
       try {
-        await supabase.functions.invoke("broadcast-announcement", {
-          body: { announcement_id: a.id },
-        });
+        await callAdminFn("broadcast-announcement", { announcement_id: a.id });
+
       } catch {}
     }
     await get().refresh();
@@ -1254,11 +1293,10 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   setSubscription: async (plan) => {
-    const { error } = await supabase.functions.invoke("subscription-manage", {
-      body: { plan },
-    });
-    if (!error) await get().refresh();
+    await callAdminFn("subscription-manage", { plan });
+    await get().refresh();
   },
+
 
   hasAccess: (need) => {
     const s = get();
