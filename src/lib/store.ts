@@ -1199,9 +1199,8 @@ export const useApp = create<State>()((set, get) => ({
     await callAdminPublish("announcement", "upsert", annPayload);
     if (a.status === "published") {
       try {
-        await supabase.functions.invoke("broadcast-announcement", {
-          body: { announcement_id: a.id },
-        });
+        await callAdminFn("broadcast-announcement", { announcement_id: a.id });
+
       } catch {}
     }
     await get().refresh();
