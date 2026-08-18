@@ -58,6 +58,8 @@ export default function AdminMaterials() {
       setDescription(b.description || "");
       setObjectives(b.objectives || "");
       setRaw(b.raw || "");
+      setExternalUrl(b.externalUrl || "");
+      setLessons(Array.isArray(b.lessons) ? b.lessons : []);
       setAccess(b.access || "free");
       setCustomApplySolve(b.customApplySolve || "");
       setCustomReflection(b.customReflection || "");
@@ -76,6 +78,8 @@ export default function AdminMaterials() {
       setDescription("");
       setObjectives("");
       setRaw("");
+      setExternalUrl("");
+      setLessons([]);
       setAccess("free");
       setCustomApplySolve("");
       setCustomReflection("");
@@ -86,40 +90,74 @@ export default function AdminMaterials() {
     setOpen(true);
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  /** Real upload into the private `materials` bucket via a server-issued token. */
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setUploadedFileName(file.name);
-      setUploadStatus("processing");
-      setTimeout(() => {
-        setUploadStatus("success");
-        toast.success(`Successfully uploaded and scanned ${file.name}`);
-      }, 1200);
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) {
+      toast.error("File exceeds the 25MB limit.");
+      return;
+    }
+    setUploadStatus("processing");
+    const path = `${crypto.randomUUID()}-${file.name}`;
+    try {
+      const signed = await callAdminFn<{ token: string }>("admin-storage", {
+        action: "upload_url",
+        bucket: "materials",
+        path,
+      });
+      const { error } = await supabase.storage
+        .from("materials")
+        .uploadToSignedUrl(path, signed.token, file);
+      if (error) throw new Error(error.message);
+      setUploadedFileName(path);
+      setUploadStatus("success");
+      toast.success(`${file.name} uploaded to the materials library.`);
+    } catch (err) {
+      setUploadStatus("error");
+      toast.error(err instanceof Error ? err.message : "Upload failed.");
     }
   };
 
-  const handleDipaProcess = () => {
+  /** Sends the raw chapter text to Dipa and stores the returned lesson outline. */
+  const handleDipaProcess = async () => {
     if (!raw.trim() && !description.trim()) {
       toast.error("Please add raw lesson text or a description first.");
       return;
     }
     setProcessingWithDipa(true);
-    setTimeout(() => {
+    try {
+      const data = await callAdminFn<{
+        objectives: string[];
+        lessons: { title: string; body: string }[];
+        summary: string;
+      }>("dipa-structure", { raw, title, level, category, description });
+
+      if (data.objectives?.length) {
+        setObjectives(data.objectives.map((o, i) => `${i + 1}. ${o}`).join("\n"));
+      }
+      if (data.lessons?.length) {
+        setLessons(data.lessons);
+        setRaw(data.lessons.map((l) => `# ${l.title}\n\n${l.body}`).join("\n\n"));
+      }
+      toast.success(
+        `Dipa restructured your content into ${data.lessons?.length ?? 0} lessons.`,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Dipa could not process this content.");
+    } finally {
       setProcessingWithDipa(false);
-      setObjectives(
-        "1. Master core operational constraints\n2. Solve multi-category modular variables\n3. Leverage intelligent tool suggestions efficiently."
-      );
-      setRaw(
-        `# Lesson 1: Framework Fundamentals\n\nDipa-Assisted Restructuring completed.\n\n${raw}`
-      );
-      toast.success("Dipa has successfully analyzed, proofread, and restructured your course content!");
-    }, 1800);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !category.trim()) {
       toast.error("Title and Category are required.");
+      return;
+    }
+    if (kind === "external" && !externalUrl.trim()) {
+      toast.error("An external resource link is required for external materials.");
       return;
     }
 
@@ -135,12 +173,13 @@ export default function AdminMaterials() {
       description,
       objectives,
       raw,
+      externalUrl: externalUrl.trim() || undefined,
       access,
       customApplySolve,
       customReflection,
       customLeadershipScenario,
       fileName: uploadedFileName,
-      lessons: activeBook ? activeBook.lessons : [],
+      lessons,
       status: activeBook ? activeBook.status : "draft",
       createdAt: activeBook ? activeBook.createdAt : now(),
       updatedAt: now(),
