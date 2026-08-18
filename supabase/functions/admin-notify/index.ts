@@ -46,6 +46,18 @@ Deno.serve(async (req) => {
 
     if (!recipients.length) return json({ ok: true, delivered: 0 });
 
+    // A direct message to a learner is the single verification request flow:
+    // keep the account blocked, surface the message on /pending, and allow a
+    // response with supporting documents. Broadcast alerts do not change status.
+    if (userId && kind === "verification" && needsResponse) {
+      const { error: statusErr } = await admin
+        .from("profiles")
+        .update({ status: "info_requested", updated_at: new Date().toISOString() })
+        .eq("id", userId)
+        .neq("status", "approved");
+      if (statusErr) return json({ error: statusErr.message }, 400);
+    }
+
     const { error: insertErr } = await admin.from("notifications").insert(
       recipients.map((id) => ({
         user_id: id,
