@@ -289,7 +289,7 @@ export default function AdminUsers() {
               <Button
                 variant="outline"
                 disabled={!!sendingMap[u.id]}
-                onClick={() => handleSendMessage(u, "message")}
+                onClick={() => handleSendMessage(u)}
                 className="h-11 rounded-xl text-sm font-semibold border-slate-200 text-muted-foreground"
               >
                 <Send className="h-4 w-4 mr-1.5" /> Send
