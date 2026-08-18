@@ -26,12 +26,23 @@ export default function Pending() {
   const [active, setActive] = useState<Notification | null>(null);
   // profile row has been synced into the store.
   const [graceOver, setGraceOver] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
 
   useEffect(() => {
     const t = window.setTimeout(() => setGraceOver(true), 4000);
     return () => window.clearTimeout(t);
   }, []);
+
+  // 0. Signing out: hold a stable screen so the approval card never flickers
+  // through intermediate states while the session is being cleared.
+  if (leaving) {
+    return (
+      <div className="fixed inset-0 flex flex-col items-center justify-center bg-[#FAF6F0]">
+        <PlatformLoader size={60} label="Signing out..." />
+      </div>
+    );
+  }
 
   // 1. Loading state guard while initial session & profiles load
   if (!ready) {
@@ -148,9 +159,14 @@ export default function Pending() {
         <Button
           variant="ghost"
           className="text-slate-700 hover:text-slate-950 hover:bg-slate-200/50"
-          onClick={() => {
-            void signOut();
-            navigate("/");
+          disabled={leaving}
+          onClick={async () => {
+            setLeaving(true);
+            try {
+              await signOut();
+            } finally {
+              navigate("/", { replace: true });
+            }
           }}
         >
           <LogOut className="mr-2 h-4 w-4" /> Sign out
