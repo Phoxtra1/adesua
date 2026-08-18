@@ -537,9 +537,18 @@ export default function InstitutionPortal() {
                 <form onSubmit={addDepartment} className="space-y-4">
                   <div className="space-y-1">
                     <Label htmlFor="dept-name" className="text-xs font-semibold">Department Name *</Label>
-
                     <Input id="dept-name" value={deptName} onChange={(e) => setDeptName(e.target.value)} placeholder="e.g. Faculty of Engineering" required className="h-10 text-xs" />
                   </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="dept-campus" className="text-xs font-semibold">Campus</Label>
+                    <select id="dept-campus" value={deptCampus} onChange={(e) => setDeptCampus(e.target.value)} className="w-full h-10 px-3 border border-slate-200 rounded-md bg-white text-xs">
+                      <option value="">Institution-wide</option>
+                      {campuses.map((c) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
                   <Button type="submit" disabled={actionBusy} className="w-full bg-[#E87A24] hover:bg-[#0F172A] text-white font-bold h-10 text-xs mt-2">
                     Create Department
                   </Button>
