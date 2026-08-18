@@ -24,61 +24,41 @@ import { generateAdesuaId, generateRecoveryId, isValidPin } from "./id-generator
 export const uid = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
 
-async function callAdminPublish(
-  entity: string,
-  operation: string,
-  payload: any,
-  directFallbackTable?: string,
-) {
-  let edgeErrorMsg: string | null = null;
+/**
+ * Every privileged operation goes through an edge function that holds the
+ * service-role key server-side. There is deliberately NO direct-table fallback:
+ * a learner session must never be able to perform an administrative write, and
+ * a failure here is surfaced instead of silently faked.
+ */
+export async function callAdminFn<T = any>(
+  name: string,
+  body: Record<string, unknown>,
+): Promise<T> {
+  let message = `Request to ${name} failed`;
   try {
-    const { data, error } = await supabase.functions.invoke("admin-publish", {
-      body: { entity, operation, payload },
-    });
-    if (!error && data?.ok) {
-      return;
-    }
+    const { data, error } = await supabase.functions.invoke(name, { body });
+    if (!error && data && (data as any).error === undefined) return data as T;
     if (error) {
-      edgeErrorMsg = error.message;
+      message = error.message;
       try {
         const ctx = await (error as any).context?.json();
-        if (ctx?.error) edgeErrorMsg = ctx.error;
-      } catch {}
-    } else if (data?.error) {
-      edgeErrorMsg = data.error;
+        if (ctx?.error) message = ctx.error;
+      } catch {
+        /* ignore */
+      }
+    } else if ((data as any)?.error) {
+      message = (data as any).error;
     }
   } catch (e: any) {
-    edgeErrorMsg = e?.message || `Failed to ${operation} ${entity}`;
+    message = e?.message || message;
   }
-
-  if (directFallbackTable) {
-    if (operation === "delete") {
-      const { error: delErr } = await supabase
-        .from(directFallbackTable as any)
-        .delete()
-        .eq("id", payload.id);
-      if (!delErr) return;
-      throw new Error(edgeErrorMsg || delErr.message);
-    } else if (operation === "update_settings") {
-      const { error: setErr } = await supabase
-        .from("platform_settings")
-        .update(payload as never)
-        .eq("id", true);
-      if (!setErr) return;
-      throw new Error(edgeErrorMsg || setErr.message);
-    } else {
-      const { error: upsertErr } = await supabase
-        .from(directFallbackTable as any)
-        .upsert(payload as never);
-      if (!upsertErr) return;
-      throw new Error(edgeErrorMsg || upsertErr.message);
-    }
-  }
-
-  if (edgeErrorMsg) {
-    throw new Error(edgeErrorMsg);
-  }
+  throw new Error(message);
 }
+
+async function callAdminPublish(entity: string, operation: string, payload: any) {
+  await callAdminFn("admin-publish", { entity, operation, payload });
+}
+
 
 export interface PlatformSettings {
   platformName: string;
