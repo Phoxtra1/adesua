@@ -986,17 +986,19 @@ export const useApp = create<State>()((set, get) => ({
     if (!isValidPin(newPin))
       return { ok: false, error: "New PIN must be 6 numeric digits." };
 
-    const { data, error } = await supabase.functions.invoke("reset-pin", {
-      body: { recovery_code: cleanRec, new_pin: newPin },
-    });
-    if (error) {
-      return { ok: false, error: "Recovery details did not match any account." };
+    try {
+      const payload = await callAdminFn<{ ok?: boolean; error?: string }>("reset-pin", {
+        recovery_code: cleanRec,
+        new_pin: newPin,
+      });
+      if (!payload?.ok) {
+        return { ok: false, error: payload?.error ?? "Could not reset your PIN." };
+      }
+      return { ok: true };
+    } catch (e: any) {
+      return { ok: false, error: e?.message || "Recovery details did not match any account." };
     }
-    const payload = data as { ok?: boolean; error?: string } | null;
-    if (!payload?.ok) {
-      return { ok: false, error: payload?.error ?? "Could not reset your PIN." };
-    }
-    return { ok: true };
+
   },
 
 
