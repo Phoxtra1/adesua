@@ -544,6 +544,9 @@ const savedKindToType: Record<keyof SavedState, string> = {
   institutions: "school",
 };
 
+/** Guards against concurrent refresh() runs (prevents render flicker). */
+let refreshRunning = false;
+
 export const useApp = create<State>()((set, get) => ({
   ready: false,
   isAdmin: false,
