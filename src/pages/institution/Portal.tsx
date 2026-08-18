@@ -537,6 +537,7 @@ export default function InstitutionPortal() {
                 <form onSubmit={addDepartment} className="space-y-4">
                   <div className="space-y-1">
                     <Label htmlFor="dept-name" className="text-xs font-semibold">Department Name *</Label>
+
                     <Input id="dept-name" value={deptName} onChange={(e) => setDeptName(e.target.value)} placeholder="e.g. Faculty of Engineering" required className="h-10 text-xs" />
                   </div>
                   <Button type="submit" disabled={actionBusy} className="w-full bg-[#E87A24] hover:bg-[#0F172A] text-white font-bold h-10 text-xs mt-2">
