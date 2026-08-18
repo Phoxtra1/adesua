@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useApp, useSaved } from "@/lib/store";
 import { UserLayout } from "./UserLayout";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { EmptyState } from "@/components/States";
 
 export default function UserInstitutions() {
+  const allInstitutions = useApp((s) => s.institutions);
   const institutions = useMemo(() => allInstitutions.filter((i) => i.published), [allInstitutions]);
   const saved = useSaved();
   const toggleSaved = useApp((s) => s.toggleSaved);

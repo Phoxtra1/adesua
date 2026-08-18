@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useApp, useSaved } from "@/lib/store";
 import { UserLayout } from "./UserLayout";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/States";
 import { ThinkDeeperSection } from "@/components/interactive/ThinkDeeperSection";
 
 export default function UserCareers() {
+  const allCareers = useApp((s) => s.careers);
   const careers = useMemo(() => allCareers.filter((c) => c.published), [allCareers]);
   const saved = useSaved();
   const toggleSaved = useApp((s) => s.toggleSaved);
