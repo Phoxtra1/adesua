@@ -362,6 +362,39 @@ export default function AdminMaterials() {
               <Textarea id="m-desc" value={description} onChange={(e) => setDescription(e.target.value)} className="min-h-[60px]" />
             </div>
 
+            {/* External resource link — required for external-link materials */}
+            {(kind === "external" || access === "external") && (
+              <div className="space-y-1">
+                <Label htmlFor="m-external" className="font-bold flex items-center gap-1.5">
+                  <Link2 className="h-3.5 w-3.5 text-[#5B3E96]" /> External Resource Link *
+                </Label>
+                <Input
+                  id="m-external"
+                  type="url"
+                  value={externalUrl}
+                  onChange={(e) => setExternalUrl(e.target.value)}
+                  placeholder="https://partner-site.com/course"
+                  className="h-10 text-xs"
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  Learners open this link directly instead of the in-app reader.
+                </p>
+              </div>
+            )}
+
+            {lessons.length > 0 && (
+              <div className="rounded-xl border bg-emerald-50/60 border-emerald-100 p-3 space-y-1">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                  {lessons.length} structured lesson{lessons.length === 1 ? "" : "s"} attached
+                </p>
+                <ul className="text-[10px] text-slate-700 space-y-0.5 list-decimal list-inside">
+                  {lessons.slice(0, 6).map((l, i) => (
+                    <li key={i} className="truncate">{l.title || `Lesson ${i + 1}`}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             {/* Drag & Drop File Upload Panel */}
             <div className="space-y-1">
               <Label className="font-bold">Course Book File (PDF, EPUB, DOCX)</Label>
