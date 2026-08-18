@@ -617,48 +617,16 @@ export default function InstitutionPortal() {
 
           {/* MEMBERS TAB */}
           <TabsContent value="members" className="space-y-6 animate-in fade-in-50 duration-300">
-            <div className="bg-white border rounded-2xl overflow-hidden shadow-sm">
-              <div className="p-5 border-b bg-slate-50/50">
-                <h3 className="font-bold text-sm text-slate-800 flex items-center gap-1.5">
-                  <Users className="h-4 w-4 text-[#5B3E96]" /> Linked Staff & Learner Directory
-                </h3>
-              </div>
-              {members.length === 0 ? (
-                <p className="p-8 text-center text-xs text-muted-foreground">No institutional members found.</p>
-              ) : (
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="border-b bg-slate-50 text-muted-foreground font-semibold">
-                      <th className="p-4">Full Name</th>
-                      <th className="p-4">Adesua ID</th>
-                      <th className="p-4">Email</th>
-                      <th className="p-4">Role Badge</th>
-                      <th className="p-4">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {members.map((m) => (
-                      <tr key={m.id} className="border-b last:border-b-0 hover:bg-slate-50/50 transition-colors">
-                        <td className="p-4 font-bold text-slate-800">{(m.profiles as any)?.name || "Unknown Scholar"}</td>
-                        <td className="p-4 font-mono text-slate-600 font-bold">{(m.profiles as any)?.adesua_id || "N/A"}</td>
-                        <td className="p-4 text-slate-600">{(m.profiles as any)?.email || "N/A"}</td>
-                        <td className="p-4">
-                          <Badge variant="secondary" className="text-[10px] font-bold uppercase tracking-wide">
-                            {m.role === "institution_admin" ? "Admin" : m.role === "institution_staff" ? "Staff" : "Learner"}
-                          </Badge>
-                        </td>
-                        <td className="p-4">
-                          <Badge className="bg-emerald-50 text-emerald-700 hover:bg-emerald-50 font-bold uppercase text-[10px]">
-                            {m.status}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
+            <MembersPanel
+              members={members as any}
+              campuses={campuses}
+              departments={departments}
+              cohorts={cohorts}
+              canManage={memberRecord?.role === "institution_admin"}
+              onChanged={loadPortalData}
+            />
           </TabsContent>
+
 
           {/* INVITATIONS TAB */}
           <TabsContent value="invitations" className="space-y-6 animate-in fade-in-50 duration-300">
