@@ -1036,35 +1036,35 @@ export const useApp = create<State>()((set, get) => ({
   /* ------------------------------ content -------------------------------- */
 
   saveBook: async (b) => {
-    await callAdminPublish("book", "upsert", fromBook(b), "books");
+    await callAdminPublish("book", "upsert", fromBook(b));
     await get().refresh();
   },
   removeBook: async (id) => {
-    await callAdminPublish("book", "delete", { id }, "books");
+    await callAdminPublish("book", "delete", { id });
     await get().refresh();
   },
   saveCareer: async (c) => {
-    await callAdminPublish("career", "upsert", fromCareer(c), "careers");
+    await callAdminPublish("career", "upsert", fromCareer(c));
     await get().refresh();
   },
   removeCareer: async (id) => {
-    await callAdminPublish("career", "delete", { id }, "careers");
+    await callAdminPublish("career", "delete", { id });
     await get().refresh();
   },
   saveInstitution: async (i) => {
-    await callAdminPublish("school", "upsert", fromSchool(i), "schools");
+    await callAdminPublish("school", "upsert", fromSchool(i));
     await get().refresh();
   },
   removeInstitution: async (id) => {
-    await callAdminPublish("school", "delete", { id }, "schools");
+    await callAdminPublish("school", "delete", { id });
     await get().refresh();
   },
   saveScholarship: async (s) => {
-    await callAdminPublish("scholarship", "upsert", fromScholarship(s), "scholarships");
+    await callAdminPublish("scholarship", "upsert", fromScholarship(s));
     await get().refresh();
   },
   removeScholarship: async (id) => {
-    await callAdminPublish("scholarship", "delete", { id }, "scholarships");
+    await callAdminPublish("scholarship", "delete", { id });
     await get().refresh();
   },
   saveAnnouncement: async (a) => {
@@ -1076,7 +1076,7 @@ export const useApp = create<State>()((set, get) => ({
       status: a.status,
       scheduled_for: a.scheduledFor ?? null,
     };
-    await callAdminPublish("announcement", "upsert", annPayload, "announcements");
+    await callAdminPublish("announcement", "upsert", annPayload);
     if (a.status === "published") {
       try {
         await supabase.functions.invoke("broadcast-announcement", {
@@ -1087,7 +1087,7 @@ export const useApp = create<State>()((set, get) => ({
     await get().refresh();
   },
   removeAnnouncement: async (id) => {
-    await callAdminPublish("announcement", "delete", { id }, "announcements");
+    await callAdminPublish("announcement", "delete", { id });
     await get().refresh();
   },
 
@@ -1110,7 +1110,7 @@ export const useApp = create<State>()((set, get) => ({
       remote.payments_enabled = patch.paymentsEnabled;
     if (patch.pwaPrompt !== undefined) remote.pwa_prompt = patch.pwaPrompt;
     if (Object.keys(remote).length) {
-      await callAdminPublish("settings", "update_settings", remote, "platform_settings");
+      await callAdminPublish("settings", "update_settings", remote);
       await get().refresh();
     }
   },
