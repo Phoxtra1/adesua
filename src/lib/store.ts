@@ -739,23 +739,35 @@ export const useApp = create<State>()((set, get) => ({
     const prefs = readPrefs();
     const s = settingsRes.data;
     const isEditingAdmin = window.location.pathname.startsWith("/admin");
+    const prev = get();
+
+    // Keep the previously loaded collection whenever a query fails (offline,
+    // cold start, transient socket error). Overwriting with [] on failure is
+    // what made dashboards and metric cards flash/blink between values.
+    const keep = <T,>(res: { data: Row[] | null; error: unknown }, map: (r: Row) => T, fallback: T[]): T[] =>
+      res.error || !res.data ? fallback : res.data.map(map);
 
     set({
-      settings: {
-        platformName: s?.platform_name ?? "Adesua",
-        supportEmail: s?.support_email ?? "support@amineva.com",
-        testMode: !!s?.test_mode,
-        dipaEnabled: s?.dipa_enabled ?? true,
-        paymentsEnabled: !!s?.payments_enabled,
-        pwaPrompt: s?.pwa_prompt ?? true,
-        ...prefs,
-      },
-      books: (booksRes.data ?? []).map(toBook),
-      careers: (careersRes.data ?? []).map(toCareer),
-      institutions: (schoolsRes.data ?? []).map(toSchool),
-      scholarships: (scholarshipsRes.data ?? []).map(toScholarship),
-      users: mergeUsers((profilesRes.data ?? []).map(toUser), get().users),
+      settings: settingsRes.error
+        ? prev.settings
+        : {
+            platformName: s?.platform_name ?? "Adesua",
+            supportEmail: s?.support_email ?? "support@amineva.com",
+            testMode: !!s?.test_mode,
+            dipaEnabled: s?.dipa_enabled ?? true,
+            paymentsEnabled: !!s?.payments_enabled,
+            pwaPrompt: s?.pwa_prompt ?? true,
+            ...prefs,
+          },
+      books: keep(booksRes as any, toBook, prev.books),
+      careers: keep(careersRes as any, toCareer, prev.careers),
+      institutions: keep(schoolsRes as any, toSchool, prev.institutions),
+      scholarships: keep(scholarshipsRes as any, toScholarship, prev.scholarships),
+      users: profilesRes.error
+        ? prev.users
+        : mergeUsers((profilesRes.data ?? []).map(toUser), prev.users),
     });
+
 
     if (!uidNow) {
       set({
