@@ -126,6 +126,9 @@ export type Database = {
           cover_url: string | null
           created_at: string
           created_by: string | null
+          custom_apply_solve: string | null
+          custom_leadership_scenario: string | null
+          custom_reflection: string | null
           description: string
           dipa_notes: string | null
           external_url: string | null
@@ -149,6 +152,9 @@ export type Database = {
           cover_url?: string | null
           created_at?: string
           created_by?: string | null
+          custom_apply_solve?: string | null
+          custom_leadership_scenario?: string | null
+          custom_reflection?: string | null
           description?: string
           dipa_notes?: string | null
           external_url?: string | null
@@ -172,6 +178,9 @@ export type Database = {
           cover_url?: string | null
           created_at?: string
           created_by?: string | null
+          custom_apply_solve?: string | null
+          custom_leadership_scenario?: string | null
+          custom_reflection?: string | null
           description?: string
           dipa_notes?: string | null
           external_url?: string | null
@@ -198,6 +207,7 @@ export type Database = {
           cover_url: string | null
           created_at: string
           created_by: string | null
+          custom_think_deeper: string | null
           description: string
           focus_programs: string
           id: string
@@ -218,6 +228,7 @@ export type Database = {
           cover_url?: string | null
           created_at?: string
           created_by?: string | null
+          custom_think_deeper?: string | null
           description?: string
           focus_programs?: string
           id?: string
@@ -238,6 +249,7 @@ export type Database = {
           cover_url?: string | null
           created_at?: string
           created_by?: string | null
+          custom_think_deeper?: string | null
           description?: string
           focus_programs?: string
           id?: string

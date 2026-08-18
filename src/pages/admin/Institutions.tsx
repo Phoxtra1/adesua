@@ -75,9 +75,23 @@ export default function AdminInstitutions() {
       createdAt: activeInst ? activeInst.createdAt : now(),
     };
 
-    await saveInst(payload);
-    toast.success(`Institution ${activeInst ? "updated" : "saved"} successfully!`);
-    setOpen(false);
+    try {
+      await saveInst(payload);
+      toast.success(`Institution ${activeInst ? "updated" : "saved"} successfully!`);
+      setOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save this institution.");
+    }
+  };
+
+  const setInstPublished = async (i: any, published: boolean) => {
+    try {
+      await saveInst({ ...i, published });
+      if (published) toast.success(`"${i.name}" successfully published.`);
+      else toast.warning(`"${i.name}" reverted to draft mode.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not update this institution.");
+    }
   };
 
   return (
@@ -136,11 +150,7 @@ export default function AdminInstitutions() {
                         size="sm"
                         variant="outline"
                         className="h-8 text-xs font-semibold text-emerald-700 border-emerald-200 bg-emerald-50 hover:bg-emerald-100"
-                        onClick={async () => {
-                          const updated = { ...i, published: true };
-                          await saveInst(updated);
-                          toast.success(`"${i.name}" successfully published.`);
-                        }}
+                        onClick={() => setInstPublished(i, true)}
                       >
                         Publish
                       </Button>
@@ -149,11 +159,7 @@ export default function AdminInstitutions() {
                         size="sm"
                         variant="outline"
                         className="h-8 text-xs font-semibold text-slate-600 hover:bg-slate-100"
-                        onClick={async () => {
-                          const updated = { ...i, published: false };
-                          await saveInst(updated);
-                          toast.warning(`"${i.name}" reverted to draft mode.`);
-                        }}
+                        onClick={() => setInstPublished(i, false)}
                       >
                         Unpublish
                       </Button>

@@ -38,11 +38,15 @@ export default function AdminAnnouncements() {
     };
 
 
-    await saveAnn(payload);
-    toast.success(`Announcement successfully ${status === "published" ? "broadcast" : "saved"}!`);
-    setTitle("");
-    setBody("");
-    setScheduledFor("");
+    try {
+      await saveAnn(payload);
+      toast.success(`Announcement successfully ${status === "published" ? "broadcast" : "saved"}!`);
+      setTitle("");
+      setBody("");
+      setScheduledFor("");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save this announcement.");
+    }
   };
 
   return (

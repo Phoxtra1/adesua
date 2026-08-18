@@ -44,6 +44,21 @@ export default function AdminMaterials() {
   const [uploadedFileName, setUploadedFileName] = useState("");
   const [uploadStatus, setUploadStatus] = useState<"idle" | "processing" | "success" | "error">("idle");
   const [processingWithDipa, setProcessingWithDipa] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const setPublished = async (b: any, publish: boolean) => {
+    setBusyId(b.id);
+    try {
+      await saveBook({ ...b, status: publish ? "published" : "draft" });
+      if (publish) toast.success(`"${b.title}" successfully published to Library.`);
+      else toast.warning(`"${b.title}" retracted to draft mode.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not update this material.");
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const handleOpenForm = (b: any = null) => {
     if (b) {
@@ -180,15 +195,22 @@ export default function AdminMaterials() {
       customLeadershipScenario,
       fileName: uploadedFileName,
       lessons,
-      status: activeBook ? activeBook.status : "draft",
+      status: activeBook ? activeBook.status : "published",
       createdAt: activeBook ? activeBook.createdAt : now(),
       updatedAt: now(),
       versions: activeBook ? [...(activeBook.versions || []), { at: now(), note: "revision" }] : [{ at: now(), note: "initial creation" }],
     };
 
-    await saveBook(payload);
-    toast.success(`Learning Material ${activeBook ? "updated" : "saved"} successfully!`);
-    setOpen(false);
+    setSaving(true);
+    try {
+      await saveBook(payload);
+      toast.success(`Learning Material ${activeBook ? "updated" : "published"} successfully!`);
+      setOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save this material.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -243,27 +265,21 @@ export default function AdminMaterials() {
                       <Button
                         size="sm"
                         variant="outline"
+                        disabled={busyId === b.id}
                         className="h-8 text-xs font-semibold text-emerald-700 border-emerald-200 bg-emerald-50 hover:bg-emerald-100"
-                        onClick={async () => {
-                          const updated = { ...b, status: "published" as const };
-                          await saveBook(updated);
-                          toast.success(`"${b.title}" successfully published to Library.`);
-                        }}
+                        onClick={() => setPublished(b, true)}
                       >
-                        Publish
+                        {busyId === b.id ? "Publishing…" : "Publish"}
                       </Button>
                     ) : (
                       <Button
                         size="sm"
                         variant="outline"
+                        disabled={busyId === b.id}
                         className="h-8 text-xs font-semibold text-slate-600 hover:bg-slate-100"
-                        onClick={async () => {
-                          const updated = { ...b, status: "draft" as const };
-                          await saveBook(updated);
-                          toast.warning(`"${b.title}" retracted to draft mode.`);
-                        }}
+                        onClick={() => setPublished(b, false)}
                       >
-                        Unpublish
+                        {busyId === b.id ? "Working…" : "Unpublish"}
                       </Button>
                     )}
                     <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600 hover:text-slate-900" onClick={() => handleOpenForm(b)}>
@@ -479,8 +495,8 @@ export default function AdminMaterials() {
               </div>
             </div>
 
-            <Button type="submit" className="action-bg w-full font-bold py-2.5 mt-4 text-xs">
-              {activeBook ? "Save Revised Material" : "Publish to Library Catalog"}
+            <Button type="submit" disabled={saving} className="action-bg w-full font-bold py-2.5 mt-4 text-xs">
+              {saving ? "Saving…" : activeBook ? "Save Revised Material" : "Publish to Library Catalog"}
             </Button>
           </form>
         </DialogContent>

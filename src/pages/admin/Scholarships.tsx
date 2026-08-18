@@ -79,9 +79,23 @@ export default function AdminScholarships() {
       createdAt: activeSchol ? activeSchol.createdAt : now(),
     };
 
-    await saveSchol(payload);
-    toast.success(`Scholarship ${activeSchol ? "updated" : "created"} successfully!`);
-    setOpen(false);
+    try {
+      await saveSchol(payload);
+      toast.success(`Scholarship ${activeSchol ? "updated" : "created"} successfully!`);
+      setOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save this scholarship.");
+    }
+  };
+
+  const setScholPublished = async (s: any, published: boolean) => {
+    try {
+      await saveSchol({ ...s, published });
+      if (published) toast.success(`"${s.name}" successfully published.`);
+      else toast.warning(`"${s.name}" retracted to draft mode.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not update this scholarship.");
+    }
   };
 
   return (
@@ -138,11 +152,7 @@ export default function AdminScholarships() {
                         size="sm"
                         variant="outline"
                         className="h-8 text-xs font-semibold text-emerald-700 border-emerald-200 bg-emerald-50 hover:bg-emerald-100"
-                        onClick={async () => {
-                          const updated = { ...s, published: true };
-                          await saveSchol(updated);
-                          toast.success(`"${s.name}" successfully published.`);
-                        }}
+                        onClick={() => setScholPublished(s, true)}
                       >
                         Publish
                       </Button>
@@ -151,11 +161,7 @@ export default function AdminScholarships() {
                         size="sm"
                         variant="outline"
                         className="h-8 text-xs font-semibold text-slate-600 hover:bg-slate-100"
-                        onClick={async () => {
-                          const updated = { ...s, published: false };
-                          await saveSchol(updated);
-                          toast.warning(`"${s.name}" retracted to draft mode.`);
-                        }}
+                        onClick={() => setScholPublished(s, false)}
                       >
                         Unpublish
                       </Button>
