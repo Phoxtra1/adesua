@@ -196,7 +196,9 @@ export default function InstitutionPortal() {
       .insert({
         institution_id: institution.id,
         name: deptName.trim(),
+        campus_id: deptCampus || null,
       })
+
       .select()
       .single();
 
