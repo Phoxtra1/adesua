@@ -10,6 +10,7 @@ import { LoadingState, EmptyState } from "@/components/States";
 import { ApplySolveSection } from "@/components/interactive/ApplySolveSection";
 import { LeadershipExperience } from "@/components/interactive/LeadershipExperience";
 import { LiteratureReflectionSection } from "@/components/interactive/LiteratureReflectionSection";
+import { AskDipa } from "@/components/AskDipa";
 
 export default function BookReader() {
   const { id } = useParams<{ id: string }>();
@@ -102,9 +103,12 @@ export default function BookReader() {
         <Button variant="ghost" size="sm" onClick={() => navigate("/library")}>
           <ArrowLeft className="h-4 w-4 mr-2" /> Back to Library
         </Button>
-        <span className="text-xs font-semibold text-muted-foreground">
+        <div className="flex items-center gap-3">
+          <AskDipa book={book} lesson={book.lessons?.[currentChapter]} variant="outline" />
+          <span className="text-xs font-semibold text-muted-foreground">
           Chapter {currentChapter + 1} of {totalChapters}
-        </span>
+          </span>
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-4">
