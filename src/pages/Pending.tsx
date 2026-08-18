@@ -26,6 +26,7 @@ export default function Pending() {
   const [active, setActive] = useState<Notification | null>(null);
   // profile row has been synced into the store.
   const [graceOver, setGraceOver] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
 
   useEffect(() => {
