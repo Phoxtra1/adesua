@@ -865,6 +865,10 @@ export const useApp = create<State>()((set, get) => ({
     });
 
     if (isAdmin) await get().refreshAdmin();
+    })();
+    } finally {
+      refreshRunning = false;
+    }
   },
 
   refreshAdmin: async () => {
