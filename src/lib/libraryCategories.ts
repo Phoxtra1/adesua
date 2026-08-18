@@ -1,0 +1,105 @@
+import type { Book } from "@/lib/types";
+
+export type LibraryCategoryKey =
+  | "ict"
+  | "law_ethics"
+  | "leadership_governance"
+  | "novels"
+  | "poems"
+  | "drama"
+  | "stories"
+  | "general"
+  | "external";
+
+export interface LibraryCategory {
+  key: LibraryCategoryKey;
+  label: string;
+  /** Admin-facing value stored on books.category */
+  value: string;
+  blurb: string;
+  /** Extra category strings that should resolve to this category. */
+  aliases: string[];
+}
+
+export const LIBRARY_CATEGORIES: LibraryCategory[] = [
+  {
+    key: "ict",
+    label: "ICT",
+    value: "ICT",
+    blurb: "Digital skills MasterClass by learning level",
+    aliases: ["ict masterclass", "information technology", "computing", "digital skills"],
+  },
+  {
+    key: "law_ethics",
+    label: "Law & Ethics",
+    value: "Law & Ethics",
+    blurb: "Rights, responsibilities and ethical reasoning",
+    aliases: ["law", "ethics", "law and ethics"],
+  },
+  {
+    key: "leadership_governance",
+    label: "L & G",
+    value: "L & G",
+    blurb: "Leadership & Governance",
+    aliases: ["leadership", "governance", "leadership & governance", "leadership and governance", "l&g"],
+  },
+  { key: "novels", label: "Novels", value: "Novels", blurb: "Long-form fiction", aliases: ["novel"] },
+  { key: "poems", label: "Poems", value: "Poems", blurb: "Poetry collections", aliases: ["poem", "poetry"] },
+  { key: "drama", label: "Drama", value: "Drama", blurb: "Plays and dramatic texts", aliases: ["plays", "play"] },
+  { key: "stories", label: "Stories", value: "Stories", blurb: "Short stories and folktales", aliases: ["story", "short stories", "folktales"] },
+  {
+    key: "general",
+    label: "General Books",
+    value: "General Books",
+    blurb: "Everything else in the catalog",
+    aliases: ["general", "general book", "misc", "other"],
+  },
+  {
+    key: "external",
+    label: "External",
+    value: "External",
+    blurb: "Partner and externally hosted resources",
+    aliases: ["external resource", "external link", "partner"],
+  },
+];
+
+export const ICT_LEVELS = ["JHS", "SHS", "Tertiary", "Professional"] as const;
+export type IctLevel = (typeof ICT_LEVELS)[number];
+
+export const ICT_LEVEL_LABELS: Record<IctLevel, string> = {
+  JHS: "JHS",
+  SHS: "SHS",
+  Tertiary: "Tertiary",
+  Professional: "Professionals",
+};
+
+const norm = (v?: string) => (v ?? "").trim().toLowerCase();
+
+/** Resolves an existing book to one of the canonical library categories. */
+export function resolveCategory(book: Pick<Book, "category" | "kind" | "subjectTag">): LibraryCategoryKey {
+  const c = norm(book.category);
+  const tag = norm(book.subjectTag);
+
+  for (const cat of LIBRARY_CATEGORIES) {
+    if (cat.key === "external" || cat.key === "general") continue;
+    if (c === norm(cat.value) || c === norm(cat.label)) return cat.key;
+    if (cat.aliases.some((a) => c === a || c.includes(a) || tag === a)) return cat.key;
+  }
+
+  if (book.kind === "external" || c.includes("external")) return "external";
+  return "general";
+}
+
+/** Normalises a book level onto the four ICT sub-levels. */
+export function resolveIctLevel(level?: string): IctLevel {
+  const l = norm(level);
+  if (l.startsWith("jhs")) return "JHS";
+  if (l.startsWith("shs")) return "SHS";
+  if (l.startsWith("tert")) return "Tertiary";
+  if (l.startsWith("prof")) return "Professional";
+  return "JHS";
+}
+
+export function categoryByKey(key: LibraryCategoryKey) {
+  return LIBRARY_CATEGORIES.find((c) => c.key === key)!;
+}

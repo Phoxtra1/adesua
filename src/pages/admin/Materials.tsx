@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Trash2, Edit, Plus, FileText, Sparkles, UploadCloud, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
+import { LIBRARY_CATEGORIES, ICT_LEVELS, ICT_LEVEL_LABELS } from "@/lib/libraryCategories";
 
 export default function AdminMaterials() {
   const books = useApp((s) => s.books);
@@ -26,7 +27,7 @@ export default function AdminMaterials() {
   const [kind, setKind] = useState<"adesua" | "third_party" | "external">("adesua");
   const [category, setCategory] = useState("");
   const [subjectTag, setSubjectTag] = useState("");
-  const [level, setLevel] = useState<"JHS" | "SHS" | "Tertiary" | "General">("General");
+  const [level, setLevel] = useState<"JHS" | "SHS" | "Tertiary" | "Professional" | "General">("General");
   const [price, setPrice] = useState("0");
   const [description, setDescription] = useState("");
   const [objectives, setObjectives] = useState("");
@@ -168,7 +169,11 @@ export default function AdminMaterials() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !category.trim()) {
-      toast.error("Title and Category are required.");
+      toast.error("Title and Library Category are required.");
+      return;
+    }
+    if (category === "ICT" && !["JHS", "SHS", "Tertiary", "Professional"].includes(level)) {
+      toast.error("ICT materials require an ICT Level (JHS, SHS, Tertiary or Professionals).");
       return;
     }
     if (kind === "external" && !externalUrl.trim()) {
@@ -341,17 +346,33 @@ export default function AdminMaterials() {
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="m-category" className="font-bold">Category *</Label>
-                <Input id="m-category" value={category} onChange={(e) => setCategory(e.target.value)} placeholder="e.g. ICT, Science" className="h-10 text-xs" />
+                <Label htmlFor="m-category" className="font-bold">Library Category *</Label>
+                <select
+                  id="m-category"
+                  value={category}
+                  onChange={(e: any) => {
+                    setCategory(e.target.value);
+                    if (e.target.value === "ICT" && level === "General") setLevel("JHS");
+                  }}
+                  className="w-full h-10 px-3 border rounded-md bg-background"
+                >
+                  <option value="">Select a category…</option>
+                  {LIBRARY_CATEGORIES.map((c) => (
+                    <option key={c.key} value={c.value}>{c.label}</option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-muted-foreground">Routes this material to the matching Library shelf.</p>
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="m-level" className="font-bold">Target Level</Label>
+                <Label htmlFor="m-level" className="font-bold">
+                  {category === "ICT" ? "ICT Level *" : "Target Level"}
+                </Label>
                 <select id="m-level" value={level} onChange={(e: any) => setLevel(e.target.value)} className="w-full h-10 px-3 border rounded-md bg-background">
-                  <option value="JHS">JHS</option>
-                  <option value="SHS">SHS</option>
-                  <option value="Tertiary">Tertiary</option>
-                  <option value="General">General</option>
+                  {ICT_LEVELS.map((lv) => (
+                    <option key={lv} value={lv}>{ICT_LEVEL_LABELS[lv]}</option>
+                  ))}
+                  {category !== "ICT" && <option value="General">General</option>}
                 </select>
               </div>
             </div>
