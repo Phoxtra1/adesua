@@ -159,9 +159,14 @@ export default function Pending() {
         <Button
           variant="ghost"
           className="text-slate-700 hover:text-slate-950 hover:bg-slate-200/50"
-          onClick={() => {
-            void signOut();
-            navigate("/");
+          disabled={leaving}
+          onClick={async () => {
+            setLeaving(true);
+            try {
+              await signOut();
+            } finally {
+              navigate("/", { replace: true });
+            }
           }}
         >
           <LogOut className="mr-2 h-4 w-4" /> Sign out
