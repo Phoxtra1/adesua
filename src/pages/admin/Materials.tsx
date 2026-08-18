@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useApp, uid, now } from "@/lib/store";
+import { useApp, uid, now, callAdminFn } from "@/lib/store";
+import { supabase } from "@/integrations/supabase/client";
 import { AdminLayout } from "./AdminLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Trash2, Edit, Plus, FileText, Sparkles, UploadCloud } from "lucide-react";
+import { Trash2, Edit, Plus, FileText, Sparkles, UploadCloud, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
 
