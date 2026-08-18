@@ -23,6 +23,7 @@ import {
   RefreshCw,
   Search,
   Send,
+  HelpCircle,
   Users,
   XCircle,
   AlertTriangle,
