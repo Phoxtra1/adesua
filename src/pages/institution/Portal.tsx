@@ -136,7 +136,9 @@ export default function InstitutionPortal() {
         setCohorts(cohortsRes.data ?? []);
         setInvitations(invitesRes.data ?? []);
         setMembers(membersRes.data ?? []);
+        setLicenseKey((k) => k + 1);
       }
+
     } catch (err: any) {
       toast.error(err.message || "An unexpected error occurred.");
     } finally {
