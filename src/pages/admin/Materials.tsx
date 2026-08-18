@@ -44,6 +44,21 @@ export default function AdminMaterials() {
   const [uploadedFileName, setUploadedFileName] = useState("");
   const [uploadStatus, setUploadStatus] = useState<"idle" | "processing" | "success" | "error">("idle");
   const [processingWithDipa, setProcessingWithDipa] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const setPublished = async (b: any, publish: boolean) => {
+    setBusyId(b.id);
+    try {
+      await saveBook({ ...b, status: publish ? "published" : "draft" });
+      if (publish) toast.success(`"${b.title}" successfully published to Library.`);
+      else toast.warning(`"${b.title}" retracted to draft mode.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not update this material.");
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const handleOpenForm = (b: any = null) => {
     if (b) {
