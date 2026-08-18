@@ -897,79 +897,38 @@ export const useApp = create<State>()((set, get) => ({
   updateUser: async (id, patch) => {
     const row = fromUser(patch);
     if (Object.keys(row).length === 0) return;
-    await supabase.from("profiles").update(row as never).eq("id", id);
+    const isSelf = get().currentUserId === id;
+    if (isSelf) {
+      const { error } = await supabase.from("profiles").update(row as never).eq("id", id);
+      if (error) throw new Error(error.message);
+    } else {
+      await callAdminFn("approve-user", { user_id: id, action: "update_profile", patch: row });
+    }
     await get().refresh();
   },
 
   setUserStatus: async (id, status, note) => {
-    let edgeErrorMsg: string | null = null;
-    try {
-      const { data, error } = await supabase.functions.invoke("approve-user", {
-        body: { user_id: id, status, note: note ?? null },
-      });
-      if (!error && data?.ok) {
-        await get().refresh();
-        return;
-      }
-      if (error) {
-        edgeErrorMsg = error.message;
-        try {
-          const ctx = await (error as any).context?.json();
-          if (ctx?.error) edgeErrorMsg = ctx.error;
-        } catch {}
-      } else if (data?.error) {
-        edgeErrorMsg = data.error;
-      }
-    } catch (e: any) {
-      edgeErrorMsg = e?.message || "Failed to update user status";
-    }
-
-    // Fallback to RPC if Edge Function is not deployed
-    const { error: rpcError } = await supabase.rpc("set_user_status", {
-      _user_id: id,
-      _status: status,
-      _note: note ?? null,
-    });
-
-    if (rpcError) {
-      throw new Error(edgeErrorMsg || rpcError.message);
-    }
-
+    await callAdminFn("approve-user", { user_id: id, status, note: note ?? null });
     await get().refresh();
   },
 
   requestInfo: async (id, message) => {
-    let edgeErrorMsg: string | null = null;
-    try {
-      const { data, error } = await supabase.functions.invoke("approve-user", {
-        body: { user_id: id, action: "request_info", note: message },
-      });
-      if (!error && data?.ok) {
-        await get().refresh();
-        return;
-      }
-      if (error) {
-        edgeErrorMsg = error.message;
-        try {
-          const ctx = await (error as any).context?.json();
-          if (ctx?.error) edgeErrorMsg = ctx.error;
-        } catch {}
-      } else if (data?.error) {
-        edgeErrorMsg = data.error;
-      }
-    } catch (e: any) {
-      edgeErrorMsg = e?.message || "Failed to request info";
-    }
-
-    const { error: rpcError } = await supabase.rpc("request_user_info", {
-      _user_id: id,
-      _message: message,
+    await callAdminFn("approve-user", {
+      user_id: id,
+      action: "request_info",
+      note: message,
     });
+    await get().refresh();
+  },
 
-    if (rpcError) {
-      throw new Error(edgeErrorMsg || rpcError.message);
-    }
-
+  sendMessage: async (userId, title, body) => {
+    await callAdminFn("admin-notify", {
+      action: "send",
+      user_id: userId ?? null,
+      audience: userId ? "user" : "all",
+      title,
+      body,
+    });
     await get().refresh();
   },
 
@@ -977,26 +936,33 @@ export const useApp = create<State>()((set, get) => ({
     const userId = get().currentUserId;
     if (!userId) throw new Error("User authentication required");
 
-    const uploadedDocs: UploadedDoc[] = [];
+    const uploadedDocs: { path: string; name: string }[] = [];
 
     for (const file of files) {
-      const dataUrl = await new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result as string);
-        reader.readAsDataURL(file);
-      });
-      uploadedDocs.push({
-        name: file.name,
-        dataUrl,
-        uploadedAt: new Date().toISOString(),
-      });
+      const path = `${userId}/${crypto.randomUUID()}-${file.name}`;
+      const { error } = await supabase.storage.from("verification").upload(path, file);
+      if (error) {
+        // Private bucket policies may not allow a direct learner upload; fall
+        // back to a short-lived signed upload token issued server-side.
+        const signed = await callAdminFn<{ token: string }>("admin-storage", {
+          action: "upload_url",
+          bucket: "verification",
+          path,
+        });
+        const { error: tokenErr } = await supabase.storage
+          .from("verification")
+          .uploadToSignedUrl(path, signed.token, file);
+        if (tokenErr) throw new Error(tokenErr.message);
+      }
+      uploadedDocs.push({ path, name: file.name });
     }
 
-    const docsParam = uploadedDocs.map((d) => ({ path: d.name, name: d.name }));
+    // The database function records the reply, stores the documents and moves
+    // the profile back to "pending" server-side.
     const { error: respondError } = await supabase.rpc("respond_to_request", {
       _notification_id: notificationId,
       _message: message,
-      _docs: docsParam,
+      _docs: uploadedDocs,
     });
 
     if (respondError) throw new Error(respondError.message);
@@ -1005,44 +971,20 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   deleteUser: async (id) => {
-    let edgeErrorMsg: string | null = null;
-    try {
-      const { data, error } = await supabase.functions.invoke("approve-user", {
-        body: { user_id: id, action: "delete_user" },
-      });
-      if (!error && data?.ok) {
-        await get().refresh();
-        return;
-      }
-      if (error) {
-        edgeErrorMsg = error.message;
-        try {
-          const ctx = await (error as any).context?.json();
-          if (ctx?.error) edgeErrorMsg = ctx.error;
-        } catch {}
-      } else if (data?.error) {
-        edgeErrorMsg = data.error;
-      }
-    } catch (e: any) {
-      edgeErrorMsg = e?.message || "Failed to delete user";
-    }
-
-    const { error: delError } = await supabase.from("profiles").delete().eq("id", id);
-    if (delError) {
-      throw new Error(edgeErrorMsg || delError.message);
-    }
-
+    await callAdminFn("approve-user", { user_id: id, action: "delete_user" });
     await get().refresh();
   },
 
   setUserRole: async (id, role, grant) => {
-    await supabase.rpc("set_user_role", {
-      _user_id: id,
-      _role: role,
-      _grant: grant,
+    await callAdminFn("approve-user", {
+      user_id: id,
+      action: "set_role",
+      role,
+      grant,
     });
     await get().refresh();
   },
+
 
   markRead: async (id) => {
     await supabase.from("notifications").update({ read: true }).eq("id", id);
