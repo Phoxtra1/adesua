@@ -9,6 +9,8 @@ import {
   BookOpen,
   Compass,
   Landmark,
+  Building2,
+
   GraduationCap,
   Megaphone,
   LineChart,
