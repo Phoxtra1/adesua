@@ -697,7 +697,7 @@ export default function InstitutionPortal() {
                     <thead>
                       <tr className="border-b bg-slate-50 text-muted-foreground font-semibold">
                         <th className="p-4">Invited Email</th>
-                        <th className="p-4">Token Code</th>
+                        <th className="p-4">Invitation link</th>
                         <th className="p-4">Assigned Role</th>
                         <th className="p-4 text-right">Action</th>
                       </tr>
@@ -706,8 +706,22 @@ export default function InstitutionPortal() {
                       {invitations.map((i) => (
                         <tr key={i.id} className="border-b last:border-b-0 hover:bg-slate-50/50 transition-colors">
                           <td className="p-4 font-bold text-slate-800">{i.email}</td>
-                          <td className="p-4 font-mono text-slate-500">{i.token}</td>
-                          <td className="p-4 font-semibold text-slate-600">{i.role}</td>
+                          <td className="p-4">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void navigator.clipboard.writeText(`${window.location.origin}/institution/join/${i.token}`);
+                                toast.success("Invitation link copied.");
+                              }}
+                              className="font-mono text-[11px] text-[#5B3E96] underline underline-offset-2"
+                            >
+                              Copy join link
+                            </button>
+                            <p className="text-[10px] text-muted-foreground">
+                              {i.accepted_at ? "Accepted" : `Expires ${new Date(i.expires_at).toLocaleDateString()}`}
+                            </p>
+                          </td>
+                          <td className="p-4 font-semibold text-slate-600">{i.role.replace("institution_", "")}</td>
                           <td className="p-4 text-right">
                             <Button size="sm" variant="ghost" className="text-rose-600 hover:text-rose-900" onClick={() => revokeInvitation(i.id)}>
                               <Trash2 className="h-4 w-4" />
@@ -715,6 +729,7 @@ export default function InstitutionPortal() {
                           </td>
                         </tr>
                       ))}
+
                     </tbody>
                   </table>
                 )}
