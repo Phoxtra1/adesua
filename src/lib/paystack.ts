@@ -26,6 +26,15 @@ export async function getQuote(amountUsd = 0): Promise<Quote> {
   });
 }
 
+/** True when an email can actually receive a Paystack receipt. */
+export function isBillableEmail(value?: string | null): boolean {
+  const v = (value ?? "").trim();
+  return (
+    /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v) &&
+    !/@(adesua\.internal|learners\.adesua\.app|localhost)$/i.test(v)
+  );
+}
+
 /** Creates a Paystack transaction and returns the hosted checkout URL. */
 export async function startCheckout(input: {
   plan?: string;
@@ -33,6 +42,7 @@ export async function startCheckout(input: {
   itemType?: string;
   itemId?: string;
   itemTitle?: string;
+  email?: string;
 }): Promise<CheckoutInit> {
   return callAdminFn<CheckoutInit>("paystack-checkout", {
     action: "init",
@@ -41,9 +51,11 @@ export async function startCheckout(input: {
     item_type: input.itemType,
     item_id: input.itemId,
     item_title: input.itemTitle,
+    email: input.email,
     callback_url: `${window.location.origin}/dashboard/subscription`,
   });
 }
+
 
 export async function verifyPayment(reference: string) {
   return callAdminFn<{ status: string; plan?: string; message?: string }>(

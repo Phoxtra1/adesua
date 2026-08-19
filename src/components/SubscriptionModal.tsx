@@ -11,7 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Check, ShieldCheck, Loader2, Globe } from "lucide-react";
 import { toast } from "sonner";
 import { PLANS, plansForTier, formatMoney, type Tier, type PlanKey } from "@/lib/pricing";
-import { getQuote, startCheckout, type Quote } from "@/lib/paystack";
+import { getQuote, startCheckout, isBillableEmail, type Quote } from "@/lib/paystack";
+import { BillingEmailDialog } from "@/components/BillingEmailDialog";
+
 
 interface SubscriptionModalProps {
   open: boolean;
@@ -59,9 +61,15 @@ export function SubscriptionModal({
     return formatMoney(value, quote.currency);
   };
 
-  const pay = async (opts: { plan?: PlanKey }) => {
+  const [emailFor, setEmailFor] = useState<{ plan?: PlanKey } | null>(null);
+
+  const pay = async (opts: { plan?: PlanKey }, email?: string) => {
     if (!user) {
       toast.error("Please sign in to complete your purchase.");
+      return;
+    }
+    if (!email && !isBillableEmail(user.email)) {
+      setEmailFor(opts);
       return;
     }
     const key = opts.plan ?? "one_time";
@@ -69,20 +77,26 @@ export function SubscriptionModal({
     try {
       const res = await startCheckout(
         opts.plan
-          ? { plan: opts.plan }
+          ? { plan: opts.plan, email }
           : {
               amountUsd: oneTime!.priceUsd,
               itemType: oneTime!.itemType,
               itemId: oneTime!.itemId,
               itemTitle: oneTime!.title,
+              email,
             },
       );
       window.location.href = res.authorization_url;
     } catch (e: any) {
-      toast.error(e?.message ?? "Could not open the checkout page.");
+      if (e?.message?.toLowerCase?.().includes("email")) {
+        setEmailFor(opts);
+      } else {
+        toast.error(e?.message ?? "Could not open the checkout page.");
+      }
       setBusy(null);
     }
   };
+
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -179,7 +193,20 @@ export function SubscriptionModal({
             </span>
           )}
         </div>
+
+        <BillingEmailDialog
+          open={!!emailFor}
+          onOpenChange={(v) => !v && setEmailFor(null)}
+          defaultEmail={user?.email}
+          busy={busy !== null}
+          onConfirm={(email) => {
+            const target = emailFor!;
+            setEmailFor(null);
+            pay(target, email);
+          }}
+        />
       </DialogContent>
     </Dialog>
+
   );
 }

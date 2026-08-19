@@ -6,7 +6,15 @@ import { Button } from "@/components/ui/button";
 import { Check, ShieldCheck, Loader2, Globe } from "lucide-react";
 import { toast } from "sonner";
 import { PLANS, formatMoney, type PlanKey } from "@/lib/pricing";
-import { getQuote, startCheckout, verifyPayment, type Quote } from "@/lib/paystack";
+import {
+  getQuote,
+  startCheckout,
+  verifyPayment,
+  isBillableEmail,
+  type Quote,
+} from "@/lib/paystack";
+import { BillingEmailDialog } from "@/components/BillingEmailDialog";
+
 
 export default function UserSubscription() {
   const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId));
@@ -56,16 +64,27 @@ export default function UserSubscription() {
     return formatMoney(value, quote!.currency);
   };
 
-  const pay = async (plan: PlanKey) => {
+  const [emailFor, setEmailFor] = useState<PlanKey | null>(null);
+
+  const pay = async (plan: PlanKey, email?: string) => {
+    if (!email && !isBillableEmail(user?.email)) {
+      setEmailFor(plan);
+      return;
+    }
     setBusy(plan);
     try {
-      const res = await startCheckout({ plan });
+      const res = await startCheckout({ plan, email });
       window.location.href = res.authorization_url;
     } catch (e: any) {
-      toast.error(e?.message ?? "Could not open the checkout page.");
+      if (e?.message?.toLowerCase?.().includes("email")) {
+        setEmailFor(plan);
+      } else {
+        toast.error(e?.message ?? "Could not open the checkout page.");
+      }
       setBusy(null);
     }
   };
+
 
   return (
     <UserLayout activeKey="subscription">
@@ -140,6 +159,19 @@ export default function UserSubscription() {
           </span>
         )}
       </div>
+
+      <BillingEmailDialog
+        open={!!emailFor}
+        onOpenChange={(v) => !v && setEmailFor(null)}
+        defaultEmail={user?.email}
+        busy={busy !== null}
+        onConfirm={(email) => {
+          const plan = emailFor!;
+          setEmailFor(null);
+          pay(plan, email);
+        }}
+      />
     </UserLayout>
+
   );
 }
