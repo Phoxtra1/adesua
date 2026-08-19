@@ -661,6 +661,7 @@ export const useApp = create<State>()((set, get) => ({
   announcements: cachedBoot.announcements ?? [],
   audit: [],
   metrics: cachedBoot.metrics ?? null,
+  competency: null,
   progress: {},
   saved: {},
   settings: {
