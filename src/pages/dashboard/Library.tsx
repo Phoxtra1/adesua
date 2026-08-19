@@ -65,12 +65,26 @@ export default function UserLibrary() {
   }, [books, grouped, category, ictLevel, q, searching]);
 
   const openBook = (b: any) => {
+    // Priced, one-time books skip the subscription tiers entirely.
+    if (b.access === "one_time" && Number(b.price) > 0) {
+      setOneTime({
+        priceUsd: Number(b.price),
+        itemType: "book",
+        itemId: String(b.id),
+        title: b.title,
+      });
+      setRequiredTier("");
+      setSubOpen(true);
+      return;
+    }
     const need = b.access === "external" || b.access === "one_time" ? "free" : b.access;
     if (!hasAccess(need as "free" | "basic" | "growth" | "pro")) {
+      setOneTime(null);
       setRequiredTier(need);
       setSubOpen(true);
       return;
     }
+
     if (b.kind === "external" && b.externalUrl) {
       window.open(b.externalUrl, "_blank", "noopener");
       return;
