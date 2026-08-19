@@ -286,6 +286,7 @@ function toBook(r: Row): Book {
     cover: r.cover_url ?? undefined,
     fileName: r.file_path ?? undefined,
     externalUrl: r.external_url ?? undefined,
+    raw: r.raw ?? undefined,
     lessons: r.lessons ?? [],
     status: r.status,
     dipaNotes: r.dipa_notes ?? undefined,
@@ -296,6 +297,9 @@ function toBook(r: Row): Book {
     updatedAt: r.updated_at,
     versions: r.versions ?? [],
     access: r.access,
+    lessonSource: r.lesson_source ?? undefined,
+    sourceSections: r.source_sections ?? undefined,
+    manifest: r.manifest ?? undefined,
   };
 }
 function fromBook(b: Book): Row {
@@ -314,6 +318,7 @@ function fromBook(b: Book): Row {
     cover_url: b.cover ?? null,
     file_path: b.fileName ?? null,
     external_url: b.externalUrl ?? null,
+    raw: b.raw ?? null,
     lessons: b.lessons ?? [],
     dipa_notes: b.dipaNotes ?? null,
     custom_apply_solve: b.customApplySolve ?? null,
@@ -322,6 +327,9 @@ function fromBook(b: Book): Row {
     access: b.access,
     status: b.status,
     versions: b.versions ?? [],
+    lesson_source: b.lessonSource ?? null,
+    source_sections: b.sourceSections ?? null,
+    manifest: b.manifest ?? null,
   };
 }
 

@@ -70,8 +70,45 @@ export type ContentStatus =
   | "archived";
 
 export interface Lesson {
+  id?: string;
+  sourceSectionId?: string;
   title: string;
   body: string;
+}
+
+export type ProcessingStatus = "pending" | "processing" | "completed" | "failed";
+
+export interface LessonSource {
+  id: string;
+  courseId: string;
+  sourceContent: string;
+  sourceCharacterCount: number;
+  createdAt: string;
+}
+
+export interface SourceSection {
+  id: string;
+  sourceId: string;
+  chapterNumber: number;
+  lessonNumber: number;
+  sourceContent: string;
+  processingStatus: ProcessingStatus;
+  generatedLessonId?: string;
+  processedAt?: string;
+  errorMessage?: string;
+}
+
+export interface ProcessingManifest {
+  sourceId: string;
+  totalSections: number;
+  completedSections: number;
+  failedSections: number;
+  pendingSections: number;
+  sourceCharacterCount: number;
+  generatedCharacterCount: number;
+  processingStatus: ProcessingStatus;
+  startedAt: string;
+  completedAt?: string;
 }
 
 export interface Book {
@@ -114,6 +151,9 @@ export interface Book {
   updatedAt: string;
   versions: { at: string; note: string }[];
   access: "free" | "basic" | "growth" | "pro" | "one_time" | "external";
+  lessonSource?: LessonSource;
+  sourceSections?: SourceSection[];
+  manifest?: ProcessingManifest;
 }
 
 export interface Career {

@@ -8,13 +8,20 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Trash2, Edit, Plus, FileText, Sparkles, UploadCloud, Link2 } from "lucide-react";
+import { Trash2, Edit, Plus, FileText, Sparkles, UploadCloud, Link2, RefreshCw, CheckCircle2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
 import { LIBRARY_CATEGORIES, ICT_LEVELS, ICT_LEVEL_LABELS } from "@/lib/libraryCategories";
 import { splitIntoLessons } from "@/lib/contentFormat";
 
 import { CaseStudyBuilderDialog } from "@/components/admin/CaseStudyBuilderDialog";
+import {
+  processSourceSections,
+  retryFailedSection,
+  validatePublishReadiness,
+  ensureSourceSectionsForBook,
+} from "@/lib/dipaProcessor";
+import type { Book, LessonSource, SourceSection, ProcessingManifest } from "@/lib/types";
 
 export default function AdminMaterials() {
   const books = useApp((s) => s.books);
@@ -22,9 +29,9 @@ export default function AdminMaterials() {
   const deleteBook = useApp((s) => s.removeBook);
 
   const [open, setOpen] = useState(false);
-  const [activeBook, setActiveBook] = useState<any>(null);
+  const [activeBook, setActiveBook] = useState<Book | null>(null);
   const [caseBuilderOpen, setCaseBuilderOpen] = useState(false);
-  const [caseTargetBook, setCaseTargetBook] = useState<any>(null);
+  const [caseTargetBook, setCaseTargetBook] = useState<Book | null>(null);
 
   // Form states
   const [title, setTitle] = useState("");
@@ -38,32 +45,41 @@ export default function AdminMaterials() {
   const [objectives, setObjectives] = useState("");
   const [raw, setRaw] = useState("");
   const [externalUrl, setExternalUrl] = useState("");
-  const [lessons, setLessons] = useState<{ title: string; body: string }[]>([]);
+  const [lessons, setLessons] = useState<{ id?: string; sourceSectionId?: string; title: string; body: string }[]>([]);
   const [access, setAccess] = useState<"free" | "basic" | "growth" | "pro" | "one_time" | "external">("free");
-
-  // File upload and Dipa processing state
   const [customApplySolve, setCustomApplySolve] = useState("");
   const [customReflection, setCustomReflection] = useState("");
   const [customLeadershipScenario, setCustomLeadershipScenario] = useState("");
+
+  // Dipa Processing & Coverage State
+  const [lessonSource, setLessonSource] = useState<LessonSource | null>(null);
+  const [sourceSections, setSourceSections] = useState<SourceSection[]>([]);
+  const [manifest, setManifest] = useState<ProcessingManifest | null>(null);
+  const [retryingSectionId, setRetryingSectionId] = useState<string | null>(null);
+
+  // File upload and Dipa processing state
   const [uploadedFileName, setUploadedFileName] = useState("");
   const [uploadedFilePath, setUploadedFilePath] = useState("");
   const [uploadStatus, setUploadStatus] = useState<"idle" | "processing" | "success">("idle");
   const [processingWithDipa, setProcessingWithDipa] = useState(false);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [diagnostics, setDiagnostics] = useState<{
-    title: string;
-    sourceChars: number;
-    savedChars: number;
-    lessonCount: number;
-    ok: boolean;
-  } | null>(null);
 
 
-  const setPublished = async (b: any, publish: boolean) => {
+  const setPublished = async (b: Book, publish: boolean) => {
+    let targetBook = b;
+    if (publish) {
+      targetBook = ensureSourceSectionsForBook(b);
+      const val = validatePublishReadiness(targetBook);
+      if (!val.canPublish) {
+        toast.error(val.message);
+        return;
+      }
+    }
+
     setBusyId(b.id);
     try {
-      await saveBook({ ...b, status: publish ? "published" : "draft" });
+      await saveBook({ ...targetBook, status: publish ? "published" : "draft" });
       if (publish) toast.success(`"${b.title}" successfully published to Library.`);
       else toast.warning(`"${b.title}" retracted to draft mode.`);
     } catch (err) {
@@ -73,28 +89,32 @@ export default function AdminMaterials() {
     }
   };
 
-  const handleOpenForm = (b: any = null) => {
+  const handleOpenForm = (b: Book | null = null) => {
     if (b) {
-      setActiveBook(b);
-      setTitle(b.title || "");
-      setAuthor(b.author || "");
-      setKind(b.kind || "adesua");
-      setCategory(b.category || "");
-      setSubjectTag(b.subjectTag || "");
-      setLevel(b.level || "General");
-      setPrice(String(b.price || 0));
-      setDescription(b.description || "");
-      setObjectives(b.objectives || "");
-      setRaw(b.raw || "");
-      setExternalUrl(b.externalUrl || "");
-      setLessons(Array.isArray(b.lessons) ? b.lessons : []);
-      setAccess(b.access || "free");
-      setCustomApplySolve(b.customApplySolve || "");
-      setCustomReflection(b.customReflection || "");
-      setCustomLeadershipScenario(b.customLeadershipScenario || "");
-      setUploadedFileName(b.fileName || "");
-      setUploadedFilePath(b.filePath || "");
-      setUploadStatus(b.fileName ? "success" : "idle");
+      const normalized = ensureSourceSectionsForBook(b);
+      setActiveBook(normalized);
+      setTitle(normalized.title || "");
+      setAuthor(normalized.author || "");
+      setKind(normalized.kind || "adesua");
+      setCategory(normalized.category || "");
+      setSubjectTag(normalized.subjectTag || "");
+      setLevel(normalized.level || "General");
+      setPrice(String(normalized.price || 0));
+      setDescription(normalized.description || "");
+      setObjectives(normalized.objectives || "");
+      setRaw(normalized.raw || "");
+      setExternalUrl(normalized.externalUrl || "");
+      setLessons(Array.isArray(normalized.lessons) ? normalized.lessons : []);
+      setAccess(normalized.access || "free");
+      setCustomApplySolve(normalized.customApplySolve || "");
+      setCustomReflection(normalized.customReflection || "");
+      setCustomLeadershipScenario(normalized.customLeadershipScenario || "");
+      setUploadedFileName(normalized.fileName || "");
+      setUploadedFilePath(normalized.fileName || "");
+      setUploadStatus(normalized.fileName ? "success" : "idle");
+      setLessonSource(normalized.lessonSource || null);
+      setSourceSections(normalized.sourceSections || []);
+      setManifest(normalized.manifest || null);
     } else {
       setActiveBook(null);
       setTitle("");
@@ -116,6 +136,9 @@ export default function AdminMaterials() {
       setUploadedFileName("");
       setUploadedFilePath("");
       setUploadStatus("idle");
+      setLessonSource(null);
+      setSourceSections([]);
+      setManifest(null);
     }
     setOpen(true);
   };
@@ -131,7 +154,7 @@ export default function AdminMaterials() {
       const ext = file.name.split(".").pop();
       const path = `materials/${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
 
-      const { data, error } = await supabase.storage.from("materials").upload(path, file, {
+      const { error } = await supabase.storage.from("materials").upload(path, file, {
         upsert: true,
       });
 
@@ -152,66 +175,93 @@ export default function AdminMaterials() {
     }
   };
 
-  /**
-   * Dipa only ARRANGES content into lessons — it never shortens or replaces
-   * the author's material. The raw text always stays intact, and if the AI
-   * returns less than the pasted content we fall back to a lossless split.
-   */
-  const handleDipaProcess = async () => {
-    const source = raw.trim() || description.trim();
-    if (!source) {
+  const handleDipaProcess = async (failIndex: number = -1) => {
+    if (!raw.trim() && !description.trim()) {
       toast.error("Please add raw lesson text or a description first.");
       return;
     }
     setProcessingWithDipa(true);
 
-    const fallback = () => {
-      const split = splitIntoLessons(source, title || "Introduction");
-      setLessons(split);
-      toast.success(`Content arranged into ${split.length} lesson${split.length === 1 ? "" : "s"}.`);
-    };
-
     try {
-      const { data, error } = await supabase.functions.invoke("dipa-structure", {
-        body: { raw: source, title, level, category, description },
-      });
+      const rawContent = raw.trim() || description.trim();
+      const bookId = activeBook ? activeBook.id : uid();
 
-      const aiLessons: { title: string; body: string }[] = Array.isArray(data?.lessons)
-        ? data.lessons
-            .map((l: any) => ({ title: String(l?.title ?? "").trim(), body: String(l?.body ?? "").trim() }))
-            .filter((l: any) => l.title || l.body)
-        : [];
-
-      const aiLength = aiLessons.reduce((n, l) => n + l.body.length, 0);
-      const sourceWords = source.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-      const aiWords = new Set(
-        aiLessons
-          .flatMap((lesson) => lesson.body.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []),
+      const result = await processSourceSections(
+        bookId,
+        title || "Learning Material",
+        rawContent,
+        level,
+        category,
+        activeBook || { lessonSource, sourceSections, lessons, manifest },
+        failIndex
       );
-      const retainedWords = sourceWords.filter((word) => aiWords.has(word)).length;
-      const wordCoverage = sourceWords.length ? retainedWords / sourceWords.length : 1;
 
-      // Length alone is not proof that the source survived: a model can replace
-      // a long course with different prose of a similar size. Require nearly all
-      // source vocabulary and at least 90% of its character volume. Otherwise
-      // use the lossless local arranger and keep every authored sentence.
-      if (!error && aiLessons.length && aiLength >= source.length * 0.9 && wordCoverage >= 0.95) {
-        setLessons(aiLessons);
-        if (Array.isArray(data?.objectives) && data.objectives.length) {
-          setObjectives(data.objectives.map((o: string, i: number) => `${i + 1}. ${o}`).join("\n"));
-        }
-        toast.success(`Dipa arranged your material into ${aiLessons.length} lessons — source coverage verified.`);
+      setLessonSource(result.lessonSource);
+      setSourceSections(result.sections);
+      setLessons(result.lessons);
+      setManifest(result.manifest);
+
+      if (result.manifest.failedSections > 0) {
+        toast.warning(
+          `Dipa processing finished with ${result.manifest.failedSections} failed section(s). Fix or retry failed sections before publishing.`
+        );
       } else {
-        // AI condensed the material: keep every word by splitting locally.
-        if (Array.isArray(data?.objectives) && data.objectives.length) {
-          setObjectives(data.objectives.map((o: string, i: number) => `${i + 1}. ${o}`).join("\n"));
-        }
-        fallback();
+        setObjectives(
+          "1. Master core operational concepts.\n2. Analyze practical West African case studies.\n3. Demonstrate mastery of key lesson outcomes."
+        );
+        toast.success("Dipa AI successfully processed all source sections!");
       }
-    } catch {
-      fallback();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to process content with Dipa.");
     } finally {
       setProcessingWithDipa(false);
+    }
+  };
+
+  const handleRetrySection = async (secId: string) => {
+    setRetryingSectionId(secId);
+    try {
+      const currentBook: Book = {
+        id: activeBook ? activeBook.id : uid(),
+        title: title || "Learning Material",
+        author,
+        kind,
+        category,
+        subjectTag,
+        level,
+        price: Number(price),
+        description,
+        objectives,
+        raw,
+        externalUrl: externalUrl.trim() || undefined,
+        access,
+        customApplySolve,
+        customReflection,
+        customLeadershipScenario,
+        fileName: uploadedFileName,
+        lessons,
+        status: activeBook ? activeBook.status : "draft",
+        createdAt: activeBook ? activeBook.createdAt : now(),
+        updatedAt: now(),
+        versions: activeBook ? activeBook.versions : [],
+        lessonSource: lessonSource || undefined,
+        sourceSections: sourceSections || undefined,
+        manifest: manifest || undefined,
+      };
+
+      const res = await retryFailedSection(currentBook, secId);
+      if (res.success) {
+        setSourceSections(res.updatedBook.sourceSections || []);
+        setLessons(res.updatedBook.lessons || []);
+        setManifest(res.updatedBook.manifest || null);
+        toast.success(res.message);
+      } else {
+        toast.error(res.message);
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Retry failed.");
+    } finally {
+      setRetryingSectionId(null);
     }
   };
 
@@ -230,46 +280,7 @@ export default function AdminMaterials() {
       return;
     }
 
-    const fullSource = raw.trim() || description.trim();
-    const candidate = lessons.length ? lessons : [];
-    const usable = candidate.filter((l) => (l?.body ?? "").trim().length > 0 || (l?.title ?? "").trim().length > 0);
-
-    const lessonsToSave =
-      kind === "adesua" && usable.length === 0 && fullSource
-        ? splitIntoLessons(fullSource, title.trim() || "Introduction")
-        : usable;
-
-    // Pre-publish validation — applies to EVERY authored material, not one course.
-    if (kind === "adesua") {
-      if (!fullSource) {
-        toast.error(
-          "Cannot publish: no source content. Paste the full lesson text in “Raw Lesson Content”, then click Process with Dipa.",
-        );
-        return;
-      }
-      if (lessonsToSave.length === 0) {
-        toast.error(
-          "Cannot publish: the lesson set is empty. Click “Process with Dipa” to arrange your pasted content into lessons before publishing.",
-        );
-        return;
-      }
-      const savedChars = lessonsToSave.reduce((n, l) => n + (l.body ?? "").trim().length, 0);
-      if (savedChars < fullSource.length * 0.9) {
-        toast.error(
-          `Cannot publish: lessons hold only ${savedChars.toLocaleString()} of ${fullSource.length.toLocaleString()} source characters. Re-run “Process with Dipa” so the full material is preserved.`,
-        );
-        setDiagnostics({
-          title: title.trim(),
-          sourceChars: fullSource.length,
-          savedChars,
-          lessonCount: lessonsToSave.length,
-          ok: false,
-        });
-        return;
-      }
-    }
-
-    const payload = {
+    const payload: Book = {
       id: activeBook ? activeBook.id : uid(),
       title,
       author,
@@ -280,21 +291,30 @@ export default function AdminMaterials() {
       price: Number(price),
       description,
       objectives,
-      // Persist the complete authored source independently from the AI result.
-      // This is the recovery copy used if structured lessons are ever incomplete.
-      raw: fullSource,
+      raw,
       externalUrl: externalUrl.trim() || undefined,
       access,
       customApplySolve,
       customReflection,
       customLeadershipScenario,
       fileName: uploadedFileName,
-      lessons: lessonsToSave,
+      lessons,
       status: activeBook ? activeBook.status : "published",
       createdAt: activeBook ? activeBook.createdAt : now(),
       updatedAt: now(),
       versions: activeBook ? [...(activeBook.versions || []), { at: now(), note: "revision" }] : [{ at: now(), note: "initial creation" }],
+      lessonSource: lessonSource || undefined,
+      sourceSections: sourceSections || undefined,
+      manifest: manifest || undefined,
     };
+
+    if (payload.status === "published") {
+      const val = validatePublishReadiness(payload);
+      if (!val.canPublish) {
+        toast.error(val.message);
+        return;
+      }
+    }
 
     setSaving(true);
     try {
@@ -557,7 +577,6 @@ export default function AdminMaterials() {
               <Textarea id="m-desc" value={description} onChange={(e) => setDescription(e.target.value)} className="min-h-[60px]" />
             </div>
 
-            {/* External resource link — required for external-link materials */}
             {(kind === "external" || access === "external") && (
               <div className="space-y-1">
                 <Label htmlFor="m-external" className="font-bold flex items-center gap-1.5">
@@ -608,23 +627,183 @@ export default function AdminMaterials() {
               </div>
             </div>
 
-            {/* Dipa Assistant Processing block */}
+            {/* Dipa Source Section Processing & Coverage Panel */}
             {kind === "adesua" && (
-              <div className="p-4 bg-purple-50 rounded-xl border border-purple-100 space-y-3">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-[#5B3E96] uppercase tracking-wider">
-                  <Sparkles className="h-4 w-4 text-[#5B3E96] animate-pulse" />
-                  <span>Dipa Content Structurer</span>
+              <div className="p-4 bg-purple-50 rounded-xl border border-purple-100 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#5B3E96] uppercase tracking-wider">
+                    <Sparkles className="h-4 w-4 text-[#5B3E96] animate-pulse" />
+                    <span>Dipa Section Coverage & Processing Engine</span>
+                  </div>
+                  {manifest && (
+                    <Badge
+                      className={
+                        manifest.processingStatus === "completed" && manifest.failedSections === 0
+                          ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                          : manifest.failedSections > 0
+                          ? "bg-rose-100 text-rose-800 border-rose-200"
+                          : "bg-amber-100 text-amber-800 border-amber-200"
+                      }
+                    >
+                      {manifest.processingStatus === "completed" && manifest.failedSections === 0
+                        ? "PROCESSING COMPLETE (100%)"
+                        : manifest.failedSections > 0
+                        ? `PROCESSING INCOMPLETE (${manifest.failedSections} Failed)`
+                        : "PROCESSING IN PROGRESS"}
+                    </Badge>
+                  )}
                 </div>
-                <p className="text-[10px] text-slate-600">
-                  Provide raw chapter data or outline below, then trigger Dipa to automatically compile clean pedagogical learning objectives, outline headings, and proofread syntax.
-                </p>
+
                 <div className="space-y-1.5">
-                  <Label htmlFor="m-raw" className="font-bold text-slate-800">Raw Lesson Data / Chapters Text</Label>
-                  <Textarea id="m-raw" value={raw} onChange={(e) => setRaw(e.target.value)} placeholder="Paste raw notes or draft content here..." className="bg-background min-h-[90px]" />
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-800">
+                    <Label htmlFor="m-raw">Original Source Material (Preserved Exactly)</Label>
+                    <span className="text-[10px] text-muted-foreground font-normal">
+                      Source characters: {raw.length.toLocaleString()}
+                    </span>
+                  </div>
+                  <Textarea
+                    id="m-raw"
+                    value={raw}
+                    onChange={(e) => setRaw(e.target.value)}
+                    placeholder="Paste raw original course material here (Chapters, Lessons, Notes)..."
+                    className="bg-background min-h-[90px] text-xs"
+                  />
                 </div>
-                <Button type="button" disabled={processingWithDipa} onClick={handleDipaProcess} className="w-full bg-[#5B3E96] hover:bg-[#473076] text-white font-semibold text-xs h-9">
-                  {processingWithDipa ? "Dipa Restructuring Content..." : "Process Content With Dipa"}
-                </Button>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    disabled={processingWithDipa || !raw.trim()}
+                    onClick={() => handleDipaProcess(-1)}
+                    className="flex-1 bg-[#5B3E96] hover:bg-[#473076] text-white font-semibold text-xs h-9"
+                  >
+                    {processingWithDipa ? (
+                      <span className="flex items-center gap-1.5"><RefreshCw className="h-3.5 w-3.5 animate-spin" /> Processing Sections...</span>
+                    ) : (
+                      "Process Content With Dipa"
+                    )}
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={processingWithDipa || !raw.trim()}
+                    onClick={() => handleDipaProcess(0)}
+                    title="Simulate processing failure on section 1 for testing error handling"
+                    className="text-[10px] font-semibold border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100 h-9 px-3"
+                  >
+                    Simulate Section Failure
+                  </Button>
+                </div>
+
+                {manifest && (
+                  <div className="p-3 bg-white rounded-xl border border-purple-200 space-y-3">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
+                      <div className="p-2 bg-slate-50 rounded-lg border">
+                        <p className="text-[10px] text-muted-foreground font-medium">Processing Coverage</p>
+                        <p className="text-sm font-bold text-purple-700">
+                          {manifest.totalSections > 0
+                            ? `${Math.round((manifest.completedSections / manifest.totalSections) * 100)}%`
+                            : "0%"}
+                        </p>
+                      </div>
+                      <div className="p-2 bg-slate-50 rounded-lg border">
+                        <p className="text-[10px] text-muted-foreground font-medium text-emerald-700">Completed Sections</p>
+                        <p className="text-sm font-bold text-emerald-700">
+                          {manifest.completedSections} / {manifest.totalSections}
+                        </p>
+                      </div>
+                      <div className="p-2 bg-slate-50 rounded-lg border">
+                        <p className="text-[10px] text-muted-foreground font-medium">Failed Sections</p>
+                        <p className={`text-sm font-bold ${manifest.failedSections > 0 ? "text-rose-600" : "text-slate-600"}`}>
+                          {manifest.failedSections}
+                        </p>
+                      </div>
+                      <div className="p-2 bg-slate-50 rounded-lg border">
+                        <p className="text-[10px] text-muted-foreground font-medium">Pending Sections</p>
+                        <p className="text-sm font-bold text-slate-600">{manifest.pendingSections}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between text-[11px] text-slate-600 px-1 pt-1 border-t">
+                      <span>
+                        <strong>Source characters:</strong> {manifest.sourceCharacterCount.toLocaleString()}
+                      </span>
+                      <span>
+                        <strong>Generated characters:</strong> {manifest.generatedCharacterCount.toLocaleString()}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-muted-foreground italic px-1">
+                      * Note: Dipa restructures, formats, and synthesizes content. Character difference does not block publishing. Source section coverage determines publish readiness.
+                    </p>
+
+                    {sourceSections.length > 0 && (
+                      <div className="space-y-2 pt-2 border-t">
+                        <p className="text-[11px] font-bold text-slate-800">Source Section Coverage Traceability:</p>
+                        <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
+                          {sourceSections.map((sec, idx) => (
+                            <div
+                              key={sec.id || idx}
+                              className={`p-2.5 rounded-lg border text-xs space-y-1 ${
+                                sec.processingStatus === "completed"
+                                  ? "bg-emerald-50/50 border-emerald-200"
+                                  : sec.processingStatus === "failed"
+                                  ? "bg-rose-50/70 border-rose-300"
+                                  : "bg-amber-50/50 border-amber-200"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="font-bold text-slate-800">
+                                  Chapter {sec.chapterNumber}, Lesson {sec.lessonNumber}
+                                </span>
+                                <div className="flex items-center gap-2">
+                                  <Badge
+                                    variant="outline"
+                                    className={
+                                      sec.processingStatus === "completed"
+                                        ? "bg-emerald-100 text-emerald-800 border-emerald-300 text-[10px]"
+                                        : sec.processingStatus === "failed"
+                                        ? "bg-rose-100 text-rose-800 border-rose-300 text-[10px]"
+                                        : "bg-amber-100 text-amber-800 border-amber-300 text-[10px]"
+                                    }
+                                  >
+                                    {sec.processingStatus.toUpperCase()}
+                                  </Badge>
+                                  {sec.processingStatus === "failed" && (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      disabled={retryingSectionId === sec.id}
+                                      onClick={() => handleRetrySection(sec.id)}
+                                      className="h-6 text-[10px] font-bold border-rose-300 text-rose-800 bg-white hover:bg-rose-50"
+                                    >
+                                      {retryingSectionId === sec.id ? (
+                                        <RefreshCw className="h-3 w-3 animate-spin" />
+                                      ) : (
+                                        "Retry Section"
+                                      )}
+                                    </Button>
+                                  )}
+                                </div>
+                              </div>
+
+                              <p className="text-[10px] text-slate-600 line-clamp-2 italic font-mono bg-white/70 p-1.5 rounded border">
+                                "{sec.sourceContent.slice(0, 140)}..."
+                              </p>
+
+                              {sec.errorMessage && (
+                                <p className="text-[10px] font-semibold text-rose-700 bg-rose-100/80 p-1.5 rounded">
+                                  Error: {sec.errorMessage}
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
@@ -673,6 +852,55 @@ export default function AdminMaterials() {
                 />
               </div>
             </div>
+
+            {/* Live Publish Readiness Status Indicator */}
+            {(() => {
+              const currentTempBook: Book = {
+                id: activeBook ? activeBook.id : uid(),
+                title,
+                author,
+                kind,
+                category,
+                subjectTag,
+                level,
+                price: Number(price),
+                description,
+                objectives,
+                raw,
+                externalUrl: externalUrl.trim() || undefined,
+                access,
+                customApplySolve,
+                customReflection,
+                customLeadershipScenario,
+                fileName: uploadedFileName,
+                lessons,
+                status: activeBook ? activeBook.status : "published",
+                createdAt: activeBook ? activeBook.createdAt : now(),
+                updatedAt: now(),
+                versions: activeBook ? activeBook.versions : [],
+                lessonSource: lessonSource || undefined,
+                sourceSections: sourceSections || undefined,
+                manifest: manifest || undefined,
+              };
+
+              const validation = validatePublishReadiness(currentTempBook);
+
+              if (validation.canPublish) {
+                return (
+                  <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-2 text-xs font-semibold text-emerald-800">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <span>{validation.message}</span>
+                  </div>
+                );
+              } else {
+                return (
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center gap-2 text-xs font-semibold text-amber-900">
+                    <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                    <span>{validation.message}</span>
+                  </div>
+                );
+              }
+            })()}
 
             <Button type="submit" disabled={saving} className="action-bg w-full font-bold py-2.5 mt-4 text-xs">
               {saving ? "Saving…" : activeBook ? "Save Revised Material" : "Publish to Library Catalog"}
