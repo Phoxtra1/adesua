@@ -766,12 +766,18 @@ export const useApp = create<State>()((set, get) => ({
     // Browser-level recovery hooks: coming back online or refocusing the tab
     // forces an immediate reconnect instead of waiting on the backoff timer.
     const wake = () => {
-      if (disposed) return;
+      if (disposed || isOffline()) return;
       if (retryTimer) {
         window.clearTimeout(retryTimer);
         retryTimer = undefined;
       }
       attempt = 0;
+      // Only rebuild the socket when it is actually down. Reconnecting on every
+      // tab focus tore down a healthy channel and forced a full reload.
+      if (channel && (channel as any).state === "joined") {
+        autoRefresh();
+        return;
+      }
       connect();
     };
     const onVisible = () => {
