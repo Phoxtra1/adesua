@@ -193,7 +193,20 @@ export function SubscriptionModal({
             </span>
           )}
         </div>
+
+        <BillingEmailDialog
+          open={!!emailFor}
+          onOpenChange={(v) => !v && setEmailFor(null)}
+          defaultEmail={user?.email}
+          busy={busy !== null}
+          onConfirm={(email) => {
+            const target = emailFor!;
+            setEmailFor(null);
+            pay(target, email);
+          }}
+        />
       </DialogContent>
     </Dialog>
+
   );
 }
