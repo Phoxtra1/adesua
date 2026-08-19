@@ -6,7 +6,15 @@ import { Button } from "@/components/ui/button";
 import { Check, ShieldCheck, Loader2, Globe } from "lucide-react";
 import { toast } from "sonner";
 import { PLANS, formatMoney, type PlanKey } from "@/lib/pricing";
-import { getQuote, startCheckout, verifyPayment, type Quote } from "@/lib/paystack";
+import {
+  getQuote,
+  startCheckout,
+  verifyPayment,
+  isBillableEmail,
+  type Quote,
+} from "@/lib/paystack";
+import { BillingEmailDialog } from "@/components/BillingEmailDialog";
+
 
 export default function UserSubscription() {
   const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId));
