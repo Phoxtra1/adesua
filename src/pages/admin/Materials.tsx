@@ -223,13 +223,42 @@ export default function AdminMaterials() {
     }
 
     const fullSource = raw.trim() || description.trim();
-    const lessonsToSave = kind === "adesua" && lessons.length === 0 && fullSource
-      ? splitIntoLessons(fullSource, title.trim() || "Introduction")
-      : lessons;
+    const candidate = lessons.length ? lessons : [];
+    const usable = candidate.filter((l) => (l?.body ?? "").trim().length > 0 || (l?.title ?? "").trim().length > 0);
 
-    if (kind === "adesua" && !fullSource && lessonsToSave.length === 0) {
-      toast.error("Add the full lesson content before publishing this material.");
-      return;
+    const lessonsToSave =
+      kind === "adesua" && usable.length === 0 && fullSource
+        ? splitIntoLessons(fullSource, title.trim() || "Introduction")
+        : usable;
+
+    // Pre-publish validation — applies to EVERY authored material, not one course.
+    if (kind === "adesua") {
+      if (!fullSource) {
+        toast.error(
+          "Cannot publish: no source content. Paste the full lesson text in “Raw Lesson Content”, then click Process with Dipa.",
+        );
+        return;
+      }
+      if (lessonsToSave.length === 0) {
+        toast.error(
+          "Cannot publish: the lesson set is empty. Click “Process with Dipa” to arrange your pasted content into lessons before publishing.",
+        );
+        return;
+      }
+      const savedChars = lessonsToSave.reduce((n, l) => n + (l.body ?? "").trim().length, 0);
+      if (savedChars < fullSource.length * 0.9) {
+        toast.error(
+          `Cannot publish: lessons hold only ${savedChars.toLocaleString()} of ${fullSource.length.toLocaleString()} source characters. Re-run “Process with Dipa” so the full material is preserved.`,
+        );
+        setDiagnostics({
+          title: title.trim(),
+          sourceChars: fullSource.length,
+          savedChars,
+          lessonCount: lessonsToSave.length,
+          ok: false,
+        });
+        return;
+      }
     }
 
     const payload = {
@@ -262,6 +291,14 @@ export default function AdminMaterials() {
     setSaving(true);
     try {
       await saveBook(payload);
+      const savedChars = lessonsToSave.reduce((n, l) => n + (l.body ?? "").trim().length, 0);
+      setDiagnostics({
+        title: title.trim(),
+        sourceChars: fullSource.length,
+        savedChars,
+        lessonCount: lessonsToSave.length,
+        ok: true,
+      });
       toast.success(`Learning Material ${activeBook ? "updated" : "published"} successfully!`);
       setOpen(false);
     } catch (err) {
@@ -270,6 +307,7 @@ export default function AdminMaterials() {
       setSaving(false);
     }
   };
+
 
   return (
     <AdminLayout activeKey="materials">
