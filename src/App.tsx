@@ -46,6 +46,7 @@ import AdminUsers from "./pages/admin/Users";
 import AdminMaterials from "./pages/admin/Materials";
 import AdminCareers from "./pages/admin/Careers";
 import AdminInstitutions from "./pages/admin/Institutions";
+import AdminPartners from "./pages/admin/Partners";
 import AdminScholarships from "./pages/admin/Scholarships";
 import AdminAnnouncements from "./pages/admin/Announcements";
 import AdminSettings from "./pages/admin/Settings";
