@@ -707,6 +707,69 @@ export type Database = {
         }
         Relationships: []
       }
+      payments: {
+        Row: {
+          amount_local: number
+          amount_usd: number
+          country: string | null
+          created_at: string
+          currency: string
+          fx_rate: number
+          id: string
+          item_id: string | null
+          item_title: string | null
+          item_type: string | null
+          plan: Database["public"]["Enums"]["plan_tier"] | null
+          provider: string
+          purchase_type: string
+          raw: Json
+          reference: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount_local: number
+          amount_usd: number
+          country?: string | null
+          created_at?: string
+          currency: string
+          fx_rate?: number
+          id?: string
+          item_id?: string | null
+          item_title?: string | null
+          item_type?: string | null
+          plan?: Database["public"]["Enums"]["plan_tier"] | null
+          provider?: string
+          purchase_type?: string
+          raw?: Json
+          reference: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount_local?: number
+          amount_usd?: number
+          country?: string | null
+          created_at?: string
+          currency?: string
+          fx_rate?: number
+          id?: string
+          item_id?: string | null
+          item_title?: string | null
+          item_type?: string | null
+          plan?: Database["public"]["Enums"]["plan_tier"] | null
+          provider?: string
+          purchase_type?: string
+          raw?: Json
+          reference?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       platform_settings: {
         Row: {
           dipa_enabled: boolean
