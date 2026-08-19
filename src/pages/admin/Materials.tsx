@@ -51,6 +51,14 @@ export default function AdminMaterials() {
   const [processingWithDipa, setProcessingWithDipa] = useState(false);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [diagnostics, setDiagnostics] = useState<{
+    title: string;
+    sourceChars: number;
+    savedChars: number;
+    lessonCount: number;
+    ok: boolean;
+  } | null>(null);
+
 
   const setPublished = async (b: any, publish: boolean) => {
     setBusyId(b.id);
@@ -223,13 +231,42 @@ export default function AdminMaterials() {
     }
 
     const fullSource = raw.trim() || description.trim();
-    const lessonsToSave = kind === "adesua" && lessons.length === 0 && fullSource
-      ? splitIntoLessons(fullSource, title.trim() || "Introduction")
-      : lessons;
+    const candidate = lessons.length ? lessons : [];
+    const usable = candidate.filter((l) => (l?.body ?? "").trim().length > 0 || (l?.title ?? "").trim().length > 0);
 
-    if (kind === "adesua" && !fullSource && lessonsToSave.length === 0) {
-      toast.error("Add the full lesson content before publishing this material.");
-      return;
+    const lessonsToSave =
+      kind === "adesua" && usable.length === 0 && fullSource
+        ? splitIntoLessons(fullSource, title.trim() || "Introduction")
+        : usable;
+
+    // Pre-publish validation — applies to EVERY authored material, not one course.
+    if (kind === "adesua") {
+      if (!fullSource) {
+        toast.error(
+          "Cannot publish: no source content. Paste the full lesson text in “Raw Lesson Content”, then click Process with Dipa.",
+        );
+        return;
+      }
+      if (lessonsToSave.length === 0) {
+        toast.error(
+          "Cannot publish: the lesson set is empty. Click “Process with Dipa” to arrange your pasted content into lessons before publishing.",
+        );
+        return;
+      }
+      const savedChars = lessonsToSave.reduce((n, l) => n + (l.body ?? "").trim().length, 0);
+      if (savedChars < fullSource.length * 0.9) {
+        toast.error(
+          `Cannot publish: lessons hold only ${savedChars.toLocaleString()} of ${fullSource.length.toLocaleString()} source characters. Re-run “Process with Dipa” so the full material is preserved.`,
+        );
+        setDiagnostics({
+          title: title.trim(),
+          sourceChars: fullSource.length,
+          savedChars,
+          lessonCount: lessonsToSave.length,
+          ok: false,
+        });
+        return;
+      }
     }
 
     const payload = {
@@ -262,6 +299,14 @@ export default function AdminMaterials() {
     setSaving(true);
     try {
       await saveBook(payload);
+      const savedChars = lessonsToSave.reduce((n, l) => n + (l.body ?? "").trim().length, 0);
+      setDiagnostics({
+        title: title.trim(),
+        sourceChars: fullSource.length,
+        savedChars,
+        lessonCount: lessonsToSave.length,
+        ok: true,
+      });
       toast.success(`Learning Material ${activeBook ? "updated" : "published"} successfully!`);
       setOpen(false);
     } catch (err) {
@@ -270,6 +315,7 @@ export default function AdminMaterials() {
       setSaving(false);
     }
   };
+
 
   return (
     <AdminLayout activeKey="materials">
@@ -294,6 +340,53 @@ export default function AdminMaterials() {
           </Button>
         </div>
       </div>
+
+      {diagnostics && (
+        <div
+          className={`mb-6 rounded-xl border p-4 text-xs ${
+            diagnostics.ok ? "border-emerald-200 bg-emerald-50/70" : "border-rose-200 bg-rose-50/70"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="font-bold uppercase tracking-wider text-[10px] text-slate-700">
+                Publish diagnostics — {diagnostics.title || "Untitled material"}
+              </p>
+              <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <p className="text-[10px] text-muted-foreground">Original characters</p>
+                  <p className="font-bold text-sm text-[#0F172A]">{diagnostics.sourceChars.toLocaleString()}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-muted-foreground">Saved characters</p>
+                  <p className="font-bold text-sm text-[#0F172A]">{diagnostics.savedChars.toLocaleString()}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-muted-foreground">Retention</p>
+                  <p className="font-bold text-sm text-[#0F172A]">
+                    {diagnostics.sourceChars
+                      ? `${Math.round((diagnostics.savedChars / diagnostics.sourceChars) * 100)}%`
+                      : "—"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-muted-foreground">Lessons</p>
+                  <p className="font-bold text-sm text-[#0F172A]">{diagnostics.lessonCount}</p>
+                </div>
+              </div>
+              <p className={`mt-2 font-semibold ${diagnostics.ok ? "text-emerald-800" : "text-rose-800"}`}>
+                {diagnostics.ok
+                  ? "Full source content preserved in the saved lessons."
+                  : "Publish blocked — the structured lessons do not preserve the full source content."}
+              </p>
+            </div>
+            <Button variant="ghost" size="sm" className="text-xs" onClick={() => setDiagnostics(null)}>
+              Dismiss
+            </Button>
+          </div>
+        </div>
+      )}
+
 
       {books.length === 0 ? (
         <EmptyState title="No learning materials" description="Click Add New Material above to build your study catalog." />
