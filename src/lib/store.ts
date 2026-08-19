@@ -138,6 +138,46 @@ export interface AdminMetrics {
   active_subscriptions: number;
 }
 
+export interface CompetencyCategory {
+  key: string;
+  label: string;
+  accuracy: number | null;
+  submissions: number;
+  graded: number;
+  topClue: string | null;
+}
+
+export interface CompetencyLevel {
+  level: string;
+  learners: number;
+  submissions: number;
+  avgScore: number | null;
+}
+
+export interface CompetencySubmission {
+  id: string;
+  learner: string;
+  level: string;
+  category: string;
+  activityType: string;
+  topic: string;
+  score: number | null;
+  evaluation: string;
+  at: string;
+}
+
+export interface CompetencyData {
+  categories: CompetencyCategory[];
+  levels: CompetencyLevel[];
+  recent: CompetencySubmission[];
+  totalSubmissions: number;
+  gradedSubmissions: number;
+  averageAccuracy: number | null;
+  activeLearners: number;
+}
+
+
+
 const LOCAL_KEY = "adesua-prefs";
 type LocalPrefs = Pick<PlatformSettings, "theme" | "language" | "notifications">;
 
@@ -452,6 +492,7 @@ interface State {
   settings: PlatformSettings;
   audit: AuditEntry[];
   metrics: AdminMetrics | null;
+  competency: CompetencyData | null;
   progress: Record<string, ProgressState>;
   saved: Record<string, SavedState>;
 
@@ -620,6 +661,7 @@ export const useApp = create<State>()((set, get) => ({
   announcements: cachedBoot.announcements ?? [],
   audit: [],
   metrics: cachedBoot.metrics ?? null,
+  competency: null,
   progress: {},
   saved: {},
   settings: {
@@ -1003,6 +1045,7 @@ export const useApp = create<State>()((set, get) => ({
         announcements: Row[];
         documents: Record<string, UploadedDoc[]>;
         metrics: AdminMetrics;
+        competency: CompetencyData;
       }>("admin-data", {});
 
       const docs = data.documents ?? {};
@@ -1013,6 +1056,7 @@ export const useApp = create<State>()((set, get) => ({
 
       set((s) => ({
         metrics: stable(data.metrics ?? s.metrics ?? null, s.metrics),
+        competency: stable(data.competency ?? s.competency ?? null, s.competency),
         users: stable(mergeUsers(users, s.users), s.users),
         announcements: stable(
           (data.announcements ?? []).map(toAnnouncement),

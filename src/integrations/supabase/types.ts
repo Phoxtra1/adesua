@@ -14,6 +14,62 @@ export type Database = {
   }
   public: {
     Tables: {
+      activity_submissions: {
+        Row: {
+          activity_type: string
+          book_id: string | null
+          case_incident: string
+          category: string
+          category_label: string
+          created_at: string
+          evaluation: string
+          id: string
+          level: string
+          response: string
+          score: number | null
+          topic: string
+          user_id: string
+        }
+        Insert: {
+          activity_type: string
+          book_id?: string | null
+          case_incident?: string
+          category?: string
+          category_label?: string
+          created_at?: string
+          evaluation?: string
+          id?: string
+          level?: string
+          response?: string
+          score?: number | null
+          topic?: string
+          user_id: string
+        }
+        Update: {
+          activity_type?: string
+          book_id?: string | null
+          case_incident?: string
+          category?: string
+          category_label?: string
+          created_at?: string
+          evaluation?: string
+          id?: string
+          level?: string
+          response?: string
+          score?: number | null
+          topic?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activity_submissions_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "books"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       announcements: {
         Row: {
           audience: string

@@ -166,16 +166,25 @@ Deno.serve(async (req) => {
       ].join("\n");
     }
 
+    // Graded activities: ask the model for a machine readable mastery score so
+    // the analytics heatmap is fed by real learner performance, never dummies.
+    const gradedModes = ["apply_solve", "think_deeper", "reflection", "leadership"];
+    const graded = gradedModes.includes(mode);
+
     const system = [
       "You are Dipa, the Adesua learning companion for African learners.",
       "Explain clearly, step by step, in plain language. Use short paragraphs and examples relevant to Ghana and West Africa.",
       "Never invent facts about a learner's institution, results or eligibility. Encourage curiosity, reasoning, and practical understanding.",
       profile ? `Learner: ${profile.name} (${profile.level}). Preferred language: ${profile.language}.` : "",
       pedagogicalInstructions,
+      graded
+        ? "SCORING: After your feedback, append on its very last line a machine readable mastery rating of the learner's latest response in the exact form [[SCORE: n]] where n is an integer 0-100 reflecting accuracy of their reasoning, clue analysis and decision quality. Never mention or explain this line."
+        : "",
       context ? `Primary Context Source:\n${context}` : "",
     ]
       .filter(Boolean)
       .join("\n\n");
+
 
     await admin.from("dipa_messages").insert({
       user_id: user.id,
@@ -212,7 +221,13 @@ Deno.serve(async (req) => {
     }
 
     const payload = await res.json();
-    const reply: string = payload?.choices?.[0]?.message?.content ?? "";
+    const rawReply: string = payload?.choices?.[0]?.message?.content ?? "";
+
+    const scoreMatch = rawReply.match(/\[\[\s*SCORE\s*:\s*(\d{1,3})\s*\]\]/i);
+    const score = scoreMatch
+      ? Math.max(0, Math.min(100, parseInt(scoreMatch[1], 10)))
+      : null;
+    const reply = rawReply.replace(/\[\[\s*SCORE\s*:\s*\d{1,3}\s*\]\]/gi, "").trim();
 
     await admin.from("dipa_messages").insert({
       user_id: user.id,
@@ -222,7 +237,26 @@ Deno.serve(async (req) => {
       book_id: bookId,
     });
 
+    if (graded) {
+      const str = (v: unknown, fallback = "") =>
+        typeof v === "string" && v.trim() ? v.trim() : fallback;
+      await admin.from("activity_submissions").insert({
+        user_id: user.id,
+        book_id: bookId,
+        category: str(body.category, mode === "leadership" ? "leadership_governance" : "general"),
+        category_label: str(body.category_label, str(body.category, "General")),
+        level: str(body.user_level, profile?.level ?? "General"),
+        activity_type: str(body.activity_type, mode),
+        topic: str(body.activity_topic, str(lessonTitle, "")),
+        case_incident: str(body.case_incident, ""),
+        response: last.content.slice(0, 4000),
+        evaluation: reply.slice(0, 4000),
+        score,
+      });
+    }
+
     return json({ thread_id: threadId, reply });
+
   } catch (e) {
     console.error(e);
     return json({ error: "unexpected error" }, 500);
