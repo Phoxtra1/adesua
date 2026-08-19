@@ -286,7 +286,13 @@ export default function UserLibrary() {
         renderCards()
       )}
 
-      <SubscriptionModal open={subOpen} onOpenChange={setSubOpen} requiredTier={requiredTier} />
+      <SubscriptionModal
+        open={subOpen}
+        onOpenChange={setSubOpen}
+        requiredTier={requiredTier}
+        oneTime={oneTime}
+      />
+
     </UserLayout>
   );
 }
