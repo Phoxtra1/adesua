@@ -32,6 +32,10 @@ export default function UserLibrary() {
   const [q, setQ] = useState("");
   const [subOpen, setSubOpen] = useState(false);
   const [requiredTier, setRequiredTier] = useState<string>("");
+  const [oneTime, setOneTime] = useState<
+    { priceUsd: number; itemType: string; itemId: string; title: string } | null
+  >(null);
+
   const [category, setCategory] = useState<LibraryCategoryKey | null>(null);
   const [ictLevel, setIctLevel] = useState<IctLevel | null>(null);
 
