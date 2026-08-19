@@ -64,16 +64,27 @@ export default function UserSubscription() {
     return formatMoney(value, quote!.currency);
   };
 
-  const pay = async (plan: PlanKey) => {
+  const [emailFor, setEmailFor] = useState<PlanKey | null>(null);
+
+  const pay = async (plan: PlanKey, email?: string) => {
+    if (!email && !isBillableEmail(user?.email)) {
+      setEmailFor(plan);
+      return;
+    }
     setBusy(plan);
     try {
-      const res = await startCheckout({ plan });
+      const res = await startCheckout({ plan, email });
       window.location.href = res.authorization_url;
     } catch (e: any) {
-      toast.error(e?.message ?? "Could not open the checkout page.");
+      if (e?.message?.toLowerCase?.().includes("email")) {
+        setEmailFor(plan);
+      } else {
+        toast.error(e?.message ?? "Could not open the checkout page.");
+      }
       setBusy(null);
     }
   };
+
 
   return (
     <UserLayout activeKey="subscription">
