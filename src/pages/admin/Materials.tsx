@@ -222,6 +222,16 @@ export default function AdminMaterials() {
       return;
     }
 
+    const fullSource = raw.trim() || description.trim();
+    const lessonsToSave = kind === "adesua" && lessons.length === 0 && fullSource
+      ? splitIntoLessons(fullSource, title.trim() || "Introduction")
+      : lessons;
+
+    if (kind === "adesua" && !fullSource && lessonsToSave.length === 0) {
+      toast.error("Add the full lesson content before publishing this material.");
+      return;
+    }
+
     const payload = {
       id: activeBook ? activeBook.id : uid(),
       title,
@@ -233,14 +243,16 @@ export default function AdminMaterials() {
       price: Number(price),
       description,
       objectives,
-      raw: raw.trim() || description.trim(),
+      // Persist the complete authored source independently from the AI result.
+      // This is the recovery copy used if structured lessons are ever incomplete.
+      raw: fullSource,
       externalUrl: externalUrl.trim() || undefined,
       access,
       customApplySolve,
       customReflection,
       customLeadershipScenario,
       fileName: uploadedFileName,
-      lessons,
+      lessons: lessonsToSave,
       status: activeBook ? activeBook.status : "published",
       createdAt: activeBook ? activeBook.createdAt : now(),
       updatedAt: now(),
