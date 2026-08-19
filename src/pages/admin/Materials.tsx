@@ -175,13 +175,24 @@ export default function AdminMaterials() {
         : [];
 
       const aiLength = aiLessons.reduce((n, l) => n + l.body.length, 0);
+      const sourceWords = source.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+      const aiWords = new Set(
+        aiLessons
+          .flatMap((lesson) => lesson.body.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []),
+      );
+      const retainedWords = sourceWords.filter((word) => aiWords.has(word)).length;
+      const wordCoverage = sourceWords.length ? retainedWords / sourceWords.length : 1;
 
-      if (!error && aiLessons.length && aiLength >= source.length * 0.6) {
+      // Length alone is not proof that the source survived: a model can replace
+      // a long course with different prose of a similar size. Require nearly all
+      // source vocabulary and at least 90% of its character volume. Otherwise
+      // use the lossless local arranger and keep every authored sentence.
+      if (!error && aiLessons.length && aiLength >= source.length * 0.9 && wordCoverage >= 0.95) {
         setLessons(aiLessons);
         if (Array.isArray(data?.objectives) && data.objectives.length) {
           setObjectives(data.objectives.map((o: string, i: number) => `${i + 1}. ${o}`).join("\n"));
         }
-        toast.success(`Dipa arranged your material into ${aiLessons.length} lessons — full content preserved.`);
+        toast.success(`Dipa arranged your material into ${aiLessons.length} lessons — source coverage verified.`);
       } else {
         // AI condensed the material: keep every word by splitting locally.
         if (Array.isArray(data?.objectives) && data.objectives.length) {
@@ -222,7 +233,7 @@ export default function AdminMaterials() {
       price: Number(price),
       description,
       objectives,
-      raw,
+      raw: raw.trim() || description.trim(),
       externalUrl: externalUrl.trim() || undefined,
       access,
       customApplySolve,

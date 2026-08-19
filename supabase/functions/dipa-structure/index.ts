@@ -1,6 +1,7 @@
 import { json, preflight, readBody } from "../_shared/admin.ts";
 
 const MODEL = "google/gemini-2.5-flash";
+const MAX_SOURCE_CHARS = 100_000;
 
 /**
  * Admin-side content structurer. Takes raw chapter text and returns clean
@@ -24,6 +25,9 @@ Deno.serve(async (req) => {
     if (!raw && !description) {
       return json({ error: "raw content or description is required" }, 400);
     }
+    if (raw.length > MAX_SOURCE_CHARS) {
+      return json({ error: `Material exceeds the ${MAX_SOURCE_CHARS.toLocaleString()} character processing limit. Split it into volumes before processing.` }, 400);
+    }
 
     const system = [
       "You are Dipa, the Adesua curriculum structurer for African learners.",
@@ -42,7 +46,9 @@ Deno.serve(async (req) => {
       category ? `Category: ${category}` : "",
       `Target level: ${level}`,
       description ? `Description: ${description}` : "",
-      raw ? `Raw content:\n${raw.slice(0, 24000)}` : "",
+      // Never slice authored material. Silent slicing was the original cause of
+      // long courses losing every sentence after character 24,000.
+      raw ? `Raw content:\n${raw}` : "",
     ]
       .filter(Boolean)
       .join("\n\n");
