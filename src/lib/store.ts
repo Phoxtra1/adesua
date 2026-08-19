@@ -547,19 +547,79 @@ const savedKindToType: Record<keyof SavedState, string> = {
 /** Guards against concurrent refresh() runs (prevents render flicker). */
 let refreshRunning = false;
 
+/**
+ * Structural identity guard. Zustand triggers a re-render for every selector
+ * that returns a new array reference, even when the data is byte-identical.
+ * Repeated refreshes therefore repainted every admin card/list ("blinking").
+ * `stable` returns the PREVIOUS reference whenever the payload did not change.
+ */
+function stable<T>(next: T, prev: T): T {
+  try {
+    return JSON.stringify(next) === JSON.stringify(prev) ? prev : next;
+  } catch {
+    return next;
+  }
+}
+
+/* ------------------------- offline snapshot cache ------------------------- */
+
+const CACHE_KEY = "adesua.cache.v2";
+type CacheShape = {
+  books: Book[];
+  careers: Career[];
+  institutions: Institution[];
+  scholarships: Scholarship[];
+  announcements: Announcement[];
+  users: User[];
+  metrics: AdminMetrics | null;
+};
+
+function readCache(): Partial<CacheShape> {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    return raw ? (JSON.parse(raw) as CacheShape) : {};
+  } catch {
+    return {};
+  }
+}
+
+let cacheTimer: number | undefined;
+function writeCache(c: Partial<CacheShape>) {
+  if (typeof window === "undefined") return;
+  if (cacheTimer) window.clearTimeout(cacheTimer);
+  cacheTimer = window.setTimeout(() => {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(c));
+    } catch {
+      /* quota - ignore, the cache is best effort */
+    }
+  }, 400);
+}
+
+const isOffline = () =>
+  typeof navigator !== "undefined" && navigator.onLine === false;
+
+/** Throttle for *automatic* refresh triggers (reconnects, tab focus, events). */
+let lastAutoRefresh = 0;
+const AUTO_REFRESH_MS = 15000;
+
+const cachedBoot = readCache();
+
 export const useApp = create<State>()((set, get) => ({
   ready: false,
   isAdmin: false,
-  users: [],
+  // Hydrated from the offline snapshot so the dashboards render real content
+  // immediately - with or without a network connection.
+  users: cachedBoot.users ?? [],
   currentUserId: null,
   notifications: [],
-  books: [],
-  careers: [],
-  institutions: [],
-  scholarships: [],
-  announcements: [],
+  books: cachedBoot.books ?? [],
+  careers: cachedBoot.careers ?? [],
+  institutions: cachedBoot.institutions ?? [],
+  scholarships: cachedBoot.scholarships ?? [],
+  announcements: cachedBoot.announcements ?? [],
   audit: [],
-  metrics: null,
+  metrics: cachedBoot.metrics ?? null,
   progress: {},
   saved: {},
   settings: {
