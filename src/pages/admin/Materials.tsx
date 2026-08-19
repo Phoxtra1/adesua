@@ -341,6 +341,53 @@ export default function AdminMaterials() {
         </div>
       </div>
 
+      {diagnostics && (
+        <div
+          className={`mb-6 rounded-xl border p-4 text-xs ${
+            diagnostics.ok ? "border-emerald-200 bg-emerald-50/70" : "border-rose-200 bg-rose-50/70"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="font-bold uppercase tracking-wider text-[10px] text-slate-700">
+                Publish diagnostics — {diagnostics.title || "Untitled material"}
+              </p>
+              <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <p className="text-[10px] text-muted-foreground">Original characters</p>
+                  <p className="font-bold text-sm text-[#0F172A]">{diagnostics.sourceChars.toLocaleString()}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-muted-foreground">Saved characters</p>
+                  <p className="font-bold text-sm text-[#0F172A]">{diagnostics.savedChars.toLocaleString()}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-muted-foreground">Retention</p>
+                  <p className="font-bold text-sm text-[#0F172A]">
+                    {diagnostics.sourceChars
+                      ? `${Math.round((diagnostics.savedChars / diagnostics.sourceChars) * 100)}%`
+                      : "—"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-muted-foreground">Lessons</p>
+                  <p className="font-bold text-sm text-[#0F172A]">{diagnostics.lessonCount}</p>
+                </div>
+              </div>
+              <p className={`mt-2 font-semibold ${diagnostics.ok ? "text-emerald-800" : "text-rose-800"}`}>
+                {diagnostics.ok
+                  ? "Full source content preserved in the saved lessons."
+                  : "Publish blocked — the structured lessons do not preserve the full source content."}
+              </p>
+            </div>
+            <Button variant="ghost" size="sm" className="text-xs" onClick={() => setDiagnostics(null)}>
+              Dismiss
+            </Button>
+          </div>
+        </div>
+      )}
+
+
       {books.length === 0 ? (
         <EmptyState title="No learning materials" description="Click Add New Material above to build your study catalog." />
       ) : (
