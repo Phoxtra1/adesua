@@ -159,6 +159,19 @@ export default function UserSubscription() {
           </span>
         )}
       </div>
+
+      <BillingEmailDialog
+        open={!!emailFor}
+        onOpenChange={(v) => !v && setEmailFor(null)}
+        defaultEmail={user?.email}
+        busy={busy !== null}
+        onConfirm={(email) => {
+          const plan = emailFor!;
+          setEmailFor(null);
+          pay(plan, email);
+        }}
+      />
     </UserLayout>
+
   );
 }
