@@ -42,29 +42,31 @@ export default function BookReader() {
     const structured = (book.lessons ?? []).filter((l) => (l?.body ?? "").trim().length || l?.title);
     const rawText = (book.raw ?? "").trim();
 
+    const withBody = structured.filter((l) => (l.body ?? "").trim().length > 40);
     const structuredLength = structured.reduce((n, l) => n + (l.body?.length ?? 0), 0);
-    // Guard against a structuring pass that dropped most of the content.
-    if (structured.length && (!rawText || structuredLength >= rawText.length * 0.6)) {
-      return structured;
-    }
+
+    // Structured lessons are only usable when (a) most lessons actually carry text
+    // and (b) they preserve the bulk of the authored material.
+    const coversLessons = structured.length > 0 && withBody.length >= Math.max(1, Math.ceil(structured.length * 0.7));
+    const coversText = !rawText || structuredLength >= rawText.length * 0.6;
+
+    if (coversLessons && coversText) return structured;
     if (rawText) return splitIntoLessons(rawText, book.title || "Introduction");
+    if (structured.length) return structured;
     return [{ title: "Main Content", body: book.description ?? "" }];
   }, [book]);
 
   useEffect(() => {
-    if (book) {
-      const savedPage = progress.reading[book.id];
-      if (savedPage) {
-        const total = chapters.length || 1;
-        const targetChapter = Math.min(
-          total - 1,
-          Math.max(0, Math.floor((savedPage / 100) * total)),
-        );
-        setCurrentChapter(targetChapter);
-      }
-    }
+    if (!book) return;
+    const total = chapters.length || 1;
+    const savedPage = progress.reading[book.id];
+    const target = savedPage
+      ? Math.min(total - 1, Math.max(0, Math.floor((savedPage / 100) * total)))
+      : 0;
+    setCurrentChapter(target);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book?.id, chapters.length]);
+
 
   if (!book) {
     return (
