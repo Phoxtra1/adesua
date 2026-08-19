@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { NotificationBell } from "@/components/site/NotificationBell";
+import { SubscriptionModal } from "@/components/SubscriptionModal";
 
 const nav = [
   { key: "overview", path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -139,6 +140,13 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
       <main className="flex-1 p-5 pt-20 md:ml-64 md:p-8 overflow-y-auto min-h-screen">
         {children}
       </main>
+
+      <SubscriptionModal
+        open={!!gate}
+        onOpenChange={(v) => !v && setGate(null)}
+        requiredTier={gate?.tier}
+        itemTitle={gate?.title}
+      />
     </div>
   );
 }
