@@ -53,23 +53,28 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
 
   const NavList = ({ onPick }: { onPick?: () => void }) => (
     <nav className="space-y-1">
-      {nav.map((item) => (
-        <button
-          key={item.key}
-          onClick={() => {
-            navigate(item.path);
-            onPick?.();
-          }}
-          className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
-            activeKey === item.key
-              ? "bg-[#5B3E96] text-white"
-              : "text-muted-foreground hover:bg-muted hover:text-foreground"
-          }`}
-        >
-          <item.icon className="h-4 w-4" />
-          {item.label}
-        </button>
-      ))}
+      {nav.map((item) => {
+        const locked = !!item.need && !hasAccess(item.need);
+        return (
+          <button
+            key={item.key}
+            onClick={() => {
+              go(item);
+              onPick?.();
+            }}
+            className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+              activeKey === item.key
+                ? "bg-[#5B3E96] text-white"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+            }`}
+          >
+            <item.icon className="h-4 w-4" />
+            <span className="flex-1 text-left">{item.label}</span>
+            {locked && <Lock className="h-3.5 w-3.5 opacity-70" />}
+          </button>
+        );
+      })}
+
     </nav>
   );
 
