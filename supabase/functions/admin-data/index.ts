@@ -12,13 +12,18 @@ Deno.serve(async (req) => {
   try {
     const admin = serviceClient();
 
-    const [profiles, roles, audit, notifications, announcements, docs, counts] = await Promise.all([
+    const [profiles, roles, audit, notifications, announcements, docs, submissions, counts] = await Promise.all([
       admin.from("profiles").select("*").order("created_at", { ascending: false }),
       admin.from("user_roles").select("user_id, role"),
       admin.from("audit_log").select("*").order("created_at", { ascending: false }).limit(200),
       admin.from("notifications").select("*").order("created_at", { ascending: false }).limit(300),
       admin.from("announcements").select("*").order("created_at", { ascending: false }),
       admin.from("verification_docs").select("*").order("uploaded_at", { ascending: false }),
+      admin
+        .from("activity_submissions")
+        .select("id, user_id, book_id, category, category_label, level, activity_type, topic, case_incident, evaluation, score, created_at")
+        .order("created_at", { ascending: false })
+        .limit(500),
       Promise.all([
         admin.from("profiles").select("id, status, online, created_at"),
         admin.from("books").select("id, status"),
@@ -34,6 +39,7 @@ Deno.serve(async (req) => {
     ]);
 
     const [p, books, careers, schools, scholarships, anns, assess, progress, insts, subs] = counts;
+
     const rows = p.data ?? [];
     const since = Date.now() - 7 * 24 * 60 * 60 * 1000;
     const by = (s: string) => rows.filter((r: { status: string }) => r.status === s).length;
