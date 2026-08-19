@@ -1,0 +1,2 @@
+UPDATE public.subscriptions SET status = 'inactive', plan = 'none', provider = NULL, period_start = NULL, period_end = NULL WHERE provider = 'test_mode' OR status <> 'active';
+UPDATE public.profiles p SET plan = 'none' WHERE NOT EXISTS (SELECT 1 FROM public.payments pay WHERE pay.user_id = p.id AND pay.status = 'success');
