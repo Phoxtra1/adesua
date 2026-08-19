@@ -82,10 +82,12 @@ Deno.serve(async (req) => {
         return total + String(row.body ?? row.content ?? row.text ?? "").trim().length;
       }, 0);
 
-      if (!rawContent || lessons.length === 0) {
-        return json({ error: "Full source content and at least one complete lesson are required before publishing." }, 400);
+      if (lessons.length === 0) {
+        return json({ error: "At least one complete lesson is required before publishing." }, 400);
       }
-      if (lessonChars < rawContent.length * 0.9) {
+      // Legacy books predate raw_content. Preserve their existing workflows,
+      // while enforcing full-source integrity for every newly saved material.
+      if (rawContent && lessonChars < rawContent.length * 0.9) {
         return json({ error: "Publishing stopped because the structured lessons do not preserve the full source content." }, 400);
       }
     }
