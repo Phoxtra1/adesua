@@ -28,3 +28,6 @@ verify_jwt = false
 verify_jwt = false
 
 
+
+[functions.paystack-checkout]
+verify_jwt = false
