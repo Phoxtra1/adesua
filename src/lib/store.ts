@@ -1056,6 +1056,7 @@ export const useApp = create<State>()((set, get) => ({
 
       set((s) => ({
         metrics: stable(data.metrics ?? s.metrics ?? null, s.metrics),
+        competency: stable(data.competency ?? s.competency ?? null, s.competency),
         users: stable(mergeUsers(users, s.users), s.users),
         announcements: stable(
           (data.announcements ?? []).map(toAnnouncement),
