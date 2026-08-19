@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useApp, useProgress } from "@/lib/store";
 import { UserLayout } from "./UserLayout";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import { splitIntoLessons } from "@/lib/contentFormat";
 export default function BookReader() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const books = useApp((s) => s.books);
   const progress = useProgress();
   const setProgress = useApp((s) => s.setProgress);
@@ -39,7 +40,22 @@ export default function BookReader() {
    */
   const chapters = useMemo(() => {
     if (!book) return [];
-    const structured = (book.lessons ?? []).filter((l) => (l?.body ?? "").trim().length || l?.title);
+    // Accept both the current lesson shape and legacy published material whose
+    // chapter text/title used older field names.
+    const structured = (book.lessons ?? [])
+      .map((lesson, index) => {
+        const legacy = lesson as typeof lesson & {
+          content?: string;
+          text?: string;
+          name?: string;
+          heading?: string;
+        };
+        return {
+          title: String(legacy.title ?? legacy.name ?? legacy.heading ?? `Chapter ${index + 1}`).trim(),
+          body: String(legacy.body ?? legacy.content ?? legacy.text ?? "").trim(),
+        };
+      })
+      .filter((lesson) => lesson.body.length || lesson.title.length);
     const rawText = (book.raw ?? "").trim();
 
     const withBody = structured.filter((l) => (l.body ?? "").trim().length > 40);
@@ -59,13 +75,21 @@ export default function BookReader() {
   useEffect(() => {
     if (!book) return;
     const total = chapters.length || 1;
+    const requestedChapter = Number(searchParams.get("chapter"));
+    if (Number.isInteger(requestedChapter) && requestedChapter >= 1 && requestedChapter <= total) {
+      setCurrentChapter(requestedChapter - 1);
+      return;
+    }
     const savedPage = progress.reading[book.id];
-    const target = savedPage
-      ? Math.min(total - 1, Math.max(0, Math.floor((savedPage / 100) * total)))
+    const target = savedPage && total > 1
+      ? Math.min(total - 1, Math.max(0, Math.round((savedPage / 100) * (total - 1))))
       : 0;
     setCurrentChapter(target);
+    setSearchParams({ chapter: String(target + 1) }, { replace: true });
+    // The URL is the durable source of truth after initial restoration. This
+    // prevents progress-store refreshes from resetting the visible chapter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [book?.id, chapters.length]);
+  }, [book?.id, chapters.length, searchParams, setSearchParams]);
 
 
   if (!book) {
@@ -88,8 +112,10 @@ export default function BookReader() {
   const currentText = chapters[Math.min(currentChapter, totalChapters - 1)];
 
   const goTo = (idx: number) => {
-    setCurrentChapter(idx);
-    const pct = Math.round((idx / totalChapters) * 100);
+    const target = Math.min(Math.max(idx, 0), Math.max(totalChapters - 1, 0));
+    setCurrentChapter(target);
+    setSearchParams({ chapter: String(target + 1) }, { replace: true });
+    const pct = totalChapters > 1 ? Math.round((target / (totalChapters - 1)) * 100) : 0;
     setProgress({ reading: { ...progress.reading, [book.id]: pct } });
   };
 

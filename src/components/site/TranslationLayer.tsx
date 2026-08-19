@@ -16,6 +16,7 @@ const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "CODE", "PRE", "TEXTAR
 const ATTRS = ["placeholder", "title", "aria-label"] as const;
 
 const originalText = new WeakMap<Text, string>();
+const lastAppliedText = new WeakMap<Text, string>();
 const originalAttr = new WeakMap<Element, Record<string, string>>();
 
 function applyToTextNode(node: Text, lang: LangCode) {
@@ -23,11 +24,22 @@ function applyToTextNode(node: Text, lang: LangCode) {
   if (!parent || SKIP_TAGS.has(parent.tagName)) return;
   if (parent.closest("[data-no-translate]")) return;
 
-  const base = originalText.get(node) ?? node.nodeValue ?? "";
+  const current = node.nodeValue ?? "";
+  const previousApplied = lastAppliedText.get(node);
+
+  // React reuses text nodes when state changes (for example, when the reader
+  // moves from one chapter to another). Treat a value different from the last
+  // translation we applied as fresh source copy instead of restoring the first
+  // value ever rendered into that node.
+  if (!originalText.has(node) || (previousApplied !== undefined && current !== previousApplied)) {
+    originalText.set(node, current);
+  }
+
+  const base = originalText.get(node) ?? current;
   if (!base.trim()) return;
-  if (!originalText.has(node)) originalText.set(node, base);
 
   const next = lang === "en" ? base : translatePhrase(lang, base);
+  lastAppliedText.set(node, next);
   if (node.nodeValue !== next) node.nodeValue = next;
 }
 
