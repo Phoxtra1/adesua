@@ -41,6 +41,9 @@ export default function AdminMaterials() {
   const [access, setAccess] = useState<"free" | "basic" | "growth" | "pro" | "one_time" | "external">("free");
 
   // File upload and Dipa processing state
+  const [customApplySolve, setCustomApplySolve] = useState("");
+  const [customReflection, setCustomReflection] = useState("");
+  const [customLeadershipScenario, setCustomLeadershipScenario] = useState("");
   const [uploadedFileName, setUploadedFileName] = useState("");
   const [uploadedFilePath, setUploadedFilePath] = useState("");
   const [uploadStatus, setUploadStatus] = useState<"idle" | "processing" | "success">("idle");

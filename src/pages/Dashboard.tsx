@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "@/lib/store";
-import { LANGUAGES, type LangCode } from "@/lib/i18n";
+import { LANGUAGE_LABELS, type LangCode } from "@/lib/i18n";
 import { Logo } from "@/components/site/Logo";
 import { DipaWidget } from "@/components/site/DipaWidget";
 import { Button } from "@/components/ui/button";
@@ -127,7 +127,7 @@ function UserSettings() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {Object.entries(LANGUAGES).map(([k, v]) => (
+              {Object.entries(LANGUAGE_LABELS).map(([k, v]) => (
                 <SelectItem key={k} value={k}>
                   {v}
                 </SelectItem>

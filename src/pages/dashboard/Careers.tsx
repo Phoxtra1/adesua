@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { EmptyState } from "@/components/States";
 import { ThinkDeeperCareerModal } from "@/components/user/ThinkDeeperCareerModal";
+import { ThinkDeeperSection } from "@/components/interactive/ThinkDeeperSection";
 import type { Career } from "@/lib/types";
 
 export default function UserCareers() {

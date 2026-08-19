@@ -11,6 +11,8 @@ import { DipaChat } from "@/components/DipaChat";
 import { ArrowLeft, ArrowRight, Sparkles, CheckCircle, Brain, BookOpen, Lightbulb, Save } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
+import { LiteratureReflectionSection } from "@/components/interactive/LiteratureReflectionSection";
+import { ApplySolveSection } from "@/components/interactive/ApplySolveSection";
 
 export default function BookReader() {
   const { id } = useParams<{ id: string }>();
