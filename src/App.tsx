@@ -17,6 +17,8 @@ import ResetPin from "./pages/ResetPin";
 import InstitutionLogin from "./pages/institution/Login";
 import InstitutionRegister from "./pages/institution/Register";
 import InstitutionPortal from "./pages/institution/Portal";
+import InstitutionJoin from "./pages/institution/Join";
+import LearnerPortal from "./pages/institution/LearnerPortal";
 
 // User pages
 import UserOverview from "./pages/dashboard/Overview";
@@ -96,6 +98,8 @@ const App = () => (
           {/* Institution Portal */}
           <Route path="/institution/login" element={<InstitutionLogin />} />
           <Route path="/institution/register" element={<InstitutionRegister />} />
+          <Route path="/institution/join" element={<InstitutionJoin />} />
+          <Route path="/institution/learner" element={<LearnerPortal />} />
           <Route path="/institution/portal" element={<RequireInstitution><InstitutionPortal /></RequireInstitution>} />
 
           {/* User authenticated dashboard section */}
