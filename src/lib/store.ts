@@ -492,6 +492,7 @@ interface State {
   settings: PlatformSettings;
   audit: AuditEntry[];
   metrics: AdminMetrics | null;
+  competency: CompetencyData | null;
   progress: Record<string, ProgressState>;
   saved: Record<string, SavedState>;
 
