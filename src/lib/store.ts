@@ -1045,6 +1045,7 @@ export const useApp = create<State>()((set, get) => ({
         announcements: Row[];
         documents: Record<string, UploadedDoc[]>;
         metrics: AdminMetrics;
+        competency: CompetencyData;
       }>("admin-data", {});
 
       const docs = data.documents ?? {};
