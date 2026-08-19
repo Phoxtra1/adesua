@@ -42,7 +42,9 @@ Deno.serve(async (req) => {
       category ? `Category: ${category}` : "",
       `Target level: ${level}`,
       description ? `Description: ${description}` : "",
-      raw ? `Raw content:\n${raw.slice(0, 24000)}` : "",
+      // Never slice authored material. Silent slicing was the original cause of
+      // long courses losing every sentence after character 24,000.
+      raw ? `Raw content:\n${raw}` : "",
     ]
       .filter(Boolean)
       .join("\n\n");
