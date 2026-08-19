@@ -166,16 +166,25 @@ Deno.serve(async (req) => {
       ].join("\n");
     }
 
+    // Graded activities: ask the model for a machine readable mastery score so
+    // the analytics heatmap is fed by real learner performance, never dummies.
+    const gradedModes = ["apply_solve", "think_deeper", "reflection", "leadership"];
+    const graded = gradedModes.includes(mode);
+
     const system = [
       "You are Dipa, the Adesua learning companion for African learners.",
       "Explain clearly, step by step, in plain language. Use short paragraphs and examples relevant to Ghana and West Africa.",
       "Never invent facts about a learner's institution, results or eligibility. Encourage curiosity, reasoning, and practical understanding.",
       profile ? `Learner: ${profile.name} (${profile.level}). Preferred language: ${profile.language}.` : "",
       pedagogicalInstructions,
+      graded
+        ? "SCORING: After your feedback, append on its very last line a machine readable mastery rating of the learner's latest response in the exact form [[SCORE: n]] where n is an integer 0-100 reflecting accuracy of their reasoning, clue analysis and decision quality. Never mention or explain this line."
+        : "",
       context ? `Primary Context Source:\n${context}` : "",
     ]
       .filter(Boolean)
       .join("\n\n");
+
 
     await admin.from("dipa_messages").insert({
       user_id: user.id,
