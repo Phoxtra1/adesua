@@ -7,6 +7,8 @@ import { Download, ArrowUpRight, BarChart3, PieChart, ScrollText } from "lucide-
 
 const LEVELS = ["JHS", "SHS", "Tertiary", "Professional"] as const;
 
+import { CompetencyHeatmap } from "@/components/admin/CompetencyHeatmap";
+
 export default function AdminAnalytics() {
   const metrics = useApp((s) => s.metrics);
   const rawUsers = useApp((s) => s.users);
@@ -169,6 +171,11 @@ export default function AdminAnalytics() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Classroom & Category Competency Heatmap */}
+      <div className="mt-8">
+        <CompetencyHeatmap />
       </div>
 
       {/* Administrative audit trail */}

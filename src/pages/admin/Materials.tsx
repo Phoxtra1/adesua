@@ -13,6 +13,8 @@ import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
 import { LIBRARY_CATEGORIES, ICT_LEVELS, ICT_LEVEL_LABELS } from "@/lib/libraryCategories";
 
+import { CaseStudyBuilderDialog } from "@/components/admin/CaseStudyBuilderDialog";
+
 export default function AdminMaterials() {
   const books = useApp((s) => s.books);
   const saveBook = useApp((s) => s.saveBook);
@@ -20,6 +22,8 @@ export default function AdminMaterials() {
 
   const [open, setOpen] = useState(false);
   const [activeBook, setActiveBook] = useState<any>(null);
+  const [caseBuilderOpen, setCaseBuilderOpen] = useState(false);
+  const [caseTargetBook, setCaseTargetBook] = useState<any>(null);
 
   // Form states
   const [title, setTitle] = useState("");
@@ -231,9 +235,21 @@ export default function AdminMaterials() {
           <h1 className="display text-2xl font-semibold text-[#0F172A]">Learning Materials</h1>
           <p className="text-sm text-muted-foreground mt-1">Catalog and manage courses, study books, and links</p>
         </div>
-        <Button onClick={() => handleOpenForm()} className="action-bg font-bold text-xs px-4">
-          <Plus className="h-4 w-4 mr-1.5" /> Add New Material
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => {
+              setCaseTargetBook(null);
+              setCaseBuilderOpen(true);
+            }}
+            className="font-bold text-xs px-4 border-purple-200 text-[#5B3E96] bg-purple-50 hover:bg-purple-100"
+          >
+            <Sparkles className="h-4 w-4 mr-1.5" /> No-Code Case Activity Builder
+          </Button>
+          <Button onClick={() => handleOpenForm()} className="action-bg font-bold text-xs px-4">
+            <Plus className="h-4 w-4 mr-1.5" /> Add New Material
+          </Button>
+        </div>
       </div>
 
       {books.length === 0 ? (
@@ -528,6 +544,13 @@ export default function AdminMaterials() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* No-Code Case Study & Activity Builder Dialog */}
+      <CaseStudyBuilderDialog
+        open={caseBuilderOpen}
+        onOpenChange={setCaseBuilderOpen}
+        selectedBook={caseTargetBook}
+      />
     </AdminLayout>
   );
 }

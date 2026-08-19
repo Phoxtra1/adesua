@@ -95,6 +95,21 @@ export interface Book {
   customApplySolve?: string;
   customReflection?: string;
   customLeadershipScenario?: string;
+  customCaseStudy?: {
+    caseIncidentName: string;
+    challengeScenario: string;
+    challengeQuestion: string;
+    challengeHints?: string[];
+    applyInstruction: string;
+    samples: {
+      id: string;
+      label: string;
+      text: string;
+      isTarget?: boolean;
+      cluesNote?: string;
+    }[];
+    applyPromptQuestion: string;
+  };
   createdAt: string;
   updatedAt: string;
   versions: { at: string; note: string }[];

@@ -486,6 +486,36 @@ export function getLearningActivityForLesson(
   const isSHSorHigher = levelStr.includes("shs") || levelStr.includes("tert") || levelStr.includes("prof");
   const subLevelKey = isSHSorHigher ? "SHS" : "JHS";
 
+  // Check if instructor created a custom case study scenario via No-Code GUI
+  if (book.customCaseStudy) {
+    const c = book.customCaseStudy;
+    return {
+      categoryKey: catKey,
+      categoryLabel: book.category || "Custom Course",
+      topic: `${book.category || "Course"} — ${lesson?.title || book.title}`,
+      levelLabel: isSHSorHigher ? "SHS / Advanced Level" : "JHS Level",
+      caseIncidentName: c.caseIncidentName || `Case Incident: ${book.title}`,
+      theme: {
+        primary: "#5B3E96",
+        badgeBg: "bg-purple-100 text-[#5B3E96]",
+        cardBg: "from-purple-50/60 via-card to-white",
+        border: "border-purple-200",
+      },
+      challenge: {
+        title: `Dipa Challenge: ${lesson?.title || book.title}`,
+        scenario: c.challengeScenario,
+        question: c.challengeQuestion,
+        hints: c.challengeHints || ["Recall key principles from the lesson text"],
+      },
+      applyIt: {
+        title: `Apply It: Case Diagnostic`,
+        instruction: c.applyInstruction || "Examine the following case samples:",
+        samples: c.samples || [],
+        promptQuestion: c.applyPromptQuestion || "Which sample is correct and why?",
+      },
+    };
+  }
+
   // Check curated registry match
   if (CURATED_ACTIVITIES[catKey] && CURATED_ACTIVITIES[catKey][subLevelKey]) {
     const activity = CURATED_ACTIVITIES[catKey][subLevelKey];
