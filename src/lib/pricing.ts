@@ -21,11 +21,10 @@ export const PLANS: PlanDef[] = [
     key: "basic",
     name: "Basic",
     priceUsd: 6.99,
-    tagline: "ICT MasterClass & core study tools",
+    tagline: "ICT MasterClass & premium study tools",
     features: [
       "ICT MasterClass (JHS · SHS · Tertiary · Professional)",
       "Interactive study materials",
-      "Aptitude & learning assessments",
       "Detailed progress dashboard",
     ],
   },
@@ -61,7 +60,7 @@ export const planByKey = (key: string) => PLANS.find((p) => p.key === key);
 export const FEATURE_TIER = {
   library: "free",
   ict: "basic",
-  assessment: "basic",
+  assessment: "free",
   careers: "growth",
   scholarships: "growth",
   dipa: "growth",
