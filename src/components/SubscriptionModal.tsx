@@ -11,7 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Check, ShieldCheck, Loader2, Globe } from "lucide-react";
 import { toast } from "sonner";
 import { PLANS, plansForTier, formatMoney, type Tier, type PlanKey } from "@/lib/pricing";
-import { getQuote, startCheckout, type Quote } from "@/lib/paystack";
+import { getQuote, startCheckout, isBillableEmail, type Quote } from "@/lib/paystack";
+import { BillingEmailDialog } from "@/components/BillingEmailDialog";
+
 
 interface SubscriptionModalProps {
   open: boolean;
