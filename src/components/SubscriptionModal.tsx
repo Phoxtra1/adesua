@@ -61,9 +61,15 @@ export function SubscriptionModal({
     return formatMoney(value, quote.currency);
   };
 
-  const pay = async (opts: { plan?: PlanKey }) => {
+  const [emailFor, setEmailFor] = useState<{ plan?: PlanKey } | null>(null);
+
+  const pay = async (opts: { plan?: PlanKey }, email?: string) => {
     if (!user) {
       toast.error("Please sign in to complete your purchase.");
+      return;
+    }
+    if (!email && !isBillableEmail(user.email)) {
+      setEmailFor(opts);
       return;
     }
     const key = opts.plan ?? "one_time";
@@ -71,20 +77,26 @@ export function SubscriptionModal({
     try {
       const res = await startCheckout(
         opts.plan
-          ? { plan: opts.plan }
+          ? { plan: opts.plan, email }
           : {
               amountUsd: oneTime!.priceUsd,
               itemType: oneTime!.itemType,
               itemId: oneTime!.itemId,
               itemTitle: oneTime!.title,
+              email,
             },
       );
       window.location.href = res.authorization_url;
     } catch (e: any) {
-      toast.error(e?.message ?? "Could not open the checkout page.");
+      if (e?.message?.toLowerCase?.().includes("email")) {
+        setEmailFor(opts);
+      } else {
+        toast.error(e?.message ?? "Could not open the checkout page.");
+      }
       setBusy(null);
     }
   };
+
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
