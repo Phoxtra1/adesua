@@ -75,17 +75,16 @@ export function SubscriptionModal({
     const key = opts.plan ?? "one_time";
     setBusy(key);
     try {
-      const res = await startCheckout(
-        opts.plan
-          ? { plan: opts.plan, email }
-          : {
-              amountUsd: oneTime!.priceUsd,
-              itemType: oneTime!.itemType,
-              itemId: oneTime!.itemId,
-              itemTitle: oneTime!.title,
-              email,
-            },
-      );
+      if (!opts.plan && !oneTime) return;
+      const res = await startCheckout(opts.plan
+        ? { plan: opts.plan, email }
+        : {
+            amountUsd: oneTime?.priceUsd,
+            itemType: oneTime?.itemType,
+            itemId: oneTime?.itemId,
+            itemTitle: oneTime?.title,
+            email,
+          });
       window.location.href = res.authorization_url;
     } catch (e: any) {
       if (e?.message?.toLowerCase?.().includes("email")) {
@@ -200,7 +199,8 @@ export function SubscriptionModal({
           defaultEmail={user?.email}
           busy={busy !== null}
           onConfirm={(email) => {
-            const target = emailFor!;
+            const target = emailFor;
+            if (!target) return;
             setEmailFor(null);
             pay(target, email);
           }}

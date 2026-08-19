@@ -18,11 +18,52 @@ export interface CheckoutInit {
   country: string;
 }
 
+const COUNTRY_CACHE_KEY = "adesua-billing-country";
+
+/** Resolve the buyer's country in-browser so checkout does not inherit the
+ * edge server's location. Time zone is used first because it works offline. */
+export async function detectBillingCountry(): Promise<string> {
+  const cached = sessionStorage.getItem(COUNTRY_CACHE_KEY);
+  if (cached && /^[A-Z]{2}$/.test(cached)) return cached;
+
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const timeZoneCountries: Record<string, string> = {
+    "Africa/Accra": "GH",
+    "Africa/Lagos": "NG",
+    "Africa/Johannesburg": "ZA",
+    "Africa/Nairobi": "KE",
+  };
+  let country = timeZoneCountries[timeZone];
+
+  if (!country) {
+    const locale = Intl.DateTimeFormat().resolvedOptions().locale;
+    const region = locale.match(/[-_]([A-Z]{2})(?:-|$)/i)?.[1]?.toUpperCase();
+    if (region && /^[A-Z]{2}$/.test(region)) country = region;
+  }
+
+  if (!country) {
+    try {
+      const response = await fetch("https://ipapi.co/country/", {
+        signal: AbortSignal.timeout(3000),
+      });
+      const detected = (await response.text()).trim().toUpperCase();
+      if (/^[A-Z]{2}$/.test(detected)) country = detected;
+    } catch {
+      // The backend performs the final IP-based fallback.
+    }
+  }
+
+  if (country) sessionStorage.setItem(COUNTRY_CACHE_KEY, country);
+  return country ?? "";
+}
+
 /** Display-only conversion of a USD price into the buyer's local currency. */
 export async function getQuote(amountUsd = 0): Promise<Quote> {
+  const country = await detectBillingCountry();
   return callAdminFn<Quote>("paystack-checkout", {
     action: "quote",
     amount_usd: amountUsd,
+    country,
   });
 }
 
@@ -44,6 +85,7 @@ export async function startCheckout(input: {
   itemTitle?: string;
   email?: string;
 }): Promise<CheckoutInit> {
+  const country = await detectBillingCountry();
   return callAdminFn<CheckoutInit>("paystack-checkout", {
     action: "init",
     plan: input.plan,
@@ -52,6 +94,7 @@ export async function startCheckout(input: {
     item_id: input.itemId,
     item_title: input.itemTitle,
     email: input.email,
+    country,
     callback_url: `${window.location.origin}/dashboard/subscription`,
   });
 }

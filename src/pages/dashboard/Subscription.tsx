@@ -166,7 +166,8 @@ export default function UserSubscription() {
         defaultEmail={user?.email}
         busy={busy !== null}
         onConfirm={(email) => {
-          const plan = emailFor!;
+          const plan = emailFor;
+          if (!plan) return;
           setEmailFor(null);
           pay(plan, email);
         }}

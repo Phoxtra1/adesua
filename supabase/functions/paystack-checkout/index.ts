@@ -116,8 +116,7 @@ Deno.serve(async (req) => {
     // ---- currency resolution (no auth needed for a display quote) ----
     const country = await detectCountry(req, body.country);
     const currency: Currency = COUNTRY_CURRENCY[country] ?? "USD";
-    const supported = PAYSTACK_CURRENCIES.includes(currency);
-    const rate = await usdRate(supported ? currency : "USD");
+    const rate = await usdRate(currency);
 
     if (action === "quote") {
       const amountUsd = Number(body.amount_usd ?? 0);
@@ -209,6 +208,10 @@ Deno.serve(async (req) => {
           ? body.callback_url
           : undefined;
 
+      // The merchant receives the converted local amount and local currency.
+      // Never send the authored USD price for a supported African market.
+      const paystackAmount = toSubunits(amountLocal);
+
       const res = await fetch("https://api.paystack.co/transaction/initialize", {
         method: "POST",
         headers: {
@@ -217,7 +220,7 @@ Deno.serve(async (req) => {
         },
         body: JSON.stringify({
           email,
-          amount: toSubunits(amountLocal),
+          amount: paystackAmount,
           currency,
           reference,
           callback_url: callbackUrl,
