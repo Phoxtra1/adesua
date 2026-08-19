@@ -547,19 +547,79 @@ const savedKindToType: Record<keyof SavedState, string> = {
 /** Guards against concurrent refresh() runs (prevents render flicker). */
 let refreshRunning = false;
 
+/**
+ * Structural identity guard. Zustand triggers a re-render for every selector
+ * that returns a new array reference, even when the data is byte-identical.
+ * Repeated refreshes therefore repainted every admin card/list ("blinking").
+ * `stable` returns the PREVIOUS reference whenever the payload did not change.
+ */
+function stable<T>(next: T, prev: T): T {
+  try {
+    return JSON.stringify(next) === JSON.stringify(prev) ? prev : next;
+  } catch {
+    return next;
+  }
+}
+
+/* ------------------------- offline snapshot cache ------------------------- */
+
+const CACHE_KEY = "adesua.cache.v2";
+type CacheShape = {
+  books: Book[];
+  careers: Career[];
+  institutions: Institution[];
+  scholarships: Scholarship[];
+  announcements: Announcement[];
+  users: User[];
+  metrics: AdminMetrics | null;
+};
+
+function readCache(): Partial<CacheShape> {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    return raw ? (JSON.parse(raw) as CacheShape) : {};
+  } catch {
+    return {};
+  }
+}
+
+let cacheTimer: number | undefined;
+function writeCache(c: Partial<CacheShape>) {
+  if (typeof window === "undefined") return;
+  if (cacheTimer) window.clearTimeout(cacheTimer);
+  cacheTimer = window.setTimeout(() => {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(c));
+    } catch {
+      /* quota - ignore, the cache is best effort */
+    }
+  }, 400);
+}
+
+const isOffline = () =>
+  typeof navigator !== "undefined" && navigator.onLine === false;
+
+/** Throttle for *automatic* refresh triggers (reconnects, tab focus, events). */
+let lastAutoRefresh = 0;
+const AUTO_REFRESH_MS = 15000;
+
+const cachedBoot = readCache();
+
 export const useApp = create<State>()((set, get) => ({
   ready: false,
   isAdmin: false,
-  users: [],
+  // Hydrated from the offline snapshot so the dashboards render real content
+  // immediately - with or without a network connection.
+  users: cachedBoot.users ?? [],
   currentUserId: null,
   notifications: [],
-  books: [],
-  careers: [],
-  institutions: [],
-  scholarships: [],
-  announcements: [],
+  books: cachedBoot.books ?? [],
+  careers: cachedBoot.careers ?? [],
+  institutions: cachedBoot.institutions ?? [],
+  scholarships: cachedBoot.scholarships ?? [],
+  announcements: cachedBoot.announcements ?? [],
   audit: [],
-  metrics: null,
+  metrics: cachedBoot.metrics ?? null,
   progress: {},
   saved: {},
   settings: {
@@ -626,6 +686,17 @@ export const useApp = create<State>()((set, get) => ({
       }));
     };
 
+    // Automatic (non user-initiated) refreshes are throttled: reconnects, tab
+    // focus changes and broadcast events used to each fire a full reload,
+    // which is what repainted the admin dashboard over and over.
+    const autoRefresh = () => {
+      if (isOffline()) return;
+      const nowMs = Date.now();
+      if (nowMs - lastAutoRefresh < AUTO_REFRESH_MS) return;
+      lastAutoRefresh = nowMs;
+      void get().refresh();
+    };
+
     const scheduleReconnect = () => {
       if (disposed || retryTimer) return;
       const delay = Math.min(30000, 1000 * 2 ** attempt) + Math.random() * 500;
@@ -672,14 +743,14 @@ export const useApp = create<State>()((set, get) => ({
         .on(
           "postgres_changes",
           { event: "*", schema: "public", table: "announcements" },
-          () => void get().refresh(),
+          () => autoRefresh(),
         )
         .subscribe((status) => {
           if (disposed) return;
           if (status === "SUBSCRIBED") {
             attempt = 0;
             void catchUpNotifications();
-            void get().refresh();
+            autoRefresh();
             return;
           }
           if (
@@ -695,12 +766,18 @@ export const useApp = create<State>()((set, get) => ({
     // Browser-level recovery hooks: coming back online or refocusing the tab
     // forces an immediate reconnect instead of waiting on the backoff timer.
     const wake = () => {
-      if (disposed) return;
+      if (disposed || isOffline()) return;
       if (retryTimer) {
         window.clearTimeout(retryTimer);
         retryTimer = undefined;
       }
       attempt = 0;
+      // Only rebuild the socket when it is actually down. Reconnecting on every
+      // tab focus tore down a healthy channel and forced a full reload.
+      if (channel && (channel as any).state === "joined") {
+        autoRefresh();
+        return;
+      }
       connect();
     };
     const onVisible = () => {
@@ -727,6 +804,12 @@ export const useApp = create<State>()((set, get) => ({
     // Coalesce overlapping refreshes (auth events, realtime reconnects and
     // manual saves can fire together) so the UI never re-renders in bursts.
     if (refreshRunning) return;
+    // Offline: never wipe or re-render the cached snapshot. The UI keeps the
+    // last good data and picks up again on the "online" event.
+    if (isOffline()) {
+      if (!get().ready) set({ ready: true });
+      return;
+    }
     refreshRunning = true;
     try {
       await (async () => {
@@ -759,7 +842,7 @@ export const useApp = create<State>()((set, get) => ({
     set({
       settings: settingsRes.error
         ? prev.settings
-        : {
+        : stable({
             platformName: s?.platform_name ?? "Adesua",
             supportEmail: s?.support_email ?? "support@amineva.com",
             testMode: !!s?.test_mode,
@@ -767,15 +850,37 @@ export const useApp = create<State>()((set, get) => ({
             paymentsEnabled: !!s?.payments_enabled,
             pwaPrompt: s?.pwa_prompt ?? true,
             ...prefs,
-          },
-      books: keep(booksRes as any, toBook, prev.books),
-      careers: keep(careersRes as any, toCareer, prev.careers),
-      institutions: keep(schoolsRes as any, toSchool, prev.institutions),
-      scholarships: keep(scholarshipsRes as any, toScholarship, prev.scholarships),
-      users: profilesRes.error
-        ? prev.users
-        : mergeUsers((profilesRes.data ?? []).map(toUser), prev.users),
+          }, prev.settings),
+      books: stable(keep(booksRes as any, toBook, prev.books), prev.books),
+      careers: stable(keep(careersRes as any, toCareer, prev.careers), prev.careers),
+      institutions: stable(
+        keep(schoolsRes as any, toSchool, prev.institutions),
+        prev.institutions,
+      ),
+      scholarships: stable(
+        keep(scholarshipsRes as any, toScholarship, prev.scholarships),
+        prev.scholarships,
+      ),
+      users: stable(
+        profilesRes.error
+          ? prev.users
+          : mergeUsers((profilesRes.data ?? []).map(toUser), prev.users),
+        prev.users,
+      ),
     });
+
+    {
+      const snap = get();
+      writeCache({
+        books: snap.books,
+        careers: snap.careers,
+        institutions: snap.institutions,
+        scholarships: snap.scholarships,
+        announcements: snap.announcements,
+        users: snap.users,
+        metrics: snap.metrics,
+      });
+    }
 
 
     if (!uidNow) {
@@ -841,12 +946,18 @@ export const useApp = create<State>()((set, get) => ({
     set({
       ready: true,
       isAdmin,
-      notifications: notifRes.error
-        ? get().notifications
-        : (notifRes.data ?? []).map(toNotification),
-      announcements: annRes.error
-        ? get().announcements
-        : (annRes.data ?? []).map(toAnnouncement),
+      notifications: stable(
+        notifRes.error
+          ? get().notifications
+          : (notifRes.data ?? []).map(toNotification),
+        get().notifications,
+      ),
+      announcements: stable(
+        annRes.error
+          ? get().announcements
+          : (annRes.data ?? []).map(toAnnouncement),
+        get().announcements,
+      ),
       progress: {
         [uidNow]: {
           reading: (p?.reading as Record<string, number>) ?? {},
@@ -901,19 +1012,39 @@ export const useApp = create<State>()((set, get) => ({
       });
 
       set((s) => ({
-        metrics: data.metrics ?? null,
-        users: mergeUsers(users, s.users),
-        announcements: (data.announcements ?? []).map(toAnnouncement),
+        metrics: stable(data.metrics ?? s.metrics ?? null, s.metrics),
+        users: stable(mergeUsers(users, s.users), s.users),
+        announcements: stable(
+          (data.announcements ?? []).map(toAnnouncement),
+          s.announcements,
+        ),
         notifications: s.currentUserId
           ? s.notifications
-          : (data.notifications ?? []).map(toNotification),
-        audit: (data.audit ?? []).map((r: Row) => ({
-          id: r.id,
-          action: r.action,
-          target: r.target,
-          at: r.created_at,
-        })),
+          : stable(
+              (data.notifications ?? []).map(toNotification),
+              s.notifications,
+            ),
+        audit: stable(
+          (data.audit ?? []).map((r: Row) => ({
+            id: r.id,
+            action: r.action,
+            target: r.target,
+            at: r.created_at,
+          })),
+          s.audit,
+        ),
       }));
+
+      const snap = get();
+      writeCache({
+        books: snap.books,
+        careers: snap.careers,
+        institutions: snap.institutions,
+        scholarships: snap.scholarships,
+        announcements: snap.announcements,
+        users: snap.users,
+        metrics: snap.metrics,
+      });
     } catch (e) {
       console.error("admin data load failed", e);
     }

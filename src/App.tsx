@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useApp } from "@/lib/store";
 import { PlatformLoader } from "@/components/ui/platform-loader";
 import { LanguagePrompt } from "@/components/site/LanguagePrompt";
+import { TranslationLayer } from "@/components/site/TranslationLayer";
 
 // Public pages
 import Index from "./pages/Index";
@@ -110,6 +111,7 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <ThemeSync />
+        <TranslationLayer />
         <StoreBootstrap />
         <LanguagePrompt />
         <Routes>
