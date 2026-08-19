@@ -1,61 +1,86 @@
+import { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Check, ShieldCheck } from "lucide-react";
+import { Check, ShieldCheck, Loader2, Globe } from "lucide-react";
 import { toast } from "sonner";
+import { PLANS, plansForTier, formatMoney, type Tier, type PlanKey } from "@/lib/pricing";
+import { getQuote, startCheckout, type Quote } from "@/lib/paystack";
 
 interface SubscriptionModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Minimum plan required by the component the learner clicked. */
   requiredTier?: string;
+  /** Name of the component/resource that triggered the modal. */
+  itemTitle?: string;
+  /** One-time purchase (e.g. a priced book) instead of a subscription. */
+  oneTime?: { priceUsd: number; itemType: string; itemId: string; title: string } | null;
 }
 
-export function SubscriptionModal({ open, onOpenChange, requiredTier }: SubscriptionModalProps) {
-  const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId))!;
-  const setSubscription = useApp((s) => s.setSubscription);
+export function SubscriptionModal({
+  open,
+  onOpenChange,
+  requiredTier,
+  itemTitle,
+  oneTime,
+}: SubscriptionModalProps) {
+  const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId));
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
 
-  const plans = [
-    {
-      key: "basic",
-      name: "Basic",
-      price: "$6.99",
-      features: [
-        "Interactive study materials",
-        "Aptitude & learning assessments",
-        "Detailed progress dashboard",
-      ],
-    },
-    {
-      key: "growth",
-      name: "Growth",
-      price: "$12.99",
-      features: [
-        "Everything in Basic",
-        "Dipa AI live study tutoring",
-        "Curated scholarship alerts",
-        "Comprehensive career pathways",
-      ],
-    },
-    {
-      key: "pro",
-      name: "Pro",
-      price: "$19.99",
-      features: [
-        "Everything in Growth",
-        "Dipa expert portfolio reviews",
-        "Priority premium school matching",
-        "Direct systems priority support",
-      ],
-    },
-  ] as const;
+  const tier = (requiredTier && ["basic", "growth", "pro"].includes(requiredTier)
+    ? requiredTier
+    : "free") as Tier;
+  const plans = oneTime ? [] : plansForTier(tier);
 
-  const handleSubscribe = async (tier: "basic" | "growth" | "pro") => {
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    getQuote(oneTime?.priceUsd ?? 0)
+      .then((q) => !cancelled && setQuote(q))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [open, oneTime?.priceUsd]);
+
+  const localFor = (usd: number, planKey?: string) => {
+    if (!quote) return null;
+    const value = planKey ? quote.plan_quotes?.[planKey] : quote.amount_local;
+    if (value == null) return null;
+    if (quote.currency === "USD" && Math.abs(value - usd) < 0.001) return null;
+    return formatMoney(value, quote.currency);
+  };
+
+  const pay = async (opts: { plan?: PlanKey }) => {
+    if (!user) {
+      toast.error("Please sign in to complete your purchase.");
+      return;
+    }
+    const key = opts.plan ?? "one_time";
+    setBusy(key);
     try {
-      await setSubscription(tier);
-      toast.success(`Welcome to Adesua ${tier.toUpperCase()}! Your subscription is active.`);
-      onOpenChange(false);
-    } catch {
-      toast.error("Failed to update subscription. Please try again.");
+      const res = await startCheckout(
+        opts.plan
+          ? { plan: opts.plan }
+          : {
+              amountUsd: oneTime!.priceUsd,
+              itemType: oneTime!.itemType,
+              itemId: oneTime!.itemId,
+              itemTitle: oneTime!.title,
+            },
+      );
+      window.location.href = res.authorization_url;
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not open the checkout page.");
+      setBusy(null);
     }
   };
 
@@ -63,57 +88,96 @@ export function SubscriptionModal({ open, onOpenChange, requiredTier }: Subscrip
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader className="text-center">
-          <DialogTitle className="display text-2xl font-bold flex items-center justify-center gap-2">
-            🚀 Upgrade Your Adesua Journey
+          <DialogTitle className="display text-2xl font-bold">
+            {oneTime ? "Complete your purchase" : "Unlock this Adesua experience"}
           </DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground mt-1">
-            {requiredTier
-              ? `You need the ${requiredTier.toUpperCase()} tier to access this resource.`
-              : "Unlock personalized learning, real-time feedback, and comprehensive dashboards."}
+            {oneTime
+              ? `${oneTime.title} is a one-time purchase — no subscription needed.`
+              : tier !== "free"
+                ? `${itemTitle ?? "This resource"} is part of the ${tier.toUpperCase()} plan. Choose ${tier.toUpperCase()} or higher to continue.`
+                : "Choose the plan that matches how you want to learn."}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-6 md:grid-cols-3 mt-6">
-          {plans.map((p) => {
-            const isCurrent = user?.plan === p.key;
-            return (
-              <div
-                key={p.key}
-                className={`relative flex flex-col justify-between p-6 rounded-2xl border bg-card transition-all ${
-                  isCurrent ? "ring-2 ring-[#E87A24] border-[#E87A24]" : "border-slate-200"
-                }`}
-              >
-                <div>
-                  <h3 className="font-bold text-lg font-serif text-slate-900">{p.name}</h3>
-                  <p className="text-3xl font-extrabold text-slate-800 mt-2">{p.price}<span className="text-xs font-normal text-muted-foreground">/mo</span></p>
-                  <ul className="mt-5 space-y-2.5 text-xs text-muted-foreground">
-                    {p.features.map((f, i) => (
-                      <li key={i} className="flex items-start gap-2">
-                        <Check className="h-3.5 w-3.5 text-[#E87A24] shrink-0 mt-0.5" />
-                        <span>{f}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <Button
-                  className={`mt-6 w-full font-bold text-xs py-2.5 ${
-                    isCurrent
-                      ? "bg-slate-100 hover:bg-slate-100 text-slate-500 cursor-default"
-                      : "action-bg"
+        {oneTime ? (
+          <div className="mx-auto mt-6 w-full max-w-sm rounded-2xl border bg-card p-6 text-center">
+            <h3 className="font-serif text-lg font-bold text-slate-900">{oneTime.title}</h3>
+            <p className="mt-3 text-3xl font-extrabold text-slate-800">
+              ${oneTime.priceUsd.toFixed(2)}
+            </p>
+            {localFor(oneTime.priceUsd) && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Billed as {localFor(oneTime.priceUsd)}
+              </p>
+            )}
+            <Button
+              className="action-bg mt-6 w-full text-xs font-bold"
+              disabled={busy !== null}
+              onClick={() => pay({})}
+            >
+              {busy ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : null}
+              Pay with Paystack
+            </Button>
+          </div>
+        ) : (
+          <div className="mt-6 grid gap-6 md:grid-cols-3">
+            {(plans.length ? plans : PLANS).map((p) => {
+              const isCurrent = user?.plan === p.key;
+              const local = localFor(p.priceUsd, p.key);
+              return (
+                <div
+                  key={p.key}
+                  className={`relative flex flex-col justify-between rounded-2xl border bg-card p-6 transition-all ${
+                    isCurrent ? "border-[#E87A24] ring-2 ring-[#E87A24]" : "border-slate-200"
                   }`}
-                  disabled={isCurrent}
-                  onClick={() => handleSubscribe(p.key)}
                 >
-                  {isCurrent ? "Active Plan" : "Choose Plan"}
-                </Button>
-              </div>
-            );
-          })}
-        </div>
+                  <div>
+                    <h3 className="font-serif text-lg font-bold text-slate-900">{p.name}</h3>
+                    <p className="text-[11px] text-muted-foreground">{p.tagline}</p>
+                    <p className="mt-2 text-3xl font-extrabold text-slate-800">
+                      ${p.priceUsd.toFixed(2)}
+                      <span className="text-xs font-normal text-muted-foreground">/mo</span>
+                    </p>
+                    {local && <p className="mt-1 text-[11px] text-muted-foreground">≈ {local}</p>}
+                    <ul className="mt-5 space-y-2.5 text-xs text-muted-foreground">
+                      {p.features.map((f, i) => (
+                        <li key={i} className="flex items-start gap-2">
+                          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E87A24]" />
+                          <span>{f}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <Button
+                    className={`mt-6 w-full py-2.5 text-xs font-bold ${
+                      isCurrent
+                        ? "cursor-default bg-slate-100 text-slate-500 hover:bg-slate-100"
+                        : "action-bg"
+                    }`}
+                    disabled={isCurrent || busy !== null}
+                    onClick={() => pay({ plan: p.key })}
+                  >
+                    {busy === p.key ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : null}
+                    {isCurrent ? "Active Plan" : "Pay with Paystack"}
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
-        <div className="mt-6 flex items-center justify-center gap-2 text-[11px] text-muted-foreground bg-slate-50 border border-dashed rounded-xl p-3">
-          <ShieldCheck className="h-4 w-4 text-emerald-600" />
-          <span>Paystack mock gateway is live. Safe, secure sandbox transactions. No actual charges.</span>
+        <div className="mt-6 flex flex-col items-center gap-1 rounded-xl border border-dashed bg-slate-50 p-3 text-[11px] text-muted-foreground">
+          <span className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-emerald-600" />
+            Secure Paystack checkout. Prices are set in USD.
+          </span>
+          {quote && quote.currency !== "USD" && (
+            <span className="flex items-center gap-2">
+              <Globe className="h-3.5 w-3.5" />
+              Charged in {quote.currency} at today's rate for {quote.country}.
+            </span>
+          )}
         </div>
       </DialogContent>
     </Dialog>
