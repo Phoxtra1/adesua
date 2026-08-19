@@ -17,6 +17,7 @@ import {
   resolveCategory,
   resolveIctLevel,
   categoryByKey,
+  categoryPriceLabel,
   type LibraryCategoryKey,
   type IctLevel,
 } from "@/lib/libraryCategories";
@@ -250,9 +251,21 @@ export default function UserLibrary() {
                     {c.label}
                   </h3>
                   <p className="mt-1 text-xs text-muted-foreground">{c.blurb}</p>
-                  <p className="mt-3 text-[11px] font-semibold text-slate-500">
-                    {count} {count === 1 ? "material" : "materials"}
-                  </p>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <Badge
+                      className={`text-[10px] border-none font-semibold ${
+                        categoryPriceLabel(c).premium
+                          ? "bg-purple-100 text-[#5B3E96]"
+                          : "bg-emerald-50 text-emerald-700"
+                      }`}
+                    >
+                      {categoryPriceLabel(c).premium ? "✨ " : ""}
+                      {categoryPriceLabel(c).text}
+                    </Badge>
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      {count} {count === 1 ? "material" : "materials"}
+                    </span>
+                  </div>
                 </div>
                 <ChevronRight className="mt-1 h-4 w-4 text-muted-foreground group-hover:text-[#5B3E96]" />
               </button>
