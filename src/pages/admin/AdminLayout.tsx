@@ -9,6 +9,8 @@ import {
   BookOpen,
   Compass,
   Landmark,
+  Building2,
+
   GraduationCap,
   Megaphone,
   LineChart,
@@ -26,6 +28,8 @@ const nav = [
   { key: "materials", path: "/admin/learning-materials", label: "Learning Materials", icon: BookOpen },
   { key: "careers", path: "/admin/career-pathways", label: "Career Pathways", icon: Compass },
   { key: "institutions", path: "/admin/institutions", label: "Institutions", icon: Landmark },
+  { key: "partners", path: "/admin/partners", label: "Partners & Licensing", icon: Building2 },
+
   { key: "scholarships", path: "/admin/scholarships", label: "Scholarships", icon: GraduationCap },
   { key: "announcements", path: "/admin/announcements", label: "Announcements", icon: Megaphone },
   { key: "settings", path: "/admin/settings", label: "Platform Settings", icon: Settings },
@@ -33,7 +37,7 @@ const nav = [
 
 export function AdminLayout({ children, activeKey }: { children: React.ReactNode; activeKey: string }) {
   const navigate = useNavigate();
-  const admin = useApp((s) => s.users.find((u) => u.id === s.currentUserId));
+  const admin = useApp((s) => s.users.find((u) => u.id === s.currentUserId && u.accountType === "admin"));
   const signOut = useApp((s) => s.signOut);
   const [open, setOpen] = useState(false);
 
@@ -69,7 +73,7 @@ export function AdminLayout({ children, activeKey }: { children: React.ReactNode
         <NavList />
         <div className="mt-auto border-t pt-4">
           <p className="truncate px-3 text-xs text-muted-foreground">
-            {admin?.name || "Adesua Admin"}
+            {admin?.name || "System Administrator"}
           </p>
           <Button
             variant="ghost"

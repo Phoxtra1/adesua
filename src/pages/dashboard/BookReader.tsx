@@ -50,6 +50,18 @@ export default function BookReader() {
     );
   }
 
+  const isLeadership =
+    book.category?.toLowerCase().includes("leadership") ||
+    book.category?.toLowerCase() === "l&g";
+
+  const isThirdPartyLiterature =
+    book.kind === "third_party" ||
+    ["novel", "novels", "poem", "poems", "drama", "storybook", "storybooks", "literature"].some(
+      (k) =>
+        book.category?.toLowerCase().includes(k) ||
+        book.title?.toLowerCase().includes(k)
+    );
+
   const chapters = book.lessons?.length
     ? book.lessons
     : [{ title: "Main Content", body: book.raw ?? book.description }];
@@ -169,7 +181,17 @@ export default function BookReader() {
             </div>
           </div>
 
-          <div className="mt-12 flex items-center justify-between border-t pt-5">
+              {/* Embedded Interactive AI Section */}
+              {isThirdPartyLiterature ? (
+                <LiteratureReflectionSection book={book} lesson={currentText} />
+              ) : (
+                <ApplySolveSection book={book} lesson={currentText} />
+              )}
+            </div>
+          )}
+
+          {/* Bottom Lesson Navigation */}
+          <div className="surface p-4 rounded-2xl border bg-card flex items-center justify-between">
             <Button
               variant="outline"
               disabled={currentChapter === 0}

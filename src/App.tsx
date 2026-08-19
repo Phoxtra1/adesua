@@ -1,3 +1,4 @@
+import { useEffect, type ReactElement } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -5,6 +6,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useApp } from "@/lib/store";
 import { PlatformLoader } from "@/components/ui/platform-loader";
+import { LanguagePrompt } from "@/components/site/LanguagePrompt";
+import { TranslationLayer } from "@/components/site/TranslationLayer";
 
 // Public pages
 import Index from "./pages/Index";
@@ -57,8 +60,25 @@ function ThemeSync() {
   return null;
 }
 
-function RequireUser({ children }: { children: JSX.Element }) {
+/**
+ * Boots the Supabase session listener, realtime channels and the first data
+ * load exactly once. Without this the store never leaves `ready: false`,
+ * which is what made /pending (and every guarded route) render blank.
+ */
+function StoreBootstrap() {
+  useEffect(() => {
+    const dispose = useApp.getState().init();
+    return () => {
+      if (typeof dispose === "function") dispose();
+    };
+  }, []);
+  return null;
+}
+
+
+function RequireUser({ children }: { children: ReactElement }) {
   const ready = useApp((s) => s.ready);
+  const currentUserId = useApp((s) => s.currentUserId);
   const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId));
   if (!ready) {
     return (
@@ -67,13 +87,16 @@ function RequireUser({ children }: { children: JSX.Element }) {
       </div>
     );
   }
+  // Signed in, but the profile row has not arrived yet (freshly registered users).
+  // Never bounce these users back to the homepage - send them to the pending screen.
+  if (!user && currentUserId) return <Navigate to="/pending" replace />;
   if (!user) return <Navigate to="/" replace />;
   if (user.accountType === "admin") return <Navigate to="/admin" replace />;
   if (user.status !== "approved") return <Navigate to="/pending" replace />;
   return children;
 }
 
-function RequireInstitution({ children }: { children: JSX.Element }) {
+function RequireInstitution({ children }: { children: ReactElement }) {
   const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId));
   if (!user) return <Navigate to="/institution/login" replace />;
   if (user.accountType !== "institution") return <Navigate to="/" replace />;
@@ -87,6 +110,9 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <ThemeSync />
+        <TranslationLayer />
+        <StoreBootstrap />
+        <LanguagePrompt />
         <Routes>
           {/* Public Entrance */}
           <Route path="/" element={<Index />} />
@@ -101,6 +127,9 @@ const App = () => (
           <Route path="/institution/join" element={<InstitutionJoin />} />
           <Route path="/institution/learner" element={<LearnerPortal />} />
           <Route path="/institution/portal" element={<RequireInstitution><InstitutionPortal /></RequireInstitution>} />
+          <Route path="/institution/join/:token" element={<InstitutionJoin />} />
+          <Route path="/institution/join" element={<InstitutionJoin />} />
+
 
           {/* User authenticated dashboard section */}
           <Route path="/dashboard" element={<RequireUser><UserOverview /></RequireUser>} />
@@ -146,6 +175,9 @@ const App = () => (
           <Route path="/admin/institutions" element={<AdminInstitutions />} />
           <Route path="/admin/institutions/create" element={<AdminInstitutions />} />
           <Route path="/admin/institutions/:id/edit" element={<AdminInstitutions />} />
+
+          <Route path="/admin/partners" element={<AdminPartners />} />
+
 
           <Route path="/admin/scholarships" element={<AdminScholarships />} />
           <Route path="/admin/scholarships/create" element={<AdminScholarships />} />

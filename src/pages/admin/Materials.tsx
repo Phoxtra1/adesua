@@ -8,9 +8,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Trash2, Edit, Plus, FileText, Sparkles, UploadCloud } from "lucide-react";
+import { Trash2, Edit, Plus, FileText, Sparkles, UploadCloud, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
+import { LIBRARY_CATEGORIES, ICT_LEVELS, ICT_LEVEL_LABELS } from "@/lib/libraryCategories";
 
 export default function AdminMaterials() {
   const books = useApp((s) => s.books);
@@ -26,11 +27,13 @@ export default function AdminMaterials() {
   const [kind, setKind] = useState<"adesua" | "third_party" | "external">("adesua");
   const [category, setCategory] = useState("");
   const [subjectTag, setSubjectTag] = useState("");
-  const [level, setLevel] = useState<"JHS" | "SHS" | "Tertiary" | "General">("General");
+  const [level, setLevel] = useState<"JHS" | "SHS" | "Tertiary" | "Professional" | "General">("General");
   const [price, setPrice] = useState("0");
   const [description, setDescription] = useState("");
   const [objectives, setObjectives] = useState("");
   const [raw, setRaw] = useState("");
+  const [externalUrl, setExternalUrl] = useState("");
+  const [lessons, setLessons] = useState<{ title: string; body: string }[]>([]);
   const [access, setAccess] = useState<"free" | "basic" | "growth" | "pro" | "one_time" | "external">("free");
 
   // File upload and Dipa processing state
@@ -38,6 +41,21 @@ export default function AdminMaterials() {
   const [uploadedFilePath, setUploadedFilePath] = useState("");
   const [uploadStatus, setUploadStatus] = useState<"idle" | "processing" | "success">("idle");
   const [processingWithDipa, setProcessingWithDipa] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const setPublished = async (b: any, publish: boolean) => {
+    setBusyId(b.id);
+    try {
+      await saveBook({ ...b, status: publish ? "published" : "draft" });
+      if (publish) toast.success(`"${b.title}" successfully published to Library.`);
+      else toast.warning(`"${b.title}" retracted to draft mode.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not update this material.");
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const handleOpenForm = (b: any = null) => {
     if (b) {
@@ -52,7 +70,12 @@ export default function AdminMaterials() {
       setDescription(b.description || "");
       setObjectives(b.objectives || "");
       setRaw(b.raw || "");
+      setExternalUrl(b.externalUrl || "");
+      setLessons(Array.isArray(b.lessons) ? b.lessons : []);
       setAccess(b.access || "free");
+      setCustomApplySolve(b.customApplySolve || "");
+      setCustomReflection(b.customReflection || "");
+      setCustomLeadershipScenario(b.customLeadershipScenario || "");
       setUploadedFileName(b.fileName || "");
       setUploadedFilePath(b.filePath || "");
       setUploadStatus(b.fileName ? "success" : "idle");
@@ -68,7 +91,12 @@ export default function AdminMaterials() {
       setDescription("");
       setObjectives("");
       setRaw("");
+      setExternalUrl("");
+      setLessons([]);
       setAccess("free");
+      setCustomApplySolve("");
+      setCustomReflection("");
+      setCustomLeadershipScenario("");
       setUploadedFileName("");
       setUploadedFilePath("");
       setUploadStatus("idle");
@@ -147,7 +175,15 @@ export default function AdminMaterials() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !category.trim()) {
-      toast.error("Title and Category are required.");
+      toast.error("Title and Library Category are required.");
+      return;
+    }
+    if (category === "ICT" && !["JHS", "SHS", "Tertiary", "Professional"].includes(level)) {
+      toast.error("ICT materials require an ICT Level (JHS, SHS, Tertiary or Professionals).");
+      return;
+    }
+    if (kind === "external" && !externalUrl.trim()) {
+      toast.error("An external resource link is required for external materials.");
       return;
     }
 
@@ -163,18 +199,29 @@ export default function AdminMaterials() {
       description,
       objectives,
       raw,
+      externalUrl: externalUrl.trim() || undefined,
       access,
+      customApplySolve,
+      customReflection,
+      customLeadershipScenario,
       fileName: uploadedFileName,
-      lessons: activeBook ? activeBook.lessons : [],
-      status: activeBook ? activeBook.status : "draft",
+      lessons,
+      status: activeBook ? activeBook.status : "published",
       createdAt: activeBook ? activeBook.createdAt : now(),
       updatedAt: now(),
       versions: activeBook ? [...(activeBook.versions || []), { at: now(), note: "revision" }] : [{ at: now(), note: "initial creation" }],
     };
 
-    await saveBook(payload);
-    toast.success(`Learning Material ${activeBook ? "updated" : "saved"} successfully!`);
-    setOpen(false);
+    setSaving(true);
+    try {
+      await saveBook(payload);
+      toast.success(`Learning Material ${activeBook ? "updated" : "published"} successfully!`);
+      setOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save this material.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -229,27 +276,21 @@ export default function AdminMaterials() {
                       <Button
                         size="sm"
                         variant="outline"
+                        disabled={busyId === b.id}
                         className="h-8 text-xs font-semibold text-emerald-700 border-emerald-200 bg-emerald-50 hover:bg-emerald-100"
-                        onClick={async () => {
-                          const updated = { ...b, status: "published" as const };
-                          await saveBook(updated);
-                          toast.success(`"${b.title}" successfully published to Library.`);
-                        }}
+                        onClick={() => setPublished(b, true)}
                       >
-                        Publish
+                        {busyId === b.id ? "Publishing…" : "Publish"}
                       </Button>
                     ) : (
                       <Button
                         size="sm"
                         variant="outline"
+                        disabled={busyId === b.id}
                         className="h-8 text-xs font-semibold text-slate-600 hover:bg-slate-100"
-                        onClick={async () => {
-                          const updated = { ...b, status: "draft" as const };
-                          await saveBook(updated);
-                          toast.warning(`"${b.title}" retracted to draft mode.`);
-                        }}
+                        onClick={() => setPublished(b, false)}
                       >
-                        Unpublish
+                        {busyId === b.id ? "Working…" : "Unpublish"}
                       </Button>
                     )}
                     <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600 hover:text-slate-900" onClick={() => handleOpenForm(b)}>
@@ -311,17 +352,33 @@ export default function AdminMaterials() {
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="m-category" className="font-bold">Category *</Label>
-                <Input id="m-category" value={category} onChange={(e) => setCategory(e.target.value)} placeholder="e.g. ICT, Science" className="h-10 text-xs" />
+                <Label htmlFor="m-category" className="font-bold">Library Category *</Label>
+                <select
+                  id="m-category"
+                  value={category}
+                  onChange={(e: any) => {
+                    setCategory(e.target.value);
+                    if (e.target.value === "ICT" && level === "General") setLevel("JHS");
+                  }}
+                  className="w-full h-10 px-3 border rounded-md bg-background"
+                >
+                  <option value="">Select a category…</option>
+                  {LIBRARY_CATEGORIES.map((c) => (
+                    <option key={c.key} value={c.value}>{c.label}</option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-muted-foreground">Routes this material to the matching Library shelf.</p>
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="m-level" className="font-bold">Target Level</Label>
+                <Label htmlFor="m-level" className="font-bold">
+                  {category === "ICT" ? "ICT Level *" : "Target Level"}
+                </Label>
                 <select id="m-level" value={level} onChange={(e: any) => setLevel(e.target.value)} className="w-full h-10 px-3 border rounded-md bg-background">
-                  <option value="JHS">JHS</option>
-                  <option value="SHS">SHS</option>
-                  <option value="Tertiary">Tertiary</option>
-                  <option value="General">General</option>
+                  {ICT_LEVELS.map((lv) => (
+                    <option key={lv} value={lv}>{ICT_LEVEL_LABELS[lv]}</option>
+                  ))}
+                  {category !== "ICT" && <option value="General">General</option>}
                 </select>
               </div>
             </div>
@@ -347,6 +404,39 @@ export default function AdminMaterials() {
               <Label htmlFor="m-desc" className="font-bold">Short Course Description</Label>
               <Textarea id="m-desc" value={description} onChange={(e) => setDescription(e.target.value)} className="min-h-[60px]" />
             </div>
+
+            {/* External resource link — required for external-link materials */}
+            {(kind === "external" || access === "external") && (
+              <div className="space-y-1">
+                <Label htmlFor="m-external" className="font-bold flex items-center gap-1.5">
+                  <Link2 className="h-3.5 w-3.5 text-[#5B3E96]" /> External Resource Link *
+                </Label>
+                <Input
+                  id="m-external"
+                  type="url"
+                  value={externalUrl}
+                  onChange={(e) => setExternalUrl(e.target.value)}
+                  placeholder="https://partner-site.com/course"
+                  className="h-10 text-xs"
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  Learners open this link directly instead of the in-app reader.
+                </p>
+              </div>
+            )}
+
+            {lessons.length > 0 && (
+              <div className="rounded-xl border bg-emerald-50/60 border-emerald-100 p-3 space-y-1">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                  {lessons.length} structured lesson{lessons.length === 1 ? "" : "s"} attached
+                </p>
+                <ul className="text-[10px] text-slate-700 space-y-0.5 list-decimal list-inside">
+                  {lessons.slice(0, 6).map((l, i) => (
+                    <li key={i} className="truncate">{l.title || `Lesson ${i + 1}`}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* Drag & Drop File Upload Panel */}
             <div className="space-y-1">
@@ -388,11 +478,52 @@ export default function AdminMaterials() {
 
             <div className="space-y-1">
               <Label htmlFor="m-obj" className="font-bold">Compiled Learning Objectives</Label>
-              <Textarea id="m-obj" value={objectives} onChange={(e) => setObjectives(e.target.value)} placeholder="What students will master..." className="min-h-[60px]" />
+              <Textarea id="m-obj" value={objectives} onChange={(e) => setObjectives(e.target.value)} placeholder="What learners will master..." className="min-h-[60px]" />
             </div>
 
-            <Button type="submit" className="action-bg w-full font-bold py-2.5 mt-4 text-xs">
-              {activeBook ? "Save Revised Material" : "Publish to Library Catalog"}
+            {/* Custom Interactive Exercises & Scenario Overrides */}
+            <div className="p-4 bg-[#5B3E96]/5 rounded-xl border border-[#5B3E96]/20 space-y-3">
+              <p className="font-bold text-xs text-[#5B3E96] uppercase tracking-wider">Custom Interactive Content Overrides (Optional)</p>
+              <p className="text-[10px] text-muted-foreground">
+                Leave empty to let Dipa AI automatically generate exercises and scenarios from lesson content.
+              </p>
+
+              <div className="space-y-1">
+                <Label htmlFor="m-apply" className="font-bold">Custom Apply & Solve Content</Label>
+                <Textarea
+                  id="m-apply"
+                  value={customApplySolve}
+                  onChange={(e) => setCustomApplySolve(e.target.value)}
+                  placeholder="Specific practical exercises, hands-on tasks, digital safety challenges..."
+                  className="min-h-[50px] text-xs bg-background"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="m-refl" className="font-bold">Custom Literature Reflection Content</Label>
+                <Textarea
+                  id="m-refl"
+                  value={customReflection}
+                  onChange={(e) => setCustomReflection(e.target.value)}
+                  placeholder="Custom reflection questions, reading discussion prompts, life application questions..."
+                  className="min-h-[50px] text-xs bg-background"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="m-lead" className="font-bold">Custom L&G Leadership Scenario</Label>
+                <Textarea
+                  id="m-lead"
+                  value={customLeadershipScenario}
+                  onChange={(e) => setCustomLeadershipScenario(e.target.value)}
+                  placeholder="Real-life leadership scenarios (e.g. school leadership, team conflict, community decisions)..."
+                  className="min-h-[50px] text-xs bg-background"
+                />
+              </div>
+            </div>
+
+            <Button type="submit" disabled={saving} className="action-bg w-full font-bold py-2.5 mt-4 text-xs">
+              {saving ? "Saving…" : activeBook ? "Save Revised Material" : "Publish to Library Catalog"}
             </Button>
           </form>
         </DialogContent>

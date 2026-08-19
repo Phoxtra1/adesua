@@ -61,26 +61,36 @@ export default function UserSubscription() {
         </p>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-3 mt-6">
-        {plans.map((p) => {
+      {verifying && (
+        <div className="mb-6 flex items-center gap-2 rounded-xl border bg-card p-4 text-sm">
+          <Loader2 className="h-4 w-4 animate-spin text-[#5B3E96]" />
+          Confirming your payment with Paystack...
+        </div>
+      )}
+
+      <div className="mt-6 grid gap-6 md:grid-cols-3">
+        {PLANS.map((p) => {
           const isCurrent = user?.plan === p.key;
+          const local = localFor(p.key);
           return (
             <div
               key={p.key}
-              className={`relative flex flex-col justify-between p-6 rounded-2xl border bg-card transition-all ${
-                isCurrent ? "ring-2 ring-[#E87A24] border-[#E87A24]" : "border-slate-200"
+              className={`relative flex flex-col justify-between rounded-2xl border bg-card p-6 transition-all ${
+                isCurrent ? "border-[#E87A24] ring-2 ring-[#E87A24]" : "border-slate-200"
               }`}
             >
               <div>
-                <h3 className="font-bold text-lg font-serif text-slate-900">{p.name}</h3>
-                <p className="text-3xl font-extrabold text-slate-800 mt-2">
-                  {p.price}
+                <h3 className="font-serif text-lg font-bold text-slate-900">{p.name}</h3>
+                <p className="text-[11px] text-muted-foreground">{p.tagline}</p>
+                <p className="mt-2 text-3xl font-extrabold text-slate-800">
+                  ${p.priceUsd.toFixed(2)}
                   <span className="text-xs font-normal text-muted-foreground">/mo</span>
                 </p>
+                {local && <p className="mt-1 text-[11px] text-muted-foreground">≈ {local}</p>}
                 <ul className="mt-5 space-y-2.5 text-xs text-muted-foreground">
                   {p.features.map((f, i) => (
                     <li key={i} className="flex items-start gap-2">
-                      <Check className="h-3.5 w-3.5 text-[#E87A24] shrink-0 mt-0.5" />
+                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E87A24]" />
                       <span>{f}</span>
                     </li>
                   ))}
@@ -126,6 +136,7 @@ export default function UserSubscription() {
         />
       )}
     </UserLayout>
+
   );
 }
 

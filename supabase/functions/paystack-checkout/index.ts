@@ -1,0 +1,369 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+
+/**
+ * Paystack checkout gateway.
+ *
+ * Charges are authored in USD. At checkout time we resolve the buyer's country,
+ * pick the Paystack-supported currency for that country (falling back to USD)
+ * and convert the USD price with a live FX rate before handing the amount to
+ * Paystack.
+ *
+ * Actions:
+ *   quote  -> { currency, rate, amount_local, country }  (display only)
+ *   init   -> { authorization_url, reference, ... }
+ *   verify -> { status, plan, ... } and grants the entitlement
+ */
+
+const PAYSTACK_CURRENCIES = ["NGN", "GHS", "ZAR", "KES", "USD"] as const;
+type Currency = (typeof PAYSTACK_CURRENCIES)[number];
+
+const COUNTRY_CURRENCY: Record<string, Currency> = {
+  NG: "NGN",
+  GH: "GHS",
+  ZA: "ZAR",
+  KE: "KES",
+  US: "USD",
+};
+
+/** Last-resort rates if the FX provider is unreachable (kept conservative). */
+const FALLBACK_RATES: Record<Currency, number> = {
+  USD: 1,
+  NGN: 1600,
+  GHS: 15,
+  ZAR: 18,
+  KES: 130,
+};
+
+const PLANS = ["none", "basic", "growth", "pro"] as const;
+type Plan = (typeof PLANS)[number];
+
+const PLAN_PRICE_USD: Record<Exclude<Plan, "none">, number> = {
+  basic: 6.99,
+  growth: 12.99,
+  pro: 19.99,
+};
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+
+async function detectCountry(req: Request, hinted?: string): Promise<string> {
+  const hint = (hinted ?? "").trim().toUpperCase();
+  if (/^[A-Z]{2}$/.test(hint)) return hint;
+
+  const header =
+    req.headers.get("x-vercel-ip-country") ||
+    req.headers.get("cf-ipcountry") ||
+    "";
+  if (/^[A-Z]{2}$/.test(header.toUpperCase())) return header.toUpperCase();
+
+  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
+  if (ip) {
+    try {
+      const res = await fetch(`https://ipapi.co/${ip}/country/`, {
+        signal: AbortSignal.timeout(3000),
+      });
+      const text = (await res.text()).trim().toUpperCase();
+      if (/^[A-Z]{2}$/.test(text)) return text;
+    } catch {
+      /* fall through to USD */
+    }
+  }
+  return "US";
+}
+
+async function usdRate(currency: Currency): Promise<number> {
+  if (currency === "USD") return 1;
+  try {
+    const res = await fetch("https://open.er-api.com/v6/latest/USD", {
+      signal: AbortSignal.timeout(4000),
+    });
+    const data = await res.json();
+    const rate = Number(data?.rates?.[currency]);
+    if (Number.isFinite(rate) && rate > 0) return rate;
+  } catch {
+    /* ignore */
+  }
+  return FALLBACK_RATES[currency];
+}
+
+/** Paystack expects the smallest unit (kobo/pesewa/cent). */
+function toSubunits(amount: number) {
+  return Math.max(1, Math.round(amount * 100));
+}
+
+function roundLocal(amount: number, currency: Currency) {
+  // Whole units read better for high-denomination currencies.
+  if (currency === "NGN" || currency === "KES") return Math.ceil(amount);
+  return Math.ceil(amount * 100) / 100;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  try {
+    const url = Deno.env.get("SUPABASE_URL")!;
+    const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const paystackKey = Deno.env.get("PAYSTACK_SECRET_KEY");
+
+    const body = await req.json().catch(() => ({}));
+    const action = String(body.action ?? "quote");
+
+    // ---- currency resolution (no auth needed for a display quote) ----
+    const country = await detectCountry(req, body.country);
+    const currency: Currency = COUNTRY_CURRENCY[country] ?? "USD";
+    const rate = await usdRate(currency);
+
+    if (action === "quote") {
+      const amountUsd = Number(body.amount_usd ?? 0);
+      return json({
+        country,
+        currency,
+        rate,
+        amount_usd: amountUsd,
+        amount_local: roundLocal(amountUsd * rate, currency),
+        plan_quotes: Object.fromEntries(
+          Object.entries(PLAN_PRICE_USD).map(([k, v]) => [
+            k,
+            roundLocal(v * rate, currency),
+          ]),
+        ),
+      });
+    }
+
+    // ---- everything below requires a signed-in learner ----
+    const authHeader = req.headers.get("Authorization") ?? "";
+    if (!authHeader) return json({ error: "Please sign in to continue." }, 401);
+
+    const caller = createClient(url, anon, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const { data: userData } = await caller.auth.getUser();
+    const user = userData.user;
+    if (!user) return json({ error: "Please sign in to continue." }, 401);
+
+    const admin = createClient(url, service);
+
+    if (action === "init") {
+      if (!paystackKey) {
+        return json({ error: "Paystack is not configured yet." }, 500);
+      }
+
+      const purchaseType = body.plan ? "plan" : "one_time";
+      const plan = purchaseType === "plan" ? (String(body.plan) as Plan) : null;
+      if (plan && !PLANS.includes(plan)) return json({ error: "invalid plan" }, 400);
+
+      const amountUsd =
+        plan && plan !== "none"
+          ? PLAN_PRICE_USD[plan as Exclude<Plan, "none">]
+          : Number(body.amount_usd ?? 0);
+      if (!Number.isFinite(amountUsd) || amountUsd <= 0) {
+        return json({ error: "This item has no price configured." }, 400);
+      }
+
+      const amountLocal = roundLocal(amountUsd * rate, currency);
+      const reference = `ADS-${crypto.randomUUID().replace(/-/g, "").slice(0, 18)}`;
+
+      const { data: profile } = await admin
+        .from("profiles")
+        .select("email, name")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      // Learner accounts use synthetic @adesua.internal logins, which Paystack
+      // rejects. Only a real, routable email may be sent to the gateway.
+      const isReal = (v: unknown): v is string =>
+        typeof v === "string" &&
+        /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v.trim()) &&
+        !/@(adesua\.internal|learners\.adesua\.app|localhost)$/i.test(v.trim());
+
+      const provided = typeof body.email === "string" ? body.email.trim() : "";
+      const email = isReal(provided)
+        ? provided
+        : isReal(profile?.email)
+          ? (profile!.email as string)
+          : isReal(user.email)
+            ? (user.email as string)
+            : null;
+
+      if (!email) {
+        return json(
+          { error: "A valid email address is required for checkout.", code: "email_required" },
+          400,
+        );
+      }
+
+      // Remember the billing email so we only ask once.
+      if (isReal(provided) && provided !== profile?.email) {
+        await admin.from("profiles").update({ email: provided }).eq("id", user.id);
+      }
+
+
+      const callbackUrl =
+        typeof body.callback_url === "string" && body.callback_url.startsWith("http")
+          ? body.callback_url
+          : undefined;
+
+      // The merchant receives the converted local amount and local currency.
+      // Never send the authored USD price for a supported African market.
+      const paystackAmount = toSubunits(amountLocal);
+
+      const res = await fetch("https://api.paystack.co/transaction/initialize", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${paystackKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email,
+          amount: paystackAmount,
+          currency,
+          reference,
+          callback_url: callbackUrl,
+          metadata: {
+            user_id: user.id,
+            name: profile?.name ?? "",
+            purchase_type: purchaseType,
+            plan,
+            item_type: body.item_type ?? null,
+            item_id: body.item_id ?? null,
+            item_title: body.item_title ?? null,
+            amount_usd: amountUsd,
+          },
+        }),
+      });
+
+      const payload = await res.json().catch(() => null);
+      if (!res.ok || !payload?.status) {
+        return json(
+          { error: payload?.message ?? `Paystack rejected the checkout (${res.status}).` },
+          400,
+        );
+      }
+
+      await admin.from("payments").insert({
+        user_id: user.id,
+        reference,
+        purchase_type: purchaseType,
+        plan,
+        item_type: body.item_type ?? null,
+        item_id: body.item_id ? String(body.item_id) : null,
+        item_title: body.item_title ?? null,
+        amount_usd: amountUsd,
+        amount_local: amountLocal,
+        currency,
+        fx_rate: rate,
+        country,
+        status: "pending",
+      });
+
+      return json({
+        authorization_url: payload.data.authorization_url,
+        access_code: payload.data.access_code,
+        reference,
+        currency,
+        amount_local: amountLocal,
+        amount_usd: amountUsd,
+        country,
+      });
+    }
+
+    if (action === "verify") {
+      if (!paystackKey) return json({ error: "Paystack is not configured yet." }, 500);
+      const reference = String(body.reference ?? "");
+      if (!reference) return json({ error: "missing reference" }, 400);
+
+      const { data: record } = await admin
+        .from("payments")
+        .select("*")
+        .eq("reference", reference)
+        .maybeSingle();
+      if (!record || record.user_id !== user.id) {
+        return json({ error: "payment not found" }, 404);
+      }
+      if (record.status === "success") {
+        return json({ status: "success", plan: record.plan, already: true });
+      }
+
+      const res = await fetch(
+        `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
+        { headers: { Authorization: `Bearer ${paystackKey}` } },
+      );
+      const payload = await res.json().catch(() => null);
+      const status = payload?.data?.status ?? "failed";
+
+      await admin
+        .from("payments")
+        .update({ status, raw: payload?.data ?? {} })
+        .eq("reference", reference);
+
+      if (status !== "success") {
+        return json({ status, message: payload?.data?.gateway_response ?? "Payment not completed." });
+      }
+
+      if (record.purchase_type === "plan" && record.plan && record.plan !== "none") {
+        const periodEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+        const { data: existing } = await admin
+          .from("subscriptions")
+          .select("id")
+          .eq("user_id", user.id)
+          .maybeSingle();
+
+        const sub = {
+          user_id: user.id,
+          plan: record.plan,
+          status: "active",
+          provider: "paystack",
+          provider_ref: reference,
+          period_start: new Date().toISOString(),
+          period_end: periodEnd,
+          seats: 1,
+        };
+        if (existing) {
+          await admin.from("subscriptions").update(sub).eq("id", existing.id);
+        } else {
+          await admin.from("subscriptions").insert(sub);
+        }
+        await admin.from("profiles").update({ plan: record.plan }).eq("id", user.id);
+      }
+
+      await admin.from("notifications").insert({
+        user_id: user.id,
+        kind: "system",
+        title: "Payment successful",
+        body:
+          record.purchase_type === "plan"
+            ? `Your Adesua ${record.plan} plan is now active.`
+            : `Your purchase of "${record.item_title ?? "this resource"}" is confirmed.`,
+      });
+
+      await admin.from("audit_log").insert({
+        actor_id: user.id,
+        action: "paystack_payment",
+        target: reference,
+        metadata: {
+          plan: record.plan,
+          amount_usd: record.amount_usd,
+          amount_local: record.amount_local,
+          currency: record.currency,
+        },
+      });
+
+      return json({
+        status: "success",
+        plan: record.plan,
+        purchase_type: record.purchase_type,
+        item_type: record.item_type,
+        item_id: record.item_id,
+      });
+    }
+
+    return json({ error: "unknown action" }, 400);
+  } catch (err) {
+    return json({ error: err instanceof Error ? err.message : "unknown error" }, 500);
+  }
+});

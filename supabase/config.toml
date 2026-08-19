@@ -2,3 +2,32 @@ project_id = "oktygrjgcipplasmxxzp"
 
 [functions.reset-pin]
 verify_jwt = false
+
+[functions.admin-data]
+verify_jwt = false
+
+[functions.admin-notify]
+verify_jwt = false
+
+[functions.admin-publish]
+verify_jwt = false
+
+[functions.admin-storage]
+verify_jwt = false
+
+[functions.approve-user]
+verify_jwt = false
+
+[functions.broadcast-announcement]
+verify_jwt = false
+
+[functions.dipa-structure]
+verify_jwt = false
+
+[functions.institution-admin]
+verify_jwt = false
+
+
+
+[functions.paystack-checkout]
+verify_jwt = false

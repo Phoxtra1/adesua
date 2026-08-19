@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useApp, useSaved } from "@/lib/store";
 import { UserLayout } from "./UserLayout";
 import { Input } from "@/components/ui/input";
@@ -12,7 +12,8 @@ import { ThinkDeeperCareerModal } from "@/components/user/ThinkDeeperCareerModal
 import type { Career } from "@/lib/types";
 
 export default function UserCareers() {
-  const careers = useApp((s) => s.careers.filter((c) => c.published));
+  const allCareers = useApp((s) => s.careers);
+  const careers = useMemo(() => allCareers.filter((c) => c.published), [allCareers]);
   const saved = useSaved();
   const toggleSaved = useApp((s) => s.toggleSaved);
   const hasAccess = useApp((s) => s.hasAccess);
@@ -238,6 +239,8 @@ export default function UserCareers() {
                 <p className="text-xs text-muted-foreground">{active.jurisdictions}</p>
               </div>
             )}
+
+            {active && <ThinkDeeperSection career={active} />}
           </div>
         </DialogContent>
       </Dialog>

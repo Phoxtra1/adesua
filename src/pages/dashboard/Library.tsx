@@ -6,14 +6,25 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Bookmark, Search, ExternalLink, Sparkles } from "lucide-react";
-import { toast } from "sonner";
+import { Bookmark, Search, ExternalLink, ArrowLeft, ChevronRight, Library as LibraryIcon } from "lucide-react";
 import { EmptyState } from "@/components/States";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
+import { AskDipa } from "@/components/AskDipa";
+import {
+  LIBRARY_CATEGORIES,
+  ICT_LEVELS,
+  ICT_LEVEL_LABELS,
+  resolveCategory,
+  resolveIctLevel,
+  categoryByKey,
+  type LibraryCategoryKey,
+  type IctLevel,
+} from "@/lib/libraryCategories";
 
 export default function UserLibrary() {
   const navigate = useNavigate();
-  const books = useApp((s) => s.books.filter((b) => b.status === "published"));
+  const allBooks = useApp((s) => s.books);
+  const books = useMemo(() => allBooks.filter((b) => b.status === "published"), [allBooks]);
   const hasAccess = useApp((s) => s.hasAccess);
   const toggleSaved = useApp((s) => s.toggleSaved);
   const saved = useSaved();
@@ -21,31 +32,146 @@ export default function UserLibrary() {
   const [q, setQ] = useState("");
   const [subOpen, setSubOpen] = useState(false);
   const [requiredTier, setRequiredTier] = useState<string>("");
+  const [oneTime, setOneTime] = useState<
+    { priceUsd: number; itemType: string; itemId: string; title: string } | null
+  >(null);
 
-  const list = useMemo(
-    () =>
-      books.filter((b) =>
-        [b.title, b.author, b.category, b.subjectTag]
-          .join(" ")
-          .toLowerCase()
-          .includes(q.toLowerCase()),
-      ),
-    [books, q],
-  );
+  const [category, setCategory] = useState<LibraryCategoryKey | null>(null);
+  const [ictLevel, setIctLevel] = useState<IctLevel | null>(null);
+
+  /** Counts per category / ICT level, derived from existing book metadata. */
+  const grouped = useMemo(() => {
+    const map = new Map<LibraryCategoryKey, typeof books>();
+    for (const b of books) {
+      const key = resolveCategory(b);
+      map.set(key, [...(map.get(key) ?? []), b]);
+    }
+    return map;
+  }, [books]);
+
+  const searching = q.trim().length > 0;
+
+  const matchesQuery = (b: (typeof books)[number]) =>
+    [b.title, b.author, b.category, b.subjectTag, b.level]
+      .join(" ")
+      .toLowerCase()
+      .includes(q.trim().toLowerCase());
+
+  const list = useMemo(() => {
+    if (searching) return books.filter(matchesQuery);
+    if (!category) return [];
+    const inCategory = grouped.get(category) ?? [];
+    if (category === "ict") {
+      if (!ictLevel) return [];
+      return inCategory.filter((b) => resolveIctLevel(b.level) === ictLevel);
+    }
+    return inCategory;
+  }, [books, grouped, category, ictLevel, q, searching]);
 
   const openBook = (b: any) => {
+    // Priced, one-time books skip the subscription tiers entirely.
+    if (b.access === "one_time" && Number(b.price) > 0) {
+      setOneTime({
+        priceUsd: Number(b.price),
+        itemType: "book",
+        itemId: String(b.id),
+        title: b.title,
+      });
+      setRequiredTier("");
+      setSubOpen(true);
+      return;
+    }
     const need = b.access === "external" || b.access === "one_time" ? "free" : b.access;
     if (!hasAccess(need as "free" | "basic" | "growth" | "pro")) {
+      setOneTime(null);
       setRequiredTier(need);
       setSubOpen(true);
       return;
     }
+
     if (b.kind === "external" && b.externalUrl) {
       window.open(b.externalUrl, "_blank", "noopener");
       return;
     }
     navigate(`/library/${b.id}`);
   };
+
+  const crumbLabel = category ? categoryByKey(category).label : null;
+  const dipaTopic = searching
+    ? q.trim()
+    : ictLevel
+      ? `ICT MasterClass — ${ICT_LEVEL_LABELS[ictLevel]}`
+      : crumbLabel ?? "the Adesua library";
+
+  const renderCards = () => (
+    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      {list.map((b) => (
+        <article key={b.id} className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md">
+          <div>
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-[10px] font-bold tracking-wider uppercase text-muted-foreground">
+                {b.category}
+              </span>
+              <button onClick={() => toggleSaved("books", b.id)}>
+                <Bookmark
+                  className={`h-4 w-4 transition-colors ${
+                    saved.books.includes(b.id)
+                      ? "fill-[#E87A24] text-[#E87A24]"
+                      : "text-muted-foreground hover:text-[#E87A24]"
+                  }`}
+                />
+              </button>
+            </div>
+            <h3 className="font-bold font-serif text-slate-900 group-hover:text-[#5B3E96] mt-2 line-clamp-1">
+              {b.title}
+            </h3>
+            <p className="text-xs text-muted-foreground">by {b.author || "Adesua Editorial"}</p>
+
+            <p className="mt-3 text-xs text-muted-foreground line-clamp-2">
+              {b.description}
+            </p>
+
+            <div className="mt-4 flex flex-wrap gap-1.5">
+              <Badge variant="outline" className="text-[10px]">
+                {b.level}
+              </Badge>
+              {b.access !== "free" && (
+                <Badge className="bg-purple-100 text-[#5B3E96] text-[10px] border-none font-semibold">
+                  ✨ {b.access.toUpperCase()}
+                </Badge>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-5 space-y-3">
+            {progress.reading[b.id] !== undefined && (
+              <div className="space-y-1">
+                <div className="flex justify-between text-[10px] text-muted-foreground font-medium">
+                  <span>Reading Progress</span>
+                  <span>{progress.reading[b.id]}%</span>
+                </div>
+                <Progress value={progress.reading[b.id]} className="h-1 bg-slate-100" />
+              </div>
+            )}
+            <div className="flex gap-2">
+              <Button className="action-bg flex-1 font-bold text-xs" onClick={() => openBook(b)}>
+                {b.kind === "external" ? (
+                  <>
+                    External Resource <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+                  </>
+                ) : progress.reading[b.id] !== undefined ? (
+                  "Continue Reading"
+                ) : (
+                  "Start Reading"
+                )}
+              </Button>
+              <AskDipa book={b} label="" variant="outline" className="px-3" />
+            </div>
+          </div>
+        </article>
+      ))}
+    </div>
+  );
 
   return (
     <UserLayout activeKey="library">
@@ -54,6 +180,7 @@ export default function UserLibrary() {
           <h1 className="display text-2xl font-semibold text-[#0F172A]">Library Catalog</h1>
           <p className="text-sm text-muted-foreground mt-1">Adesua study notes, courses, and digital materials</p>
         </div>
+        <AskDipa topic={dipaTopic} label="Ask Dipa" />
       </div>
 
       <div className="relative mb-6 max-w-md">
@@ -66,76 +193,106 @@ export default function UserLibrary() {
         />
       </div>
 
-      {list.length === 0 ? (
-        <EmptyState title="No learning materials found" description="Explore options or update your query." />
-      ) : (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {list.map((b) => (
-            <article key={b.id} className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md">
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-[10px] font-bold tracking-wider uppercase text-muted-foreground">
-                    {b.category}
-                  </span>
-                  <button onClick={() => toggleSaved("books", b.id)}>
-                    <Bookmark
-                      className={`h-4 w-4 transition-colors ${
-                        saved.books.includes(b.id)
-                          ? "fill-[#E87A24] text-[#E87A24]"
-                          : "text-muted-foreground hover:text-[#E87A24]"
-                      }`}
-                    />
-                  </button>
-                </div>
-                <h3 className="font-bold font-serif text-slate-900 group-hover:text-[#5B3E96] mt-2 line-clamp-1">
-                  {b.title}
-                </h3>
-                <p className="text-xs text-muted-foreground">by {b.author || "Adesua Editorial"}</p>
-
-                <p className="mt-3 text-xs text-muted-foreground line-clamp-2">
-                  {b.description}
-                </p>
-
-                <div className="mt-4 flex flex-wrap gap-1.5">
-                  <Badge variant="outline" className="text-[10px]">
-                    {b.level}
-                  </Badge>
-                  {b.access !== "free" && (
-                    <Badge className="bg-purple-100 text-[#5B3E96] text-[10px] border-none font-semibold">
-                      ✨ {b.access.toUpperCase()}
-                    </Badge>
-                  )}
-                </div>
-              </div>
-
-              <div className="mt-5 space-y-3">
-                {progress.reading[b.id] !== undefined && (
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-[10px] text-muted-foreground font-medium">
-                      <span>Reading Progress</span>
-                      <span>{progress.reading[b.id]}%</span>
-                    </div>
-                    <Progress value={progress.reading[b.id]} className="h-1 bg-slate-100" />
-                  </div>
-                )}
-                <Button className="action-bg w-full font-bold text-xs" onClick={() => openBook(b)}>
-                  {b.kind === "external" ? (
-                    <>
-                      External Resource <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
-                    </>
-                  ) : progress.reading[b.id] !== undefined ? (
-                    "Continue Reading"
-                  ) : (
-                    "Start Reading"
-                  )}
-                </Button>
-              </div>
-            </article>
-          ))}
+      {/* Breadcrumb */}
+      {!searching && category && (
+        <div className="mb-5 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 px-2 text-xs"
+            onClick={() => {
+              setCategory(null);
+              setIctLevel(null);
+            }}
+          >
+            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Library
+          </Button>
+          <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+          <button
+            className="hover:text-[#5B3E96]"
+            onClick={() => setIctLevel(null)}
+          >
+            {crumbLabel}
+          </button>
+          {category === "ict" && ictLevel && (
+            <>
+              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+              <span className="text-[#5B3E96]">{ICT_LEVEL_LABELS[ictLevel]}</span>
+            </>
+          )}
         </div>
       )}
 
-      <SubscriptionModal open={subOpen} onOpenChange={setSubOpen} requiredTier={requiredTier} />
+      {searching ? (
+        list.length === 0 ? (
+          <EmptyState title="No learning materials found" description="Explore options or update your query." />
+        ) : (
+          renderCards()
+        )
+      ) : !category ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {LIBRARY_CATEGORIES.map((c) => {
+            const count = (grouped.get(c.key) ?? []).length;
+            return (
+              <button
+                key={c.key}
+                onClick={() => {
+                  setCategory(c.key);
+                  setIctLevel(null);
+                }}
+                className="group flex items-start justify-between gap-3 rounded-2xl border bg-card p-5 text-left shadow-sm transition-all hover:-translate-y-1 hover:shadow-md"
+              >
+                <div>
+                  <div className="mb-2 flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100 text-[#5B3E96]">
+                    <LibraryIcon className="h-4 w-4" />
+                  </div>
+                  <h3 className="font-serif text-base font-bold text-slate-900 group-hover:text-[#5B3E96]">
+                    {c.label}
+                  </h3>
+                  <p className="mt-1 text-xs text-muted-foreground">{c.blurb}</p>
+                  <p className="mt-3 text-[11px] font-semibold text-slate-500">
+                    {count} {count === 1 ? "material" : "materials"}
+                  </p>
+                </div>
+                <ChevronRight className="mt-1 h-4 w-4 text-muted-foreground group-hover:text-[#5B3E96]" />
+              </button>
+            );
+          })}
+        </div>
+      ) : category === "ict" && !ictLevel ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {ICT_LEVELS.map((lv) => {
+            const count = (grouped.get("ict") ?? []).filter((b) => resolveIctLevel(b.level) === lv).length;
+            return (
+              <button
+                key={lv}
+                onClick={() => setIctLevel(lv)}
+                className="group rounded-2xl border bg-card p-5 text-left shadow-sm transition-all hover:-translate-y-1 hover:shadow-md"
+              >
+                <h3 className="font-serif text-base font-bold text-slate-900 group-hover:text-[#5B3E96]">
+                  {ICT_LEVEL_LABELS[lv]}
+                </h3>
+                <p className="mt-1 text-xs text-muted-foreground">ICT MasterClass materials</p>
+                <p className="mt-3 text-[11px] font-semibold text-slate-500">
+                  {count} {count === 1 ? "material" : "materials"}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      ) : list.length === 0 ? (
+        <EmptyState title="No learning materials here yet" description="Published materials for this category will appear here." />
+      ) : (
+        renderCards()
+      )}
+
+      <SubscriptionModal
+        open={subOpen}
+        onOpenChange={setSubOpen}
+        requiredTier={requiredTier}
+        oneTime={oneTime}
+      />
+
     </UserLayout>
   );
 }

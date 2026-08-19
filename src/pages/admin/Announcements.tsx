@@ -6,9 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Megaphone, Trash, Clock } from "lucide-react";
+import { Trash } from "lucide-react";
 import { toast } from "sonner";
-import { EmptyState } from "@/components/States";
 
 export default function AdminAnnouncements() {
   const announcements = useApp((s) => s.announcements);
@@ -39,11 +38,15 @@ export default function AdminAnnouncements() {
     };
 
 
-    await saveAnn(payload);
-    toast.success(`Announcement successfully ${status === "published" ? "broadcast" : "saved"}!`);
-    setTitle("");
-    setBody("");
-    setScheduledFor("");
+    try {
+      await saveAnn(payload);
+      toast.success(`Announcement successfully ${status === "published" ? "broadcast" : "saved"}!`);
+      setTitle("");
+      setBody("");
+      setScheduledFor("");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save this announcement.");
+    }
   };
 
   return (
@@ -73,7 +76,7 @@ export default function AdminAnnouncements() {
               <div className="space-y-1">
                 <Label htmlFor="ann-aud" className="font-bold">Target Audience</Label>
                 <select id="ann-aud" value={audience} onChange={(e) => setAudience(e.target.value)} className="w-full h-10 px-3 border rounded-md bg-background">
-                  <option value="all">All Registered Students</option>
+                  <option value="all">All Registered Learners</option>
                   <option value="JHS">JHS Cohorts</option>
                   <option value="SHS">SHS Cohorts</option>
                   <option value="Tertiary">Tertiary Cohorts</option>

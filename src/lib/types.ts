@@ -9,8 +9,12 @@ export type UserStatus =
 export type Plan = "none" | "basic" | "growth" | "pro";
 
 export interface UploadedDoc {
+  id?: string;
   name: string;
-  dataUrl: string;
+  dataUrl?: string;
+  /** Signed URL for private verification storage objects. */
+  url?: string;
+  path?: string;
   uploadedAt: string;
 }
 
@@ -77,7 +81,7 @@ export interface Book {
   kind: ContentKind;
   category: string;
   subjectTag?: string;
-  level: "JHS" | "SHS" | "Tertiary" | "General";
+  level: "JHS" | "SHS" | "Tertiary" | "Professional" | "General";
   price?: number;
   description: string;
   objectives?: string;
@@ -88,6 +92,9 @@ export interface Book {
   lessons: Lesson[];
   status: ContentStatus;
   dipaNotes?: string;
+  customApplySolve?: string;
+  customReflection?: string;
+  customLeadershipScenario?: string;
   createdAt: string;
   updatedAt: string;
   versions: { at: string; note: string }[];
@@ -110,6 +117,7 @@ export interface Career {
   challenges: string;
   jurisdictions: string;
   published: boolean;
+  customThinkDeeper?: string;
   createdAt: string;
 }
 
@@ -167,6 +175,50 @@ export interface AssessmentResult {
   completedAt: string;
 }
 
+export interface PortfolioProject {
+  id: string;
+  title: string;
+  description: string;
+  kind: "tech" | "tvet" | "business" | "academic" | "other";
+  link?: string;
+  createdAt: string;
+}
+
+export interface Certificate {
+  id: string;
+  title: string;
+  issuer: string;
+  issuedAt: string;
+  category: string;
+  code: string;
+}
+
+export interface BadgeItem {
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
+  unlockedAt: string;
+  category: "ict" | "leadership" | "critical_thinking" | "assessment" | "general";
+}
+
+export interface CriticalThinkingLog {
+  id: string;
+  contextTitle: string;
+  prompt: string;
+  response: string;
+  feedback?: string;
+  completedAt: string;
+}
+
+export interface LeadershipActivity {
+  id: string;
+  scenarioTitle: string;
+  decision: string;
+  reflection: string;
+  completedAt: string;
+}
+
 export interface ProgressState {
   reading: Record<string, number>;
   streak: number;
@@ -174,6 +226,10 @@ export interface ProgressState {
   achievements: string[];
   assessments: AssessmentResult[];
   answers: Record<string, number>;
+  criticalThinkingLogs?: CriticalThinkingLog[];
+  leadershipActivities?: LeadershipActivity[];
+  certificates?: Certificate[];
+  projects?: PortfolioProject[];
 }
 
 export interface SavedState {

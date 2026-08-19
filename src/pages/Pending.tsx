@@ -1,12 +1,14 @@
 import { useNavigate, Navigate } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
 import { Logo } from "@/components/site/Logo";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { PlatformLoader } from "@/components/ui/platform-loader";
-import { Clock, FileUp, LogOut, ShieldCheck, AlertCircle, CheckCircle2, MessageSquare } from "lucide-react";
+import { MessageDialog, MessageList } from "@/components/site/MessageCenter";
+import type { Notification } from "@/lib/types";
+import { Clock, FileUp, LogOut, ShieldCheck, AlertCircle, Bell, MessageSquare } from "lucide-react";
 import { toast } from "sonner";
 
 export default function Pending() {
@@ -16,10 +18,31 @@ export default function Pending() {
   const user = useApp((s) => s.users.find((u) => u.id === currentUserId));
   const notifications = useApp((s) => s.notifications);
   const respond = useApp((s) => s.respondToRequest);
+  const markRead = useApp((s) => s.markRead);
   const signOut = useApp((s) => s.signOut);
   const [message, setMessage] = useState("");
   const [docs, setDocs] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [active, setActive] = useState<Notification | null>(null);
+  // profile row has been synced into the store.
+  const [graceOver, setGraceOver] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setGraceOver(true), 4000);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  // 0. Signing out: hold a stable screen so the approval card never flickers
+  // through intermediate states while the session is being cleared.
+  if (leaving) {
+    return (
+      <div className="fixed inset-0 flex flex-col items-center justify-center bg-[#FAF6F0]">
+        <PlatformLoader size={60} label="Signing out..." />
+      </div>
+    );
+  }
 
   // 1. Loading state guard while initial session & profiles load
   if (!ready) {
@@ -30,8 +53,16 @@ export default function Pending() {
     );
   }
 
-  // 2. Not logged in guard
+  // 2. Not logged in guard (only after the grace period, so the page never
+  // flashes back to the homepage while the session/profile is still resolving)
   if (!user && !currentUserId) {
+    if (!graceOver) {
+      return (
+        <div className="fixed inset-0 flex flex-col items-center justify-center bg-[#FAF6F0]">
+          <PlatformLoader size={60} label="Verifying account status..." />
+        </div>
+      );
+    }
     return <Navigate to="/" replace />;
   }
 
@@ -40,7 +71,11 @@ export default function Pending() {
     return <Navigate to={user.accountType === "admin" ? "/admin" : "/dashboard"} replace />;
   }
 
-  const request = notifications.find(
+  const learnerNotifications = notifications.filter(
+    (n) => n.audience === user?.id || n.audience === "all",
+  );
+  const latestNotification = learnerNotifications[0];
+  const request = learnerNotifications.find(
     (n) => (n.audience === user?.id || n.audience === "all") && n.needsResponse,
   );
 
@@ -124,9 +159,14 @@ export default function Pending() {
         <Button
           variant="ghost"
           className="text-slate-700 hover:text-slate-950 hover:bg-slate-200/50"
-          onClick={() => {
-            void signOut();
-            navigate("/");
+          disabled={leaving}
+          onClick={async () => {
+            setLeaving(true);
+            try {
+              await signOut();
+            } finally {
+              navigate("/", { replace: true });
+            }
           }}
         >
           <LogOut className="mr-2 h-4 w-4" /> Sign out
@@ -172,8 +212,27 @@ export default function Pending() {
             </dl>
           )}
 
+          <section aria-live="polite" className="mt-6">
+            <div className="mb-2 flex items-center gap-2">
+              <Bell className="h-4 w-4 text-slate-700" />
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                Messages from the review team
+              </h2>
+            </div>
+            <MessageList
+              items={learnerNotifications}
+              empty="No messages yet. You will see administrator requests here."
+              onOpen={(n) => {
+                setActive(n);
+                if (!n.read) void markRead(n.id);
+              }}
+            />
+            <MessageDialog notification={active} onOpenChange={(o) => !o && setActive(null)} />
+          </section>
+
+
           {/* Active Verification Request Box */}
-          {request && (
+          {request && user && (
             <div className="mt-6 space-y-4 rounded-xl border border-amber-500/40 bg-amber-50/50 p-5 shadow-xs">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm font-bold text-amber-900">

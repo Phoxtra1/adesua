@@ -34,6 +34,9 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import { toast } from "sonner";
+import { LicensePanel, useLicenseState } from "@/components/institution/LicensePanel";
+import { MembersPanel } from "@/components/institution/MembersPanel";
+
 
 export default function InstitutionPortal() {
   const navigate = useNavigate();
@@ -58,8 +61,10 @@ export default function InstitutionPortal() {
   const [campusName, setCampusName] = useState("");
   const [campusLocation, setCampusLocation] = useState("");
   const [deptName, setDeptName] = useState("");
+  const [deptCampus, setDeptCampus] = useState("");
   const [cohortName, setCohortName] = useState("");
   const [cohortYear, setCohortYear] = useState("");
+  const [cohortDept, setCohortDept] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("institution_staff");
   const [selectedBookId, setSelectedBookId] = useState("");
@@ -941,6 +946,16 @@ export default function InstitutionPortal() {
                     <Label htmlFor="coh-year" className="text-xs font-semibold">Academic Year</Label>
                     <Input id="coh-year" value={cohortYear} onChange={(e) => setCohortYear(e.target.value)} placeholder="e.g. 2025/2026" className="h-10 text-xs" />
                   </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="coh-dept" className="text-xs font-semibold">Department</Label>
+                    <select id="coh-dept" value={cohortDept} onChange={(e) => setCohortDept(e.target.value)} className="w-full h-10 px-3 border border-slate-200 rounded-md bg-white text-xs">
+                      <option value="">Unassigned</option>
+                      {departments.map((d) => (
+                        <option key={d.id} value={d.id}>{d.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
                   <Button type="submit" disabled={actionBusy} className="w-full bg-[#E87A24] hover:bg-[#0F172A] text-white font-bold h-10 text-xs mt-2">
                     Create Cohort
                   </Button>

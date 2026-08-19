@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Trash2, Edit, Plus, Compass } from "lucide-react";
+import { Trash2, Edit, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
 
@@ -32,6 +32,7 @@ export default function AdminCareers() {
   const [risks, setRisks] = useState("");
   const [challenges, setChallenges] = useState("");
   const [jurisdictions, setJurisdictions] = useState("");
+  const [customThinkDeeper, setCustomThinkDeeper] = useState("");
 
   const handleOpenForm = (c: any = null) => {
     if (c) {
@@ -48,6 +49,7 @@ export default function AdminCareers() {
       setRisks(c.risks || "");
       setChallenges(c.challenges || "");
       setJurisdictions(c.jurisdictions || "");
+      setCustomThinkDeeper(c.customThinkDeeper || "");
     } else {
       setActiveCareer(null);
       setName("");
@@ -62,6 +64,7 @@ export default function AdminCareers() {
       setRisks("");
       setChallenges("");
       setJurisdictions("");
+      setCustomThinkDeeper("");
     }
     setOpen(true);
   };
@@ -87,13 +90,28 @@ export default function AdminCareers() {
       risks,
       challenges,
       jurisdictions,
+      customThinkDeeper,
       published: activeCareer ? activeCareer.published : true,
       createdAt: activeCareer ? activeCareer.createdAt : now(),
     };
 
-    await saveCareer(payload);
-    toast.success(`Career Pathway ${activeCareer ? "updated" : "created"} successfully!`);
-    setOpen(false);
+    try {
+      await saveCareer(payload);
+      toast.success(`Career Pathway ${activeCareer ? "updated" : "created"} successfully!`);
+      setOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save this pathway.");
+    }
+  };
+
+  const setCareerPublished = async (c: any, published: boolean) => {
+    try {
+      await saveCareer({ ...c, published });
+      if (published) toast.success(`"${c.name}" pathway published to learner dashboard.`);
+      else toast.warning(`"${c.name}" pathway reverted to draft mode.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not update this pathway.");
+    }
   };
 
   return (
@@ -145,11 +163,7 @@ export default function AdminCareers() {
                         size="sm"
                         variant="outline"
                         className="h-8 text-xs font-semibold text-emerald-700 border-emerald-200 bg-emerald-50 hover:bg-emerald-100"
-                        onClick={async () => {
-                          const updated = { ...c, published: true };
-                          await saveCareer(updated);
-                          toast.success(`"${c.name}" pathway published to student dashboard.`);
-                        }}
+                        onClick={() => setCareerPublished(c, true)}
                       >
                         Publish
                       </Button>
@@ -158,11 +172,7 @@ export default function AdminCareers() {
                         size="sm"
                         variant="outline"
                         className="h-8 text-xs font-semibold text-slate-600 hover:bg-slate-100"
-                        onClick={async () => {
-                          const updated = { ...c, published: false };
-                          await saveCareer(updated);
-                          toast.warning(`"${c.name}" pathway reverted to draft mode.`);
-                        }}
+                        onClick={() => setCareerPublished(c, false)}
                       >
                         Unpublish
                       </Button>
@@ -265,6 +275,20 @@ export default function AdminCareers() {
                 <Label htmlFor="c-chall" className="font-bold">Day-To-Day Challenges</Label>
                 <Textarea id="c-chall" value={challenges} onChange={(e) => setChallenges(e.target.value)} placeholder="Long commuting shifts, changing codes..." className="min-h-[50px]" />
               </div>
+            </div>
+
+            <div className="space-y-1 p-3 bg-purple-50 rounded-xl border border-purple-100">
+              <Label htmlFor="c-think" className="font-bold text-[#5B3E96]">Custom Think Deeper Content (Optional)</Label>
+              <p className="text-[10px] text-slate-500 mb-1">
+                If custom scenarios are provided below, Dipa AI will present them during learner evaluation. If left empty, Dipa automatically generates Think Deeper case studies and scenarios from the career info.
+              </p>
+              <Textarea
+                id="c-think"
+                value={customThinkDeeper}
+                onChange={(e) => setCustomThinkDeeper(e.target.value)}
+                placeholder="Specify custom case studies, reflection questions, or decision scenarios..."
+                className="bg-background min-h-[70px]"
+              />
             </div>
 
             <Button type="submit" className="action-bg w-full font-bold py-2.5 mt-4 text-xs">

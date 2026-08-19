@@ -34,7 +34,6 @@ import {
   Menu,
   Megaphone,
   Settings,
-  ShieldCheck,
   Trash2,
   Users,
   MessageSquare,
@@ -187,8 +186,8 @@ function UsersPanel() {
 
   const PRESET_TEMPLATES = [
     {
-      label: "Student ID Card",
-      text: "Please upload a clear scanned copy or photo of your official Student ID card for account verification."
+      label: "Learner ID Card",
+      text: "Please upload a clear scanned copy or photo of your official Learner / Student ID card for account verification."
     },
     {
       label: "Enrollment Proof",
@@ -856,7 +855,7 @@ function AdminSettings() {
 
 export default function Admin() {
   const navigate = useNavigate();
-  const admin = useApp((s) => s.users.find((u) => u.id === s.currentUserId));
+  const admin = useApp((s) => s.users.find((u) => u.id === s.currentUserId && u.accountType === "admin"));
   const signOut = useApp((s) => s.signOut);
   const [active, setActive] = useState<Key>("overview");
   const [open, setOpen] = useState(false);
@@ -900,7 +899,7 @@ export default function Admin() {
         <div className="mb-6 px-2"><Logo to="/admin" /></div>
         <NavList />
         <div className="mt-auto border-t pt-4">
-          <p className="truncate px-3 text-xs text-muted-foreground">{admin?.name ?? "Adesua administrator"}</p>
+          <p className="truncate px-3 text-xs text-muted-foreground">{admin?.name ?? "System Administrator"}</p>
           <Button variant="ghost" className="mt-2 w-full justify-start" onClick={() => { signOut(); navigate("/"); }}>
             <LogOut className="mr-2 h-4 w-4" /> Sign out
           </Button>

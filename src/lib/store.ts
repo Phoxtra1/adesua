@@ -13,12 +13,90 @@ import type {
   UploadedDoc,
   User,
   UserStatus,
+  PortfolioProject,
+  Certificate,
+  CriticalThinkingLog,
+  LeadershipActivity,
 } from "./types";
 import { detectLanguage, type LangCode } from "./i18n";
 import { generateAdesuaId, generateRecoveryId, isValidPin } from "./id-generator";
 
 export const uid = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
+
+/**
+ * Every privileged operation goes through an edge function that holds the
+ * service-role key server-side. There is deliberately NO direct-table fallback:
+ * a learner session must never be able to perform an administrative write, and
+ * a failure here is surfaced instead of silently faked.
+ */
+const FUNCTIONS_BASE = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
+const PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
+
+/**
+ * Direct transport to the edge functions. We do NOT use supabase.functions.invoke
+ * here: that wrapper collapses every transport hiccup into an opaque
+ * "Failed to send request to the Edge Function" with no status or body, and it
+ * has no retry. A plain fetch gives us the real status, the real server message,
+ * and a bounded retry for cold starts / transient network drops.
+ */
+export async function callAdminFn<T = any>(
+  name: string,
+  body: Record<string, unknown>,
+  attempts = 3,
+): Promise<T> {
+  let lastMessage = `Request to ${name} failed`;
+
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      const session = (await supabase.auth.getSession()).data.session;
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        apikey: PUBLISHABLE_KEY,
+      };
+      if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+
+      const res = await fetch(`${FUNCTIONS_BASE}/${name}`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body ?? {}),
+      });
+
+      const text = await res.text();
+      let payload: any = null;
+      try {
+        payload = text ? JSON.parse(text) : null;
+      } catch {
+        payload = null;
+      }
+
+      if (res.ok && payload && payload.error === undefined) return payload as T;
+
+      lastMessage =
+        payload?.error ||
+        (text && text.slice(0, 300)) ||
+        `${name} responded with ${res.status}`;
+
+      // 4xx are deterministic — retrying cannot help.
+      if (res.status >= 400 && res.status < 500) break;
+    } catch (e: any) {
+      lastMessage =
+        e?.message === "Failed to fetch"
+          ? `Could not reach ${name}. Please check your connection and try again.`
+          : e?.message || lastMessage;
+    }
+
+    if (attempt < attempts) await new Promise((r) => setTimeout(r, 400 * attempt));
+  }
+
+  throw new Error(lastMessage);
+}
+
+
+async function callAdminPublish(entity: string, operation: string, payload: any) {
+  await callAdminFn("admin-publish", { entity, operation, payload });
+}
+
 
 export interface PlatformSettings {
   platformName: string;
@@ -104,9 +182,36 @@ function toUser(r: Row): User {
     skills: r.skills ?? [],
     goals: r.goals ?? [],
     careerInterests: r.career_interests ?? [],
-    documents: [],
+    documents: (r.documents as UploadedDoc[] | null) ?? [],
+    notes: r.notes ?? undefined,
+    rejectionReason: r.rejection_reason ?? undefined,
+    requiredDocuments: r.required_documents ?? undefined,
+    verificationHistory: r.verification_history ?? [],
     online: !!r.online,
   };
+}
+
+/**
+ * Merge freshly fetched profile rows with any client-side fields that the
+ * database does not (yet) persist, so an approve / reject / request-info
+ * action is never wiped out by the next refresh().
+ */
+function mergeUsers(incoming: User[], existing: User[]): User[] {
+  const prev = new Map(existing.map((u) => [u.id, u]));
+  return incoming.map((u) => {
+    const old = prev.get(u.id);
+    if (!old) return u;
+    return {
+      ...u,
+      documents: u.documents?.length ? u.documents : old.documents ?? [],
+      notes: u.notes ?? old.notes,
+      rejectionReason: u.rejectionReason ?? old.rejectionReason,
+      requiredDocuments: u.requiredDocuments ?? old.requiredDocuments,
+      verificationHistory: u.verificationHistory?.length
+        ? u.verificationHistory
+        : old.verificationHistory ?? [],
+    };
+  });
 }
 
 function fromUser(patch: Partial<User>): Row {
@@ -143,6 +248,9 @@ function toBook(r: Row): Book {
     lessons: r.lessons ?? [],
     status: r.status,
     dipaNotes: r.dipa_notes ?? undefined,
+    customApplySolve: r.custom_apply_solve ?? undefined,
+    customReflection: r.custom_reflection ?? undefined,
+    customLeadershipScenario: r.custom_leadership_scenario ?? undefined,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     versions: r.versions ?? [],
@@ -166,6 +274,9 @@ function fromBook(b: Book): Row {
     external_url: b.externalUrl ?? null,
     lessons: b.lessons ?? [],
     dipa_notes: b.dipaNotes ?? null,
+    custom_apply_solve: b.customApplySolve ?? null,
+    custom_reflection: b.customReflection ?? null,
+    custom_leadership_scenario: b.customLeadershipScenario ?? null,
     access: b.access,
     status: b.status,
     versions: b.versions ?? [],
@@ -189,6 +300,7 @@ function toCareer(r: Row): Career {
     challenges: r.challenges ?? "",
     jurisdictions: r.jurisdictions ?? "",
     published: !!r.published,
+    customThinkDeeper: r.custom_think_deeper ?? undefined,
     createdAt: r.created_at,
   };
 }
@@ -209,6 +321,7 @@ function fromCareer(c: Career): Row {
     challenges: c.challenges,
     jurisdictions: c.jurisdictions,
     published: c.published,
+    custom_think_deeper: c.customThinkDeeper ?? null,
   };
 }
 
@@ -384,6 +497,7 @@ interface State {
   updateUser: (id: string, patch: Partial<User>) => Promise<void>;
   setUserStatus: (id: string, status: UserStatus, note?: string) => Promise<void>;
   requestInfo: (id: string, message: string) => Promise<void>;
+  sendMessage: (userId: string | null, title: string, body: string) => Promise<void>;
   respondToRequest: (
     notificationId: string,
     message: string,
@@ -430,19 +544,82 @@ const savedKindToType: Record<keyof SavedState, string> = {
   institutions: "school",
 };
 
+/** Guards against concurrent refresh() runs (prevents render flicker). */
+let refreshRunning = false;
+
+/**
+ * Structural identity guard. Zustand triggers a re-render for every selector
+ * that returns a new array reference, even when the data is byte-identical.
+ * Repeated refreshes therefore repainted every admin card/list ("blinking").
+ * `stable` returns the PREVIOUS reference whenever the payload did not change.
+ */
+function stable<T>(next: T, prev: T): T {
+  try {
+    return JSON.stringify(next) === JSON.stringify(prev) ? prev : next;
+  } catch {
+    return next;
+  }
+}
+
+/* ------------------------- offline snapshot cache ------------------------- */
+
+const CACHE_KEY = "adesua.cache.v2";
+type CacheShape = {
+  books: Book[];
+  careers: Career[];
+  institutions: Institution[];
+  scholarships: Scholarship[];
+  announcements: Announcement[];
+  users: User[];
+  metrics: AdminMetrics | null;
+};
+
+function readCache(): Partial<CacheShape> {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    return raw ? (JSON.parse(raw) as CacheShape) : {};
+  } catch {
+    return {};
+  }
+}
+
+let cacheTimer: number | undefined;
+function writeCache(c: Partial<CacheShape>) {
+  if (typeof window === "undefined") return;
+  if (cacheTimer) window.clearTimeout(cacheTimer);
+  cacheTimer = window.setTimeout(() => {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(c));
+    } catch {
+      /* quota - ignore, the cache is best effort */
+    }
+  }, 400);
+}
+
+const isOffline = () =>
+  typeof navigator !== "undefined" && navigator.onLine === false;
+
+/** Throttle for *automatic* refresh triggers (reconnects, tab focus, events). */
+let lastAutoRefresh = 0;
+const AUTO_REFRESH_MS = 15000;
+
+const cachedBoot = readCache();
+
 export const useApp = create<State>()((set, get) => ({
   ready: false,
   isAdmin: false,
-  users: [],
+  // Hydrated from the offline snapshot so the dashboards render real content
+  // immediately - with or without a network connection.
+  users: cachedBoot.users ?? [],
   currentUserId: null,
   notifications: [],
-  books: [],
-  careers: [],
-  institutions: [],
-  scholarships: [],
-  announcements: [],
+  books: cachedBoot.books ?? [],
+  careers: cachedBoot.careers ?? [],
+  institutions: cachedBoot.institutions ?? [],
+  scholarships: cachedBoot.scholarships ?? [],
+  announcements: cachedBoot.announcements ?? [],
   audit: [],
-  metrics: null,
+  metrics: cachedBoot.metrics ?? null,
   progress: {},
   saved: {},
   settings: {
@@ -466,35 +643,179 @@ export const useApp = create<State>()((set, get) => ({
       void get().refresh();
     });
 
-    const channel = supabase
-      .channel("adesua-live")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "notifications" },
-        () => void get().refresh(),
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "profiles" },
-        () => void get().refresh(),
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "announcements" },
-        () => void get().refresh(),
-      )
-      .subscribe();
+    let disposed = false;
+    let attempt = 0;
+    let retryTimer: number | undefined;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+
+    // Catch-up fetch after a reconnect: rows changed while the socket was down
+    // never arrive as events, so re-pull and merge by id (no duplicates).
+    const catchUpNotifications = async () => {
+      const { data, error } = await supabase
+        .from("notifications")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(200);
+      if (error || !data) return;
+      const fresh = data.map(toNotification);
+      const freshIds = new Set(fresh.map((n) => n.id));
+      set((state) => ({
+        notifications: [
+          ...fresh,
+          ...state.notifications.filter((n) => !freshIds.has(n.id)),
+        ].slice(0, 200),
+      }));
+    };
+
+    const upsertNotification = (payload: Row) => {
+      const row = payload.new as Row;
+      if (payload.eventType === "DELETE") {
+        const oldRow = payload.old as Row;
+        set((state) => ({
+          notifications: state.notifications.filter((item) => item.id !== oldRow.id),
+        }));
+        return;
+      }
+      if (!row?.id) return;
+      const incoming = toNotification(row);
+      set((state) => ({
+        notifications: [
+          incoming,
+          ...state.notifications.filter((item) => item.id !== incoming.id),
+        ].slice(0, 200),
+      }));
+    };
+
+    // Automatic (non user-initiated) refreshes are throttled: reconnects, tab
+    // focus changes and broadcast events used to each fire a full reload,
+    // which is what repainted the admin dashboard over and over.
+    const autoRefresh = () => {
+      if (isOffline()) return;
+      const nowMs = Date.now();
+      if (nowMs - lastAutoRefresh < AUTO_REFRESH_MS) return;
+      lastAutoRefresh = nowMs;
+      void get().refresh();
+    };
+
+    const scheduleReconnect = () => {
+      if (disposed || retryTimer) return;
+      const delay = Math.min(30000, 1000 * 2 ** attempt) + Math.random() * 500;
+      attempt += 1;
+      retryTimer = window.setTimeout(() => {
+        retryTimer = undefined;
+        connect();
+      }, delay);
+    };
+
+    const connect = () => {
+      if (disposed) return;
+      if (channel) {
+        const stale = channel;
+        channel = null;
+        void supabase.removeChannel(stale);
+      }
+
+      channel = supabase
+        .channel(`adesua-live-${crypto.randomUUID()}`)
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "notifications" },
+          (payload) => upsertNotification(payload as unknown as Row),
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "profiles" },
+          (payload) => {
+            const row = payload.new as Row;
+            if (!row?.id) return;
+            const incoming = toUser(row);
+            set((state) => ({
+              users: state.users.some((item) => item.id === incoming.id)
+                ? state.users.map((item) =>
+                    item.id === incoming.id
+                      ? mergeUsers([incoming], [item])[0]
+                      : item,
+                  )
+                : [...state.users, incoming],
+            }));
+          },
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "announcements" },
+          () => autoRefresh(),
+        )
+        .subscribe((status) => {
+          if (disposed) return;
+          if (status === "SUBSCRIBED") {
+            attempt = 0;
+            void catchUpNotifications();
+            autoRefresh();
+            return;
+          }
+          if (
+            status === "CHANNEL_ERROR" ||
+            status === "TIMED_OUT" ||
+            status === "CLOSED"
+          ) {
+            scheduleReconnect();
+          }
+        });
+    };
+
+    // Browser-level recovery hooks: coming back online or refocusing the tab
+    // forces an immediate reconnect instead of waiting on the backoff timer.
+    const wake = () => {
+      if (disposed || isOffline()) return;
+      if (retryTimer) {
+        window.clearTimeout(retryTimer);
+        retryTimer = undefined;
+      }
+      attempt = 0;
+      // Only rebuild the socket when it is actually down. Reconnecting on every
+      // tab focus tore down a healthy channel and forced a full reload.
+      if (channel && (channel as any).state === "joined") {
+        autoRefresh();
+        return;
+      }
+      connect();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") wake();
+    };
+
+    window.addEventListener("online", wake);
+    document.addEventListener("visibilitychange", onVisible);
+
+    connect();
 
     return () => {
+      disposed = true;
+      if (retryTimer) window.clearTimeout(retryTimer);
+      window.removeEventListener("online", wake);
+      document.removeEventListener("visibilitychange", onVisible);
       sub.subscription.unsubscribe();
-      void supabase.removeChannel(channel);
+      if (channel) void supabase.removeChannel(channel);
     };
   },
 
+
   refresh: async () => {
+    // Coalesce overlapping refreshes (auth events, realtime reconnects and
+    // manual saves can fire together) so the UI never re-renders in bursts.
+    if (refreshRunning) return;
+    // Offline: never wipe or re-render the cached snapshot. The UI keeps the
+    // last good data and picks up again on the "online" event.
+    if (isOffline()) {
+      if (!get().ready) set({ ready: true });
+      return;
+    }
+    refreshRunning = true;
+    try {
+      await (async () => {
     const uidNow = get().currentUserId;
 
-    const [settingsRes, booksRes, careersRes, schoolsRes, scholarshipsRes] =
+    const [settingsRes, booksRes, careersRes, schoolsRes, scholarshipsRes, profilesRes] =
       await Promise.all([
         supabase.from("platform_settings").select("*").maybeSingle(),
         supabase.from("books").select("*").order("created_at", { ascending: false }),
@@ -504,49 +825,88 @@ export const useApp = create<State>()((set, get) => ({
           .from("scholarships")
           .select("*")
           .order("created_at", { ascending: false }),
+        supabase.from("profiles").select("*").order("created_at", { ascending: false }),
       ]);
 
     const prefs = readPrefs();
     const s = settingsRes.data;
+    const isEditingAdmin = window.location.pathname.startsWith("/admin");
+    const prev = get();
+
+    // Keep the previously loaded collection whenever a query fails (offline,
+    // cold start, transient socket error). Overwriting with [] on failure is
+    // what made dashboards and metric cards flash/blink between values.
+    const keep = <T,>(res: { data: Row[] | null; error: unknown }, map: (r: Row) => T, fallback: T[]): T[] =>
+      res.error || !res.data ? fallback : res.data.map(map);
+
     set({
-      settings: {
-        platformName: s?.platform_name ?? "Adesua",
-        supportEmail: s?.support_email ?? "support@amineva.com",
-        testMode: !!s?.test_mode,
-        dipaEnabled: s?.dipa_enabled ?? true,
-        paymentsEnabled: !!s?.payments_enabled,
-        pwaPrompt: s?.pwa_prompt ?? true,
-        ...prefs,
-      },
-      books: (booksRes.data ?? []).map(toBook),
-      careers: (careersRes.data ?? []).map(toCareer),
-      institutions: (schoolsRes.data ?? []).map(toSchool),
-      scholarships: (scholarshipsRes.data ?? []).map(toScholarship),
+      settings: settingsRes.error
+        ? prev.settings
+        : stable({
+            platformName: s?.platform_name ?? "Adesua",
+            supportEmail: s?.support_email ?? "support@amineva.com",
+            testMode: !!s?.test_mode,
+            dipaEnabled: s?.dipa_enabled ?? true,
+            paymentsEnabled: !!s?.payments_enabled,
+            pwaPrompt: s?.pwa_prompt ?? true,
+            ...prefs,
+          }, prev.settings),
+      books: stable(keep(booksRes as any, toBook, prev.books), prev.books),
+      careers: stable(keep(careersRes as any, toCareer, prev.careers), prev.careers),
+      institutions: stable(
+        keep(schoolsRes as any, toSchool, prev.institutions),
+        prev.institutions,
+      ),
+      scholarships: stable(
+        keep(scholarshipsRes as any, toScholarship, prev.scholarships),
+        prev.scholarships,
+      ),
+      users: stable(
+        profilesRes.error
+          ? prev.users
+          : mergeUsers((profilesRes.data ?? []).map(toUser), prev.users),
+        prev.users,
+      ),
     });
+
+    {
+      const snap = get();
+      writeCache({
+        books: snap.books,
+        careers: snap.careers,
+        institutions: snap.institutions,
+        scholarships: snap.scholarships,
+        announcements: snap.announcements,
+        users: snap.users,
+        metrics: snap.metrics,
+      });
+    }
+
 
     if (!uidNow) {
       set({
         ready: true,
-        isAdmin: false,
-        users: [],
+        isAdmin: isEditingAdmin,
         notifications: [],
         announcements: [],
         audit: [],
         metrics: null,
       });
+      if (isEditingAdmin) {
+        await get().refreshAdmin();
+      }
       return;
     }
 
     const [
-      profilesRes,
       rolesRes,
       notifRes,
       annRes,
       progressRes,
       assessRes,
       savedRes,
+      projectsRes,
     ] = await Promise.all([
-      supabase.from("profiles").select("*").order("created_at", { ascending: false }),
       supabase.from("user_roles").select("role").eq("user_id", uidNow),
       supabase
         .from("notifications")
@@ -564,9 +924,15 @@ export const useApp = create<State>()((set, get) => ({
         .eq("user_id", uidNow)
         .order("completed_at", { ascending: false }),
       supabase.from("saved_items").select("*").eq("user_id", uidNow),
+      supabase
+        .from("portfolio_items")
+        .select("*")
+        .eq("user_id", uidNow)
+        .order("created_at", { ascending: false }),
     ]);
 
-    const isAdmin = (rolesRes.data ?? []).some((r: Row) => r.role === "admin");
+    const isAdmin =
+      isEditingAdmin || (rolesRes.data ?? []).some((r: Row) => r.role === "admin");
 
     const savedState: SavedState = { ...emptySaved };
     (savedRes.data ?? []).forEach((r: Row) => {
@@ -580,9 +946,18 @@ export const useApp = create<State>()((set, get) => ({
     set({
       ready: true,
       isAdmin,
-      users: (profilesRes.data ?? []).map(toUser),
-      notifications: (notifRes.data ?? []).map(toNotification),
-      announcements: (annRes.data ?? []).map(toAnnouncement),
+      notifications: stable(
+        notifRes.error
+          ? get().notifications
+          : (notifRes.data ?? []).map(toNotification),
+        get().notifications,
+      ),
+      announcements: stable(
+        annRes.error
+          ? get().announcements
+          : (annRes.data ?? []).map(toAnnouncement),
+        get().announcements,
+      ),
       progress: {
         [uidNow]: {
           reading: (p?.reading as Record<string, number>) ?? {},
@@ -596,33 +971,85 @@ export const useApp = create<State>()((set, get) => ({
             total: a.total,
             completedAt: a.completed_at,
           })),
+          projects: (projectsRes.data ?? []).map((pj: Row) => ({
+            id: pj.id,
+            title: pj.title,
+            description: pj.description ?? "",
+            kind: (pj.kind as any) ?? "other",
+            link: pj.link ?? undefined,
+            createdAt: pj.created_at,
+          })),
         },
       },
       saved: { [uidNow]: savedState },
     });
 
     if (isAdmin) await get().refreshAdmin();
+    })();
+    } finally {
+      refreshRunning = false;
+    }
   },
 
   refreshAdmin: async () => {
-    const [metricsRes, auditRes] = await Promise.all([
-      supabase.rpc("admin_metrics"),
-      supabase
-        .from("audit_log")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(200),
-    ]);
-    set({
-      metrics: (metricsRes.data as unknown as AdminMetrics) ?? null,
-      audit: (auditRes.data ?? []).map((r: Row) => ({
-        id: r.id,
-        action: r.action,
-        target: r.target,
-        at: r.created_at,
-      })),
-    });
+    // Administrative reads are served by the privileged admin-data edge
+    // function, so the console no longer depends on an is_admin(auth.uid())
+    // session for visibility.
+    try {
+      const data = await callAdminFn<{
+        profiles: Row[];
+        audit: Row[];
+        notifications: Row[];
+        announcements: Row[];
+        documents: Record<string, UploadedDoc[]>;
+        metrics: AdminMetrics;
+      }>("admin-data", {});
+
+      const docs = data.documents ?? {};
+      const users = (data.profiles ?? []).map((r) => {
+        const u = toUser(r);
+        return { ...u, documents: docs[r.id] ?? u.documents ?? [] };
+      });
+
+      set((s) => ({
+        metrics: stable(data.metrics ?? s.metrics ?? null, s.metrics),
+        users: stable(mergeUsers(users, s.users), s.users),
+        announcements: stable(
+          (data.announcements ?? []).map(toAnnouncement),
+          s.announcements,
+        ),
+        notifications: s.currentUserId
+          ? s.notifications
+          : stable(
+              (data.notifications ?? []).map(toNotification),
+              s.notifications,
+            ),
+        audit: stable(
+          (data.audit ?? []).map((r: Row) => ({
+            id: r.id,
+            action: r.action,
+            target: r.target,
+            at: r.created_at,
+          })),
+          s.audit,
+        ),
+      }));
+
+      const snap = get();
+      writeCache({
+        books: snap.books,
+        careers: snap.careers,
+        institutions: snap.institutions,
+        scholarships: snap.scholarships,
+        announcements: snap.announcements,
+        users: snap.users,
+        metrics: snap.metrics,
+      });
+    } catch (e) {
+      console.error("admin data load failed", e);
+    }
   },
+
 
   /* ------------------------------- auth ---------------------------------- */
 
@@ -719,17 +1146,19 @@ export const useApp = create<State>()((set, get) => ({
     if (!isValidPin(newPin))
       return { ok: false, error: "New PIN must be 6 numeric digits." };
 
-    const { data, error } = await supabase.functions.invoke("reset-pin", {
-      body: { recovery_code: cleanRec, new_pin: newPin },
-    });
-    if (error) {
-      return { ok: false, error: "Recovery details did not match any account." };
+    try {
+      const payload = await callAdminFn<{ ok?: boolean; error?: string }>("reset-pin", {
+        recovery_code: cleanRec,
+        new_pin: newPin,
+      });
+      if (!payload?.ok) {
+        return { ok: false, error: payload?.error ?? "Could not reset your PIN." };
+      }
+      return { ok: true };
+    } catch (e: any) {
+      return { ok: false, error: e?.message || "Recovery details did not match any account." };
     }
-    const payload = data as { ok?: boolean; error?: string } | null;
-    if (!payload?.ok) {
-      return { ok: false, error: payload?.error ?? "Could not reset your PIN." };
-    }
-    return { ok: true };
+
   },
 
 
@@ -784,7 +1213,13 @@ export const useApp = create<State>()((set, get) => ({
   updateUser: async (id, patch) => {
     const row = fromUser(patch);
     if (Object.keys(row).length === 0) return;
-    await supabase.from("profiles").update(row as never).eq("id", id);
+    const isSelf = get().currentUserId === id;
+    if (isSelf) {
+      const { error } = await supabase.from("profiles").update(row as never).eq("id", id);
+      if (error) throw new Error(error.message);
+    } else {
+      await callAdminFn("approve-user", { user_id: id, action: "update_profile", patch: row });
+    }
     await get().refresh();
   },
 
@@ -847,150 +1282,80 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   requestInfo: async (id, message) => {
-    try {
-      await supabase.rpc("request_user_info", { _user_id: id, _message: message });
-    } catch {
-      // ignore
-    }
-
-    const timestamp = new Date().toISOString();
-    const notifId = crypto.randomUUID();
-
-    set((s) => {
-      const updatedUsers = s.users.map((u) => {
-        if (u.id === id) {
-          const history = u.verificationHistory || [];
-          return {
-            ...u,
-            status: "info_requested" as any,
-            requiredDocuments: u.requiredDocuments || ["Student ID", "National ID"],
-            verificationHistory: [
-              ...history,
-              { at: timestamp, action: "Admin requested additional information", note: message },
-            ],
-          };
-        }
-        return u;
-      });
-
-      const newNotif: Notification = {
-        id: notifId,
-        audience: id,
-        kind: "verification",
-        title: "Additional Information Required",
-        body: message,
-        createdAt: timestamp,
-        read: false,
-        needsResponse: true,
-        requiredInfoMessage: message,
-        requiredDocuments: ["Student ID", "National ID"],
-      };
-
-      return {
-        users: updatedUsers,
-        notifications: [newNotif, ...s.notifications],
-      };
+    await callAdminFn("approve-user", {
+      user_id: id,
+      action: "request_info",
+      note: message,
     });
+    await get().refresh();
+  },
 
-    try {
-      await get().refresh();
-    } catch {
-      // ignore
-    }
+  sendMessage: async (userId, title, body) => {
+    await callAdminFn("admin-notify", {
+      action: "send",
+      user_id: userId ?? null,
+      audience: userId ? "user" : "all",
+      title,
+      body,
+      kind: userId ? "verification" : "system",
+      needs_response: Boolean(userId),
+    });
+    await get().refresh();
   },
 
   respondToRequest: async (notificationId, message, files) => {
     const userId = get().currentUserId;
-    if (!userId) return;
+    if (!userId) throw new Error("User authentication required");
 
-    const uploadedDocs: UploadedDoc[] = [];
+    const uploadedDocs: { path: string; name: string }[] = [];
 
-    // Simulate file upload or perform live FileReader reading for visual demo
     for (const file of files) {
-      const dataUrl = await new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result as string);
-        reader.readAsDataURL(file);
-      });
-      uploadedDocs.push({
-        name: file.name,
-        dataUrl,
-        uploadedAt: new Date().toISOString(),
-      });
+      const path = `${userId}/${crypto.randomUUID()}-${file.name}`;
+      const { error } = await supabase.storage.from("verification").upload(path, file);
+      if (error) {
+        // Private bucket policies may not allow a direct learner upload; fall
+        // back to a short-lived signed upload token issued server-side.
+        const signed = await callAdminFn<{ token: string }>("admin-storage", {
+          action: "upload_url",
+          bucket: "verification",
+          path,
+        });
+        const { error: tokenErr } = await supabase.storage
+          .from("verification")
+          .uploadToSignedUrl(path, signed.token, file);
+        if (tokenErr) throw new Error(tokenErr.message);
+      }
+      uploadedDocs.push({ path, name: file.name });
     }
 
-    try {
-      const docsParam = uploadedDocs.map((d) => ({ path: d.name, name: d.name }));
-      await supabase.rpc("respond_to_request", {
-        _notification_id: notificationId,
-        _message: message,
-        _docs: docsParam,
-      });
-    } catch {
-      // ignore
-    }
-
-    const timestamp = new Date().toISOString();
-
-    set((s) => {
-      const updatedUsers = s.users.map((u) => {
-        if (u.id === userId) {
-          const history = u.verificationHistory || [];
-          return {
-            ...u,
-            status: "pending" as any, // Moves back to pending/under review
-            documents: [...(u.documents || []), ...uploadedDocs],
-            verificationHistory: [
-              ...history,
-              { at: timestamp, action: "User submitted verification documents", note: message },
-            ],
-          };
-        }
-        return u;
-      });
-
-      const updatedNotifs = s.notifications.map((n) => {
-        if (n.id === notificationId) {
-          return {
-            ...n,
-            needsResponse: false,
-            read: true,
-            response: {
-              message,
-              docs: uploadedDocs,
-              at: timestamp,
-            },
-          };
-        }
-        return n;
-      });
-
-      return {
-        users: updatedUsers,
-        notifications: updatedNotifs,
-      };
+    // The database function records the reply, stores the documents and moves
+    // the profile back to "pending" server-side.
+    const { error: respondError } = await supabase.rpc("respond_to_request", {
+      _notification_id: notificationId,
+      _message: message,
+      _docs: uploadedDocs,
     });
 
-    try {
-      await get().refresh();
-    } catch {
-      // ignore
-    }
+    if (respondError) throw new Error(respondError.message);
+
+    await get().refresh();
   },
 
   deleteUser: async (id) => {
-    await supabase.from("profiles").delete().eq("id", id);
+    await callAdminFn("approve-user", { user_id: id, action: "delete_user" });
     await get().refresh();
   },
 
   setUserRole: async (id, role, grant) => {
-    await supabase.rpc("set_user_role", {
-      _user_id: id,
-      _role: role,
-      _grant: grant,
+    await callAdminFn("approve-user", {
+      user_id: id,
+      action: "set_role",
+      role,
+      grant,
     });
     await get().refresh();
   },
+
 
   markRead: async (id) => {
     await supabase.from("notifications").update({ read: true }).eq("id", id);
@@ -1004,55 +1369,57 @@ export const useApp = create<State>()((set, get) => ({
   /* ------------------------------ content -------------------------------- */
 
   saveBook: async (b) => {
-    await supabase.from("books").upsert(fromBook(b) as never);
+    await callAdminPublish("book", "upsert", fromBook(b));
     await get().refresh();
   },
   removeBook: async (id) => {
-    await supabase.from("books").delete().eq("id", id);
+    await callAdminPublish("book", "delete", { id });
     await get().refresh();
   },
   saveCareer: async (c) => {
-    await supabase.from("careers").upsert(fromCareer(c) as never);
+    await callAdminPublish("career", "upsert", fromCareer(c));
     await get().refresh();
   },
   removeCareer: async (id) => {
-    await supabase.from("careers").delete().eq("id", id);
+    await callAdminPublish("career", "delete", { id });
     await get().refresh();
   },
   saveInstitution: async (i) => {
-    await supabase.from("schools").upsert(fromSchool(i) as never);
+    await callAdminPublish("school", "upsert", fromSchool(i));
     await get().refresh();
   },
   removeInstitution: async (id) => {
-    await supabase.from("schools").delete().eq("id", id);
+    await callAdminPublish("school", "delete", { id });
     await get().refresh();
   },
   saveScholarship: async (s) => {
-    await supabase.from("scholarships").upsert(fromScholarship(s) as never);
+    await callAdminPublish("scholarship", "upsert", fromScholarship(s));
     await get().refresh();
   },
   removeScholarship: async (id) => {
-    await supabase.from("scholarships").delete().eq("id", id);
+    await callAdminPublish("scholarship", "delete", { id });
     await get().refresh();
   },
   saveAnnouncement: async (a) => {
-    await supabase.from("announcements").upsert({
+    const annPayload = {
       id: a.id,
       title: a.title,
       body: a.body,
       audience: Array.isArray(a.audience) ? a.audience[0] : "all",
       status: a.status,
       scheduled_for: a.scheduledFor ?? null,
-    });
+    };
+    await callAdminPublish("announcement", "upsert", annPayload);
     if (a.status === "published") {
-      await supabase.functions.invoke("broadcast-announcement", {
-        body: { announcement_id: a.id },
-      });
+      try {
+        await callAdminFn("broadcast-announcement", { announcement_id: a.id });
+
+      } catch {}
     }
     await get().refresh();
   },
   removeAnnouncement: async (id) => {
-    await supabase.from("announcements").delete().eq("id", id);
+    await callAdminPublish("announcement", "delete", { id });
     await get().refresh();
   },
 
@@ -1074,8 +1441,9 @@ export const useApp = create<State>()((set, get) => ({
     if (patch.paymentsEnabled !== undefined)
       remote.payments_enabled = patch.paymentsEnabled;
     if (patch.pwaPrompt !== undefined) remote.pwa_prompt = patch.pwaPrompt;
-    if (Object.keys(remote).length && get().isAdmin) {
-      await supabase.from("platform_settings").update(remote as never).eq("id", true);
+    if (Object.keys(remote).length) {
+      await callAdminPublish("settings", "update_settings", remote);
+      await get().refresh();
     }
   },
 
@@ -1138,11 +1506,10 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   setSubscription: async (plan) => {
-    const { error } = await supabase.functions.invoke("subscription-manage", {
-      body: { plan },
-    });
-    if (!error) await get().refresh();
+    await callAdminFn("subscription-manage", { plan });
+    await get().refresh();
   },
+
 
   hasAccess: (need) => {
     const s = get();
@@ -1154,13 +1521,30 @@ export const useApp = create<State>()((set, get) => ({
 
   uploadCover: async (file) => {
     const path = `${crypto.randomUUID()}-${file.name}`;
-    const { error } = await supabase.storage.from("covers").upload(path, file);
-    if (error) return null;
-    const { data } = await supabase.storage
-      .from("covers")
-      .createSignedUrl(path, 60 * 60 * 24 * 365);
-    return data?.signedUrl ?? null;
+    try {
+      // Privileged, server-issued upload token — no service key in the browser.
+      const signed = await callAdminFn<{ token: string }>("admin-storage", {
+        action: "upload_url",
+        bucket: "covers",
+        path,
+      });
+      const { error: upErr } = await supabase.storage
+        .from("covers")
+        .uploadToSignedUrl(path, signed.token, file);
+      if (upErr) throw new Error(upErr.message);
+      const read = await callAdminFn<{ url: string }>("admin-storage", {
+        action: "read_url",
+        bucket: "covers",
+        path,
+        expires_in: 60 * 60 * 24 * 365,
+      });
+      return read.url ?? null;
+    } catch (e) {
+      console.error("cover upload failed", e);
+      return null;
+    }
   },
+
 }));
 
 export function useProgress() {

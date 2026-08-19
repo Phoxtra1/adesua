@@ -1,6 +1,12 @@
 import { useState } from "react";
 import { useApp } from "@/lib/store";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Check, ShieldCheck, CreditCard } from "lucide-react";
 import { toast } from "sonner";
@@ -9,12 +15,24 @@ import { PaystackCheckoutModal } from "./PaystackCheckoutModal";
 interface SubscriptionModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Minimum plan required by the component the learner clicked. */
   requiredTier?: string;
+  /** Name of the component/resource that triggered the modal. */
+  itemTitle?: string;
+  /** One-time purchase (e.g. a priced book) instead of a subscription. */
+  oneTime?: { priceUsd: number; itemType: string; itemId: string; title: string } | null;
 }
 
-export function SubscriptionModal({ open, onOpenChange, requiredTier }: SubscriptionModalProps) {
-  const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId))!;
-  const setSubscription = useApp((s) => s.setSubscription);
+export function SubscriptionModal({
+  open,
+  onOpenChange,
+  requiredTier,
+  itemTitle,
+  oneTime,
+}: SubscriptionModalProps) {
+  const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId));
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
 
   const [selectedPlan, setSelectedPlan] = useState<{
     key: "basic" | "growth" | "pro";
