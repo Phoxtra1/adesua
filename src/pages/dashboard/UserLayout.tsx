@@ -35,6 +35,8 @@ const nav = [
   { key: "settings", path: "/settings", label: "Settings", icon: Settings },
 ] as { key: string; path: string; label: string; icon: any; need?: "basic" | "growth" | "pro" }[];
 
+import { LanguageSelector } from "@/components/LanguageSelector";
+
 export function UserLayout({ children, activeKey }: { children: React.ReactNode; activeKey: string }) {
   const navigate = useNavigate();
   const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId))!;
@@ -84,9 +86,12 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
     <div className="flex min-h-screen bg-[#FAF6F0]">
       {/* Sidebar for Desktop */}
       <aside className="fixed hidden h-full w-64 flex-col border-r bg-card p-4 md:flex">
-        <div className="mb-6 flex items-center justify-between px-2">
+        <div className="mb-4 flex items-center justify-between px-2">
           <Logo />
-          <NotificationBell />
+          <div className="flex items-center gap-1">
+            <LanguageSelector variant="outline" />
+            <NotificationBell />
+          </div>
         </div>
         <NavList />
         <div className="mt-auto border-t pt-4">
@@ -110,7 +115,8 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
       <div className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b bg-card px-4 md:hidden">
         <Logo size={30} />
         <div className="flex items-center gap-1">
-        <NotificationBell />
+          <LanguageSelector variant="outline" />
+          <NotificationBell />
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
             <Button variant="ghost" size="icon">

@@ -35,6 +35,9 @@ const nav = [
   { key: "settings", path: "/admin/settings", label: "Platform Settings", icon: Settings },
 ];
 
+import { LanguageSelector } from "@/components/LanguageSelector";
+import { StripeActivationPrompt } from "@/components/admin/StripeActivationPrompt";
+
 export function AdminLayout({ children, activeKey }: { children: React.ReactNode; activeKey: string }) {
   const navigate = useNavigate();
   const admin = useApp((s) => s.users.find((u) => u.id === s.currentUserId && u.accountType === "admin"));
@@ -67,8 +70,9 @@ export function AdminLayout({ children, activeKey }: { children: React.ReactNode
     <div className="flex min-h-screen bg-[#FAF6F0]">
       {/* Sidebar for Desktop */}
       <aside className="fixed hidden h-full w-64 flex-col border-r bg-card p-4 md:flex">
-        <div className="mb-6 px-2">
+        <div className="mb-4 flex items-center justify-between px-2">
           <Logo to="/admin" />
+          <LanguageSelector variant="outline" />
         </div>
         <NavList />
         <div className="mt-auto border-t pt-4">
@@ -91,32 +95,36 @@ export function AdminLayout({ children, activeKey }: { children: React.ReactNode
       {/* Header Mobile Menu */}
       <div className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b bg-card px-4 md:hidden">
         <Logo size={30} to="/admin" />
-        <Sheet open={open} onOpenChange={setOpen}>
-          <SheetTrigger asChild>
-            <Button variant="ghost" size="icon">
-              <Menu className="h-5 w-5" />
-            </Button>
-          </SheetTrigger>
-          <SheetContent side="left" className="w-72 p-4">
-            <div className="mb-6 mt-2">
-              <Logo to="/admin" />
-            </div>
-            <NavList onPick={() => setOpen(false)} />
-            <Button
-              variant="ghost"
-              className="mt-4 w-full justify-start"
-              onClick={() => {
-                signOut();
-                navigate("/");
-              }}
-            >
-              <LogOut className="mr-2 h-4 w-4" /> Sign out
-            </Button>
-          </SheetContent>
-        </Sheet>
+        <div className="flex items-center gap-2">
+          <LanguageSelector variant="outline" />
+          <Sheet open={open} onOpenChange={setOpen}>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon">
+                <Menu className="h-5 w-5" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="w-72 p-4">
+              <div className="mb-6 mt-2 flex items-center justify-between">
+                <Logo to="/admin" />
+              </div>
+              <NavList onPick={() => setOpen(false)} />
+              <Button
+                variant="ghost"
+                className="mt-4 w-full justify-start"
+                onClick={() => {
+                  signOut();
+                  navigate("/");
+                }}
+              >
+                <LogOut className="mr-2 h-4 w-4" /> Sign out
+              </Button>
+            </SheetContent>
+          </Sheet>
+        </div>
       </div>
 
       <main className="flex-1 p-5 pt-20 md:ml-64 md:p-8 overflow-y-auto min-h-screen">
+        <StripeActivationPrompt />
         {children}
       </main>
     </div>
