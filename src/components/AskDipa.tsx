@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import type { Book, Lesson } from "@/lib/types";
+import { cleanInline } from "@/lib/contentFormat";
 
 interface AskDipaProps {
   /** Optional material context so Dipa answers about the open book. */
@@ -113,7 +114,7 @@ export function AskDipa({ book, lesson, topic, label = "Ask Dipa", className = "
                   m.role === "user" ? "ml-auto bg-primary text-primary-foreground" : "bg-muted text-slate-800"
                 }`}
               >
-                {m.content}
+                {cleanInline(m.content)}
               </div>
             ))}
             {loading && (

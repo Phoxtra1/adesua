@@ -1,4 +1,5 @@
 import type { Book } from "@/lib/types";
+import { PLANS, formatMoney, type PlanKey } from "@/lib/pricing";
 
 export type LibraryCategoryKey =
   | "ict"
@@ -19,6 +20,14 @@ export interface LibraryCategory {
   blurb: string;
   /** Extra category strings that should resolve to this category. */
   aliases: string[];
+  /**
+   * How this shelf is monetised:
+   * - "plan": unlocked by a subscription plan (see planKey)
+   * - "per_book": each title carries its own price
+   * - "free": open to every approved learner
+   */
+  pricing: "plan" | "per_book" | "free";
+  planKey?: PlanKey;
 }
 
 export const LIBRARY_CATEGORIES: LibraryCategory[] = [
@@ -28,6 +37,8 @@ export const LIBRARY_CATEGORIES: LibraryCategory[] = [
     value: "ICT",
     blurb: "Digital skills MasterClass by learning level",
     aliases: ["ict masterclass", "information technology", "computing", "digital skills"],
+    pricing: "plan",
+    planKey: "basic",
   },
   {
     key: "law_ethics",
@@ -35,6 +46,7 @@ export const LIBRARY_CATEGORIES: LibraryCategory[] = [
     value: "Law & Ethics",
     blurb: "Rights, responsibilities and ethical reasoning",
     aliases: ["law", "ethics", "law and ethics"],
+    pricing: "free",
   },
   {
     key: "leadership_governance",
@@ -42,17 +54,19 @@ export const LIBRARY_CATEGORIES: LibraryCategory[] = [
     value: "L & G",
     blurb: "Leadership & Governance",
     aliases: ["leadership", "governance", "leadership & governance", "leadership and governance", "l&g"],
+    pricing: "free",
   },
-  { key: "novels", label: "Novels", value: "Novels", blurb: "Long-form fiction", aliases: ["novel"] },
-  { key: "poems", label: "Poems", value: "Poems", blurb: "Poetry collections", aliases: ["poem", "poetry"] },
-  { key: "drama", label: "Drama", value: "Drama", blurb: "Plays and dramatic texts", aliases: ["plays", "play"] },
-  { key: "stories", label: "Stories", value: "Stories", blurb: "Short stories and folktales", aliases: ["story", "short stories", "folktales"] },
+  { key: "novels", label: "Novels", value: "Novels", blurb: "Long-form fiction", aliases: ["novel"], pricing: "per_book" },
+  { key: "poems", label: "Poems", value: "Poems", blurb: "Poetry collections", aliases: ["poem", "poetry"], pricing: "per_book" },
+  { key: "drama", label: "Drama", value: "Drama", blurb: "Plays and dramatic texts", aliases: ["plays", "play"], pricing: "per_book" },
+  { key: "stories", label: "Stories", value: "Stories", blurb: "Short stories and folktales", aliases: ["story", "short stories", "folktales"], pricing: "per_book" },
   {
     key: "general",
     label: "General Books",
     value: "General Books",
     blurb: "Everything else in the catalog",
     aliases: ["general", "general book", "misc", "other"],
+    pricing: "per_book",
   },
   {
     key: "external",
@@ -60,6 +74,7 @@ export const LIBRARY_CATEGORIES: LibraryCategory[] = [
     value: "External",
     blurb: "Partner and externally hosted resources",
     aliases: ["external resource", "external link", "partner"],
+    pricing: "free",
   },
 ];
 
@@ -102,4 +117,17 @@ export function resolveIctLevel(level?: string): IctLevel {
 
 export function categoryByKey(key: LibraryCategoryKey) {
   return LIBRARY_CATEGORIES.find((c) => c.key === key)!;
+}
+
+/** Human price label shown on each library shelf card. */
+export function categoryPriceLabel(cat: LibraryCategory): { text: string; premium: boolean } {
+  if (cat.pricing === "plan") {
+    const plan = PLANS.find((p) => p.key === cat.planKey);
+    return {
+      text: plan ? `${plan.name} plan · ${formatMoney(plan.priceUsd, "USD")}/mo` : "Premium plan",
+      premium: true,
+    };
+  }
+  if (cat.pricing === "per_book") return { text: "Priced per title", premium: false };
+  return { text: "Free access", premium: false };
 }

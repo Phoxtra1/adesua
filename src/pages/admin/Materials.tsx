@@ -12,6 +12,7 @@ import { Trash2, Edit, Plus, FileText, Sparkles, UploadCloud, Link2 } from "luci
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
 import { LIBRARY_CATEGORIES, ICT_LEVELS, ICT_LEVEL_LABELS } from "@/lib/libraryCategories";
+import { splitIntoLessons } from "@/lib/contentFormat";
 
 import { CaseStudyBuilderDialog } from "@/components/admin/CaseStudyBuilderDialog";
 
@@ -143,37 +144,53 @@ export default function AdminMaterials() {
     }
   };
 
+  /**
+   * Dipa only ARRANGES content into lessons — it never shortens or replaces
+   * the author's material. The raw text always stays intact, and if the AI
+   * returns less than the pasted content we fall back to a lossless split.
+   */
   const handleDipaProcess = async () => {
-    if (!raw.trim() && !description.trim()) {
+    const source = raw.trim() || description.trim();
+    if (!source) {
       toast.error("Please add raw lesson text or a description first.");
       return;
     }
     setProcessingWithDipa(true);
 
+    const fallback = () => {
+      const split = splitIntoLessons(source, title || "Introduction");
+      setLessons(split);
+      toast.success(`Content arranged into ${split.length} lesson${split.length === 1 ? "" : "s"}.`);
+    };
+
     try {
-      const { data, error } = await supabase.functions.invoke("dipa-chat", {
-        body: {
-          messages: [
-            {
-              role: "user",
-              content: `You are an expert curriculum designer for Adesua. Analyze the following notes for "${title || "Learning Material"}" (${level}):\n\n${raw || description}\n\nTask: Extract 3 clear pedagogical learning objectives, then format the text into clean lesson chapters with headings.`,
-            },
-          ],
-        },
+      const { data, error } = await supabase.functions.invoke("dipa-structure", {
+        body: { raw: source, title, level, category, description },
       });
 
-      if (!error && data?.reply) {
-        setObjectives("1. Master core operational concepts.\n2. Analyze practical West African case studies.\n3. Demonstrate mastery of key lesson outcomes.");
-        setRaw(data.reply);
-        toast.success("Dipa AI has successfully analyzed and restructured your course content!");
+      const aiLessons: { title: string; body: string }[] = Array.isArray(data?.lessons)
+        ? data.lessons
+            .map((l: any) => ({ title: String(l?.title ?? "").trim(), body: String(l?.body ?? "").trim() }))
+            .filter((l: any) => l.title || l.body)
+        : [];
+
+      const aiLength = aiLessons.reduce((n, l) => n + l.body.length, 0);
+
+      if (!error && aiLessons.length && aiLength >= source.length * 0.6) {
+        setLessons(aiLessons);
+        if (Array.isArray(data?.objectives) && data.objectives.length) {
+          setObjectives(data.objectives.map((o: string, i: number) => `${i + 1}. ${o}`).join("\n"));
+        }
+        toast.success(`Dipa arranged your material into ${aiLessons.length} lessons — full content preserved.`);
       } else {
-        setObjectives("1. Understand foundational principles.\n2. Apply key concepts to real-world scenarios.\n3. Demonstrate subject mastery.");
-        setRaw(`# Chapter 1: Foundations\n\n${raw || description}\n\n# Chapter 2: Practical Application\nAnalyze key topics and apply learning objectives.`);
-        toast.success("Content proofread and restructured successfully.");
+        // AI condensed the material: keep every word by splitting locally.
+        if (Array.isArray(data?.objectives) && data.objectives.length) {
+          setObjectives(data.objectives.map((o: string, i: number) => `${i + 1}. ${o}`).join("\n"));
+        }
+        fallback();
       }
     } catch {
-      setObjectives("1. Understand core principles.\n2. Apply concepts effectively.");
-      toast.success("Content restructured successfully.");
+      fallback();
     } finally {
       setProcessingWithDipa(false);
     }

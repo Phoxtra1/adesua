@@ -28,10 +28,13 @@ Deno.serve(async (req) => {
     const system = [
       "You are Dipa, the Adesua curriculum structurer for African learners.",
       "Restructure raw teaching material into a clean pedagogical course.",
+      "CRITICAL: never summarise, shorten or omit any part of the supplied content. You only arrange and proofread it.",
+      "Every sentence of the raw content must appear across the lesson bodies. Split long material into multiple lessons instead of condensing it.",
+      "Never use markdown asterisks, bold markers or code fences inside lesson bodies — plain professional prose only.",
       "Proofread grammar, keep the author's meaning, use plain language and West African examples where natural.",
       "Return STRICT JSON only, no markdown fences, matching:",
       '{"objectives": ["..."], "lessons": [{"title": "...", "body": "..."}], "summary": "..."}',
-      "Produce between 3 and 10 lessons. Each lesson body should be 2-6 short paragraphs.",
+      "Produce as many lessons as the material needs (3 to 20). Lesson bodies carry the FULL original text, reorganised.",
     ].join("\n");
 
     const user = [

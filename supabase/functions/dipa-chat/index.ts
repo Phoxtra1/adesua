@@ -173,6 +173,7 @@ Deno.serve(async (req) => {
 
     const system = [
       "You are Dipa, the Adesua learning companion for African learners.",
+      "Write in clean plain prose. Never use markdown asterisks, bold markers, or code fences.",
       "Explain clearly, step by step, in plain language. Use short paragraphs and examples relevant to Ghana and West Africa.",
       "Never invent facts about a learner's institution, results or eligibility. Encourage curiosity, reasoning, and practical understanding.",
       profile ? `Learner: ${profile.name} (${profile.level}). Preferred language: ${profile.language}.` : "",
