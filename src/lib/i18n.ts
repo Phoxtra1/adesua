@@ -2,6 +2,8 @@ import { create } from "zustand";
 
 export type LanguageCode = "en" | "fr" | "sw" | "es";
 
+export type LangCode = LanguageCode;
+
 export interface LanguageOption {
   code: LanguageCode;
   name: string;
@@ -20,6 +22,11 @@ export const LANGUAGES: LanguageOption[] = [
   { code: "sw", name: "Swahili", nativeName: "Kiswahili", flag: "🇰🇪" },
   { code: "es", name: "Spanish", nativeName: "Español", flag: "🇪🇸" },
 ];
+
+export const LANGUAGE_LABELS: Record<LanguageCode, string> = LANGUAGES.reduce(
+  (acc, l) => ({ ...acc, [l.code]: l.nativeName }),
+  {} as Record<LanguageCode, string>,
+);
 
 const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
   en: {

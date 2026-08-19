@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
-import { LANGUAGES, type LangCode } from "@/lib/i18n";
+import { LANGUAGE_LABELS, type LangCode } from "@/lib/i18n";
 
 export default function UserSettings() {
   const settings = useApp((s) => s.settings);
@@ -55,7 +55,7 @@ export default function UserSettings() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {Object.entries(LANGUAGES).map(([k, v]) => (
+                {Object.entries(LANGUAGE_LABELS).map(([k, v]) => (
                   <SelectItem key={k} value={k} className="text-xs">
                     {v}
                   </SelectItem>

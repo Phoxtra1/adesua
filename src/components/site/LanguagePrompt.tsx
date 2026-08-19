@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
-import { LANGUAGES, detectLanguage, type LangCode } from "@/lib/i18n";
+import { LANGUAGE_LABELS, detectLanguage, type LangCode } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Languages, X } from "lucide-react";
 
@@ -47,10 +47,10 @@ export function LanguagePrompt() {
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold">Translate this page?</p>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Currently showing {LANGUAGES[language]}. Choose your preferred language.
+              Currently showing {LANGUAGE_LABELS[language]}. Choose your preferred language.
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5">
-              {(Object.keys(LANGUAGES) as LangCode[]).map((code) => (
+              {(Object.keys(LANGUAGE_LABELS) as LangCode[]).map((code) => (
                 <Button
                   key={code}
                   size="sm"
@@ -58,7 +58,7 @@ export function LanguagePrompt() {
                   className="h-7 rounded-full px-3 text-xs"
                   onClick={() => apply(code)}
                 >
-                  {LANGUAGES[code]}
+                  {LANGUAGE_LABELS[code]}
                 </Button>
               ))}
             </div>

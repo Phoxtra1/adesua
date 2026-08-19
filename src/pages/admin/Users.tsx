@@ -593,217 +593,42 @@ export default function AdminUsers() {
               Complete registration details for {activeUser?.name}.
             </DialogDescription>
           </DialogHeader>
-          <div className="flex gap-2.5 pt-4">
-            <Button variant="outline" className="flex-1 font-semibold" onClick={() => setApproveConfirmOpen(false)}>Cancel</Button>
-            <Button className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold" onClick={async () => {
-              try {
-                await setStatus(activeUser.id, "approved");
-                toast.success(`${activeUser.name} application approved and activated!`);
-                setApproveConfirmOpen(false);
-                setActiveUser(null);
-              } catch (err: any) {
-                toast.error(`Approval failed: ${err.message || "Unauthorized action"}`);
-              }
-            }}>Approve User</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* 2. REJECTION DIALOG */}
-      <Dialog open={rejectModalOpen} onOpenChange={setRejectModalOpen}>
-        <DialogContent className="max-w-md text-xs">
-          <DialogHeader>
-            <DialogTitle className="font-serif text-lg font-bold">Reject User Application</DialogTitle>
-            <DialogDescription className="text-xs">
-              Provide a clear, detailed explanation on why the student profile or submitted documents were rejected.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 pt-3">
-            <div className="space-y-1.5">
-              <Label className="font-bold">Reason for Rejection *</Label>
-              <Textarea
-                value={rejectionReason}
-                onChange={(e) => setRejectionReason(e.target.value)}
-                placeholder="e.g. Scanned copy of Student Identification card is blurred and unreadable. Please upload a clear photo."
-                className="min-h-[100px]"
-              />
-            </div>
-            <div className="flex gap-2.5">
-              <Button variant="outline" className="flex-1 font-semibold" onClick={() => setRejectModalOpen(false)}>Cancel</Button>
-              <Button className="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-bold" onClick={async () => {
-                if (!rejectionReason.trim()) {
-                  toast.error("Please enter a reason for the rejection.");
-                  return;
-                }
-                try {
-                  await setStatus(activeUser.id, "rejected", rejectionReason);
-                  toast.error(`Application for ${activeUser.name} has been rejected.`);
-                  setRejectModalOpen(false);
-                  setActiveUser(null);
-                  setRejectionReason("");
-                } catch (err: any) {
-                  toast.error(`Rejection failed: ${err.message || "Unauthorized action"}`);
-                }
-              }}>Reject User</Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* 3. SUSPEND USER DIALOG */}
-      <Dialog open={suspendModalOpen} onOpenChange={setSuspendModalOpen}>
-        <DialogContent className="max-w-md text-xs">
-          <DialogHeader>
-            <DialogTitle className="font-serif text-lg font-bold">Suspend Student Account</DialogTitle>
-            <DialogDescription className="text-xs">
-              Temporarily block this user from logging into Adesua dashboards and studying.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 pt-3">
-            <div className="space-y-1.5">
-              <Label className="font-bold">Suspension Reason (Optional)</Label>
-              <Textarea
-                value={suspensionReason}
-                onChange={(e) => setSuspensionReason(e.target.value)}
-                placeholder="e.g. Suspected account sharing or violation of community content guidelines."
-                className="min-h-[80px]"
-              />
-            </div>
-            <div className="flex gap-2.5">
-              <Button variant="outline" className="flex-1 font-semibold" onClick={() => setSuspendModalOpen(false)}>Cancel</Button>
-              <Button className="flex-1 bg-slate-800 hover:bg-slate-900 text-white font-bold" onClick={async () => {
-                try {
-                  await setStatus(activeUser.id, "suspended", suspensionReason || undefined);
-                  toast.warning(`Account for ${activeUser.name} has been suspended.`);
-                  setSuspendModalOpen(false);
-                  setActiveUser(null);
-                  setSuspensionReason("");
-                } catch (err: any) {
-                  toast.error(`Suspension failed: ${err.message || "Unauthorized action"}`);
-                }
-              }}>Suspend User</Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* 4. DELETE ACCOUNT DIALOG */}
-      <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
-        <DialogContent className="max-w-sm text-xs">
-          <DialogHeader>
-            <DialogTitle className="font-serif text-lg font-bold text-rose-600">Delete this user account?</DialogTitle>
-            <DialogDescription className="text-xs">
-              Warning: This action is destructive. Deleting the account will permanently remove all profile records, subscription data, and lesson learning progress.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex gap-2.5 pt-4">
-            <Button variant="outline" className="flex-1 font-semibold" onClick={() => setDeleteConfirmOpen(false)}>Cancel</Button>
-            <Button variant="destructive" className="flex-1 font-bold" onClick={async () => {
-              await deleteUser(activeUser.id);
-              toast.success(`Student profile for ${activeUser.name} has been permanently deleted.`);
-              setDeleteConfirmOpen(false);
-              setActiveUser(null);
-            }}>Delete Account</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* 5. REQUEST ADDITIONAL INFORMATION MODAL */}
-      <Dialog open={reqModalOpen} onOpenChange={setReqModalOpen}>
-        <DialogContent className="max-w-md text-xs">
-          <DialogHeader>
-            <DialogTitle className="font-serif text-lg font-bold">Request More Information</DialogTitle>
-            <DialogDescription className="text-xs">
-              Inform the student exactly what credentials, certificates, or letters are missing to secure approval.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 pt-3">
-            <div className="space-y-1.5">
-              <Label className="font-bold">Message Directive *</Label>
-              <Textarea
-                value={reqMessage}
-                onChange={(e) => setReqMessage(e.target.value)}
-                placeholder="e.g. Please upload your scanned high school admission letter or WASSCE results certificate to complete registration."
-                className="min-h-[100px]"
-              />
-            </div>
-
-            {/* Checklist items list */}
-            <div className="space-y-2 border p-3 rounded-lg bg-slate-50/60">
-              <Label className="font-bold text-slate-800">Requested Document Requirements</Label>
-
-              <div className="flex gap-2 mb-2">
-                <Input
-                  value={newDocReq}
-                  onChange={(e) => setNewDocReq(e.target.value)}
-                  placeholder="e.g. Admission Letter, National ID"
-                  className="h-8 text-xs bg-white"
-                />
-                <Button type="button" size="sm" onClick={handleAddDocReq} className="h-8 text-xs font-bold bg-[#5B3E96] text-white">
-                  Add Document Requirement
-                </Button>
-              </div>
-
+          {activeUser && (
+            <div className="space-y-4 pt-3">
               <div className="grid grid-cols-2 gap-3 p-3 border rounded-xl bg-card">
                 <div>
-                  <span className="text-muted-foreground block text-[10px]">
-                    Adesua ID
-                  </span>
-                  <span className="font-mono font-bold text-slate-800">
-                    {activeUser.adesuaId || "—"}
-                  </span>
+                  <span className="text-muted-foreground block text-[10px]">Adesua ID</span>
+                  <span className="font-mono font-bold text-slate-800">{activeUser.adesuaId || "—"}</span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground block text-[10px]">
-                    Academic Level
-                  </span>
-                  <span className="font-bold text-slate-800">
-                    {activeUser.level || "—"}
-                  </span>
+                  <span className="text-muted-foreground block text-[10px]">Academic Level</span>
+                  <span className="font-bold text-slate-800">{activeUser.level || "—"}</span>
                 </div>
                 <div className="col-span-2">
-                  <span className="text-muted-foreground block text-[10px]">
-                    School / Institution
-                  </span>
+                  <span className="text-muted-foreground block text-[10px]">School / Institution</span>
+                  <span className="font-semibold text-slate-800">{activeUser.institution || "—"}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground block text-[10px]">Registration Date</span>
                   <span className="font-semibold text-slate-800">
-                    {activeUser.institution || "—"}
+                    {activeUser.createdAt ? new Date(activeUser.createdAt).toLocaleDateString() : "—"}
                   </span>
                 </div>
                 <div>
-                  <span className="text-muted-foreground block text-[10px]">
-                    Registration Date
-                  </span>
-                  <span className="font-semibold text-slate-800">
-                    {activeUser.createdAt
-                      ? new Date(activeUser.createdAt).toLocaleDateString()
-                      : "—"}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-muted-foreground block text-[10px]">
-                    Subscription Plan
-                  </span>
-                  <span className="font-bold text-[#5B3E96] uppercase">
-                    {activeUser.plan || "Free"}
-                  </span>
+                  <span className="text-muted-foreground block text-[10px]">Subscription Plan</span>
+                  <span className="font-bold text-[#5B3E96] uppercase">{activeUser.plan || "Free"}</span>
                 </div>
               </div>
 
               {activeUser.notes && (
                 <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900">
-                  <p className="font-bold text-[11px]">
-                    Administrator Notes / Instructions:
-                  </p>
+                  <p className="font-bold text-[11px]">Administrator Notes / Instructions:</p>
                   <p className="mt-0.5 italic">{activeUser.notes}</p>
                 </div>
               )}
 
               <div className="flex gap-2.5 pt-1">
-                <Button
-                  variant="outline"
-                  className="flex-1 font-semibold"
-                  onClick={() => setActiveUser(null)}
-                >
+                <Button variant="outline" className="flex-1 font-semibold" onClick={() => setActiveUser(null)}>
                   Close
                 </Button>
                 {activeUser.status !== "approved" && (
@@ -817,7 +642,7 @@ export default function AdminUsers() {
                 )}
               </div>
             </div>
-          </div>
+          )}
         </DialogContent>
       </Dialog>
     </AdminLayout>
