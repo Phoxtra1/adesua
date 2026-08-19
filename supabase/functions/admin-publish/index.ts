@@ -74,6 +74,22 @@ Deno.serve(async (req) => {
       else payload.status = "draft";
     }
 
+    if (table === "books" && payload.kind === "adesua") {
+      const rawContent = String(payload.raw_content ?? "").trim();
+      const lessons = Array.isArray(payload.lessons) ? payload.lessons : [];
+      const lessonChars = lessons.reduce((total, lesson) => {
+        const row = (lesson ?? {}) as Record<string, unknown>;
+        return total + String(row.body ?? row.content ?? row.text ?? "").trim().length;
+      }, 0);
+
+      if (!rawContent || lessons.length === 0) {
+        return json({ error: "Full source content and at least one complete lesson are required before publishing." }, 400);
+      }
+      if (lessonChars < rawContent.length * 0.9) {
+        return json({ error: "Publishing stopped because the structured lessons do not preserve the full source content." }, 400);
+      }
+    }
+
     const { data, error } = await admin.from(table).upsert(payload).select("id").maybeSingle();
     if (error) return json({ error: error.message }, 400);
 
