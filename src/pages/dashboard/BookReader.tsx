@@ -188,7 +188,6 @@ export default function BookReader() {
                 <ApplySolveSection book={book} lesson={currentText} />
               )}
             </div>
-          )}
 
           {/* Bottom Lesson Navigation */}
           <div className="surface p-4 rounded-2xl border bg-card flex items-center justify-between">
@@ -213,7 +212,6 @@ export default function BookReader() {
             </Button>
           </div>
         </div>
-      </div>
 
       {/* Think Deeper Dialog / Drawer */}
       <Dialog open={thinkDeeperOpen} onOpenChange={setThinkDeeperOpen}>
