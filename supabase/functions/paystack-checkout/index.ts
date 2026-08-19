@@ -175,11 +175,34 @@ Deno.serve(async (req) => {
         .eq("id", user.id)
         .maybeSingle();
 
-      const email =
-        (typeof body.email === "string" && body.email.includes("@") && body.email) ||
-        profile?.email ||
-        user.email ||
-        `${user.id}@learners.adesua.app`;
+      // Learner accounts use synthetic @adesua.internal logins, which Paystack
+      // rejects. Only a real, routable email may be sent to the gateway.
+      const isReal = (v: unknown): v is string =>
+        typeof v === "string" &&
+        /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v.trim()) &&
+        !/@(adesua\.internal|learners\.adesua\.app|localhost)$/i.test(v.trim());
+
+      const provided = typeof body.email === "string" ? body.email.trim() : "";
+      const email = isReal(provided)
+        ? provided
+        : isReal(profile?.email)
+          ? (profile!.email as string)
+          : isReal(user.email)
+            ? (user.email as string)
+            : null;
+
+      if (!email) {
+        return json(
+          { error: "A valid email address is required for checkout.", code: "email_required" },
+          400,
+        );
+      }
+
+      // Remember the billing email so we only ask once.
+      if (isReal(provided) && provided !== profile?.email) {
+        await admin.from("profiles").update({ email: provided }).eq("id", user.id);
+      }
+
 
       const callbackUrl =
         typeof body.callback_url === "string" && body.callback_url.startsWith("http")
