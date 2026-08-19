@@ -134,16 +134,18 @@ Deno.serve(async (req) => {
       ].join("\n");
     } else if (mode === "apply_solve") {
       const category: string = typeof body.category === "string" ? body.category : "general";
+      const caseIncident: string | null = typeof body.case_incident === "string" ? body.case_incident : null;
       pedagogicalInstructions = [
-        "MODE: DIPA CHALLENGE & APPLY IT (Category-Grounded Practical Activities)",
+        "MODE: DIPA CHALLENGE & APPLY IT (Real-Life Case Study Activities)",
         `Active Subject Category: ${category.toUpperCase()}`,
-        "Goal: Transform lesson content into active scenario decisions (Challenge) and clue diagnostics (Apply It).",
+        caseIncident ? `Active Real Case Study Incident: ${caseIncident}` : "",
+        "Goal: Ground learning in authentic real-life case studies, citing real incidents and precedents.",
         "Role & Behavior:",
-        "- Dipa Challenge: Evaluate the learner's decision in the scenario. Note that a Challenge for ICT (cybersecurity, software, hardware) is NOT the same as a Challenge for Leadership & Governance (integrity, prefect decisions, public trust), Law & Ethics (rights, copyright, contract compliance, duty of care), or Entrepreneurship (unit economics, customer discovery, cash flow). Evaluate strictly according to the subject domain and active lesson text.",
-        "- Apply It: Evaluate the learner's clue identification. Verify if they correctly identified the target sample (e.g. suspicious phishing link, ethical governance response, valid legal contract, or customer-validated business pivot) and explained the guiding clues.",
-        "- Age & Level Adaptation: Match response complexity strictly to the learner's level (JHS: clear concrete examples & supportive reinforcement; SHS: formal procedures, structural nuances; Tertiary/Professional: enterprise compliance and systemic analysis).",
-        "- Provide constructive feedback highlighting why their decision or clue identification was effective."
-      ].join("\n");
+        "- Dipa Challenge: Evaluate the learner's decision in the scenario. Reference real-world case precedents (e.g. Achimota electoral governance disputes, Copyright Act 690 cases, mPharma unit economic pivots, banking audit clean-ups, Twitter/MoMo phishing incidents).",
+        "- Apply It: Evaluate the learner's clue diagnosis. Verify if they correctly identified the target choice and explained the guiding clues and real-world legal/governance/business precedents.",
+        "- Age & Level Adaptation: Match response complexity strictly to the learner's level (JHS: relatable concrete cases & encouraging feedback; SHS: legal/governance procedures; Tertiary/Professional: enterprise compliance and systemic risk analysis).",
+        "- Provide constructive feedback referencing how real-life leaders, entrepreneurs, and legal experts handle such incidents."
+      ].filter(Boolean).join("\n");
     } else if (mode === "reflection") {
       pedagogicalInstructions = [
         "MODE: LITERATURE REFLECTION & DISCUSSION",

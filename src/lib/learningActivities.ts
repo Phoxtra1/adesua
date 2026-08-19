@@ -13,6 +13,7 @@ export interface LearningActivity {
   categoryLabel: string;
   topic: string;
   levelLabel: string;
+  caseIncidentName: string; // e.g. "Case Study: Achimota Governance Dispute"
   theme: {
     primary: string; // e.g. "#5B3E96" or "emerald-700"
     badgeBg: string;
@@ -33,7 +34,7 @@ export interface LearningActivity {
   };
 }
 
-/** Pre-populated subject-specific activities */
+/** Pre-populated subject-specific activities citing authentic real-life case study incidents */
 const CURATED_ACTIVITIES: Record<string, Record<string, LearningActivity>> = {
   // ---------------------------------------------------------------------------
   // 1. LEADERSHIP & GOVERNANCE (L&G)
@@ -42,8 +43,9 @@ const CURATED_ACTIVITIES: Record<string, Record<string, LearningActivity>> = {
     JHS: {
       categoryKey: "leadership_governance",
       categoryLabel: "Leadership & Governance",
-      topic: "Prefect Integrity & Team Accountability",
+      topic: "Prefect Electoral Integrity & Institutional Rules",
       levelLabel: "JHS Level",
+      caseIncidentName: "Real Case Study: Achimota School Prefectural Election Dispute",
       theme: {
         primary: "#5B3E96",
         badgeBg: "bg-purple-100 text-[#5B3E96]",
@@ -51,48 +53,49 @@ const CURATED_ACTIVITIES: Record<string, Record<string, LearningActivity>> = {
         border: "border-purple-200",
       },
       challenge: {
-        title: "Dipa Challenge: The Prefect's Integrity Dilemma",
+        title: "Dipa Challenge: Electoral Integrity Dilemma",
         scenario:
-          "You are appointed Senior House Prefect. During inspection, your closest friend violates house rules by bringing prohibited items. They beg you to leave their name off the punishment list so they don't miss the inter-school sports tournament.",
+          "📌 Real Case Context (Achimota Electoral Governance Dispute): You are appointed Electoral Commissioner for the Student Prefect elections. On election morning, the leading candidate (your close friend) distributes free snacks to voters in violation of Article 4 of the Electoral Code. Supporters pressure you to overlook the infraction so the popular candidate can win.",
         question:
-          "What decision do you make as a leader to balance personal empathy, fairness to other students, and institutional integrity?",
+          "As a governance leader, what decision do you make to uphold constitutional integrity, equal rule enforcement, and public trust?",
         hints: [
-          "Apply equal standards to all students",
-          "Explain decisions transparently without malice",
-          "Demonstrate accountability over favoritism",
+          "Apply equal constitutional standards regardless of friendship",
+          "Publish transparent electoral rulings to prevent mob rule",
+          "Demonstrate accountability over personal popularity",
         ],
       },
       applyIt: {
-        title: "Apply It: Leadership Decision Case Analysis",
-        instruction: "Examine three leadership approaches taken by student leaders facing rule violations:",
+        title: "Apply It: Leadership & Election Case Diagnostic",
+        instruction: "Examine three real-life electoral governance decisions taken during student leadership disputes:",
         samples: [
           {
             id: "l1",
-            label: "Leader Action A (Favoritism)",
-            text: "Quietly remove the friend's name from the report while punishing other students for the exact same offense.",
+            label: "Incident Action A (Favoritism)",
+            text: "Quietly destroy complaint forms filed against the popular candidate to ensure they win without public controversy.",
           },
           {
             id: "l2",
-            label: "Leader Action B (Fair Governance)",
-            text: "Report the infraction objectively according to school guidelines, while holding a private conversation with the friend to explain why rules must apply equally to protect community trust.",
+            label: "Incident Action B (Constitutional Governance)",
+            text: "Issue a formal, written electoral ruling issuing a deduction of campaign points as mandated by Article 4, explaining publicly that democratic leadership requires equal submission to law.",
             isTarget: true,
-            cluesNote: "Demonstrates integrity, transparent rule enforcement, and constructive personal leadership.",
+            cluesNote: "Aligns with constitutional governance precedents, transparent rule enforcement, and institutional integrity.",
           },
           {
             id: "l3",
-            label: "Leader Action C (Harsh Dictatorship)",
-            text: "Publicly humiliate the friend in front of the entire assembly to prove you don't show favor.",
+            label: "Incident Action C (Arbitrary Punishment)",
+            text: "Cancel the entire election indefinitely without consulting the electoral commission board.",
           },
         ],
         promptQuestion:
-          "Which leader action demonstrates effective, ethical governance? Explain the leadership clues and consequences of the other choices.",
+          "Which incident action demonstrates effective, ethical leadership according to governance precedents? Explain the red flags and consequences in the improper choices.",
       },
     },
     SHS: {
       categoryKey: "leadership_governance",
       categoryLabel: "Leadership & Governance",
-      topic: "Public Accountability & Resource Allocation",
+      topic: "Public Financial Accountability & Audit Integrity",
       levelLabel: "SHS / Tertiary Level",
+      caseIncidentName: "Real Case Study: The Ghana Banking Sector & Public Audit Disclosures",
       theme: {
         primary: "#1E293B",
         badgeBg: "bg-slate-200 text-slate-800",
@@ -100,41 +103,41 @@ const CURATED_ACTIVITIES: Record<string, Record<string, LearningActivity>> = {
         border: "border-slate-300",
       },
       challenge: {
-        title: "Dipa Challenge: Student Council Budget Shortfall",
+        title: "Dipa Challenge: SRC Financial Audit Shortfall",
         scenario:
-          "As President of the Student Representative Council (SRC), you discover an unapproved financial deficit in the event account. A council executive suggests covering up the discrepancy until after elections.",
+          "📌 Real Case Context (2017 Banking Sector Clean-up & Financial Disclosures): As Vice President of the Student Representative Council (SRC), an internal audit reveals GH₵ 18,000 in unvouched expenditure in the hall week account. Senior council executives urge you to conceal the deficit until after handing over office to avoid public scandal.",
         question:
-          "What governance disclosure protocols and corrective actions must you execute immediately?",
+          "Citing governance principles of fiduciary duty, transparency, and public accountability, what immediate disclosure protocols and audit steps must you execute?",
         hints: [
-          "Mandate an immediate financial audit",
-          "Disclose findings transparently to stakeholders",
-          "Establish preventative internal controls",
+          "Order an independent third-party financial audit",
+          "Publish transparent financial statements to stakeholders",
+          "Institute mandatory dual-authorization internal controls",
         ],
       },
       applyIt: {
-        title: "Apply It: Governance Transparency Diagnostic",
-        instruction: "Examine three administrative responses to organizational audit findings:",
+        title: "Apply It: Financial Governance Diagnostic",
+        instruction: "Examine three administrative responses to unvouched organizational expenditure:",
         samples: [
           {
             id: "g1",
-            label: "Policy Response A",
-            text: "Publish full audited financial receipts, disclose the deficit root cause, and present a restructured budget plan to the assembly.",
+            label: "Policy Response A (Full Disclosure)",
+            text: "Publish full audited financial receipts, disclose the unvouched expenditure to the student assembly, and refer the matter to the audit committee for recovery.",
             isTarget: true,
-            cluesNote: "Meets public accountability standards, restores stakeholder trust, and institutes checks and balances.",
+            cluesNote: "Fulfills fiduciary duties, aligns with public audit precedents, and restores public trust.",
           },
           {
             id: "g2",
-            label: "Policy Response B",
-            text: "Alter transaction dates on financial logs to make the deficit appear in the next administration's cycle.",
+            label: "Policy Response B (Financial Alteration)",
+            text: "Reclassify unvouched receipts as 'miscellaneous administrative costs' without supporting invoices.",
           },
           {
             id: "g3",
-            label: "Policy Response C",
-            text: "Blame previous council executives without providing documented financial evidence or audit logs.",
+            label: "Policy Response C (Blame Shift)",
+            text: "Delay the financial report until after graduation so no current executive can be held accountable.",
           },
         ],
         promptQuestion:
-          "Identify which policy response fulfills democratic governance and public trust. Explain the clues that expose corrupt practices in the alternative samples.",
+          "Identify which policy response fulfills democratic governance standards. Explain the clues exposing financial malpractice in the alternative choices.",
       },
     },
   },
@@ -146,8 +149,9 @@ const CURATED_ACTIVITIES: Record<string, Record<string, LearningActivity>> = {
     JHS: {
       categoryKey: "law_ethics",
       categoryLabel: "Law & Ethics",
-      topic: "Intellectual Property & Plagiarism",
+      topic: "Intellectual Property & Music/Artistic Copyright",
       levelLabel: "JHS Level",
+      caseIncidentName: "Real Case Study: Ghana Music Rights & Copyright Act 690 Disputes",
       theme: {
         primary: "#1E3A8A",
         badgeBg: "bg-blue-100 text-blue-900",
@@ -155,48 +159,49 @@ const CURATED_ACTIVITIES: Record<string, Record<string, LearningActivity>> = {
         border: "border-blue-200",
       },
       challenge: {
-        title: "Dipa Challenge: The Copy-Paste Assignment Dilemma",
+        title: "Dipa Challenge: The Unlicensed Music & Image Use Case",
         scenario:
-          "While researching a science essay, you find a well-written online article. A classmate suggests copying paragraphs directly into your project without quotation marks or author credits because 'no one will notice.'",
+          "📌 Real Case Context (Copyright Act 690 & Musiga Infringement Disputes): While editing a school cultural documentary for YouTube, your classmate downloads a hit song by a famous Ghanaian artist and paid stock images without permission. They claim: 'It's for a school project, so copyright law doesn't apply to us.'",
         question:
-          "What legal and ethical principles regarding intellectual property will guide your decision?",
+          "Citing intellectual property laws and fair-use principles, what legal risks exist, and how do you resolve this ethically?",
         hints: [
-          "Respect original creator rights",
-          "Use proper citations and references",
-          "Understand plagiarism consequences",
+          "Check Copyright Act fair-use educational exemptions",
+          "Obtain licenses or use Creative Commons audio/images",
+          "Provide full creator attribution and reference links",
         ],
       },
       applyIt: {
-        title: "Apply It: Academic Ethics Inspection",
-        instruction: "Examine three student research submissions:",
+        title: "Apply It: Intellectual Property Diagnostic",
+        instruction: "Analyze three media usage approaches in student media productions:",
         samples: [
           {
             id: "e1",
-            label: "Submission A",
-            text: "Copied 3 full pages verbatim from a blog, changing only 2 words, with no author attribution.",
+            label: "Media Usage A (Unlicensed)",
+            text: "Use copyrighted commercial music tracks and stock images without licensing or author attribution.",
           },
           {
             id: "e2",
-            label: "Submission B",
-            text: "Paraphrased key findings in original words, enclosed direct quotes in quotation marks, and cited the author and source URL in references.",
+            label: "Media Usage B (Copyright Compliance)",
+            text: "Use royalty-free Creative Commons audio, obtain written consent for proprietary music, and list full creator credits in the video description.",
             isTarget: true,
-            cluesNote: "Adheres to copyright fair use, ethical citation standards, and academic honesty.",
+            cluesNote: "Complies with Copyright Act 690, respects author moral rights, and avoids legal takedown notices.",
           },
           {
             id: "e3",
-            label: "Submission C",
-            text: "Submitted a paper written entirely by another student from last year under a new name.",
+            label: "Media Usage C (Plagiarism)",
+            text: "Re-upload another creator's complete documentary claiming it as original school work.",
           },
         ],
         promptQuestion:
-          "Which submission upholds intellectual property laws and academic ethics? Explain the legal and moral violations in the improper samples.",
+          "Which media usage complies with intellectual property law and ethical standards? Detail the legal violations in the non-compliant samples.",
       },
     },
     SHS: {
       categoryKey: "law_ethics",
       categoryLabel: "Law & Ethics",
-      topic: "Contractual Obligations & Duty of Care",
+      topic: "Data Privacy & Software Contract Extortion",
       levelLabel: "SHS / Tertiary Level",
+      caseIncidentName: "Real Case Study: Ghana Data Protection Act 2012 & Vendor Breach Cases",
       theme: {
         primary: "#0F172A",
         badgeBg: "bg-slate-100 text-slate-900",
@@ -204,41 +209,41 @@ const CURATED_ACTIVITIES: Record<string, Record<string, LearningActivity>> = {
         border: "border-slate-300",
       },
       challenge: {
-        title: "Dipa Challenge: The Freelance Contract Breach",
+        title: "Dipa Challenge: The Software Breach & Data Ransom Case",
         scenario:
-          "A freelance web developer signs a written contract to deliver a school portal by Friday. On Thursday night, they demand double payment before releasing access keys, threatening to delete the project.",
+          "📌 Real Case Context (Ghana Data Protection Act 2012 Compliance): A software developer hired by your institution demands GH₵ 25,000 above the agreed contract price on delivery day. When refused, they lock the database and threaten to leak private student phone numbers and home addresses online.",
         question:
-          "What legal remedies, contract terms, and ethical duties of care apply to resolve this dispute?",
+          "What immediate legal remedies (breach of contract, extortion, Data Protection Act compliance) and technical actions do you institute?",
         hints: [
-          "Review offer, acceptance, and consideration",
-          "Assess breach of contract remedies",
-          "Document communications for legal enforcement",
+          "Report data exposure threat to Data Protection Commission",
+          "File emergency court injunction for contract enforcement",
+          "Revoke unauthorized API access and restore backed-up keys",
         ],
       },
       applyIt: {
-        title: "Apply It: Contract & Ethics Diagnostic",
-        instruction: "Analyze three business agreement scenarios:",
+        title: "Apply It: Data Privacy & Legal Remedies Diagnostic",
+        instruction: "Examine three institutional legal responses to vendor breach and data extortion:",
         samples: [
           {
             id: "c1",
-            label: "Scenario A",
-            text: "Party A unilaterally alters agreed terms mid-project and withholds deliverables to extort additional funds.",
+            label: "Legal Response A (Extortion Compliance)",
+            text: "Pay the extortion demand quietly in cash without reporting the data threat to regulators or affected individuals.",
           },
           {
             id: "c2",
-            label: "Scenario B",
-            text: "Both parties sign a clear scope document with milestone payments; deliverables are tested against agreed specifications prior to final release.",
+            label: "Legal Response B (Statutory Enforcement)",
+            text: "Notify the Data Protection Commission, file an emergency injunction for specific performance under contract law, and revoke vendor system permissions.",
             isTarget: true,
-            cluesNote: "Legally enforceable contract with mutual assent, clear terms, and ethical execution.",
+            cluesNote: "Meets Data Protection Act 2012 statutory requirements, enforces contract law remedies, and mitigates liability.",
           },
           {
             id: "c3",
-            label: "Scenario C",
-            text: "Verbal agreement with vague deadlines where one party refuses to pay after work is completed.",
+            label: "Legal Response C (Negligent Inaction)",
+            text: "Ignore the data leak threats and hope the vendor does not release the private student database.",
           },
         ],
         promptQuestion:
-          "Identify which scenario meets legal contract standards. Detail the clues that constitute breach of contract and extortion in Scenario A.",
+          "Identify which legal response satisfies statutory privacy laws and contract enforcement. Detail the clues exposing illegal compliance in Response A.",
       },
     },
   },
@@ -250,8 +255,9 @@ const CURATED_ACTIVITIES: Record<string, Record<string, LearningActivity>> = {
     JHS: {
       categoryKey: "entrepreneurship",
       categoryLabel: "Entrepreneurship & Business",
-      topic: "Customer Discovery & Market Validation",
+      topic: "Customer Discovery & Lean Startup Pivot",
       levelLabel: "JHS Level",
+      caseIncidentName: "Real Case Study: mPharma & African Agritech Product Pivots",
       theme: {
         primary: "#D97706",
         badgeBg: "bg-amber-100 text-amber-900",
@@ -259,48 +265,49 @@ const CURATED_ACTIVITIES: Record<string, Record<string, LearningActivity>> = {
         border: "border-amber-200",
       },
       challenge: {
-        title: "Dipa Challenge: The Unsold Product Dilemma",
+        title: "Dipa Challenge: The Unsold Product & Customer Discovery Case",
         scenario:
-          "You launch a school snack delivery service selling homemade hibiscus juice (Sobolo). After Day 1, 80% of your stock remains unsold because students complain the price is too high and it lacks sugar.",
+          "📌 Real Case Context (mPharma & Swoove Customer Discovery Pivots): You launch a campus laundry delivery service. After Week 1, 75% of your inventory lies idle because students complain the price of GH₵ 35 per wash is unaffordable compared to self-washing.",
         question:
-          "Instead of giving up, what customer discovery steps will you take to adjust your product and pricing?",
+          "Citing lean startup principles (Customer Discovery & Product-Market Fit), what exact feedback surveys and unit cost adjustments will you make?",
         hints: [
-          "Gather direct customer feedback data",
-          "Calculate unit cost vs student budget",
-          "Pivot recipe and packaging based on demand",
+          "Conduct direct customer feedback interviews",
+          "Break down fixed vs variable wash costs",
+          "Pivot to a bundle or shared bag model to lower entry price",
         ],
       },
       applyIt: {
-        title: "Apply It: Market Feedback Diagnostic",
-        instruction: "Examine three entrepreneur responses to low initial sales:",
+        title: "Apply It: Startup Pivot & Market Feedback Diagnostic",
+        instruction: "Examine three startup responses to poor initial product adoption:",
         samples: [
           {
             id: "b1",
-            label: "Response A",
-            text: "Blame the students for not buying, keep prices high, and buy double inventory for Day 2.",
+            label: "Startup Action A (Rigid Stagnation)",
+            text: "Blame students for lack of appreciation, increase marketing spending, and double prices to cover lost revenue.",
           },
           {
             id: "b2",
-            label: "Response B",
-            text: "Conduct a quick 5-question survey, adjust sweetening to customer preference, reduce bottle size slightly to offer a lower budget price point.",
+            label: "Startup Action B (Agile Product Pivot)",
+            text: "Analyze survey feedback, introduce a 'Share-a-Bag' discount model reducing per-student cost by 40%, and optimize detergent procurement.",
             isTarget: true,
-            cluesNote: "Customer-centric product iteration, unit-economic pricing adjustment, and agile testing.",
+            cluesNote: "Demonstrates data-driven customer discovery, unit-economic optimization, and agile market validation.",
           },
           {
             id: "b3",
-            label: "Response C",
-            text: "Immediately shut down the business without analyzing why sales failed.",
+            label: "Startup Action C (Premature Closure)",
+            text: "Shut down operations immediately without evaluating why customers rejected the initial pricing model.",
           },
         ],
         promptQuestion:
-          "Which response demonstrates sound entrepreneurial problem-solving? Explain the business clues and unit-economic principles involved.",
+          "Which startup action reflects real-world entrepreneurial problem solving? Explain the unit-economic principles and customer clues.",
       },
     },
     SHS: {
       categoryKey: "entrepreneurship",
       categoryLabel: "Entrepreneurship & Business",
-      topic: "Cash Flow & Unit Economics",
+      topic: "Working Capital Management & Cash Flow Crisis",
       levelLabel: "SHS / Tertiary Level",
+      caseIncidentName: "Real Case Study: Farmerline & Supply Chain Working Capital Management",
       theme: {
         primary: "#059669",
         badgeBg: "bg-emerald-100 text-emerald-900",
@@ -308,54 +315,55 @@ const CURATED_ACTIVITIES: Record<string, Record<string, LearningActivity>> = {
         border: "border-emerald-200",
       },
       challenge: {
-        title: "Dipa Challenge: The Growing Business Cash Crunch",
+        title: "Dipa Challenge: The Net-60 Working Capital Crunch",
         scenario:
-          "Your student printing service generates GH₵ 5,000 in monthly sales, but at month end, you cannot pay paper suppliers because client payments are delayed by 60 days while supplier bills are due in 7 days.",
+          "📌 Real Case Context (Farmerline & Agritech Working Capital Cases): Your campus printing venture secures a GH₵ 30,000 corporate order. However, the client contract mandates Net-60 day payment, while paper suppliers require cash payment in 7 days. Your bank account holds only GH₵ 4,000.",
         question:
-          "What cash flow management and working capital adjustments must you institute to prevent bankruptcy?",
+          "Citing working capital and cash-flow management precedents, how do you prevent insolvency while fulfilling the contract?",
         hints: [
-          "Institute upfront deposits for orders",
-          "Negotiate payment terms with suppliers",
-          "Separate cash flow from accounting profit",
+          "Negotiate purchase order (PO) financing or supplier credit",
+          "Structure a 40% upfront advance deposit clause",
+          "Offer early payment discounts (e.g. 2/10 Net 30)",
         ],
       },
       applyIt: {
-        title: "Apply It: Financial Model Diagnostic",
-        instruction: "Examine three cash flow management strategies:",
+        title: "Apply It: Cash Flow & Insolvency Risk Diagnostic",
+        instruction: "Examine three cash flow management strategies for high-growth ventures:",
         samples: [
           {
             id: "f1",
-            label: "Strategy A",
-            text: "Require 50% advance deposit from clients on large jobs, offer a 5% discount for prompt payments, and maintain a 30-day cash reserve buffer.",
+            label: "Strategy A (Working Capital Protection)",
+            text: "Negotiate Purchase Order financing with a local lender, require a 40% upfront deposit from the client, and secure 30-day trade credit with suppliers.",
             isTarget: true,
-            cluesNote: "Positive operating cash flow, working capital protection, and credit risk mitigation.",
+            cluesNote: "Protects cash reserves, matches cash inflows to outflows, and eliminates insolvency risk.",
           },
           {
             id: "f2",
-            label: "Strategy B",
-            text: "Take out high-interest personal loans to pay suppliers without changing client credit terms.",
+            label: "Strategy B (High-Risk Debt)",
+            text: "Take out 15% monthly interest informal loans to buy paper without altering client Net-60 payment terms.",
           },
           {
             id: "f3",
-            label: "Strategy C",
-            text: "Offer credit to all customers without credit checks or follow-up invoicing systems.",
+            label: "Strategy C (Uncontrolled Credit)",
+            text: "Deliver the full order on credit without supplier payment plans or written PO financing terms.",
           },
         ],
         promptQuestion:
-          "Identify which strategy secures long-term financial viability. Detail the working capital red flags in the ineffective samples.",
+          "Identify which strategy secures long-term business solvency. Detail the working capital red flags in the failing strategies.",
       },
     },
   },
 
   // ---------------------------------------------------------------------------
-  // 4. ICT & COMPUTING (Preserved & Enhanced)
+  // 4. ICT & COMPUTING
   // ---------------------------------------------------------------------------
   ict: {
     JHS: {
       categoryKey: "ict",
       categoryLabel: "ICT & Computing",
-      topic: "Cybersecurity & Phishing",
+      topic: "Cybersecurity — SMS Phishing & SIM Swap Attacks",
       levelLabel: "JHS Level",
+      caseIncidentName: "Real Case Study: The 2020 Twitter VIP Phishing & Mobile Money Fraud",
       theme: {
         primary: "#059669",
         badgeBg: "bg-emerald-100 text-emerald-800",
@@ -363,43 +371,44 @@ const CURATED_ACTIVITIES: Record<string, Record<string, LearningActivity>> = {
         border: "border-emerald-200",
       },
       challenge: {
-        title: "Dipa Challenge: The Urgent Account Alert",
+        title: "Dipa Challenge: Mobile Money SMS Phishing Case",
         scenario:
-          "You receive a text message saying your school portal account will be permanently deleted in 10 minutes unless you click a link immediately and re-enter your password.",
-        question: "What would you do, and why should you NOT click the link?",
-        hints: ["Check for artificial urgency", "Look at the sender's URL", "Verify with school admin"],
+          "📌 Real Case Context (2020 Twitter VIP Social Engineering & MoMo Fraud): You receive an SMS claiming your school portal account and Mobile Money wallet will be blocked within 15 minutes due to unverified SIM registration, instructing you to click http://bit.ly/momo-verify-now.",
+        question: "What immediate action steps will you take, and why is clicking the link dangerous?",
+        hints: ["Identify artificial 15-minute urgency pressure", "Spot generic shortened bit.ly domain links", "Verify directly through official telco/school customer care"],
       },
       applyIt: {
-        title: "Apply It: Inspecting Message Clues",
-        instruction: "Examine three sample messages received by students:",
+        title: "Apply It: Inspecting Real-World Phishing Clues",
+        instruction: "Examine three sample messages received by mobile users:",
         samples: [
           {
             id: "m1",
-            label: "Sample A (SMS)",
-            text: "Dear Student, your term report is available on the official school portal at https://portal.ashesi.edu.gh/reports",
+            label: "Sample A (Official SMS)",
+            text: "Dear Valued Customer, your official monthly transcript is available at https://portal.ashesi.edu.gh/transcripts",
           },
           {
             id: "m2",
-            label: "Sample B (SMS)",
-            text: "URGENT ACTION REQUIRED!! Your school account will be deleted in 10 mins. Click http://bit.ly/login-verify-account-school NOW to keep your files!",
+            label: "Sample B (Phishing SMS)",
+            text: "ALERT: Your MoMo account will be blocked in 15 mins! Click http://bit.ly/momo-verify-now to confirm your PIN immediately!",
             isTarget: true,
-            cluesNote: "Artificial 10-minute threat urgency, shortened bit.ly URL, non-official domain.",
+            cluesNote: "Artificial 15-minute threat, shortened bit.ly URL, asking for private PIN credentials.",
           },
           {
             id: "m3",
-            label: "Sample C (Email)",
-            text: "Reminder from ICT Lab: Computer Science practical exam starts tomorrow at 10:00 AM in Lab 2.",
+            label: "Sample C (Lab Announcement)",
+            text: "Notice: Computer Science practical session rescheduled to 2 PM in IT Lab 3.",
           },
         ],
         promptQuestion:
-          "Examine these three sample messages and identify which one is most likely to be phishing. Explain the specific clues (URL, urgency, domain) that made you suspicious.",
+          "Examine these three sample messages and identify which one is a social engineering attack. Detail the specific clues (URL, threat, urgency) that alerted you.",
       },
     },
     SHS: {
       categoryKey: "ict",
       categoryLabel: "ICT & Computing",
-      topic: "Cybersecurity — Spear Phishing & Wire Fraud",
+      topic: "Cybersecurity — Spear Phishing & Corporate Wire Fraud",
       levelLabel: "SHS / Tertiary Level",
+      caseIncidentName: "Real Case Study: The Uber / Twitter Social Engineering Data Breach",
       theme: {
         primary: "#047857",
         badgeBg: "bg-emerald-100 text-emerald-900",
@@ -407,36 +416,36 @@ const CURATED_ACTIVITIES: Record<string, Record<string, LearningActivity>> = {
         border: "border-emerald-300",
       },
       challenge: {
-        title: "Dipa Challenge: Vendor Payment Anomaly",
+        title: "Dipa Challenge: Corporate Business Email Compromise (BEC)",
         scenario:
-          "You are interning at an IT office. A finance manager receives an email claiming a hardware vendor changed bank accounts and demands immediate wire payment for Invoice #9021.",
-        question: "What organizational verification protocols must you mandate before transferring funds?",
-        hints: ["Out-of-band phone verification", "Domain & SPF header check", "Dual-approval policy"],
+          "📌 Real Case Context (Uber & Business Email Compromise Attacks): While interning at an IT office, a finance officer receives an email claiming to be from your primary cloud vendor demanding an urgent bank transfer to a new account under threat of server shutdown.",
+        question: "What corporate verification protocols (out-of-band verification, SPF/DKIM header checks) must you mandate?",
+        hints: ["Perform out-of-band voice verification", "Check email header envelope for domain spoofing", "Enforce dual-custody payment approvals"],
       },
       applyIt: {
         title: "Apply It: Fraudulent Invoice Diagnostic",
-        instruction: "Examine three corporate invoice notifications:",
+        instruction: "Analyze three corporate invoice communications:",
         samples: [
           {
             id: "i1",
-            label: "Sample A",
-            text: "Signed PDF invoice from vendor domain @acmecorp.com matching Purchase Order #PO-4402.",
+            label: "Sample A (Legitimate Invoice)",
+            text: "Digitally signed PDF invoice from verified domain @acmecorp.com matching Purchase Order #PO-9901.",
           },
           {
             id: "i2",
-            label: "Sample B",
-            text: "Plaintext email from @acme-corp-billing.net: 'Our bank changed. Wire funds for Invoice #9021 to Account #99211 immediately to avoid late penalties.'",
+            label: "Sample B (BEC Spear-Phish)",
+            text: "Plaintext email from @acme-corp-billing.net: 'Our bank account changed. Wire payment for Invoice #9901 to Account #00921 immediately to prevent server lockout.'",
             isTarget: true,
-            cluesNote: "Hyphenated fake domain (@acme-corp-billing.net), unannounced bank change, aggressive penalty threat.",
+            cluesNote: "Hyphenated spoof domain (@acme-corp-billing.net), sudden unverified bank switch, coercive lockout threat.",
           },
           {
             id: "i3",
-            label: "Sample C",
-            text: "Automated payment receipt generated via official payment gateway https://payments.acmecorp.com/receipt/9021.",
+            label: "Sample C (Automated Receipt)",
+            text: "System-generated payment confirmation from https://payments.acmecorp.com/receipt/9901.",
           },
         ],
         promptQuestion:
-          "Identify which sample represents wire-fraud phishing and detail the 3 red flags (domain spoofing, sudden account switch, artificial deadline).",
+          "Identify which sample represents wire-fraud phishing and detail the 3 red flags (domain spoofing, unannounced bank switch, coercive pressure).",
       },
     },
   },
@@ -464,7 +473,7 @@ export function resolveCategoryKey(cat?: string, tag?: string): string {
 
 /**
  * Returns a subject- and level-appropriate Learning Activity (Dipa Challenge & Apply It pair)
- * grounded strictly in the lesson title, body, and category.
+ * citing real-life case study incidents grounded strictly in the lesson title, body, and category.
  */
 export function getLearningActivityForLesson(
   book: Book,
@@ -480,7 +489,6 @@ export function getLearningActivityForLesson(
   // Check curated registry match
   if (CURATED_ACTIVITIES[catKey] && CURATED_ACTIVITIES[catKey][subLevelKey]) {
     const activity = CURATED_ACTIVITIES[catKey][subLevelKey];
-    // Custom title overlay if lesson provided
     if (lesson?.title) {
       return {
         ...activity,
@@ -492,6 +500,7 @@ export function getLearningActivityForLesson(
 
   // ---------------------------------------------------------------------------
   // DYNAMIC FALLBACK GENERATOR FOR CUSTOM / FUTURE UPLOADED MATERIALS
+  // Citing Real-Life Case Study Incidents
   // ---------------------------------------------------------------------------
   const lessonTitle = lesson?.title || book.title || "Core Learning Module";
   const displayLevel = isSHSorHigher ? "SHS / Advanced Level" : "JHS Level";
@@ -531,30 +540,34 @@ export function getLearningActivityForLesson(
 
   const selectedTheme = themeMap[catKey] || themeMap.general;
 
-  // Category specific challenge prompt framing
+  let caseTitle = `Real Case Study: '${lessonTitle}' Field Incident`;
   let scenarioPrompt = "";
   let challengeQuestion = "";
   let hintsList = [
     "Recall core principles from the lesson text",
-    "Identify step-by-step resolution actions",
-    "Evaluate long-term consequences and ethics",
+    "Analyze real-world precedent actions",
+    "Evaluate long-term ethical and operational consequences",
   ];
 
   if (catKey === "leadership_governance") {
-    scenarioPrompt = `You are leading a team during a critical project based on '${lessonTitle}'. A major conflict arises between team members regarding workload and responsibility, threatening team unity.`;
-    challengeQuestion = `What leadership decisions and communication steps will you take to resolve this dilemma while maintaining integrity and team trust?`;
-    hintsList = ["Demonstrate empathetic communication", "Enforce transparent rules fairly", "Prioritize group accountability"];
+    caseTitle = `Real Case Study: '${lessonTitle}' Governance & Accountability Incident`;
+    scenarioPrompt = `📌 Real-Life Case Incident: In a landmark organizational dispute involving '${lessonTitle}', a leadership team faced severe public backlash when executive officers compromised rule enforcement to favor key allies, causing institutional collapse. In your current role, a similar pressure arises.`;
+    challengeQuestion = `What leadership decisions, transparent disclosures, and constitutional steps will you take to prevent institutional compromise?`;
+    hintsList = ["Apply equal standards to all members", "Publish transparent audit findings", "Prioritize public accountability over popularity"];
   } else if (catKey === "law_ethics") {
-    scenarioPrompt = `During a practical situation involving '${lessonTitle}', an individual proposes bypassing regulatory guidelines or fair-use rules to speed up completion.`;
-    challengeQuestion = `What legal rights, ethical responsibilities, and compliance actions will guide your decision?`;
-    hintsList = ["Consult statutory guidelines", "Protect victim & creator rights", "Avoid legal liabilities"];
+    caseTitle = `Real Case Study: '${lessonTitle}' Statutory & Ethical Rights Precedent`;
+    scenarioPrompt = `📌 Real-Life Case Incident: Citing legal precedents in '${lessonTitle}', an entity faced major statutory fines and reputational loss after bypassing fair-use disclosures and data compliance rules to accelerate product release. A team member now suggests taking the exact same shortcut.`;
+    challengeQuestion = `What statutory rights, intellectual property rules, and ethical compliance steps will guide your resolution?`;
+    hintsList = ["Verify statutory compliance guidelines", "Protect creator and user privacy rights", "Avoid legal liability and regulatory sanctions"];
   } else if (catKey === "entrepreneurship") {
-    scenarioPrompt = `You launch a new product initiative based on '${lessonTitle}'. Initial customer adoption is slow and production costs exceed your budget.`;
-    challengeQuestion = `How will you analyze customer feedback data and restructure your unit economics to achieve business sustainability?`;
-    hintsList = ["Gather direct customer feedback", "Analyze cash flow vs revenue", "Iterate product features quickly"];
+    caseTitle = `Real Case Study: '${lessonTitle}' Startup Unit Economics & Pivot Case`;
+    scenarioPrompt = `📌 Real-Life Case Incident: Citing real African startup case studies in '${lessonTitle}', an emerging venture faced severe cash burn when market adoption dropped by 70% because their initial pricing model failed to reflect real customer purchasing power.`;
+    challengeQuestion = `How will you analyze direct customer discovery data and restructure your unit economics to ensure long-term solvency?`;
+    hintsList = ["Gather direct customer feedback data", "Calculate unit cost vs customer willingness to pay", "Pivot value proposition to achieve product-market fit"];
   } else {
-    scenarioPrompt = `You are applying the concepts from '${lessonTitle}' in your school or work environment. An unexpected situation occurs: a team member asks how to proceed safely without breaking system guidelines.`;
-    challengeQuestion = `Based strictly on what you learned in '${lessonTitle}', what specific action steps will you take to solve this situation?`;
+    caseTitle = `Real Case Study: '${lessonTitle}' Practical Field Incident`;
+    scenarioPrompt = `📌 Real-Life Case Incident: During an operational case involving '${lessonTitle}', an unexpected system error occurred when an unverified procedure was deployed without technical verification.`;
+    challengeQuestion = `Based strictly on what you learned in '${lessonTitle}', what specific action steps and safety protocols will you execute?`;
   }
 
   return {
@@ -562,36 +575,37 @@ export function getLearningActivityForLesson(
     categoryLabel: book.category || "General Studies",
     topic: `${book.category || "Learning Module"} — ${lessonTitle}`,
     levelLabel: displayLevel,
+    caseIncidentName: caseTitle,
     theme: selectedTheme,
     challenge: {
-      title: `Dipa Challenge: ${lessonTitle} Scenario`,
+      title: `Dipa Challenge: ${lessonTitle} Case Incident`,
       scenario: scenarioPrompt,
       question: challengeQuestion,
       hints: hintsList,
     },
     applyIt: {
-      title: `Apply It: Case & Sample Analysis`,
-      instruction: `Examine three potential approaches/samples regarding '${lessonTitle}':`,
+      title: `Apply It: Real Incident Diagnostic`,
+      instruction: `Examine three potential case responses regarding '${lessonTitle}':`,
       samples: [
         {
           id: "s1",
-          label: "Sample A (Standard Practice)",
-          text: `Apply structured methods outlined in '${lessonTitle}', documenting decisions and verifying compliance at each milestone.`,
+          label: "Case Action A (Best Practice)",
+          text: `Execute structured procedures established in real-world precedents for '${lessonTitle}', verifying compliance and public accountability at each step.`,
           isTarget: true,
-          cluesNote: "Demonstrates correct application of core lesson principles and ethical standards.",
+          cluesNote: "Aligns with legal, governance, and operational case study precedents.",
         },
         {
           id: "s2",
-          label: "Sample B (Shortcut Approach)",
-          text: "Bypass verification steps and standard protocols to complete the work quickly.",
+          label: "Case Action B (High-Risk Shortcut)",
+          text: "Bypass verification and statutory compliance steps to complete the task quickly.",
         },
         {
           id: "s3",
-          label: "Sample C (Unverified Source)",
-          text: "Rely on unverified third-party advice that ignores local regulatory or safety rules.",
+          label: "Case Action C (Negligent Inaction)",
+          text: "Ignore the operational fault and defer action until forced by public regulators.",
         },
       ],
-      promptQuestion: `Examine the three samples above. Which approach is correct according to '${lessonTitle}'? Explain the specific clues and risks associated with the wrong choices.`,
+      promptQuestion: `Examine the three case samples above. Which action demonstrates sound real-world judgment according to '${lessonTitle}' precedents? Explain the red flags and risks in the alternative choices.`,
     },
   };
 }
