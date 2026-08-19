@@ -674,43 +674,51 @@ export function SavedItems() {
 }
 
 export function Subscription() {
-  const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId))!;
-  const setSubscription = useApp((s) => s.setSubscription);
-  const plans = [
-    ["basic", "Basic", "GHS 25", ["Full library", "Assessments", "Progress tracking"]],
-    ["growth", "Growth", "GHS 60", ["Everything in Basic", "Dipa AI tutoring", "Scholarship alerts"]],
-    ["pro", "Pro", "GHS 120", ["Everything in Growth", "Portfolio review", "Priority support"]],
-  ] as const;
+  const { pay, busyPlan, verifying, dialog } = usePaystackCheckout();
+  const { activePlan, renewsAt, loading } = useLiveSubscription();
 
   return (
     <div>
-      <SectionHeader title="Subscription" subtitle={`Current plan: ${user.plan === "none" ? "Free" : user.plan}`} />
+      <SectionHeader
+        title="Subscription"
+        subtitle={
+          loading || verifying
+            ? "Checking your plan with the gateway…"
+            : activePlan === "none"
+              ? "Current plan: Free"
+              : `Current plan: ${activePlan}${renewsAt ? ` · renews ${new Date(renewsAt).toLocaleDateString()}` : ""}`
+        }
+      />
       <div className="grid gap-5 md:grid-cols-3">
-        {plans.map(([key, name, price, items]) => (
-          <div key={key} className={`surface p-6 ${user.plan === key ? "ring-2 ring-action" : ""}`}>
-            <h3 className="text-lg font-semibold">{name}</h3>
-            <p className="display mt-1 text-3xl font-semibold">{price}</p>
+        {PLANS.map((p) => (
+          <div key={p.key} className={`surface p-6 ${activePlan === p.key ? "ring-2 ring-action" : ""}`}>
+            <h3 className="text-lg font-semibold">{p.name}</h3>
+            <p className="display mt-1 text-3xl font-semibold">${p.priceUsd.toFixed(2)}</p>
             <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
-              {items.map((i) => <li key={i}>· {i}</li>)}
+              {p.features.map((i) => <li key={i}>· {i}</li>)}
             </ul>
             <Button
               className="action-bg mt-5 w-full"
-              disabled={user.plan === key}
-              onClick={() => {
-                setSubscription(key);
-                toast.success(`${name} plan activated (demo — payments not connected)`);
-              }}
+              disabled={activePlan === p.key || !!busyPlan}
+              onClick={() => pay(p.key)}
             >
-              {user.plan === key ? "Current plan" : "Choose plan"}
+              {activePlan === p.key
+                ? "Current plan"
+                : busyPlan === p.key
+                  ? "Opening Paystack…"
+                  : "Pay with Paystack"}
             </Button>
           </div>
         ))}
       </div>
       <p className="mt-5 flex items-center gap-2 text-xs text-muted-foreground">
-        <Lock className="h-3.5 w-3.5" /> Payment processing is not connected yet — plan changes are simulated locally.
+        <Lock className="h-3.5 w-3.5" /> Prices are in USD; Paystack converts to your local currency
+        on its secure checkout page.
       </p>
+      {dialog}
     </div>
   );
 }
+
 
 export { uid };
