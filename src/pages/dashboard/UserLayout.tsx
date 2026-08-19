@@ -24,20 +24,32 @@ const nav = [
   { key: "overview", path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { key: "library", path: "/library", label: "Library", icon: BookOpen },
   { key: "assessment", path: "/assessment", label: "Assessment", icon: Sparkles },
-  { key: "careers", path: "/career-pathways", label: "Career Pathways", icon: Compass },
+  { key: "careers", path: "/career-pathways", label: "Career Pathways", icon: Compass, need: "growth" },
   { key: "institutions", path: "/institutions", label: "Institutions", icon: Landmark },
-  { key: "scholarships", path: "/scholarships", label: "Scholarships", icon: GraduationCap },
+  { key: "scholarships", path: "/scholarships", label: "Scholarships", icon: GraduationCap, need: "growth" },
   { key: "portfolio", path: "/portfolio", label: "Portfolio", icon: UserRound },
   { key: "saved", path: "/saved-items", label: "Saved", icon: Bookmark },
   { key: "subscription", path: "/dashboard/subscription", label: "Subscription", icon: CreditCard },
   { key: "settings", path: "/settings", label: "Settings", icon: Settings },
-];
+] as { key: string; path: string; label: string; icon: any; need?: "basic" | "growth" | "pro" }[];
 
 export function UserLayout({ children, activeKey }: { children: React.ReactNode; activeKey: string }) {
   const navigate = useNavigate();
   const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId))!;
   const signOut = useApp((s) => s.signOut);
+  const hasAccess = useApp((s) => s.hasAccess);
   const [open, setOpen] = useState(false);
+  const [gate, setGate] = useState<{ tier: string; title: string } | null>(null);
+
+  /** Premium destinations prompt for the right plan before navigating. */
+  const go = (item: { path: string; label: string; need?: string }) => {
+    if (item.need && !hasAccess(item.need as "basic" | "growth" | "pro")) {
+      setGate({ tier: item.need, title: item.label });
+      return;
+    }
+    navigate(item.path);
+  };
+
 
   const NavList = ({ onPick }: { onPick?: () => void }) => (
     <nav className="space-y-1">
