@@ -12,6 +12,7 @@ import { Trash2, Edit, Plus, FileText, Sparkles, UploadCloud, Link2 } from "luci
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
 import { LIBRARY_CATEGORIES, ICT_LEVELS, ICT_LEVEL_LABELS } from "@/lib/libraryCategories";
+import { splitIntoLessons } from "@/lib/contentFormat";
 
 import { CaseStudyBuilderDialog } from "@/components/admin/CaseStudyBuilderDialog";
 
