@@ -91,6 +91,7 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
           mode: "apply_solve",
           user_level: userLevel,
           category: activity.categoryKey,
+          category_label: activity.categoryLabel,
           case_incident: activity.caseIncidentName,
           activity_topic: activity.topic,
           activity_type: mode,
