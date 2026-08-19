@@ -24,6 +24,10 @@ import {
   Trophy,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PLANS } from "@/lib/pricing";
+import { usePaystackCheckout } from "@/hooks/usePaystackCheckout";
+import { useLiveSubscription } from "@/hooks/useLiveSubscription";
+
 
 export function SectionHeader({
   title,
