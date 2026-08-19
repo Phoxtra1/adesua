@@ -1,4 +1,5 @@
 import type { Book } from "@/lib/types";
+import { PLANS, formatMoney, type PlanKey } from "@/lib/pricing";
 
 export type LibraryCategoryKey =
   | "ict"
@@ -19,6 +20,14 @@ export interface LibraryCategory {
   blurb: string;
   /** Extra category strings that should resolve to this category. */
   aliases: string[];
+  /**
+   * How this shelf is monetised:
+   * - "plan": unlocked by a subscription plan (see planKey)
+   * - "per_book": each title carries its own price
+   * - "free": open to every approved learner
+   */
+  pricing: "plan" | "per_book" | "free";
+  planKey?: PlanKey;
 }
 
 export const LIBRARY_CATEGORIES: LibraryCategory[] = [
@@ -27,21 +36,25 @@ export const LIBRARY_CATEGORIES: LibraryCategory[] = [
     label: "ICT",
     value: "ICT",
     blurb: "Digital skills MasterClass by learning level",
-    aliases: ["ict masterclass", "information technology", "computing", "digital skills"],
+    aliases: ["ict masterclass", "information technology", "computing", "digital skills"],,
+    pricing: "plan",
+    planKey: "basic",
   },
   {
     key: "law_ethics",
     label: "Law & Ethics",
     value: "Law & Ethics",
     blurb: "Rights, responsibilities and ethical reasoning",
-    aliases: ["law", "ethics", "law and ethics"],
+    aliases: ["law", "ethics", "law and ethics"],,
+    pricing: "free",
   },
   {
     key: "leadership_governance",
     label: "L & G",
     value: "L & G",
     blurb: "Leadership & Governance",
-    aliases: ["leadership", "governance", "leadership & governance", "leadership and governance", "l&g"],
+    aliases: ["leadership", "governance", "leadership & governance", "leadership and governance", "l&g"],,
+    pricing: "free",
   },
   { key: "novels", label: "Novels", value: "Novels", blurb: "Long-form fiction", aliases: ["novel"] },
   { key: "poems", label: "Poems", value: "Poems", blurb: "Poetry collections", aliases: ["poem", "poetry"] },
