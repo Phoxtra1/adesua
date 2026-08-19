@@ -1,11 +1,24 @@
 import { useState, useRef, useEffect } from "react";
-import { Sparkles, Send, Wrench, ShieldCheck, HelpCircle, FileCheck, CheckCircle2, AlertTriangle } from "lucide-react";
+import {
+  Sparkles,
+  Send,
+  Wrench,
+  ShieldCheck,
+  HelpCircle,
+  FileCheck,
+  CheckCircle2,
+  AlertTriangle,
+  Scale,
+  Shield,
+  Briefcase,
+  Cpu,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/store";
-import { getIctActivityForLesson, type IctActivity } from "@/lib/ictActivities";
+import { getLearningActivityForLesson, type LearningActivity } from "@/lib/learningActivities";
 import type { Book, Lesson } from "@/lib/types";
 
 interface ApplySolveProps {
@@ -18,7 +31,7 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
   const currentUser = useApp((s) => s.users.find((u) => u.id === currentUserId));
   const userLevel = currentUser?.level || book.level;
 
-  const activity: IctActivity = getIctActivityForLesson(book, lesson, userLevel);
+  const activity: LearningActivity = getLearningActivityForLesson(book, lesson, userLevel);
   const lessonTitle = lesson?.title || "Current Lesson";
 
   const [activeTab, setActiveTab] = useState<"challenge" | "apply_it">("challenge");
@@ -76,6 +89,7 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
           lesson_body: lesson?.body,
           mode: "apply_solve",
           user_level: userLevel,
+          category: activity.categoryKey,
           activity_topic: activity.topic,
           activity_type: mode,
         },
@@ -84,8 +98,8 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
       if (error || !data?.reply) {
         const fallbackReply =
           mode === "challenge"
-            ? `Dipa Evaluation (${activity.levelLabel}): Great practical decision! You correctly prioritized safety and verified the credentials before taking action. To strengthen your approach, always inform your IT admin directly.`
-            : `Dipa Evaluation (${activity.levelLabel}): Outstanding clue analysis! You correctly spotted the domain anomalies and artificial deadline urgency. Identifying these clues prevents credential theft.`;
+            ? `Dipa Evaluation (${activity.levelLabel}): Excellent practical response! You addressed the core ${activity.categoryLabel} dilemma effectively. To strengthen your approach, ensure all stakeholders are informed transparently.`
+            : `Dipa Evaluation (${activity.levelLabel}): Outstanding analysis! You correctly identified the target choice and explained the key clues and principles that guided your decision.`;
 
         if (mode === "challenge") {
           setChallengeMessages((prev) => [...prev, { role: "assistant", content: fallbackReply }]);
@@ -100,7 +114,7 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
         }
       }
     } catch {
-      const fallbackReply = `Dipa Evaluation: Well reasoned! Your response demonstrates practical ${activity.topic} understanding tuned for ${activity.levelLabel}.`;
+      const fallbackReply = `Dipa Evaluation: Well reasoned! Your response demonstrates solid ${activity.topic} understanding tuned for ${activity.levelLabel}.`;
       if (mode === "challenge") {
         setChallengeMessages((prev) => [...prev, { role: "assistant", content: fallbackReply }]);
       } else {
@@ -111,23 +125,41 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
     }
   };
 
+  // Icon mapping by category
+  const renderCategoryIcon = () => {
+    switch (activity.categoryKey) {
+      case "leadership_governance":
+        return <Shield className="h-5 w-5 text-white" />;
+      case "law_ethics":
+        return <Scale className="h-5 w-5 text-white" />;
+      case "entrepreneurship":
+        return <Briefcase className="h-5 w-5 text-white" />;
+      case "ict":
+        return <Cpu className="h-5 w-5 text-white" />;
+      default:
+        return <Wrench className="h-5 w-5 text-white" />;
+    }
+  };
+
   return (
-    <div className="mt-8 rounded-2xl border bg-gradient-to-br from-purple-50/40 via-card to-white p-5 shadow-sm space-y-4">
+    <div className={`mt-8 rounded-2xl border bg-gradient-to-br ${activity.theme.cardBg} ${activity.theme.border} p-5 shadow-sm space-y-4`}>
       {/* Header Banner */}
       <div className="flex flex-wrap items-center justify-between border-b pb-3.5 gap-3">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-[#5B3E96] text-white shadow-xs">
-            <Wrench className="h-5 w-5" />
+          <div className="p-2.5 rounded-xl text-white shadow-xs" style={{ backgroundColor: activity.theme.primary }}>
+            {renderCategoryIcon()}
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="font-bold text-base text-[#0F172A]">ICT Interactive Activities</h3>
-              <span className="text-[10px] font-bold bg-purple-100 text-[#5B3E96] px-2.5 py-0.5 rounded-full border border-purple-200">
+              <h3 className="font-bold text-base text-[#0F172A]">
+                {activity.categoryLabel} Interactive Activities
+              </h3>
+              <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${activity.theme.badgeBg}`}>
                 {activity.levelLabel}
               </span>
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Practical decision challenges and diagnostic clue analysis strictly based on <strong>"{lessonTitle}"</strong>
+              Scenario decision challenges and sample clue analysis based strictly on <strong>"{lessonTitle}"</strong>
             </p>
           </div>
         </div>
@@ -135,23 +167,29 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
 
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="w-full">
         <TabsList className="grid grid-cols-2 w-full max-w-md mb-3 bg-slate-100/80 p-1 rounded-xl">
-          <TabsTrigger value="challenge" className="text-xs font-bold gap-1.5 rounded-lg data-[state=active]:bg-white data-[state=active]:text-[#5B3E96] data-[state=active]:shadow-xs">
+          <TabsTrigger
+            value="challenge"
+            className="text-xs font-bold gap-1.5 rounded-lg data-[state=active]:bg-white data-[state=active]:text-[#5B3E96] data-[state=active]:shadow-xs"
+          >
             <HelpCircle className="h-4 w-4 text-amber-500" /> Dipa Challenge
           </TabsTrigger>
-          <TabsTrigger value="apply_it" className="text-xs font-bold gap-1.5 rounded-lg data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-xs">
+          <TabsTrigger
+            value="apply_it"
+            className="text-xs font-bold gap-1.5 rounded-lg data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-xs"
+          >
             <FileCheck className="h-4 w-4 text-emerald-600" /> Apply It Exercise
           </TabsTrigger>
         </TabsList>
 
         {/* 1. DIPA CHALLENGE TAB */}
         <TabsContent value="challenge" className="space-y-4">
-          <div className="rounded-xl border bg-amber-50/60 p-4 text-xs space-y-2">
+          <div className="rounded-xl border bg-amber-50/70 p-4 text-xs space-y-2 border-amber-200">
             <div className="flex items-center justify-between">
               <span className="font-bold text-amber-900 flex items-center gap-1.5 text-xs">
-                <AlertTriangle className="h-4 w-4 text-amber-600" /> Lesson Scenario Challenge
+                <AlertTriangle className="h-4 w-4 text-amber-600" /> {activity.categoryLabel} Scenario Challenge
               </span>
               <span className="text-[10px] bg-amber-200/80 text-amber-900 font-semibold px-2 py-0.5 rounded-full">
-                {activity.levelLabel} Adapted
+                {activity.levelLabel} Scenario
               </span>
             </div>
             <p className="text-amber-950 leading-relaxed font-medium">
@@ -174,16 +212,20 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
             {challengeMessages.map((m, idx) => (
               <div key={idx} className={`flex gap-2.5 ${m.role === "user" ? "justify-end" : "justify-start"}`}>
                 {m.role === "assistant" && (
-                  <div className="h-7 w-7 rounded-full bg-[#5B3E96] text-white flex items-center justify-center shrink-0 mt-0.5">
+                  <div
+                    className="h-7 w-7 rounded-full text-white flex items-center justify-center shrink-0 mt-0.5"
+                    style={{ backgroundColor: activity.theme.primary }}
+                  >
                     <Sparkles className="h-3.5 w-3.5" />
                   </div>
                 )}
                 <div
                   className={`p-3.5 rounded-2xl max-w-[88%] whitespace-pre-wrap ${
                     m.role === "user"
-                      ? "bg-[#5B3E96] text-white rounded-tr-none font-medium"
+                      ? "text-white rounded-tr-none font-medium"
                       : "bg-white border text-slate-800 rounded-tl-none shadow-2xs"
                   }`}
+                  style={m.role === "user" ? { backgroundColor: activity.theme.primary } : undefined}
                 >
                   {m.content}
                 </div>
@@ -191,7 +233,10 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
             ))}
             {loading && (
               <div className="flex gap-2.5 items-center text-xs text-muted-foreground italic">
-                <div className="h-7 w-7 rounded-full bg-purple-100 text-[#5B3E96] flex items-center justify-center animate-pulse">
+                <div
+                  className="h-7 w-7 rounded-full text-white flex items-center justify-center animate-pulse"
+                  style={{ backgroundColor: activity.theme.primary }}
+                >
                   <Sparkles className="h-3.5 w-3.5" />
                 </div>
                 <span>Dipa is evaluating your decision for {activity.levelLabel}...</span>
@@ -204,7 +249,7 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
             <Textarea
               value={challengeInput}
               onChange={(e) => setChallengeInput(e.target.value)}
-              placeholder="What would you do? Write your step-by-step decision..."
+              placeholder={`Write your decision and action steps for this ${activity.categoryLabel} scenario...`}
               className="text-xs min-h-[65px] bg-white"
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
@@ -215,14 +260,15 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
             />
             <div className="flex justify-between items-center">
               <span className="text-[10px] text-muted-foreground flex items-center gap-1">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#5B3E96]" />
-                Scenario challenges train decision making for real-life IT situations.
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                Scenario challenges train decision making for real-life situations.
               </span>
               <Button
                 size="sm"
                 onClick={() => handleSend("challenge")}
                 disabled={loading || !challengeInput.trim()}
-                className="bg-[#5B3E96] hover:bg-[#4a327d] text-white h-8 text-xs font-semibold px-4"
+                className="text-white h-8 text-xs font-semibold px-4"
+                style={{ backgroundColor: activity.theme.primary }}
               >
                 Submit Challenge <Send className="h-3 w-3 ml-1.5" />
               </Button>
@@ -232,13 +278,13 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
 
         {/* 2. APPLY IT EXERCISE TAB */}
         <TabsContent value="apply_it" className="space-y-4">
-          <div className="rounded-xl border bg-emerald-50/60 p-4 text-xs space-y-2">
+          <div className="rounded-xl border bg-emerald-50/70 p-4 text-xs space-y-2 border-emerald-200">
             <div className="flex items-center justify-between">
               <span className="font-bold text-emerald-900 flex items-center gap-1.5 text-xs">
-                <FileCheck className="h-4 w-4 text-emerald-600" /> Practical Sample Inspection & Clues
+                <FileCheck className="h-4 w-4 text-emerald-600" /> {activity.categoryLabel} Sample Inspection
               </span>
               <span className="text-[10px] bg-emerald-200/80 text-emerald-900 font-semibold px-2 py-0.5 rounded-full">
-                {activity.levelLabel} Diagnostic
+                {activity.levelLabel} Case Analysis
               </span>
             </div>
             <p className="text-emerald-950 font-medium">{activity.applyIt.instruction}</p>
@@ -249,7 +295,7 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-[#0F172A] text-xs">{sample.label}</span>
                   </div>
-                  <p className="text-[11px] text-slate-700 font-mono bg-slate-50 p-2 rounded-lg border leading-relaxed">
+                  <p className="text-[11px] text-slate-700 font-sans bg-slate-50 p-2 rounded-lg border leading-relaxed">
                     {sample.text}
                   </p>
                 </div>
@@ -296,7 +342,7 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
             <Textarea
               value={applyItInput}
               onChange={(e) => setApplyItInput(e.target.value)}
-              placeholder="Identify which sample is the target and explain the clues that guided your reasoning..."
+              placeholder="Identify which sample is correct/suspicious and explain the specific clues that guided your reasoning..."
               className="text-xs min-h-[65px] bg-white"
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
@@ -308,7 +354,7 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
             <div className="flex justify-between items-center">
               <span className="text-[10px] text-muted-foreground flex items-center gap-1">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                Explaining clues proves practical mastery over passive reading.
+                Explaining clues proves practical mastery over memorization.
               </span>
               <Button
                 size="sm"

@@ -133,13 +133,15 @@ Deno.serve(async (req) => {
         "- Guide the learner without simply marking answers as correct or incorrect."
       ].join("\n");
     } else if (mode === "apply_solve") {
+      const category: string = typeof body.category === "string" ? body.category : "general";
       pedagogicalInstructions = [
-        "MODE: DIPA CHALLENGE & APPLY IT (Practical ICT Activities)",
-        "Goal: Transform lesson content into active scenario decisions and clue diagnostics.",
+        "MODE: DIPA CHALLENGE & APPLY IT (Category-Grounded Practical Activities)",
+        `Active Subject Category: ${category.toUpperCase()}`,
+        "Goal: Transform lesson content into active scenario decisions (Challenge) and clue diagnostics (Apply It).",
         "Role & Behavior:",
-        "- Dipa Challenge: Evaluate the learner's decision in the scenario. Assess if they identified safety hazards, verified sources, or followed core lesson rules.",
-        "- Apply It: Evaluate the learner's clue identification. Verify if they correctly spotted the red flags (e.g., suspicious URLs, artificial urgency, domain anomalies, syntax bugs, formula errors) and explained why.",
-        "- Age & Level Adaptation: Match response complexity strictly to the learner's level (JHS 1: simple terms & encouraging reinforcement; JHS 2/3 & SHS: technical clarity, procedure verification, and security nuances; Tertiary/Professional: enterprise standards and risk analysis).",
+        "- Dipa Challenge: Evaluate the learner's decision in the scenario. Note that a Challenge for ICT (cybersecurity, software, hardware) is NOT the same as a Challenge for Leadership & Governance (integrity, prefect decisions, public trust), Law & Ethics (rights, copyright, contract compliance, duty of care), or Entrepreneurship (unit economics, customer discovery, cash flow). Evaluate strictly according to the subject domain and active lesson text.",
+        "- Apply It: Evaluate the learner's clue identification. Verify if they correctly identified the target sample (e.g. suspicious phishing link, ethical governance response, valid legal contract, or customer-validated business pivot) and explained the guiding clues.",
+        "- Age & Level Adaptation: Match response complexity strictly to the learner's level (JHS: clear concrete examples & supportive reinforcement; SHS: formal procedures, structural nuances; Tertiary/Professional: enterprise compliance and systemic analysis).",
         "- Provide constructive feedback highlighting why their decision or clue identification was effective."
       ].join("\n");
     } else if (mode === "reflection") {
