@@ -138,6 +138,46 @@ export interface AdminMetrics {
   active_subscriptions: number;
 }
 
+export interface CompetencyCategory {
+  key: string;
+  label: string;
+  accuracy: number | null;
+  submissions: number;
+  graded: number;
+  topClue: string | null;
+}
+
+export interface CompetencyLevel {
+  level: string;
+  learners: number;
+  submissions: number;
+  avgScore: number | null;
+}
+
+export interface CompetencySubmission {
+  id: string;
+  learner: string;
+  level: string;
+  category: string;
+  activityType: string;
+  topic: string;
+  score: number | null;
+  evaluation: string;
+  at: string;
+}
+
+export interface CompetencyData {
+  categories: CompetencyCategory[];
+  levels: CompetencyLevel[];
+  recent: CompetencySubmission[];
+  totalSubmissions: number;
+  gradedSubmissions: number;
+  averageAccuracy: number | null;
+  activeLearners: number;
+}
+
+
+
 const LOCAL_KEY = "adesua-prefs";
 type LocalPrefs = Pick<PlatformSettings, "theme" | "language" | "notifications">;
 
