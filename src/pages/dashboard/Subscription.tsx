@@ -61,17 +61,9 @@ export default function UserSubscription() {
         </p>
       </div>
 
-      {verifying && (
-        <div className="mb-6 flex items-center gap-2 rounded-xl border bg-card p-4 text-sm">
-          <Loader2 className="h-4 w-4 animate-spin text-[#5B3E96]" />
-          Confirming your payment with Paystack...
-        </div>
-      )}
-
       <div className="mt-6 grid gap-6 md:grid-cols-3">
-        {PLANS.map((p) => {
+        {plans.map((p) => {
           const isCurrent = user?.plan === p.key;
-          const local = localFor(p.key);
           return (
             <div
               key={p.key}
@@ -81,12 +73,10 @@ export default function UserSubscription() {
             >
               <div>
                 <h3 className="font-serif text-lg font-bold text-slate-900">{p.name}</h3>
-                <p className="text-[11px] text-muted-foreground">{p.tagline}</p>
                 <p className="mt-2 text-3xl font-extrabold text-slate-800">
-                  ${p.priceUsd.toFixed(2)}
+                  {p.price}
                   <span className="text-xs font-normal text-muted-foreground">/mo</span>
                 </p>
-                {local && <p className="mt-1 text-[11px] text-muted-foreground">≈ {local}</p>}
                 <ul className="mt-5 space-y-2.5 text-xs text-muted-foreground">
                   {p.features.map((f, i) => (
                     <li key={i} className="flex items-start gap-2">
