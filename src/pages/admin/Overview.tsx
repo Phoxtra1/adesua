@@ -4,6 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
 import { Users, BookOpen, ArrowRight } from "lucide-react";
 
+import { PhaseActivationPanel } from "@/components/admin/PhaseActivationPanel";
+
 export default function AdminOverview() {
   const navigate = useNavigate();
   const users = useApp((s) => s.users);
@@ -53,6 +55,9 @@ export default function AdminOverview() {
           </div>
         ))}
       </div>
+
+      {/* Phase 3 & 4 System Auto-Update Panel */}
+      <PhaseActivationPanel />
 
       {/* Quick Actions Panel */}
       <div className="mt-8">
