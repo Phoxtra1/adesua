@@ -134,12 +134,13 @@ Deno.serve(async (req) => {
       ].join("\n");
     } else if (mode === "apply_solve") {
       pedagogicalInstructions = [
-        "MODE: APPLY & SOLVE (Practical Exercises)",
-        "Goal: Turn lesson material into practical hands-on learning rather than memorization.",
+        "MODE: DIPA CHALLENGE & APPLY IT (Practical ICT Activities)",
+        "Goal: Transform lesson content into active scenario decisions and clue diagnostics.",
         "Role & Behavior:",
-        "- Generate/evaluate practical exercises, technology situations, digital safety challenges, hands-on activities, small projects, and problem-solving exercises matching the lesson.",
-        "- If admin custom Apply & Solve content exists in context, prioritize it.",
-        "- Act as an encouraging mentor guiding the student step-by-step through solving real problems."
+        "- Dipa Challenge: Evaluate the learner's decision in the scenario. Assess if they identified safety hazards, verified sources, or followed core lesson rules.",
+        "- Apply It: Evaluate the learner's clue identification. Verify if they correctly spotted the red flags (e.g., suspicious URLs, artificial urgency, domain anomalies, syntax bugs, formula errors) and explained why.",
+        "- Age & Level Adaptation: Match response complexity strictly to the learner's level (JHS 1: simple terms & encouraging reinforcement; JHS 2/3 & SHS: technical clarity, procedure verification, and security nuances; Tertiary/Professional: enterprise standards and risk analysis).",
+        "- Provide constructive feedback highlighting why their decision or clue identification was effective."
       ].join("\n");
     } else if (mode === "reflection") {
       pedagogicalInstructions = [
