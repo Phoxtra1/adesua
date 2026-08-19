@@ -3,6 +3,7 @@ import { Sparkles, Send, Bot, User as UserIcon, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
+import { cleanInline } from "@/lib/contentFormat";
 
 interface DipaChatProps {
   bookId?: string;
@@ -103,7 +104,7 @@ export function DipaChat({ bookId, initialPrompt }: DipaChatProps) {
                   : "bg-white text-slate-800 border border-slate-100 rounded-tl-none"
               }`}
             >
-              {m.content}
+              {cleanInline(m.content)}
             </div>
           </div>
         ))}

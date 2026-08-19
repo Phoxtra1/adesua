@@ -21,6 +21,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/store";
 import { getLearningActivityForLesson, type LearningActivity } from "@/lib/learningActivities";
 import type { Book, Lesson } from "@/lib/types";
+import { cleanInline } from "@/lib/contentFormat";
 
 interface ApplySolveProps {
   book: Book;
@@ -231,7 +232,7 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
                   }`}
                   style={m.role === "user" ? { backgroundColor: activity.theme.primary } : undefined}
                 >
-                  {m.content}
+                  {cleanInline(m.content)}
                 </div>
               </div>
             ))}
@@ -327,7 +328,7 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
                       : "bg-white border text-slate-800 rounded-tl-none shadow-2xs"
                   }`}
                 >
-                  {m.content}
+                  {cleanInline(m.content)}
                 </div>
               </div>
             ))}

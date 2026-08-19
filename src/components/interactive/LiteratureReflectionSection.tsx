@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import type { Book, Lesson } from "@/lib/types";
+import { cleanInline } from "@/lib/contentFormat";
 
 interface LiteratureReflectionProps {
   book: Book;
@@ -126,7 +127,7 @@ export function LiteratureReflectionSection({ book, lesson }: LiteratureReflecti
                   : "bg-white border text-slate-800 rounded-tl-none shadow-2xs"
               }`}
             >
-              {m.content}
+              {cleanInline(m.content)}
             </div>
           </div>
         ))}
