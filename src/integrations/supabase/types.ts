@@ -195,6 +195,7 @@ export type Database = {
           level: string
           objectives: string | null
           price: number | null
+          raw_content: string
           status: Database["public"]["Enums"]["content_status"]
           subject_tag: string | null
           title: string
@@ -221,6 +222,7 @@ export type Database = {
           level?: string
           objectives?: string | null
           price?: number | null
+          raw_content?: string
           status?: Database["public"]["Enums"]["content_status"]
           subject_tag?: string | null
           title: string
@@ -247,6 +249,7 @@ export type Database = {
           level?: string
           objectives?: string | null
           price?: number | null
+          raw_content?: string
           status?: Database["public"]["Enums"]["content_status"]
           subject_tag?: string | null
           title?: string
