@@ -271,6 +271,7 @@ function fromUser(patch: Partial<User>): Row {
 }
 
 function toBook(r: Row): Book {
+  const rawText = r.raw_content ?? r.raw ?? "";
   return {
     id: r.id,
     title: r.title,
@@ -281,12 +282,11 @@ function toBook(r: Row): Book {
     level: r.level,
     price: r.price ?? undefined,
     description: r.description ?? "",
-    raw: r.raw_content ?? undefined,
+    raw: rawText || undefined,
     objectives: r.objectives ?? undefined,
     cover: r.cover_url ?? undefined,
     fileName: r.file_path ?? undefined,
     externalUrl: r.external_url ?? undefined,
-    
     lessons: r.lessons ?? [],
     status: r.status,
     dipaNotes: r.dipa_notes ?? undefined,
@@ -303,7 +303,7 @@ function toBook(r: Row): Book {
   };
 }
 function fromBook(b: Book): Row {
-  return {
+  const row: Row = {
     id: b.id,
     title: b.title,
     author: b.author,
@@ -318,7 +318,6 @@ function fromBook(b: Book): Row {
     cover_url: b.cover ?? null,
     file_path: b.fileName ?? null,
     external_url: b.externalUrl ?? null,
-    raw: b.raw ?? null,
     lessons: b.lessons ?? [],
     dipa_notes: b.dipaNotes ?? null,
     custom_apply_solve: b.customApplySolve ?? null,
@@ -327,10 +326,13 @@ function fromBook(b: Book): Row {
     access: b.access,
     status: b.status,
     versions: b.versions ?? [],
-    lesson_source: b.lessonSource ?? null,
-    source_sections: b.sourceSections ?? null,
-    manifest: b.manifest ?? null,
   };
+
+  if (b.lessonSource) row.lesson_source = b.lessonSource;
+  if (b.sourceSections) row.source_sections = b.sourceSections;
+  if (b.manifest) row.manifest = b.manifest;
+
+  return row;
 }
 
 function toCareer(r: Row): Career {
