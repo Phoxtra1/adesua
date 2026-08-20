@@ -17,6 +17,7 @@ import {
   LogOut,
   Menu,
   Lock,
+  Loader2,
 } from "lucide-react";
 import { useState } from "react";
 import { NotificationBell } from "@/components/site/NotificationBell";
