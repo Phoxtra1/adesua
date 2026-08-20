@@ -36,17 +36,19 @@ const nav = [
 ] as { key: string; path: string; label: string; icon: any; need?: "basic" | "growth" | "pro" }[];
 
 import { LanguageSelector } from "@/components/LanguageSelector";
+import { useEntitlement } from "@/hooks/useEntitlement";
 
 export function UserLayout({ children, activeKey }: { children: React.ReactNode; activeKey: string }) {
   const navigate = useNavigate();
   const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId))!;
   const signOut = useApp((s) => s.signOut);
-  const hasAccess = useApp((s) => s.hasAccess);
+  const { hasAccess, ready: planReady } = useEntitlement();
   const [open, setOpen] = useState(false);
   const [gate, setGate] = useState<{ tier: string; title: string } | null>(null);
 
   /** Premium destinations prompt for the right plan before navigating. */
   const go = (item: { path: string; label: string; need?: string }) => {
+    if (item.need && !planReady) return;
     if (item.need && !hasAccess(item.need as "basic" | "growth" | "pro")) {
       setGate({ tier: item.need, title: item.label });
       return;
@@ -58,7 +60,8 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
   const NavList = ({ onPick }: { onPick?: () => void }) => (
     <nav className="space-y-1">
       {nav.map((item) => {
-        const locked = !!item.need && !hasAccess(item.need);
+        const locked = !!item.need && planReady && !hasAccess(item.need);
+        const pendingPlan = !!item.need && !planReady;
         return (
           <button
             key={item.key}
@@ -74,7 +77,11 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
           >
             <item.icon className="h-4 w-4" />
             <span className="flex-1 text-left">{item.label}</span>
-            {locked && <Lock className="h-3.5 w-3.5 opacity-70" />}
+            {pendingPlan ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin opacity-60" />
+            ) : (
+              locked && <Lock className="h-3.5 w-3.5 opacity-70" />
+            )}
           </button>
         );
       })}

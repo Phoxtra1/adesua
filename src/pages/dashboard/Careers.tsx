@@ -10,6 +10,7 @@ import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { EmptyState } from "@/components/States";
 import { ThinkDeeperCareerModal } from "@/components/user/ThinkDeeperCareerModal";
 import { ThinkDeeperSection } from "@/components/interactive/ThinkDeeperSection";
+import { useEntitlement } from "@/hooks/useEntitlement";
 import type { Career } from "@/lib/types";
 
 export default function UserCareers() {
@@ -17,7 +18,7 @@ export default function UserCareers() {
   const careers = useMemo(() => allCareers.filter((c) => c.published), [allCareers]);
   const saved = useSaved();
   const toggleSaved = useApp((s) => s.toggleSaved);
-  const hasAccess = useApp((s) => s.hasAccess);
+  const { hasAccess, ready: planReady } = useEntitlement();
 
   const [q, setQ] = useState("");
   const [subOpen, setSubOpen] = useState(false);
@@ -28,6 +29,15 @@ export default function UserCareers() {
 
   const isGated = !hasAccess("growth");
 
+  const handleGate = () => {
+    if (!planReady) return true;
+    if (isGated) {
+      setSubOpen(true);
+      return true;
+    }
+    return false;
+  };
+
   const filtered = careers.filter((c) =>
     [c.name, c.focusPrograms, c.description].join(" ").toLowerCase().includes(q.toLowerCase()),
   );
@@ -35,18 +45,12 @@ export default function UserCareers() {
   const active = careers.find((c) => c.id === activeCareerId);
 
   const handleOpenCareer = (id: string) => {
-    if (isGated) {
-      setSubOpen(true);
-      return;
-    }
+    if (handleGate()) return;
     setActiveCareerId(id);
   };
 
   const handleOpenThinkDeeper = (c: Career) => {
-    if (isGated) {
-      setSubOpen(true);
-      return;
-    }
+    if (handleGate()) return;
     setThinkDeeperCareer(c);
   };
 

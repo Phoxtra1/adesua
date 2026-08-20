@@ -9,6 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { Bookmark, Search, ExternalLink, ArrowLeft, ChevronRight, Library as LibraryIcon } from "lucide-react";
 import { EmptyState } from "@/components/States";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
+import { useEntitlement } from "@/hooks/useEntitlement";
 import { AskDipa } from "@/components/AskDipa";
 import {
   LIBRARY_CATEGORIES,
@@ -26,7 +27,7 @@ export default function UserLibrary() {
   const navigate = useNavigate();
   const allBooks = useApp((s) => s.books);
   const books = useMemo(() => allBooks.filter((b) => b.status === "published"), [allBooks]);
-  const hasAccess = useApp((s) => s.hasAccess);
+  const { hasAccess, ready: planReady } = useEntitlement();
   const toggleSaved = useApp((s) => s.toggleSaved);
   const saved = useSaved();
   const progress = useProgress();
@@ -83,6 +84,7 @@ export default function UserLibrary() {
       return;
     }
     const need = b.access === "external" || b.access === "one_time" ? "free" : b.access;
+    if (need !== "free" && !planReady) return;
     if (!hasAccess(need as "free" | "basic" | "growth" | "pro")) {
       setOneTime(null);
       setRequiredTier(need);

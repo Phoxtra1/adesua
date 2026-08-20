@@ -8,13 +8,14 @@ import { Bookmark, Search, MapPin, ExternalLink, GraduationCap } from "lucide-re
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { EmptyState } from "@/components/States";
+import { useEntitlement } from "@/hooks/useEntitlement";
 
 export default function UserScholarships() {
   const allScholarships = useApp((s) => s.scholarships);
   const scholarships = useMemo(() => allScholarships.filter((sc) => sc.published), [allScholarships]);
   const saved = useSaved();
   const toggleSaved = useApp((s) => s.toggleSaved);
-  const hasAccess = useApp((s) => s.hasAccess);
+  const { hasAccess, ready: planReady } = useEntitlement();
 
   const [q, setQ] = useState("");
   const [subOpen, setSubOpen] = useState(false);
@@ -29,6 +30,7 @@ export default function UserScholarships() {
   const active = scholarships.find((s) => s.id === activeId);
 
   const handleOpenScholarship = (id: string) => {
+    if (!planReady) return;
     if (isGated) {
       setSubOpen(true);
       return;
