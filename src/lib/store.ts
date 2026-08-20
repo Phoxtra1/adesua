@@ -286,7 +286,7 @@ function toBook(r: Row): Book {
     cover: r.cover_url ?? undefined,
     fileName: r.file_path ?? undefined,
     externalUrl: r.external_url ?? undefined,
-    raw: r.raw ?? undefined,
+    
     lessons: r.lessons ?? [],
     status: r.status,
     dipaNotes: r.dipa_notes ?? undefined,
