@@ -79,6 +79,7 @@ export function splitIntoLessons(raw: string, fallbackTitle = "Introduction"): L
     if (heading) {
       flush();
       currentTitle = heading;
+      buffer.push(line);
     } else {
       buffer.push(line);
     }

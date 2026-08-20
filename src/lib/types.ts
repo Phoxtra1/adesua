@@ -74,6 +74,7 @@ export interface Lesson {
   sourceSectionId?: string;
   title: string;
   body: string;
+  sourceContent?: string;
 }
 
 export type ProcessingStatus = "pending" | "processing" | "completed" | "failed";

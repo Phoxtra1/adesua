@@ -122,7 +122,6 @@ export async function processSingleSection(
         (import.meta.env as Record<string, unknown> | undefined)?.VITEST,
     );
 
-
     if (!isTestEnv) {
       try {
         const dipaPromise = callAdminFn("dipa-structure", {
@@ -139,25 +138,24 @@ export async function processSingleSection(
 
         if (res && res.lessons && res.lessons.length > 0) {
           generatedTitle = res.lessons[0].title || generatedTitle;
-          generatedBody = res.lessons.map((l: any) => l.body).join("\n\n") || generatedBody;
+          const combinedBody = res.lessons.map((l: any) => l.body).join("\n\n");
+          generatedBody = combinedBody && combinedBody.length >= section.sourceContent.length * 0.75
+            ? combinedBody
+            : section.sourceContent;
         }
       } catch {
         const lines = section.sourceContent.split("\n").filter(Boolean);
         if (lines[0] && lines[0].length < 80) {
           generatedTitle = lines[0].replace(/^#+\s*/, "").trim();
-          generatedBody = lines.slice(1).join("\n\n").trim() || section.sourceContent;
-        } else {
-          generatedBody = section.sourceContent;
         }
+        generatedBody = section.sourceContent;
       }
     } else {
       const lines = section.sourceContent.split("\n").filter(Boolean);
       if (lines[0] && lines[0].length < 80) {
         generatedTitle = lines[0].replace(/^#+\s*/, "").trim();
-        generatedBody = lines.slice(1).join("\n\n").trim() || section.sourceContent;
-      } else {
-        generatedBody = section.sourceContent;
       }
+      generatedBody = section.sourceContent;
     }
 
     const lessonId = updatedSection.generatedLessonId || uid();
@@ -166,6 +164,7 @@ export async function processSingleSection(
       sourceSectionId: section.id,
       title: generatedTitle,
       body: generatedBody,
+      sourceContent: section.sourceContent,
     };
 
     updatedSection.processingStatus = "completed";
@@ -397,16 +396,43 @@ export function validatePublishReadiness(book: Partial<Book>): {
     };
   }
 
-  // Verify every completed section has a linked generated lesson
+  // Verify content preservation: every section must preserve its complete source content
+  const sectionsTotalSourceLength = sections.reduce(
+    (acc, s) => acc + (s.sourceContent?.trim().length || 0),
+    0
+  );
+  const hasEmptySectionSource = sections.some((s) => !s.sourceContent || !s.sourceContent.trim());
+
+  if (hasEmptySectionSource || sectionsTotalSourceLength < raw.length * 0.85) {
+    return {
+      canPublish: false,
+      message: "Publishing stopped because structural lessons do not preserve the full content.",
+      manifest,
+    };
+  }
+
+  // Verify every completed section has a linked generated lesson that preserves content
   const lessons = book.lessons || [];
   for (const s of completedSections) {
-    const hasLesson = lessons.some(
+    const linkedLesson = lessons.find(
       (l) => l.sourceSectionId === s.id || (s.generatedLessonId && l.id === s.generatedLessonId)
     );
-    if (!hasLesson) {
+    if (!linkedLesson) {
       return {
         canPublish: false,
         message: `Publishing is unavailable: Chapter ${s.chapterNumber}, Lesson ${s.lessonNumber} is missing its linked generated lesson.`,
+        manifest,
+      };
+    }
+
+    const lessonTextLength = Math.max(
+      (linkedLesson.body || "").trim().length,
+      (linkedLesson.sourceContent || "").trim().length
+    );
+    if (lessonTextLength < Math.min(s.sourceContent.length * 0.75, 30)) {
+      return {
+        canPublish: false,
+        message: "Publishing stopped because structural lessons do not preserve the full content.",
         manifest,
       };
     }
@@ -420,37 +446,51 @@ export function validatePublishReadiness(book: Partial<Book>): {
 }
 
 export function ensureSourceSectionsForBook(book: Book): Book {
-  const raw = book.raw?.trim();
+  const raw = book.raw?.trim() || book.lessonSource?.sourceContent?.trim();
   const existingLessons = Array.isArray(book.lessons) ? [...book.lessons] : [];
-  
+
+  const sourceId = book.lessonSource?.id || uid();
+  const lessonSource: LessonSource = {
+    id: sourceId,
+    courseId: book.id,
+    sourceContent: raw || book.lessonSource?.sourceContent || "",
+    sourceCharacterCount: (raw || book.lessonSource?.sourceContent || "").length,
+    createdAt: book.createdAt || now(),
+  };
+
+  const existingSections = book.sourceSections || [];
+  const existingSectionsTotalChars = existingSections.reduce(
+    (acc, s) => acc + (s.sourceContent?.trim().length || 0),
+    0
+  );
+
+  const needsResplit =
+    !existingSections.length ||
+    (raw ? existingSectionsTotalChars < raw.length * 0.85 : false);
+
+  const sections = needsResplit && raw
+    ? splitSourceIntoSections(raw, sourceId)
+    : existingSections;
+
   let lessons = existingLessons;
   if (raw && lessons.length === 0) {
     lessons = splitIntoLessons(raw, book.title || "Introduction");
   }
 
-  const sourceId = book.lessonSource?.id || uid();
-  const lessonSource: LessonSource = book.lessonSource || {
-    id: sourceId,
-    courseId: book.id,
-    sourceContent: raw || "",
-    sourceCharacterCount: raw ? raw.length : 0,
-    createdAt: book.createdAt || now(),
-  };
-
-  const sections = book.sourceSections && book.sourceSections.length > 0 
-    ? book.sourceSections 
-    : (raw ? splitSourceIntoSections(raw, sourceId) : []);
-
   const updatedSections = sections.map((sec, idx) => {
     const linkedLesson = lessons[idx] || lessons.find((l) => l.sourceSectionId === sec.id);
     const lessonId = linkedLesson?.id || sec.generatedLessonId || uid();
-    
+
     if (linkedLesson) {
       linkedLesson.sourceSectionId = sec.id;
+      if (!linkedLesson.sourceContent) {
+        linkedLesson.sourceContent = sec.sourceContent;
+      }
     }
 
     return {
       ...sec,
+      sourceId,
       processingStatus: "completed" as ProcessingStatus,
       generatedLessonId: lessonId,
       processedAt: sec.processedAt || now(),

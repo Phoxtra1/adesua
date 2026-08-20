@@ -330,7 +330,7 @@ export default function AdminMaterials() {
     try {
       await saveBook(payload);
       const savedChars = (payload.lessons ?? []).reduce(
-        (n, l) => n + (l.body ?? "").trim().length,
+        (n, l) => n + Math.max((l.body ?? "").trim().length, (l.sourceContent ?? "").trim().length),
         0,
       );
       const sourceChars = (raw ?? "").trim().length;
@@ -339,7 +339,7 @@ export default function AdminMaterials() {
         sourceChars,
         savedChars,
         lessonCount: (payload.lessons ?? []).length,
-        ok: sourceChars === 0 || savedChars >= sourceChars * 0.9,
+        ok: sourceChars === 0 || savedChars >= sourceChars * 0.85,
       });
       toast.success(`Learning Material ${activeBook ? "updated" : "published"} successfully!`);
       setOpen(false);

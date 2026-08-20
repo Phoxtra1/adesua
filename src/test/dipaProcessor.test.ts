@@ -224,4 +224,46 @@ Dipa provides intelligent guidance to help students solve real-world problems.`;
     // Confirm lesson count did not double (no duplicate lessons created!)
     expect(run2.lessons.length).toBe(initialLessonCount);
   });
+
+  it("Step 12: Blocks publishing when structural lessons do not preserve the full source content", async () => {
+    const bookId = "book_truncated_test";
+    const title = "Truncated Lesson Test";
+
+    const result = await processSourceSections(
+      bookId,
+      title,
+      sampleSourceText,
+      "SHS",
+      "Governance"
+    );
+
+    // Corrupt one section by truncating its sourceContent
+    const corruptedSections = result.sections.map((sec, idx) =>
+      idx === 0 ? { ...sec, sourceContent: "Truncated" } : sec
+    );
+
+    const truncatedBook: Book = {
+      id: bookId,
+      title,
+      author: "Test Author",
+      kind: "adesua",
+      category: "Governance",
+      level: "SHS",
+      description: "Truncated test book",
+      raw: sampleSourceText,
+      lessons: result.lessons,
+      status: "published",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      versions: [],
+      access: "free",
+      lessonSource: result.lessonSource,
+      sourceSections: corruptedSections,
+      manifest: result.manifest,
+    };
+
+    const validation = validatePublishReadiness(truncatedBook);
+    expect(validation.canPublish).toBe(false);
+    expect(validation.message).toBe("Publishing stopped because structural lessons do not preserve the full content.");
+  });
 });
