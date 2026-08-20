@@ -64,6 +64,13 @@ export default function AdminMaterials() {
   const [processingWithDipa, setProcessingWithDipa] = useState(false);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [diagnostics, setDiagnostics] = useState<{
+    title: string;
+    sourceChars: number;
+    savedChars: number;
+    lessonCount: number;
+    ok: boolean;
+  } | null>(null);
 
 
   const setPublished = async (b: Book, publish: boolean) => {
