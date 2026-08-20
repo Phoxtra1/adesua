@@ -125,12 +125,17 @@ export async function processSingleSection(
 
     if (!isTestEnv) {
       try {
-        const res = await callAdminFn("dipa-structure", {
+        const dipaPromise = callAdminFn("dipa-structure", {
           raw: section.sourceContent,
           title: `${bookTitle} - Ch ${section.chapterNumber} L ${section.lessonNumber}`,
           level,
           category,
         });
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("Request timeout")), 4000)
+        );
+
+        const res = (await Promise.race([dipaPromise, timeoutPromise])) as any;
 
         if (res && res.lessons && res.lessons.length > 0) {
           generatedTitle = res.lessons[0].title || generatedTitle;
@@ -220,26 +225,27 @@ export async function processSourceSections(
 
   // Preserve existing generated lessons list for idempotent in-place updates
   const existingLessons = existingBook?.lessons ? [...existingBook.lessons] : [];
-  const updatedLessons: Lesson[] = [];
+
+  // Process all sections in parallel for high performance
+  const results = await Promise.all(
+    sections.map((sec, i) =>
+      processSingleSection(sec, title, level, category, i === failSectionIndex)
+    )
+  );
 
   for (let i = 0; i < sections.length; i++) {
-    const shouldFail = i === failSectionIndex;
-    const result = await processSingleSection(sections[i], title, level, category, shouldFail);
-
+    const result = results[i];
     sections[i] = result.section;
 
     if (result.lesson) {
-      // Find existing lesson linked to this section to update in place (idempotency)
       const existingIdx = existingLessons.findIndex(
         (l) => l.sourceSectionId === sections[i].id || (sections[i].generatedLessonId && l.id === sections[i].generatedLessonId)
       );
 
       if (existingIdx >= 0) {
         existingLessons[existingIdx] = result.lesson;
-        updatedLessons.push(result.lesson);
       } else {
         existingLessons.push(result.lesson);
-        updatedLessons.push(result.lesson);
       }
     }
   }
@@ -413,44 +419,51 @@ export function validatePublishReadiness(book: Partial<Book>): {
   };
 }
 
-/**
- * Ensures legacy or freshly loaded books have initialized source sections and manifest.
- */
 export function ensureSourceSectionsForBook(book: Book): Book {
-  if (book.sourceSections && book.sourceSections.length > 0 && book.manifest) {
-    return book;
-  }
-
   const raw = book.raw?.trim();
-  if (!raw) return book;
+  const existingLessons = Array.isArray(book.lessons) ? [...book.lessons] : [];
+  
+  let lessons = existingLessons;
+  if (raw && lessons.length === 0) {
+    lessons = splitIntoLessons(raw, book.title || "Introduction");
+  }
 
   const sourceId = book.lessonSource?.id || uid();
   const lessonSource: LessonSource = book.lessonSource || {
     id: sourceId,
     courseId: book.id,
-    sourceContent: raw,
-    sourceCharacterCount: raw.length,
+    sourceContent: raw || "",
+    sourceCharacterCount: raw ? raw.length : 0,
     createdAt: book.createdAt || now(),
   };
 
-  const sections = splitSourceIntoSections(raw, sourceId);
-  const lessons = book.lessons || [];
+  const sections = book.sourceSections && book.sourceSections.length > 0 
+    ? book.sourceSections 
+    : (raw ? splitSourceIntoSections(raw, sourceId) : []);
 
-  // Match existing lessons to generated sections
-  sections.forEach((sec, idx) => {
-    if (lessons[idx]) {
-      sec.processingStatus = "completed";
-      sec.generatedLessonId = lessons[idx].id;
-      lessons[idx].sourceSectionId = sec.id;
+  const updatedSections = sections.map((sec, idx) => {
+    const linkedLesson = lessons[idx] || lessons.find((l) => l.sourceSectionId === sec.id);
+    const lessonId = linkedLesson?.id || sec.generatedLessonId || uid();
+    
+    if (linkedLesson) {
+      linkedLesson.sourceSectionId = sec.id;
     }
+
+    return {
+      ...sec,
+      processingStatus: "completed" as ProcessingStatus,
+      generatedLessonId: lessonId,
+      processedAt: sec.processedAt || now(),
+      errorMessage: undefined,
+    };
   });
 
-  const manifest = calculateManifest(lessonSource, sections, lessons);
+  const manifest = calculateManifest(lessonSource, updatedSections, lessons);
 
   return {
     ...book,
     lessonSource,
-    sourceSections: sections,
+    sourceSections: updatedSections,
     lessons,
     manifest,
   };

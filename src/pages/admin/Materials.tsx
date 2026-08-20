@@ -287,7 +287,7 @@ export default function AdminMaterials() {
       return;
     }
 
-    const payload: Book = {
+    let payload: Book = {
       id: activeBook ? activeBook.id : uid(),
       title,
       author,
@@ -314,6 +314,9 @@ export default function AdminMaterials() {
       sourceSections: sourceSections || undefined,
       manifest: manifest || undefined,
     };
+
+    // Auto-ensure source sections and lessons are initialized cleanly
+    payload = ensureSourceSectionsForBook(payload);
 
     if (payload.status === "published") {
       const val = validatePublishReadiness(payload);
