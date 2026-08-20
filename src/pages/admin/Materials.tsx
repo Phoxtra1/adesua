@@ -326,13 +326,17 @@ export default function AdminMaterials() {
     setSaving(true);
     try {
       await saveBook(payload);
-      const savedChars = lessonsToSave.reduce((n, l) => n + (l.body ?? "").trim().length, 0);
+      const savedChars = (payload.lessons ?? []).reduce(
+        (n, l) => n + (l.body ?? "").trim().length,
+        0,
+      );
+      const sourceChars = (raw ?? "").trim().length;
       setDiagnostics({
         title: title.trim(),
-        sourceChars: fullSource.length,
+        sourceChars,
         savedChars,
-        lessonCount: lessonsToSave.length,
-        ok: true,
+        lessonCount: (payload.lessons ?? []).length,
+        ok: sourceChars === 0 || savedChars >= sourceChars * 0.9,
       });
       toast.success(`Learning Material ${activeBook ? "updated" : "published"} successfully!`);
       setOpen(false);
