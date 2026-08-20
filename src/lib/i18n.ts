@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-export type LanguageCode = "en" | "fr" | "sw" | "es";
+export type LanguageCode = "en" | "fr" | "sw" | "es" | "tw";
 
 export type LangCode = LanguageCode;
 
@@ -21,6 +21,7 @@ export const LANGUAGES: LanguageOption[] = [
   { code: "fr", name: "French", nativeName: "Français", flag: "🇫🇷" },
   { code: "sw", name: "Swahili", nativeName: "Kiswahili", flag: "🇰🇪" },
   { code: "es", name: "Spanish", nativeName: "Español", flag: "🇪🇸" },
+  { code: "tw", name: "Twi", nativeName: "Twi", flag: "🇬🇭" },
 ];
 
 export const LANGUAGE_LABELS: Record<LanguageCode, string> = LANGUAGES.reduce(
@@ -89,15 +90,30 @@ const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     stripe_activation_notice: "Integración API Stripe Programada",
     integrate_keys_now: "Integrar Claves API Stripe Ahora",
   },
+  tw: {
+    nav_home: "Fie",
+    nav_library: "Nwoma Dan",
+    nav_dashboard: "Sukuuni Baabi",
+    nav_admin: "Ɔhwɛfoɔ Baabi",
+    nav_subscription: "Akatua Nhyehyɛeɛ",
+    dipa_challenge: "Dipa Nsɔhwɛ",
+    apply_it: "Fa Di Dwuma",
+    real_case_study: "Nokware Asɛm Nhwehwɛmu",
+    upgrade_pro: "Ma Wo Nhyehyɛeɛ So",
+    pay_with_paystack: "Tua ka wɔ Paystack so (MoMo / Kaad)",
+    pay_with_stripe: "Tua ka wɔ Stripe so (Amanaman Kaad)",
+    stripe_activation_notice: "Stripe API Nkitahodie Rebɛba",
+    integrate_keys_now: "Fa Stripe API Safoa No Hyɛ Mu Seesei",
+  },
 };
 
 const SAVED_LANG_KEY = "adesua-lang-preference";
 
 export function detectLanguage(): LanguageCode {
   const saved = localStorage.getItem(SAVED_LANG_KEY) as LanguageCode;
-  if (saved && ["en", "fr", "sw", "es"].includes(saved)) return saved;
+  if (saved && ["en", "fr", "sw", "es", "tw"].includes(saved)) return saved;
   const browserLang = navigator.language.substring(0, 2).toLowerCase();
-  if (["fr", "sw", "es"].includes(browserLang)) return browserLang as LanguageCode;
+  if (["fr", "sw", "es", "tw"].includes(browserLang)) return browserLang as LanguageCode;
   return "en";
 }
 

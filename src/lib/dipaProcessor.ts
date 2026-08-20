@@ -117,9 +117,11 @@ export async function processSingleSection(
     let generatedTitle = `Chapter ${section.chapterNumber}, Lesson ${section.lessonNumber}`;
     let generatedBody = section.sourceContent;
 
-    const isTestEnv =
-      (typeof process !== "undefined" && (process.env.NODE_ENV === "test" || process.env.VITEST)) ||
-      Boolean(import.meta.env?.TEST);
+    const isTestEnv = Boolean(
+      (import.meta.env as Record<string, unknown> | undefined)?.TEST ??
+        (import.meta.env as Record<string, unknown> | undefined)?.VITEST,
+    );
+
 
     if (!isTestEnv) {
       try {
