@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Trash2, Edit, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
+import { CAREER_CATEGORIES } from "@/lib/careerCategories";
 
 export default function AdminCareers() {
   const careers = useApp((s) => s.careers);
@@ -21,6 +22,7 @@ export default function AdminCareers() {
 
   // Form fields
   const [name, setName] = useState("");
+  const [category, setCategory] = useState("ICT");
   const [focusPrograms, setFocusPrograms] = useState("");
   const [description, setDescription] = useState("");
   const [income, setIncome] = useState("");
@@ -38,6 +40,7 @@ export default function AdminCareers() {
     if (c) {
       setActiveCareer(c);
       setName(c.name || "");
+      setCategory(c.category || "ICT");
       setFocusPrograms(c.focusPrograms || "");
       setDescription(c.description || "");
       setIncome(c.income || "");
@@ -53,6 +56,7 @@ export default function AdminCareers() {
     } else {
       setActiveCareer(null);
       setName("");
+      setCategory("ICT");
       setFocusPrograms("");
       setDescription("");
       setIncome("");
@@ -71,14 +75,19 @@ export default function AdminCareers() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !focusPrograms.trim()) {
-      toast.error("Career Name and Focus Programs are required.");
+    if (!name.trim()) {
+      toast.error("Career Name is required.");
+      return;
+    }
+    if (!category.trim()) {
+      toast.error("Category selection is required.");
       return;
     }
 
     const payload = {
       id: activeCareer ? activeCareer.id : uid(),
       name,
+      category,
       focusPrograms,
       description,
       income,
@@ -97,7 +106,7 @@ export default function AdminCareers() {
 
     try {
       await saveCareer(payload);
-      toast.success(`Career Pathway ${activeCareer ? "updated" : "created"} successfully!`);
+      toast.success(`Career Pathway ${activeCareer ? "updated" : "published"} successfully!`);
       setOpen(false);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not save this pathway.");
@@ -134,6 +143,7 @@ export default function AdminCareers() {
             <thead>
               <tr className="border-b bg-slate-50 text-muted-foreground font-bold uppercase tracking-wider">
                 <th className="p-4">Career Pathway</th>
+                <th className="p-4">Category</th>
                 <th className="p-4">Focus Programs</th>
                 <th className="p-4">Income Est.</th>
                 <th className="p-4">Status</th>
@@ -147,7 +157,12 @@ export default function AdminCareers() {
                     <p className="font-bold text-slate-800">{c.name}</p>
                   </td>
                   <td className="p-4">
-                    <span className="text-xs text-muted-foreground">{c.focusPrograms}</span>
+                    <Badge variant="outline" className="text-[10px] font-bold uppercase tracking-wider text-[#5B3E96] border-purple-200 bg-purple-50">
+                      {c.category || "General"}
+                    </Badge>
+                  </td>
+                  <td className="p-4">
+                    <span className="text-xs text-muted-foreground">{c.focusPrograms || "—"}</span>
                   </td>
                   <td className="p-4 font-semibold text-emerald-700">
                     {c.income || "TBD"}
@@ -214,13 +229,28 @@ export default function AdminCareers() {
           </DialogHeader>
 
           <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-1 sm:col-span-1">
                 <Label htmlFor="c-name" className="font-bold">Career Name *</Label>
                 <Input id="c-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Solar Energy Technician" className="h-10 text-xs" />
               </div>
-              <div className="space-y-1">
-                <Label htmlFor="c-focus" className="font-bold">Focus Programs / Category *</Label>
+              <div className="space-y-1 sm:col-span-1">
+                <Label htmlFor="c-cat" className="font-bold">Category *</Label>
+                <select
+                  id="c-cat"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="w-full h-10 px-3 rounded-md border border-input bg-background text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-ring"
+                >
+                  {CAREER_CATEGORIES.map((cat) => (
+                    <option key={cat.key} value={cat.label}>
+                      {cat.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1 sm:col-span-1">
+                <Label htmlFor="c-focus" className="font-bold">Focus Programs</Label>
                 <Input id="c-focus" value={focusPrograms} onChange={(e) => setFocusPrograms(e.target.value)} placeholder="e.g. Engineering & Physics" className="h-10 text-xs" />
               </div>
             </div>

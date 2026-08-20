@@ -160,6 +160,7 @@ export interface Book {
 export interface Career {
   id: string;
   name: string;
+  category?: string;
   focusPrograms: string;
   cover?: string;
   description: string;

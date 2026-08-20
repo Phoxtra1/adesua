@@ -3,8 +3,25 @@ import { useApp, useSaved } from "@/lib/store";
 import { UserLayout } from "./UserLayout";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Bookmark, Compass, Search, MapPin, DollarSign, Brain, Sparkles } from "lucide-react";
+import {
+  Bookmark,
+  Search,
+  DollarSign,
+  Brain,
+  Sparkles,
+  ArrowLeft,
+  ChevronRight,
+  Laptop,
+  Stethoscope,
+  Wrench,
+  GraduationCap,
+  Sprout,
+  Briefcase,
+  Scale,
+  Palette,
+  Hammer,
+  Lightbulb,
+} from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { EmptyState } from "@/components/States";
@@ -12,6 +29,25 @@ import { ThinkDeeperCareerModal } from "@/components/user/ThinkDeeperCareerModal
 import { ThinkDeeperSection } from "@/components/interactive/ThinkDeeperSection";
 import { useEntitlement } from "@/hooks/useEntitlement";
 import type { Career } from "@/lib/types";
+import {
+  CAREER_CATEGORIES,
+  resolveCareerCategory,
+  careerCategoryByKey,
+  type CareerCategoryKey,
+} from "@/lib/careerCategories";
+
+const CATEGORY_ICONS: Record<string, any> = {
+  Laptop,
+  Stethoscope,
+  Wrench,
+  GraduationCap,
+  Sprout,
+  Briefcase,
+  Scale,
+  Palette,
+  Hammer,
+  Lightbulb,
+};
 
 export default function UserCareers() {
   const allCareers = useApp((s) => s.careers);
@@ -21,9 +57,10 @@ export default function UserCareers() {
   const { hasAccess, ready: planReady } = useEntitlement();
 
   const [q, setQ] = useState("");
+  const [category, setCategory] = useState<CareerCategoryKey | null>(null);
   const [subOpen, setSubOpen] = useState(false);
   const [activeCareerId, setActiveCareerId] = useState<string | null>(null);
-  
+
   // Think Deeper Career Assessment State
   const [thinkDeeperCareer, setThinkDeeperCareer] = useState<Career | null>(null);
 
@@ -38,9 +75,30 @@ export default function UserCareers() {
     return false;
   };
 
-  const filtered = careers.filter((c) =>
-    [c.name, c.focusPrograms, c.description].join(" ").toLowerCase().includes(q.toLowerCase()),
-  );
+  /** Group published careers by category */
+  const grouped = useMemo(() => {
+    const map = new Map<CareerCategoryKey, Career[]>();
+    for (const c of careers) {
+      const key = resolveCareerCategory(c);
+      map.set(key, [...(map.get(key) ?? []), c]);
+    }
+    return map;
+  }, [careers]);
+
+  const searching = q.trim().length > 0;
+
+  const matchesQuery = (c: Career) =>
+    [c.name, c.category, c.focusPrograms, c.description, c.income]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase()
+      .includes(q.trim().toLowerCase());
+
+  const list = useMemo(() => {
+    if (searching) return careers.filter(matchesQuery);
+    if (!category) return [];
+    return grouped.get(category) ?? [];
+  }, [careers, grouped, category, q, searching]);
 
   const active = careers.find((c) => c.id === activeCareerId);
 
@@ -53,6 +111,59 @@ export default function UserCareers() {
     if (handleGate()) return;
     setThinkDeeperCareer(c);
   };
+
+  const crumbLabel = category ? careerCategoryByKey(category).label : null;
+
+  const renderCards = () => (
+    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      {list.map((c) => (
+        <article
+          key={c.id}
+          className="group flex flex-col justify-between overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md"
+        >
+          <div>
+            <div className="flex items-start justify-between">
+              <h3 className="font-bold font-serif text-[#0F172A] group-hover:text-[#5B3E96] leading-tight">
+                {c.name}
+              </h3>
+              <button onClick={() => toggleSaved("careers", c.id)}>
+                <Bookmark
+                  className={`h-4 w-4 transition-colors ${
+                    saved.careers.includes(c.id) ? "fill-[#E87A24] text-[#E87A24]" : "text-muted-foreground"
+                  }`}
+                />
+              </button>
+            </div>
+            {c.category && (
+              <p className="mt-1 text-[11px] font-bold uppercase tracking-wider text-[#5B3E96]">{c.category}</p>
+            )}
+            <p className="mt-1 text-xs text-[#E87A24] font-medium">{c.focusPrograms}</p>
+            <p className="mt-3 text-xs text-muted-foreground line-clamp-3 leading-relaxed">
+              {c.description}
+            </p>
+            {c.income && (
+              <div className="mt-4 flex items-center gap-1.5 text-xs text-emerald-700 font-semibold bg-emerald-50 w-fit px-2.5 py-1 rounded-full">
+                <DollarSign className="h-3 w-3" />
+                <span>Est. {c.income}</span>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-5 space-y-2">
+            <Button
+              className="w-full text-xs font-bold bg-[#5B3E96] hover:bg-[#473076] text-white gap-1.5 shadow-sm"
+              onClick={() => handleOpenThinkDeeper(c)}
+            >
+              <Brain className="h-3.5 w-3.5 text-purple-200" /> Think Deeper
+            </Button>
+            <Button variant="outline" className="w-full text-xs font-semibold" onClick={() => handleOpenCareer(c.id)}>
+              Explore Career Details
+            </Button>
+          </div>
+        </article>
+      ))}
+    </div>
+  );
 
   return (
     <UserLayout activeKey="careers">
@@ -69,60 +180,68 @@ export default function UserCareers() {
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           className="pl-9 bg-card"
-          placeholder="Search professional pathways..."
+          placeholder="Search professional pathways by name or domain..."
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
       </div>
 
-      {filtered.length === 0 ? (
-        <EmptyState title="No careers matches found" description="Adjust filters or check back later." />
-      ) : (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((c) => (
-            <article
-              key={c.id}
-              className="group flex flex-col justify-between overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md"
-            >
-              <div>
-                <div className="flex items-start justify-between">
-                  <h3 className="font-bold font-serif text-[#0F172A] group-hover:text-[#5B3E96] leading-tight">
-                    {c.name}
-                  </h3>
-                  <button onClick={() => toggleSaved("careers", c.id)}>
-                    <Bookmark
-                      className={`h-4 w-4 transition-colors ${
-                        saved.careers.includes(c.id) ? "fill-[#E87A24] text-[#E87A24]" : "text-muted-foreground"
-                      }`}
-                    />
-                  </button>
-                </div>
-                <p className="mt-1 text-xs text-[#E87A24] font-medium">{c.focusPrograms}</p>
-                <p className="mt-3 text-xs text-muted-foreground line-clamp-3 leading-relaxed">
-                  {c.description}
-                </p>
-                {c.income && (
-                  <div className="mt-4 flex items-center gap-1.5 text-xs text-emerald-700 font-semibold bg-emerald-50 w-fit px-2.5 py-1 rounded-full">
-                    <DollarSign className="h-3 w-3" />
-                    <span>Est. {c.income}</span>
-                  </div>
-                )}
-              </div>
-
-              <div className="mt-5 space-y-2">
-                <Button
-                  className="w-full text-xs font-bold bg-[#5B3E96] hover:bg-[#473076] text-white gap-1.5 shadow-sm"
-                  onClick={() => handleOpenThinkDeeper(c)}
-                >
-                  <Brain className="h-3.5 w-3.5 text-purple-200" /> Think Deeper
-                </Button>
-                <Button variant="outline" className="w-full text-xs font-semibold" onClick={() => handleOpenCareer(c.id)}>
-                  Explore Career Details
-                </Button>
-              </div>
-            </article>
-          ))}
+      {/* Breadcrumb */}
+      {!searching && category && (
+        <div className="mb-5 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 px-2 text-xs"
+            onClick={() => setCategory(null)}
+          >
+            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Career Pathways
+          </Button>
+          <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+          <span className="text-[#5B3E96] font-bold">{crumbLabel}</span>
         </div>
+      )}
+
+      {searching ? (
+        list.length === 0 ? (
+          <EmptyState title="No career pathways found" description="Adjust filters or search query." />
+        ) : (
+          renderCards()
+        )
+      ) : !category ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {CAREER_CATEGORIES.map((c) => {
+            const count = (grouped.get(c.key) ?? []).length;
+            const IconComp = CATEGORY_ICONS[c.iconName] || Laptop;
+            return (
+              <button
+                key={c.key}
+                onClick={() => setCategory(c.key)}
+                className="group flex items-start justify-between gap-3 rounded-2xl border bg-card p-5 text-left shadow-sm transition-all hover:-translate-y-1 hover:shadow-md"
+              >
+                <div>
+                  <div className="mb-2 flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100 text-[#5B3E96]">
+                    <IconComp className="h-4 w-4" />
+                  </div>
+                  <h3 className="font-serif text-base font-bold text-slate-900 group-hover:text-[#5B3E96]">
+                    {c.label}
+                  </h3>
+                  <p className="mt-1 text-xs text-muted-foreground">{c.blurb}</p>
+                  <div className="mt-3 flex items-center gap-2">
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      {count} {count === 1 ? "pathway" : "pathways"}
+                    </span>
+                  </div>
+                </div>
+                <ChevronRight className="mt-1 h-4 w-4 text-muted-foreground group-hover:text-[#5B3E96]" />
+              </button>
+            );
+          })}
+        </div>
+      ) : list.length === 0 ? (
+        <EmptyState title="No career pathways in this category yet" description="Published pathways under this category will appear here." />
+      ) : (
+        renderCards()
       )}
 
       {/* Sefaria-Style Reading/Detail View */}
@@ -134,7 +253,12 @@ export default function UserCareers() {
                 <DialogTitle className="font-serif text-2xl font-bold text-[#0F172A]">
                   {active?.name}
                 </DialogTitle>
-                <p className="text-xs text-[#E87A24] font-semibold mt-1">{active?.focusPrograms}</p>
+                {active?.category && (
+                  <span className="inline-block mt-1 mr-2 px-2 py-0.5 rounded bg-purple-100 text-[#5B3E96] font-bold text-[10px] uppercase">
+                    {active.category}
+                  </span>
+                )}
+                <p className="text-xs text-[#E87A24] font-semibold mt-1 inline-block">{active?.focusPrograms}</p>
               </div>
               {active && (
                 <Button

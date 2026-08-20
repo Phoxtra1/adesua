@@ -339,6 +339,7 @@ function toCareer(r: Row): Career {
   return {
     id: r.id,
     name: r.name,
+    category: r.category ?? undefined,
     focusPrograms: r.focus_programs ?? "",
     cover: r.cover_url ?? undefined,
     description: r.description ?? "",
@@ -360,6 +361,7 @@ function fromCareer(c: Career): Row {
   return {
     id: c.id,
     name: c.name,
+    category: c.category ?? null,
     focus_programs: c.focusPrograms,
     cover_url: c.cover ?? null,
     description: c.description,
