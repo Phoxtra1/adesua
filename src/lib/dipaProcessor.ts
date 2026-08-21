@@ -1,4 +1,5 @@
 import { uid, now, callAdminFn } from "./store";
+import { splitIntoLessons } from "./contentFormat";
 import type { Book, Lesson, LessonSource, SourceSection, ProcessingManifest, ProcessingStatus } from "./types";
 
 /**
