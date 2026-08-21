@@ -208,42 +208,71 @@ Deno.serve(async (req) => {
           ? body.callback_url
           : undefined;
 
-      // The merchant receives the converted local amount and local currency.
-      // Never send the authored USD price for a supported African market.
-      const paystackAmount = toSubunits(amountLocal);
+      const metadata = {
+        user_id: user.id,
+        name: profile?.name ?? "",
+        purchase_type: purchaseType,
+        plan,
+        item_type: body.item_type ?? null,
+        item_id: body.item_id ?? null,
+        item_title: body.item_title ?? null,
+        amount_usd: amountUsd,
+      };
 
-      const res = await fetch("https://api.paystack.co/transaction/initialize", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${paystackKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+      const defaultCurrency = ((Deno.env.get("PAYSTACK_DEFAULT_CURRENCY") || "GHS").toUpperCase()) as Currency;
+
+      let targetCurrency: string = currency;
+      let targetAmountLocal = amountLocal;
+      let paystackAmount = toSubunits(targetAmountLocal);
+
+      const attemptInit = async (curr?: string, amt?: number) => {
+        const payload: Record<string, unknown> = {
           email,
-          amount: paystackAmount,
-          currency,
+          amount: amt ?? paystackAmount,
           reference,
           callback_url: callbackUrl,
-          metadata: {
-            user_id: user.id,
-            name: profile?.name ?? "",
-            purchase_type: purchaseType,
-            plan,
-            item_type: body.item_type ?? null,
-            item_id: body.item_id ?? null,
-            item_title: body.item_title ?? null,
-            amount_usd: amountUsd,
-          },
-        }),
-      });
+          metadata,
+        };
+        if (curr) payload.currency = curr;
 
-      const payload = await res.json().catch(() => null);
-      if (!res.ok || !payload?.status) {
+        const res = await fetch("https://api.paystack.co/transaction/initialize", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${paystackKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => null);
+        return { ok: res.ok && !!data?.status, status: res.status, data };
+      };
+
+      // 1st attempt: try detected buyer currency
+      let initRes = await attemptInit(targetCurrency, paystackAmount);
+
+      // 2nd attempt: if Paystack rejects currency ("Currency not supported by merchant"), fallback to merchant default (GHS)
+      if (!initRes.ok && initRes.data?.message?.toLowerCase().includes("currency not supported")) {
+        const fallbackRate = await usdRate(defaultCurrency);
+        targetAmountLocal = roundLocal(amountUsd * fallbackRate, defaultCurrency);
+        paystackAmount = toSubunits(targetAmountLocal);
+        targetCurrency = defaultCurrency;
+
+        initRes = await attemptInit(targetCurrency, paystackAmount);
+
+        // 3rd attempt: omit currency parameter so Paystack uses merchant account default
+        if (!initRes.ok && initRes.data?.message?.toLowerCase().includes("currency not supported")) {
+          initRes = await attemptInit(undefined, paystackAmount);
+        }
+      }
+
+      if (!initRes.ok || !initRes.data?.status) {
         return json(
-          { error: payload?.message ?? `Paystack rejected the checkout (${res.status}).` },
+          { error: initRes.data?.message ?? `Paystack rejected the checkout (${initRes.status}).` },
           400,
         );
       }
+
+      const payload = initRes.data;
 
       await admin.from("payments").insert({
         user_id: user.id,
@@ -254,8 +283,8 @@ Deno.serve(async (req) => {
         item_id: body.item_id ? String(body.item_id) : null,
         item_title: body.item_title ?? null,
         amount_usd: amountUsd,
-        amount_local: amountLocal,
-        currency,
+        amount_local: targetAmountLocal,
+        currency: targetCurrency,
         fx_rate: rate,
         country,
         status: "pending",
@@ -265,8 +294,8 @@ Deno.serve(async (req) => {
         authorization_url: payload.data.authorization_url,
         access_code: payload.data.access_code,
         reference,
-        currency,
-        amount_local: amountLocal,
+        currency: targetCurrency,
+        amount_local: targetAmountLocal,
         amount_usd: amountUsd,
         country,
       });
