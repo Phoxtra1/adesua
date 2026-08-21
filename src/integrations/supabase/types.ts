@@ -191,11 +191,14 @@ export type Database = {
           file_path: string | null
           id: string
           kind: Database["public"]["Enums"]["content_kind"]
+          lesson_source: Json | null
           lessons: Json
           level: string
+          manifest: Json | null
           objectives: string | null
           price: number | null
           raw_content: string
+          source_sections: Json | null
           status: Database["public"]["Enums"]["content_status"]
           subject_tag: string | null
           title: string
@@ -218,11 +221,14 @@ export type Database = {
           file_path?: string | null
           id?: string
           kind?: Database["public"]["Enums"]["content_kind"]
+          lesson_source?: Json | null
           lessons?: Json
           level?: string
+          manifest?: Json | null
           objectives?: string | null
           price?: number | null
           raw_content?: string
+          source_sections?: Json | null
           status?: Database["public"]["Enums"]["content_status"]
           subject_tag?: string | null
           title: string
@@ -245,11 +251,14 @@ export type Database = {
           file_path?: string | null
           id?: string
           kind?: Database["public"]["Enums"]["content_kind"]
+          lesson_source?: Json | null
           lessons?: Json
           level?: string
+          manifest?: Json | null
           objectives?: string | null
           price?: number | null
           raw_content?: string
+          source_sections?: Json | null
           status?: Database["public"]["Enums"]["content_status"]
           subject_tag?: string | null
           title?: string
@@ -262,6 +271,7 @@ export type Database = {
         Row: {
           apprenticeships: string
           benefits: string
+          category: string | null
           challenges: string
           cover_url: string | null
           created_at: string
@@ -283,6 +293,7 @@ export type Database = {
         Insert: {
           apprenticeships?: string
           benefits?: string
+          category?: string | null
           challenges?: string
           cover_url?: string | null
           created_at?: string
@@ -304,6 +315,7 @@ export type Database = {
         Update: {
           apprenticeships?: string
           benefits?: string
+          category?: string | null
           challenges?: string
           cover_url?: string | null
           created_at?: string
@@ -724,6 +736,38 @@ export type Database = {
         }
         Relationships: []
       }
+      lesson_source: {
+        Row: {
+          course_id: string | null
+          created_at: string
+          id: string
+          source_character_count: number
+          source_content: string
+        }
+        Insert: {
+          course_id?: string | null
+          created_at?: string
+          id?: string
+          source_character_count?: number
+          source_content: string
+        }
+        Update: {
+          course_id?: string | null
+          created_at?: string
+          id?: string
+          source_character_count?: number
+          source_content?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_source_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "books"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           body: string
@@ -897,6 +941,56 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      processing_manifests: {
+        Row: {
+          completed_at: string | null
+          completed_sections: number
+          failed_sections: number
+          generated_character_count: number
+          id: string
+          pending_sections: number
+          processing_status: string
+          source_character_count: number
+          source_id: string | null
+          started_at: string
+          total_sections: number
+        }
+        Insert: {
+          completed_at?: string | null
+          completed_sections?: number
+          failed_sections?: number
+          generated_character_count?: number
+          id?: string
+          pending_sections?: number
+          processing_status?: string
+          source_character_count?: number
+          source_id?: string | null
+          started_at?: string
+          total_sections?: number
+        }
+        Update: {
+          completed_at?: string | null
+          completed_sections?: number
+          failed_sections?: number
+          generated_character_count?: number
+          id?: string
+          pending_sections?: number
+          processing_status?: string
+          source_character_count?: number
+          source_id?: string | null
+          started_at?: string
+          total_sections?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "processing_manifests_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "lesson_source"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {
@@ -1128,6 +1222,50 @@ export type Database = {
           website?: string
         }
         Relationships: []
+      }
+      source_sections: {
+        Row: {
+          chapter_number: number
+          error_message: string | null
+          generated_lesson_id: string | null
+          id: string
+          lesson_number: number
+          processed_at: string | null
+          processing_status: string
+          source_content: string
+          source_id: string | null
+        }
+        Insert: {
+          chapter_number?: number
+          error_message?: string | null
+          generated_lesson_id?: string | null
+          id?: string
+          lesson_number?: number
+          processed_at?: string | null
+          processing_status?: string
+          source_content: string
+          source_id?: string | null
+        }
+        Update: {
+          chapter_number?: number
+          error_message?: string | null
+          generated_lesson_id?: string | null
+          id?: string
+          lesson_number?: number
+          processed_at?: string | null
+          processing_status?: string
+          source_content?: string
+          source_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "source_sections_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "lesson_source"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       subscriptions: {
         Row: {
