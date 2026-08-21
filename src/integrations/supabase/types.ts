@@ -873,6 +873,54 @@ export type Database = {
         }
         Relationships: []
       }
+      paystack_webhook_events: {
+        Row: {
+          amount_local: number | null
+          created_at: string
+          currency: string | null
+          event_type: string
+          id: string
+          outcome: string
+          payload: Json
+          payment_status: string
+          plan: string | null
+          reference: string
+          signature_valid: boolean
+          subscription_updated: boolean
+          user_id: string | null
+        }
+        Insert: {
+          amount_local?: number | null
+          created_at?: string
+          currency?: string | null
+          event_type?: string
+          id?: string
+          outcome?: string
+          payload?: Json
+          payment_status?: string
+          plan?: string | null
+          reference?: string
+          signature_valid?: boolean
+          subscription_updated?: boolean
+          user_id?: string | null
+        }
+        Update: {
+          amount_local?: number | null
+          created_at?: string
+          currency?: string | null
+          event_type?: string
+          id?: string
+          outcome?: string
+          payload?: Json
+          payment_status?: string
+          plan?: string | null
+          reference?: string
+          signature_valid?: boolean
+          subscription_updated?: boolean
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       platform_settings: {
         Row: {
           dipa_enabled: boolean
