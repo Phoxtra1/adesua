@@ -12,6 +12,61 @@ Deno.serve(async (req) => {
   try {
     const admin = serviceClient();
 
+    const body = await req.json().catch(() => ({} as Record<string, unknown>));
+
+    // ---- Billing / webhook observability view (admin console) ----
+    if (body?.action === "billing") {
+      const [events, payments, subs, profs] = await Promise.all([
+        admin
+          .from("paystack_webhook_events")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(100),
+        admin
+          .from("payments")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(100),
+        admin
+          .from("subscriptions")
+          .select("id, user_id, plan, status, provider, provider_ref, period_start, period_end, updated_at")
+          .order("updated_at", { ascending: false })
+          .limit(100),
+        admin.from("profiles").select("id, name, email"),
+      ]);
+
+      const who = new Map<string, { name: string; email: string | null }>(
+        (profs.data ?? []).map((p: { id: string; name: string; email: string | null }) => [
+          p.id,
+          { name: p.name, email: p.email },
+        ]),
+      );
+
+      const named = <T extends { user_id?: string | null }>(rows: T[]) =>
+        rows.map((r) => ({
+          ...r,
+          learner_name: r.user_id ? (who.get(r.user_id)?.name ?? "Unknown learner") : "—",
+          learner_email: r.user_id ? (who.get(r.user_id)?.email ?? null) : null,
+        }));
+
+      const eventRows = named((events.data ?? []) as any[]);
+      return json({
+        ok: true,
+        events: eventRows,
+        payments: named((payments.data ?? []) as any[]),
+        subscriptions: named((subs.data ?? []) as any[]),
+        summary: {
+          events: eventRows.length,
+          invalid_signatures: eventRows.filter((e: any) => !e.signature_valid).length,
+          subscriptions_updated: eventRows.filter((e: any) => e.subscription_updated).length,
+          successful_payments: (payments.data ?? []).filter((p: any) => p.status === "success").length,
+          pending_payments: (payments.data ?? []).filter((p: any) => p.status === "pending").length,
+          active_subscriptions: (subs.data ?? []).filter((s: any) => s.status === "active").length,
+        },
+      });
+    }
+
+
     const [profiles, roles, audit, notifications, announcements, docs, submissions, counts] = await Promise.all([
       admin.from("profiles").select("*").order("created_at", { ascending: false }),
       admin.from("user_roles").select("user_id, role"),

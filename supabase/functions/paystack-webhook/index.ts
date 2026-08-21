@@ -44,6 +44,21 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
 
+  const admin = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  );
+
+  /** Every delivery is logged — valid or not — so admins can audit the gateway. */
+  const logEvent = async (row: Record<string, unknown>) => {
+    try {
+      await admin.from("paystack_webhook_events").insert(row);
+    } catch (_) {
+      /* logging must never break the webhook contract */
+    }
+  };
+
   try {
     const secret = Deno.env.get("PAYSTACK_SECRET_KEY");
     if (!secret) return json({ error: "paystack not configured" }, 500);
@@ -51,21 +66,36 @@ Deno.serve(async (req) => {
     const raw = await req.text();
     const signature = req.headers.get("x-paystack-signature") ?? "";
     const expected = await sign(secret, raw);
+    const parsed = JSON.parse(raw || "{}");
+    const eventType = String(parsed?.event ?? "");
+    const eventData = parsed?.data ?? {};
+    const eventRef = String(eventData?.reference ?? "");
+
     if (!signature || !timingSafeEqual(signature, expected)) {
+      await logEvent({
+        event_type: eventType || "unknown",
+        reference: eventRef,
+        signature_valid: false,
+        payment_status: String(eventData?.status ?? ""),
+        outcome: "rejected: invalid signature",
+        payload: eventData,
+      });
       return json({ error: "invalid signature" }, 401);
     }
 
-    const event = JSON.parse(raw);
-    const type = String(event?.event ?? "");
-    const data = event?.data ?? {};
-    const reference = String(data?.reference ?? "");
-    if (!reference) return json({ received: true });
-
-    const admin = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-      { auth: { persistSession: false, autoRefreshToken: false } },
-    );
+    const data = eventData;
+    const type = eventType;
+    const reference = eventRef;
+    if (!reference) {
+      await logEvent({
+        event_type: type,
+        reference: "",
+        signature_valid: true,
+        outcome: "ignored: no reference on event",
+        payload: data,
+      });
+      return json({ received: true });
+    }
 
     const { data: record } = await admin
       .from("payments")
@@ -73,21 +103,62 @@ Deno.serve(async (req) => {
       .eq("reference", reference)
       .maybeSingle();
 
-    if (!record) return json({ received: true, unknown_reference: true });
+    if (!record) {
+      await logEvent({
+        event_type: type,
+        reference,
+        signature_valid: true,
+        payment_status: String(data?.status ?? ""),
+        outcome: "ignored: reference not found in payments",
+        payload: data,
+      });
+      return json({ received: true, unknown_reference: true });
+    }
 
     const success = type === "charge.success" && data?.status === "success";
     const status = success ? "success" : (data?.status ?? "failed");
 
     // Idempotent: never downgrade an already-successful payment.
-    if (record.status === "success") return json({ received: true, already: true });
+    if (record.status === "success") {
+      await logEvent({
+        event_type: type,
+        reference,
+        signature_valid: true,
+        payment_status: record.status,
+        user_id: record.user_id,
+        plan: record.plan,
+        amount_local: record.amount_local,
+        currency: record.currency,
+        subscription_updated: false,
+        outcome: "duplicate: payment already settled",
+        payload: data,
+      });
+      return json({ received: true, already: true });
+    }
 
     await admin
       .from("payments")
       .update({ status, raw: data })
       .eq("reference", reference);
 
-    if (!success) return json({ received: true, status });
+    if (!success) {
+      await logEvent({
+        event_type: type,
+        reference,
+        signature_valid: true,
+        payment_status: status,
+        user_id: record.user_id,
+        plan: record.plan,
+        amount_local: record.amount_local,
+        currency: record.currency,
+        subscription_updated: false,
+        outcome: `payment not successful (${status}) — no entitlement granted`,
+        payload: data,
+      });
+      return json({ received: true, status });
+    }
 
+    let subscriptionUpdated = false;
     if (record.purchase_type === "plan" && record.plan && record.plan !== "none") {
       const periodEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
       const sub = {
@@ -111,6 +182,7 @@ Deno.serve(async (req) => {
         await admin.from("subscriptions").insert(sub);
       }
       await admin.from("profiles").update({ plan: record.plan }).eq("id", record.user_id);
+      subscriptionUpdated = true;
     }
 
     await admin.from("notifications").insert({
@@ -130,8 +202,31 @@ Deno.serve(async (req) => {
       metadata: { plan: record.plan, event: type, currency: record.currency },
     });
 
+    await logEvent({
+      event_type: type,
+      reference,
+      signature_valid: true,
+      payment_status: "success",
+      user_id: record.user_id,
+      plan: record.plan,
+      amount_local: record.amount_local,
+      currency: record.currency,
+      subscription_updated: subscriptionUpdated,
+      outcome: subscriptionUpdated
+        ? `subscription activated on the ${record.plan} plan for 30 days`
+        : `one-time purchase confirmed (${record.item_title ?? "resource"})`,
+      payload: data,
+    });
+
     return json({ received: true, status: "success" });
   } catch (err) {
-    return json({ error: err instanceof Error ? err.message : "unknown error" }, 500);
+    const message = err instanceof Error ? err.message : "unknown error";
+    await logEvent({
+      event_type: "error",
+      signature_valid: false,
+      outcome: `handler error: ${message}`,
+    });
+    return json({ error: message }, 500);
   }
 });
+
