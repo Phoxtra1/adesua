@@ -14,25 +14,39 @@ interface LiteratureReflectionProps {
 export function LiteratureReflectionSection({ book, lesson }: LiteratureReflectionProps) {
   const customReflection = book.customReflection;
   const chapterTitle = lesson?.title || "Chapter Discussion";
+  const rawBody = (lesson?.body || "").trim().replace(/^[#\s=*-]+/, "");
+  const excerpt = rawBody ? rawBody.slice(0, 150) : "";
 
-  const initialPrompt = customReflection
-    ? `Guided Literature Reflection for '${book.title}' (${chapterTitle}):\n\n${customReflection}\n\nShare your thoughts or answer the discussion prompt below!`
-    : `Dipa Literature Analysis & Reflection for '${book.title}' (${chapterTitle}):\n\n` +
-      `📖 Literature Meaning:\nExploring themes, narrative depth, and symbolic meaning behind this chapter.\n\n` +
-      `❓ Reflection & Life Application Questions:\n` +
-      `1. What core choices or themes in this chapter resonated most with you?\n` +
-      `2. How do the events or character decisions apply to your daily life and relationships?\n\n` +
-      `Join the guided discussion below with Dipa AI!`;
+  const buildInitialPrompt = () =>
+    customReflection
+      ? `Guided Literature Reflection for '${book.title}' (${chapterTitle}):\n\n${customReflection}\n\nShare your thoughts or answer the discussion prompt below!`
+      : `Dipa Literature Analysis & Reflection for '${book.title}' (${chapterTitle}):\n\n` +
+        (excerpt ? `📖 Chapter Excerpt:\n"${excerpt}${rawBody.length > 150 ? "..." : ""}"\n\n` : "") +
+        `📖 Literature Meaning:\nExploring themes, narrative depth, and symbolic meaning behind this chapter.\n\n` +
+        `❓ Reflection & Life Application Questions:\n` +
+        `1. What core choices or themes in this chapter resonated most with you?\n` +
+        `2. How do the events or character decisions apply to your daily life and relationships?\n\n` +
+        `Join the guided discussion below with Dipa AI!`;
 
-  const [messages, setMessages] = useState<{ role: "assistant" | "user"; content: string }[]>([
+  const [messages, setMessages] = useState<{ role: "assistant" | "user"; content: string }[]>(() => [
     {
       role: "assistant",
-      content: initialPrompt,
+      content: buildInitialPrompt(),
     },
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setMessages([
+      {
+        role: "assistant",
+        content: buildInitialPrompt(),
+      },
+    ]);
+    setInput("");
+  }, [book.id, lesson, lesson?.title, lesson?.body, customReflection]);
 
   useEffect(() => {
     if (scrollRef.current) {

@@ -62,7 +62,7 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
     ]);
     setChallengeInput("");
     setApplyItInput("");
-  }, [book.id, lesson?.title, lesson?.body, userLevel]);
+  }, [book.id, lesson, lesson?.title, lesson?.body, userLevel]);
 
   const [loading, setLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);

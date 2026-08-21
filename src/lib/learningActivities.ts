@@ -620,6 +620,9 @@ export function getLearningActivityForLesson(
   const catKey = resolveCategoryKey(book.category, book.subjectTag);
   const levelKey = resolveLevelKey(userLevel || book.level);
   const lessonTitle = lesson?.title || book.title || "Core Learning Module";
+  const rawBody = (lesson?.body || book.description || "").trim().replace(/^[#\s=*-]+/, "");
+  const bodyExcerpt = rawBody ? rawBody.slice(0, 160) : "";
+
   const displayLevel =
     levelKey === "JHS"
       ? "Level 1 (JHS / Foundation)"
@@ -637,7 +640,7 @@ export function getLearningActivityForLesson(
       categoryLabel: book.category || "Custom Course",
       topic: `${book.category || "Course"} — ${lessonTitle}`,
       levelLabel: displayLevel,
-      caseIncidentName: c.caseIncidentName || `Case Incident: ${book.title}`,
+      caseIncidentName: c.caseIncidentName || `Case Incident: ${lessonTitle}`,
       theme: {
         primary: "#1E3A8A",
         badgeBg: "bg-blue-100 text-[#1E3A8A]",
@@ -646,13 +649,13 @@ export function getLearningActivityForLesson(
       },
       challenge: {
         title: `Dipa Challenge: ${lessonTitle}`,
-        scenario: c.challengeScenario,
+        scenario: bodyExcerpt ? `📌 Case Context ("${lessonTitle}"): ${c.challengeScenario}\n\n📖 Lesson Excerpt: "${bodyExcerpt}..."` : c.challengeScenario,
         question: c.challengeQuestion,
         hints: c.challengeHints || ["Recall key principles from the lesson text"],
       },
       applyIt: {
-        title: `Apply It: Case Diagnostic`,
-        instruction: c.applyInstruction || "Examine the following case samples:",
+        title: `Apply It: ${lessonTitle} Diagnostic`,
+        instruction: bodyExcerpt ? `${c.applyInstruction || "Examine the following case samples"} regarding "${lessonTitle}" ("${bodyExcerpt}..."):` : (c.applyInstruction || "Examine the following case samples:"),
         samples: c.samples || [],
         promptQuestion: c.applyPromptQuestion || "Which sample is correct and why?",
       },
@@ -660,29 +663,32 @@ export function getLearningActivityForLesson(
   }
 
   // Check curated registry match
-  if (CURATED_ACTIVITIES[catKey] && CURATED_ACTIVITIES[catKey][levelKey]) {
-    const activity = CURATED_ACTIVITIES[catKey][levelKey];
-    return {
-      ...activity,
-      topic: `${activity.categoryLabel} (${displayLevel}) — ${lessonTitle}`,
-      challenge: {
-        ...activity.challenge,
-        title: `Dipa Challenge: ${lessonTitle}`,
-      },
-    };
-  }
-
-  // Fallback to JHS/SHS if specific level key is not in curated table
   const fallbackKey = levelKey === "Professional" || levelKey === "Tertiary" ? "SHS" : "JHS";
-  if (CURATED_ACTIVITIES[catKey] && CURATED_ACTIVITIES[catKey][fallbackKey]) {
-    const activity = CURATED_ACTIVITIES[catKey][fallbackKey];
+  const curatedActivity =
+    (CURATED_ACTIVITIES[catKey] && (CURATED_ACTIVITIES[catKey][levelKey] || CURATED_ACTIVITIES[catKey][fallbackKey])) || null;
+
+  if (curatedActivity) {
+    const groundedScenario = bodyExcerpt
+      ? `${curatedActivity.challenge.scenario}\n\n📖 Lesson Excerpt ("${lessonTitle}"): "${bodyExcerpt}..."`
+      : curatedActivity.challenge.scenario;
+
+    const groundedInstruction = bodyExcerpt
+      ? `${curatedActivity.applyIt.instruction} (Grounded in "${lessonTitle}"):`
+      : curatedActivity.applyIt.instruction;
+
     return {
-      ...activity,
+      ...curatedActivity,
       levelLabel: displayLevel,
-      topic: `${activity.categoryLabel} (${displayLevel}) — ${lessonTitle}`,
+      topic: `${curatedActivity.categoryLabel} (${displayLevel}) — ${lessonTitle}`,
       challenge: {
-        ...activity.challenge,
+        ...curatedActivity.challenge,
         title: `Dipa Challenge: ${lessonTitle}`,
+        scenario: groundedScenario,
+      },
+      applyIt: {
+        ...curatedActivity.applyIt,
+        title: `Apply It: ${lessonTitle} Case Diagnostic`,
+        instruction: groundedInstruction,
       },
     };
   }
@@ -761,6 +767,10 @@ export function getLearningActivityForLesson(
     challengeQuestion = `Based strictly on what you learned in '${lessonTitle}' (${displayLevel}), what specific action steps and safety protocols will you execute?`;
   }
 
+  const groundedScenario = bodyExcerpt
+    ? `${scenarioPrompt}\n\n📖 Lesson Excerpt ("${lessonTitle}"): "${bodyExcerpt}..."`
+    : scenarioPrompt;
+
   return {
     categoryKey: catKey,
     categoryLabel: book.category || "General Studies",
@@ -770,13 +780,13 @@ export function getLearningActivityForLesson(
     theme: selectedTheme,
     challenge: {
       title: `Dipa Challenge: ${lessonTitle}`,
-      scenario: scenarioPrompt,
+      scenario: groundedScenario,
       question: challengeQuestion,
       hints: hintsList,
     },
     applyIt: {
       title: `Apply It: ${lessonTitle} Case Diagnostic`,
-      instruction: `Examine three potential case responses regarding '${lessonTitle}':`,
+      instruction: `Examine three potential case responses regarding '${lessonTitle}'${bodyExcerpt ? ` ("${bodyExcerpt}...")` : ""}:`,
       samples: [
         {
           id: "s1",
@@ -796,7 +806,7 @@ export function getLearningActivityForLesson(
           text: "Ignore the operational fault and defer action until forced by public regulators.",
         },
       ],
-      promptQuestion: `Examine the three case samples above. Which action demonstrates sound real-world judgment according to '${lessonTitle}' precedents? Explain the red flags and risks in alternative choices.`,
+      promptQuestion: `Examine the three case samples above regarding '${lessonTitle}'. Which action demonstrates sound real-world judgment according to '${lessonTitle}' precedents? Explain the red flags and risks in alternative choices.`,
     },
   };
 }
@@ -812,6 +822,9 @@ export function getThinkDeeperPrompts(
   const catKey = resolveCategoryKey(book.category, book.subjectTag);
   const levelKey = resolveLevelKey(userLevel || book.level);
   const lessonTitle = lesson?.title || book.title || "Core Learning Module";
+  const rawBody = (lesson?.body || "").trim().replace(/^[#\s=*-]+/, "");
+  const bodyExcerpt = rawBody ? rawBody.slice(0, 150) : "";
+
   const displayLevel =
     levelKey === "JHS"
       ? "Level 1 (JHS / Foundation)"

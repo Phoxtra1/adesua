@@ -11,6 +11,7 @@ import {
   Landmark,
   Building2,
 
+  CreditCard,
   GraduationCap,
   Megaphone,
   LineChart,
@@ -25,6 +26,7 @@ const nav = [
   { key: "overview", path: "/admin", label: "Overview", icon: LayoutDashboard },
   { key: "analytics", path: "/admin/analytics", label: "Analytics", icon: LineChart },
   { key: "users", path: "/admin/users", label: "Users & Approvals", icon: Users },
+  { key: "billing", path: "/admin/billing", label: "Payments & Webhooks", icon: CreditCard },
   { key: "materials", path: "/admin/learning-materials", label: "Learning Materials", icon: BookOpen },
   { key: "careers", path: "/admin/career-pathways", label: "Career Pathways", icon: Compass },
   { key: "institutions", path: "/admin/institutions", label: "Institutions", icon: Landmark },

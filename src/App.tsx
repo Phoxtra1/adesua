@@ -43,6 +43,7 @@ import UserProfile from "./pages/dashboard/Profile";
 import AdminOverview from "./pages/admin/Overview";
 import AdminAnalytics from "./pages/admin/Analytics";
 import AdminUsers from "./pages/admin/Users";
+import AdminBilling from "./pages/admin/Billing";
 import AdminMaterials from "./pages/admin/Materials";
 import AdminCareers from "./pages/admin/Careers";
 import AdminInstitutions from "./pages/admin/Institutions";
@@ -160,6 +161,7 @@ const App = () => (
           <Route path="/admin" element={<AdminOverview />} />
           <Route path="/admin/overview" element={<AdminOverview />} />
           <Route path="/admin/analytics" element={<AdminAnalytics />} />
+          <Route path="/admin/billing" element={<AdminBilling />} />
 
           <Route path="/admin/learning-materials" element={<AdminMaterials />} />
           <Route path="/admin/learning-materials/create" element={<AdminMaterials />} />
