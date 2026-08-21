@@ -18,12 +18,18 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 const PAYSTACK_CURRENCIES = ["NGN", "GHS", "ZAR", "KES", "USD"] as const;
 type Currency = (typeof PAYSTACK_CURRENCIES)[number];
 
+/** Paystack merchant default settlement currency (Adesua is GH-headquartered). */
+const DEFAULT_MERCHANT_CURRENCY: Currency = (
+  Deno.env.get("PAYSTACK_MERCHANT_CURRENCY") ||
+  Deno.env.get("PAYSTACK_DEFAULT_CURRENCY") ||
+  "GHS"
+).toUpperCase() as Currency;
+
 const COUNTRY_CURRENCY: Record<string, Currency> = {
-  NG: "NGN",
   GH: "GHS",
+  NG: "NGN",
   ZA: "ZAR",
   KE: "KES",
-  US: "USD",
 };
 
 /** Last-resort rates if the FX provider is unreachable (kept conservative). */
@@ -69,10 +75,10 @@ async function detectCountry(req: Request, hinted?: string): Promise<string> {
       const text = (await res.text()).trim().toUpperCase();
       if (/^[A-Z]{2}$/.test(text)) return text;
     } catch {
-      /* fall through to USD */
+      /* fall through to GH */
     }
   }
-  return "US";
+  return "GH";
 }
 
 async function usdRate(currency: Currency): Promise<number> {
@@ -115,7 +121,7 @@ Deno.serve(async (req) => {
 
     // ---- currency resolution (no auth needed for a display quote) ----
     const country = await detectCountry(req, body.country);
-    const currency: Currency = COUNTRY_CURRENCY[country] ?? "USD";
+    const currency: Currency = COUNTRY_CURRENCY[country] ?? DEFAULT_MERCHANT_CURRENCY;
     const rate = await usdRate(currency);
 
     if (action === "quote") {
