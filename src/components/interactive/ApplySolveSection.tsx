@@ -41,21 +41,28 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
   const [challengeInput, setChallengeInput] = useState("");
   const [applyItInput, setApplyItInput] = useState("");
 
-  const [challengeMessages, setChallengeMessages] = useState<{ role: "assistant" | "user"; content: string }[]>([
-    {
-      role: "assistant",
-      content: `🎯 **${activity.challenge.title}** (${activity.levelLabel})\n\n📜 **Case Context:** ${activity.caseIncidentName}\n\n${activity.challenge.scenario}\n\n👉 **Question:** ${activity.challenge.question}`,
-    },
-  ]);
+  const [challengeMessages, setChallengeMessages] = useState<{ role: "assistant" | "user"; content: string }[]>([]);
+  const [applyItMessages, setApplyItMessages] = useState<{ role: "assistant" | "user"; content: string }[]>([]);
 
-  const [applyItMessages, setApplyItMessages] = useState<{ role: "assistant" | "user"; content: string }[]>([
-    {
-      role: "assistant",
-      content: `🛠️ **${activity.applyIt.title}** (${activity.levelLabel})\n\n📜 **Case Study:** ${activity.caseIncidentName}\n\n${activity.applyIt.instruction}\n\n${activity.applyIt.samples
-        .map((s) => `• **${s.label}:**\n"${s.text}"`)
-        .join("\n\n")}\n\n👉 **Task:** ${activity.applyIt.promptQuestion}`,
-    },
-  ]);
+  useEffect(() => {
+    const act = getLearningActivityForLesson(book, lesson, userLevel);
+    setChallengeMessages([
+      {
+        role: "assistant",
+        content: `🎯 **${act.challenge.title}** (${act.levelLabel})\n\n📜 **Case Context:** ${act.caseIncidentName}\n\n${act.challenge.scenario}\n\n👉 **Question:** ${act.challenge.question}`,
+      },
+    ]);
+    setApplyItMessages([
+      {
+        role: "assistant",
+        content: `🛠️ **${act.applyIt.title}** (${act.levelLabel})\n\n📜 **Case Study:** ${act.caseIncidentName}\n\n${act.applyIt.instruction}\n\n${act.applyIt.samples
+          .map((s) => `• **${s.label}:**\n"${s.text}"`)
+          .join("\n\n")}\n\n👉 **Task:** ${act.applyIt.promptQuestion}`,
+      },
+    ]);
+    setChallengeInput("");
+    setApplyItInput("");
+  }, [book.id, lesson?.title, lesson?.body, userLevel]);
 
   const [loading, setLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -174,15 +181,15 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
         <TabsList className="grid grid-cols-2 w-full max-w-md mb-3 bg-slate-100/80 p-1 rounded-xl">
           <TabsTrigger
             value="challenge"
-            className="text-xs font-bold gap-1.5 rounded-lg data-[state=active]:bg-white data-[state=active]:text-[#5B3E96] data-[state=active]:shadow-xs"
+            className="text-xs font-bold gap-1.5 rounded-lg transition-all hover:bg-[#1E3A8A] hover:text-white data-[state=active]:bg-[#1E3A8A] data-[state=active]:text-white data-[state=active]:shadow-xs"
           >
             <HelpCircle className="h-4 w-4 text-amber-500" /> Dipa Challenge
           </TabsTrigger>
           <TabsTrigger
             value="apply_it"
-            className="text-xs font-bold gap-1.5 rounded-lg data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-xs"
+            className="text-xs font-bold gap-1.5 rounded-lg transition-all hover:bg-[#1E3A8A] hover:text-white data-[state=active]:bg-[#1E3A8A] data-[state=active]:text-white data-[state=active]:shadow-xs"
           >
-            <FileCheck className="h-4 w-4 text-emerald-600" /> Apply It Exercise
+            <FileCheck className="h-4 w-4 text-emerald-500" /> Apply It Exercise
           </TabsTrigger>
         </TabsList>
 

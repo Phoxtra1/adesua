@@ -15,6 +15,7 @@ import { LiteratureReflectionSection } from "@/components/interactive/Literature
 import { ApplySolveSection } from "@/components/interactive/ApplySolveSection";
 import { RichText } from "@/components/RichText";
 import { splitIntoLessons } from "@/lib/contentFormat";
+import { getThinkDeeperPrompts } from "@/lib/learningActivities";
 
 export default function BookReader() {
   const { id } = useParams<{ id: string }>();
@@ -24,7 +25,11 @@ export default function BookReader() {
   const progress = useProgress();
   const setProgress = useApp((s) => s.setProgress);
 
+  const currentUserId = useApp((s) => s.currentUserId);
+  const currentUser = useApp((s) => s.users.find((u) => u.id === currentUserId));
+
   const book = books.find((b) => b.id === id);
+  const userLevel = currentUser?.level || book?.level || "JHS";
   const [currentChapter, setCurrentChapter] = useState(0);
 
   // Think Deeper / practice state
@@ -40,8 +45,6 @@ export default function BookReader() {
    */
   const chapters = useMemo(() => {
     if (!book) return [];
-    // Accept both the current lesson shape and legacy published material whose
-    // chapter text/title used older field names.
     const structured = (book.lessons ?? [])
       .map((lesson, index) => {
         const legacy = lesson as typeof lesson & {
@@ -61,8 +64,6 @@ export default function BookReader() {
     const withBody = structured.filter((l) => (l.body ?? "").trim().length > 40);
     const structuredLength = structured.reduce((n, l) => n + (l.body?.length ?? 0), 0);
 
-    // Structured lessons are only usable when (a) most lessons actually carry text
-    // and (b) they preserve the bulk of the authored material.
     const coversLessons = structured.length > 0 && withBody.length >= Math.max(1, Math.ceil(structured.length * 0.7));
     const coversText = !rawText || structuredLength >= rawText.length * 0.6;
 
@@ -71,6 +72,15 @@ export default function BookReader() {
     if (structured.length) return structured;
     return [{ title: "Main Content", body: book.description ?? "" }];
   }, [book]);
+
+  const totalChapters = chapters.length;
+  const currentText = chapters[Math.min(currentChapter, Math.max(totalChapters - 1, 0))];
+
+  /** Dynamic Think Deeper prompts tailored to subject, level & active chapter */
+  const thinkDeeperPrompts = useMemo(() => {
+    if (!book) return [];
+    return getThinkDeeperPrompts(book, currentText, userLevel);
+  }, [book, currentText, userLevel]);
 
   useEffect(() => {
     if (!book) return;
@@ -86,11 +96,8 @@ export default function BookReader() {
       : 0;
     setCurrentChapter(target);
     setSearchParams({ chapter: String(target + 1) }, { replace: true });
-    // The URL is the durable source of truth after initial restoration. This
-    // prevents progress-store refreshes from resetting the visible chapter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book?.id, chapters.length, searchParams, setSearchParams]);
-
 
   if (!book) {
     return (
@@ -107,9 +114,6 @@ export default function BookReader() {
         book.category?.toLowerCase().includes(k) ||
         book.title?.toLowerCase().includes(k)
     );
-
-  const totalChapters = chapters.length;
-  const currentText = chapters[Math.min(currentChapter, totalChapters - 1)];
 
   const goTo = (idx: number) => {
     const target = Math.min(Math.max(idx, 0), Math.max(totalChapters - 1, 0));
@@ -168,8 +172,8 @@ export default function BookReader() {
                 onClick={() => goTo(idx)}
                 className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
                   idx === currentChapter
-                    ? "bg-[#5B3E96]/10 text-[#5B3E96] font-semibold border-l-2 border-[#5B3E96]"
-                    : "text-muted-foreground hover:bg-slate-50"
+                    ? "bg-[#1E3A8A]/10 text-[#1E3A8A] font-bold border-l-2 border-[#1E3A8A]"
+                    : "text-muted-foreground hover:bg-[#1E3A8A] hover:text-white"
                 }`}
               >
                 {idx + 1}. {ch.title}
@@ -177,15 +181,15 @@ export default function BookReader() {
             ))}
           </div>
 
-          {/* Optional companion activities — compact tabs under the contents */}
+          {/* Companion activities */}
           <div className="mt-5 border-t pt-4 space-y-2">
             <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-              Optional companions
+              Interactive Companions
             </p>
             <Button
               variant="outline"
               size="sm"
-              className="w-full text-xs gap-1.5 justify-start text-[#5B3E96] border-[#5B3E96]/30 hover:bg-[#5B3E96]/5"
+              className="w-full text-xs gap-1.5 justify-start text-[#1E3A8A] border-[#1E3A8A]/30 hover:bg-[#1E3A8A] hover:text-white hover:border-[#1E3A8A] transition-all"
               onClick={() => setThinkDeeperOpen(true)}
             >
               <Brain className="h-3.5 w-3.5" /> Think Deeper
@@ -193,7 +197,7 @@ export default function BookReader() {
             <Button
               variant="outline"
               size="sm"
-              className="w-full text-xs gap-1.5 justify-start text-slate-700"
+              className="w-full text-xs gap-1.5 justify-start text-slate-700 hover:bg-[#1E3A8A] hover:text-white hover:border-[#1E3A8A] transition-all"
               onClick={() => setPracticeOpen(true)}
             >
               <Wrench className="h-3.5 w-3.5 text-amber-500" />
@@ -202,7 +206,7 @@ export default function BookReader() {
           </div>
         </aside>
 
-        {/* Clean Reading Pane */}
+        {/* Reading Pane */}
         <div className="lg:col-span-3 space-y-4">
           <article className="surface p-6 sm:p-8 rounded-2xl border bg-card min-h-[60vh]">
             <div className="border-b pb-3 mb-6">
@@ -215,10 +219,10 @@ export default function BookReader() {
 
           {/* Bottom Lesson Navigation */}
           <div className="surface p-4 rounded-2xl border bg-card flex items-center justify-between">
-            <Button variant="outline" disabled={currentChapter === 0} onClick={handlePrev} className="text-xs">
+            <Button variant="outline" disabled={currentChapter === 0} onClick={handlePrev} className="text-xs hover:bg-[#1E3A8A] hover:text-white">
               <ArrowLeft className="h-3.5 w-3.5 mr-1.5" /> Previous Chapter
             </Button>
-            <Button onClick={handleNext} className="action-bg text-xs font-semibold">
+            <Button onClick={handleNext} className="bg-[#1E3A8A] hover:bg-[#1E293B] text-white text-xs font-semibold">
               {currentChapter === totalChapters - 1 ? (
                 <>
                   Complete Course <CheckCircle className="ml-1.5 h-3.5 w-3.5" />
@@ -237,12 +241,12 @@ export default function BookReader() {
       <Dialog open={practiceOpen} onOpenChange={setPracticeOpen}>
         <DialogContent className="sm:max-w-3xl max-h-[88vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="display flex items-center gap-2 text-lg font-bold text-[#5B3E96]">
+            <DialogTitle className="display flex items-center gap-2 text-lg font-bold text-[#1E3A8A]">
               <Wrench className="h-5 w-5 text-amber-500" />
               {isThirdPartyLiterature ? "Reflection & Discussion" : "Apply It & Challenge"}
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Optional practice that complements “{currentText?.title}”.
+              Interactive practice tuned for “{currentText?.title}”.
             </DialogDescription>
           </DialogHeader>
           {isThirdPartyLiterature ? (
@@ -257,69 +261,71 @@ export default function BookReader() {
       <Dialog open={thinkDeeperOpen} onOpenChange={setThinkDeeperOpen}>
         <DialogContent className="sm:max-w-2xl max-h-[88vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="display flex items-center gap-2 text-xl font-bold text-[#5B3E96]">
+            <DialogTitle className="display flex items-center gap-2 text-xl font-bold text-[#1E3A8A]">
               <Sparkles className="h-5 w-5 text-amber-500" /> Think Deeper: {currentText?.title}
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Deepen your retention with Socratic reflection questions, real-world West African applications, and live AI tutoring.
+              Deepen your retention with Socratic reflection questions ({thinkDeeperPrompts[0]?.levelLabel || userLevel}), real-world applications, and live AI tutoring.
             </DialogDescription>
           </DialogHeader>
 
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="w-full">
-            <TabsList className="grid grid-cols-3 w-full mb-4">
-              <TabsTrigger value="socratic" className="text-xs font-bold gap-1">
+            <TabsList className="grid grid-cols-3 w-full mb-4 bg-slate-100 p-1 rounded-xl">
+              <TabsTrigger
+                value="socratic"
+                className="text-xs font-bold gap-1 rounded-lg transition-all hover:bg-[#1E3A8A] hover:text-white data-[state=active]:bg-[#1E3A8A] data-[state=active]:text-white"
+              >
                 <Brain className="h-3.5 w-3.5" /> Reflection
               </TabsTrigger>
-              <TabsTrigger value="dipa" className="text-xs font-bold gap-1">
-                <Sparkles className="h-3.5 w-3.5 text-purple-600" /> Ask Dipa AI
+              <TabsTrigger
+                value="dipa"
+                className="text-xs font-bold gap-1 rounded-lg transition-all hover:bg-[#1E3A8A] hover:text-white data-[state=active]:bg-[#1E3A8A] data-[state=active]:text-white"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Ask Dipa AI
               </TabsTrigger>
-              <TabsTrigger value="notes" className="text-xs font-bold gap-1">
+              <TabsTrigger
+                value="notes"
+                className="text-xs font-bold gap-1 rounded-lg transition-all hover:bg-[#1E3A8A] hover:text-white data-[state=active]:bg-[#1E3A8A] data-[state=active]:text-white"
+              >
                 <BookOpen className="h-3.5 w-3.5" /> My Notes
               </TabsTrigger>
             </TabsList>
 
             {/* Socratic Reflection Tab */}
             <TabsContent value="socratic" className="space-y-4">
-              <div className="rounded-xl border bg-purple-50/50 p-4 text-xs space-y-2">
-                <h4 className="font-bold text-[#5B3E96] flex items-center gap-1.5">
-                  <Lightbulb className="h-4 w-4 text-amber-500" /> Socratic Critical Thinking Prompts
+              <div className="rounded-xl border bg-blue-50/60 p-4 text-xs space-y-2 border-blue-200">
+                <h4 className="font-bold text-[#1E3A8A] flex items-center gap-1.5">
+                  <Lightbulb className="h-4 w-4 text-amber-500" /> Socratic Critical Thinking Prompts ({thinkDeeperPrompts[0]?.levelLabel || userLevel})
                 </h4>
-                <p className="text-slate-600 leading-relaxed">
+                <p className="text-slate-700 leading-relaxed">
                   Reflect on the concepts from <strong>"{currentText?.title}"</strong> below to master real-world problem solving:
                 </p>
               </div>
 
               <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-800">1. Real-World Application</Label>
-                  <p className="text-[11px] text-muted-foreground">
-                    How can the principles in this lesson be applied to solve an operational or academic challenge in your community?
-                  </p>
-                  <Textarea
-                    placeholder="Type your reflection here..."
-                    rows={3}
-                    className="text-xs"
-                    value={reflections["q1"] || ""}
-                    onChange={(e) => setReflections({ ...reflections, q1: e.target.value })}
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-800">2. Core Assumption & Edge Cases</Label>
-                  <p className="text-[11px] text-muted-foreground">
-                    What assumptions does this chapter make, and what potential bottlenecks or edge cases could happen in practice?
-                  </p>
-                  <Textarea
-                    placeholder="Type your reflection here..."
-                    rows={3}
-                    className="text-xs"
-                    value={reflections["q2"] || ""}
-                    onChange={(e) => setReflections({ ...reflections, q2: e.target.value })}
-                  />
-                </div>
+                {thinkDeeperPrompts.map((prompt) => (
+                  <div key={prompt.id} className="space-y-1.5">
+                    <Label className="text-xs font-bold text-slate-800">{prompt.label}</Label>
+                    <p className="text-[11px] text-muted-foreground leading-relaxed">
+                      {prompt.question}
+                    </p>
+                    <Textarea
+                      placeholder={prompt.placeholder}
+                      rows={3}
+                      className="text-xs focus-visible:ring-[#1E3A8A]"
+                      value={reflections[`${currentChapter}_${prompt.id}`] || ""}
+                      onChange={(e) =>
+                        setReflections({
+                          ...reflections,
+                          [`${currentChapter}_${prompt.id}`]: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                ))}
               </div>
 
-              <Button className="action-bg w-full gap-1.5 font-bold text-xs" onClick={handleSaveNotes}>
+              <Button className="bg-[#1E3A8A] hover:bg-[#1E293B] text-white w-full gap-1.5 font-bold text-xs" onClick={handleSaveNotes}>
                 <Save className="h-3.5 w-3.5" /> Save Reflection Notes
               </Button>
             </TabsContent>
@@ -328,23 +334,23 @@ export default function BookReader() {
             <TabsContent value="dipa">
               <DipaChat
                 bookId={book.id}
-                initialPrompt={`Hi! I am Dipa. We are looking at Chapter ${currentChapter + 1}: "${currentText?.title}". What concept would you like me to explain further?`}
+                initialPrompt={`Hi! I am Dipa. We are looking at Chapter ${currentChapter + 1}: "${currentText?.title}" (${thinkDeeperPrompts[0]?.levelLabel || userLevel}). What concept or real-world problem would you like me to explain further?`}
               />
             </TabsContent>
 
             {/* My Chapter Notes Tab */}
             <TabsContent value="notes" className="space-y-3">
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold">Personal Chapter Takeaways</Label>
+                <Label className="text-xs font-bold">Personal Takeaways for "{currentText?.title}"</Label>
                 <Textarea
                   placeholder="Record your key takeaways, formulas, or study notes for this section..."
                   rows={8}
-                  className="text-xs leading-relaxed"
+                  className="text-xs leading-relaxed focus-visible:ring-[#1E3A8A]"
                   value={userNote}
                   onChange={(e) => setUserNote(e.target.value)}
                 />
               </div>
-              <Button className="action-bg w-full gap-1.5 font-bold text-xs" onClick={handleSaveNotes}>
+              <Button className="bg-[#1E3A8A] hover:bg-[#1E293B] text-white w-full gap-1.5 font-bold text-xs" onClick={handleSaveNotes}>
                 <Save className="h-3.5 w-3.5" /> Save Personal Takeaways
               </Button>
             </TabsContent>
