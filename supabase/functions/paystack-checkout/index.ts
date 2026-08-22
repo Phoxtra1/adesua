@@ -224,21 +224,37 @@ Deno.serve(async (req) => {
         amount_usd: amountUsd,
       };
 
-      const configuredCurrency = PAYSTACK_CURRENCIES.includes(DEFAULT_MERCHANT_CURRENCY)
-        ? DEFAULT_MERCHANT_CURRENCY
-        : "GHS";
-      let targetCurrency: Currency = currency;
-      let targetRate = rate;
-      let targetAmountLocal = roundLocal(amountUsd * targetRate, targetCurrency);
+      // Build prioritized list of candidate currencies to try against Paystack
+      const candidateCurrencies: Currency[] = Array.from(
+        new Set<Currency>([
+          currency,
+          DEFAULT_MERCHANT_CURRENCY,
+          "GHS",
+          "NGN",
+          "USD",
+          "ZAR",
+          "KES",
+        ]),
+      );
 
-      const attemptInit = async (curr: Currency, amt: number) => {
+      let targetCurrency: string = currency;
+      let targetAmountLocal: number = roundLocal(amountUsd * rate, currency);
+      let targetRate: number = rate;
+      let initRes: { ok: boolean; status: number; data: any } | null = null;
+
+      // Iterate candidate currencies until Paystack accepts one for this merchant key
+      for (const cand of candidateCurrencies) {
+        const candRate = await usdRate(cand);
+        const candAmountLocal = roundLocal(amountUsd * candRate, cand);
+        const candPaystackAmount = toSubunits(candAmountLocal);
+
         const payload: Record<string, unknown> = {
           email,
-          amount: amt,
+          amount: candPaystackAmount,
           reference,
           callback_url: callbackUrl,
           metadata,
-          currency: curr,
+          currency: cand,
         };
 
         const res = await fetch("https://api.paystack.co/transaction/initialize", {
@@ -250,36 +266,60 @@ Deno.serve(async (req) => {
           body: JSON.stringify(payload),
         });
         const data = await res.json().catch(() => null);
-        return { ok: res.ok && !!data?.status, status: res.status, data };
-      };
+        const ok = res.ok && !!data?.status;
 
-      // Paystack enables currencies per merchant account, not merely per buyer
-      // location. Prefer the buyer's local currency, then retry every Paystack
-      // currency with a freshly converted amount until the merchant accepts one.
-      // This prevents a Ghanaian buyer (for example) from seeing Paystack's
-      // "Currency not supported by merchant" error when the account has not yet
-      // enabled GHS, without ever charging a GHS amount as NGN/USD by mistake.
-      const candidates = Array.from(
-        new Set<Currency>([currency, configuredCurrency, ...PAYSTACK_CURRENCIES]),
-      );
-      let initRes: { ok: boolean; status: number; data: any } | null = null;
-
-      for (const candidate of candidates) {
-        const candidateRate = await usdRate(candidate);
-        const candidateAmount = roundLocal(amountUsd * candidateRate, candidate);
-        const candidateResult = await attemptInit(candidate, toSubunits(candidateAmount));
-
-        if (candidateResult.ok) {
-          targetCurrency = candidate;
-          targetRate = candidateRate;
-          targetAmountLocal = candidateAmount;
-          initRes = candidateResult;
+        if (ok) {
+          initRes = { ok: true, status: res.status, data };
+          targetCurrency = cand;
+          targetAmountLocal = candAmountLocal;
+          targetRate = candRate;
           break;
         }
 
-        initRes = candidateResult;
-        const message = String(candidateResult.data?.message ?? "").toLowerCase();
-        if (!message.includes("currency not supported")) break;
+        initRes = { ok: false, status: res.status, data };
+
+        const msg = String(data?.message ?? "").toLowerCase();
+        const isUnsupportedCurrency =
+          msg.includes("currency") || msg.includes("not supported") || msg.includes("merchant");
+
+        // If it's a currency mismatch error, continue to the next candidate currency.
+        // If it's another error (e.g. invalid email, invalid API key), stop retrying.
+        if (!isUnsupportedCurrency) {
+          break;
+        }
+      }
+
+      // Final fallback: if all explicit currency parameters failed due to merchant settings,
+      // attempt without sending 'currency' field so Paystack defaults to merchant's primary currency
+      if (!initRes?.ok) {
+        const fallbackCurrency = DEFAULT_MERCHANT_CURRENCY;
+        const fallbackRate = await usdRate(fallbackCurrency);
+        const fallbackAmountLocal = roundLocal(amountUsd * fallbackRate, fallbackCurrency);
+        const fallbackPaystackAmount = toSubunits(fallbackAmountLocal);
+
+        const payload: Record<string, unknown> = {
+          email,
+          amount: fallbackPaystackAmount,
+          reference,
+          callback_url: callbackUrl,
+          metadata,
+        };
+
+        const res = await fetch("https://api.paystack.co/transaction/initialize", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${paystackKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.status) {
+          initRes = { ok: true, status: res.status, data };
+          targetCurrency = fallbackCurrency;
+          targetAmountLocal = fallbackAmountLocal;
+          targetRate = fallbackRate;
+        }
       }
 
       if (!initRes || !initRes.ok || !initRes.data?.status) {
