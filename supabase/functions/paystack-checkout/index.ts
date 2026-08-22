@@ -282,7 +282,7 @@ Deno.serve(async (req) => {
         if (!message.includes("currency not supported")) break;
       }
 
-      if (!initRes?.ok || !initRes.data?.status) {
+      if (!initRes || !initRes.ok || !initRes.data?.status) {
         return json(
           { error: initRes.data?.message ?? `Paystack rejected the checkout (${initRes.status}).` },
           400,
