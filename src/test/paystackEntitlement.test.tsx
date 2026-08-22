@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { renderHook, act, waitFor } from "@testing-library/react";
+import { renderHook, act } from "@testing-library/react";
 import { useEntitlement } from "@/hooks/useEntitlement";
 import { useApp } from "@/lib/store";
 import { supabase } from "@/integrations/supabase/client";
@@ -75,7 +75,7 @@ describe("paystackEntitlement timing and verification", () => {
       resolveQuery({ data: null, error: null });
     });
 
-    await waitFor(() => {
+    await vi.waitFor(() => {
       expect(result.current.ready).toBe(true);
     });
 
@@ -106,7 +106,7 @@ describe("paystackEntitlement timing and verification", () => {
 
     const { result } = renderHook(() => useEntitlement());
 
-    await waitFor(() => {
+    await vi.waitFor(() => {
       expect(result.current.ready).toBe(true);
     });
 
@@ -130,7 +130,7 @@ describe("paystackEntitlement timing and verification", () => {
 
     const { result } = renderHook(() => useEntitlement());
 
-    await waitFor(() => {
+    await vi.waitFor(() => {
       expect(result.current.ready).toBe(true);
     });
 
@@ -149,7 +149,7 @@ describe("paystackEntitlement timing and verification", () => {
       (supabase as any).__triggerRealtimeUpdate();
     });
 
-    await waitFor(() => {
+    await vi.waitFor(() => {
       expect(result.current.plan).toBe("pro");
     });
 

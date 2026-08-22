@@ -974,7 +974,7 @@ export function getThinkDeeperPrompts(
         question: `What cash flow management tools (e.g. PO financing, upfront deposits, Net-30 terms) would you deploy to prevent insolvency when scaling operations in '${lessonTitle}'?`,
         placeholder: "Explain how you align cash inflows with supplier payment deadlines...",
         contextHint: "Covers unit economics, working capital management, and insolvency risk.",
-        levelLabel: displayLabel,
+        levelLabel: displayLevel,
       },
       {
         id: "ent_q3",
@@ -1004,7 +1004,7 @@ export function getThinkDeeperPrompts(
         question: `What underlying assumptions does '${lessonTitle}' make, and what potential bottlenecks or edge cases could happen when putting these ideas into practice?`,
         placeholder: "Identify hidden assumptions, technical or social edge cases, and fallback solutions...",
         contextHint: "Examine risks, assumptions, and edge-case scenarios.",
-        levelLabel: displayLabel,
+        levelLabel: displayLevel,
       },
       {
         id: "gen_q3",

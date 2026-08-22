@@ -171,7 +171,6 @@ Deno.serve(async (req) => {
         return json({ error: "This item has no price configured." }, 400);
       }
 
-      const amountLocal = roundLocal(amountUsd * rate, currency);
       const reference = `ADS-${crypto.randomUUID().replace(/-/g, "").slice(0, 18)}`;
 
       const { data: profile } = await admin
@@ -225,21 +224,22 @@ Deno.serve(async (req) => {
         amount_usd: amountUsd,
       };
 
-      const defaultCurrency = ((Deno.env.get("PAYSTACK_DEFAULT_CURRENCY") || "GHS").toUpperCase()) as Currency;
+      const configuredCurrency = PAYSTACK_CURRENCIES.includes(DEFAULT_MERCHANT_CURRENCY)
+        ? DEFAULT_MERCHANT_CURRENCY
+        : "GHS";
+      let targetCurrency: Currency = currency;
+      let targetRate = rate;
+      let targetAmountLocal = roundLocal(amountUsd * targetRate, targetCurrency);
 
-      let targetCurrency: string = currency;
-      let targetAmountLocal = amountLocal;
-      let paystackAmount = toSubunits(targetAmountLocal);
-
-      const attemptInit = async (curr?: string, amt?: number) => {
+      const attemptInit = async (curr: Currency, amt: number) => {
         const payload: Record<string, unknown> = {
           email,
-          amount: amt ?? paystackAmount,
+          amount: amt,
           reference,
           callback_url: callbackUrl,
           metadata,
+          currency: curr,
         };
-        if (curr) payload.currency = curr;
 
         const res = await fetch("https://api.paystack.co/transaction/initialize", {
           method: "POST",
@@ -253,25 +253,36 @@ Deno.serve(async (req) => {
         return { ok: res.ok && !!data?.status, status: res.status, data };
       };
 
-      // 1st attempt: try detected buyer currency
-      let initRes = await attemptInit(targetCurrency, paystackAmount);
+      // Paystack enables currencies per merchant account, not merely per buyer
+      // location. Prefer the buyer's local currency, then retry every Paystack
+      // currency with a freshly converted amount until the merchant accepts one.
+      // This prevents a Ghanaian buyer (for example) from seeing Paystack's
+      // "Currency not supported by merchant" error when the account has not yet
+      // enabled GHS, without ever charging a GHS amount as NGN/USD by mistake.
+      const candidates = Array.from(
+        new Set<Currency>([currency, configuredCurrency, ...PAYSTACK_CURRENCIES]),
+      );
+      let initRes: { ok: boolean; status: number; data: any } | null = null;
 
-      // 2nd attempt: if Paystack rejects currency ("Currency not supported by merchant"), fallback to merchant default (GHS)
-      if (!initRes.ok && initRes.data?.message?.toLowerCase().includes("currency not supported")) {
-        const fallbackRate = await usdRate(defaultCurrency);
-        targetAmountLocal = roundLocal(amountUsd * fallbackRate, defaultCurrency);
-        paystackAmount = toSubunits(targetAmountLocal);
-        targetCurrency = defaultCurrency;
+      for (const candidate of candidates) {
+        const candidateRate = await usdRate(candidate);
+        const candidateAmount = roundLocal(amountUsd * candidateRate, candidate);
+        const candidateResult = await attemptInit(candidate, toSubunits(candidateAmount));
 
-        initRes = await attemptInit(targetCurrency, paystackAmount);
-
-        // 3rd attempt: omit currency parameter so Paystack uses merchant account default
-        if (!initRes.ok && initRes.data?.message?.toLowerCase().includes("currency not supported")) {
-          initRes = await attemptInit(undefined, paystackAmount);
+        if (candidateResult.ok) {
+          targetCurrency = candidate;
+          targetRate = candidateRate;
+          targetAmountLocal = candidateAmount;
+          initRes = candidateResult;
+          break;
         }
+
+        initRes = candidateResult;
+        const message = String(candidateResult.data?.message ?? "").toLowerCase();
+        if (!message.includes("currency not supported")) break;
       }
 
-      if (!initRes.ok || !initRes.data?.status) {
+      if (!initRes || !initRes.ok || !initRes.data?.status) {
         return json(
           { error: initRes.data?.message ?? `Paystack rejected the checkout (${initRes.status}).` },
           400,
@@ -291,7 +302,7 @@ Deno.serve(async (req) => {
         amount_usd: amountUsd,
         amount_local: targetAmountLocal,
         currency: targetCurrency,
-        fx_rate: rate,
+        fx_rate: targetRate,
         country,
         status: "pending",
       });
