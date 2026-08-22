@@ -102,8 +102,7 @@ export function SubscriptionModal({
             <div className="flex items-center gap-1.5">
               <ShieldCheck className="h-4 w-4 text-emerald-600" />
               <span>
-                Prices are in USD. Paystack's secure checkout converts to your local currency
-                (mobile money and cards supported).
+                Payments are processed on our payment partner's secure checkout. Your local currency and available payment methods are applied automatically.
               </span>
             </div>
           </div>

@@ -5,6 +5,13 @@ import { BillingEmailDialog } from "@/components/BillingEmailDialog";
 import { isBillableEmail, startCheckout, verifyPayment } from "@/lib/paystack";
 import type { PlanKey } from "@/lib/pricing";
 
+export interface OneTimeItem {
+  amountUsd: number;
+  itemType: string;
+  itemId: string;
+  title: string;
+}
+
 /**
  * Real Paystack checkout.
  *
@@ -18,8 +25,10 @@ export function usePaystackCheckout() {
   const refresh = useApp((s) => s.refresh);
 
   const [busyPlan, setBusyPlan] = useState<PlanKey | null>(null);
+  const [busyOneTime, setBusyOneTime] = useState<string | null>(null);
   const [emailOpen, setEmailOpen] = useState(false);
   const pending = useRef<PlanKey | null>(null);
+  const pendingOneTime = useRef<OneTimeItem | null>(null);
   const [verifying, setVerifying] = useState(false);
   const verified = useRef(false);
 
@@ -44,9 +53,35 @@ export function usePaystackCheckout() {
     [],
   );
 
+  const goOneTime = useCallback(
+    async (item: OneTimeItem, email?: string) => {
+      setBusyOneTime(item.itemId);
+      try {
+        const res = await startCheckout({
+          amountUsd: item.amountUsd,
+          itemType: item.itemType,
+          itemId: item.itemId,
+          itemTitle: item.title,
+          email,
+        });
+        window.location.href = res.authorization_url;
+      } catch (err) {
+        setBusyOneTime(null);
+        const message = err instanceof Error ? err.message : "Checkout failed.";
+        if (/email/i.test(message)) {
+          pendingOneTime.current = item;
+          setEmailOpen(true);
+          return;
+        }
+        toast.error(message);
+      }
+    },
+    [],
+  );
+
   const pay = useCallback(
     (plan: PlanKey) => {
-      if (busyPlan) return;
+      if (busyPlan || busyOneTime) return;
       if (!isBillableEmail(user?.email)) {
         pending.current = plan;
         setEmailOpen(true);
@@ -54,7 +89,20 @@ export function usePaystackCheckout() {
       }
       void go(plan, user?.email ?? undefined);
     },
-    [busyPlan, go, user?.email],
+    [busyPlan, busyOneTime, go, user?.email],
+  );
+
+  const payOneTime = useCallback(
+    (item: OneTimeItem) => {
+      if (busyPlan || busyOneTime) return;
+      if (!isBillableEmail(user?.email)) {
+        pendingOneTime.current = item;
+        setEmailOpen(true);
+        return;
+      }
+      void goOneTime(item, user?.email ?? undefined);
+    },
+    [busyPlan, busyOneTime, goOneTime, user?.email],
   );
 
   /** Paystack returns to the app with ?reference= / ?trxref=. Verify it. */
@@ -96,15 +144,19 @@ export function usePaystackCheckout() {
       open={emailOpen}
       onOpenChange={setEmailOpen}
       defaultEmail={user?.email ?? ""}
-      busy={!!busyPlan}
+      busy={!!busyPlan || !!busyOneTime}
       onConfirm={(email) => {
         setEmailOpen(false);
         const plan = pending.current;
         pending.current = null;
         if (plan) void go(plan, email);
+
+        const item = pendingOneTime.current;
+        pendingOneTime.current = null;
+        if (item) void goOneTime(item, email);
       }}
     />
   );
 
-  return { pay, busyPlan, verifying, dialog };
+  return { pay, payOneTime, busyPlan, busyOneTime, verifying, dialog };
 }

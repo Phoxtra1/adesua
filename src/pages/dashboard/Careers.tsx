@@ -1,8 +1,10 @@
 import { useState, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { useApp, useSaved } from "@/lib/store";
 import { UserLayout } from "./UserLayout";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   Bookmark,
   Search,
@@ -50,6 +52,7 @@ const CATEGORY_ICONS: Record<string, any> = {
 };
 
 export default function UserCareers() {
+  const navigate = useNavigate();
   const allCareers = useApp((s) => s.careers);
   const careers = useMemo(() => allCareers.filter((c) => c.published), [allCareers]);
   const saved = useSaved();
@@ -216,12 +219,23 @@ export default function UserCareers() {
             return (
               <button
                 key={c.key}
-                onClick={() => setCategory(c.key)}
+                onClick={() => {
+                  if (handleGate()) {
+                    navigate("/dashboard/subscription");
+                    return;
+                  }
+                  setCategory(c.key);
+                }}
                 className="group flex items-start justify-between gap-3 rounded-2xl border bg-card p-5 text-left shadow-sm transition-all hover:-translate-y-1 hover:shadow-md"
               >
                 <div>
-                  <div className="mb-2 flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100 text-[#5B3E96]">
-                    <IconComp className="h-4 w-4" />
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100 text-[#5B3E96]">
+                      <IconComp className="h-4 w-4" />
+                    </div>
+                    <Badge variant="outline" className="border-purple-200 bg-purple-50 text-[#5B3E96] text-[10px] font-bold">
+                      Growth · $12.99/mo
+                    </Badge>
                   </div>
                   <h3 className="font-serif text-base font-bold text-slate-900 group-hover:text-[#5B3E96]">
                     {c.label}

@@ -13,11 +13,26 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { AlertCircle, ShieldCheck } from "lucide-react";
+import { AlertCircle, ShieldCheck, WifiOff, RotateCcw } from "lucide-react";
 import type { Level } from "@/lib/types";
 import { isValidPin } from "@/lib/id-generator";
 
 const LEVELS: Level[] = ["JHS", "SHS", "Tertiary", "Professional"];
+
+function checkNetworkError(errMessage?: string) {
+  if (typeof navigator !== "undefined" && !navigator.onLine) return true;
+  if (!errMessage) return false;
+  const lower = errMessage.toLowerCase();
+  return (
+    lower.includes("failed to fetch") ||
+    lower.includes("networkerror") ||
+    lower.includes("network error") ||
+    lower.includes("could not reach") ||
+    lower.includes("offline") ||
+    lower.includes("unable to connect") ||
+    lower.includes("connection")
+  );
+}
 
 export default function Register() {
   const navigate = useNavigate();
@@ -31,6 +46,7 @@ export default function Register() {
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [isNetworkErr, setIsNetworkErr] = useState(false);
 
   // External credentials for mounting the AuthDialog post-registration success modal
   const [externalCredentials, setExternalCredentials] = useState<{
@@ -41,6 +57,7 @@ export default function Register() {
   const submitSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setIsNetworkErr(false);
 
     if (!name.trim() || !institution.trim()) {
       return setError("Full name and institution are required.");
@@ -51,25 +68,42 @@ export default function Register() {
     if (pin !== confirmPin) {
       return setError("PINs do not match.");
     }
-
-    setBusy(true);
-    const res = await signUpWithPin({
-      name: name.trim(),
-      institution: institution.trim(),
-      level,
-      pin,
-    });
-    setBusy(false);
-
-    if (!res.ok || !res.adesuaId || !res.recoveryId) {
-      return setError(res.error ?? "Could not create your account.");
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setIsNetworkErr(true);
+      return;
     }
 
-    // Set external credentials to render the modal from AuthDialog
-    setExternalCredentials({
-      adesuaId: res.adesuaId,
-      recoveryId: res.recoveryId,
-    });
+    setBusy(true);
+    try {
+      const res = await signUpWithPin({
+        name: name.trim(),
+        institution: institution.trim(),
+        level,
+        pin,
+      });
+      setBusy(false);
+
+      if (!res.ok || !res.adesuaId || !res.recoveryId) {
+        if (checkNetworkError(res.error)) {
+          setIsNetworkErr(true);
+        } else {
+          setError(res.error ?? "Could not create your account.");
+        }
+        return;
+      }
+
+      setExternalCredentials({
+        adesuaId: res.adesuaId,
+        recoveryId: res.recoveryId,
+      });
+    } catch (err: any) {
+      setBusy(false);
+      if (checkNetworkError(err?.message)) {
+        setIsNetworkErr(true);
+      } else {
+        setError(err?.message ?? "Could not create your account.");
+      }
+    }
   };
 
   return (
@@ -164,12 +198,34 @@ export default function Register() {
             </div>
           </div>
 
-          {error && (
+          {isNetworkErr ? (
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 shadow-sm">
+              <div className="flex items-center gap-2.5">
+                <WifiOff className="h-4 w-4 shrink-0 text-amber-600" />
+                <div>
+                  <p className="font-semibold text-amber-900">Connection error</p>
+                  <p className="text-amber-800 text-[11px] mt-0.5">
+                    Could not connect to Adesua services. Please check your network connection and try again.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={(e) => submitSignup(e)}
+                className="shrink-0 h-8 border-amber-300 bg-white hover:bg-amber-100 text-amber-900 text-xs font-semibold"
+              >
+                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                Try again
+              </Button>
+            </div>
+          ) : error ? (
             <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
-          )}
+          ) : null}
 
           <Button type="submit" className="w-full bg-[#E87A24] hover:bg-[#0F172A] text-white font-bold h-11 mt-2 shadow-sm transition-all" disabled={busy}>
             {busy ? "Generating IDs..." : "Create Account & Get IDs"}

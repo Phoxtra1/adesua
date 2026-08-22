@@ -17,8 +17,7 @@ export default function UserSubscription() {
       <div className="mb-6">
         <h1 className="display text-2xl font-semibold text-[#0F172A]">Adesua Subscriptions</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Plans are priced in US dollars. Paystack converts to your local currency on its secure
-          checkout page.
+          Choose the plan that fits your learning journey. Secure payment processing and localized payment options are configured seamlessly at checkout.
         </p>
       </div>
 
@@ -83,7 +82,7 @@ export default function UserSubscription() {
                 ) : (
                   <CreditCard className="h-3.5 w-3.5" />
                 )}
-                {isCurrent ? "Active plan" : busy ? "Opening Paystack…" : "Pay with Paystack"}
+                {isCurrent ? "Active plan" : busy ? "Opening checkout…" : "Proceed to Checkout"}
               </Button>
             </div>
           );
@@ -93,8 +92,7 @@ export default function UserSubscription() {
       <div className="mt-6 flex items-center justify-center gap-2 rounded-xl border border-dashed bg-slate-50 p-3 text-[11px] text-muted-foreground">
         <ShieldCheck className="h-4 w-4 text-emerald-600" />
         <span>
-          You are redirected to Paystack's hosted checkout. Ghanaian cards and mobile money are
-          billed in GHS at the live exchange rate for {user?.name ? "your" : "the"} account.
+          Payments are processed on our payment partner's secure checkout. Your local currency and available payment methods are applied automatically.
         </span>
       </div>
 

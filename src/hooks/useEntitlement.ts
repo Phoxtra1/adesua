@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { useApp } from "@/lib/store";
 import { useLiveSubscription } from "@/hooks/useLiveSubscription";
+import { PAYWALL_ACTIVE } from "@/lib/pricing";
 
 const rank: Record<string, number> = { none: 0, free: 0, basic: 1, growth: 2, pro: 3 };
 
@@ -20,6 +21,7 @@ export function useEntitlement() {
 
   const hasAccess = useCallback(
     (need: Tier) => {
+      if (!PAYWALL_ACTIVE) return true;
       if (need === "free") return true;
       if (testMode) return true;
       if (!ready) return false;

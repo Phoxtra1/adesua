@@ -8,6 +8,9 @@
 export type PlanKey = "basic" | "growth" | "pro";
 export type Tier = "free" | PlanKey;
 
+/** Global toggle to activate or deactivate subscription paywall gating platform-wide. */
+export const PAYWALL_ACTIVE = false;
+
 export interface PlanDef {
   key: PlanKey;
   name: string;

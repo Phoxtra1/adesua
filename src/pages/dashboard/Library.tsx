@@ -10,6 +10,7 @@ import { Bookmark, Search, ExternalLink, ArrowLeft, ChevronRight, Library as Lib
 import { EmptyState } from "@/components/States";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { useEntitlement } from "@/hooks/useEntitlement";
+import { usePaystackCheckout } from "@/hooks/usePaystackCheckout";
 import { AskDipa } from "@/components/AskDipa";
 import {
   LIBRARY_CATEGORIES,
@@ -28,6 +29,7 @@ export default function UserLibrary() {
   const allBooks = useApp((s) => s.books);
   const books = useMemo(() => allBooks.filter((b) => b.status === "published"), [allBooks]);
   const { hasAccess, ready: planReady } = useEntitlement();
+  const { payOneTime, dialog: checkoutDialog } = usePaystackCheckout();
   const toggleSaved = useApp((s) => s.toggleSaved);
   const saved = useSaved();
   const progress = useProgress();
@@ -71,16 +73,14 @@ export default function UserLibrary() {
   }, [books, grouped, category, ictLevel, q, searching]);
 
   const openBook = (b: any) => {
-    // Priced, one-time books skip the subscription tiers entirely.
+    // Priced, one-time books call Paystack checkout directly rather than opening the subscription modal.
     if (b.access === "one_time" && Number(b.price) > 0) {
-      setOneTime({
-        priceUsd: Number(b.price),
+      payOneTime({
+        amountUsd: Number(b.price),
         itemType: "book",
         itemId: String(b.id),
         title: b.title,
       });
-      setRequiredTier("");
-      setSubOpen(true);
       return;
     }
     const need = b.access === "external" || b.access === "one_time" ? "free" : b.access;
@@ -308,6 +308,7 @@ export default function UserLibrary() {
         oneTime={oneTime}
       />
 
+      {checkoutDialog}
     </UserLayout>
   );
 }

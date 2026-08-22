@@ -32,6 +32,14 @@ vi.mock("@/integrations/supabase/client", () => {
   };
 });
 
+vi.mock("@/lib/pricing", async (importOriginal) => {
+  const actual = await importOriginal<any>();
+  return {
+    ...actual,
+    PAYWALL_ACTIVE: true,
+  };
+});
+
 describe("paystackEntitlement timing and verification", () => {
   const TEST_USER_ID = "test-user-paystack-123";
 
