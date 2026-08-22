@@ -22,75 +22,75 @@ import {
   ArrowRight,
 } from "lucide-react";
 
-// SLIDE 1 - LEARNING: African learners learning collaboratively in a modern library, classroom or university environment.
-const slide1Img = "https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1200&q=80";
-// SLIDE 2 - CAREER DISCOVERY: African learner(s) exploring technology, science, engineering, business or another professional environment.
+// SLIDE 1 - LEARNING: Young Black African students studying collaboratively in a modern library environment.
+const slide1Img = "https://images.unsplash.com/photo-1571260899304-425eee4c7efc?auto=format&fit=crop&w=1200&q=80";
+// SLIDE 2 - CAREER DISCOVERY: Young Black African learners exploring technology and professional career pathways.
 const slide2Img = "https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=1200&q=80";
-// SLIDE 3 - APPRENTICESHIP: A young apprentice successfully completing a practical task in skilled-trade (technology, engineering, construction, automotive, etc)
-const slide3Img = "https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&w=1200&q=80";
-// SLIDE 4 - DIPA: African learner using a laptop/tablet in a modern learning environment, subtle intelligent/technology atmosphere.
-const slide4Img = "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1200&q=80";
-// SLIDE 5 - OPPORTUNITY: Learners celebrating academic or skilled achievement, graduation, or a meaningful milestone.
-const slide5Img = "https://images.unsplash.com/photo-1543269865-cbf427effbad?auto=format&fit=crop&w=1200&q=80";
+// SLIDE 3 - APPRENTICESHIP: Young Black African apprentice mastering practical technical and engineering skills in a workshop.
+const slide3Img = "https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=1200&q=80";
+// SLIDE 4 - DIPA ASSISTANCE: Young Black African student learning with digital tools and AI guidance.
+const slide4Img = "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&q=80";
+// SLIDE 5 - FUTURE OPPORTUNITIES: Young Black African students celebrating academic milestones and educational opportunities.
+const slide5Img = "https://images.unsplash.com/photo-1531545514256-b1400bc00f31?auto=format&fit=crop&w=1200&q=80";
 
 const carouselSlides = [
   {
     image: slide1Img,
-    headline: "Skills that lead to real opportunity.",
-    alt: "African learners studying together collaboratively in a modern university library",
+    headline: "Understand your strengths & learn collaboratively.",
+    alt: "Young Black African students studying together with books and laptops",
   },
   {
     image: slide2Img,
-    headline: "Discover where your potential can take you.",
-    alt: "African learner working on software technology and professional business planning",
+    headline: "Explore diverse careers & future opportunities.",
+    alt: "Young Black African learners exploring software technology and career tools",
   },
   {
     image: slide3Img,
-    headline: "Your Career Is More Than Academics.",
-    alt: "Young skilled engineering apprentice completing a practical design project with a sense of accomplishment",
+    headline: "Develop relevant skills & hands-on apprenticeships.",
+    alt: "Young Black African apprentice working with tools in an engineering workshop",
   },
   {
     image: slide4Img,
     headline: "Learn with intelligent guidance from Dipa.",
-    alt: "African learner using advanced software on a laptop in a modern study environment",
+    alt: "Young Black African student using digital tablet and intelligent study tools",
   },
   {
     image: slide5Img,
-    headline: "Your next opportunity starts here.",
-    alt: "Graduates and learners celebrating successful completion of learning milestones",
+    headline: "Discover scholarships & educational pathways.",
+    alt: "Young Black African students celebrating educational milestones",
   },
 ];
 
 const landingFeatures = [
   {
-    icon: BookOpen,
-    title: "Interactive Learning",
-    description: "Structured lessons and digital resources designed for modern learners.",
-  },
-  {
     icon: Compass,
-    title: "Career Guidance",
-    description: "Discover career pathways based on your interests and assessment results.",
-  },
-  {
-    icon: Sparkles,
-    title: "Learn with Dipa",
-    description: "Receive intelligent explanations, study support and personalized learning assistance.",
-  },
-  {
-    icon: Landmark,
-    title: "Explore Institutions",
-    description: "Find schools, universities, vocational centres and apprenticeship opportunities.",
-  },
-  {
-    icon: GraduationCap,
-    title: "Scholarship Opportunities",
-    description: "Access curated scholarship opportunities and application guidance.",
+    title: "Self-Discovery & Assessment",
+    description: "Understand your unique strengths, learning style, and core interests through guided self-assessments.",
   },
   {
     icon: LineChart,
-    title: "Track Your Progress",
-    description: "Monitor your learning journey, achievements and personal growth in one place.",
+    title: "Career Exploration",
+    description: "Explore diverse career pathways, required qualifications, and industry opportunities tailored for your future.",
+  },
+  {
+    icon: BookOpen,
+    title: "Relevant Skill Building",
+    description: "Develop essential technical, academic, and practical skills with structured learning materials.",
+  },
+  {
+    icon: Sparkles,
+    title: "Learn with Dipa AI",
+    description: "Receive intelligent explanations, interactive coaching, and study guidance every step of the way.",
+  },
+  {
+    icon: Landmark,
+    title: "Institutions & Apprenticeships",
+    description: "Discover secondary schools, TVET vocational centers, universities, and practical apprenticeship programs.",
+  },
+  {
+    icon: GraduationCap,
+    title: "Educational Opportunities",
+    description: "Access curated scholarship opportunities, application advice, and career progression guidance.",
   },
 ];
 
@@ -187,10 +187,10 @@ export default function Index() {
             {/* 1. Badge (Fades & slides in first) */}
             <div className="self-start inline-flex items-center gap-2 rounded-full border border-amber-300/40 bg-[#F7EEDD]/90 px-4 py-1.5 text-xs font-bold text-amber-900 shadow-sm animate-in fade-in slide-in-from-bottom-3 delay-150 duration-700 fill-mode-both">
               <Sparkles className="h-3.5 w-3.5 text-amber-600 animate-pulse" />
-              <span>AI-Powered Learning Platform</span>
+              <span>Student Development Platform</span>
             </div>
 
-            {/* 2. Headline */}
+            {/* 2. Headline (EXISTING TAGLINE PRESERVED) */}
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-900 leading-[1.08] font-serif animate-in fade-in slide-in-from-bottom-4 delay-300 duration-700 fill-mode-both">
               Learn Smarter. <br />
               Grow Confidently. <br />
@@ -199,9 +199,9 @@ export default function Index() {
               </span>
             </h1>
 
-            {/* 3. Description */}
+            {/* 3. Description (REFINED TO MATCH STUDENT DEVELOPMENT PLATFORM TEMPLATE) */}
             <p className="max-w-xl text-base md:text-lg text-slate-600 leading-relaxed font-sans animate-in fade-in slide-in-from-bottom-4 delay-500 duration-700 fill-mode-both">
-              Discover a modern learning experience designed to help learners explore career pathways, prepare for their future, access trusted educational resources, and learn with intelligent guidance from Dipa. Whether you're building skills, planning your career, or pursuing scholarships, Adesua empowers you every step of the way.
+              Adesua is a student development platform designed to help young people understand themselves, explore inspiring careers, develop relevant skills, and discover transformative educational and future opportunities with intelligent guidance from Dipa.
             </p>
 
             {/* 4. Main CTAs */}
