@@ -159,7 +159,7 @@ export default function UserScholarships() {
             {(active?.openingAt || active?.closingAt) && (
               <div className="rounded-xl border bg-slate-50 p-3.5 space-y-2">
                 <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase flex items-center gap-1.5">
-                  <GraduationCap className="h-4 w-4 text-[#5B3E96]" /> Application Schedule (Ghana UTC+0 / GMT)
+                  <GraduationCap className="h-4 w-4 text-[#5B3E96]" /> Application Schedule (UTC / GMT)
                 </h4>
                 <div className="grid gap-2 sm:grid-cols-2 text-xs">
                   {active.openingAt && (

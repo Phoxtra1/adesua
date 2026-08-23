@@ -12,9 +12,9 @@ import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
 
 /**
- * Convert ISO string to datetime-local input string in Ghana Time (UTC+0/GMT).
+ * Convert ISO string to datetime-local input string in universal UTC+0/GMT time.
  */
-function isoToDatetimeLocalGhana(isoStr?: string): string {
+function isoToDatetimeLocal(isoStr?: string): string {
   if (!isoStr) return "";
   try {
     const d = new Date(isoStr);
@@ -31,9 +31,9 @@ function isoToDatetimeLocalGhana(isoStr?: string): string {
 }
 
 /**
- * Convert datetime-local input string to timezone-aware ISO string defaulted to Ghana Time (UTC+0).
+ * Convert datetime-local input string to timezone-aware ISO string (UTC+0).
  */
-function datetimeLocalToIsoGhana(dtStr?: string): string | undefined {
+function datetimeLocalToIso(dtStr?: string): string | undefined {
   if (!dtStr || !dtStr.trim()) return undefined;
   try {
     const dateObj = new Date(`${dtStr.trim()}:00Z`);
@@ -45,9 +45,9 @@ function datetimeLocalToIsoGhana(dtStr?: string): string | undefined {
 }
 
 /**
- * Format ISO timestamp string for human-readable Ghana Time (UTC+0/GMT) display.
+ * Format ISO timestamp string for human-readable universal UTC/GMT display.
  */
-function formatGhanaDateTime(isoStr?: string): string {
+function formatUniversalDateTime(isoStr?: string): string {
   if (!isoStr) return "";
   try {
     const d = new Date(isoStr);
@@ -56,7 +56,7 @@ function formatGhanaDateTime(isoStr?: string): string {
       dateStyle: "medium",
       timeStyle: "short",
       timeZone: "UTC",
-    }).format(d) + " GMT";
+    }).format(d) + " UTC";
   } catch {
     return "";
   }
@@ -95,8 +95,8 @@ export default function AdminScholarships() {
       setDescription(s.description || "");
       setDuration(s.duration || "");
       setFunding(s.funding || "Partial");
-      setOpeningAt(isoToDatetimeLocalGhana(s.openingAt));
-      setClosingAt(isoToDatetimeLocalGhana(s.closingAt));
+      setOpeningAt(isoToDatetimeLocal(s.openingAt));
+      setClosingAt(isoToDatetimeLocal(s.closingAt));
     } else {
       setActiveSchol(null);
       setName("");
@@ -121,15 +121,15 @@ export default function AdminScholarships() {
       return;
     }
 
-    const openingIso = datetimeLocalToIsoGhana(openingAt);
-    const closingIso = datetimeLocalToIsoGhana(closingAt);
+    const openingIso = datetimeLocalToIso(openingAt);
+    const closingIso = datetimeLocalToIso(closingAt);
 
     // Validate that closing date/time is strictly after opening date/time
     if (openingIso && closingIso) {
       const openTime = new Date(openingIso).getTime();
       const closeTime = new Date(closingIso).getTime();
       if (closeTime <= openTime) {
-        toast.error("Closing Date & Time must be after Opening Date & Time (Ghana UTC+0).");
+        toast.error("Closing Date & Time must be after Opening Date & Time.");
         return;
       }
     }
@@ -179,14 +179,14 @@ export default function AdminScholarships() {
     if (openTime && nowTime < openTime) {
       return (
         <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 text-[10px]">
-          Opens {formatGhanaDateTime(openingAt)}
+          Opens {formatUniversalDateTime(openingAt)}
         </Badge>
       );
     }
     if (closeTime && nowTime > closeTime) {
       return (
         <Badge variant="outline" className="bg-rose-50 text-rose-700 border-rose-200 text-[10px]">
-          Closed {formatGhanaDateTime(closingAt)}
+          Closed {formatUniversalDateTime(closingAt)}
         </Badge>
       );
     }
@@ -220,7 +220,7 @@ export default function AdminScholarships() {
                 <th className="p-4">Location</th>
                 <th className="p-4">Category</th>
                 <th className="p-4">Status</th>
-                <th className="p-4">Application Window (GMT)</th>
+                <th className="p-4">Application Window (UTC/GMT)</th>
                 <th className="p-4">Funding Status</th>
                 <th className="p-4 text-right">Actions</th>
               </tr>
@@ -246,8 +246,8 @@ export default function AdminScholarships() {
                       {getScheduleBadge(s.openingAt, s.closingAt)}
                       {(s.openingAt || s.closingAt) ? (
                         <div className="text-[10px] text-muted-foreground space-y-0.5">
-                          {s.openingAt && <p>Open: {formatGhanaDateTime(s.openingAt)}</p>}
-                          {s.closingAt && <p>Close: {formatGhanaDateTime(s.closingAt)}</p>}
+                          {s.openingAt && <p>Open: {formatUniversalDateTime(s.openingAt)}</p>}
+                          {s.closingAt && <p>Close: {formatUniversalDateTime(s.closingAt)}</p>}
                         </div>
                       ) : (
                         <span className="text-slate-400 text-[10px]">Unscheduled</span>
@@ -323,7 +323,7 @@ export default function AdminScholarships() {
               </div>
               <div className="space-y-1">
                 <Label htmlFor="s-loc" className="font-bold">Location Scope</Label>
-                <Input id="s-loc" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Global, Pan-African, Ghana" className="h-10 text-xs" />
+                <Input id="s-loc" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Global, Pan-African, International" className="h-10 text-xs" />
               </div>
             </div>
 
@@ -353,7 +353,7 @@ export default function AdminScholarships() {
                 <Calendar className="h-4 w-4 text-[#5B3E96]" />
                 <span>Application Scheduling</span>
                 <span className="text-[10px] font-normal text-muted-foreground ml-auto flex items-center gap-1">
-                  <Clock className="h-3 w-3" /> Timezone: Ghana (UTC+0 / GMT)
+                  <Clock className="h-3 w-3" /> Timezone: UTC / GMT (UTC+0)
                 </span>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -379,7 +379,7 @@ export default function AdminScholarships() {
                 </div>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Set application start and deadline dates. Stored as timezone-aware timestamps defaulting to Ghana time (UTC+0).
+                Set application start and deadline dates. Stored as timezone-aware timestamps (UTC+0).
               </p>
             </div>
 
@@ -412,4 +412,5 @@ export default function AdminScholarships() {
     </AdminLayout>
   );
 }
+
 
