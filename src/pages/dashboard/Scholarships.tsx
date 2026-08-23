@@ -156,6 +156,32 @@ export default function UserScholarships() {
               </div>
             )}
 
+            {(active?.openingAt || active?.closingAt) && (
+              <div className="rounded-xl border bg-slate-50 p-3.5 space-y-2">
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase flex items-center gap-1.5">
+                  <GraduationCap className="h-4 w-4 text-[#5B3E96]" /> Application Schedule (Ghana UTC+0 / GMT)
+                </h4>
+                <div className="grid gap-2 sm:grid-cols-2 text-xs">
+                  {active.openingAt && (
+                    <div>
+                      <span className="font-semibold text-slate-700">Opening Date & Time:</span>
+                      <p className="text-slate-600">
+                        {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(active.openingAt))} GMT
+                      </p>
+                    </div>
+                  )}
+                  {active.closingAt && (
+                    <div>
+                      <span className="font-semibold text-slate-700">Closing Date & Time:</span>
+                      <p className="text-slate-600">
+                        {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(active.closingAt))} GMT
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             {active?.website && (
               <div className="border-t pt-4">
                 <Button className="action-bg w-full text-xs font-semibold" asChild>

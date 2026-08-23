@@ -213,6 +213,8 @@ export interface Scholarship {
   funding: "Partial" | "Fully funded";
   published: boolean;
   createdAt: string;
+  openingAt?: string;
+  closingAt?: string;
 }
 
 export interface Announcement {

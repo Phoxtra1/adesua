@@ -426,6 +426,8 @@ function toScholarship(r: Row): Scholarship {
     funding: r.funding,
     published: !!r.published,
     createdAt: r.created_at,
+    openingAt: r.opening_at ?? undefined,
+    closingAt: r.closing_at ?? undefined,
   };
 }
 function fromScholarship(s: Scholarship): Row {
@@ -442,6 +444,8 @@ function fromScholarship(s: Scholarship): Row {
     duration: s.duration,
     funding: s.funding,
     published: s.published,
+    opening_at: s.openingAt ?? null,
+    closing_at: s.closingAt ?? null,
   };
 }
 

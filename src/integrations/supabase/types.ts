@@ -1169,6 +1169,7 @@ export type Database = {
       scholarships: {
         Row: {
           category: string
+          closing_at: string | null
           cover_url: string | null
           created_at: string
           created_by: string | null
@@ -1179,6 +1180,7 @@ export type Database = {
           id: string
           location: string
           name: string
+          opening_at: string | null
           programs_covered: string
           published: boolean
           updated_at: string
@@ -1186,6 +1188,7 @@ export type Database = {
         }
         Insert: {
           category?: string
+          closing_at?: string | null
           cover_url?: string | null
           created_at?: string
           created_by?: string | null
@@ -1196,6 +1199,7 @@ export type Database = {
           id?: string
           location?: string
           name: string
+          opening_at?: string | null
           programs_covered?: string
           published?: boolean
           updated_at?: string
@@ -1203,6 +1207,7 @@ export type Database = {
         }
         Update: {
           category?: string
+          closing_at?: string | null
           cover_url?: string | null
           created_at?: string
           created_by?: string | null
@@ -1213,6 +1218,7 @@ export type Database = {
           id?: string
           location?: string
           name?: string
+          opening_at?: string | null
           programs_covered?: string
           published?: boolean
           updated_at?: string

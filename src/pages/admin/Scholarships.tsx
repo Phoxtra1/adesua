@@ -7,9 +7,60 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Trash2, Edit, Plus } from "lucide-react";
+import { Trash2, Edit, Plus, Calendar, Clock } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
+
+/**
+ * Convert ISO string to datetime-local input string in Ghana Time (UTC+0/GMT).
+ */
+function isoToDatetimeLocalGhana(isoStr?: string): string {
+  if (!isoStr) return "";
+  try {
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return "";
+    const year = d.getUTCFullYear();
+    const month = String(d.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(d.getUTCDate()).padStart(2, "0");
+    const hours = String(d.getUTCHours()).padStart(2, "0");
+    const minutes = String(d.getUTCMinutes()).padStart(2, "0");
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Convert datetime-local input string to timezone-aware ISO string defaulted to Ghana Time (UTC+0).
+ */
+function datetimeLocalToIsoGhana(dtStr?: string): string | undefined {
+  if (!dtStr || !dtStr.trim()) return undefined;
+  try {
+    const dateObj = new Date(`${dtStr.trim()}:00Z`);
+    if (isNaN(dateObj.getTime())) return undefined;
+    return dateObj.toISOString();
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Format ISO timestamp string for human-readable Ghana Time (UTC+0/GMT) display.
+ */
+function formatGhanaDateTime(isoStr?: string): string {
+  if (!isoStr) return "";
+  try {
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return "";
+    return new Intl.DateTimeFormat("en-GB", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "UTC",
+    }).format(d) + " GMT";
+  } catch {
+    return "";
+  }
+}
 
 export default function AdminScholarships() {
   const scholarships = useApp((s) => s.scholarships);
@@ -29,6 +80,8 @@ export default function AdminScholarships() {
   const [description, setDescription] = useState("");
   const [duration, setDuration] = useState("");
   const [funding, setFunding] = useState<"Partial" | "Fully funded">("Partial");
+  const [openingAt, setOpeningAt] = useState("");
+  const [closingAt, setClosingAt] = useState("");
 
   const handleOpenForm = (s: any = null) => {
     if (s) {
@@ -42,6 +95,8 @@ export default function AdminScholarships() {
       setDescription(s.description || "");
       setDuration(s.duration || "");
       setFunding(s.funding || "Partial");
+      setOpeningAt(isoToDatetimeLocalGhana(s.openingAt));
+      setClosingAt(isoToDatetimeLocalGhana(s.closingAt));
     } else {
       setActiveSchol(null);
       setName("");
@@ -53,6 +108,8 @@ export default function AdminScholarships() {
       setDescription("");
       setDuration("");
       setFunding("Partial");
+      setOpeningAt("");
+      setClosingAt("");
     }
     setOpen(true);
   };
@@ -62,6 +119,19 @@ export default function AdminScholarships() {
     if (!name.trim() || !category.trim()) {
       toast.error("Name and Category are required.");
       return;
+    }
+
+    const openingIso = datetimeLocalToIsoGhana(openingAt);
+    const closingIso = datetimeLocalToIsoGhana(closingAt);
+
+    // Validate that closing date/time is strictly after opening date/time
+    if (openingIso && closingIso) {
+      const openTime = new Date(openingIso).getTime();
+      const closeTime = new Date(closingIso).getTime();
+      if (closeTime <= openTime) {
+        toast.error("Closing Date & Time must be after Opening Date & Time (Ghana UTC+0).");
+        return;
+      }
     }
 
     const payload = {
@@ -77,6 +147,8 @@ export default function AdminScholarships() {
       funding,
       published: activeSchol ? activeSchol.published : true,
       createdAt: activeSchol ? activeSchol.createdAt : now(),
+      openingAt: openingIso,
+      closingAt: closingIso,
     };
 
     try {
@@ -98,12 +170,39 @@ export default function AdminScholarships() {
     }
   };
 
+  const getScheduleBadge = (openingAt?: string, closingAt?: string) => {
+    if (!openingAt && !closingAt) return null;
+    const nowTime = Date.now();
+    const openTime = openingAt ? new Date(openingAt).getTime() : null;
+    const closeTime = closingAt ? new Date(closingAt).getTime() : null;
+
+    if (openTime && nowTime < openTime) {
+      return (
+        <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 text-[10px]">
+          Opens {formatGhanaDateTime(openingAt)}
+        </Badge>
+      );
+    }
+    if (closeTime && nowTime > closeTime) {
+      return (
+        <Badge variant="outline" className="bg-rose-50 text-rose-700 border-rose-200 text-[10px]">
+          Closed {formatGhanaDateTime(closingAt)}
+        </Badge>
+      );
+    }
+    return (
+      <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]">
+        Applications Open
+      </Badge>
+    );
+  };
+
   return (
     <AdminLayout activeKey="scholarships">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="display text-2xl font-semibold text-[#0F172A]">Scholarships</h1>
-          <p className="text-sm text-muted-foreground mt-1">Configure fully and partially funded grants and eligibility requirements</p>
+          <p className="text-sm text-muted-foreground mt-1">Configure fully and partially funded grants, eligibility requirements, and application windows</p>
         </div>
         <Button onClick={() => handleOpenForm()} className="action-bg font-bold text-xs px-4">
           <Plus className="h-4 w-4 mr-1.5" /> Add Scholarship
@@ -121,6 +220,7 @@ export default function AdminScholarships() {
                 <th className="p-4">Location</th>
                 <th className="p-4">Category</th>
                 <th className="p-4">Status</th>
+                <th className="p-4">Application Window (GMT)</th>
                 <th className="p-4">Funding Status</th>
                 <th className="p-4 text-right">Actions</th>
               </tr>
@@ -140,6 +240,19 @@ export default function AdminScholarships() {
                     <Badge className={s.published ? "bg-emerald-50 text-emerald-700 border-emerald-100 hover:bg-emerald-50" : "bg-slate-100 text-slate-700 hover:bg-slate-100"}>
                       {s.published ? "published" : "draft"}
                     </Badge>
+                  </td>
+                  <td className="p-4">
+                    <div className="space-y-1">
+                      {getScheduleBadge(s.openingAt, s.closingAt)}
+                      {(s.openingAt || s.closingAt) ? (
+                        <div className="text-[10px] text-muted-foreground space-y-0.5">
+                          {s.openingAt && <p>Open: {formatGhanaDateTime(s.openingAt)}</p>}
+                          {s.closingAt && <p>Close: {formatGhanaDateTime(s.closingAt)}</p>}
+                        </div>
+                      ) : (
+                        <span className="text-slate-400 text-[10px]">Unscheduled</span>
+                      )}
+                    </div>
                   </td>
                   <td className="p-4">
                     <Badge className={s.funding === "Fully funded" ? "bg-emerald-50 text-emerald-700 border-emerald-100 hover:bg-emerald-50" : "bg-blue-50 text-blue-700 border-blue-100"}>
@@ -198,7 +311,7 @@ export default function AdminScholarships() {
               {activeSchol ? "Edit Scholarship Opportunity" : "Catalog New Scholarship"}
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Configure grant durations, provider details, eligibility checkpoints, website forms and categories.
+              Configure grant durations, provider details, application scheduling, eligibility checkpoints, website forms and categories.
             </DialogDescription>
           </DialogHeader>
 
@@ -234,6 +347,42 @@ export default function AdminScholarships() {
               </div>
             </div>
 
+            {/* Application Scheduling Fields */}
+            <div className="rounded-xl border bg-slate-50/70 p-3.5 space-y-3">
+              <div className="flex items-center gap-1.5 text-slate-800 font-bold text-xs">
+                <Calendar className="h-4 w-4 text-[#5B3E96]" />
+                <span>Application Scheduling</span>
+                <span className="text-[10px] font-normal text-muted-foreground ml-auto flex items-center gap-1">
+                  <Clock className="h-3 w-3" /> Timezone: Ghana (UTC+0 / GMT)
+                </span>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label htmlFor="s-open" className="font-semibold text-slate-700">Opening Date & Time</Label>
+                  <Input
+                    id="s-open"
+                    type="datetime-local"
+                    value={openingAt}
+                    onChange={(e) => setOpeningAt(e.target.value)}
+                    className="h-10 text-xs bg-white"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="s-close" className="font-semibold text-slate-700">Closing Date & Time</Label>
+                  <Input
+                    id="s-close"
+                    type="datetime-local"
+                    value={closingAt}
+                    onChange={(e) => setClosingAt(e.target.value)}
+                    className="h-10 text-xs bg-white"
+                  />
+                </div>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Set application start and deadline dates. Stored as timezone-aware timestamps defaulting to Ghana time (UTC+0).
+              </p>
+            </div>
+
             <div className="space-y-1">
               <Label htmlFor="s-web" className="font-bold">Official Application Portal URL</Label>
               <Input id="s-web" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="e.g. https://mastercardfdn.org/apply" className="h-10 text-xs" />
@@ -263,3 +412,4 @@ export default function AdminScholarships() {
     </AdminLayout>
   );
 }
+
