@@ -12,7 +12,7 @@ describe("Dipa Career & Intel Service", () => {
         category: "ICT",
         focusPrograms: "Computer Science",
         description: "Software engineering pathway",
-        income: "GHS 50,000",
+        income: "$50,000 / Year",
         training: "Degree",
         apprenticeships: "None",
         partTime: "Yes",
@@ -35,7 +35,7 @@ describe("Dipa Career & Intel Service", () => {
     const first = result.added[0];
     expect(first.careerTitle).toBeDefined();
     expect(first.description).toBeDefined();
-    expect(first.estimatedIncome).toBeDefined();
+    expect(first.estimatedIncome).toContain("$");
     expect(first.status).toBe("PENDING_REVIEW");
 
     // Re-running detection should not return duplicates due to memory signatures
@@ -50,7 +50,7 @@ describe("Dipa Career & Intel Service", () => {
       category: "Green Tech",
       focusPrograms: "Electrical Engineering",
       description: "Installs and maintains solar arrays.",
-      estimatedIncome: "GHS 48,000 / Year",
+      estimatedIncome: "$48,000 / Year",
       jurisdictionRelevance: "Ghana & West Africa",
       academicRequirements: "HND Electrical",
       hasApprenticeshipOption: "Available",

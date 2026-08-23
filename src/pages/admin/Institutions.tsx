@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useApp, uid, now } from "@/lib/store";
+import { useApp, uid } from "@/lib/store";
 import { AdminLayout } from "./AdminLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,8 +11,6 @@ import {
   Trash2,
   Edit,
   Plus,
-  Upload,
-  Image as ImageIcon,
   Landmark,
   Sparkles,
   RefreshCw,
@@ -20,25 +18,29 @@ import {
   CheckCircle2,
   XCircle,
   GitCompare,
+  ArrowRight,
+  MapPin,
   ExternalLink,
+  BookOpen,
+  DollarSign,
   Copy,
   Check,
   RotateCcw,
   AlertTriangle,
-  Globe,
-  Building,
-  GraduationCap
+  FileText
 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
+import { INSTITUTION_CATEGORIES } from "@/lib/institutionCategories";
 import type { InstitutionIntelRecord, DetectionType, IntelStatus, Institution } from "@/lib/types";
 
 export default function AdminInstitutions() {
   const institutions = useApp((s) => s.institutions);
-  const saveInst = useApp((s) => s.saveInstitution);
-  const deleteInst = useApp((s) => s.removeInstitution);
+  const addInstitution = useApp((s) => s.addInstitution);
+  const updateInstitution = useApp((s) => s.updateInstitution);
+  const deleteInstitution = useApp((s) => s.deleteInstitution);
 
-  // Institution Intel store hooks
+  // Institution Intel hooks
   const institutionIntelRecords = useApp((s) => s.institutionIntel);
   const runDipaScan = useApp((s) => s.runDipaInstitutionIntelScan);
   const updateIntelStatus = useApp((s) => s.updateInstitutionIntelStatus);
@@ -55,74 +57,64 @@ export default function AdminInstitutions() {
 
   const [name, setName] = useState("");
   const [location, setLocation] = useState("");
-  const [category, setCategory] = useState<any>("SHS");
-  const [cover, setCover] = useState("");
-  const [requirements, setRequirements] = useState("");
-  const [programs, setPrograms] = useState("");
+  const [category, setCategory] = useState("University");
+  const [estimatedCost, setEstimatedCost] = useState("");
   const [website, setWebsite] = useState("");
-  const [description, setDescription] = useState("");
-  const [fees, setFees] = useState("");
+  const [cover, setCover] = useState("");
+  const [campusDescription, setCampusDescription] = useState("");
+  const [availablePrograms, setAvailablePrograms] = useState("");
+  const [entryRequirements, setEntryRequirements] = useState("");
 
   // Dipa Scan & Intel states
   const [scanning, setScanning] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedType, setSelectedType] = useState<string>("ALL");
-  const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
+  // Default filter to ACTIVE_QUEUE so actioned/published/rejected items immediately hide
+  const [selectedStatus, setSelectedStatus] = useState<string>("ACTIVE_QUEUE");
+
+  // Idempotence & Processing Lock
+  const [actionProcessingId, setActionProcessingId] = useState<string | null>(null);
 
   // Intel Review Modal State
   const [activeIntel, setActiveIntel] = useState<InstitutionIntelRecord | null>(null);
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [adminNotes, setAdminNotes] = useState("");
 
-  const handleOpenForm = (i: any = null) => {
-    if (i) {
-      setActiveInst(i);
-      setName(i.name || "");
-      setLocation(i.location || "");
-      setCategory(i.category || "SHS");
-      setCover(i.cover || "");
-      setRequirements(i.requirements || "");
-      setPrograms(i.programs || "");
-      setWebsite(i.website || "");
-      setDescription(i.description || "");
-      setFees(i.fees || "");
+  const handleOpenForm = (inst: any = null) => {
+    if (inst) {
+      setActiveInst(inst);
+      setName(inst.name || "");
+      setLocation(inst.location || "");
+      setCategory(inst.category || "University");
+      setEstimatedCost(inst.estimatedCost || "");
+      setWebsite(inst.website || "");
+      setCover(inst.cover || "");
+      setCampusDescription(inst.campusDescription || "");
+      setAvailablePrograms(inst.availablePrograms || "");
+      setEntryRequirements(inst.entryRequirements || "");
     } else {
       setActiveInst(null);
       setName("");
       setLocation("");
-      setCategory("SHS");
-      setCover("");
-      setRequirements("");
-      setPrograms("");
+      setCategory("University");
+      setEstimatedCost("");
       setWebsite("");
-      setDescription("");
-      setFees("");
+      setCover("");
+      setCampusDescription("");
+      setAvailablePrograms("");
+      setEntryRequirements("");
     }
     setOpen(true);
   };
 
-  const handleCoverUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error("Image file size should be less than 5MB.");
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = (evt) => {
-        if (evt.target?.result) {
-          setCover(evt.target.result as string);
-          toast.success("Cover image uploaded successfully!");
-        }
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !location.trim()) {
-      toast.error("Name and Location are required.");
+    if (!name.trim()) {
+      toast.error("Institution Name is required.");
+      return;
+    }
+    if (!location.trim()) {
+      toast.error("Location is required.");
       return;
     }
 
@@ -131,32 +123,36 @@ export default function AdminInstitutions() {
       name,
       location,
       category,
-      cover,
-      requirements,
-      programs,
+      estimatedCost,
       website,
-      description,
-      fees,
+      cover: cover || "https://images.unsplash.com/photo-1562774053-701939374585?w=800&auto=format&fit=crop&q=60",
+      campusDescription,
+      availablePrograms,
+      entryRequirements,
       published: activeInst ? activeInst.published : true,
-      createdAt: activeInst ? activeInst.createdAt : now(),
     };
 
     try {
-      await saveInst(payload);
-      toast.success(`Institution ${activeInst ? "updated" : "saved"} successfully! Live on user catalog.`);
+      if (activeInst) {
+        await updateInstitution(payload);
+        toast.success(`Institution "${name}" updated successfully!`);
+      } else {
+        await addInstitution(payload);
+        toast.success(`Institution "${name}" created and published to user catalog!`);
+      }
       setOpen(false);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not save this institution.");
+      toast.error(err instanceof Error ? err.message : "Could not save institution.");
     }
   };
 
-  const setInstPublished = async (i: any, published: boolean) => {
+  const setInstitutionPublished = async (inst: any, published: boolean) => {
     try {
-      await saveInst({ ...i, published });
-      if (published) toast.success(`"${i.name}" successfully published.`);
-      else toast.warning(`"${i.name}" reverted to draft mode.`);
+      await updateInstitution({ ...inst, published });
+      if (published) toast.success(`"${inst.name}" published directly to user catalog.`);
+      else toast.warning(`"${inst.name}" reverted to draft mode.`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not update this institution.");
+      toast.error(err instanceof Error ? err.message : "Could not update institution.");
     }
   };
 
@@ -166,9 +162,9 @@ export default function AdminInstitutions() {
     try {
       const res = await runDipaScan();
       if (res.addedCount > 0) {
-        toast.success(`Dipa scanned ${res.totalScanned} official registries: Discovered ${res.addedCount} institution opportunities!`);
+        toast.success(`Dipa scanned ${res.totalScanned} official educational sources: Discovered ${res.addedCount} new institution opportunities!`);
       } else {
-        toast.info(`Dipa scanned ${res.totalScanned} registries. All active institution intelligence records are up to date.`);
+        toast.info(`Dipa scanned ${res.totalScanned} sources. All active institution intelligence records are up to date.`);
       }
     } catch (err) {
       toast.error("Dipa scan encountered a transient error.");
@@ -177,18 +173,17 @@ export default function AdminInstitutions() {
     }
   };
 
-  const formatInstIntelToText = (rec: InstitutionIntelRecord) => {
+  const formatInstitutionIntelToText = (rec: InstitutionIntelRecord) => {
     return `INSTITUTION DISCOVERY: ${rec.institutionName}
 Location: ${rec.location}
 Category: ${rec.category}
-Estimated Fees: ${rec.estimatedCost}
+Estimated Cost / Fees: ${rec.estimatedCost}
 Official Website: ${rec.officialWebsiteUrl}
-Cover Image URL: ${rec.coverImage || "N/A"}
 
-CAMPUS DESCRIPTION:
+CAMPUS & INSTITUTIONAL DESCRIPTION:
 ${rec.campusDescription}
 
-AVAILABLE PROGRAMS & MODULES:
+AVAILABLE ACADEMIC PROGRAMMES & MODULES:
 ${rec.availablePrograms}
 
 ENTRY ADMISSION REQUIREMENTS:
@@ -197,7 +192,7 @@ ${rec.entryRequirements}`;
 
   const handleCopyDetails = (record: InstitutionIntelRecord) => {
     try {
-      const textToCopy = formatInstIntelToText(record);
+      const textToCopy = formatInstitutionIntelToText(record);
       navigator.clipboard.writeText(textToCopy);
       toast.success("Institution details copied to clipboard!");
     } catch (err) {
@@ -212,26 +207,36 @@ ${rec.entryRequirements}`;
   };
 
   const handleUpdateStatus = async (recordId: string, status: IntelStatus) => {
+    if (actionProcessingId) return;
+    setActionProcessingId(recordId);
     try {
       await updateIntelStatus(recordId, status, adminNotes);
       toast.success(`Institution intelligence status updated to ${status.replace("_", " ")}`);
       setReviewModalOpen(false);
     } catch (err) {
       toast.error("Could not update status.");
+    } finally {
+      setActionProcessingId(null);
     }
   };
 
   const handleRemoveIntel = async (recordId: string) => {
+    if (actionProcessingId) return;
+    setActionProcessingId(recordId);
     try {
       await removeIntelRecord(recordId);
-      toast.success("Institution intelligence record removed.");
+      toast.success("Institution intelligence record removed from discovery queue.");
       setReviewModalOpen(false);
     } catch (err) {
       toast.error("Could not remove record.");
+    } finally {
+      setActionProcessingId(null);
     }
   };
 
   const handleApproveAndPublish = async (record: InstitutionIntelRecord) => {
+    if (actionProcessingId) return;
+    setActionProcessingId(record.id);
     try {
       const newInst = await createFromIntel(record.id);
       if (newInst) {
@@ -240,10 +245,14 @@ ${rec.entryRequirements}`;
       }
     } catch (err) {
       toast.error("Failed to approve and publish institution.");
+    } finally {
+      setActionProcessingId(null);
     }
   };
 
   const handleApplyUpdate = async (record: InstitutionIntelRecord) => {
+    if (actionProcessingId) return;
+    setActionProcessingId(record.id);
     try {
       const updated = await applyUpdateFromIntel(record.id);
       if (updated) {
@@ -252,6 +261,8 @@ ${rec.entryRequirements}`;
       }
     } catch (err) {
       toast.error("Failed to apply update to existing institution.");
+    } finally {
+      setActionProcessingId(null);
     }
   };
 
@@ -266,7 +277,13 @@ ${rec.entryRequirements}`;
       rec.availablePrograms.toLowerCase().includes(searchTerm.toLowerCase());
 
     const matchesType = selectedType === "ALL" || rec.detectionType === selectedType;
-    const matchesStatus = selectedStatus === "ALL" || rec.status === selectedStatus;
+
+    let matchesStatus = true;
+    if (selectedStatus === "ACTIVE_QUEUE") {
+      matchesStatus = rec.status === "PENDING_REVIEW" || rec.status === "REVIEW_LATER";
+    } else if (selectedStatus !== "ALL") {
+      matchesStatus = rec.status === selectedStatus;
+    }
 
     return matchesSearch && matchesType && matchesStatus;
   });
@@ -287,10 +304,16 @@ ${rec.entryRequirements}`;
             <GitCompare className="h-3 w-3" /> UPDATE DETECTED
           </Badge>
         );
+      case "CLOSED":
+        return (
+          <Badge className="bg-rose-500/10 text-rose-700 border-rose-300 flex items-center gap-1 text-[10px]">
+            <XCircle className="h-3 w-3" /> INACTIVE
+          </Badge>
+        );
       case "REVIEW":
         return (
           <Badge className="bg-blue-500/10 text-blue-700 border-blue-300 flex items-center gap-1 text-[10px]">
-            <AlertTriangle className="h-3 w-3" /> REQUIRES REVIEW
+            <AlertTriangle className="h-3 w-3" /> REQUIRES VERIFICATION
           </Badge>
         );
       default:
@@ -322,7 +345,7 @@ ${rec.entryRequirements}`;
             <Landmark className="h-6 w-6 text-[#5B3E96]" /> Institutions & Intel System
           </h1>
           <p className="text-xs text-muted-foreground mt-1">
-            Manage SHS, TVET, Technical Universities & Degree Colleges, discover accredited institutions via Dipa, and publish directly to the learner catalog.
+            Manage educational institutions across SHS, TVET, Universities & Apprenticeships powered by continuous Dipa background discovery.
           </p>
         </div>
 
@@ -333,7 +356,7 @@ ${rec.entryRequirements}`;
             className="bg-[#5B3E96] hover:bg-[#4a327d] text-white font-bold text-xs px-4 h-10 shadow-sm"
           >
             <RefreshCw className={`h-4 w-4 mr-2 ${scanning ? "animate-spin" : ""}`} />
-            {scanning ? "Dipa Searching Registries..." : "Run Dipa Institution Search"}
+            {scanning ? "Dipa Searching Official Sources..." : "Run Dipa Institution Search"}
           </Button>
 
           <Button onClick={() => handleOpenForm()} className="action-bg font-bold text-xs px-4 h-10">
@@ -376,65 +399,56 @@ ${rec.entryRequirements}`;
       {activeTab === "catalog" && (
         <>
           {institutions.length === 0 ? (
-            <EmptyState title="No institutions published" description="Add educational institutions manually or approve discoveries from Institution Intel." />
+            <EmptyState title="No institutions published" description="Add institutions manually or approve discovered institutions from Institution Intel." />
           ) : (
             <div className="surface border bg-card rounded-2xl overflow-hidden shadow-sm">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b bg-slate-50 text-muted-foreground font-bold uppercase tracking-wider">
-                    <th className="p-4">Institution</th>
-                    <th className="p-4">Location</th>
+                    <th className="p-4">Institution Name</th>
                     <th className="p-4">Category</th>
+                    <th className="p-4">Location</th>
+                    <th className="p-4">Estimated Fees / Cost</th>
                     <th className="p-4">Status</th>
-                    <th className="p-4">Estimated Fees</th>
                     <th className="p-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {institutions.map((i) => (
-                    <tr key={i.id} className="border-b hover:bg-slate-50/50 transition-colors">
+                  {institutions.map((inst) => (
+                    <tr key={inst.id} className="border-b hover:bg-slate-50/50 transition-colors">
                       <td className="p-4">
-                        <div className="flex items-center gap-3">
-                          {i.cover ? (
-                            <img src={i.cover} alt={i.name} className="h-9 w-9 rounded-lg object-cover shrink-0 border" />
-                          ) : (
-                            <div className="h-9 w-9 rounded-lg bg-purple-50 text-[#5B3E96] flex items-center justify-center font-bold shrink-0">
-                              {i.name.substring(0, 2).toUpperCase()}
-                            </div>
-                          )}
-                          <div>
-                            <p className="font-bold text-slate-800">{i.name}</p>
-                            {i.website && (
-                              <a href={i.website} target="_blank" rel="noreferrer" className="text-[10px] text-blue-600 hover:underline flex items-center gap-0.5">
-                                {i.website} <ExternalLink className="h-2.5 w-2.5" />
-                              </a>
-                            )}
-                          </div>
-                        </div>
+                        <p className="font-bold text-slate-800">{inst.name}</p>
+                        {inst.website && (
+                          <a href={inst.website} target="_blank" rel="noreferrer" className="text-[11px] text-blue-600 hover:underline flex items-center gap-1 mt-0.5">
+                            {inst.website} <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
                       </td>
                       <td className="p-4">
-                        <span className="text-slate-700">{i.location}</span>
-                      </td>
-                      <td className="p-4">
-                        <Badge variant="secondary" className="text-[10px] font-bold uppercase">
-                          {i.category}
+                        <Badge variant="outline" className="text-[10px] font-bold uppercase text-[#5B3E96] border-purple-200 bg-purple-50">
+                          {inst.category || "General"}
                         </Badge>
                       </td>
                       <td className="p-4">
-                        <Badge className={i.published ? "bg-emerald-50 text-emerald-700 border-emerald-100 hover:bg-emerald-50" : "bg-slate-100 text-slate-700 hover:bg-slate-100"}>
-                          {i.published ? "published" : "draft"}
-                        </Badge>
+                        <span className="text-xs text-muted-foreground flex items-center gap-1">
+                          <MapPin className="h-3.5 w-3.5 text-slate-400" /> {inst.location}
+                        </span>
                       </td>
-                      <td className="p-4 font-semibold text-slate-700">
-                        {i.fees || "Contact Admin"}
+                      <td className="p-4 font-semibold text-emerald-700">
+                        {inst.estimatedCost || "TBD"}
+                      </td>
+                      <td className="p-4">
+                        <Badge className={inst.published ? "bg-emerald-50 text-emerald-700 border-emerald-100 hover:bg-emerald-50" : "bg-slate-100 text-slate-700 hover:bg-slate-100"}>
+                          {inst.published ? "published" : "draft"}
+                        </Badge>
                       </td>
                       <td className="p-4 text-right space-x-2">
-                        {!i.published ? (
+                        {!inst.published ? (
                           <Button
                             size="sm"
                             variant="outline"
                             className="h-8 text-xs font-semibold text-emerald-700 border-emerald-200 bg-emerald-50 hover:bg-emerald-100"
-                            onClick={() => setInstPublished(i, true)}
+                            onClick={() => setInstitutionPublished(inst, true)}
                           >
                             Publish
                           </Button>
@@ -443,12 +457,12 @@ ${rec.entryRequirements}`;
                             size="sm"
                             variant="outline"
                             className="h-8 text-xs font-semibold text-slate-600 hover:bg-slate-100"
-                            onClick={() => setInstPublished(i, false)}
+                            onClick={() => setInstitutionPublished(inst, false)}
                           >
                             Unpublish
                           </Button>
                         )}
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600 hover:text-slate-900" onClick={() => handleOpenForm(i)}>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600 hover:text-slate-900" onClick={() => handleOpenForm(inst)}>
                           <Edit className="h-4 w-4" />
                         </Button>
                         <Button
@@ -456,9 +470,9 @@ ${rec.entryRequirements}`;
                           size="icon"
                           className="h-8 w-8 text-rose-600 hover:text-rose-950"
                           onClick={() => {
-                            if (confirm(`Delete "${i.name}"?`)) {
-                              deleteInst(i.id);
-                              toast.success("Institution removed.");
+                            if (confirm(`Delete "${inst.name}"?`)) {
+                              deleteInstitution(inst.id);
+                              toast.success("Institution deleted.");
                             }
                           }}
                         >
@@ -481,7 +495,7 @@ ${rec.entryRequirements}`;
             <div className="relative flex-1 min-w-[240px]">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Filter discoveries by institution, location, programs..."
+                placeholder="Filter institution discoveries by name, location, category, programmes..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-9 text-xs h-9"
@@ -497,7 +511,7 @@ ${rec.entryRequirements}`;
                 <option value="ALL">All Discovery Types</option>
                 <option value="NEW">NEW Discovery</option>
                 <option value="UPDATE">UPDATE Detected</option>
-                <option value="REVIEW">Requires Review</option>
+                <option value="REVIEW">Requires Verification</option>
               </select>
 
               <select
@@ -505,20 +519,20 @@ ${rec.entryRequirements}`;
                 onChange={(e) => setSelectedStatus(e.target.value)}
                 className="h-9 px-3 border rounded-md bg-background text-xs"
               >
-                <option value="ALL">All Statuses</option>
-                <option value="PENDING_REVIEW">Pending Review</option>
-                <option value="APPROVED">Approved</option>
+                <option value="ACTIVE_QUEUE">Active Discovery Queue (Pending & Saved)</option>
+                <option value="PENDING_REVIEW">Pending Review Only</option>
                 <option value="REVIEW_LATER">Saved for Later</option>
-                <option value="REJECTED">Rejected</option>
                 <option value="ACTIONED">Published to Catalog</option>
+                <option value="REJECTED">Rejected</option>
+                <option value="ALL">All Historical Records</option>
               </select>
             </div>
           </div>
 
           {filteredIntel.length === 0 ? (
             <EmptyState
-              title="No Dipa institution discoveries match your filter"
-              description="Click 'Run Dipa Institution Search' to discover quality institutions."
+              title="No institution discoveries match your filter"
+              description="Actioned and published records are automatically cleaned up from the active discovery queue. Click 'Run Dipa Institution Search' to scan for new institution data."
             />
           ) : (
             <div className="space-y-4">
@@ -527,33 +541,35 @@ ${rec.entryRequirements}`;
                   ? institutions.find((i) => i.id === record.existingInstitutionId)
                   : null;
 
+                const isProcessing = actionProcessingId === record.id;
+
                 return (
                   <div key={record.id} className="surface rounded-2xl border bg-card p-5 shadow-sm space-y-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="flex items-start gap-4">
-                        {record.coverImage ? (
-                          <img src={record.coverImage} alt={record.institutionName} className="h-16 w-20 rounded-xl object-cover border shrink-0" />
-                        ) : (
-                          <div className="h-16 w-20 rounded-xl bg-purple-50 text-[#5B3E96] flex items-center justify-center font-bold text-lg shrink-0 border border-purple-100">
-                            {record.institutionName.substring(0, 2).toUpperCase()}
-                          </div>
-                        )}
-
-                        <div className="space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            {getDetectionBadge(record.detectionType)}
-                            {getIntelStatusBadge(record.status)}
-                            <Badge variant="outline" className="bg-purple-50 text-[#5B3E96] border-purple-200 text-[10px] font-bold uppercase">
-                              {record.category}
-                            </Badge>
-                          </div>
-
-                          <h3 className="text-base font-bold text-slate-900">{record.institutionName}</h3>
-
-                          <p className="text-xs text-muted-foreground flex items-center gap-1">
-                            <Building className="h-3.5 w-3.5 text-slate-500" /> Location: <span className="font-semibold text-slate-700">{record.location}</span>
-                          </p>
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {getDetectionBadge(record.detectionType)}
+                          {getIntelStatusBadge(record.status)}
+                          <Badge variant="outline" className="bg-purple-50 text-[#5B3E96] border-purple-200 text-[10px] font-bold">
+                            {record.category}
+                          </Badge>
                         </div>
+
+                        <h3 className="text-base font-bold text-slate-900">{record.institutionName}</h3>
+
+                        <p className="text-xs text-muted-foreground flex items-center gap-2">
+                          <span className="font-semibold text-slate-700 flex items-center gap-1">
+                            <MapPin className="h-3.5 w-3.5 text-slate-500" /> {record.location}
+                          </span>
+                          {record.officialWebsiteUrl && (
+                            <>
+                              <span>•</span>
+                              <a href={record.officialWebsiteUrl} target="_blank" rel="noreferrer" className="text-blue-600 font-semibold hover:underline flex items-center gap-1">
+                                {record.officialWebsiteUrl} <ExternalLink className="h-3 w-3" />
+                              </a>
+                            </>
+                          )}
+                        </p>
                       </div>
 
                       <Button
@@ -566,7 +582,7 @@ ${rec.entryRequirements}`;
                       </Button>
                     </div>
 
-                    {/* Substantive summary */}
+                    {/* Substantive narrative summary */}
                     <div className="bg-slate-50 p-4 rounded-xl border space-y-2 text-xs">
                       <p className="text-slate-800 leading-relaxed font-normal">
                         <span className="font-bold text-slate-900">Campus Description: </span>
@@ -576,23 +592,21 @@ ${rec.entryRequirements}`;
                       <div className="grid gap-3 sm:grid-cols-3 pt-2 border-t border-slate-200 text-[11px]">
                         <div>
                           <span className="text-muted-foreground font-semibold flex items-center gap-1">
-                            Estimated Fees:
+                            Estimated Fees & Cost:
                           </span>
-                          <p className="font-bold text-slate-800 mt-0.5">{record.estimatedCost}</p>
+                          <p className="font-bold text-emerald-700 mt-0.5">{record.estimatedCost}</p>
                         </div>
                         <div>
                           <span className="text-muted-foreground font-semibold flex items-center gap-1">
-                            Official Portal:
-                          </span>
-                          <a href={record.officialWebsiteUrl} target="_blank" rel="noreferrer" className="font-bold text-blue-600 hover:underline flex items-center gap-0.5 mt-0.5 truncate">
-                            {record.officialWebsiteUrl} <ExternalLink className="h-2.5 w-2.5" />
-                          </a>
-                        </div>
-                        <div>
-                          <span className="text-muted-foreground font-semibold flex items-center gap-1">
-                            Available Programs:
+                            Available Programmes:
                           </span>
                           <p className="font-semibold text-slate-800 mt-0.5 line-clamp-2">{record.availablePrograms}</p>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground font-semibold flex items-center gap-1">
+                            Entry Requirements:
+                          </span>
+                          <p className="font-semibold text-slate-800 mt-0.5 line-clamp-2">{record.entryRequirements}</p>
                         </div>
                       </div>
                     </div>
@@ -614,28 +628,41 @@ ${rec.entryRequirements}`;
                             {record.detectionType === "NEW" && (
                               <Button
                                 size="sm"
+                                disabled={isProcessing}
                                 onClick={() => handleApproveAndPublish(record)}
-                                className="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+                                className="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
                               >
-                                <Check className="h-3.5 w-3.5 mr-1" /> Approve & Publish to Catalog
+                                {isProcessing ? (
+                                  <RefreshCw className="h-3.5 w-3.5 mr-1 animate-spin" />
+                                ) : (
+                                  <Check className="h-3.5 w-3.5 mr-1" />
+                                )}
+                                {isProcessing ? "Publishing..." : "Approve & Publish to Catalog"}
                               </Button>
                             )}
 
                             {record.detectionType === "UPDATE" && matchedExisting && (
                               <Button
                                 size="sm"
+                                disabled={isProcessing}
                                 onClick={() => handleApplyUpdate(record)}
-                                className="text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white"
+                                className="text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white disabled:opacity-50"
                               >
-                                <GitCompare className="h-3.5 w-3.5 mr-1" /> Enhance Existing Catalog Entry
+                                {isProcessing ? (
+                                  <RefreshCw className="h-3.5 w-3.5 mr-1 animate-spin" />
+                                ) : (
+                                  <GitCompare className="h-3.5 w-3.5 mr-1" />
+                                )}
+                                {isProcessing ? "Updating..." : "Enhance Existing Catalog Entry"}
                               </Button>
                             )}
 
                             <Button
                               size="sm"
                               variant="outline"
+                              disabled={isProcessing}
                               onClick={() => handleUpdateStatus(record.id, "REVIEW_LATER")}
-                              className="text-xs text-indigo-700 bg-indigo-50 border-indigo-200"
+                              className="text-xs text-indigo-700 bg-indigo-50 border-indigo-200 disabled:opacity-50"
                             >
                               Save for Later
                             </Button>
@@ -643,8 +670,9 @@ ${rec.entryRequirements}`;
                             <Button
                               size="sm"
                               variant="outline"
+                              disabled={isProcessing}
                               onClick={() => handleUpdateStatus(record.id, "REJECTED")}
-                              className="text-xs text-rose-700"
+                              className="text-xs text-rose-700 disabled:opacity-50"
                             >
                               Reject
                             </Button>
@@ -652,8 +680,9 @@ ${rec.entryRequirements}`;
                             <Button
                               size="sm"
                               variant="ghost"
+                              disabled={isProcessing}
                               onClick={() => handleRemoveIntel(record.id)}
-                              className="text-xs text-slate-500 hover:text-rose-700"
+                              className="text-xs text-slate-500 hover:text-rose-700 disabled:opacity-50"
                             >
                               <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove
                             </Button>
@@ -677,107 +706,70 @@ ${rec.entryRequirements}`;
               {activeInst ? "Edit Educational Institution" : "Add Educational Institution"}
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Configure course descriptions, requirements, location indexes, cover image, fees and website URL references.
+              Configure institution details, location, cost structures, official website, and entry requirements.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1">
-                <Label htmlFor="i-name" className="font-bold">Institution Name *</Label>
-                <Input id="i-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Ashesi University" className="h-10 text-xs" />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="i-loc" className="font-bold">Location *</Label>
-                <Input id="i-loc" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Berekuso, Ghana" className="h-10 text-xs" />
-              </div>
-            </div>
-
             <div className="grid gap-4 sm:grid-cols-3">
-              <div className="space-y-1">
-                <Label htmlFor="i-cat" className="font-bold">Category</Label>
-                <select id="i-cat" value={category} onChange={(e: any) => setCategory(e.target.value)} className="w-full h-10 px-3 border rounded-md bg-background text-xs font-semibold">
-                  <option value="SHS">SHS</option>
-                  <option value="TVET">TVET</option>
-                  <option value="Technical University">Technical University</option>
-                  <option value="University">University</option>
-                  <option value="Apprenticeship">Apprenticeship</option>
-                  <option value="Training Programs">Training Programs</option>
+              <div className="space-y-1 sm:col-span-1">
+                <Label htmlFor="i-name" className="font-bold">Institution Name *</Label>
+                <Input id="i-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Takoradi Technical University" className="h-10 text-xs" />
+              </div>
+              <div className="space-y-1 sm:col-span-1">
+                <Label htmlFor="i-cat" className="font-bold">Category *</Label>
+                <select
+                  id="i-cat"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="w-full h-10 px-3 rounded-md border border-input bg-background text-xs font-semibold focus:outline-none"
+                >
+                  {INSTITUTION_CATEGORIES.map((cat) => (
+                    <option key={cat.key} value={cat.label}>
+                      {cat.label}
+                    </option>
+                  ))}
                 </select>
               </div>
+              <div className="space-y-1 sm:col-span-1">
+                <Label htmlFor="i-loc" className="font-bold">Location *</Label>
+                <Input id="i-loc" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Takoradi, Western Region" className="h-10 text-xs" />
+              </div>
+            </div>
 
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1">
-                <Label htmlFor="i-fees" className="font-bold">Estimated Cost / Fees</Label>
-                <Input id="i-fees" value={fees} onChange={(e) => setFees(e.target.value)} placeholder="e.g. GHS 12,000 / semester" className="h-10 text-xs" />
+                <Label htmlFor="i-cost" className="font-bold">Estimated Cost / Tuition Fees</Label>
+                <Input id="i-cost" value={estimatedCost} onChange={(e) => setEstimatedCost(e.target.value)} placeholder="e.g. GHS 4,500 / year or Free TVET" className="h-10 text-xs" />
               </div>
-
               <div className="space-y-1">
-                <Label htmlFor="i-web" className="font-bold">Official Website URL</Label>
-                <Input id="i-web" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://www.ashesi.edu.gh" className="h-10 text-xs" />
+                <Label htmlFor="i-[#web]" className="font-bold">Official Website URL</Label>
+                <Input id="i-web" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://ttu.edu.gh" className="h-10 text-xs" />
               </div>
             </div>
 
-            <div className="space-y-2 p-3 bg-slate-50 rounded-xl border border-slate-200">
-              <Label className="font-bold text-slate-800 flex items-center gap-1.5">
-                <ImageIcon className="h-4 w-4 text-[#5B3E96]" /> Cover Image Upload (Optional)
-              </Label>
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="relative">
-                  <input
-                    type="file"
-                    id="i-cover-upload"
-                    accept="image/*"
-                    onChange={handleCoverUpload}
-                    className="hidden"
-                  />
-                  <label
-                    htmlFor="i-cover-upload"
-                    className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border bg-card text-xs font-bold text-slate-700 hover:bg-slate-100 transition-colors shadow-sm"
-                  >
-                    <Upload className="h-3.5 w-3.5 text-[#5B3E96]" /> Upload Image File
-                  </label>
-                </div>
-                <span className="text-[11px] text-muted-foreground font-medium">or enter URL:</span>
-              </div>
-              <Input
-                value={cover}
-                onChange={(e) => setCover(e.target.value)}
-                placeholder="https://example.com/cover-image.jpg"
-                className="h-9 text-xs bg-background"
-              />
-              {cover && (
-                <div className="mt-2 relative h-24 w-full overflow-hidden rounded-lg border bg-card">
-                  <img src={cover} alt="Cover preview" className="h-full w-full object-cover" />
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    className="absolute top-2 right-2 h-6 text-[10px] px-2"
-                    onClick={() => setCover("")}
-                  >
-                    Remove
-                  </Button>
-                </div>
-              )}
+            <div className="space-y-1">
+              <Label htmlFor="i-cover" className="font-bold">Cover Image URL</Label>
+              <Input id="i-cover" value={cover} onChange={(e) => setCover(e.target.value)} placeholder="https://images.unsplash.com/..." className="h-10 text-xs" />
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="i-desc" className="font-bold">Campus Description</Label>
-              <Textarea id="i-desc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Campus details..." className="min-h-[60px]" />
+              <Label htmlFor="i-campus" className="font-bold">Campus Description</Label>
+              <Textarea id="i-campus" value={campusDescription} onChange={(e) => setCampusDescription(e.target.value)} placeholder="Substantive narrative about the institution's campus, facilities, and mission..." className="min-h-[60px]" />
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="i-prog" className="font-bold">Available Programs & Modules</Label>
-              <Textarea id="i-prog" value={programs} onChange={(e) => setPrograms(e.target.value)} placeholder="BSc Computer Science..." className="min-h-[60px]" />
+              <Label htmlFor="i-progs" className="font-bold">Available Programs & Modules</Label>
+              <Textarea id="i-progs" value={availablePrograms} onChange={(e) => setAvailablePrograms(e.target.value)} placeholder="Key faculties, diplomas, degree programs offered..." className="min-h-[60px]" />
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="i-req" className="font-bold">Entry Requirements</Label>
-              <Textarea id="i-req" value={requirements} onChange={(e) => setRequirements(e.target.value)} placeholder="WASSCE Core C6 or above..." className="min-h-[60px]" />
+              <Label htmlFor="i-reqs" className="font-bold">Entry Admission Requirements</Label>
+              <Textarea id="i-reqs" value={entryRequirements} onChange={(e) => setEntryRequirements(e.target.value)} placeholder="WASSCE passes, CTVET certificates, age or transcript requirements..." className="min-h-[60px]" />
             </div>
 
             <Button type="submit" className="action-bg w-full font-bold py-2.5 mt-4 text-xs">
-              {activeInst ? "Save Revised Record" : "Publish Institution to Catalog"}
+              {activeInst ? "Save Revised Institution" : "Publish Institution to Catalog"}
             </Button>
           </form>
         </DialogContent>
@@ -807,31 +799,29 @@ ${rec.entryRequirements}`;
                   onClick={() => handleCopyDetails(activeIntel)}
                   className="bg-[#5B3E96] text-white text-xs font-bold"
                 >
-                  <Copy className="h-3.5 w-3.5 mr-1.5" /> Copy Institution Details
+                  <Copy className="h-3.5 w-3.5 mr-1.5" /> Copy Full Institution Details
                 </Button>
               </div>
 
-              {activeIntel.coverImage && (
-                <div className="h-44 w-full rounded-xl overflow-hidden border">
-                  <img src={activeIntel.coverImage} alt={activeIntel.institutionName} className="h-full w-full object-cover" />
-                </div>
-              )}
-
               <div className="bg-slate-50 p-4 rounded-xl border space-y-2">
-                <span className="font-bold text-slate-800">Campus Description:</span>
+                <span className="font-bold text-slate-800">Substantive Campus Description:</span>
                 <p className="text-slate-700 leading-relaxed">{activeIntel.campusDescription}</p>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2 bg-slate-50 p-4 rounded-xl border">
                 <div>
-                  <span className="font-bold text-slate-700">Estimated Tuition & Fees:</span>
-                  <p className="text-slate-900 font-bold">{activeIntel.estimatedCost}</p>
+                  <span className="font-bold text-slate-700">Estimated Cost / Fees:</span>
+                  <p className="text-emerald-700 font-bold">{activeIntel.estimatedCost}</p>
                 </div>
                 <div>
                   <span className="font-bold text-slate-700">Official Website URL:</span>
-                  <a href={activeIntel.officialWebsiteUrl} target="_blank" rel="noreferrer" className="text-blue-600 font-bold hover:underline flex items-center gap-1 mt-0.5">
-                    {activeIntel.officialWebsiteUrl} <ExternalLink className="h-3 w-3" />
-                  </a>
+                  {activeIntel.officialWebsiteUrl ? (
+                    <a href={activeIntel.officialWebsiteUrl} target="_blank" rel="noreferrer" className="text-blue-600 font-bold hover:underline flex items-center gap-1 mt-0.5">
+                      {activeIntel.officialWebsiteUrl} <ExternalLink className="h-3 w-3" />
+                    </a>
+                  ) : (
+                    <p className="text-slate-500 font-semibold">Not specified</p>
+                  )}
                 </div>
               </div>
 
@@ -862,16 +852,18 @@ ${rec.entryRequirements}`;
                 <Button
                   variant="outline"
                   size="sm"
+                  disabled={actionProcessingId === activeIntel.id}
                   onClick={() => handleUpdateStatus(activeIntel.id, "REJECTED")}
-                  className="text-xs text-rose-700"
+                  className="text-xs text-rose-700 disabled:opacity-50"
                 >
                   Reject
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
+                  disabled={actionProcessingId === activeIntel.id}
                   onClick={() => handleUpdateStatus(activeIntel.id, "REVIEW_LATER")}
-                  className="text-xs text-indigo-700"
+                  className="text-xs text-indigo-700 disabled:opacity-50"
                 >
                   Save for Later
                 </Button>
@@ -879,20 +871,22 @@ ${rec.entryRequirements}`;
                 {activeIntel.detectionType === "NEW" && (
                   <Button
                     size="sm"
+                    disabled={actionProcessingId === activeIntel.id}
                     onClick={() => handleApproveAndPublish(activeIntel)}
-                    className="text-xs font-bold bg-emerald-600 text-white"
+                    className="text-xs font-bold bg-emerald-600 text-white disabled:opacity-50"
                   >
-                    Approve & Publish to Catalog
+                    {actionProcessingId === activeIntel.id ? "Publishing..." : "Approve & Publish to Catalog"}
                   </Button>
                 )}
 
                 {activeIntel.detectionType === "UPDATE" && (
                   <Button
                     size="sm"
+                    disabled={actionProcessingId === activeIntel.id}
                     onClick={() => handleApplyUpdate(activeIntel)}
-                    className="text-xs font-bold bg-amber-600 text-white"
+                    className="text-xs font-bold bg-amber-600 text-white disabled:opacity-50"
                   >
-                    Enhance Existing Catalog Entry
+                    {actionProcessingId === activeIntel.id ? "Updating..." : "Enhance Existing Catalog Entry"}
                   </Button>
                 )}
               </div>

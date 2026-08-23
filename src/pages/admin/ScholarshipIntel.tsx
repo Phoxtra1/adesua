@@ -27,16 +27,14 @@ import {
   Filter,
   Check,
   RotateCcw,
-  Copy
+  Copy,
+  Trash2
 } from "lucide-react";
 import { toast } from "sonner";
-import { EmptyState } from "@/components/States";
-import { useNavigate } from "react-router-dom";
 import type { ScholarshipIntelRecord, DetectionType, IntelStatus } from "@/lib/types";
 import { getScholarshipStatus, formatIntelRecordToCopyableText } from "@/lib/scholarshipUtils";
 
 export default function AdminScholarshipsIntel() {
-  const navigate = useNavigate();
   const intelRecords = useApp((s) => s.scholarshipIntel);
   const scholarships = useApp((s) => s.scholarships);
   const runDipaScan = useApp((s) => s.runDipaIntelScan);
@@ -48,9 +46,13 @@ export default function AdminScholarshipsIntel() {
   const [scanning, setScanning] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedType, setSelectedType] = useState<string>("ALL");
-  const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
+  // Default filter to ACTIVE_QUEUE so actioned/published/rejected items immediately hide
+  const [selectedStatus, setSelectedStatus] = useState<string>("ACTIVE_QUEUE");
   const [selectedTargetGroup, setSelectedTargetGroup] = useState<string>("ALL");
   const [ghanaOnly, setGhanaOnly] = useState(false);
+
+  // Idempotence & Processing Lock
+  const [actionProcessingId, setActionProcessingId] = useState<string | null>(null);
 
   // Review Modal State
   const [activeIntel, setActiveIntel] = useState<ScholarshipIntelRecord | null>(null);
@@ -90,38 +92,52 @@ export default function AdminScholarshipsIntel() {
   };
 
   const handleUpdateStatus = async (recordId: string, status: IntelStatus) => {
+    if (actionProcessingId) return;
+    setActionProcessingId(recordId);
     try {
       await updateIntelStatus(recordId, status, adminNotes);
-      toast.success(`Intelligence record marked as ${status.replace("_", " ")}`);
+      toast.success(`Intelligence record status updated to ${status.replace("_", " ")}`);
       setReviewModalOpen(false);
     } catch (err) {
       toast.error("Could not update status.");
+    } finally {
+      setActionProcessingId(null);
     }
   };
 
   const handleRemoveIntelRecord = async (recordId: string) => {
+    if (actionProcessingId) return;
+    setActionProcessingId(recordId);
     try {
       await removeIntelRecord(recordId);
-      toast.success("Intelligence item removed from Scholarship Intel list.");
+      toast.success("Intelligence item removed from Scholarship Intel discovery queue.");
       setReviewModalOpen(false);
     } catch (err) {
       toast.error("Could not remove item.");
+    } finally {
+      setActionProcessingId(null);
     }
   };
 
   const handleCreateScholarship = async (record: ScholarshipIntelRecord) => {
+    if (actionProcessingId) return;
+    setActionProcessingId(record.id);
     try {
       const newSchol = await createFromIntel(record.id);
       if (newSchol) {
-        toast.success(`Scholarship approved & published directly to Scholarship Catalog!`);
+        toast.success(`Scholarship approved & published! Live on Scholarship Catalog.`);
         setReviewModalOpen(false);
       }
     } catch (err) {
       toast.error("Failed to create scholarship from intelligence data.");
+    } finally {
+      setActionProcessingId(null);
     }
   };
 
   const handleApplyUpdate = async (record: ScholarshipIntelRecord) => {
+    if (actionProcessingId) return;
+    setActionProcessingId(record.id);
     try {
       const updated = await applyUpdateFromIntel(record.id);
       if (updated) {
@@ -130,6 +146,8 @@ export default function AdminScholarshipsIntel() {
       }
     } catch (err) {
       toast.error("Failed to apply update to existing scholarship.");
+    } finally {
+      setActionProcessingId(null);
     }
   };
 
@@ -144,7 +162,13 @@ export default function AdminScholarshipsIntel() {
       rec.academicProgrammes.toLowerCase().includes(searchTerm.toLowerCase());
 
     const matchesType = selectedType === "ALL" || rec.detectionType === selectedType;
-    const matchesStatus = selectedStatus === "ALL" || rec.status === selectedStatus;
+
+    let matchesStatus = true;
+    if (selectedStatus === "ACTIVE_QUEUE") {
+      matchesStatus = rec.status === "PENDING_REVIEW" || rec.status === "REVIEW_LATER";
+    } else if (selectedStatus !== "ALL") {
+      matchesStatus = rec.status === selectedStatus;
+    }
 
     const matchesGroup =
       selectedTargetGroup === "ALL" ||
@@ -167,49 +191,51 @@ export default function AdminScholarshipsIntel() {
     switch (type) {
       case "NEW":
         return (
-          <Badge className="bg-emerald-500/10 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 flex items-center gap-1">
+          <Badge className="bg-emerald-500/10 text-emerald-700 border-emerald-300 flex items-center gap-1 text-[10px]">
             <Plus className="h-3 w-3" /> NEW DISCOVERY
           </Badge>
         );
       case "UPDATE":
         return (
-          <Badge className="bg-amber-500/10 text-amber-700 border-amber-300 dark:bg-amber-950 dark:text-amber-300 flex items-center gap-1">
+          <Badge className="bg-amber-500/10 text-amber-700 border-amber-300 flex items-center gap-1 text-[10px]">
             <GitCompare className="h-3 w-3" /> UPDATE DETECTED
           </Badge>
         );
       case "CLOSED":
         return (
-          <Badge className="bg-rose-500/10 text-rose-700 border-rose-300 dark:bg-rose-950 dark:text-rose-300 flex items-center gap-1">
+          <Badge className="bg-rose-500/10 text-rose-700 border-rose-300 flex items-center gap-1 text-[10px]">
             <XCircle className="h-3 w-3" /> CLOSED
           </Badge>
         );
       case "REOPENED":
         return (
-          <Badge className="bg-purple-500/10 text-purple-700 border-purple-300 dark:bg-purple-950 dark:text-purple-300 flex items-center gap-1">
+          <Badge className="bg-emerald-500/10 text-emerald-700 border-emerald-300 flex items-center gap-1 text-[10px]">
             <RotateCcw className="h-3 w-3" /> REOPENED
           </Badge>
         );
       case "REVIEW":
         return (
-          <Badge className="bg-blue-500/10 text-blue-700 border-blue-300 dark:bg-blue-950 dark:text-blue-300 flex items-center gap-1">
-            <AlertTriangle className="h-3 w-3" /> REQUIRES REVIEW
+          <Badge className="bg-blue-500/10 text-blue-700 border-blue-300 flex items-center gap-1 text-[10px]">
+            <AlertTriangle className="h-3 w-3" /> VERIFICATION NEEDED
           </Badge>
         );
+      default:
+        return null;
     }
   };
 
   const getStatusBadge = (status: IntelStatus) => {
     switch (status) {
       case "PENDING_REVIEW":
-        return <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-200">Pending Review</Badge>;
+        return <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-200 text-[10px]">Pending Review</Badge>;
       case "APPROVED":
-        return <Badge variant="outline" className="bg-emerald-50 text-emerald-800 border-emerald-200">Approved</Badge>;
+        return <Badge variant="outline" className="bg-emerald-50 text-emerald-800 border-emerald-200 text-[10px]">Approved</Badge>;
       case "REJECTED":
-        return <Badge variant="outline" className="bg-slate-100 text-slate-600 border-slate-200">Rejected</Badge>;
+        return <Badge variant="outline" className="bg-slate-100 text-slate-600 border-slate-200 text-[10px]">Rejected</Badge>;
       case "REVIEW_LATER":
-        return <Badge variant="outline" className="bg-indigo-50 text-indigo-800 border-indigo-200">Review Later</Badge>;
+        return <Badge variant="outline" className="bg-indigo-50 text-indigo-800 border-indigo-200 text-[10px]">Saved for Later</Badge>;
       case "ACTIONED":
-        return <Badge variant="outline" className="bg-teal-50 text-teal-800 border-teal-200 font-bold">Published</Badge>;
+        return <Badge variant="outline" className="bg-teal-50 text-teal-800 border-teal-200 font-bold text-[10px]">Published to Catalog</Badge>;
     }
   };
 
@@ -227,14 +253,17 @@ export default function AdminScholarshipsIntel() {
   };
 
   return (
-    <AdminLayout activeKey="scholarship-intel">
-      {/* Clean Header Banner (Notice Banners & Descriptions Removed Per Request) */}
+    <AdminLayout activeKey="scholarships">
+      {/* Clean Header Banner */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div className="flex items-center gap-2.5">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#5B3E96] to-indigo-600 text-white shadow-md">
             <Sparkles className="h-5 w-5" />
           </div>
-          <h1 className="display text-2xl font-semibold text-[#0F172A]">Scholarship Intel</h1>
+          <div>
+            <h1 className="display text-2xl font-semibold text-[#0F172A]">Scholarship Intel System</h1>
+            <p className="text-xs text-muted-foreground mt-0.5">Continuous discovery queue for approved scholarship opportunities</p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -312,12 +341,12 @@ export default function AdminScholarshipsIntel() {
               onChange={(e) => setSelectedStatus(e.target.value)}
               className="bg-transparent font-medium text-slate-700 outline-none cursor-pointer"
             >
-              <option value="ALL">All Statuses</option>
-              <option value="PENDING_REVIEW">Pending Review</option>
-              <option value="APPROVED">Approved</option>
+              <option value="ACTIVE_QUEUE">Active Discovery Queue (Pending & Saved)</option>
+              <option value="PENDING_REVIEW">Pending Review Only</option>
+              <option value="REVIEW_LATER">Saved for Later</option>
+              <option value="ACTIONED">Published to Catalog</option>
               <option value="REJECTED">Rejected</option>
-              <option value="REVIEW_LATER">Review Later</option>
-              <option value="ACTIONED">Published</option>
+              <option value="ALL">All Historical Records</option>
             </select>
           </div>
 
@@ -334,7 +363,6 @@ export default function AdminScholarshipsIntel() {
               <option value="Vocational">Vocational / Training</option>
               <option value="University">University Students</option>
               <option value="Technical University">Technical University</option>
-              <option value="Research">Fellowships & Research (Secondary)</option>
             </select>
           </div>
 
@@ -354,8 +382,8 @@ export default function AdminScholarshipsIntel() {
       {/* Intelligence Cards Grid */}
       {filteredRecords.length === 0 ? (
         <EmptyState
-          title="No intelligence records found"
-          description="Try adjusting your filters or click 'Run Dipa Detection' to scan official scholarship portals."
+          title="No intelligence records match filter"
+          description="Actioned and published records are automatically cleaned up from the discovery queue. Click 'Run Dipa Detection' to scan for new opportunities."
         />
       ) : (
         <div className="space-y-4">
@@ -364,109 +392,88 @@ export default function AdminScholarshipsIntel() {
               ? scholarships.find((s) => s.id === record.existingScholarshipId)
               : null;
 
-            const dateStatus = getScholarshipStatus(record.openingDate, record.applicationDeadline);
+            const isProcessing = actionProcessingId === record.id;
 
             return (
-              <div
-                key={record.id}
-                className="surface rounded-2xl border bg-card p-5 shadow-sm hover:shadow-md transition-all space-y-4"
-              >
-                {/* Header row */}
+              <div key={record.id} className="surface rounded-2xl border bg-card p-5 shadow-sm space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       {getDetectionBadge(record.detectionType)}
                       {getStatusBadge(record.status)}
-                      <Badge variant="outline" className={dateStatus.badgeClass}>
-                        {dateStatus.label}
+                      <Badge variant="outline" className="bg-purple-50 text-[#5B3E96] border-purple-200 text-[10px] font-bold">
+                        {record.degreeLevel}
                       </Badge>
                       {record.isGhanaianOpportunity && (
-                        <Badge variant="outline" className="bg-amber-50/80 text-amber-900 border-amber-300 text-[10px]">
-                          🇬🇭 Ghana Source
+                        <Badge className="bg-amber-500/10 text-amber-800 border-amber-300 text-[10px]">
+                          🇬🇭 Ghana Priority
                         </Badge>
                       )}
                     </div>
 
-                    <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                      {record.scholarshipTitle}
-                    </h3>
+                    <h3 className="text-base font-bold text-slate-900">{record.scholarshipTitle}</h3>
 
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                      <span className="flex items-center gap-1 font-semibold text-slate-700">
-                        <Building className="h-3.5 w-3.5 text-slate-500" /> {record.provider}
+                    <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-slate-700 flex items-center gap-1">
+                        <Building className="h-3.5 w-3.5 text-slate-500" /> {record.provider} ({record.institution})
                       </span>
-                      <span className="flex items-center gap-1">
-                        <GraduationCap className="h-3.5 w-3.5 text-slate-500" /> {record.institution}
-                      </span>
+                      <span>•</span>
                       <span className="flex items-center gap-1">
                         <Globe className="h-3.5 w-3.5 text-slate-500" /> {record.country}
                       </span>
+                    </p>
+                  </div>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleCopyDetails(record)}
+                    className="text-xs font-bold text-[#5B3E96] border-purple-200 bg-purple-50 hover:bg-purple-100"
+                  >
+                    <Copy className="h-3.5 w-3.5 mr-1.5" /> Copy Details
+                  </Button>
+                </div>
+
+                {/* Narrative Summary */}
+                <div className="bg-slate-50 p-4 rounded-xl border space-y-2 text-xs">
+                  <p className="text-slate-800 leading-relaxed font-normal">
+                    <span className="font-bold text-slate-900">Scholarship Description: </span>
+                    {record.scholarshipDescription}
+                  </p>
+
+                  <div className="grid gap-3 sm:grid-cols-3 pt-2 border-t border-slate-200 text-[11px]">
+                    <div>
+                      <span className="text-muted-foreground font-semibold flex items-center gap-1">
+                        Funding & Benefits:
+                      </span>
+                      <p className="font-bold text-emerald-700 mt-0.5">{record.fundingBenefits}</p>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground font-semibold flex items-center gap-1">
+                        Covered Programmes:
+                      </span>
+                      <p className="font-semibold text-slate-800 mt-0.5 line-clamp-2">{record.academicProgrammes}</p>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground font-semibold flex items-center gap-1">
+                        Application Window:
+                      </span>
+                      <p className="font-semibold text-slate-800 mt-0.5">
+                        {formatDate(record.openingDate)} – {formatDate(record.closingDeadline)}
+                      </p>
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleCopyDetails(record)}
-                      className="text-xs font-bold text-[#5B3E96] border-purple-200 bg-purple-50 hover:bg-purple-100"
-                    >
-                      <Copy className="h-3.5 w-3.5 mr-1.5" /> Copy Full Details
-                    </Button>
-                  </div>
                 </div>
 
-                {/* Main details grid */}
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 bg-slate-50/80 rounded-xl p-3 text-xs border">
-                  <div>
-                    <span className="text-muted-foreground font-semibold">Priority Learner Group:</span>
-                    <p className="font-bold text-slate-800 mt-0.5">{record.degreeLevel}</p>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground font-semibold">Funding Coverage:</span>
-                    <p className="font-bold text-[#5B3E96] mt-0.5">{record.fundingCoverage}</p>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground font-semibold">Dipa Discovered Window:</span>
-                    <p className="font-bold text-slate-800 mt-0.5 flex items-center gap-1">
-                      <Calendar className="h-3.5 w-3.5 text-slate-500" />
-                      {dateStatus.label}
+                {/* Change details if update */}
+                {record.detectionType === "UPDATE" && record.changeDetails && record.changeDetails.length > 0 && (
+                  <div className="bg-amber-50/70 p-3.5 rounded-xl border border-amber-200/70 space-y-1.5 text-xs">
+                    <p className="font-bold text-amber-900 flex items-center gap-1.5">
+                      <GitCompare className="h-4 w-4 text-amber-700" /> Detected Changes vs Published Catalog Entry:
                     </p>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground font-semibold">Official Source Link:</span>
-                    {record.officialApplicationUrl ? (
-                      <a
-                        href={record.officialApplicationUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-bold text-blue-600 hover:underline flex items-center gap-1 mt-0.5 truncate"
-                      >
-                        Visit Portal <ExternalLink className="h-3 w-3 shrink-0" />
-                      </a>
-                    ) : (
-                      <p className="text-slate-400">Unavailable</p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Language Proficiency requirement if specified */}
-                {record.languageProficiencyRequirement && (
-                  <div className="rounded-lg bg-amber-50 p-2.5 border border-amber-200 text-xs">
-                    <span className="font-bold text-amber-900">Language Requirement: </span>
-                    <span className="text-amber-800">{record.languageProficiencyRequirement}</span>
-                  </div>
-                )}
-
-                {/* Change details box (for UPDATE or CLOSED detection types) */}
-                {record.changeDetails && record.changeDetails.length > 0 && (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-3.5 space-y-2">
-                    <p className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
-                      <GitCompare className="h-4 w-4 text-amber-700" /> Detected Info Changes (Previous vs New)
-                    </p>
-                    <div className="space-y-2 text-xs">
+                    <div className="space-y-1">
                       {record.changeDetails.map((change, idx) => (
-                        <div key={idx} className="flex flex-wrap items-center gap-2 bg-white/80 p-2 rounded-lg border border-amber-200/60">
+                        <div key={idx} className="flex flex-wrap items-center gap-2 text-[11px]">
                           <span className="font-bold text-slate-800 min-w-[160px]">{change.label}:</span>
                           <span className="text-slate-500 line-through">{change.previousValue ? formatDate(change.previousValue) : "Not set"}</span>
                           <ArrowRight className="h-3.5 w-3.5 text-amber-600 shrink-0" />
@@ -477,7 +484,7 @@ export default function AdminScholarshipsIntel() {
                   </div>
                 )}
 
-                {/* Action buttons footer */}
+                {/* Action Buttons Footer */}
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
                   <Button
                     variant="outline"
@@ -485,70 +492,75 @@ export default function AdminScholarshipsIntel() {
                     onClick={() => handleOpenReview(record)}
                     className="text-xs font-bold text-slate-700 hover:bg-slate-100"
                   >
-                    Inspect & Copy Full Details
+                    Inspect Full Intelligence
                   </Button>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    {record.status === "PENDING_REVIEW" && (
+                    {record.status !== "ACTIONED" && (
                       <>
+                        {record.detectionType === "NEW" && (
+                          <Button
+                            size="sm"
+                            disabled={isProcessing}
+                            onClick={() => handleCreateScholarship(record)}
+                            className="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
+                          >
+                            {isProcessing ? (
+                              <RefreshCw className="h-3.5 w-3.5 mr-1 animate-spin" />
+                            ) : (
+                              <Check className="h-3.5 w-3.5 mr-1" />
+                            )}
+                            {isProcessing ? "Publishing..." : "Approve & Publish to Catalog"}
+                          </Button>
+                        )}
+
+                        {record.detectionType === "UPDATE" && matchedExisting && (
+                          <Button
+                            size="sm"
+                            disabled={isProcessing}
+                            onClick={() => handleApplyUpdate(record)}
+                            className="text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white disabled:opacity-50"
+                          >
+                            {isProcessing ? (
+                              <RefreshCw className="h-3.5 w-3.5 mr-1 animate-spin" />
+                            ) : (
+                              <GitCompare className="h-3.5 w-3.5 mr-1" />
+                            )}
+                            {isProcessing ? "Updating..." : "Apply Update to Existing Entry"}
+                          </Button>
+                        )}
+
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => handleUpdateStatus(record.id, "REJECTED")}
-                          className="text-xs font-semibold text-slate-600 hover:text-rose-700 hover:bg-rose-50"
-                        >
-                          <XCircle className="h-3.5 w-3.5 mr-1" /> Reject
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
+                          disabled={isProcessing}
                           onClick={() => handleUpdateStatus(record.id, "REVIEW_LATER")}
-                          className="text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border-indigo-200"
+                          className="text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border-indigo-200 disabled:opacity-50"
                         >
-                          Review Later
+                          Save for Later
+                        </Button>
+
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={isProcessing}
+                          onClick={() => handleUpdateStatus(record.id, "REJECTED")}
+                          className="text-xs font-semibold text-slate-600 hover:text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                        >
+                          Reject
+                        </Button>
+
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={isProcessing}
+                          onClick={() => handleRemoveIntelRecord(record.id)}
+                          className="text-xs text-slate-500 hover:text-rose-700 disabled:opacity-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove
                         </Button>
                       </>
                     )}
-
-                    {/* Action execution buttons: Approve & Publish directly */}
-                    {record.detectionType === "NEW" && record.status !== "ACTIONED" && (
-                      <Button
-                        size="sm"
-                        onClick={() => handleCreateScholarship(record)}
-                        className="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
-                      >
-                        <Check className="h-3.5 w-3.5 mr-1" /> Approve & Publish to Catalog
-                      </Button>
-                    )}
-
-                    {record.detectionType === "UPDATE" && matchedExisting && record.status !== "ACTIONED" && (
-                      <Button
-                        size="sm"
-                        onClick={() => handleApplyUpdate(record)}
-                        className="text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white"
-                      >
-                        <GitCompare className="h-3.5 w-3.5 mr-1" /> Apply Update to Existing Entry
-                      </Button>
-                    )}
-
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => handleRemoveIntelRecord(record.id)}
-                      className="text-xs text-slate-500 hover:text-rose-700"
-                    >
-                      <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove
-                    </Button>
-
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => navigate("/admin/announcements/create")}
-                      className="text-xs text-muted-foreground hover:text-slate-900"
-                      title="Optionally inform users using Broadcast Announcements"
-                    >
-                      <Send className="h-3.5 w-3.5 mr-1 text-[#5B3E96]" /> Broadcast Announcement
-                    </Button>
                   </div>
                 </div>
               </div>
@@ -557,7 +569,7 @@ export default function AdminScholarshipsIntel() {
         </div>
       )}
 
-      {/* Review & Copy Modal Dialog */}
+      {/* Review Modal Dialog */}
       {activeIntel && (
         <Dialog open={reviewModalOpen} onOpenChange={setReviewModalOpen}>
           <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
@@ -570,7 +582,7 @@ export default function AdminScholarshipsIntel() {
                 {activeIntel.scholarshipTitle}
               </DialogTitle>
               <DialogDescription className="text-xs">
-                Official source verification details from {activeIntel.provider}
+                {activeIntel.provider} • {activeIntel.institution} ({activeIntel.country})
               </DialogDescription>
             </DialogHeader>
 
@@ -579,60 +591,59 @@ export default function AdminScholarshipsIntel() {
                 <Button
                   size="sm"
                   onClick={() => handleCopyDetails(activeIntel)}
-                  className="bg-[#5B3E96] hover:bg-[#4a327d] text-white text-xs font-bold"
+                  className="bg-[#5B3E96] text-white text-xs font-bold"
                 >
-                  <Copy className="h-3.5 w-3.5 mr-1.5" /> Copy All Scholarship Details
+                  <Copy className="h-3.5 w-3.5 mr-1.5" /> Copy Scholarship Details
                 </Button>
+              </div>
+
+              <div className="bg-slate-50 p-4 rounded-xl border space-y-2">
+                <span className="font-bold text-slate-800">Scholarship Description:</span>
+                <p className="text-slate-700 leading-relaxed">{activeIntel.scholarshipDescription}</p>
+              </div>
+
+              <div className="space-y-1">
+                <span className="font-bold text-slate-800">Requirements & Eligibility:</span>
+                <p className="bg-slate-50 p-3 rounded-lg border text-slate-700">{activeIntel.requirementsEligibility}</p>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2 bg-slate-50 p-4 rounded-xl border">
                 <div>
-                  <span className="font-bold text-slate-700">Provider:</span>
-                  <p className="text-slate-900">{activeIntel.provider}</p>
+                  <span className="font-bold text-slate-700">Funding & Benefits:</span>
+                  <p className="text-emerald-700 font-bold">{activeIntel.fundingBenefits}</p>
                 </div>
                 <div>
-                  <span className="font-bold text-slate-700">Institution:</span>
-                  <p className="text-slate-900">{activeIntel.institution}</p>
-                </div>
-                <div>
-                  <span className="font-bold text-slate-700">Country Scope:</span>
-                  <p className="text-slate-900">{activeIntel.country}</p>
-                </div>
-                <div>
-                  <span className="font-bold text-slate-700">Target Learner Group:</span>
-                  <p className="text-slate-900">{activeIntel.degreeLevel}</p>
+                  <span className="font-bold text-slate-700">Covered Academic Programmes:</span>
+                  <p className="text-slate-900 font-semibold">{activeIntel.academicProgrammes}</p>
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <span className="font-bold text-slate-800">Academic Programmes / Covered Fields:</span>
-                <p className="bg-slate-50 p-3 rounded-lg border text-slate-700">{activeIntel.academicProgrammes}</p>
+              <div className="grid gap-3 sm:grid-cols-2 bg-slate-50 p-4 rounded-xl border">
+                <div>
+                  <span className="font-bold text-slate-700">Opening Date:</span>
+                  <p className="text-slate-900">{formatDate(activeIntel.openingDate)}</p>
+                </div>
+                <div>
+                  <span className="font-bold text-slate-700">Closing Deadline:</span>
+                  <p className="text-slate-900">{formatDate(activeIntel.closingDeadline)}</p>
+                </div>
               </div>
 
-              <div className="space-y-1">
-                <span className="font-bold text-slate-800">Eligibility Requirements:</span>
-                <p className="bg-slate-50 p-3 rounded-lg border text-slate-700">{activeIntel.eligibilityRequirements}</p>
-              </div>
-
-              {activeIntel.languageProficiencyRequirement && (
+              {activeIntel.languageProficiency && (
                 <div className="space-y-1">
-                  <span className="font-bold text-amber-900">Language Proficiency Requirement:</span>
-                  <p className="bg-amber-50 p-3 rounded-lg border border-amber-200 text-amber-900">
-                    {activeIntel.languageProficiencyRequirement}
-                  </p>
+                  <span className="font-bold text-slate-800">Language & Proficiency Requirements:</span>
+                  <p className="bg-slate-50 p-3 rounded-lg border text-slate-700">{activeIntel.languageProficiency}</p>
                 </div>
               )}
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              {activeIntel.officialApplicationLink && (
                 <div className="space-y-1">
-                  <span className="font-bold text-slate-700">Official Application Portal:</span>
-                  <p className="break-all font-mono text-[11px] text-blue-600">{activeIntel.officialApplicationUrl}</p>
+                  <span className="font-bold text-slate-800">Official Portal Link:</span>
+                  <a href={activeIntel.officialApplicationLink} target="_blank" rel="noreferrer" className="text-blue-600 font-bold hover:underline flex items-center gap-1 mt-0.5">
+                    {activeIntel.officialApplicationLink} <ExternalLink className="h-3 w-3" />
+                  </a>
                 </div>
-                <div className="space-y-1">
-                  <span className="font-bold text-slate-700">Source Verification Page:</span>
-                  <p className="break-all font-mono text-[11px] text-blue-600">{activeIntel.sourceUrl}</p>
-                </div>
-              </div>
+              )}
 
               <div className="space-y-1.5 pt-2 border-t">
                 <label htmlFor="admin-notes-dialog" className="font-bold text-slate-800">
@@ -643,45 +654,49 @@ export default function AdminScholarshipsIntel() {
                   value={adminNotes}
                   onChange={(e) => setAdminNotes(e.target.value)}
                   placeholder="Record internal notes..."
-                  className="min-h-[70px] text-xs"
+                  className="min-h-[60px] text-xs"
                 />
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-3">
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t">
                 <Button
                   variant="outline"
                   size="sm"
+                  disabled={actionProcessingId === activeIntel.id}
                   onClick={() => handleUpdateStatus(activeIntel.id, "REJECTED")}
-                  className="text-xs font-semibold text-rose-700"
+                  className="text-xs font-semibold text-rose-700 disabled:opacity-50"
                 >
                   Reject
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
+                  disabled={actionProcessingId === activeIntel.id}
                   onClick={() => handleUpdateStatus(activeIntel.id, "REVIEW_LATER")}
-                  className="text-xs font-semibold text-indigo-700"
+                  className="text-xs font-semibold text-indigo-700 disabled:opacity-50"
                 >
-                  Review Later
+                  Save for Later
                 </Button>
 
                 {activeIntel.detectionType === "NEW" && (
                   <Button
                     size="sm"
+                    disabled={actionProcessingId === activeIntel.id}
                     onClick={() => handleCreateScholarship(activeIntel)}
-                    className="text-xs font-bold bg-emerald-600 text-white"
+                    className="text-xs font-bold bg-emerald-600 text-white disabled:opacity-50"
                   >
-                    Approve & Publish to Catalog
+                    {actionProcessingId === activeIntel.id ? "Publishing..." : "Approve & Publish to Catalog"}
                   </Button>
                 )}
 
                 {activeIntel.detectionType === "UPDATE" && activeIntel.existingScholarshipId && (
                   <Button
                     size="sm"
+                    disabled={actionProcessingId === activeIntel.id}
                     onClick={() => handleApplyUpdate(activeIntel)}
-                    className="text-xs font-bold bg-amber-600 text-white"
+                    className="text-xs font-bold bg-amber-600 text-white disabled:opacity-50"
                   >
-                    Apply Update to Catalog Entry
+                    {actionProcessingId === activeIntel.id ? "Updating..." : "Apply Update to Catalog Entry"}
                   </Button>
                 )}
               </div>
