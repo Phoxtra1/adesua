@@ -41,6 +41,7 @@ export default function AdminScholarshipsIntel() {
   const scholarships = useApp((s) => s.scholarships);
   const runDipaScan = useApp((s) => s.runDipaIntelScan);
   const updateIntelStatus = useApp((s) => s.updateScholarshipIntelStatus);
+  const removeIntelRecord = useApp((s) => s.removeScholarshipIntel);
   const createFromIntel = useApp((s) => s.createScholarshipFromIntel);
   const applyUpdateFromIntel = useApp((s) => s.applyIntelUpdateToScholarship);
 
@@ -98,6 +99,16 @@ export default function AdminScholarshipsIntel() {
     }
   };
 
+  const handleRemoveIntelRecord = async (recordId: string) => {
+    try {
+      await removeIntelRecord(recordId);
+      toast.success("Intelligence item removed from Scholarship Intel list.");
+      setReviewModalOpen(false);
+    } catch (err) {
+      toast.error("Could not remove item.");
+    }
+  };
+
   const handleCreateScholarship = async (record: ScholarshipIntelRecord) => {
     try {
       const newSchol = await createFromIntel(record.id);
@@ -112,7 +123,7 @@ export default function AdminScholarshipsIntel() {
 
   const handleApplyUpdate = async (record: ScholarshipIntelRecord) => {
     try {
-      const updated = await applyIntelUpdateToScholarship(record.id);
+      const updated = await applyUpdateFromIntel(record.id);
       if (updated) {
         toast.success(`Updated existing scholarship "${updated.name}" with verified intelligence data!`);
         setReviewModalOpen(false);
@@ -519,6 +530,15 @@ export default function AdminScholarshipsIntel() {
                         <GitCompare className="h-3.5 w-3.5 mr-1" /> Apply Update to Existing Entry
                       </Button>
                     )}
+
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => handleRemoveIntelRecord(record.id)}
+                      className="text-xs text-slate-500 hover:text-rose-700"
+                    >
+                      <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove
+                    </Button>
 
                     <Button
                       size="sm"

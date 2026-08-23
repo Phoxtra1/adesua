@@ -235,6 +235,7 @@ export interface ScholarshipIntelRecord {
   country: string;
   degreeLevel: string; // Target groups: SHS, TVET, Apprenticeship, Vocational, University, Technical University, Research/Fellowship, etc.
   academicProgrammes: string;
+  description?: string; // 1-2 clear publishing-ready sentences detailing grant scope
   fundingCoverage: "Partial" | "Fully funded" | string;
   eligibilityRequirements: string;
   languageProficiencyRequirement?: string; // only when explicitly required

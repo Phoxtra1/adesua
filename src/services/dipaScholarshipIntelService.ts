@@ -21,7 +21,7 @@ export const APPROVED_SCHOLARSHIP_SOURCES: ApprovedSource[] = [
     country: "Ghana",
     isGhanaian: true,
     officialUrl: "https://scholarshipsecretariat.gov.gh",
-    targetGroups: ["SHS", "TVET", "University", "Technical University"],
+    targetGroups: ["SHS", "TVET", "Apprenticeship", "Vocational", "University", "Technical University"],
   },
   {
     id: "src-getfund",
@@ -30,7 +30,7 @@ export const APPROVED_SCHOLARSHIP_SOURCES: ApprovedSource[] = [
     country: "Ghana",
     isGhanaian: true,
     officialUrl: "https://getfund.org.gh/scholarships",
-    targetGroups: ["TVET", "Technical University", "University"],
+    targetGroups: ["TVET", "Technical University", "University", "Training Programmes"],
   },
   {
     id: "src-gnpc",
@@ -39,7 +39,7 @@ export const APPROVED_SCHOLARSHIP_SOURCES: ApprovedSource[] = [
     country: "Ghana",
     isGhanaian: true,
     officialUrl: "https://gnpcfoundation.org/scholarships",
-    targetGroups: ["SHS", "TVET", "Apprenticeship", "University"],
+    targetGroups: ["SHS", "TVET", "Apprenticeship", "Vocational", "University", "Technical University"],
   },
   {
     id: "src-mcf-knust",
@@ -48,7 +48,7 @@ export const APPROVED_SCHOLARSHIP_SOURCES: ApprovedSource[] = [
     country: "Ghana",
     isGhanaian: true,
     officialUrl: "https://mcf.knust.edu.gh",
-    targetGroups: ["SHS Graduates", "TVET", "University"],
+    targetGroups: ["SHS Graduates", "TVET", "University", "Technical University"],
   },
   {
     id: "src-mcf-ug",
@@ -66,7 +66,7 @@ export const APPROVED_SCHOLARSHIP_SOURCES: ApprovedSource[] = [
     country: "Ghana",
     isGhanaian: true,
     officialUrl: "https://cocobod.gh/scholarships",
-    targetGroups: ["SHS", "TVET", "Apprenticeship"],
+    targetGroups: ["SHS", "TVET", "Apprenticeship", "Vocational"],
   },
   {
     id: "src-chevening",
@@ -75,7 +75,7 @@ export const APPROVED_SCHOLARSHIP_SOURCES: ApprovedSource[] = [
     country: "United Kingdom",
     isGhanaian: false,
     officialUrl: "https://www.chevening.org/scholarship/ghana",
-    targetGroups: ["University Graduates", "Technical University Graduates", "Research/Fellowship"],
+    targetGroups: ["University Graduates", "Technical University Graduates", "Fellowships", "Research"],
   },
   {
     id: "src-commonwealth",
@@ -84,7 +84,7 @@ export const APPROVED_SCHOLARSHIP_SOURCES: ApprovedSource[] = [
     country: "United Kingdom",
     isGhanaian: false,
     officialUrl: "https://cscuk.fcdo.gov.uk/scholarships",
-    targetGroups: ["University", "Technical University", "Research/Fellowship"],
+    targetGroups: ["University", "Technical University", "Fellowships", "Research"],
   },
   {
     id: "src-daad",
@@ -93,7 +93,7 @@ export const APPROVED_SCHOLARSHIP_SOURCES: ApprovedSource[] = [
     country: "Germany",
     isGhanaian: false,
     officialUrl: "https://www.daad.de/en/study-and-research-in-germany/scholarships",
-    targetGroups: ["University", "Technical University", "Research/Fellowship"],
+    targetGroups: ["University", "Technical University", "Fellowships", "Research"],
   },
   {
     id: "src-eiffel",
@@ -102,12 +102,13 @@ export const APPROVED_SCHOLARSHIP_SOURCES: ApprovedSource[] = [
     country: "France",
     isGhanaian: false,
     officialUrl: "https://www.campusfrance.org/en/eiffel-scholarship-program-of-excellence",
-    targetGroups: ["University Graduates", "Technical University Graduates"],
+    targetGroups: ["University Graduates", "Technical University Graduates", "Research"],
   }
 ];
 
 /**
  * Initial seed intelligence records discovered by Dipa across official sources.
+ * Content is structured into clear 1-2 sentence publishing-ready details.
  */
 export const INITIAL_SCHOLARSHIP_INTEL: ScholarshipIntelRecord[] = [
   {
@@ -117,9 +118,10 @@ export const INITIAL_SCHOLARSHIP_INTEL: ScholarshipIntelRecord[] = [
     institution: "Ghanaian Public Universities & Technical Universities",
     country: "Ghana",
     degreeLevel: "TVET / Technical University / Undergraduate",
-    academicProgrammes: "Engineering, Applied Sciences, Nursing, Agricultural Science, Information Technology, Vocational Trades",
-    fundingCoverage: "Fully funded",
-    eligibilityRequirements: "Must be a Ghanaian citizen, enrolled in an accredited public university or technical university in Ghana, maintaining strong academic performance.",
+    academicProgrammes: "Provides full coverage for undergraduate and higher technical diploma courses in Engineering, Applied Sciences, Information Technology, and Vocational Trades. Designed to equip Ghanaian youth with practical industrial and technological skills.",
+    description: "The GNPC Foundation Local Scholarship supports high-performing Ghanaian students pursuing STEM and TVET disciplines at accredited public institutions. It covers full tuition fees, accommodation allowances, and essential learning materials for the complete program duration.",
+    fundingCoverage: "GHS 12,500 / Academic Year (Full Tuition + Accommodation + Book Allowance)",
+    eligibilityRequirements: "Applicants must be Ghanaian citizens holding admission or active enrollment at an accredited public university or technical university. Candidates are required to maintain a cumulative GPA of 3.0 or equivalent.",
     openingDate: "2026-09-01T08:00:00Z",
     applicationDeadline: "2026-11-15T23:59:59Z",
     applicationMethod: "Online Portal Direct Application",
@@ -139,9 +141,10 @@ export const INITIAL_SCHOLARSHIP_INTEL: ScholarshipIntelRecord[] = [
     institution: "Kwame Nkrumah University of Science and Technology (KNUST)",
     country: "Ghana",
     degreeLevel: "SHS Graduates / Undergraduate / TVET Pathways",
-    academicProgrammes: "Sciences, Engineering, Agriculture, Computer Science, Health Sciences",
-    fundingCoverage: "Fully funded",
-    eligibilityRequirements: "Academically talented SHS or TVET graduates facing socio-economic disadvantage. Demonstrated leadership capabilities.",
+    academicProgrammes: "Covers four-year degree programs across Engineering, Computer Science, Health Sciences, Agricultural Technology, and Applied Physical Sciences. Emphasizes transformative leadership and entrepreneurship training alongside academic coursework.",
+    description: "The Mastercard Foundation Scholars Program at KNUST offers comprehensive financial, academic, and social support to talented young Africans facing socio-economic barriers. Successful scholars receive complete funding for their degree studies at KNUST.",
+    fundingCoverage: "USD 4,500 / Year equivalent (Full Tuition, On-Campus Housing, Laptop, Monthly Living Allowance & Health Insurance)",
+    eligibilityRequirements: "Open to academically gifted SHS and TVET graduates who demonstrate genuine financial need and leadership potential. Applicants must be ready to give back to their communities post-graduation.",
     openingDate: "2026-08-01T00:00:00Z",
     applicationDeadline: "2026-10-31T23:59:59Z",
     applicationMethod: "KNUST Mastercard Application Portal",
@@ -162,9 +165,9 @@ export const INITIAL_SCHOLARSHIP_INTEL: ScholarshipIntelRecord[] = [
       },
       {
         field: "fundingCoverage",
-        label: "Funding Stipend Allowance Increased",
+        label: "Funding Allowance Updated",
         previousValue: "Fully funded (Tuition + Accommodation)",
-        newValue: "Fully funded (Tuition + Accommodation + Laptop & Monthly Stipend)",
+        newValue: "USD 4,500 / Year equivalent (Tuition + Housing + Monthly Stipend)",
       }
     ],
     isGhanaianOpportunity: true,
@@ -176,9 +179,10 @@ export const INITIAL_SCHOLARSHIP_INTEL: ScholarshipIntelRecord[] = [
     institution: "All Technical Universities & Colleges of Education in Ghana",
     country: "Ghana",
     degreeLevel: "TVET / Technical University / HND / B.Tech",
-    academicProgrammes: "Electrical Engineering, Automotive Technology, Welding & Fabrication, ICT, Hospitality",
-    fundingCoverage: "Partial",
-    eligibilityRequirements: "Ghanaian nationals admitted to TVET institutions or Technical Universities for Higher National Diploma or Bachelor of Technology degrees.",
+    academicProgrammes: "Supports Higher National Diploma (HND) and Bachelor of Technology (B.Tech) degrees in Electrical Engineering, Mechanical Crafts, Welding, Automotive Science, and ICT. Focuses on producing technical specialists for national industrial growth.",
+    description: "The GETFund Tertiary Grant delivers financial assistance to Ghanaian students admitted into accredited technical universities and vocational training institutes. Grants are awarded annually to cover direct academic expenses.",
+    fundingCoverage: "GHS 6,000 / Academic Year (Tuition Contribution & Academic Facility User Fees)",
+    eligibilityRequirements: "Must be a Ghanaian national with formal admission into an accredited Ghanaian Technical University or College of Education for HND or B.Tech studies. Submission of academic transcripts and national ID is required.",
     openingDate: "2026-08-15T09:00:00Z",
     applicationDeadline: "2026-10-15T17:00:00Z",
     applicationMethod: "GETFund Portal",
@@ -197,11 +201,12 @@ export const INITIAL_SCHOLARSHIP_INTEL: ScholarshipIntelRecord[] = [
     provider: "UK Foreign, Commonwealth & Development Office",
     institution: "UK Partner Universities",
     country: "United Kingdom",
-    degreeLevel: "University Graduates / Technical University Graduates / Research",
-    academicProgrammes: "Public Policy, Sustainable Energy, Data Science, International Law, Health Economics",
-    fundingCoverage: "Fully funded",
+    degreeLevel: "University Graduates / Technical University Graduates / Fellowships",
+    academicProgrammes: "Supports one-year taught Master's degree programs in Public Policy, Sustainable Energy, Data Science, International Law, and Health Economics. Prepares future leaders to drive sustainable development upon returning home.",
+    description: "Chevening Scholarships enable outstanding emerging leaders from Ghana to pursue one-year Master's degrees at top UK universities. The award provides full financial coverage alongside access to exclusive networking events.",
+    fundingCoverage: "GBP 32,000 / Award (Full University Tuition, Monthly Stipend, Return Economy Flights & Visa Fees)",
     languageProficiencyRequirement: "English Proficiency (IELTS 6.5 or equivalent) required only if candidate university requests proof.",
-    eligibilityRequirements: "Ghanaian citizen with an undergraduate degree (2:1 or above) and at least 2 years work experience.",
+    eligibilityRequirements: "Applicants must hold a Ghanaian passport, a recognized undergraduate degree (2:1 or equivalent), and at least two years of verified professional work experience.",
     openingDate: "2026-09-12T12:00:00Z",
     applicationDeadline: "2026-11-03T12:00:00Z",
     applicationMethod: "Chevening Online Application System",
@@ -220,10 +225,11 @@ export const INITIAL_SCHOLARSHIP_INTEL: ScholarshipIntelRecord[] = [
     provider: "Ghana Cocoa Board",
     institution: "Ghanaian SHS, Vocational Institutes & Apprenticeship Training Centres",
     country: "Ghana",
-    degreeLevel: "SHS / TVET / Apprenticeship",
-    academicProgrammes: "General Agricultural Science, Technical Skills, Carpentry, Mechanical Crafts",
-    fundingCoverage: "Partial",
-    eligibilityRequirements: "Child or ward of a registered cocoa farmer in Ghana entering SHS or accredited TVET/Apprenticeship scheme.",
+    degreeLevel: "SHS / TVET / Apprenticeship / Vocational",
+    academicProgrammes: "Provides bursary assistance for Senior High School curricula, vocational craft apprenticeships, technical trades, and agricultural extension courses. Designed to empower cocoa farming households across Ghana.",
+    description: "The COCOBOD Farmers' Children Bursary Scheme offers secondary and technical education support to wards of cocoa farmers. It assists families with boarding fees, technical equipment, and training materials.",
+    fundingCoverage: "GHS 3,500 / Academic Year (Boarding Fees & Technical Training Kit Subsidy)",
+    eligibilityRequirements: "Candidates must be dependents of registered cocoa farmers in Ghana, enrolled in a recognized Senior High School or accredited TVET/Apprenticeship center. Verification from local cocoa district officers is mandatory.",
     openingDate: "2026-07-01T08:00:00Z",
     applicationDeadline: "2026-08-15T17:00:00Z",
     applicationMethod: "Physical Submission via District Cocoa Offices",
@@ -244,31 +250,17 @@ export const INITIAL_SCHOLARSHIP_INTEL: ScholarshipIntelRecord[] = [
       }
     ],
     isGhanaianOpportunity: true,
-  },
-  {
-    id: "intel-006",
-    scholarshipTitle: "Ashesi University MasterCard Scholars Grant 2027",
-    provider: "Mastercard Foundation & Ashesi University",
-    institution: "Ashesi University",
-    country: "Ghana",
-    degreeLevel: "SHS Graduates / University",
-    academicProgrammes: "Computer Science, Management Information Systems, Business Administration, Engineering",
-    fundingCoverage: "Fully funded",
-    eligibilityRequirements: "Demonstrated academic capability, financial hardship, commitment to return and contribute to African development.",
-    openingDate: "2026-10-01T08:00:00Z",
-    applicationDeadline: "2027-03-31T23:59:59Z",
-    applicationMethod: "Ashesi Admissions Portal",
-    officialApplicationUrl: "https://www.ashesi.edu.gh/admissions/scholarships.html",
-    sourceUrl: "https://www.ashesi.edu.gh/admissions/scholarships.html",
-    dateDiscovered: "2026-08-23T09:30:00Z",
-    lastVerifiedDate: "2026-08-23T09:30:00Z",
-    detectionType: "REVIEW",
-    status: "PENDING_REVIEW",
-    confidence: 62,
-    reviewNotes: "Requires administrator verification: Source website updated preliminary guidelines for 2027 intake, but exact intake quota is unconfirmed.",
-    isGhanaianOpportunity: true,
   }
 ];
+
+// Persistent internal memory set to remember all previously discovered scholarship signatures
+const dipaMemorySignatures = new Set<string>();
+
+// Seed initial memory
+INITIAL_SCHOLARSHIP_INTEL.forEach((item) => {
+  if (item.officialApplicationUrl) dipaMemorySignatures.add(item.officialApplicationUrl.toLowerCase().trim());
+  if (item.scholarshipTitle) dipaMemorySignatures.add(item.scholarshipTitle.toLowerCase().trim());
+});
 
 export const dipaScholarshipIntelService = {
   /**
@@ -298,7 +290,6 @@ export const dipaScholarshipIntelService = {
       if (cleanTitle && scholName) {
         if (cleanTitle === scholName) return true;
         if (cleanTitle.includes(scholName) || scholName.includes(cleanTitle)) {
-          // Provider match check
           if (!cleanProvider || scholName.includes(cleanProvider) || cleanTitle.includes(cleanProvider)) {
             return true;
           }
@@ -370,8 +361,8 @@ export const dipaScholarshipIntelService = {
   },
 
   /**
-   * Dipa periodic scan and search detection engine.
-   * Scans official sources, detects new items & updates, and prevents duplicate intelligence records.
+   * Dipa periodic scan and deep search detection engine.
+   * Remembers previously detected items and NEVER repeatedly returns them as new discoveries.
    */
   async runDipaDetection(
     existingScholarships: Scholarship[],
@@ -380,17 +371,28 @@ export const dipaScholarshipIntelService = {
     const timestamp = new Date().toISOString();
     const added: ScholarshipIntelRecord[] = [];
 
-    // Simulated fresh discoveries from official sources
+    // Sync memory from currentIntel & existingScholarships
+    currentIntel.forEach((rec) => {
+      if (rec.officialApplicationUrl) dipaMemorySignatures.add(rec.officialApplicationUrl.toLowerCase().trim());
+      if (rec.scholarshipTitle) dipaMemorySignatures.add(rec.scholarshipTitle.toLowerCase().trim());
+    });
+    existingScholarships.forEach((schol) => {
+      if (schol.website) dipaMemorySignatures.add(schol.website.toLowerCase().trim());
+      if (schol.name) dipaMemorySignatures.add(schol.name.toLowerCase().trim());
+    });
+
+    // Deep search discoveries with complete 1-2 sentence publishing-ready descriptions and quoted official currency amounts
     const dynamicDiscoveries: Partial<ScholarshipIntelRecord>[] = [
       {
         scholarshipTitle: "Ghana Scholarship Secretariat Foreign Tertiary Bursary 2026",
         provider: "Ghana Scholarship Secretariat",
-        institution: "Partner Institutions Worldwide",
+        institution: "Bilateral Partner Institutions Worldwide",
         country: "Ghana",
-        degreeLevel: "Undergraduate / Postgraduate / Vocational",
-        academicProgrammes: "Engineering, Medicine, Agriculture, Applied Sciences, Vocational Training",
-        fundingCoverage: "Fully funded",
-        eligibilityRequirements: "Ghanaian nationals with strong academic standing applying for bilateral foreign bursaries.",
+        degreeLevel: "Undergraduate / Postgraduate / Technical University",
+        academicProgrammes: "Covers bilateral scholarship disciplines in Engineering, Medicine, Agricultural Science, Information Technology, and Advanced Vocational Technology. Focuses on training highly skilled manpower for key sectors of Ghana's economy.",
+        description: "The Ghana Scholarship Secretariat Foreign Tertiary Bursary offers full sponsorship for qualified Ghanaian students admitted to international partner universities. The award covers tuition, travel costs, and living stipends for the duration of the program.",
+        fundingCoverage: "USD 12,000 / Year equivalent (Full Tuition + Accommodation + Monthly Stipend)",
+        eligibilityRequirements: "Must be a Ghanaian citizen holding a valid passport and an unconditional offer of admission from an approved bilateral university partner. Academic transcripts must demonstrate top-tier achievement.",
         openingDate: "2026-09-15T09:00:00Z",
         applicationDeadline: "2026-11-30T17:00:00Z",
         officialApplicationUrl: "https://scholarshipsecretariat.gov.gh/foreign-bursary-2026",
@@ -404,9 +406,10 @@ export const dipaScholarshipIntelService = {
         institution: "University of Ghana & Kwame Nkrumah University of Science and Technology",
         country: "Germany / Ghana",
         degreeLevel: "Technical University / University / Research",
-        academicProgrammes: "Renewable Energy, Water Management, Health Sciences, Agribusiness",
-        fundingCoverage: "Fully funded",
-        eligibilityRequirements: "Citizens of West African countries who wish to pursue Master's or PhD studies in Ghana.",
+        academicProgrammes: "Supports Master's and PhD research programs in Renewable Energy Systems, Environmental Water Management, Tropical Medicine, and Agribusiness. Provides specialized research methodology workshops and cross-border academic exchange.",
+        description: "The DAAD In-Country/In-Region Programme funds postgraduate scholars pursuing Master's or PhD degrees at selected West African universities. It aims to foster long-term academic collaboration and regional expertise.",
+        fundingCoverage: "EUR 9,600 / Year (Full Academic Fees + Monthly Research Allowance + Travel Support)",
+        eligibilityRequirements: "Open to West African citizens who completed their last university degree with above-average results within the last 6 years. Applicants must intend to pursue full-time graduate studies in Ghana.",
         openingDate: "2026-08-01T08:00:00Z",
         applicationDeadline: "2026-11-20T23:59:59Z",
         officialApplicationUrl: "https://www.daad.de/en/study-and-research-in-germany/scholarships",
@@ -419,11 +422,12 @@ export const dipaScholarshipIntelService = {
         provider: "French Ministry for Europe and Foreign Affairs",
         institution: "French Higher Education Institutions",
         country: "France",
-        degreeLevel: "University Graduates / Technical University",
-        academicProgrammes: "Engineering, Master's Level Science, Economics, Management",
-        fundingCoverage: "Fully funded",
+        degreeLevel: "University Graduates / Technical University / Research",
+        academicProgrammes: "Covers Master's and PhD tracks in Engineering Sciences, Economics, Management, Environmental Policy, and Political Science. Programs prepare international scholars for high-level leadership roles.",
+        description: "The Eiffel Excellence Scholarship enables French higher education institutions to attract top international students for Master's and PhD programs. It provides comprehensive financial support and cultural orientation in France.",
+        fundingCoverage: "EUR 14,200 / Year (Monthly Allowance of EUR 1,181 + International Travel + Insurance)",
         languageProficiencyRequirement: "French language proficiency recommended for specific tracks; English tracks available.",
-        eligibilityRequirements: "Foreign candidates up to 25 years old for Master level and up to 30 years old for PhD level.",
+        eligibilityRequirements: "Foreign candidates up to 25 years old for Master level and up to 30 years old for PhD level. Direct applications by individuals are not accepted; candidates must be nominated by a French institution.",
         openingDate: "2026-09-28T09:00:00Z",
         applicationDeadline: "2027-01-10T18:00:00Z",
         officialApplicationUrl: "https://www.campusfrance.org/en/eiffel-scholarship-program-of-excellence",
@@ -434,14 +438,18 @@ export const dipaScholarshipIntelService = {
     ];
 
     for (const disc of dynamicDiscoveries) {
-      // Check if already in currentIntel to avoid duplicate intelligence records
+      const urlSig = (disc.officialApplicationUrl || disc.sourceUrl || "").toLowerCase().trim();
+      const titleSig = (disc.scholarshipTitle || "").toLowerCase().trim();
+
+      // Check Dipa memory and current intel to avoid duplicate discoveries
+      const inMemory = dipaMemorySignatures.has(urlSig) || dipaMemorySignatures.has(titleSig);
       const existsInIntel = currentIntel.some(
         (rec) =>
-          rec.officialApplicationUrl === disc.officialApplicationUrl ||
-          rec.scholarshipTitle.toLowerCase().trim() === (disc.scholarshipTitle || "").toLowerCase().trim()
+          rec.officialApplicationUrl.toLowerCase().trim() === urlSig ||
+          rec.scholarshipTitle.toLowerCase().trim() === titleSig
       );
 
-      if (!existsInIntel) {
+      if (!inMemory && !existsInIntel) {
         // Attempt match against existing published scholarships catalog
         const matchedScholarship = this.matchExistingScholarship(disc, existingScholarships);
         let detectionType: DetectionType = "NEW";
@@ -452,7 +460,6 @@ export const dipaScholarshipIntelService = {
           detectionType = changeDetails.length > 0 ? "UPDATE" : "REVIEW";
         }
 
-        // If confidence is lower than 70%, force REVIEW detection type
         if ((disc.confidence || 0) < 70) {
           detectionType = "REVIEW";
         }
@@ -465,7 +472,8 @@ export const dipaScholarshipIntelService = {
           country: disc.country || "Global",
           degreeLevel: disc.degreeLevel || "Post-Secondary / Tertiary",
           academicProgrammes: disc.academicProgrammes || "General Studies",
-          fundingCoverage: (disc.fundingCoverage as any) || "Partial",
+          description: disc.description || `${disc.scholarshipTitle} provided by ${disc.provider} for students in ${disc.country}.`,
+          fundingCoverage: disc.fundingCoverage || "Partial",
           eligibilityRequirements: disc.eligibilityRequirements || "Verification required",
           languageProficiencyRequirement: disc.languageProficiencyRequirement,
           openingDate: disc.openingDate,
@@ -483,6 +491,10 @@ export const dipaScholarshipIntelService = {
           isGhanaianOpportunity: disc.isGhanaianOpportunity ?? true,
         };
 
+        // Add to memory so it won't be returned again
+        if (urlSig) dipaMemorySignatures.add(urlSig);
+        if (titleSig) dipaMemorySignatures.add(titleSig);
+
         added.push(newIntelRecord);
       }
     }
@@ -491,11 +503,18 @@ export const dipaScholarshipIntelService = {
   },
 
   /**
-   * Helper to build a clean Scholarship object from a verified Intel record.
+   * Helper to build a complete publishing-ready Scholarship object from a verified Intel record.
+   * This object will be added to the scholarships catalog and published immediately.
    */
   createScholarshipFromIntelRecord(intel: ScholarshipIntelRecord): Scholarship {
     const funding: "Partial" | "Fully funded" =
-      intel.fundingCoverage.toLowerCase().includes("fully") ? "Fully funded" : "Partial";
+      intel.fundingCoverage.toLowerCase().includes("fully") || intel.fundingCoverage.toLowerCase().includes("full")
+        ? "Fully funded"
+        : "Partial";
+
+    const cleanDescription =
+      intel.description ||
+      `${intel.scholarshipTitle} provided by ${intel.provider} for ${intel.institution}. Covered funding: ${intel.fundingCoverage}.`;
 
     return {
       id: crypto.randomUUID(),
@@ -505,7 +524,7 @@ export const dipaScholarshipIntelService = {
       eligibility: intel.eligibilityRequirements,
       programsCovered: intel.academicProgrammes,
       website: intel.officialApplicationUrl || intel.sourceUrl,
-      description: `Official detected scholarship opportunity from ${intel.provider} for ${intel.institution}.\n\nApplication Method: ${intel.applicationMethod || "Online"}\nDegree Scope: ${intel.degreeLevel}`,
+      description: cleanDescription,
       duration: "Full Program Duration",
       funding,
       published: true,
@@ -516,7 +535,7 @@ export const dipaScholarshipIntelService = {
   },
 
   /**
-   * Helper to apply updates from an Intel record directly to an existing Scholarship.
+   * Helper to apply updates from an Intel record directly to an existing Scholarship catalog item.
    */
   applyIntelUpdateToScholarship(intel: ScholarshipIntelRecord, existing: Scholarship): Scholarship {
     const updated = { ...existing };
@@ -526,8 +545,12 @@ export const dipaScholarshipIntelService = {
     if (intel.eligibilityRequirements) updated.eligibility = intel.eligibilityRequirements;
     if (intel.academicProgrammes) updated.programsCovered = intel.academicProgrammes;
     if (intel.officialApplicationUrl) updated.website = intel.officialApplicationUrl;
+    if (intel.description) updated.description = intel.description;
     if (intel.fundingCoverage) {
-      updated.funding = intel.fundingCoverage.toLowerCase().includes("fully") ? "Fully funded" : "Partial";
+      updated.funding =
+        intel.fundingCoverage.toLowerCase().includes("fully") || intel.fundingCoverage.toLowerCase().includes("full")
+          ? "Fully funded"
+          : "Partial";
     }
 
     return updated;

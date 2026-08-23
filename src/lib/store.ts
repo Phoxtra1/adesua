@@ -520,6 +520,7 @@ interface State {
 
   runDipaIntelScan: () => Promise<{ addedCount: number; totalScanned: number }>;
   updateScholarshipIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
+  removeScholarshipIntel: (id: string) => Promise<void>;
   createScholarshipFromIntel: (intelId: string) => Promise<Scholarship | null>;
   applyIntelUpdateToScholarship: (intelId: string) => Promise<Scholarship | null>;
 
@@ -1499,6 +1500,12 @@ export const useApp = create<State>()((set, get) => ({
       }
       return item;
     });
+    set({ scholarshipIntel: nextIntel });
+    writeCache({ ...readCache(), scholarshipIntel: nextIntel });
+  },
+
+  removeScholarshipIntel: async (id) => {
+    const nextIntel = get().scholarshipIntel.filter((item) => item.id !== id);
     set({ scholarshipIntel: nextIntel });
     writeCache({ ...readCache(), scholarshipIntel: nextIntel });
   },
