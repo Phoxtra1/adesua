@@ -4,7 +4,9 @@ import type {
   Announcement,
   Book,
   Career,
+  CareerIntelRecord,
   Institution,
+  InstitutionIntelRecord,
   Level,
   Notification,
   ProgressState,
@@ -21,6 +23,8 @@ import type {
   LeadershipActivity,
 } from "./types";
 import { dipaScholarshipIntelService, INITIAL_SCHOLARSHIP_INTEL } from "@/services/dipaScholarshipIntelService";
+import { dipaCareerIntelService, INITIAL_CAREER_INTEL } from "@/services/dipaCareerIntelService";
+import { dipaInstitutionIntelService, INITIAL_INSTITUTION_INTEL } from "@/services/dipaInstitutionIntelService";
 import { detectLanguage, type LangCode } from "./i18n";
 import { generateAdesuaId, generateRecoveryId, isValidPin } from "./id-generator";
 
@@ -510,6 +514,8 @@ interface State {
   institutions: Institution[];
   scholarships: Scholarship[];
   scholarshipIntel: ScholarshipIntelRecord[];
+  careerIntel: CareerIntelRecord[];
+  institutionIntel: InstitutionIntelRecord[];
   announcements: Announcement[];
   settings: PlatformSettings;
   audit: AuditEntry[];
@@ -523,6 +529,18 @@ interface State {
   removeScholarshipIntel: (id: string) => Promise<void>;
   createScholarshipFromIntel: (intelId: string) => Promise<Scholarship | null>;
   applyIntelUpdateToScholarship: (intelId: string) => Promise<Scholarship | null>;
+
+  runDipaCareerIntelScan: () => Promise<{ addedCount: number; totalScanned: number }>;
+  updateCareerIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
+  removeCareerIntel: (id: string) => Promise<void>;
+  createCareerFromIntel: (intelId: string) => Promise<Career | null>;
+  applyIntelUpdateToCareer: (intelId: string) => Promise<Career | null>;
+
+  runDipaInstitutionIntelScan: () => Promise<{ addedCount: number; totalScanned: number }>;
+  updateInstitutionIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
+  removeInstitutionIntel: (id: string) => Promise<void>;
+  createInstitutionFromIntel: (intelId: string) => Promise<Institution | null>;
+  applyIntelUpdateToInstitution: (intelId: string) => Promise<Institution | null>;
 
   init: () => () => void;
   refresh: () => Promise<void>;
@@ -639,6 +657,8 @@ type CacheShape = {
   institutions: Institution[];
   scholarships: Scholarship[];
   scholarshipIntel: ScholarshipIntelRecord[];
+  careerIntel: CareerIntelRecord[];
+  institutionIntel: InstitutionIntelRecord[];
   announcements: Announcement[];
   users: User[];
   metrics: AdminMetrics | null;
@@ -688,6 +708,8 @@ export const useApp = create<State>()((set, get) => ({
   institutions: cachedBoot.institutions ?? [],
   scholarships: cachedBoot.scholarships ?? [],
   scholarshipIntel: (cachedBoot as any).scholarshipIntel ?? INITIAL_SCHOLARSHIP_INTEL,
+  careerIntel: (cachedBoot as any).careerIntel ?? INITIAL_CAREER_INTEL,
+  institutionIntel: (cachedBoot as any).institutionIntel ?? INITIAL_INSTITUTION_INTEL,
   announcements: cachedBoot.announcements ?? [],
   audit: [],
   metrics: cachedBoot.metrics ?? null,
@@ -1528,6 +1550,114 @@ export const useApp = create<State>()((set, get) => ({
     await get().saveScholarship(updatedSchol);
     await get().updateScholarshipIntelStatus(intelId, "ACTIONED");
     return updatedSchol;
+  },
+
+  /* -------------------------- Career Intel -------------------------- */
+  runDipaCareerIntelScan: async () => {
+    const { careers, careerIntel } = get();
+    const result = await dipaCareerIntelService.runDipaDetection(careers, careerIntel);
+    if (result.added.length > 0) {
+      const nextIntel = [...result.added, ...careerIntel];
+      set({ careerIntel: nextIntel });
+      writeCache({ ...readCache(), careerIntel: nextIntel });
+    }
+    return { addedCount: result.added.length, totalScanned: result.totalScanned };
+  },
+
+  updateCareerIntelStatus: async (id, status, reviewNotes) => {
+    const nextIntel = get().careerIntel.map((item) => {
+      if (item.id === id) {
+        return {
+          ...item,
+          status,
+          reviewNotes: reviewNotes !== undefined ? reviewNotes : item.reviewNotes,
+          lastVerifiedDate: new Date().toISOString(),
+        };
+      }
+      return item;
+    });
+    set({ careerIntel: nextIntel });
+    writeCache({ ...readCache(), careerIntel: nextIntel });
+  },
+
+  removeCareerIntel: async (id) => {
+    const nextIntel = get().careerIntel.filter((item) => item.id !== id);
+    set({ careerIntel: nextIntel });
+    writeCache({ ...readCache(), careerIntel: nextIntel });
+  },
+
+  createCareerFromIntel: async (intelId) => {
+    const intel = get().careerIntel.find((x) => x.id === intelId);
+    if (!intel) return null;
+    const newCareer = dipaCareerIntelService.createCareerFromIntelRecord(intel);
+    await get().saveCareer(newCareer);
+    await get().updateCareerIntelStatus(intelId, "ACTIONED");
+    return newCareer;
+  },
+
+  applyIntelUpdateToCareer: async (intelId) => {
+    const intel = get().careerIntel.find((x) => x.id === intelId);
+    if (!intel || !intel.existingCareerId) return null;
+    const existing = get().careers.find((c) => c.id === intel.existingCareerId);
+    if (!existing) return null;
+    const updated = dipaCareerIntelService.applyIntelUpdateToCareer(intel, existing);
+    await get().saveCareer(updated);
+    await get().updateCareerIntelStatus(intelId, "ACTIONED");
+    return updated;
+  },
+
+  /* ------------------------ Institution Intel ------------------------ */
+  runDipaInstitutionIntelScan: async () => {
+    const { institutions, institutionIntel } = get();
+    const result = await dipaInstitutionIntelService.runDipaDetection(institutions, institutionIntel);
+    if (result.added.length > 0) {
+      const nextIntel = [...result.added, ...institutionIntel];
+      set({ institutionIntel: nextIntel });
+      writeCache({ ...readCache(), institutionIntel: nextIntel });
+    }
+    return { addedCount: result.added.length, totalScanned: result.totalScanned };
+  },
+
+  updateInstitutionIntelStatus: async (id, status, reviewNotes) => {
+    const nextIntel = get().institutionIntel.map((item) => {
+      if (item.id === id) {
+        return {
+          ...item,
+          status,
+          reviewNotes: reviewNotes !== undefined ? reviewNotes : item.reviewNotes,
+          lastVerifiedDate: new Date().toISOString(),
+        };
+      }
+      return item;
+    });
+    set({ institutionIntel: nextIntel });
+    writeCache({ ...readCache(), institutionIntel: nextIntel });
+  },
+
+  removeInstitutionIntel: async (id) => {
+    const nextIntel = get().institutionIntel.filter((item) => item.id !== id);
+    set({ institutionIntel: nextIntel });
+    writeCache({ ...readCache(), institutionIntel: nextIntel });
+  },
+
+  createInstitutionFromIntel: async (intelId) => {
+    const intel = get().institutionIntel.find((x) => x.id === intelId);
+    if (!intel) return null;
+    const newInst = dipaInstitutionIntelService.createInstitutionFromIntelRecord(intel);
+    await get().saveInstitution(newInst);
+    await get().updateInstitutionIntelStatus(intelId, "ACTIONED");
+    return newInst;
+  },
+
+  applyIntelUpdateToInstitution: async (intelId) => {
+    const intel = get().institutionIntel.find((x) => x.id === intelId);
+    if (!intel || !intel.existingInstitutionId) return null;
+    const existing = get().institutions.find((i) => i.id === intel.existingInstitutionId);
+    if (!existing) return null;
+    const updated = dipaInstitutionIntelService.applyIntelUpdateToInstitution(intel, existing);
+    await get().saveInstitution(updated);
+    await get().updateInstitutionIntelStatus(intelId, "ACTIONED");
+    return updated;
   },
   saveAnnouncement: async (a) => {
     const annPayload = {

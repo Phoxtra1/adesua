@@ -27,8 +27,8 @@ const nav = [
   { key: "analytics", path: "/admin/analytics", label: "Analytics", icon: LineChart },
   { key: "users", path: "/admin/users", label: "Users & Approvals", icon: Users },
   { key: "materials", path: "/admin/learning-materials", label: "Learning Materials", icon: BookOpen },
-  { key: "careers", path: "/admin/career-pathways", label: "Career Pathways", icon: Compass },
-  { key: "institutions", path: "/admin/institutions", label: "Institutions", icon: Landmark },
+  { key: "careers", path: "/admin/career-pathways", label: "Career & Intel", icon: Compass },
+  { key: "institutions", path: "/admin/institutions", label: "Institutions & Intel", icon: Landmark },
   { key: "partners", path: "/admin/partners", label: "Partners & Licensing", icon: Building2 },
 
   { key: "scholarships", path: "/admin/scholarships", label: "Scholarships & Intel", icon: GraduationCap },

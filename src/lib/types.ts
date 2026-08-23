@@ -255,6 +255,56 @@ export interface ScholarshipIntelRecord {
   isGhanaianOpportunity?: boolean;
 }
 
+export interface CareerIntelRecord {
+  id: string;
+  careerTitle: string;
+  category: string;
+  focusPrograms: string;
+  description: string; // Substantive explanatory narrative
+  estimatedIncome: string; // e.g. GHS 48,000 - GHS 96,000 / yr
+  jurisdictionRelevance: string; // e.g. High Demand in Ghana & West Africa
+  academicRequirements: string;
+  hasApprenticeshipOption: string; // Apprenticeship pathways
+  hybridAdaptability: string; // Part-Time / Hybrid Adaptability
+  marketOpportunities: string;
+  benefits: string;
+  risks: string;
+  challenges: string;
+  thinkDeeperScenario?: string; // Guidance context for Think Deeper
+  coverImage?: string;
+  sourceUrl?: string;
+  dateDiscovered: string;
+  lastVerifiedDate: string;
+  detectionType: DetectionType;
+  status: IntelStatus;
+  confidence: number;
+  existingCareerId?: string;
+  changeDetails?: ChangeDetail[];
+  reviewNotes?: string;
+}
+
+export interface InstitutionIntelRecord {
+  id: string;
+  institutionName: string;
+  location: string;
+  category: "SHS" | "TVET" | "Technical University" | "University" | "Apprenticeship" | "Training Programs";
+  estimatedCost: string;
+  officialWebsiteUrl: string;
+  coverImage?: string;
+  campusDescription: string;
+  availablePrograms: string;
+  entryRequirements: string;
+  sourceUrl?: string;
+  dateDiscovered: string;
+  lastVerifiedDate: string;
+  detectionType: DetectionType;
+  status: IntelStatus;
+  confidence: number;
+  existingInstitutionId?: string;
+  changeDetails?: ChangeDetail[];
+  reviewNotes?: string;
+}
+
 export interface Announcement {
   id: string;
   title: string;
