@@ -12,6 +12,7 @@ import {
   Building2,
 
   GraduationCap,
+  Sparkles,
   Megaphone,
   LineChart,
   Bell,
@@ -31,6 +32,7 @@ const nav = [
   { key: "partners", path: "/admin/partners", label: "Partners & Licensing", icon: Building2 },
 
   { key: "scholarships", path: "/admin/scholarships", label: "Scholarships", icon: GraduationCap },
+  { key: "scholarship-intel", path: "/admin/scholarship-intel", label: "Scholarship Intel", icon: Sparkles },
   { key: "announcements", path: "/admin/announcements", label: "Announcements", icon: Megaphone },
   { key: "settings", path: "/admin/settings", label: "Platform Settings", icon: Settings },
 ];

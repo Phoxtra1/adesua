@@ -217,6 +217,43 @@ export interface Scholarship {
   closingAt?: string;
 }
 
+export type DetectionType = "NEW" | "UPDATE" | "CLOSED" | "REOPENED" | "REVIEW";
+export type IntelStatus = "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "REVIEW_LATER" | "ACTIONED";
+
+export interface ChangeDetail {
+  field: string;
+  label: string;
+  previousValue?: string;
+  newValue?: string;
+}
+
+export interface ScholarshipIntelRecord {
+  id: string;
+  scholarshipTitle: string;
+  provider: string;
+  institution: string;
+  country: string;
+  degreeLevel: string; // Target groups: SHS, TVET, Apprenticeship, Vocational, University, Technical University, Research/Fellowship, etc.
+  academicProgrammes: string;
+  fundingCoverage: "Partial" | "Fully funded" | string;
+  eligibilityRequirements: string;
+  languageProficiencyRequirement?: string; // only when explicitly required
+  openingDate?: string;
+  applicationDeadline?: string;
+  applicationMethod?: string;
+  officialApplicationUrl: string;
+  sourceUrl: string;
+  dateDiscovered: string;
+  lastVerifiedDate: string;
+  detectionType: DetectionType;
+  status: IntelStatus;
+  confidence: number; // 0-100 percentage score
+  existingScholarshipId?: string;
+  changeDetails?: ChangeDetail[];
+  reviewNotes?: string;
+  isGhanaianOpportunity?: boolean;
+}
+
 export interface Announcement {
   id: string;
   title: string;

@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { EmptyState } from "@/components/States";
 import { useEntitlement } from "@/hooks/useEntitlement";
+import { getScholarshipStatus } from "@/lib/scholarshipUtils";
 
 export default function UserScholarships() {
   const allScholarships = useApp((s) => s.scholarships);
@@ -61,50 +62,56 @@ export default function UserScholarships() {
         <EmptyState title="No scholarships listed" description="Check back later or adjust keywords." />
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((s) => (
-            <article
-              key={s.id}
-              className="group flex flex-col justify-between overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-bold font-serif text-[#0F172A] group-hover:text-[#5B3E96] line-clamp-1">
-                    {s.name}
-                  </h3>
-                  <button onClick={() => toggleSaved("scholarships", s.id)}>
-                    <Bookmark
-                      className={`h-4 w-4 transition-colors ${
-                        saved.scholarships.includes(s.id)
-                          ? "fill-[#E87A24] text-[#E87A24]"
-                          : "text-muted-foreground"
-                      }`}
-                    />
-                  </button>
+          {filtered.map((s) => {
+            const dateStatus = getScholarshipStatus(s.openingAt, s.closingAt);
+            return (
+              <article
+                key={s.id}
+                className="group flex flex-col justify-between overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="font-bold font-serif text-[#0F172A] group-hover:text-[#5B3E96] line-clamp-1">
+                      {s.name}
+                    </h3>
+                    <button onClick={() => toggleSaved("scholarships", s.id)}>
+                      <Bookmark
+                        className={`h-4 w-4 transition-colors ${
+                          saved.scholarships.includes(s.id)
+                            ? "fill-[#E87A24] text-[#E87A24]"
+                            : "text-muted-foreground"
+                        }`}
+                      />
+                    </button>
+                  </div>
+                  <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                    <MapPin className="h-3 w-3 shrink-0" />
+                    <span>{s.location}</span>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    <Badge variant="secondary" className="text-[10px] uppercase font-bold tracking-wider">
+                      {s.category}
+                    </Badge>
+                    <Badge className="bg-success/15 text-success text-[10px] uppercase font-bold tracking-wider border-none">
+                      {s.funding}
+                    </Badge>
+                    <Badge variant="outline" className={`text-[10px] ${dateStatus.badgeClass}`}>
+                      {dateStatus.label}
+                    </Badge>
+                  </div>
+                  <p className="mt-3 text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                    {s.description}
+                  </p>
                 </div>
-                <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                  <MapPin className="h-3 w-3 shrink-0" />
-                  <span>{s.location}</span>
-                </div>
-                <div className="mt-3 flex gap-1.5">
-                  <Badge variant="secondary" className="text-[10px] uppercase font-bold tracking-wider">
-                    {s.category}
-                  </Badge>
-                  <Badge className="bg-success/15 text-success text-[10px] uppercase font-bold tracking-wider border-none">
-                    {s.funding}
-                  </Badge>
-                </div>
-                <p className="mt-3 text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-                  {s.description}
-                </p>
-              </div>
 
-              <div className="mt-5 space-y-2">
-                <Button variant="outline" className="w-full text-xs font-semibold" onClick={() => handleOpenScholarship(s.id)}>
-                  View Scholarship
-                </Button>
-              </div>
-            </article>
-          ))}
+                <div className="mt-5 space-y-2">
+                  <Button variant="outline" className="w-full text-xs font-semibold" onClick={() => handleOpenScholarship(s.id)}>
+                    View Scholarship
+                  </Button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
 

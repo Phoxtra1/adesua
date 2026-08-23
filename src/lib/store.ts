@@ -10,6 +10,8 @@ import type {
   ProgressState,
   SavedState,
   Scholarship,
+  ScholarshipIntelRecord,
+  IntelStatus,
   UploadedDoc,
   User,
   UserStatus,
@@ -18,6 +20,7 @@ import type {
   CriticalThinkingLog,
   LeadershipActivity,
 } from "./types";
+import { dipaScholarshipIntelService, INITIAL_SCHOLARSHIP_INTEL } from "@/services/dipaScholarshipIntelService";
 import { detectLanguage, type LangCode } from "./i18n";
 import { generateAdesuaId, generateRecoveryId, isValidPin } from "./id-generator";
 
@@ -506,6 +509,7 @@ interface State {
   careers: Career[];
   institutions: Institution[];
   scholarships: Scholarship[];
+  scholarshipIntel: ScholarshipIntelRecord[];
   announcements: Announcement[];
   settings: PlatformSettings;
   audit: AuditEntry[];
@@ -513,6 +517,11 @@ interface State {
   competency: CompetencyData | null;
   progress: Record<string, ProgressState>;
   saved: Record<string, SavedState>;
+
+  runDipaIntelScan: () => Promise<{ addedCount: number; totalScanned: number }>;
+  updateScholarshipIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
+  createScholarshipFromIntel: (intelId: string) => Promise<Scholarship | null>;
+  applyIntelUpdateToScholarship: (intelId: string) => Promise<Scholarship | null>;
 
   init: () => () => void;
   refresh: () => Promise<void>;
@@ -628,6 +637,7 @@ type CacheShape = {
   careers: Career[];
   institutions: Institution[];
   scholarships: Scholarship[];
+  scholarshipIntel: ScholarshipIntelRecord[];
   announcements: Announcement[];
   users: User[];
   metrics: AdminMetrics | null;
@@ -676,6 +686,7 @@ export const useApp = create<State>()((set, get) => ({
   careers: cachedBoot.careers ?? [],
   institutions: cachedBoot.institutions ?? [],
   scholarships: cachedBoot.scholarships ?? [],
+  scholarshipIntel: (cachedBoot as any).scholarshipIntel ?? INITIAL_SCHOLARSHIP_INTEL,
   announcements: cachedBoot.announcements ?? [],
   audit: [],
   metrics: cachedBoot.metrics ?? null,
@@ -936,6 +947,7 @@ export const useApp = create<State>()((set, get) => ({
         careers: snap.careers,
         institutions: snap.institutions,
         scholarships: snap.scholarships,
+        scholarshipIntel: snap.scholarshipIntel,
         announcements: snap.announcements,
         users: snap.users,
         metrics: snap.metrics,
@@ -1103,6 +1115,7 @@ export const useApp = create<State>()((set, get) => ({
         careers: snap.careers,
         institutions: snap.institutions,
         scholarships: snap.scholarships,
+        scholarshipIntel: snap.scholarshipIntel,
         announcements: snap.announcements,
         users: snap.users,
         metrics: snap.metrics,
@@ -1461,6 +1474,53 @@ export const useApp = create<State>()((set, get) => ({
   removeScholarship: async (id) => {
     await callAdminPublish("scholarship", "delete", { id });
     await get().refresh();
+  },
+
+  runDipaIntelScan: async () => {
+    const { scholarships, scholarshipIntel } = get();
+    const result = await dipaScholarshipIntelService.runDipaDetection(scholarships, scholarshipIntel);
+    if (result.added.length > 0) {
+      const nextIntel = [...result.added, ...scholarshipIntel];
+      set({ scholarshipIntel: nextIntel });
+      writeCache({ ...readCache(), scholarshipIntel: nextIntel });
+    }
+    return { addedCount: result.added.length, totalScanned: result.totalScanned };
+  },
+
+  updateScholarshipIntelStatus: async (id, status, reviewNotes) => {
+    const nextIntel = get().scholarshipIntel.map((item) => {
+      if (item.id === id) {
+        return {
+          ...item,
+          status,
+          reviewNotes: reviewNotes !== undefined ? reviewNotes : item.reviewNotes,
+          lastVerifiedDate: new Date().toISOString(),
+        };
+      }
+      return item;
+    });
+    set({ scholarshipIntel: nextIntel });
+    writeCache({ ...readCache(), scholarshipIntel: nextIntel });
+  },
+
+  createScholarshipFromIntel: async (intelId) => {
+    const intel = get().scholarshipIntel.find((x) => x.id === intelId);
+    if (!intel) return null;
+    const newSchol = dipaScholarshipIntelService.createScholarshipFromIntelRecord(intel);
+    await get().saveScholarship(newSchol);
+    await get().updateScholarshipIntelStatus(intelId, "ACTIONED");
+    return newSchol;
+  },
+
+  applyIntelUpdateToScholarship: async (intelId) => {
+    const intel = get().scholarshipIntel.find((x) => x.id === intelId);
+    if (!intel || !intel.existingScholarshipId) return null;
+    const existingSchol = get().scholarships.find((s) => s.id === intel.existingScholarshipId);
+    if (!existingSchol) return null;
+    const updatedSchol = dipaScholarshipIntelService.applyIntelUpdateToScholarship(intel, existingSchol);
+    await get().saveScholarship(updatedSchol);
+    await get().updateScholarshipIntelStatus(intelId, "ACTIONED");
+    return updatedSchol;
   },
   saveAnnouncement: async (a) => {
     const annPayload = {
