@@ -268,17 +268,6 @@ export default function AdminScholarshipsIntel() {
             <p className="text-xs text-muted-foreground mt-0.5">Continuous discovery queue for approved scholarship opportunities</p>
           </div>
         </div>
-
-        <div className="flex items-center gap-2">
-          <Button
-            onClick={handleRunScan}
-            disabled={scanning}
-            className="bg-[#5B3E96] hover:bg-[#4a327d] text-white font-bold text-xs px-4 h-10 shadow-sm transition-all"
-          >
-            <RefreshCw className={`h-4 w-4 mr-2 ${scanning ? "animate-spin" : ""}`} />
-            {scanning ? "Dipa Searching Official Sources..." : "Run Dipa Detection"}
-          </Button>
-        </div>
       </div>
 
       {/* Dipa Real-Time Quota Banner */}

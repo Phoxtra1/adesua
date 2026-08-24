@@ -40,15 +40,15 @@ export function DipaQuotaBanner({ onRunScan, scanning }: DipaQuotaBannerProps) {
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-sm font-bold text-slate-900">
-                Dipa Real-Time Intelligence & Weekly Quota Limiter
+                Dipa Intelligence & Discovery Engine
               </h3>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-ping" />
-                Live Real-Time
+                Live Engine
               </span>
             </div>
             <p className="text-xs text-muted-foreground">
-              Professionalized weekly extraction policy: Limited to <span className="font-semibold text-slate-800">10 combined discoveries per week</span> across Careers, Institutions & Scholarships.
+              Weekly quota policy: <span className="font-semibold text-slate-800">10 combined items/week</span> across Careers, Institutions & Scholarships.
             </p>
           </div>
         </div>
@@ -60,7 +60,7 @@ export function DipaQuotaBanner({ onRunScan, scanning }: DipaQuotaBannerProps) {
             className="bg-[#5B3E96] hover:bg-[#4a327d] text-white font-bold text-xs px-4 h-9 shadow-sm shrink-0"
           >
             <RefreshCw className={`h-3.5 w-3.5 mr-2 ${scanning ? "animate-spin" : ""}`} />
-            {scanning ? "Dipa Scanning..." : "Run Dipa Detection"}
+            {scanning ? "Scanning Sources..." : "Run Dipa Discovery Scan"}
           </Button>
         )}
       </div>

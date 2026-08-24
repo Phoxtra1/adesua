@@ -1363,27 +1363,47 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   setUserStatus: async (id, status, note) => {
-    // Attempt backend RPC update first
-    const { error: rpcErr } = await supabase.rpc("set_user_status", {
-      _user_id: id,
-      _status: status,
-      _note: note ?? null,
-    });
+    // 1. Call backend admin edge function (uses service role to update profiles table permanently)
+    try {
+      await callAdminFn("approve-user", {
+        user_id: id,
+        status: status,
+        action: status,
+        note: note ?? null,
+      });
+    } catch (err: any) {
+      console.warn("callAdminFn approve-user failed, trying RPC/direct update fallback...", err);
+      const { error: rpcErr } = await supabase.rpc("set_user_status", {
+        _user_id: id,
+        _status: status,
+        _note: note ?? null,
+      });
 
-    if (rpcErr) {
-      console.warn("set_user_status RPC failed, trying direct table update fallback...", rpcErr);
-      const { error: directErr } = await supabase
-        .from("profiles")
-        .update({ status, updated_at: new Date().toISOString() })
-        .eq("id", id);
+      if (rpcErr) {
+        const { error: directErr } = await supabase
+          .from("profiles")
+          .update({ status, updated_at: new Date().toISOString() })
+          .eq("id", id);
 
-      if (directErr) {
-        console.error("Direct profile update also failed:", directErr);
-        throw new Error(rpcErr.message || directErr.message || "Unauthorized: Admin privileges required to update user status.");
+        if (directErr) {
+          console.error("Direct profile update also failed:", directErr);
+          throw new Error(err?.message || directErr.message || "Admin privileges required to update user status.");
+        }
       }
     }
 
-    // Mutate local state
+    // 2. Persist locally to localStorage so approved status survives refreshes & offline blips
+    if (status === "approved") {
+      try {
+        localStorage.setItem(`adesua_approved_user_${id}`, "true");
+      } catch {}
+    } else {
+      try {
+        localStorage.removeItem(`adesua_approved_user_${id}`);
+      } catch {}
+    }
+
+    // 3. Mutate local state immediately
     const timestamp = new Date().toISOString();
     const actionMap: Record<string, string> = {
       approved: "Approved",
@@ -1413,10 +1433,13 @@ export const useApp = create<State>()((set, get) => ({
       }),
     }));
 
+    // 4. Sync cache and refresh store state
+    const snap = get();
+    writeCache({ users: snap.users });
     try {
-      await get().refresh();
+      await get().refreshAdmin();
     } catch {
-      // ignore refresh errors
+      /* ignore */
     }
   },
 
