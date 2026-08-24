@@ -37,15 +37,14 @@ import type { InstitutionIntelRecord, DetectionType, IntelStatus, Institution } 
 
 export default function AdminInstitutions() {
   const institutions = useApp((s) => s.institutions);
-  const addInstitution = useApp((s) => s.addInstitution);
-  const updateInstitution = useApp((s) => s.updateInstitution);
-  const deleteInstitution = useApp((s) => s.deleteInstitution);
+  const saveInstitution = useApp((s) => s.saveInstitution);
+  const deleteInstitution = useApp((s) => s.removeInstitution);
 
   // Institution Intel hooks
   const institutionIntelRecords = useApp((s) => s.institutionIntel);
   const runDipaScan = useApp((s) => s.runDipaInstitutionIntelScan);
   const updateIntelStatus = useApp((s) => s.updateInstitutionIntelStatus);
-  const removeIntelRecord = useApp((s) => s.removeIntelRecord || s.removeInstitutionIntel);
+  const removeIntelRecord = useApp((s) => s.removeInstitutionIntel);
   const createFromIntel = useApp((s) => s.createInstitutionFromIntel);
   const applyUpdateFromIntel = useApp((s) => s.applyIntelUpdateToInstitution);
 
@@ -87,12 +86,12 @@ export default function AdminInstitutions() {
       setName(inst.name || "");
       setLocation(inst.location || "");
       setCategory(inst.category || "University");
-      setEstimatedCost(inst.estimatedCost || "");
+      setEstimatedCost(inst.fees || "");
       setWebsite(inst.website || "");
       setCover(inst.cover || "");
-      setCampusDescription(inst.campusDescription || "");
-      setAvailablePrograms(inst.availablePrograms || "");
-      setEntryRequirements(inst.entryRequirements || "");
+      setCampusDescription(inst.description || "");
+      setAvailablePrograms(inst.programs || "");
+      setEntryRequirements(inst.requirements || "");
     } else {
       setActiveInst(null);
       setName("");
@@ -123,22 +122,23 @@ export default function AdminInstitutions() {
       id: activeInst ? activeInst.id : uid(),
       name,
       location,
-      category,
-      estimatedCost,
+      category: category as Institution["category"],
+      fees: estimatedCost,
       website,
       cover: cover || "https://images.unsplash.com/photo-1562774053-701939374585?w=800&auto=format&fit=crop&q=60",
-      campusDescription,
-      availablePrograms,
-      entryRequirements,
+      description: campusDescription,
+      programs: availablePrograms,
+      requirements: entryRequirements,
+      createdAt: activeInst?.createdAt ?? new Date().toISOString(),
       published: activeInst ? activeInst.published : true,
     };
 
     try {
       if (activeInst) {
-        await updateInstitution(payload);
+        await saveInstitution(payload);
         toast.success(`Institution "${name}" updated successfully!`);
       } else {
-        await addInstitution(payload);
+        await saveInstitution(payload);
         toast.success(`Institution "${name}" created and published to user catalog!`);
       }
       setOpen(false);
@@ -149,7 +149,7 @@ export default function AdminInstitutions() {
 
   const setInstitutionPublished = async (inst: any, published: boolean) => {
     try {
-      await updateInstitution({ ...inst, published });
+      await saveInstitution({ ...inst, published });
       if (published) toast.success(`"${inst.name}" published directly to user catalog.`);
       else toast.warning(`"${inst.name}" reverted to draft mode.`);
     } catch (err) {
@@ -432,7 +432,7 @@ ${rec.entryRequirements}`;
                         </span>
                       </td>
                       <td className="p-4 font-semibold text-emerald-700">
-                        {inst.estimatedCost || "TBD"}
+                        {inst.fees || "TBD"}
                       </td>
                       <td className="p-4">
                         <Badge className={inst.published ? "bg-emerald-50 text-emerald-700 border-emerald-100 hover:bg-emerald-50" : "bg-slate-100 text-slate-700 hover:bg-slate-100"}>
