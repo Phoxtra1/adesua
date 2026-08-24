@@ -32,6 +32,7 @@ import {
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
 import { INSTITUTION_CATEGORIES } from "@/lib/institutionCategories";
+import { DipaQuotaBanner } from "@/components/admin/DipaQuotaBanner";
 import type { InstitutionIntelRecord, DetectionType, IntelStatus, Institution } from "@/lib/types";
 
 export default function AdminInstitutions() {
@@ -44,7 +45,7 @@ export default function AdminInstitutions() {
   const institutionIntelRecords = useApp((s) => s.institutionIntel);
   const runDipaScan = useApp((s) => s.runDipaInstitutionIntelScan);
   const updateIntelStatus = useApp((s) => s.updateInstitutionIntelStatus);
-  const removeIntelRecord = useApp((s) => s.removeInstitutionIntel);
+  const removeIntelRecord = useApp((s) => s.removeIntelRecord || s.removeInstitutionIntel);
   const createFromIntel = useApp((s) => s.createInstitutionFromIntel);
   const applyUpdateFromIntel = useApp((s) => s.applyIntelUpdateToInstitution);
 
@@ -161,10 +162,12 @@ export default function AdminInstitutions() {
     setScanning(true);
     try {
       const res = await runDipaScan();
-      if (res.addedCount > 0) {
-        toast.success(`Dipa scanned ${res.totalScanned} official educational sources: Discovered ${res.addedCount} new institution opportunities!`);
+      if (res.quotaReached) {
+        toast.info("Weekly extraction limit of 10 combined items reached for this week. Real-time detection remains active.");
+      } else if (res.addedCount > 0) {
+        toast.success(`Dipa discovered ${res.addedCount} new institution opportunities!`);
       } else {
-        toast.info(`Dipa scanned ${res.totalScanned} sources. All active institution intelligence records are up to date.`);
+        toast.info("Dipa scan complete: All active institution intelligence records are up to date.");
       }
     } catch (err) {
       toast.error("Dipa scan encountered a transient error.");
@@ -364,6 +367,9 @@ ${rec.entryRequirements}`;
           </Button>
         </div>
       </div>
+
+      {/* Dipa Real-Time Quota Banner */}
+      <DipaQuotaBanner onRunScan={handleRunScan} scanning={scanning} />
 
       {/* View Selector Tabs */}
       <div className="mb-6 flex items-center gap-2 border-b">

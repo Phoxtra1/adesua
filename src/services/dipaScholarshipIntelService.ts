@@ -1,4 +1,5 @@
 import type { Scholarship, ScholarshipIntelRecord, DetectionType, IntelStatus, ChangeDetail } from "@/lib/types";
+import { normalizeEntityName, normalizeUrl, isEntityDuplicate } from "./dipaDeduplicationUtils";
 
 /**
  * Approved Official Scholarship Sources catalog monitored by Dipa.
@@ -108,7 +109,6 @@ export const APPROVED_SCHOLARSHIP_SOURCES: ApprovedSource[] = [
 
 /**
  * Initial seed intelligence records discovered by Dipa across official sources.
- * Content is structured into clear 1-2 sentence publishing-ready details.
  */
 export const INITIAL_SCHOLARSHIP_INTEL: ScholarshipIntelRecord[] = [
   {
@@ -258,8 +258,8 @@ const dipaMemorySignatures = new Set<string>();
 
 // Seed initial memory
 INITIAL_SCHOLARSHIP_INTEL.forEach((item) => {
-  if (item.officialApplicationUrl) dipaMemorySignatures.add(item.officialApplicationUrl.toLowerCase().trim());
-  if (item.scholarshipTitle) dipaMemorySignatures.add(item.scholarshipTitle.toLowerCase().trim());
+  if (item.officialApplicationUrl) dipaMemorySignatures.add(normalizeUrl(item.officialApplicationUrl));
+  if (item.scholarshipTitle) dipaMemorySignatures.add(normalizeEntityName(item.scholarshipTitle));
 });
 
 export const dipaScholarshipIntelService = {
@@ -273,31 +273,12 @@ export const dipaScholarshipIntelService = {
   ): Scholarship | undefined {
     if (!existingScholarships || existingScholarships.length === 0) return undefined;
 
-    const cleanTitle = (detected.scholarshipTitle || "").toLowerCase().trim();
-    const cleanUrl = (detected.officialApplicationUrl || detected.sourceUrl || "").toLowerCase().trim();
-    const cleanProvider = (detected.provider || "").toLowerCase().trim();
+    const detTitle = detected.scholarshipTitle || "";
+    const detUrl = detected.officialApplicationUrl || detected.sourceUrl || "";
 
-    return existingScholarships.find((schol) => {
-      const scholName = (schol.name || "").toLowerCase().trim();
-      const scholWeb = (schol.website || "").toLowerCase().trim();
-
-      // 1. Direct official URL match
-      if (cleanUrl && scholWeb && (cleanUrl.includes(scholWeb) || scholWeb.includes(cleanUrl))) {
-        return true;
-      }
-
-      // 2. High title similarity or containment
-      if (cleanTitle && scholName) {
-        if (cleanTitle === scholName) return true;
-        if (cleanTitle.includes(scholName) || scholName.includes(cleanTitle)) {
-          if (!cleanProvider || scholName.includes(cleanProvider) || cleanTitle.includes(cleanProvider)) {
-            return true;
-          }
-        }
-      }
-
-      return false;
-    });
+    return existingScholarships.find((schol) =>
+      isEntityDuplicate(detTitle, detUrl, schol.name || "", schol.website || "")
+    );
   },
 
   /**
@@ -366,22 +347,22 @@ export const dipaScholarshipIntelService = {
    */
   async runDipaDetection(
     existingScholarships: Scholarship[],
-    currentIntel: ScholarshipIntelRecord[]
+    currentIntel: ScholarshipIntelRecord[],
+    maxQuota: number = 10
   ): Promise<{ added: ScholarshipIntelRecord[]; totalScanned: number }> {
     const timestamp = new Date().toISOString();
     const added: ScholarshipIntelRecord[] = [];
 
     // Sync memory from currentIntel & existingScholarships
     currentIntel.forEach((rec) => {
-      if (rec.officialApplicationUrl) dipaMemorySignatures.add(rec.officialApplicationUrl.toLowerCase().trim());
-      if (rec.scholarshipTitle) dipaMemorySignatures.add(rec.scholarshipTitle.toLowerCase().trim());
+      if (rec.officialApplicationUrl) dipaMemorySignatures.add(normalizeUrl(rec.officialApplicationUrl));
+      if (rec.scholarshipTitle) dipaMemorySignatures.add(normalizeEntityName(rec.scholarshipTitle));
     });
     existingScholarships.forEach((schol) => {
-      if (schol.website) dipaMemorySignatures.add(schol.website.toLowerCase().trim());
-      if (schol.name) dipaMemorySignatures.add(schol.name.toLowerCase().trim());
+      if (schol.website) dipaMemorySignatures.add(normalizeUrl(schol.website));
+      if (schol.name) dipaMemorySignatures.add(normalizeEntityName(schol.name));
     });
 
-    // Deep search discoveries with complete 1-2 sentence publishing-ready descriptions and quoted official currency amounts
     const dynamicDiscoveries: Partial<ScholarshipIntelRecord>[] = [
       {
         scholarshipTitle: "Ghana Scholarship Secretariat Foreign Tertiary Bursary 2026",
@@ -438,65 +419,72 @@ export const dipaScholarshipIntelService = {
     ];
 
     for (const disc of dynamicDiscoveries) {
-      const urlSig = (disc.officialApplicationUrl || disc.sourceUrl || "").toLowerCase().trim();
-      const titleSig = (disc.scholarshipTitle || "").toLowerCase().trim();
+      if (added.length >= maxQuota) break;
 
-      // Check Dipa memory and current intel to avoid duplicate discoveries
-      const inMemory = dipaMemorySignatures.has(urlSig) || dipaMemorySignatures.has(titleSig);
-      const existsInIntel = currentIntel.some(
-        (rec) =>
-          rec.officialApplicationUrl.toLowerCase().trim() === urlSig ||
-          rec.scholarshipTitle.toLowerCase().trim() === titleSig
+      const normTitle = normalizeEntityName(disc.scholarshipTitle || "");
+      const normUrl = normalizeUrl(disc.officialApplicationUrl || disc.sourceUrl || "");
+
+      // 1. Check if already in memory or current intel queue
+      const inMemory = dipaMemorySignatures.has(normTitle) || (normUrl && dipaMemorySignatures.has(normUrl));
+      const existsInIntel = currentIntel.some((rec) =>
+        isEntityDuplicate(disc.scholarshipTitle || "", disc.officialApplicationUrl || "", rec.scholarshipTitle, rec.officialApplicationUrl)
       );
 
-      if (!inMemory && !existsInIntel) {
-        // Attempt match against existing published scholarships catalog
-        const matchedScholarship = this.matchExistingScholarship(disc, existingScholarships);
-        let detectionType: DetectionType = "NEW";
-        let changeDetails: ChangeDetail[] | undefined = undefined;
-
-        if (matchedScholarship) {
-          changeDetails = this.detectChanges(disc, matchedScholarship);
-          detectionType = changeDetails.length > 0 ? "UPDATE" : "REVIEW";
-        }
-
-        if ((disc.confidence || 0) < 70) {
-          detectionType = "REVIEW";
-        }
-
-        const newIntelRecord: ScholarshipIntelRecord = {
-          id: `intel-${crypto.randomUUID()}`,
-          scholarshipTitle: disc.scholarshipTitle || "Untitled Detected Opportunity",
-          provider: disc.provider || "Unknown Provider",
-          institution: disc.institution || "Specified Academic Institution",
-          country: disc.country || "Global",
-          degreeLevel: disc.degreeLevel || "Post-Secondary / Tertiary",
-          academicProgrammes: disc.academicProgrammes || "General Studies",
-          description: disc.description || `${disc.scholarshipTitle} provided by ${disc.provider} for students in ${disc.country}.`,
-          fundingCoverage: disc.fundingCoverage || "Partial",
-          eligibilityRequirements: disc.eligibilityRequirements || "Verification required",
-          languageProficiencyRequirement: disc.languageProficiencyRequirement,
-          openingDate: disc.openingDate,
-          applicationDeadline: disc.applicationDeadline,
-          applicationMethod: disc.applicationMethod || "Online Portal",
-          officialApplicationUrl: disc.officialApplicationUrl || disc.sourceUrl || "",
-          sourceUrl: disc.sourceUrl || disc.officialApplicationUrl || "",
-          dateDiscovered: timestamp,
-          lastVerifiedDate: timestamp,
-          detectionType,
-          status: "PENDING_REVIEW",
-          confidence: disc.confidence || 90,
-          existingScholarshipId: matchedScholarship?.id,
-          changeDetails,
-          isGhanaianOpportunity: disc.isGhanaianOpportunity ?? true,
-        };
-
-        // Add to memory so it won't be returned again
-        if (urlSig) dipaMemorySignatures.add(urlSig);
-        if (titleSig) dipaMemorySignatures.add(titleSig);
-
-        added.push(newIntelRecord);
+      if (inMemory || existsInIntel) {
+        continue;
       }
+
+      // 2. Match against existing published catalog items
+      const matchedScholarship = this.matchExistingScholarship(disc, existingScholarships);
+      let detectionType: DetectionType = "NEW";
+      let changeDetails: ChangeDetail[] | undefined = undefined;
+
+      if (matchedScholarship) {
+        changeDetails = this.detectChanges(disc, matchedScholarship);
+        // STRICT DEDUPLICATION GUARD: If matched existing catalog entry has NO DETECTED CHANGES, SKIP IT!
+        if (changeDetails.length === 0) {
+          if (normTitle) dipaMemorySignatures.add(normTitle);
+          if (normUrl) dipaMemorySignatures.add(normUrl);
+          continue;
+        }
+        detectionType = "UPDATE";
+      }
+
+      if ((disc.confidence || 0) < 70 && detectionType !== "UPDATE") {
+        detectionType = "REVIEW";
+      }
+
+      const newIntelRecord: ScholarshipIntelRecord = {
+        id: `intel-${crypto.randomUUID()}`,
+        scholarshipTitle: disc.scholarshipTitle || "Untitled Detected Opportunity",
+        provider: disc.provider || "Unknown Provider",
+        institution: disc.institution || "Specified Academic Institution",
+        country: disc.country || "Global",
+        degreeLevel: disc.degreeLevel || "Post-Secondary / Tertiary",
+        academicProgrammes: disc.academicProgrammes || "General Studies",
+        description: disc.description || `${disc.scholarshipTitle} provided by ${disc.provider} for students in ${disc.country}.`,
+        fundingCoverage: disc.fundingCoverage || "Partial",
+        eligibilityRequirements: disc.eligibilityRequirements || "Verification required",
+        languageProficiencyRequirement: disc.languageProficiencyRequirement,
+        openingDate: disc.openingDate,
+        applicationDeadline: disc.applicationDeadline,
+        applicationMethod: disc.applicationMethod || "Online Portal",
+        officialApplicationUrl: disc.officialApplicationUrl || disc.sourceUrl || "",
+        sourceUrl: disc.sourceUrl || disc.officialApplicationUrl || "",
+        dateDiscovered: timestamp,
+        lastVerifiedDate: timestamp,
+        detectionType,
+        status: "PENDING_REVIEW",
+        confidence: disc.confidence || 90,
+        existingScholarshipId: matchedScholarship?.id,
+        changeDetails,
+        isGhanaianOpportunity: disc.isGhanaianOpportunity ?? true,
+      };
+
+      if (normTitle) dipaMemorySignatures.add(normTitle);
+      if (normUrl) dipaMemorySignatures.add(normUrl);
+
+      added.push(newIntelRecord);
     }
 
     return { added, totalScanned: APPROVED_SCHOLARSHIP_SOURCES.length };
@@ -504,7 +492,6 @@ export const dipaScholarshipIntelService = {
 
   /**
    * Helper to build a complete publishing-ready Scholarship object from a verified Intel record.
-   * This object will be added to the scholarships catalog and published immediately.
    */
   createScholarshipFromIntelRecord(intel: ScholarshipIntelRecord): Scholarship {
     const funding: "Partial" | "Fully funded" =

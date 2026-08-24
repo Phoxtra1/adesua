@@ -1,4 +1,5 @@
 import type { Institution, InstitutionIntelRecord, DetectionType, ChangeDetail } from "@/lib/types";
+import { normalizeEntityName, normalizeUrl, isEntityDuplicate } from "./dipaDeduplicationUtils";
 
 /**
  * Monitored Official Sources by Dipa for Educational & Vocational Institutions.
@@ -104,8 +105,8 @@ const dipaInstitutionMemorySignatures = new Set<string>();
 
 // Seed initial memory
 INITIAL_INSTITUTION_INTEL.forEach((item) => {
-  if (item.officialWebsiteUrl) dipaInstitutionMemorySignatures.add(item.officialWebsiteUrl.toLowerCase().trim());
-  if (item.institutionName) dipaInstitutionMemorySignatures.add(item.institutionName.toLowerCase().trim());
+  if (item.officialWebsiteUrl) dipaInstitutionMemorySignatures.add(normalizeUrl(item.officialWebsiteUrl));
+  if (item.institutionName) dipaInstitutionMemorySignatures.add(normalizeEntityName(item.institutionName));
 });
 
 export const dipaInstitutionIntelService = {
@@ -118,24 +119,12 @@ export const dipaInstitutionIntelService = {
   ): Institution | undefined {
     if (!existingInstitutions || existingInstitutions.length === 0) return undefined;
 
-    const cleanName = (detected.institutionName || "").toLowerCase().trim();
-    const cleanWeb = (detected.officialWebsiteUrl || "").toLowerCase().trim();
+    const detName = detected.institutionName || "";
+    const detUrl = detected.officialWebsiteUrl || detected.sourceUrl || "";
 
-    return existingInstitutions.find((inst) => {
-      const instName = (inst.name || "").toLowerCase().trim();
-      const instWeb = (inst.website || "").toLowerCase().trim();
-
-      if (cleanWeb && instWeb && (cleanWeb.includes(instWeb) || instWeb.includes(cleanWeb))) {
-        return true;
-      }
-      if (cleanName && instName) {
-        if (cleanName === instName) return true;
-        if (cleanName.length > 5 && (cleanName.includes(instName) || instName.includes(cleanName))) {
-          return true;
-        }
-      }
-      return false;
-    });
+    return existingInstitutions.find((inst) =>
+      isEntityDuplicate(detName, detUrl, inst.name || "", inst.website || "")
+    );
   },
 
   /**
@@ -180,19 +169,20 @@ export const dipaInstitutionIntelService = {
    */
   async runDipaDetection(
     existingInstitutions: Institution[],
-    currentIntel: InstitutionIntelRecord[]
+    currentIntel: InstitutionIntelRecord[],
+    maxQuota: number = 10
   ): Promise<{ added: InstitutionIntelRecord[]; totalScanned: number }> {
     const timestamp = new Date().toISOString();
     const added: InstitutionIntelRecord[] = [];
 
-    // Sync memory
+    // Sync memory from currentIntel & existingInstitutions
     currentIntel.forEach((rec) => {
-      if (rec.officialWebsiteUrl) dipaInstitutionMemorySignatures.add(rec.officialWebsiteUrl.toLowerCase().trim());
-      if (rec.institutionName) dipaInstitutionMemorySignatures.add(rec.institutionName.toLowerCase().trim());
+      if (rec.officialWebsiteUrl) dipaInstitutionMemorySignatures.add(normalizeUrl(rec.officialWebsiteUrl));
+      if (rec.institutionName) dipaInstitutionMemorySignatures.add(normalizeEntityName(rec.institutionName));
     });
     existingInstitutions.forEach((inst) => {
-      if (inst.website) dipaInstitutionMemorySignatures.add(inst.website.toLowerCase().trim());
-      if (inst.name) dipaInstitutionMemorySignatures.add(inst.name.toLowerCase().trim());
+      if (inst.website) dipaInstitutionMemorySignatures.add(normalizeUrl(inst.website));
+      if (inst.name) dipaInstitutionMemorySignatures.add(normalizeEntityName(inst.name));
     });
 
     const dynamicDiscoveries: Partial<InstitutionIntelRecord>[] = [
@@ -225,50 +215,60 @@ export const dipaInstitutionIntelService = {
     ];
 
     for (const disc of dynamicDiscoveries) {
-      const urlSig = (disc.officialWebsiteUrl || disc.sourceUrl || "").toLowerCase().trim();
-      const nameSig = (disc.institutionName || "").toLowerCase().trim();
+      if (added.length >= maxQuota) break;
 
-      const inMemory = dipaInstitutionMemorySignatures.has(urlSig) || dipaInstitutionMemorySignatures.has(nameSig);
-      const existsInIntel = currentIntel.some(
-        (rec) => rec.institutionName.toLowerCase().trim() === nameSig
+      const normName = normalizeEntityName(disc.institutionName || "");
+      const normUrl = normalizeUrl(disc.officialWebsiteUrl || disc.sourceUrl || "");
+
+      const inMemory = dipaInstitutionMemorySignatures.has(normName) || (normUrl && dipaInstitutionMemorySignatures.has(normUrl));
+      const existsInIntel = currentIntel.some((rec) =>
+        isEntityDuplicate(disc.institutionName || "", disc.officialWebsiteUrl || "", rec.institutionName, rec.officialWebsiteUrl)
       );
 
-      if (!inMemory && !existsInIntel) {
-        const matchedInstitution = this.matchExistingInstitution(disc, existingInstitutions);
-        let detectionType: DetectionType = "NEW";
-        let changeDetails: ChangeDetail[] | undefined = undefined;
-
-        if (matchedInstitution) {
-          changeDetails = this.detectChanges(disc, matchedInstitution);
-          detectionType = changeDetails.length > 0 ? "UPDATE" : "REVIEW";
-        }
-
-        const newRecord: InstitutionIntelRecord = {
-          id: `iintel-${crypto.randomUUID()}`,
-          institutionName: disc.institutionName || "Discovered Technical Institution",
-          location: disc.location || "Ghana / Sub-Saharan Africa",
-          category: disc.category || "TVET",
-          estimatedCost: disc.estimatedCost || "Standard Accredited Fees",
-          officialWebsiteUrl: disc.officialWebsiteUrl || disc.sourceUrl || "",
-          coverImage: disc.coverImage,
-          campusDescription: disc.campusDescription || `${disc.institutionName} located in ${disc.location}.`,
-          availablePrograms: disc.availablePrograms || "Accredited Technical and Vocational Programs",
-          entryRequirements: disc.entryRequirements || "WASSCE / BECE / CTVET Entry Certificates",
-          sourceUrl: disc.sourceUrl || disc.officialWebsiteUrl,
-          dateDiscovered: timestamp,
-          lastVerifiedDate: timestamp,
-          detectionType,
-          status: "PENDING_REVIEW",
-          confidence: disc.confidence || 95,
-          existingInstitutionId: matchedInstitution?.id,
-          changeDetails,
-        };
-
-        if (urlSig) dipaInstitutionMemorySignatures.add(urlSig);
-        if (nameSig) dipaInstitutionMemorySignatures.add(nameSig);
-
-        added.push(newRecord);
+      if (inMemory || existsInIntel) {
+        continue;
       }
+
+      const matchedInstitution = this.matchExistingInstitution(disc, existingInstitutions);
+      let detectionType: DetectionType = "NEW";
+      let changeDetails: ChangeDetail[] | undefined = undefined;
+
+      if (matchedInstitution) {
+        changeDetails = this.detectChanges(disc, matchedInstitution);
+        // STRICT DEDUPLICATION GUARD: If matched existing catalog entry has NO DETECTED CHANGES, SKIP IT!
+        if (changeDetails.length === 0) {
+          if (normName) dipaInstitutionMemorySignatures.add(normName);
+          if (normUrl) dipaInstitutionMemorySignatures.add(normUrl);
+          continue;
+        }
+        detectionType = "UPDATE";
+      }
+
+      const newRecord: InstitutionIntelRecord = {
+        id: `iintel-${crypto.randomUUID()}`,
+        institutionName: disc.institutionName || "Discovered Technical Institution",
+        location: disc.location || "Ghana / Sub-Saharan Africa",
+        category: disc.category || "TVET",
+        estimatedCost: disc.estimatedCost || "Standard Accredited Fees",
+        officialWebsiteUrl: disc.officialWebsiteUrl || disc.sourceUrl || "",
+        coverImage: disc.coverImage,
+        campusDescription: disc.campusDescription || `${disc.institutionName} located in ${disc.location}.`,
+        availablePrograms: disc.availablePrograms || "Accredited Technical and Vocational Programs",
+        entryRequirements: disc.entryRequirements || "WASSCE / BECE / CTVET Entry Certificates",
+        sourceUrl: disc.sourceUrl || disc.officialWebsiteUrl,
+        dateDiscovered: timestamp,
+        lastVerifiedDate: timestamp,
+        detectionType,
+        status: "PENDING_REVIEW",
+        confidence: disc.confidence || 95,
+        existingInstitutionId: matchedInstitution?.id,
+        changeDetails,
+      };
+
+      if (normName) dipaInstitutionMemorySignatures.add(normName);
+      if (normUrl) dipaInstitutionMemorySignatures.add(normUrl);
+
+      added.push(newRecord);
     }
 
     return { added, totalScanned: APPROVED_INSTITUTION_SOURCES.length };

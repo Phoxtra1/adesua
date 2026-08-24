@@ -31,6 +31,7 @@ import {
   Trash2
 } from "lucide-react";
 import { toast } from "sonner";
+import { DipaQuotaBanner } from "@/components/admin/DipaQuotaBanner";
 import type { ScholarshipIntelRecord, DetectionType, IntelStatus } from "@/lib/types";
 import { getScholarshipStatus, formatIntelRecordToCopyableText } from "@/lib/scholarshipUtils";
 
@@ -62,14 +63,16 @@ export default function AdminScholarshipsIntel() {
   const handleRunScan = async () => {
     setScanning(true);
     try {
-      const res = await runDipaScan();
-      if (res.addedCount > 0) {
-        toast.success(`Dipa scanned ${res.totalScanned} official sources: Discovered ${res.addedCount} new intelligence updates!`);
+      const result = await runDipaScan();
+      if (result.quotaReached) {
+        toast.info("Weekly extraction limit of 10 combined items reached for this week. Real-time detection remains active.");
+      } else if (result.addedCount > 0) {
+        toast.success(`Dipa discovered ${result.addedCount} new intelligence records!`);
       } else {
-        toast.info(`Dipa scanned ${res.totalScanned} official sources. All active intelligence records are up to date.`);
+        toast.info("Dipa scan complete: No new non-duplicate updates found across monitored sources.");
       }
     } catch (err) {
-      toast.error("Dipa background scan encountered a transient error.");
+      toast.error("Failed to run Dipa detection scan.");
     } finally {
       setScanning(false);
     }
@@ -277,6 +280,9 @@ export default function AdminScholarshipsIntel() {
           </Button>
         </div>
       </div>
+
+      {/* Dipa Real-Time Quota Banner */}
+      <DipaQuotaBanner onRunScan={handleRunScan} scanning={scanning} />
 
       {/* Overview Metrics Cards */}
       <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">

@@ -66,9 +66,13 @@ export default function Pending() {
     return <Navigate to="/" replace />;
   }
 
-  // 3. If user is approved, redirect to dashboard or admin
-  if (user && user.status === "approved") {
-    return <Navigate to={user.accountType === "admin" ? "/admin" : "/dashboard"} replace />;
+  // 3. If user is approved (or cached as approved), redirect to dashboard or admin
+  const isLocallyApproved =
+    user?.status === "approved" ||
+    (currentUserId && localStorage.getItem(`adesua_approved_user_${currentUserId}`) === "true");
+
+  if (isLocallyApproved) {
+    return <Navigate to={user?.accountType === "admin" ? "/admin" : "/dashboard"} replace />;
   }
 
   const learnerNotifications = notifications.filter(

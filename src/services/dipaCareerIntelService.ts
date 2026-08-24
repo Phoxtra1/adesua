@@ -1,4 +1,5 @@
 import type { Career, CareerIntelRecord, DetectionType, ChangeDetail } from "@/lib/types";
+import { normalizeEntityName, normalizeUrl, isEntityDuplicate } from "./dipaDeduplicationUtils";
 
 /**
  * Approved Official Sources Monitored by Dipa for Emerging Careers, Skills & Labor Market Intelligence.
@@ -131,8 +132,8 @@ const dipaCareerMemorySignatures = new Set<string>();
 
 // Seed initial memory
 INITIAL_CAREER_INTEL.forEach((item) => {
-  if (item.sourceUrl) dipaCareerMemorySignatures.add(item.sourceUrl.toLowerCase().trim());
-  if (item.careerTitle) dipaCareerMemorySignatures.add(item.careerTitle.toLowerCase().trim());
+  if (item.sourceUrl) dipaCareerMemorySignatures.add(normalizeUrl(item.sourceUrl));
+  if (item.careerTitle) dipaCareerMemorySignatures.add(normalizeEntityName(item.careerTitle));
 });
 
 export const dipaCareerIntelService = {
@@ -145,15 +146,12 @@ export const dipaCareerIntelService = {
   ): Career | undefined {
     if (!existingCareers || existingCareers.length === 0) return undefined;
 
-    const cleanTitle = (detected.careerTitle || "").toLowerCase().trim();
-    return existingCareers.find((c) => {
-      const existingName = (c.name || "").toLowerCase().trim();
-      if (cleanTitle === existingName) return true;
-      if (cleanTitle.length > 5 && (cleanTitle.includes(existingName) || existingName.includes(cleanTitle))) {
-        return true;
-      }
-      return false;
-    });
+    const detTitle = detected.careerTitle || "";
+    const detUrl = detected.sourceUrl || "";
+
+    return existingCareers.find((c) =>
+      isEntityDuplicate(detTitle, detUrl, c.name || "", "")
+    );
   },
 
   /**
@@ -198,18 +196,19 @@ export const dipaCareerIntelService = {
    */
   async runDipaDetection(
     existingCareers: Career[],
-    currentIntel: CareerIntelRecord[]
+    currentIntel: CareerIntelRecord[],
+    maxQuota: number = 10
   ): Promise<{ added: CareerIntelRecord[]; totalScanned: number }> {
     const timestamp = new Date().toISOString();
     const added: CareerIntelRecord[] = [];
 
     // Sync memory from currentIntel & existingCareers
     currentIntel.forEach((rec) => {
-      if (rec.sourceUrl) dipaCareerMemorySignatures.add(rec.sourceUrl.toLowerCase().trim());
-      if (rec.careerTitle) dipaCareerMemorySignatures.add(rec.careerTitle.toLowerCase().trim());
+      if (rec.sourceUrl) dipaCareerMemorySignatures.add(normalizeUrl(rec.sourceUrl));
+      if (rec.careerTitle) dipaCareerMemorySignatures.add(normalizeEntityName(rec.careerTitle));
     });
     existingCareers.forEach((c) => {
-      if (c.name) dipaCareerMemorySignatures.add(c.name.toLowerCase().trim());
+      if (c.name) dipaCareerMemorySignatures.add(normalizeEntityName(c.name));
     });
 
     // Deep search discoveries for modern, emerging, and missing careers
@@ -255,56 +254,66 @@ export const dipaCareerIntelService = {
     ];
 
     for (const disc of dynamicDiscoveries) {
-      const urlSig = (disc.sourceUrl || "").toLowerCase().trim();
-      const titleSig = (disc.careerTitle || "").toLowerCase().trim();
+      if (added.length >= maxQuota) break;
 
-      const inMemory = dipaCareerMemorySignatures.has(urlSig) || dipaCareerMemorySignatures.has(titleSig);
-      const existsInIntel = currentIntel.some(
-        (rec) => rec.careerTitle.toLowerCase().trim() === titleSig
+      const normTitle = normalizeEntityName(disc.careerTitle || "");
+      const normUrl = normalizeUrl(disc.sourceUrl || "");
+
+      const inMemory = dipaCareerMemorySignatures.has(normTitle) || (normUrl && dipaCareerMemorySignatures.has(normUrl));
+      const existsInIntel = currentIntel.some((rec) =>
+        isEntityDuplicate(disc.careerTitle || "", disc.sourceUrl || "", rec.careerTitle, rec.sourceUrl || "")
       );
 
-      if (!inMemory && !existsInIntel) {
-        const matchedCareer = this.matchExistingCareer(disc, existingCareers);
-        let detectionType: DetectionType = "NEW";
-        let changeDetails: ChangeDetail[] | undefined = undefined;
-
-        if (matchedCareer) {
-          changeDetails = this.detectChanges(disc, matchedCareer);
-          detectionType = changeDetails.length > 0 ? "UPDATE" : "REVIEW";
-        }
-
-        const newRecord: CareerIntelRecord = {
-          id: `cintel-${crypto.randomUUID()}`,
-          careerTitle: disc.careerTitle || "Emerging Professional Career",
-          category: disc.category || "General Industry",
-          focusPrograms: disc.focusPrograms || "Relevant Diploma / Technical Training",
-          description: disc.description || `${disc.careerTitle} in ${disc.category}.`,
-          estimatedIncome: disc.estimatedIncome || "Competitive Market Income",
-          jurisdictionRelevance: disc.jurisdictionRelevance || "High Demand in Ghana & West Africa",
-          academicRequirements: disc.academicRequirements || "Relevant Diploma, HND or Degree",
-          hasApprenticeshipOption: disc.hasApprenticeshipOption || "Apprenticeship pathways available",
-          hybridAdaptability: disc.hybridAdaptability || "Hybrid Adaptable",
-          marketOpportunities: disc.marketOpportunities || "Strong growth trajectory",
-          benefits: disc.benefits || "Career stability and professional growth",
-          risks: disc.risks || "Standard industry risks",
-          challenges: disc.challenges || "Technical adaptation requirements",
-          thinkDeeperScenario: disc.thinkDeeperScenario,
-          coverImage: disc.coverImage,
-          sourceUrl: disc.sourceUrl,
-          dateDiscovered: timestamp,
-          lastVerifiedDate: timestamp,
-          detectionType,
-          status: "PENDING_REVIEW",
-          confidence: disc.confidence || 92,
-          existingCareerId: matchedCareer?.id,
-          changeDetails,
-        };
-
-        if (urlSig) dipaCareerMemorySignatures.add(urlSig);
-        if (titleSig) dipaCareerMemorySignatures.add(titleSig);
-
-        added.push(newRecord);
+      if (inMemory || existsInIntel) {
+        continue;
       }
+
+      const matchedCareer = this.matchExistingCareer(disc, existingCareers);
+      let detectionType: DetectionType = "NEW";
+      let changeDetails: ChangeDetail[] | undefined = undefined;
+
+      if (matchedCareer) {
+        changeDetails = this.detectChanges(disc, matchedCareer);
+        // STRICT DEDUPLICATION GUARD: If matched existing catalog entry has NO DETECTED CHANGES, SKIP IT!
+        if (changeDetails.length === 0) {
+          if (normTitle) dipaCareerMemorySignatures.add(normTitle);
+          if (normUrl) dipaCareerMemorySignatures.add(normUrl);
+          continue;
+        }
+        detectionType = "UPDATE";
+      }
+
+      const newRecord: CareerIntelRecord = {
+        id: `cintel-${crypto.randomUUID()}`,
+        careerTitle: disc.careerTitle || "Emerging Professional Career",
+        category: disc.category || "General Industry",
+        focusPrograms: disc.focusPrograms || "Relevant Diploma / Technical Training",
+        description: disc.description || `${disc.careerTitle} in ${disc.category}.`,
+        estimatedIncome: disc.estimatedIncome || "Competitive Market Income",
+        jurisdictionRelevance: disc.jurisdictionRelevance || "High Demand in Ghana & West Africa",
+        academicRequirements: disc.academicRequirements || "Relevant Diploma, HND or Degree",
+        hasApprenticeshipOption: disc.hasApprenticeshipOption || "Apprenticeship pathways available",
+        hybridAdaptability: disc.hybridAdaptability || "Hybrid Adaptable",
+        marketOpportunities: disc.marketOpportunities || "Strong growth trajectory",
+        benefits: disc.benefits || "Career stability and professional growth",
+        risks: disc.risks || "Standard industry risks",
+        challenges: disc.challenges || "Technical adaptation requirements",
+        thinkDeeperScenario: disc.thinkDeeperScenario,
+        coverImage: disc.coverImage,
+        sourceUrl: disc.sourceUrl,
+        dateDiscovered: timestamp,
+        lastVerifiedDate: timestamp,
+        detectionType,
+        status: "PENDING_REVIEW",
+        confidence: disc.confidence || 92,
+        existingCareerId: matchedCareer?.id,
+        changeDetails,
+      };
+
+      if (normTitle) dipaCareerMemorySignatures.add(normTitle);
+      if (normUrl) dipaCareerMemorySignatures.add(normUrl);
+
+      added.push(newRecord);
     }
 
     return { added, totalScanned: APPROVED_CAREER_SOURCES.length };

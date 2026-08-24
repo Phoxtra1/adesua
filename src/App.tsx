@@ -82,7 +82,9 @@ function StoreBootstrap() {
 function RequireUser({ children }: { children: ReactElement }) {
   const ready = useApp((s) => s.ready);
   const currentUserId = useApp((s) => s.currentUserId);
-  const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId));
+  const users = useApp((s) => s.users);
+  const user = users.find((u) => u.id === currentUserId);
+
   if (!ready) {
     return (
       <div className="fixed inset-0 flex items-center justify-center bg-[#FAF6F0]">
@@ -90,12 +92,35 @@ function RequireUser({ children }: { children: ReactElement }) {
       </div>
     );
   }
-  // Signed in, but the profile row has not arrived yet (freshly registered users).
-  // Never bounce these users back to the homepage - send them to the pending screen.
-  if (!user && currentUserId) return <Navigate to="/pending" replace />;
-  if (!user) return <Navigate to="/" replace />;
-  if (user.accountType === "admin") return <Navigate to="/admin" replace />;
-  if (user.status !== "approved") return <Navigate to="/pending" replace />;
+
+  // Not signed in at all
+  if (!currentUserId && !user) return <Navigate to="/" replace />;
+
+  const isLocallyApproved =
+    user?.status === "approved" ||
+    (currentUserId && localStorage.getItem(`adesua_approved_user_${currentUserId}`) === "true");
+
+  if (user?.accountType === "admin") return <Navigate to="/admin" replace />;
+
+  if (isLocallyApproved) {
+    if (user && user.status === "approved") {
+      try {
+        localStorage.setItem(`adesua_approved_user_${user.id}`, "true");
+      } catch {}
+    }
+    return children;
+  }
+
+  // Explicitly pending/rejected/info requested states
+  if (user && (user.status === "pending" || user.status === "info_requested" || user.status === "rejected")) {
+    return <Navigate to="/pending" replace />;
+  }
+
+  // If session exists but network drop delayed profile hydration, preserve dashboard access
+  if (currentUserId && !user) {
+    return children;
+  }
+
   return children;
 }
 

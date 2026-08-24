@@ -25,6 +25,7 @@ import type {
 import { dipaScholarshipIntelService, INITIAL_SCHOLARSHIP_INTEL } from "@/services/dipaScholarshipIntelService";
 import { dipaCareerIntelService, INITIAL_CAREER_INTEL } from "@/services/dipaCareerIntelService";
 import { dipaInstitutionIntelService, INITIAL_INSTITUTION_INTEL } from "@/services/dipaInstitutionIntelService";
+import { getDipaWeeklyQuota, recordExtractionQuota, getRemainingWeeklyQuota } from "@/services/dipaQuotaService";
 import { detectLanguage, type LangCode } from "./i18n";
 import { generateAdesuaId, generateRecoveryId, isValidPin } from "./id-generator";
 
@@ -239,26 +240,57 @@ function toUser(r: Row): User {
 }
 
 /**
- * Merge freshly fetched profile rows with any client-side fields that the
- * database does not (yet) persist, so an approve / reject / request-info
- * action is never wiped out by the next refresh().
+ * Merge freshly fetched profile rows with any client-side fields and existing user data.
+ * Guarantees network resiliency: if incoming is empty or partial (e.g. RLS restrictions
+ * or transient socket drops), existing users and approved statuses are strictly preserved.
  */
 function mergeUsers(incoming: User[], existing: User[]): User[] {
-  const prev = new Map(existing.map((u) => [u.id, u]));
-  return incoming.map((u) => {
-    const old = prev.get(u.id);
-    if (!old) return u;
-    return {
-      ...u,
-      documents: u.documents?.length ? u.documents : old.documents ?? [],
-      notes: u.notes ?? old.notes,
-      rejectionReason: u.rejectionReason ?? old.rejectionReason,
-      requiredDocuments: u.requiredDocuments ?? old.requiredDocuments,
-      verificationHistory: u.verificationHistory?.length
-        ? u.verificationHistory
-        : old.verificationHistory ?? [],
-    };
-  });
+  if (!incoming || incoming.length === 0) return existing;
+
+  const existingMap = new Map(existing.map((u) => [u.id, u]));
+  const incomingMap = new Map(incoming.map((u) => [u.id, u]));
+
+  const allIds = new Set([...existingMap.keys(), ...incomingMap.keys()]);
+  const result: User[] = [];
+
+  for (const id of allIds) {
+    const inc = incomingMap.get(id);
+    const old = existingMap.get(id);
+
+    if (inc && old) {
+      const mergedUser: User = {
+        ...old,
+        ...inc,
+        // Preserve approved status if old was approved and incoming arrives as undefined/empty
+        status: inc.status || old.status || "approved",
+        accountType: inc.accountType || old.accountType,
+        documents: inc.documents?.length ? inc.documents : old.documents ?? [],
+        notes: inc.notes ?? old.notes,
+        rejectionReason: inc.rejectionReason ?? old.rejectionReason,
+        requiredDocuments: inc.requiredDocuments ?? old.requiredDocuments,
+        verificationHistory: inc.verificationHistory?.length
+          ? inc.verificationHistory
+          : old.verificationHistory ?? [],
+      };
+      if (mergedUser.status === "approved") {
+        try {
+          localStorage.setItem(`adesua_approved_user_${mergedUser.id}`, "true");
+        } catch {}
+      }
+      result.push(mergedUser);
+    } else if (inc) {
+      if (inc.status === "approved") {
+        try {
+          localStorage.setItem(`adesua_approved_user_${inc.id}`, "true");
+        } catch {}
+      }
+      result.push(inc);
+    } else if (old) {
+      result.push(old);
+    }
+  }
+
+  return result;
 }
 
 function fromUser(patch: Partial<User>): Row {
@@ -524,23 +556,25 @@ interface State {
   progress: Record<string, ProgressState>;
   saved: Record<string, SavedState>;
 
-  runDipaIntelScan: () => Promise<{ addedCount: number; totalScanned: number }>;
+  runDipaIntelScan: () => Promise<{ addedCount: number; totalScanned: number; quotaReached?: boolean }>;
   updateScholarshipIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
   removeScholarshipIntel: (id: string) => Promise<void>;
   createScholarshipFromIntel: (intelId: string) => Promise<Scholarship | null>;
   applyIntelUpdateToScholarship: (intelId: string) => Promise<Scholarship | null>;
 
-  runDipaCareerIntelScan: () => Promise<{ addedCount: number; totalScanned: number }>;
+  runDipaCareerIntelScan: () => Promise<{ addedCount: number; totalScanned: number; quotaReached?: boolean }>;
   updateCareerIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
   removeCareerIntel: (id: string) => Promise<void>;
   createCareerFromIntel: (intelId: string) => Promise<Career | null>;
   applyIntelUpdateToCareer: (intelId: string) => Promise<Career | null>;
 
-  runDipaInstitutionIntelScan: () => Promise<{ addedCount: number; totalScanned: number }>;
+  runDipaInstitutionIntelScan: () => Promise<{ addedCount: number; totalScanned: number; quotaReached?: boolean }>;
   updateInstitutionIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
   removeInstitutionIntel: (id: string) => Promise<void>;
   createInstitutionFromIntel: (intelId: string) => Promise<Institution | null>;
   applyIntelUpdateToInstitution: (intelId: string) => Promise<Institution | null>;
+
+  runUnifiedDipaScan: () => Promise<{ addedCount: number; quotaReached?: boolean }>;
 
   init: () => () => void;
   refresh: () => Promise<void>;
@@ -927,11 +961,14 @@ export const useApp = create<State>()((set, get) => ({
     const isEditingAdmin = window.location.pathname.startsWith("/admin");
     const prev = get();
 
-    // Keep the previously loaded collection whenever a query fails (offline,
+    // Keep the previously loaded collection whenever a query fails or returns empty (offline,
     // cold start, transient socket error). Overwriting with [] on failure is
     // what made dashboards and metric cards flash/blink between values.
-    const keep = <T,>(res: { data: Row[] | null; error: unknown }, map: (r: Row) => T, fallback: T[]): T[] =>
-      res.error || !res.data ? fallback : res.data.map(map);
+    const keep = <T,>(res: { data: Row[] | null; error: unknown }, map: (r: Row) => T, fallback: T[]): T[] => {
+      if (res.error || !res.data) return fallback;
+      if (res.data.length === 0 && fallback && fallback.length > 0) return fallback;
+      return res.data.map(map);
+    };
 
     set({
       settings: settingsRes.error
@@ -956,9 +993,9 @@ export const useApp = create<State>()((set, get) => ({
         prev.scholarships,
       ),
       users: stable(
-        profilesRes.error
+        profilesRes.error || !profilesRes.data || profilesRes.data.length === 0
           ? prev.users
-          : mergeUsers((profilesRes.data ?? []).map(toUser), prev.users),
+          : mergeUsers(profilesRes.data.map(toUser), prev.users),
         prev.users,
       ),
     });
@@ -971,6 +1008,8 @@ export const useApp = create<State>()((set, get) => ({
         institutions: snap.institutions,
         scholarships: snap.scholarships,
         scholarshipIntel: snap.scholarshipIntel,
+        careerIntel: snap.careerIntel,
+        institutionIntel: snap.institutionIntel,
         announcements: snap.announcements,
         users: snap.users,
         metrics: snap.metrics,
@@ -1139,6 +1178,8 @@ export const useApp = create<State>()((set, get) => ({
         institutions: snap.institutions,
         scholarships: snap.scholarships,
         scholarshipIntel: snap.scholarshipIntel,
+        careerIntel: snap.careerIntel,
+        institutionIntel: snap.institutionIntel,
         announcements: snap.announcements,
         users: snap.users,
         metrics: snap.metrics,
@@ -1500,14 +1541,19 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   runDipaIntelScan: async () => {
+    const remainingQuota = getRemainingWeeklyQuota();
+    if (remainingQuota <= 0) {
+      return { addedCount: 0, totalScanned: 0, quotaReached: true };
+    }
     const { scholarships, scholarshipIntel } = get();
-    const result = await dipaScholarshipIntelService.runDipaDetection(scholarships, scholarshipIntel);
+    const result = await dipaScholarshipIntelService.runDipaDetection(scholarships, scholarshipIntel, remainingQuota);
     if (result.added.length > 0) {
       const nextIntel = [...result.added, ...scholarshipIntel];
       set({ scholarshipIntel: nextIntel });
       writeCache({ ...readCache(), scholarshipIntel: nextIntel });
+      recordExtractionQuota("scholarships", result.added.length);
     }
-    return { addedCount: result.added.length, totalScanned: result.totalScanned };
+    return { addedCount: result.added.length, totalScanned: result.totalScanned, quotaReached: false };
   },
 
   updateScholarshipIntelStatus: async (id, status, reviewNotes) => {
@@ -1554,14 +1600,19 @@ export const useApp = create<State>()((set, get) => ({
 
   /* -------------------------- Career Intel -------------------------- */
   runDipaCareerIntelScan: async () => {
+    const remainingQuota = getRemainingWeeklyQuota();
+    if (remainingQuota <= 0) {
+      return { addedCount: 0, totalScanned: 0, quotaReached: true };
+    }
     const { careers, careerIntel } = get();
-    const result = await dipaCareerIntelService.runDipaDetection(careers, careerIntel);
+    const result = await dipaCareerIntelService.runDipaDetection(careers, careerIntel, remainingQuota);
     if (result.added.length > 0) {
       const nextIntel = [...result.added, ...careerIntel];
       set({ careerIntel: nextIntel });
       writeCache({ ...readCache(), careerIntel: nextIntel });
+      recordExtractionQuota("careers", result.added.length);
     }
-    return { addedCount: result.added.length, totalScanned: result.totalScanned };
+    return { addedCount: result.added.length, totalScanned: result.totalScanned, quotaReached: false };
   },
 
   updateCareerIntelStatus: async (id, status, reviewNotes) => {
@@ -1608,14 +1659,32 @@ export const useApp = create<State>()((set, get) => ({
 
   /* ------------------------ Institution Intel ------------------------ */
   runDipaInstitutionIntelScan: async () => {
+    const remainingQuota = getRemainingWeeklyQuota();
+    if (remainingQuota <= 0) {
+      return { addedCount: 0, totalScanned: 0, quotaReached: true };
+    }
     const { institutions, institutionIntel } = get();
-    const result = await dipaInstitutionIntelService.runDipaDetection(institutions, institutionIntel);
+    const result = await dipaInstitutionIntelService.runDipaDetection(institutions, institutionIntel, remainingQuota);
     if (result.added.length > 0) {
       const nextIntel = [...result.added, ...institutionIntel];
       set({ institutionIntel: nextIntel });
       writeCache({ ...readCache(), institutionIntel: nextIntel });
+      recordExtractionQuota("institutions", result.added.length);
     }
-    return { addedCount: result.added.length, totalScanned: result.totalScanned };
+    return { addedCount: result.added.length, totalScanned: result.totalScanned, quotaReached: false };
+  },
+
+  runUnifiedDipaScan: async () => {
+    let totalAdded = 0;
+    const scholRes = await get().runDipaIntelScan();
+    totalAdded += scholRes.addedCount;
+    const careerRes = await get().runDipaCareerIntelScan();
+    totalAdded += careerRes.addedCount;
+    const instRes = await get().runDipaInstitutionIntelScan();
+    totalAdded += instRes.addedCount;
+
+    const remaining = getRemainingWeeklyQuota();
+    return { addedCount: totalAdded, quotaReached: remaining <= 0 };
   },
 
   updateInstitutionIntelStatus: async (id, status, reviewNotes) => {
