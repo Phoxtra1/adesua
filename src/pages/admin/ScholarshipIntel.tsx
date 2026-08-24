@@ -31,6 +31,7 @@ import {
   Trash2
 } from "lucide-react";
 import { toast } from "sonner";
+import { EmptyState } from "@/components/States";
 import { DipaQuotaBanner } from "@/components/admin/DipaQuotaBanner";
 import type { ScholarshipIntelRecord, DetectionType, IntelStatus } from "@/lib/types";
 import { getScholarshipStatus, formatIntelRecordToCopyableText } from "@/lib/scholarshipUtils";
@@ -433,7 +434,7 @@ export default function AdminScholarshipsIntel() {
                 <div className="bg-slate-50 p-4 rounded-xl border space-y-2 text-xs">
                   <p className="text-slate-800 leading-relaxed font-normal">
                     <span className="font-bold text-slate-900">Scholarship Description: </span>
-                    {record.scholarshipDescription}
+                    {record.description}
                   </p>
 
                   <div className="grid gap-3 sm:grid-cols-3 pt-2 border-t border-slate-200 text-[11px]">
@@ -441,7 +442,7 @@ export default function AdminScholarshipsIntel() {
                       <span className="text-muted-foreground font-semibold flex items-center gap-1">
                         Funding & Benefits:
                       </span>
-                      <p className="font-bold text-emerald-700 mt-0.5">{record.fundingBenefits}</p>
+                      <p className="font-bold text-emerald-700 mt-0.5">{record.fundingCoverage}</p>
                     </div>
                     <div>
                       <span className="text-muted-foreground font-semibold flex items-center gap-1">
@@ -454,7 +455,7 @@ export default function AdminScholarshipsIntel() {
                         Application Window:
                       </span>
                       <p className="font-semibold text-slate-800 mt-0.5">
-                        {formatDate(record.openingDate)} – {formatDate(record.closingDeadline)}
+                        {formatDate(record.openingDate)} – {formatDate(record.applicationDeadline)}
                       </p>
                     </div>
                   </div>
@@ -594,18 +595,18 @@ export default function AdminScholarshipsIntel() {
 
               <div className="bg-slate-50 p-4 rounded-xl border space-y-2">
                 <span className="font-bold text-slate-800">Scholarship Description:</span>
-                <p className="text-slate-700 leading-relaxed">{activeIntel.scholarshipDescription}</p>
+                <p className="text-slate-700 leading-relaxed">{activeIntel.description}</p>
               </div>
 
               <div className="space-y-1">
                 <span className="font-bold text-slate-800">Requirements & Eligibility:</span>
-                <p className="bg-slate-50 p-3 rounded-lg border text-slate-700">{activeIntel.requirementsEligibility}</p>
+                <p className="bg-slate-50 p-3 rounded-lg border text-slate-700">{activeIntel.eligibilityRequirements}</p>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2 bg-slate-50 p-4 rounded-xl border">
                 <div>
                   <span className="font-bold text-slate-700">Funding & Benefits:</span>
-                  <p className="text-emerald-700 font-bold">{activeIntel.fundingBenefits}</p>
+                  <p className="text-emerald-700 font-bold">{activeIntel.fundingCoverage}</p>
                 </div>
                 <div>
                   <span className="font-bold text-slate-700">Covered Academic Programmes:</span>
@@ -620,22 +621,22 @@ export default function AdminScholarshipsIntel() {
                 </div>
                 <div>
                   <span className="font-bold text-slate-700">Closing Deadline:</span>
-                  <p className="text-slate-900">{formatDate(activeIntel.closingDeadline)}</p>
+                  <p className="text-slate-900">{formatDate(activeIntel.applicationDeadline)}</p>
                 </div>
               </div>
 
-              {activeIntel.languageProficiency && (
+              {activeIntel.languageProficiencyRequirement && (
                 <div className="space-y-1">
                   <span className="font-bold text-slate-800">Language & Proficiency Requirements:</span>
-                  <p className="bg-slate-50 p-3 rounded-lg border text-slate-700">{activeIntel.languageProficiency}</p>
+                  <p className="bg-slate-50 p-3 rounded-lg border text-slate-700">{activeIntel.languageProficiencyRequirement}</p>
                 </div>
               )}
 
-              {activeIntel.officialApplicationLink && (
+              {activeIntel.officialApplicationUrl && (
                 <div className="space-y-1">
                   <span className="font-bold text-slate-800">Official Portal Link:</span>
-                  <a href={activeIntel.officialApplicationLink} target="_blank" rel="noreferrer" className="text-blue-600 font-bold hover:underline flex items-center gap-1 mt-0.5">
-                    {activeIntel.officialApplicationLink} <ExternalLink className="h-3 w-3" />
+                  <a href={activeIntel.officialApplicationUrl} target="_blank" rel="noreferrer" className="text-blue-600 font-bold hover:underline flex items-center gap-1 mt-0.5">
+                    {activeIntel.officialApplicationUrl} <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
               )}
