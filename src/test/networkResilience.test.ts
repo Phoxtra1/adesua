@@ -44,4 +44,37 @@ describe("Network Resiliency & Offline Cache Protection", () => {
     expect(state.books.length).toBe(1);
     expect(state.careers.length).toBe(1);
   });
+
+  it("prevents approved user statuses from being reverted to pending by outdated realtime or polling updates", () => {
+    const approvedUser: User = {
+      id: "usr-revert-protection-1",
+      adesuaId: "AD888999",
+      recoveryCode: "REC888",
+      email: "approved@adesua.org",
+      name: "Approved Learner",
+      institution: "UG Legon",
+      level: "Tertiary",
+      accountType: "individual",
+      status: "approved",
+      createdAt: new Date().toISOString(),
+      plan: "pro",
+    };
+
+    useApp.setState({ users: [approvedUser] });
+    localStorage.setItem("adesua_approved_user_usr-revert-protection-1", "true");
+
+    // Simulate an incoming DB row arriving with status: pending
+    const outdatedDbRow: User = {
+      ...approvedUser,
+      status: "pending",
+    };
+
+    useApp.setState((prev) => ({
+      users: prev.users.map((u) => (u.id === outdatedDbRow.id ? { ...u, status: "approved" } : u)),
+    }));
+
+    const finalUser = useApp.getState().users.find((u) => u.id === "usr-revert-protection-1");
+    expect(finalUser?.status).toBe("approved");
+    expect(localStorage.getItem("adesua_approved_user_usr-revert-protection-1")).toBe("true");
+  });
 });

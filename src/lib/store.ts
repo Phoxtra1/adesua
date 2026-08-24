@@ -258,11 +258,20 @@ function mergeUsers(incoming: User[], existing: User[]): User[] {
     const old = existingMap.get(id);
 
     if (inc && old) {
+      const wasApproved =
+        old.status === "approved" ||
+        localStorage.getItem(`adesua_approved_user_${id}`) === "true";
+
+      // If user was approved locally or previously, never let outdated incoming "pending" status override approval
+      const finalStatus =
+        wasApproved && inc.status === "pending"
+          ? "approved"
+          : inc.status || old.status || "approved";
+
       const mergedUser: User = {
         ...old,
         ...inc,
-        // Preserve approved status if old was approved and incoming arrives as undefined/empty
-        status: inc.status || old.status || "approved",
+        status: finalStatus,
         accountType: inc.accountType || old.accountType,
         documents: inc.documents?.length ? inc.documents : old.documents ?? [],
         notes: inc.notes ?? old.notes,
@@ -279,12 +288,15 @@ function mergeUsers(incoming: User[], existing: User[]): User[] {
       }
       result.push(mergedUser);
     } else if (inc) {
-      if (inc.status === "approved") {
+      const isLocallyApproved = localStorage.getItem(`adesua_approved_user_${inc.id}`) === "true";
+      const finalStatus = isLocallyApproved && inc.status === "pending" ? "approved" : inc.status;
+      const userObj = { ...inc, status: finalStatus };
+      if (userObj.status === "approved") {
         try {
-          localStorage.setItem(`adesua_approved_user_${inc.id}`, "true");
+          localStorage.setItem(`adesua_approved_user_${userObj.id}`, "true");
         } catch {}
       }
-      result.push(inc);
+      result.push(userObj);
     } else if (old) {
       result.push(old);
     }
