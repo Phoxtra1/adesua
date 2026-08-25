@@ -1,22 +1,41 @@
 import { UserLayout } from "./UserLayout";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Check, CreditCard, Loader2 } from "lucide-react";
+import { Check, CheckCircle2, CreditCard, Loader2 } from "lucide-react";
 import { PLANS } from "@/lib/pricing";
 import { usePaystackCheckout } from "@/hooks/usePaystackCheckout";
 import { useLiveSubscription } from "@/hooks/useLiveSubscription";
 
 export default function UserSubscription() {
-  const { pay, busyPlan, dialog } = usePaystackCheckout();
-  const { activePlan } = useLiveSubscription();
+  const { pay, busyPlan, verifying, dialog } = usePaystackCheckout();
+  const { activePlan, loading } = useLiveSubscription();
+
+  const getPlanChipText = () => {
+    if (loading || verifying) return "Verifying plan status...";
+    if (!activePlan || activePlan === "none" || activePlan === "free") {
+      return "Free — no active subscription";
+    }
+    const name = activePlan.charAt(0).toUpperCase() + activePlan.slice(1);
+    return `${name} — active subscription`;
+  };
 
   return (
     <UserLayout activeKey="subscription">
-      <div className="mb-6">
-        <h1 className="display text-2xl font-semibold text-[#0F172A]">Subscription Plans</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Choose a plan to continue learning.</p>
+      <div className="mb-6 space-y-1">
+        <h1 className="font-serif text-3xl font-bold text-[#0F172A]">Adesua Subscriptions</h1>
+        <p className="text-sm text-slate-500 max-w-3xl">
+          Choose the plan that fits your learning journey. Secure payment processing and localized payment options are configured seamlessly at checkout.
+        </p>
       </div>
 
+      {/* Current Plan Bar */}
+      <div className="mb-6 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm flex items-center gap-3 text-sm text-slate-600">
+        <span className="font-normal text-slate-500">Current plan:</span>
+        <span className="inline-flex items-center rounded-full bg-[#F4F1EA] px-3.5 py-1 text-xs font-semibold text-slate-800 border border-slate-200/60">
+          {getPlanChipText()}
+        </span>
+      </div>
+
+      {/* Three Plan Cards */}
       <div className="grid gap-6 md:grid-cols-3">
         {PLANS.map((p) => {
           const isCurrent = activePlan === p.key;
@@ -24,50 +43,68 @@ export default function UserSubscription() {
           return (
             <div
               key={p.key}
-              className={`relative flex flex-col justify-between rounded-2xl border bg-card p-6 ${
-                isCurrent ? "border-[#5B3E96] ring-2 ring-[#5B3E96]" : "border-slate-200"
+              className={`relative flex flex-col justify-between rounded-2xl border bg-white p-6 shadow-sm transition-all hover:shadow-md ${
+                isCurrent ? "border-[#5B3E96] ring-2 ring-[#5B3E96]" : "border-slate-200/80"
               }`}
             >
               <div>
-                <div className="flex items-center justify-between">
-                  <h3 className="font-serif text-lg font-bold text-slate-900">{p.name} Plan</h3>
-                  {isCurrent && (
-                    <Badge className="bg-[#5B3E96] text-white text-[10px] uppercase font-bold">Current</Badge>
-                  )}
+                <h3 className="font-serif text-2xl font-bold text-slate-900">{p.name}</h3>
+                <div className="mt-3 flex items-baseline gap-1">
+                  <span className="text-4xl font-extrabold text-slate-900">${p.priceUsd.toFixed(2)}</span>
+                  <span className="text-sm font-normal text-slate-500">/mo</span>
                 </div>
-                <p className="mt-2 text-3xl font-extrabold text-slate-800">
-                  ${p.priceUsd.toFixed(2)}
-                  <span className="text-xs font-normal text-muted-foreground">/mo</span>
-                </p>
-                <p className="mt-1 text-[11px] text-muted-foreground">{p.tagline}</p>
-                <ul className="mt-5 space-y-2.5 text-xs text-muted-foreground">
+                <p className="mt-1.5 text-xs text-slate-500">{p.tagline}</p>
+
+                <ul className="mt-6 space-y-3 text-xs text-slate-600">
                   {p.features.map((f) => (
-                    <li key={f} className="flex items-start gap-2">
-                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E87A24]" />
-                      <span>{f}</span>
+                    <li key={f} className="flex items-start gap-2.5">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#E87A24]" />
+                      <span className="leading-snug">{f}</span>
                     </li>
                   ))}
                 </ul>
               </div>
 
-              <Button
-                className={`mt-6 flex w-full items-center justify-center gap-2 py-2.5 text-xs font-bold ${
-                  isCurrent
-                    ? "cursor-default bg-slate-100 text-slate-500 hover:bg-slate-100"
-                    : "bg-[#092C4C] text-white hover:bg-[#00C3F7] hover:text-[#092C4C]"
-                }`}
-                disabled={isCurrent || !!busyPlan}
-                onClick={() => pay(p.key)}
-              >
-                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />}
-                {isCurrent ? "Active Plan" : busy ? "Opening checkout…" : `Pay with Paystack`}
-              </Button>
+              <div className="mt-8">
+                <Button
+                  className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-xs transition-all ${
+                    isCurrent
+                      ? "bg-slate-100 text-slate-500 cursor-default hover:bg-slate-100"
+                      : "bg-[#092C4C] hover:bg-[#00C3F7] hover:text-[#092C4C] text-white shadow-sm"
+                  }`}
+                  disabled={isCurrent || !!busyPlan}
+                  onClick={() => pay(p.key)}
+                >
+                  {busy ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Opening checkout…
+                    </>
+                  ) : isCurrent ? (
+                    "Active Plan"
+                  ) : (
+                    <>
+                      <CreditCard className="h-4 w-4" />
+                      Proceed to Checkout
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
           );
         })}
+      </div>
+
+      {/* Secure Payment Footer Note */}
+      <div className="mt-8 flex items-center justify-center gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-4 text-xs text-slate-500 shadow-sm">
+        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+        <span>
+          Payments are processed on our payment partner's secure checkout. Your local currency and available payment methods are applied automatically.
+        </span>
       </div>
 
       {dialog}
     </UserLayout>
   );
 }
+
