@@ -235,8 +235,6 @@ export default function UserScholarships() {
           </div>
         </DialogContent>
       </Dialog>
-
-      <SubscriptionModal open={subOpen} onOpenChange={setSubOpen} requiredTier="pro" />
     </UserLayout>
   );
 }
