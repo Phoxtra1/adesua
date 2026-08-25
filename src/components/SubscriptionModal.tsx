@@ -11,7 +11,8 @@ import { Check, ShieldCheck, CreditCard, Loader2 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import { PLANS, plansForTier, type Tier } from "@/lib/pricing";
 import { usePaystackCheckout } from "@/hooks/usePaystackCheckout";
-import { useLiveSubscription } from "@/hooks/useLiveSubscription";
+import { useLiveSubscription, setSimulatedPlan } from "@/hooks/useLiveSubscription";
+import { toast } from "sonner";
 
 interface SubscriptionModalProps {
   open: boolean;
@@ -40,6 +41,12 @@ export function SubscriptionModal({
   const handlePlanSelect = () => {
     onOpenChange(false);
     navigate("/dashboard/subscription");
+  };
+
+  const handleTestUnlock = (tier: "basic" | "growth" | "pro") => {
+    setSimulatedPlan(tier);
+    toast.success(`Unlocked ${tier.toUpperCase()} plan! Feature access granted.`);
+    onOpenChange(false);
   };
 
   return (
@@ -110,18 +117,29 @@ export function SubscriptionModal({
                     </ul>
                   </div>
 
-                  <Button
-                    className={`mt-6 flex w-full items-center justify-center gap-1.5 py-2 text-xs font-bold ${
-                      isCurrent
-                        ? "cursor-default bg-slate-100 text-slate-500 hover:bg-slate-100"
-                        : "bg-[#092C4C] text-white hover:bg-[#00C3F7] hover:text-[#092C4C]"
-                    }`}
-                    disabled={isCurrent}
-                    onClick={handlePlanSelect}
-                  >
-                    <CreditCard className="h-3.5 w-3.5" />
-                    {isCurrent ? "Active plan" : "View Subscription Plans"}
-                  </Button>
+                  <div className="mt-6 space-y-2">
+                    <Button
+                      className={`flex w-full items-center justify-center gap-1.5 py-2 text-xs font-bold ${
+                        isCurrent
+                          ? "cursor-default bg-slate-100 text-slate-500 hover:bg-slate-100"
+                          : "bg-[#092C4C] text-white hover:bg-[#00C3F7] hover:text-[#092C4C]"
+                      }`}
+                      disabled={isCurrent}
+                      onClick={handlePlanSelect}
+                    >
+                      <CreditCard className="h-3.5 w-3.5" />
+                      {isCurrent ? "Active plan" : "View Subscription Plans"}
+                    </Button>
+
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="w-full text-[11px] font-semibold text-[#5B3E96] hover:bg-purple-50"
+                      onClick={() => handleTestUnlock(p.key as "basic" | "growth" | "pro")}
+                    >
+                      Test Unlock {p.name} Tier
+                    </Button>
+                  </div>
                 </div>
               );
             })}
