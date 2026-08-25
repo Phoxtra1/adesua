@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { useApp, useSaved } from "@/lib/store";
 import { UserLayout } from "./UserLayout";
 import { Input } from "@/components/ui/input";
@@ -6,12 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Bookmark, Search, MapPin, ExternalLink, GraduationCap } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { EmptyState } from "@/components/States";
 import { useEntitlement } from "@/hooks/useEntitlement";
 import { getScholarshipStatus } from "@/lib/scholarshipUtils";
 
 export default function UserScholarships() {
+  const navigate = useNavigate();
   const allScholarships = useApp((s) => s.scholarships);
   const scholarships = useMemo(() => allScholarships.filter((sc) => sc.published), [allScholarships]);
   const saved = useSaved();
@@ -19,7 +20,6 @@ export default function UserScholarships() {
   const { hasAccess, ready: planReady } = useEntitlement();
 
   const [q, setQ] = useState("");
-  const [subOpen, setSubOpen] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
 
   const isGated = !hasAccess("pro");
@@ -33,7 +33,7 @@ export default function UserScholarships() {
   const handleOpenScholarship = (id: string) => {
     if (!planReady) return;
     if (isGated) {
-      setSubOpen(true);
+      navigate("/dashboard/subscription");
       return;
     }
     setActiveId(id);
@@ -63,13 +63,12 @@ export default function UserScholarships() {
             </p>
           </div>
           <div className="pt-2">
-            <Button onClick={() => setSubOpen(true)} className="action-bg w-full font-bold py-3 text-sm">
+            <Button onClick={() => navigate("/dashboard/subscription")} className="action-bg w-full font-bold py-3 text-sm">
               Upgrade to Pro for Scholarship Access
             </Button>
           </div>
         </div>
 
-        <SubscriptionModal open={subOpen} onOpenChange={setSubOpen} requiredTier="pro" itemTitle="Scholarships" />
       </UserLayout>
     );
   }
@@ -236,8 +235,6 @@ export default function UserScholarships() {
           </div>
         </DialogContent>
       </Dialog>
-
-      <SubscriptionModal open={subOpen} onOpenChange={setSubOpen} requiredTier="pro" />
     </UserLayout>
   );
 }

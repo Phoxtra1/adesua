@@ -27,6 +27,7 @@ export const PLANS: PlanDef[] = [
     tagline: "ICT MasterClass & premium study tools",
     features: [
       "ICT MasterClass (JHS · SHS · Tertiary · Professional)",
+      "Assessment results (strengths, weaknesses & career recommendations)",
       "Interactive study materials",
       "Detailed progress dashboard",
     ],

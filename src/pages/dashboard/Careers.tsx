@@ -25,7 +25,6 @@ import {
   Lightbulb,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { EmptyState } from "@/components/States";
 import { ThinkDeeperCareerModal } from "@/components/user/ThinkDeeperCareerModal";
 import { ThinkDeeperSection } from "@/components/interactive/ThinkDeeperSection";
@@ -61,7 +60,6 @@ export default function UserCareers() {
 
   const [q, setQ] = useState("");
   const [category, setCategory] = useState<CareerCategoryKey | null>(null);
-  const [subOpen, setSubOpen] = useState(false);
   const [activeCareerId, setActiveCareerId] = useState<string | null>(null);
 
   // Think Deeper Career Assessment State
@@ -72,7 +70,7 @@ export default function UserCareers() {
   const handleGate = () => {
     if (!planReady) return true;
     if (isGated) {
-      setSubOpen(true);
+      navigate("/dashboard/subscription");
       return true;
     }
     return false;
@@ -220,10 +218,7 @@ export default function UserCareers() {
               <button
                 key={c.key}
                 onClick={() => {
-                  if (handleGate()) {
-                    navigate("/dashboard/subscription");
-                    return;
-                  }
+                  if (handleGate()) return;
                   setCategory(c.key);
                 }}
                 className="group flex items-start justify-between gap-3 rounded-2xl border bg-card p-5 text-left shadow-sm transition-all hover:-translate-y-1 hover:shadow-md"
@@ -395,7 +390,6 @@ export default function UserCareers() {
         onOpenChange={(op) => !op && setThinkDeeperCareer(null)}
       />
 
-      <SubscriptionModal open={subOpen} onOpenChange={setSubOpen} requiredTier="growth" />
     </UserLayout>
   );
 }

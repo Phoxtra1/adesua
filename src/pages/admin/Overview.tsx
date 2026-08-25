@@ -16,10 +16,10 @@ export default function AdminOverview() {
   const pendingCount = learners.filter((u) => u.status === "pending" || u.status === "info_requested").length;
   const onlineCount = learners.filter((u) => u.online).length;
 
-  const totalLearners = learners.length > 0 ? learners.length : (adminMetrics?.totalUsers ?? 0);
-  const pendingApprovals = learners.length > 0 ? pendingCount : (adminMetrics?.pendingUsers ?? 0);
-  const learnersOnline = learners.length > 0 ? onlineCount : (adminMetrics?.onlineUsers ?? 0);
-  const totalBooks = books.length > 0 ? books.length : (adminMetrics?.totalBooks ?? 0);
+  const totalLearners = learners.length > 0 ? learners.length : (adminMetrics?.total_users ?? 0);
+  const pendingApprovals = learners.length > 0 ? pendingCount : (adminMetrics?.pending_users ?? 0);
+  const learnersOnline = learners.length > 0 ? onlineCount : (adminMetrics?.online_users ?? 0);
+  const totalBooks = books.length > 0 ? books.length : (adminMetrics?.books_total ?? 0);
 
   const metrics = [
     { label: "Total Learners", value: totalLearners, icon: Users, color: "text-[#5B3E96] bg-purple-50" },

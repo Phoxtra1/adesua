@@ -831,7 +831,7 @@ export const useApp = create<State>()((set, get) => ({
       await supabase.from("notifications").insert({
         user_id: null,
         to_admin: true,
-        kind: "feedback",
+        kind: "system",
         title: `[${input.category.toUpperCase()}] ${input.subject}`,
         body: `From ${user?.name ?? "Learner"} (${user?.email}): ${input.message}`,
         created_at: new Date().toISOString(),

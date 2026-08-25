@@ -41,7 +41,6 @@ export function useLiveSubscription() {
   const userId = useApp((s) => s.currentUserId);
   const [sub, setSub] = useState<LiveSubscription | null>(null);
   const [loading, setLoading] = useState(true);
-  const [simPlan, setSimPlan] = useState<"none" | "basic" | "growth" | "pro">(getSimulatedPlan());
 
   const load = useCallback(async () => {
     if (!userId) {
@@ -62,7 +61,7 @@ export function useLiveSubscription() {
 
   useEffect(() => {
     const handlePlanChange = () => {
-      setSimPlan(getSimulatedPlan());
+      void load();
     };
     window.addEventListener("adesua_plan_changed", handlePlanChange);
 
@@ -106,7 +105,7 @@ export function useLiveSubscription() {
     (!sub.period_end || new Date(sub.period_end).getTime() > Date.now());
 
   // Priority: if an active database subscription exists, use it. Otherwise use simulated test plan.
-  const resolvedPlan = active ? sub!.plan : simPlan;
+  const resolvedPlan: "none" | "basic" | "growth" | "pro" = active ? sub!.plan : "none";
 
   return {
     subscription: sub,

@@ -1,5 +1,4 @@
 import { useCallback } from "react";
-import { useApp } from "@/lib/store";
 import { useLiveSubscription } from "@/hooks/useLiveSubscription";
 import { PAYWALL_ACTIVE } from "@/lib/pricing";
 
@@ -14,7 +13,6 @@ export type Tier = "free" | "basic" | "growth" | "pro";
  * not render gated content or a plan badge until it flips to true.
  */
 export function useEntitlement() {
-  const testMode = useApp((s) => s.settings.testMode);
   const { activePlan, loading, renewsAt } = useLiveSubscription();
 
   const ready = !loading;
@@ -23,11 +21,10 @@ export function useEntitlement() {
     (need: Tier) => {
       if (!PAYWALL_ACTIVE) return true;
       if (need === "free") return true;
-      if (testMode) return true;
       if (!ready) return false;
       return rank[activePlan] >= rank[need];
     },
-    [activePlan, ready, testMode],
+    [activePlan, ready],
   );
 
   return { ready, loading, plan: activePlan, renewsAt, hasAccess };

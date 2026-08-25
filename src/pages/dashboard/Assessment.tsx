@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useApp, useProgress } from "@/lib/store";
+import { useNavigate } from "react-router-dom";
 import { UserLayout } from "./UserLayout";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Trophy, Star, Sparkles, RefreshCw, CheckCircle2, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { useEntitlement } from "@/hooks/useEntitlement";
-import { SubscriptionModal } from "@/components/SubscriptionModal";
 
 const CATEGORIES = [
   "Personality",
@@ -162,6 +162,7 @@ function computeDetailedAssessmentReport(answers: Record<number, number>) {
 }
 
 export default function UserAssessment() {
+  const navigate = useNavigate();
   const progress = useProgress();
   const setProgress = useApp((s) => s.setProgress);
   const recordAssessment = useApp((s) => s.recordAssessment);
@@ -171,7 +172,6 @@ export default function UserAssessment() {
   const [currentQ, setCurrentQ] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [done, setDone] = useState(false);
-  const [subOpen, setSubOpen] = useState(false);
 
   const canSeeResults = hasAccess("basic");
   const report = computeDetailedAssessmentReport(answers);
@@ -407,7 +407,7 @@ export default function UserAssessment() {
                 </div>
 
                 <div className="pt-3">
-                  <Button onClick={() => setSubOpen(true)} className="action-bg text-sm font-bold px-8 py-3 shadow-md">
+                  <Button onClick={() => navigate("/dashboard/subscription")} className="action-bg text-sm font-bold px-8 py-3 shadow-md">
                     Subscribe to Basic to See Full Analysis
                   </Button>
                 </div>
@@ -492,7 +492,6 @@ export default function UserAssessment() {
         </div>
       )}
 
-      <SubscriptionModal open={subOpen} onOpenChange={setSubOpen} requiredTier="basic" />
     </UserLayout>
   );
 }
