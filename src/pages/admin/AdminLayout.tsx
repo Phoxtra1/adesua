@@ -37,7 +37,6 @@ const nav = [
 ];
 
 import { LanguageSelector } from "@/components/LanguageSelector";
-import { StripeActivationPrompt } from "@/components/admin/StripeActivationPrompt";
 
 export function AdminLayout({ children, activeKey }: { children: React.ReactNode; activeKey: string }) {
   const navigate = useNavigate();
@@ -125,7 +124,6 @@ export function AdminLayout({ children, activeKey }: { children: React.ReactNode
       </div>
 
       <main className="flex-1 p-5 pt-20 md:ml-64 md:p-8 overflow-y-auto min-h-screen">
-        <StripeActivationPrompt />
         {children}
       </main>
     </div>

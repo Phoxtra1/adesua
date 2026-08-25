@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import {
   Dialog,
   DialogContent,
@@ -24,15 +25,22 @@ export function SubscriptionModal({
   open,
   onOpenChange,
   requiredTier,
+  oneTime,
 }: SubscriptionModalProps) {
+  const navigate = useNavigate();
   const { t } = useLanguage();
-  const { pay, busyPlan, dialog } = usePaystackCheckout();
+  const { payOneTime, busyOneTime, dialog } = usePaystackCheckout();
   const { activePlan } = useLiveSubscription();
 
   const plans =
     requiredTier && ["basic", "growth", "pro"].includes(requiredTier)
       ? plansForTier(requiredTier as Tier)
       : PLANS;
+
+  const handlePlanSelect = () => {
+    onOpenChange(false);
+    navigate("/dashboard/subscription");
+  };
 
   return (
     <>
@@ -49,10 +57,35 @@ export function SubscriptionModal({
             </DialogDescription>
           </DialogHeader>
 
+          {oneTime && (
+            <div className="mt-4 rounded-xl border border-[#E87A24] bg-orange-50/40 p-4 text-center">
+              <h4 className="font-bold text-slate-900 text-sm">{oneTime.title}</h4>
+              <p className="mt-1 text-xs text-muted-foreground">One-time purchase item</p>
+              <Button
+                className="action-bg mt-3 text-xs font-bold px-6"
+                disabled={!!busyOneTime}
+                onClick={() =>
+                  payOneTime({
+                    amountUsd: oneTime.priceUsd,
+                    itemType: oneTime.itemType,
+                    itemId: oneTime.itemId,
+                    title: oneTime.title,
+                  })
+                }
+              >
+                {busyOneTime ? (
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <CreditCard className="mr-1.5 h-3.5 w-3.5" />
+                )}
+                Buy Book for ${oneTime.priceUsd.toFixed(2)}
+              </Button>
+            </div>
+          )}
+
           <div className="mt-6 grid gap-6 md:grid-cols-3">
             {plans.map((p) => {
               const isCurrent = activePlan === p.key;
-              const busy = busyPlan === p.key;
               return (
                 <div
                   key={p.key}
@@ -83,15 +116,11 @@ export function SubscriptionModal({
                         ? "cursor-default bg-slate-100 text-slate-500 hover:bg-slate-100"
                         : "bg-[#092C4C] text-white hover:bg-[#00C3F7] hover:text-[#092C4C]"
                     }`}
-                    disabled={isCurrent || !!busyPlan}
-                    onClick={() => pay(p.key)}
+                    disabled={isCurrent}
+                    onClick={handlePlanSelect}
                   >
-                    {busy ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <CreditCard className="h-3.5 w-3.5" />
-                    )}
-                    {isCurrent ? "Active plan" : busy ? "Opening Paystack…" : "Pay with Paystack"}
+                    <CreditCard className="h-3.5 w-3.5" />
+                    {isCurrent ? "Active plan" : "View Subscription Plans"}
                   </Button>
                 </div>
               );

@@ -129,23 +129,33 @@ Deno.serve(async (req) => {
       .eq("id", userId);
     if (updateError) return json({ error: updateError.message }, 400);
 
+    const { data: readBackRow, error: readBackErr } = await admin
+      .from("profiles")
+      .select("status")
+      .eq("id", userId)
+      .single();
+    if (readBackErr || !readBackRow) {
+      return json({ error: readBackErr?.message || "Failed to confirm persisted status" }, 400);
+    }
+    const persistedStatus = readBackRow.status as Status;
+
     const { error: notifErr } = await admin.from("notifications").insert({
       user_id: userId,
       kind: "system",
-      title: TITLES[newStatus],
-      body: note ?? BODIES[newStatus],
+      title: TITLES[persistedStatus] || TITLES[newStatus],
+      body: note ?? BODIES[persistedStatus] ?? BODIES[newStatus],
     });
     if (notifErr) return json({ error: notifErr.message }, 400);
 
     await audit(
       admin,
-      `set_status_${newStatus}`,
+      `set_status_${persistedStatus}`,
       profile.name ?? userId,
-      { user_id: userId, note, previous: profile.status },
+      { user_id: userId, note, previous: profile.status, persisted_status: persistedStatus },
       actor,
     );
 
-    return json({ ok: true, user_id: userId, status: newStatus });
+    return json({ ok: true, user_id: userId, status: persistedStatus });
   } catch (e) {
     console.error(e);
     return json({ error: e instanceof Error ? e.message : "unexpected error" }, 500);

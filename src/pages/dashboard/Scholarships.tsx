@@ -22,7 +22,7 @@ export default function UserScholarships() {
   const [subOpen, setSubOpen] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
 
-  const isGated = !hasAccess("growth");
+  const isGated = !hasAccess("pro");
 
   const filtered = scholarships.filter((s) =>
     [s.name, s.category, s.description, s.location].join(" ").toLowerCase().includes(q.toLowerCase()),
@@ -202,7 +202,7 @@ export default function UserScholarships() {
         </DialogContent>
       </Dialog>
 
-      <SubscriptionModal open={subOpen} onOpenChange={setSubOpen} requiredTier="growth" />
+      <SubscriptionModal open={subOpen} onOpenChange={setSubOpen} requiredTier="pro" />
     </UserLayout>
   );
 }

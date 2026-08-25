@@ -10,16 +10,22 @@ export default function AdminOverview() {
   const navigate = useNavigate();
   const users = useApp((s) => s.users);
   const books = useApp((s) => s.books);
+  const adminMetrics = useApp((s) => s.metrics);
 
   const learners = users.filter((u) => u.accountType !== "admin");
   const pendingCount = learners.filter((u) => u.status === "pending" || u.status === "info_requested").length;
   const onlineCount = learners.filter((u) => u.online).length;
 
+  const totalLearners = learners.length > 0 ? learners.length : (adminMetrics?.totalUsers ?? 0);
+  const pendingApprovals = learners.length > 0 ? pendingCount : (adminMetrics?.pendingUsers ?? 0);
+  const learnersOnline = learners.length > 0 ? onlineCount : (adminMetrics?.onlineUsers ?? 0);
+  const totalBooks = books.length > 0 ? books.length : (adminMetrics?.totalBooks ?? 0);
+
   const metrics = [
-    { label: "Total Learners", value: learners.length, icon: Users, color: "text-[#5B3E96] bg-purple-50" },
-    { label: "Pending Approvals", value: pendingCount, icon: Users, color: "text-amber-600 bg-amber-50" },
-    { label: "Learners Online", value: onlineCount, icon: Users, color: "text-emerald-600 bg-emerald-50" },
-    { label: "Learning Materials", value: books.length, icon: BookOpen, color: "text-blue-600 bg-blue-50" },
+    { label: "Total Learners", value: totalLearners, icon: Users, color: "text-[#5B3E96] bg-purple-50" },
+    { label: "Pending Approvals", value: pendingApprovals, icon: Users, color: "text-amber-600 bg-amber-50" },
+    { label: "Learners Online", value: learnersOnline, icon: Users, color: "text-emerald-600 bg-emerald-50" },
+    { label: "Learning Materials", value: totalBooks, icon: BookOpen, color: "text-blue-600 bg-blue-50" },
   ];
 
   const quickActions = [

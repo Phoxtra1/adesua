@@ -29,7 +29,7 @@ const nav = [
   { key: "assessment", path: "/assessment", label: "Assessment", icon: Sparkles },
   { key: "careers", path: "/career-pathways", label: "Career Pathways", icon: Compass },
   { key: "institutions", path: "/institutions", label: "Institutions", icon: Landmark },
-  { key: "scholarships", path: "/scholarships", label: "Scholarships", icon: GraduationCap, need: "growth" },
+  { key: "scholarships", path: "/scholarships", label: "Scholarships", icon: GraduationCap, need: "pro" },
   { key: "portfolio", path: "/portfolio", label: "Portfolio", icon: UserRound },
   { key: "saved", path: "/saved-items", label: "Saved", icon: Bookmark },
   { key: "subscription", path: "/dashboard/subscription", label: "Subscription", icon: CreditCard },

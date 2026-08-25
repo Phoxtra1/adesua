@@ -1036,7 +1036,7 @@ export const useApp = create<State>()((set, get) => ({
         notifications: [],
         announcements: [],
         audit: [],
-        metrics: null,
+        metrics: prev.metrics ?? null,
       });
       if (isEditingAdmin) {
         await get().refreshAdmin();
@@ -1375,14 +1375,17 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   setUserStatus: async (id, status, note) => {
-    // 1. Call backend admin edge function (uses service role to update profiles table permanently)
+    let serverStatus: UserStatus | null = null;
     try {
-      await callAdminFn("approve-user", {
+      const res = await callAdminFn<{ ok: boolean; status?: UserStatus }>("approve-user", {
         user_id: id,
         status: status,
         action: status,
         note: note ?? null,
       });
+      if (res?.status) {
+        serverStatus = res.status as UserStatus;
+      }
     } catch (err: any) {
       console.warn("callAdminFn approve-user failed, trying RPC/direct update fallback...", err);
       const { error: rpcErr } = await supabase.rpc("set_user_status", {
@@ -1392,20 +1395,37 @@ export const useApp = create<State>()((set, get) => ({
       });
 
       if (rpcErr) {
-        const { error: directErr } = await supabase
+        const { data: updatedRows, error: directErr } = await supabase
           .from("profiles")
           .update({ status, updated_at: new Date().toISOString() })
-          .eq("id", id);
+          .eq("id", id)
+          .select("id,status");
 
-        if (directErr) {
-          console.error("Direct profile update also failed:", directErr);
-          throw new Error(err?.message || directErr.message || "Admin privileges required to update user status.");
+        if (directErr || !updatedRows || updatedRows.length === 0) {
+          console.error("Direct profile update failed or returned no rows:", directErr);
+          throw new Error(err?.message || directErr?.message || "User profile row not found or update failed.");
         }
+        serverStatus = updatedRows[0].status as UserStatus;
       }
     }
 
-    // 2. Persist locally to localStorage so approved status survives refreshes & offline blips
-    if (status === "approved") {
+    // Read the status back from the server before mutating local state
+    const { data: readBack, error: readBackErr } = await supabase
+      .from("profiles")
+      .select("status")
+      .eq("id", id)
+      .single();
+
+    if (readBackErr || !readBack) {
+      if (!serverStatus) {
+        throw new Error(readBackErr?.message || "Failed to confirm user status from server.");
+      }
+    }
+
+    const confirmedStatus: UserStatus = (readBack?.status as UserStatus) || serverStatus || status;
+
+    // Only write the local "approved" flag after server confirmation
+    if (confirmedStatus === "approved") {
       try {
         localStorage.setItem(`adesua_approved_user_${id}`, "true");
       } catch {}
@@ -1415,7 +1435,7 @@ export const useApp = create<State>()((set, get) => ({
       } catch {}
     }
 
-    // 3. Mutate local state immediately
+    // Mutate local state using confirmed status
     const timestamp = new Date().toISOString();
     const actionMap: Record<string, string> = {
       approved: "Approved",
@@ -1424,7 +1444,7 @@ export const useApp = create<State>()((set, get) => ({
       pending: "Restored to Pending",
       info_requested: "Information Requested",
     };
-    const actionStr = actionMap[status] || `Status updated to ${status}`;
+    const actionStr = actionMap[confirmedStatus] || `Status updated to ${confirmedStatus}`;
 
     set((s) => ({
       users: s.users.map((u) => {
@@ -1432,8 +1452,8 @@ export const useApp = create<State>()((set, get) => ({
           const history = u.verificationHistory || [];
           return {
             ...u,
-            status,
-            rejectionReason: status === "rejected" ? note : u.rejectionReason,
+            status: confirmedStatus,
+            rejectionReason: confirmedStatus === "rejected" ? note : u.rejectionReason,
             notes: note ? note : u.notes,
             verificationHistory: [
               ...history,
@@ -1445,7 +1465,7 @@ export const useApp = create<State>()((set, get) => ({
       }),
     }));
 
-    // 4. Sync cache and refresh store state
+    // Sync cache and refresh store state
     const snap = get();
     writeCache({ users: snap.users });
     try {

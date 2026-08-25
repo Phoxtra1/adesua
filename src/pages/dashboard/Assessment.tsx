@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { useApp, useProgress, now } from "@/lib/store";
+import { useApp, useProgress } from "@/lib/store";
 import { UserLayout } from "./UserLayout";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Trophy, Star, Sparkles, RefreshCw, CheckCircle2 } from "lucide-react";
+import { Trophy, Star, Sparkles, RefreshCw, CheckCircle2, Lock } from "lucide-react";
 import { toast } from "sonner";
+import { useEntitlement } from "@/hooks/useEntitlement";
+import { SubscriptionModal } from "@/components/SubscriptionModal";
 
 const CATEGORIES = [
   "Personality",
@@ -94,11 +96,15 @@ export default function UserAssessment() {
   const progress = useProgress();
   const setProgress = useApp((s) => s.setProgress);
   const recordAssessment = useApp((s) => s.recordAssessment);
+  const { hasAccess } = useEntitlement();
 
   const [started, setStarted] = useState(false);
   const [currentQ, setCurrentQ] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [done, setDone] = useState(false);
+  const [subOpen, setSubOpen] = useState(false);
+
+  const canSeeResults = hasAccess("basic");
 
   const activeQuestion = QUESTIONS[currentQ];
   const totalQuestions = QUESTIONS.length;
@@ -170,18 +176,35 @@ export default function UserAssessment() {
           </div>
           <h2 className="font-serif text-xl font-bold text-slate-900">Assessment Complete!</h2>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Your results have been processed by Dipa AI. Your career pathway recommendations, library materials matching, and personalized tutoring prompts are now fully customized.
+            Your results have been processed by Dipa AI and saved to your learner profile.
           </p>
 
-          <div className="bg-purple-50/50 rounded-2xl border border-purple-100 p-4 text-left space-y-2">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-[#5B3E96] uppercase tracking-wide">
-              <Sparkles className="h-4 w-4" />
-              <span>Dipa Recommended Careers</span>
+          {canSeeResults ? (
+            <div className="bg-purple-50/50 rounded-2xl border border-purple-100 p-4 text-left space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#5B3E96] uppercase tracking-wide">
+                <Sparkles className="h-4 w-4" />
+                <span>Dipa Recommended Careers</span>
+              </div>
+              <p className="text-xs text-slate-700 leading-relaxed font-medium">
+                Based on your strong scores in logic, systems deconstruction, and advanced computing skills, Dipa suggests exploring Software Engineering, Data Analytics, and Technical Systems Administration pathways.
+              </p>
             </div>
-            <p className="text-xs text-slate-700 leading-relaxed font-medium">
-              Based on your strong scores in logic, systems deconstruction, and advanced computing skills, Dipa suggests exploring Software Engineering, Data Analytics, and Technical Systems Administration pathways.
-            </p>
-          </div>
+          ) : (
+            <div className="bg-amber-50/60 rounded-2xl border border-amber-200 p-5 text-center space-y-3">
+              <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center mx-auto text-amber-700">
+                <Lock className="h-5 w-5" />
+              </div>
+              <h4 className="font-bold text-xs uppercase tracking-wider text-amber-900">
+                Detailed Assessment Results Locked
+              </h4>
+              <p className="text-xs text-amber-950 leading-relaxed">
+                Detailed career recommendations and category score breakdowns require a <strong>Basic</strong> plan or higher.
+              </p>
+              <Button onClick={() => setSubOpen(true)} className="action-bg text-xs font-bold px-5 py-2">
+                Unlock Assessment Results
+              </Button>
+            </div>
+          )}
 
           <div className="pt-4 flex gap-3">
             <Button
@@ -258,6 +281,8 @@ export default function UserAssessment() {
           </div>
         </div>
       )}
+
+      <SubscriptionModal open={subOpen} onOpenChange={setSubOpen} requiredTier="basic" />
     </UserLayout>
   );
 }
