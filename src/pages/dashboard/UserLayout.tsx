@@ -21,7 +21,6 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { NotificationBell } from "@/components/site/NotificationBell";
-import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { FeedbackModal } from "@/components/FeedbackModal";
 import { MessageSquare } from "lucide-react";
 
@@ -176,12 +175,6 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
         {children}
       </main>
 
-      <SubscriptionModal
-        open={!!gate}
-        onOpenChange={(v) => !v && setGate(null)}
-        requiredTier={gate?.tier}
-        itemTitle={gate?.title}
-      />
       <FeedbackModal open={feedbackOpen} onOpenChange={setFeedbackOpen} />
     </div>
   );

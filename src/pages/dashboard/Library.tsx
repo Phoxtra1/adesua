@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Bookmark, Search, ExternalLink, ArrowLeft, ChevronRight, Library as LibraryIcon } from "lucide-react";
 import { EmptyState } from "@/components/States";
-import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { useEntitlement } from "@/hooks/useEntitlement";
 import { usePaystackCheckout } from "@/hooks/usePaystackCheckout";
 import { AskDipa } from "@/components/AskDipa";
@@ -314,13 +313,6 @@ export default function UserLibrary() {
       ) : (
         renderCards()
       )}
-
-      <SubscriptionModal
-        open={subOpen}
-        onOpenChange={setSubOpen}
-        requiredTier={requiredTier}
-        oneTime={oneTime}
-      />
 
       {checkoutDialog}
     </UserLayout>
