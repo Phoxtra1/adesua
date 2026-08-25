@@ -22,6 +22,8 @@ import {
 import { useState } from "react";
 import { NotificationBell } from "@/components/site/NotificationBell";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
+import { FeedbackModal } from "@/components/FeedbackModal";
+import { MessageSquare } from "lucide-react";
 
 const nav = [
   { key: "overview", path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -45,6 +47,7 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
   const signOut = useApp((s) => s.signOut);
   const { hasAccess, ready: planReady } = useEntitlement();
   const [open, setOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [gate, setGate] = useState<{ tier: string; title: string } | null>(null);
 
   /** Premium destinations prompt for the right plan before navigating. */
@@ -97,6 +100,15 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
         <div className="mb-4 flex items-center justify-between px-2">
           <Logo />
           <div className="flex items-center gap-1">
+            <Button
+              variant="outline"
+              size="icon"
+              title="Submit Feedback"
+              onClick={() => setFeedbackOpen(true)}
+              className="h-8 w-8 text-[#5B3E96] hover:bg-purple-50"
+            >
+              <MessageSquare className="h-4 w-4" />
+            </Button>
             <LanguageSelector variant="outline" />
             <NotificationBell />
           </div>
@@ -123,6 +135,15 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
       <div className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b bg-card px-4 md:hidden">
         <Logo size={30} />
         <div className="flex items-center gap-1">
+          <Button
+            variant="outline"
+            size="icon"
+            title="Submit Feedback"
+            onClick={() => setFeedbackOpen(true)}
+            className="h-8 w-8 text-[#5B3E96] hover:bg-purple-50"
+          >
+            <MessageSquare className="h-4 w-4" />
+          </Button>
           <LanguageSelector variant="outline" />
           <NotificationBell />
         <Sheet open={open} onOpenChange={setOpen}>
@@ -161,6 +182,7 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
         requiredTier={gate?.tier}
         itemTitle={gate?.title}
       />
+      <FeedbackModal open={feedbackOpen} onOpenChange={setFeedbackOpen} />
     </div>
   );
 }

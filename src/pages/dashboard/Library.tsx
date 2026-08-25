@@ -240,6 +240,12 @@ export default function UserLibrary() {
               <button
                 key={c.key}
                 onClick={() => {
+                  if (c.key === "ict" && !hasAccess("basic")) {
+                    setOneTime(null);
+                    setRequiredTier("basic");
+                    setSubOpen(true);
+                    return;
+                  }
                   setCategory(c.key);
                   setIctLevel(null);
                 }}
@@ -281,7 +287,15 @@ export default function UserLibrary() {
             return (
               <button
                 key={lv}
-                onClick={() => setIctLevel(lv)}
+                onClick={() => {
+                  if (!hasAccess("basic")) {
+                    setOneTime(null);
+                    setRequiredTier("basic");
+                    setSubOpen(true);
+                    return;
+                  }
+                  setIctLevel(lv);
+                }}
                 className="group rounded-2xl border bg-card p-5 text-left shadow-sm transition-all hover:-translate-y-1 hover:shadow-md"
               >
                 <h3 className="font-serif text-base font-bold text-slate-900 group-hover:text-[#5B3E96]">

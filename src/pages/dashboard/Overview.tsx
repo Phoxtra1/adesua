@@ -1,7 +1,9 @@
-import { useMemo } from "react";
+import { useState, useMemo } from "react";
 import { useApp, useProgress } from "@/lib/store";
 import { UserLayout } from "./UserLayout";
-import { BookOpen, Flame, Trophy, Star } from "lucide-react";
+import { BookOpen, Flame, Trophy, Star, MessageSquare } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { FeedbackModal } from "@/components/FeedbackModal";
 
 export default function UserOverview() {
   const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId))!;
@@ -12,6 +14,7 @@ export default function UserOverview() {
   const careers = useMemo(() => allCareers.filter((c) => c.published), [allCareers]);
   const scholarships = useMemo(() => allScholarships.filter((x) => x.published), [allScholarships]);
   const progress = useProgress();
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   const stats = [
     { label: "Lessons completed", value: progress.completedLessons, icon: BookOpen },
@@ -22,9 +25,22 @@ export default function UserOverview() {
 
   return (
     <UserLayout activeKey="overview">
-      <div className="mb-6">
-        <h1 className="display text-2xl font-semibold">Welcome back, {user?.name?.split(" ")[0]}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{user?.level} · {user?.institution}</p>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="display text-2xl font-semibold">Welcome back, {user?.name?.split(" ")[0]}</h1>
+          <div className="mt-1 flex flex-wrap items-center gap-3">
+            <p className="text-sm text-muted-foreground">{user?.level} · {user?.institution}</p>
+            <span className="text-slate-300">|</span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setFeedbackOpen(true)}
+              className="h-7 text-xs font-semibold text-[#5B3E96] border-[#5B3E96]/30 hover:bg-[#5B3E96]/10"
+            >
+              <MessageSquare className="mr-1.5 h-3.5 w-3.5" /> Submit Feedback
+            </Button>
+          </div>
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -50,6 +66,7 @@ export default function UserOverview() {
           </div>
         ))}
       </div>
+      <FeedbackModal open={feedbackOpen} onOpenChange={setFeedbackOpen} />
     </UserLayout>
   );
 }

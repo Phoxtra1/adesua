@@ -39,12 +39,47 @@ export default function UserScholarships() {
     setActiveId(id);
   };
 
+  if (isGated) {
+    return (
+      <UserLayout activeKey="scholarships">
+        <div className="mb-6">
+          <h1 className="display text-2xl font-semibold text-[#0F172A]">Scholarships Catalog</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Explore fully and partially funded opportunities (Pro Plan Only)
+          </p>
+        </div>
+
+        <div className="surface p-8 sm:p-10 rounded-2xl border bg-card max-w-xl mx-auto text-center space-y-5 shadow-sm">
+          <div className="w-16 h-16 rounded-full bg-purple-100 flex items-center justify-center mx-auto text-[#5B3E96]">
+            <GraduationCap className="h-8 w-8" />
+          </div>
+          <div>
+            <Badge className="bg-purple-100 text-[#5B3E96] border-none font-bold uppercase tracking-wider text-[10px] mb-2">
+              Pro Exclusive Feature
+            </Badge>
+            <h2 className="font-serif text-xl font-bold text-slate-900">Unlock the Scholarship Catalogue</h2>
+            <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
+              Access to curated local and international scholarship opportunities, grant funding deadlines, and application portals requires an active <strong>Pro</strong> subscription.
+            </p>
+          </div>
+          <div className="pt-2">
+            <Button onClick={() => setSubOpen(true)} className="action-bg w-full font-bold py-3 text-sm">
+              Upgrade to Pro for Scholarship Access
+            </Button>
+          </div>
+        </div>
+
+        <SubscriptionModal open={subOpen} onOpenChange={setSubOpen} requiredTier="pro" itemTitle="Scholarships" />
+      </UserLayout>
+    );
+  }
+
   return (
     <UserLayout activeKey="scholarships">
       <div className="mb-6">
         <h1 className="display text-2xl font-semibold text-[#0F172A]">Scholarships Catalog</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Explore fully and partially funded opportunities (Premium feature)
+          Explore fully and partially funded opportunities (Pro Plan)
         </p>
       </div>
 

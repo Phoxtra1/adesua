@@ -385,3 +385,27 @@ export interface SavedState {
   scholarships: string[];
   institutions: string[];
 }
+
+export type FeedbackCategory =
+  | "suggestion"
+  | "complaint"
+  | "problem"
+  | "feature_request"
+  | "improvement"
+  | "general";
+
+export interface UserFeedback {
+  id: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  userLevel?: string;
+  userInstitution?: string;
+  category: FeedbackCategory;
+  subject: string;
+  message: string;
+  createdAt: string;
+  status: "pending" | "reviewed" | "resolved";
+  adminNotes?: string;
+}
+

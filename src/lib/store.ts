@@ -21,6 +21,8 @@ import type {
   Certificate,
   CriticalThinkingLog,
   LeadershipActivity,
+  UserFeedback,
+  FeedbackCategory,
 } from "./types";
 import { dipaScholarshipIntelService, INITIAL_SCHOLARSHIP_INTEL } from "@/services/dipaScholarshipIntelService";
 import { dipaCareerIntelService, INITIAL_CAREER_INTEL } from "@/services/dipaCareerIntelService";
@@ -567,6 +569,17 @@ interface State {
   competency: CompetencyData | null;
   progress: Record<string, ProgressState>;
   saved: Record<string, SavedState>;
+  feedbackList: UserFeedback[];
+  submitFeedback: (input: {
+    category: FeedbackCategory;
+    subject: string;
+    message: string;
+  }) => Promise<void>;
+  updateFeedbackStatus: (
+    id: string,
+    status: UserFeedback["status"],
+    adminNotes?: string
+  ) => Promise<void>;
 
   runDipaIntelScan: () => Promise<{ addedCount: number; totalScanned: number; quotaReached?: boolean }>;
   updateScholarshipIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
@@ -762,6 +775,80 @@ export const useApp = create<State>()((set, get) => ({
   competency: null,
   progress: {},
   saved: {},
+  feedbackList: [
+    {
+      id: "fb-101",
+      userId: "usr-demo-1",
+      userName: "Kofi Mensah",
+      userEmail: "kofi.mensah@example.com",
+      userLevel: "Tertiary",
+      userInstitution: "University of Ghana",
+      category: "feature_request",
+      subject: "Offline Mode for ICT Masterclass Videos",
+      message: "It would be amazing to download ICT Masterclass lessons so I can watch them offline when internet connection is poor.",
+      createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+      status: "pending",
+    },
+    {
+      id: "fb-102",
+      userId: "usr-demo-2",
+      userName: "Ama Serwaa",
+      userEmail: "ama.serwaa@example.com",
+      userLevel: "SHS",
+      userInstitution: "Achimota School",
+      category: "suggestion",
+      subject: "Interactive AI Quiz Explanations",
+      message: "Love the assessment feature! Can Dipa provide step-by-step logic breakdown for questions I missed?",
+      createdAt: new Date(Date.now() - 86400000 * 4).toISOString(),
+      status: "reviewed",
+      adminNotes: "Good suggestion! Will consider for v1.2 release.",
+    },
+  ],
+
+  submitFeedback: async (input) => {
+    const user = get().currentUser();
+    const newFb: UserFeedback = {
+      id: crypto.randomUUID(),
+      userId: user?.id ?? get().currentUserId ?? "anonymous",
+      userName: user?.name ?? "Learner",
+      userEmail: user?.email ?? "",
+      userLevel: user?.level,
+      userInstitution: user?.institution,
+      category: input.category,
+      subject: input.subject,
+      message: input.message,
+      createdAt: new Date().toISOString(),
+      status: "pending",
+    };
+
+    const nextList = [newFb, ...get().feedbackList];
+    set({ feedbackList: nextList });
+    try {
+      localStorage.setItem("adesua_user_feedback", JSON.stringify(nextList));
+    } catch {}
+
+    try {
+      await supabase.from("notifications").insert({
+        user_id: null,
+        to_admin: true,
+        kind: "feedback",
+        title: `[${input.category.toUpperCase()}] ${input.subject}`,
+        body: `From ${user?.name ?? "Learner"} (${user?.email}): ${input.message}`,
+        created_at: new Date().toISOString(),
+        read: false,
+      });
+    } catch {}
+  },
+
+  updateFeedbackStatus: async (id, status, adminNotes) => {
+    const nextList = get().feedbackList.map((fb) =>
+      fb.id === id ? { ...fb, status, adminNotes: adminNotes ?? fb.adminNotes } : fb
+    );
+    set({ feedbackList: nextList });
+    try {
+      localStorage.setItem("adesua_user_feedback", JSON.stringify(nextList));
+    } catch {}
+  },
   settings: {
     platformName: "Adesua",
     supportEmail: "support@amineva.com",

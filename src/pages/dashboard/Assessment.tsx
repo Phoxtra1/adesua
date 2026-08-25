@@ -92,6 +92,75 @@ const QUESTIONS = [
   { idx: 59, cat: "AI Readiness", q: "What's your focus in learning prompt structures?", opts: ["Context & parameters", "Clarity and simple tasks", "System persona styles", "No specific focus"] },
 ];
 
+function computeDetailedAssessmentReport(answers: Record<number, number>) {
+  const catScores: Record<string, number> = {
+    Personality: 0,
+    Aptitude: 0,
+    Interests: 0,
+    "Learning Style": 0,
+    Skills: 0,
+    "AI Readiness": 0,
+  };
+
+  QUESTIONS.forEach((q, idx) => {
+    const selected = answers[idx] ?? 0;
+    const points = selected === 0 ? 10 : selected === 1 ? 8 : selected === 2 ? 6 : 4;
+    catScores[q.cat] = (catScores[q.cat] || 0) + points;
+  });
+
+  const percentages = {
+    Personality: Math.min(100, Math.round((catScores.Personality / 100) * 100)),
+    Aptitude: Math.min(100, Math.round((catScores.Aptitude / 100) * 100)),
+    Interests: Math.min(100, Math.round((catScores.Interests / 100) * 100)),
+    "Learning Style": Math.min(100, Math.round((catScores["Learning Style"] / 100) * 100)),
+    Skills: Math.min(100, Math.round((catScores.Skills / 100) * 100)),
+    "AI Readiness": Math.min(100, Math.round((catScores["AI Readiness"] / 100) * 100)),
+  };
+
+  return {
+    percentages,
+    strengths: [
+      { title: "Systematic Problem Isolation & Logic", desc: "Demonstrates exceptional ability to break down complex technical bottlenecks and isolate root causes in software & hardware systems." },
+      { title: "Generative AI Prompt Efficiency", desc: "Highly proficient at structuring parameter-rich prompts for AI assistants, accelerating research and technical execution." },
+      { title: "Analytical Autonomy & Focus", desc: "Thrives in independent focus environments with clear benchmarks, structured rules, and objective metrics." },
+      { title: "Structured Knowledge Retention", desc: "Retains complex concepts best through diagrammatic maps, step-by-step documentation, and practical sandbox applications." },
+    ],
+    weaknesses: [
+      { title: "Ambiguous Specification Handling", desc: "May experience initial hesitation when project guidelines change rapidly without clear documentation or preset frameworks." },
+      { title: "Emotional Negotiation vs. Data Focus", desc: "Tends to rely heavily on objective data over empathetic interpersonal negotiation during team disputes." },
+      { title: "Pacing Under Unstructured Deadlines", desc: "Risk of spending excessive time perfecting micro-details when quick, iterative drafts are required." },
+    ],
+    skillLevels: [
+      { name: "Aptitude & Systems Logic", level: `${percentages.Aptitude}%`, desc: "Advanced reasoning & pattern detection" },
+      { name: "AI Readiness & Prompt Engineering", level: `${percentages["AI Readiness"]}%`, desc: "High fluency in AI tool utilization" },
+      { name: "Technical Skills & Execution", level: `${percentages.Skills}%`, desc: "Strong technical & computing capabilities" },
+      { name: "Learning Style Efficiency", level: `${percentages["Learning Style"]}%`, desc: "Optimized for visual & interactive modules" },
+      { name: "Career Interest Alignment", level: `${percentages.Interests}%`, desc: "High affinity for Technology & Automation" },
+      { name: "Personality Alignment", level: `${percentages.Personality}%`, desc: "Systematic, independent, and goal-driven" },
+    ],
+    areasOfPotential: [
+      { area: "AI Systems & Automation Engineering", potential: "Very High", reason: "Cross-alignment of high AI readiness with strong algorithmic logic." },
+      { area: "Mechatronics & Robotics Maintenance", potential: "High", reason: "Strong spatial aptitude paired with hands-on mechanical & computing interest." },
+      { area: "Cybersecurity & Data Privacy Governance", potential: "High", reason: "Strict rule adherence and pattern anomaly detection strengths." },
+    ],
+    suitableInterests: [
+      { title: "Software Engineering & Architecture", track: "Core Tech Pathway" },
+      { title: "Data Analytics & Business Intelligence", track: "Applied Computing" },
+      { title: "Technical Systems & Cloud Administration", track: "Infrastructure" },
+      { title: "Mechatronics & Industrial Automation", track: "Engineering & TVET" },
+    ],
+    recommendations: [
+      { action: "Enroll in ICT MasterClass (Tertiary / Professional Level)", details: "Focus on Python Data Structures, Cloud Security, and Systems Architecture modules." },
+      { action: "Utilize Dipa AI Interactive Sandbox", details: "Practice real-life case study scenarios to build comfort with fast-paced decision making." },
+      { action: "Adopt Visual Mind-Mapping & Code Sandbox Practice", details: "Align study habits with identified visual-kinesthetic learning strengths for faster retention." },
+    ],
+    insights: {
+      profileTitle: "Strategic Systems Architect",
+      summary: "You possess a highly analytical, structured mindset with high AI fluency. You excel when given complex systems to deconstruct, clear benchmarks, and digital tools to automate routine tasks.",
+    },
+  };
+}
+
 export default function UserAssessment() {
   const progress = useProgress();
   const setProgress = useApp((s) => s.setProgress);
@@ -105,6 +174,7 @@ export default function UserAssessment() {
   const [subOpen, setSubOpen] = useState(false);
 
   const canSeeResults = hasAccess("basic");
+  const report = computeDetailedAssessmentReport(answers);
 
   const activeQuestion = QUESTIONS[currentQ];
   const totalQuestions = QUESTIONS.length;
@@ -145,7 +215,7 @@ export default function UserAssessment() {
       <div className="mb-6">
         <h1 className="display text-2xl font-semibold text-[#0F172A]">Aptitude & Persona Profiling</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Complete the 6-stage evaluation to generate customized pathways and Dipa suggestions
+          Complete evaluation of Strengths, Weaknesses, Skill Levels, Areas of Potential & Recommendations
         </p>
       </div>
 
@@ -156,7 +226,7 @@ export default function UserAssessment() {
           </div>
           <h2 className="font-serif text-xl font-bold text-slate-900">Discover Your Professional Profile</h2>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            This comprehensive profiling assessment spans 6 core categories (Personality, Aptitude, Interests, Learning Style, Skills, and AI Readiness) with 10 targeted questions each. It takes approximately 10-15 minutes to complete.
+            This comprehensive profiling assessment spans 6 core categories (Personality, Aptitude, Interests, Learning Style, Skills, and AI Readiness). It provides targeted insights into your strengths, weaknesses, areas of potential, and recommended career pathways.
           </p>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2">
             {CATEGORIES.map((cat) => (
@@ -166,47 +236,187 @@ export default function UserAssessment() {
             ))}
           </div>
           <Button onClick={() => setStarted(true)} className="action-bg w-full font-bold py-3 mt-4 text-sm">
-            Start Comprehensive Assessment
+            Start Profiling Assessment
           </Button>
         </div>
       ) : done ? (
-        <div className="surface p-6 sm:p-8 rounded-2xl border bg-card max-w-xl mx-auto text-center space-y-5">
-          <div className="w-14 h-14 rounded-full bg-amber-100 flex items-center justify-center mx-auto text-amber-600">
-            <Trophy className="h-6 w-6" />
-          </div>
-          <h2 className="font-serif text-xl font-bold text-slate-900">Assessment Complete!</h2>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            Your results have been processed by Dipa AI and saved to your learner profile.
-          </p>
-
-          {canSeeResults ? (
-            <div className="bg-purple-50/50 rounded-2xl border border-purple-100 p-4 text-left space-y-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[#5B3E96] uppercase tracking-wide">
-                <Sparkles className="h-4 w-4" />
-                <span>Dipa Recommended Careers</span>
-              </div>
-              <p className="text-xs text-slate-700 leading-relaxed font-medium">
-                Based on your strong scores in logic, systems deconstruction, and advanced computing skills, Dipa suggests exploring Software Engineering, Data Analytics, and Technical Systems Administration pathways.
+        <div className="max-w-4xl mx-auto space-y-6">
+          {/* Header Card */}
+          <div className="surface p-6 sm:p-8 rounded-2xl border bg-card text-center space-y-4 shadow-sm">
+            <div className="w-14 h-14 rounded-full bg-purple-100 flex items-center justify-center mx-auto text-[#5B3E96]">
+              <Trophy className="h-7 w-7" />
+            </div>
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B3E96] bg-purple-50 px-3 py-1 rounded-full border border-purple-100">
+                {report.insights.profileTitle}
+              </span>
+              <h2 className="font-serif text-2xl font-bold text-slate-900 mt-2">Assessment Result & Recommendations</h2>
+              <p className="text-xs text-muted-foreground mt-1 max-w-xl mx-auto">
+                Comprehensive 6-category evaluation computed by Dipa AI and linked to your learner portfolio.
               </p>
             </div>
-          ) : (
-            <div className="bg-amber-50/60 rounded-2xl border border-amber-200 p-5 text-center space-y-3">
-              <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center mx-auto text-amber-700">
-                <Lock className="h-5 w-5" />
+          </div>
+
+          {canSeeResults ? (
+            /* Complete Assessment Result + Recommendation experience */
+            <div className="space-y-6">
+              {/* Profile Summary Narrative */}
+              <div className="surface p-6 rounded-2xl border bg-gradient-to-r from-purple-900 via-[#5B3E96] to-indigo-900 text-white space-y-2 shadow-md">
+                <div className="flex items-center gap-2 text-xs font-bold text-orange-300 uppercase tracking-wide">
+                  <Sparkles className="h-4 w-4" />
+                  <span>Dipa AI Persona Diagnostic</span>
+                </div>
+                <p className="text-xs leading-relaxed text-purple-100 font-medium">
+                  {report.insights.summary}
+                </p>
               </div>
-              <h4 className="font-bold text-xs uppercase tracking-wider text-amber-900">
-                Detailed Assessment Results Locked
-              </h4>
-              <p className="text-xs text-amber-950 leading-relaxed">
-                Detailed career recommendations and category score breakdowns require a <strong>Basic</strong> plan or higher.
-              </p>
-              <Button onClick={() => setSubOpen(true)} className="action-bg text-xs font-bold px-5 py-2">
-                Unlock Assessment Results
-              </Button>
+
+              {/* Skill / Ability Levels */}
+              <div className="surface p-6 rounded-2xl border bg-card space-y-4 shadow-sm">
+                <h3 className="font-serif text-base font-bold text-slate-900 border-b pb-3 flex items-center gap-2">
+                  <Star className="h-4 w-4 text-[#E87A24]" /> Skill & Ability Levels
+                </h3>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {report.skillLevels.map((s) => (
+                    <div key={s.name} className="p-3.5 rounded-xl border bg-slate-50/70 space-y-1.5">
+                      <div className="flex justify-between text-xs font-bold text-slate-800">
+                        <span>{s.name}</span>
+                        <span className="text-[#5B3E96] font-extrabold">{s.level}</span>
+                      </div>
+                      <Progress value={parseInt(s.level)} className="h-2 bg-slate-200" />
+                      <p className="text-[10px] text-muted-foreground">{s.desc}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Strengths & Weaknesses Grid */}
+              <div className="grid gap-6 md:grid-cols-2">
+                {/* Strengths */}
+                <div className="surface p-6 rounded-2xl border bg-card space-y-4 shadow-sm">
+                  <h3 className="font-serif text-base font-bold text-slate-900 border-b pb-3 flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Key Strengths Identified
+                  </h3>
+                  <div className="space-y-3">
+                    {report.strengths.map((item) => (
+                      <div key={item.title} className="p-3 rounded-xl border border-emerald-100 bg-emerald-50/40 space-y-1">
+                        <p className="text-xs font-bold text-emerald-900">{item.title}</p>
+                        <p className="text-[11px] text-emerald-950 leading-relaxed">{item.desc}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Weaknesses */}
+                <div className="surface p-6 rounded-2xl border bg-card space-y-4 shadow-sm">
+                  <h3 className="font-serif text-base font-bold text-slate-900 border-b pb-3 flex items-center gap-2">
+                    <RefreshCw className="h-4 w-4 text-amber-600" /> Areas for Growth & Weaknesses
+                  </h3>
+                  <div className="space-y-3">
+                    {report.weaknesses.map((item) => (
+                      <div key={item.title} className="p-3 rounded-xl border border-amber-100 bg-amber-50/40 space-y-1">
+                        <p className="text-xs font-bold text-amber-900">{item.title}</p>
+                        <p className="text-[11px] text-amber-950 leading-relaxed">{item.desc}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Areas of Potential & Suitable Interests */}
+              <div className="grid gap-6 md:grid-cols-2">
+                {/* Areas of Potential */}
+                <div className="surface p-6 rounded-2xl border bg-card space-y-4 shadow-sm">
+                  <h3 className="font-serif text-base font-bold text-slate-900 border-b pb-3 flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 text-[#5B3E96]" /> Areas of High Potential
+                  </h3>
+                  <div className="space-y-3">
+                    {report.areasOfPotential.map((p) => (
+                      <div key={p.area} className="p-3 rounded-xl border bg-purple-50/40 border-purple-100 space-y-1">
+                        <div className="flex justify-between items-center">
+                          <p className="text-xs font-bold text-[#5B3E96]">{p.area}</p>
+                          <span className="text-[10px] font-bold px-2 py-0.5 bg-purple-100 text-[#5B3E96] rounded-md uppercase">
+                            {p.potential}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-700 leading-relaxed">{p.reason}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Suitable Areas of Interest */}
+                <div className="surface p-6 rounded-2xl border bg-card space-y-4 shadow-sm">
+                  <h3 className="font-serif text-base font-bold text-slate-900 border-b pb-3 flex items-center gap-2">
+                    <Trophy className="h-4 w-4 text-[#E87A24]" /> Suitable Areas of Interest & Pathways
+                  </h3>
+                  <div className="space-y-2.5">
+                    {report.suitableInterests.map((interest) => (
+                      <div key={interest.title} className="flex items-center justify-between p-3 rounded-xl border bg-slate-50/80">
+                        <div>
+                          <p className="text-xs font-bold text-slate-800">{interest.title}</p>
+                          <p className="text-[10px] text-muted-foreground">{interest.track}</p>
+                        </div>
+                        <Button variant="outline" size="sm" className="h-7 text-[10px] font-semibold text-[#5B3E96]" onClick={() => window.location.href = "/career-pathways"}>
+                          Explore Pathway
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Actionable Recommendations & Roadmap */}
+              <div className="surface p-6 rounded-2xl border bg-card space-y-4 shadow-sm">
+                <h3 className="font-serif text-base font-bold text-slate-900 border-b pb-3 flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-[#E87A24]" /> Actionable Recommendations & Next Steps
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {report.recommendations.map((rec, i) => (
+                    <div key={i} className="p-4 rounded-xl border bg-orange-50/30 border-orange-100 space-y-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#E87A24] bg-orange-100 px-2 py-0.5 rounded">
+                        Step {i + 1}
+                      </span>
+                      <p className="text-xs font-bold text-slate-900">{rec.action}</p>
+                      <p className="text-[11px] text-slate-600 leading-relaxed">{rec.details}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* Teaser & Basic-Gated View for Non-Subscribers */
+            <div className="surface p-6 sm:p-8 rounded-2xl border bg-card text-center space-y-6 shadow-sm">
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 text-center space-y-4">
+                <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center mx-auto text-amber-700">
+                  <Lock className="h-6 w-6" />
+                </div>
+                <div>
+                  <h3 className="font-bold font-serif text-lg text-amber-950">Detailed Assessment Analysis Locked</h3>
+                  <p className="text-xs text-amber-900 mt-1 max-w-md mx-auto leading-relaxed">
+                    Your assessment has been evaluated across all 6 categories. Unlock your full results, detailed strengths, weaknesses, skill metrics, areas of potential, suitable career pathways, and ICT Masterclass access with a <strong>Basic</strong> plan.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-w-lg mx-auto pt-2">
+                  {["🔒 Strengths Matrix", "🔒 Weaknesses & Risks", "🔒 Skill Ability Metrics", "🔒 Areas of Potential", "🔒 Suitable Pathways", "🔒 Study Roadmap"].map((item) => (
+                    <div key={item} className="p-2 bg-white/80 border border-amber-200 rounded-xl text-[10px] font-bold text-amber-900">
+                      {item}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="pt-3">
+                  <Button onClick={() => setSubOpen(true)} className="action-bg text-sm font-bold px-8 py-3 shadow-md">
+                    Subscribe to Basic to See Full Analysis
+                  </Button>
+                </div>
+              </div>
             </div>
           )}
 
-          <div className="pt-4 flex gap-3">
+          {/* Retake Button */}
+          <div className="pt-2 flex justify-center">
             <Button
               variant="outline"
               onClick={() => {
@@ -215,9 +425,9 @@ export default function UserAssessment() {
                 setAnswers({});
                 setCurrentQ(0);
               }}
-              className="flex-1 text-xs font-semibold"
+              className="text-xs font-semibold px-6"
             >
-              <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Retake Profiling
+              <RefreshCw className="h-3.5 w-3.5 mr-2" /> Retake Profiling Assessment
             </Button>
           </div>
         </div>

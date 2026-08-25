@@ -52,6 +52,7 @@ import AdminScholarships from "./pages/admin/Scholarships";
 import AdminScholarshipsIntel from "./pages/admin/ScholarshipIntel";
 import AdminAnnouncements from "./pages/admin/Announcements";
 import AdminSettings from "./pages/admin/Settings";
+import AdminFeedback from "./pages/admin/Feedback";
 
 const queryClient = new QueryClient();
 
@@ -188,6 +189,7 @@ const App = () => (
           <Route path="/admin/overview" element={<AdminOverview />} />
           <Route path="/admin/analytics" element={<AdminAnalytics />} />
           <Route path="/admin/billing" element={<AdminBilling />} />
+          <Route path="/admin/feedback" element={<AdminFeedback />} />
 
           <Route path="/admin/learning-materials" element={<AdminMaterials />} />
           <Route path="/admin/learning-materials/create" element={<AdminMaterials />} />
