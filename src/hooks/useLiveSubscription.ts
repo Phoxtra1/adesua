@@ -106,7 +106,7 @@ export function useLiveSubscription() {
     (!sub.period_end || new Date(sub.period_end).getTime() > Date.now());
 
   // Priority: if an active database subscription exists, use it. Otherwise use simulated test plan.
-  const resolvedPlan = active ? sub!.plan : simPlan;
+  const resolvedPlan: "none" | "basic" | "growth" | "pro" = active ? sub!.plan : "none";
 
   return {
     subscription: sub,

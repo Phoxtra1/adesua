@@ -33,11 +33,6 @@ export default function UserLibrary() {
   const saved = useSaved();
   const progress = useProgress();
   const [q, setQ] = useState("");
-  const [subOpen, setSubOpen] = useState(false);
-  const [requiredTier, setRequiredTier] = useState<string>("");
-  const [oneTime, setOneTime] = useState<
-    { priceUsd: number; itemType: string; itemId: string; title: string } | null
-  >(null);
 
   const [category, setCategory] = useState<LibraryCategoryKey | null>(null);
   const [ictLevel, setIctLevel] = useState<IctLevel | null>(null);
@@ -85,9 +80,7 @@ export default function UserLibrary() {
     const need = b.access === "external" || b.access === "one_time" ? "free" : b.access;
     if (need !== "free" && !planReady) return;
     if (!hasAccess(need as "free" | "basic" | "growth" | "pro")) {
-      setOneTime(null);
-      setRequiredTier(need);
-      setSubOpen(true);
+      navigate("/dashboard/subscription");
       return;
     }
 
@@ -240,9 +233,7 @@ export default function UserLibrary() {
                 key={c.key}
                 onClick={() => {
                   if (c.key === "ict" && !hasAccess("basic")) {
-                    setOneTime(null);
-                    setRequiredTier("basic");
-                    setSubOpen(true);
+                    navigate("/dashboard/subscription");
                     return;
                   }
                   setCategory(c.key);
@@ -288,9 +279,7 @@ export default function UserLibrary() {
                 key={lv}
                 onClick={() => {
                   if (!hasAccess("basic")) {
-                    setOneTime(null);
-                    setRequiredTier("basic");
-                    setSubOpen(true);
+                    navigate("/dashboard/subscription");
                     return;
                   }
                   setIctLevel(lv);

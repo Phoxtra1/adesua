@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useApp, useProgress } from "@/lib/store";
+import { useNavigate } from "react-router-dom";
 import { UserLayout } from "./UserLayout";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -161,6 +162,7 @@ function computeDetailedAssessmentReport(answers: Record<number, number>) {
 }
 
 export default function UserAssessment() {
+  const navigate = useNavigate();
   const progress = useProgress();
   const setProgress = useApp((s) => s.setProgress);
   const recordAssessment = useApp((s) => s.recordAssessment);

@@ -47,13 +47,12 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
   const { hasAccess, ready: planReady } = useEntitlement();
   const [open, setOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [gate, setGate] = useState<{ tier: string; title: string } | null>(null);
 
   /** Premium destinations prompt for the right plan before navigating. */
   const go = (item: { path: string; label: string; need?: string }) => {
     if (item.need && !planReady) return;
     if (item.need && !hasAccess(item.need as "basic" | "growth" | "pro")) {
-      setGate({ tier: item.need, title: item.label });
+      navigate("/dashboard/subscription");
       return;
     }
     navigate(item.path);
