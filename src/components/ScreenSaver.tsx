@@ -77,6 +77,9 @@ export function ScreenSaver({ open, onUnlock }: ScreenSaverProps) {
     const adesuaId = user?.adesuaId;
     if (!adesuaId) {
       // Fallback if profile not loaded
+      try {
+        localStorage.removeItem("adesua_screen_locked");
+      } catch {}
       signOut("pin_retry_limit");
       navigate("/login?reason=lockout");
       return;
@@ -92,6 +95,9 @@ export function ScreenSaver({ open, onUnlock }: ScreenSaverProps) {
         setFailedAttempts(0);
         setPin("");
         setError("");
+        try {
+          localStorage.setItem("adesua_screen_locked", "false");
+        } catch {}
         onUnlock();
       } else {
         const nextAttempts = failedAttempts + 1;
@@ -105,6 +111,7 @@ export function ScreenSaver({ open, onUnlock }: ScreenSaverProps) {
           try {
             localStorage.setItem("adesua_lockout_until", lockoutUntil.toString());
             localStorage.setItem("adesua_logout_reason", "pin_retry_limit");
+            localStorage.removeItem("adesua_screen_locked");
           } catch {}
 
           await signOut("pin_retry_limit");
@@ -126,6 +133,7 @@ export function ScreenSaver({ open, onUnlock }: ScreenSaverProps) {
         try {
           localStorage.setItem("adesua_lockout_until", lockoutUntil.toString());
           localStorage.setItem("adesua_logout_reason", "pin_retry_limit");
+          localStorage.removeItem("adesua_screen_locked");
         } catch {}
 
         await signOut("pin_retry_limit");
@@ -160,8 +168,8 @@ export function ScreenSaver({ open, onUnlock }: ScreenSaverProps) {
             <Lock className="h-5 w-5 text-purple-300 animate-pulse" />
           </div>
           <div>
-            <h2 className="text-sm font-bold tracking-wider text-purple-100 uppercase">Adesua Screen Locker</h2>
-            <p className="text-xs text-purple-300/70">Security Shield Active</p>
+            <h2 className="text-sm font-bold tracking-wider text-purple-100 uppercase">Screen Locker</h2>
+            <p className="text-xs text-purple-300/70">Adesua Security Shield Active</p>
           </div>
         </div>
 
@@ -196,7 +204,7 @@ export function ScreenSaver({ open, onUnlock }: ScreenSaverProps) {
           </div>
 
           <div>
-            <h3 className="text-xl font-bold font-serif text-white">{user?.name || "Adesua Learner"}</h3>
+            <h3 className="text-xl font-bold font-serif text-white">{user?.name || "Adesua Account Owner"}</h3>
           </div>
         </div>
 
