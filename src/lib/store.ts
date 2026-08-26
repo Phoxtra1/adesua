@@ -1460,9 +1460,16 @@ export const useApp = create<State>()((set, get) => ({
       } catch {}
     }
     const id = get().currentUserId;
-    if (id) await supabase.from("profiles").update({ online: false }).eq("id", id);
+    if (id) {
+      try {
+        await supabase.from("profiles").update({ online: false, last_seen: new Date().toISOString() }).eq("id", id);
+      } catch {}
+      set((state) => ({
+        users: state.users.map((u) => (u.id === id ? { ...u, online: false } : u)),
+      }));
+    }
     await supabase.auth.signOut();
-    set({ currentUserId: null, isAdmin: false, users: [], notifications: [] });
+    set({ currentUserId: null, isAdmin: false });
   },
 
   currentUser: () => get().users.find((u) => u.id === get().currentUserId),

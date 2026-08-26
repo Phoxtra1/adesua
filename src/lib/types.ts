@@ -45,6 +45,15 @@ export interface User {
   requiredDocuments?: string[];
 }
 
+/** Determines if a user is currently live/online based on flag and recent heartbeat */
+export function isUserOnline(user?: User | null, maxInactivityMs = 5 * 60 * 1000): boolean {
+  if (!user || !user.online) return false;
+  if (!user.lastSeen) return false;
+  const lastSeenMs = new Date(user.lastSeen).getTime();
+  if (isNaN(lastSeenMs)) return false;
+  return Date.now() - lastSeenMs <= maxInactivityMs;
+}
+
 export interface Notification {
   id: string;
   audience: "all" | string;

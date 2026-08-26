@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
-import type { User } from "@/lib/types";
+import { isUserOnline } from "@/lib/types";
 
 export default function AdminUsers() {
   const rawUsers = useApp((s) => s.users);
@@ -215,6 +215,12 @@ export default function AdminUsers() {
             <div className="flex items-center gap-3 flex-wrap">
               <h3 className="text-base font-bold text-slate-900">{u.name}</h3>
               {renderStatusBadge(u.status)}
+              {isUserOnline(u) && (
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                  Live Now
+                </span>
+              )}
             </div>
 
             <p className="text-xs text-muted-foreground flex items-center gap-2 flex-wrap">

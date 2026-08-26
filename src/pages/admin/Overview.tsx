@@ -6,6 +6,8 @@ import { Users, BookOpen, ArrowRight } from "lucide-react";
 
 import { PhaseActivationPanel } from "@/components/admin/PhaseActivationPanel";
 
+import { isUserOnline } from "@/lib/types";
+
 export default function AdminOverview() {
   const navigate = useNavigate();
   const users = useApp((s) => s.users);
@@ -14,7 +16,7 @@ export default function AdminOverview() {
 
   const learners = users.filter((u) => u.accountType !== "admin");
   const pendingCount = learners.filter((u) => u.status === "pending" || u.status === "info_requested").length;
-  const onlineCount = learners.filter((u) => u.online).length;
+  const onlineCount = learners.filter((u) => isUserOnline(u)).length;
 
   const totalLearners = learners.length > 0 ? learners.length : (adminMetrics?.total_users ?? 0);
   const pendingApprovals = learners.length > 0 ? pendingCount : (adminMetrics?.pending_users ?? 0);
