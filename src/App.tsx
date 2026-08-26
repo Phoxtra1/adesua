@@ -143,6 +143,8 @@ const App = () => (
         <ThemeSync />
         <TranslationLayer />
         <StoreBootstrap />
+        <SessionGuard />
+        <IdleScreenSaver />
         <LanguagePrompt />
         <Routes>
           {/* Public Entrance */}
