@@ -11,7 +11,7 @@ export default function UserSubscription() {
 
   const getPlanChipText = () => {
     if (loading || verifying) return "Verifying plan status...";
-    if (!activePlan || activePlan === "none" || activePlan === "free") {
+    if (!activePlan || (activePlan as string) === "none" || (activePlan as string) === "free") {
       return "Free — no active subscription";
     }
     const name = activePlan.charAt(0).toUpperCase() + activePlan.slice(1);
