@@ -14,6 +14,27 @@ export type Database = {
   }
   public: {
     Tables: {
+      active_sessions: {
+        Row: {
+          device: string
+          last_seen: string
+          session_id: string
+          user_id: string
+        }
+        Insert: {
+          device?: string
+          last_seen?: string
+          session_id: string
+          user_id: string
+        }
+        Update: {
+          device?: string
+          last_seen?: string
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       activity_submissions: {
         Row: {
           activity_type: string

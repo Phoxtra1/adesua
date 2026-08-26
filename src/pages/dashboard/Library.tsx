@@ -27,7 +27,7 @@ export default function UserLibrary() {
   const navigate = useNavigate();
   const allBooks = useApp((s) => s.books);
   const books = useMemo(() => allBooks.filter((b) => b.status === "published"), [allBooks]);
-  const { hasAccess, ready: planReady } = useEntitlement();
+  const { hasAccess, ready: planReady, testMode } = useEntitlement();
   const { payOneTime, dialog: checkoutDialog } = usePaystackCheckout();
   const toggleSaved = useApp((s) => s.toggleSaved);
   const saved = useSaved();
@@ -68,7 +68,7 @@ export default function UserLibrary() {
 
   const openBook = (b: any) => {
     // Priced, one-time books call Paystack checkout directly rather than opening the subscription modal.
-    if (b.access === "one_time" && Number(b.price) > 0) {
+    if (b.access === "one_time" && Number(b.price) > 0 && !testMode) {
       payOneTime({
         amountUsd: Number(b.price),
         itemType: "book",
