@@ -18,12 +18,13 @@ import {
   Menu,
   Lock,
   Loader2,
-  ShieldAlert,
+  ChevronLeft,
+  ChevronRight,
+  MessageSquare,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { NotificationBell } from "@/components/site/NotificationBell";
 import { FeedbackModal } from "@/components/FeedbackModal";
-import { MessageSquare } from "lucide-react";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { useEntitlement } from "@/hooks/useEntitlement";
 import { ScreenSaver } from "@/components/ScreenSaver";
@@ -49,6 +50,7 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
   const [open, setOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [screenSaverOpen, setScreenSaverOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
 
   // Automatic screen saver trigger after 2 minutes of idle inactivity
   useEffect(() => {
@@ -83,7 +85,7 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
     navigate(item.path);
   };
 
-  const NavList = ({ onPick }: { onPick?: () => void }) => (
+  const NavList = ({ onPick, isCollapsed }: { onPick?: () => void; isCollapsed?: boolean }) => (
     <nav className="space-y-1">
       {nav.map((item) => {
         const locked = !!item.need && planReady && !hasAccess(item.need);
@@ -91,22 +93,29 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
         return (
           <button
             key={item.key}
+            title={isCollapsed ? item.label : undefined}
             onClick={() => {
               go(item);
               onPick?.();
             }}
-            className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+            className={`flex w-full items-center transition-all ${
+              isCollapsed
+                ? "justify-center h-10 w-10 mx-auto rounded-xl"
+                : "gap-3 rounded-xl px-3 py-2.5 text-sm font-medium"
+            } ${
               activeKey === item.key
-                ? "bg-[#5B3E96] text-white"
+                ? "bg-[#5B3E96] text-white shadow-sm font-semibold"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
             }`}
           >
-            <item.icon className="h-4 w-4" />
-            <span className="flex-1 text-left">{item.label}</span>
-            {pendingPlan ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin opacity-60" />
-            ) : (
-              locked && <Lock className="h-3.5 w-3.5 opacity-70" />
+            <item.icon className="h-4 w-4 shrink-0" />
+            {!isCollapsed && <span className="flex-1 text-left truncate">{item.label}</span>}
+            {!isCollapsed && (
+              pendingPlan ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin opacity-60 shrink-0" />
+              ) : (
+                locked && <Lock className="h-3.5 w-3.5 opacity-70 shrink-0" />
+              )
             )}
           </button>
         );
@@ -116,52 +125,94 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
 
   return (
     <div className="flex min-h-screen bg-[#FAF6F0]">
-      {/* Sidebar for Desktop */}
-      <aside className="fixed hidden h-full w-64 flex-col border-r bg-card p-4 md:flex">
-        <div className="mb-4 flex items-center justify-between px-2">
-          <Logo />
-          <div className="flex items-center gap-1">
-            <Button
-              variant="outline"
-              size="icon"
-              title="Submit Feedback"
-              onClick={() => setFeedbackOpen(true)}
-              className="h-8 w-8 text-[#5B3E96] hover:bg-purple-50"
-            >
-              <MessageSquare className="h-4 w-4" />
-            </Button>
-            <LanguageSelector variant="outline" />
-            <NotificationBell />
-          </div>
+      {/* Collapsible Sidebar for Desktop */}
+      <aside
+        className={`fixed hidden h-full flex-col border-r bg-card p-3 md:flex transition-all duration-300 z-30 ${
+          collapsed ? "w-20" : "w-64"
+        }`}
+      >
+        {/* Sidebar Header: Logo & Collapse Toggle */}
+        <div className="mb-4 flex items-center justify-between px-2 pt-1">
+          {collapsed ? (
+            <div className="flex w-full items-center justify-center">
+              <Logo size={32} withText={false} />
+            </div>
+          ) : (
+            <Logo />
+          )}
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setCollapsed(!collapsed)}
+            title={collapsed ? "Expand Sidebar" : "Collapse Sidebar"}
+            className="h-8 w-8 text-muted-foreground hover:text-foreground shrink-0"
+          >
+            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+          </Button>
         </div>
-        <NavList />
-        <div className="mt-auto border-t pt-4 space-y-1">
-          <p className="truncate px-3 text-xs text-muted-foreground">
-            {user?.name} · {user?.adesuaId}
-          </p>
-          <Button
-            variant="ghost"
-            size="sm"
-            title="Lock Screen Saver"
-            onClick={() => setScreenSaverOpen(true)}
-            className="w-full justify-start text-xs text-muted-foreground hover:text-foreground"
-          >
-            <Lock className="mr-2 h-3.5 w-3.5 text-amber-500" /> Lock Screen Saver
-          </Button>
-          <Button
-            variant="ghost"
-            className="w-full justify-start text-xs text-muted-foreground hover:text-foreground"
-            onClick={() => {
-              signOut("manual");
-              navigate("/");
-            }}
-          >
-            <LogOut className="mr-2 h-4 w-4" /> Sign out
-          </Button>
+
+        {/* Scrollable Navigation Items */}
+        <div className="flex-1 overflow-y-auto pr-1 space-y-1 custom-scrollbar">
+          <NavList isCollapsed={collapsed} />
+        </div>
+
+        {/* Sidebar Footer */}
+        <div className="mt-auto border-t pt-3 space-y-1">
+          {!collapsed ? (
+            <>
+              <p className="truncate px-3 text-xs text-muted-foreground font-medium">
+                {user?.name} · <span className="font-mono">{user?.adesuaId}</span>
+              </p>
+              <Button
+                variant="ghost"
+                size="sm"
+                title="Lock Screen Saver"
+                onClick={() => setScreenSaverOpen(true)}
+                className="w-full justify-start text-xs text-muted-foreground hover:text-foreground"
+              >
+                <Lock className="mr-2 h-3.5 w-3.5 text-amber-500" /> Lock Screen Saver
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start text-xs text-muted-foreground hover:text-foreground"
+                onClick={() => {
+                  signOut("manual");
+                  navigate("/");
+                }}
+              >
+                <LogOut className="mr-2 h-4 w-4" /> Sign out
+              </Button>
+            </>
+          ) : (
+            <div className="flex flex-col items-center gap-2 py-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                title="Lock Screen Saver"
+                onClick={() => setScreenSaverOpen(true)}
+                className="h-9 w-9 text-amber-500 hover:bg-amber-50"
+              >
+                <Lock className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                title="Sign out"
+                onClick={() => {
+                  signOut("manual");
+                  navigate("/");
+                }}
+                className="h-9 w-9 text-muted-foreground hover:text-foreground"
+              >
+                <LogOut className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
         </div>
       </aside>
 
-      {/* Header Mobile Menu */}
+      {/* Header Mobile Bar */}
       <div className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b bg-card px-4 md:hidden">
         <Logo size={30} />
         <div className="flex items-center gap-1">
@@ -191,11 +242,13 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
                 <Menu className="h-5 w-5" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="w-72 p-4">
+            <SheetContent side="left" className="w-72 p-4 flex flex-col">
               <div className="mb-6 mt-2">
                 <Logo />
               </div>
-              <NavList onPick={() => setOpen(false)} />
+              <div className="flex-1 overflow-y-auto">
+                <NavList onPick={() => setOpen(false)} />
+              </div>
               <div className="mt-4 border-t pt-2 space-y-1">
                 <Button
                   variant="ghost"
@@ -223,7 +276,47 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
         </div>
       </div>
 
-      <main className="flex-1 p-5 pt-20 md:ml-64 md:p-8 overflow-y-auto min-h-screen">
+      {/* Main Content View with Desktop Top Bar shifted to Right */}
+      <main
+        className={`flex-1 p-5 pt-20 md:pt-6 md:p-8 overflow-y-auto min-h-screen transition-all duration-300 ${
+          collapsed ? "md:ml-20" : "md:ml-64"
+        }`}
+      >
+        {/* Desktop Top Right Menu Bar */}
+        <header className="hidden md:flex items-center justify-between mb-6 pb-4 border-b border-slate-200/60">
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Adesua Learning Portal
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setFeedbackOpen(true)}
+              className="h-9 text-xs font-semibold text-[#5B3E96] border-purple-200 hover:bg-purple-50 flex items-center gap-1.5 shadow-sm"
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              Feedback
+            </Button>
+
+            <LanguageSelector variant="outline" />
+
+            <NotificationBell />
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setScreenSaverOpen(true)}
+              className="h-9 text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50 flex items-center gap-1.5 shadow-sm"
+            >
+              <Lock className="h-3.5 w-3.5 text-amber-600" />
+              Lock
+            </Button>
+          </div>
+        </header>
+
         {children}
       </main>
 

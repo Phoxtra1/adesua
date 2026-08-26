@@ -10,18 +10,19 @@ import {
   Compass,
   Landmark,
   Building2,
-
   GraduationCap,
-  Sparkles,
   Megaphone,
   LineChart,
-  Bell,
   Settings,
   LogOut,
   Menu,
   MessageSquare,
+  ChevronLeft,
+  ChevronRight,
+  ShieldCheck,
 } from "lucide-react";
 import { useState } from "react";
+import { LanguageSelector } from "@/components/LanguageSelector";
 
 const nav = [
   { key: "overview", path: "/admin", label: "Overview", icon: LayoutDashboard },
@@ -32,37 +33,40 @@ const nav = [
   { key: "careers", path: "/admin/career-pathways", label: "Career & Intel", icon: Compass },
   { key: "institutions", path: "/admin/institutions", label: "Institutions & Intel", icon: Landmark },
   { key: "partners", path: "/admin/partners", label: "Partners & Licensing", icon: Building2 },
-
   { key: "scholarships", path: "/admin/scholarships", label: "Scholarships & Intel", icon: GraduationCap },
   { key: "announcements", path: "/admin/announcements", label: "Announcements", icon: Megaphone },
   { key: "settings", path: "/admin/settings", label: "Platform Settings", icon: Settings },
 ];
-
-import { LanguageSelector } from "@/components/LanguageSelector";
 
 export function AdminLayout({ children, activeKey }: { children: React.ReactNode; activeKey: string }) {
   const navigate = useNavigate();
   const admin = useApp((s) => s.users.find((u) => u.id === s.currentUserId && u.accountType === "admin"));
   const signOut = useApp((s) => s.signOut);
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
 
-  const NavList = ({ onPick }: { onPick?: () => void }) => (
+  const NavList = ({ onPick, isCollapsed }: { onPick?: () => void; isCollapsed?: boolean }) => (
     <nav className="space-y-1">
       {nav.map((item) => (
         <button
           key={item.key}
+          title={isCollapsed ? item.label : undefined}
           onClick={() => {
             navigate(item.path);
             onPick?.();
           }}
-          className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+          className={`flex w-full items-center transition-all ${
+            isCollapsed
+              ? "justify-center h-10 w-10 mx-auto rounded-xl"
+              : "gap-3 rounded-xl px-3 py-2.5 text-sm font-medium"
+          } ${
             activeKey === item.key
-              ? "bg-[#5B3E96] text-white"
+              ? "bg-[#5B3E96] text-white shadow-sm font-semibold"
               : "text-muted-foreground hover:bg-muted hover:text-foreground"
           }`}
         >
-          <item.icon className="h-4 w-4" />
-          {item.label}
+          <item.icon className="h-4 w-4 shrink-0" />
+          {!isCollapsed && <span className="flex-1 text-left truncate">{item.label}</span>}
         </button>
       ))}
     </nav>
@@ -70,31 +74,77 @@ export function AdminLayout({ children, activeKey }: { children: React.ReactNode
 
   return (
     <div className="flex min-h-screen bg-[#FAF6F0]">
-      {/* Sidebar for Desktop */}
-      <aside className="fixed hidden h-full w-64 flex-col border-r bg-card p-4 md:flex">
-        <div className="mb-4 flex items-center justify-between px-2">
-          <Logo to="/admin" />
-          <LanguageSelector variant="outline" />
-        </div>
-        <NavList />
-        <div className="mt-auto border-t pt-4">
-          <p className="truncate px-3 text-xs text-muted-foreground">
-            {admin?.name || "System Administrator"}
-          </p>
+      {/* Collapsible Sidebar for Desktop */}
+      <aside
+        className={`fixed hidden h-full flex-col border-r bg-card p-3 md:flex transition-all duration-300 z-30 ${
+          collapsed ? "w-20" : "w-64"
+        }`}
+      >
+        {/* Sidebar Header */}
+        <div className="mb-4 flex items-center justify-between px-2 pt-1">
+          {collapsed ? (
+            <div className="flex w-full items-center justify-center">
+              <Logo size={32} withText={false} to="/admin" />
+            </div>
+          ) : (
+            <Logo to="/admin" />
+          )}
           <Button
             variant="ghost"
-            className="mt-2 w-full justify-start text-muted-foreground hover:text-foreground"
-            onClick={() => {
-              signOut();
-              navigate("/");
-            }}
+            size="icon"
+            onClick={() => setCollapsed(!collapsed)}
+            title={collapsed ? "Expand Sidebar" : "Collapse Sidebar"}
+            className="h-8 w-8 text-muted-foreground hover:text-foreground shrink-0"
           >
-            <LogOut className="mr-2 h-4 w-4" /> Sign out
+            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </Button>
+        </div>
+
+        {/* Scrollable Navigation List */}
+        <div className="flex-1 overflow-y-auto pr-1 space-y-1 custom-scrollbar">
+          <NavList isCollapsed={collapsed} />
+        </div>
+
+        {/* Sidebar Footer */}
+        <div className="mt-auto border-t pt-3 space-y-1">
+          {!collapsed ? (
+            <>
+              <p className="truncate px-3 text-xs text-muted-foreground font-medium flex items-center gap-1.5">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#5B3E96]" />
+                {admin?.name || "System Admin"}
+              </p>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start text-xs text-muted-foreground hover:text-foreground"
+                onClick={() => {
+                  signOut("manual");
+                  navigate("/");
+                }}
+              >
+                <LogOut className="mr-2 h-4 w-4" /> Sign out
+              </Button>
+            </>
+          ) : (
+            <div className="flex flex-col items-center py-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                title="Sign out"
+                onClick={() => {
+                  signOut("manual");
+                  navigate("/");
+                }}
+                className="h-9 w-9 text-muted-foreground hover:text-foreground"
+              >
+                <LogOut className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
         </div>
       </aside>
 
-      {/* Header Mobile Menu */}
+      {/* Mobile Menu Bar */}
       <div className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b bg-card px-4 md:hidden">
         <Logo size={30} to="/admin" />
         <div className="flex items-center gap-2">
@@ -105,16 +155,18 @@ export function AdminLayout({ children, activeKey }: { children: React.ReactNode
                 <Menu className="h-5 w-5" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="w-72 p-4">
+            <SheetContent side="left" className="w-72 p-4 flex flex-col">
               <div className="mb-6 mt-2 flex items-center justify-between">
                 <Logo to="/admin" />
               </div>
-              <NavList onPick={() => setOpen(false)} />
+              <div className="flex-1 overflow-y-auto">
+                <NavList onPick={() => setOpen(false)} />
+              </div>
               <Button
                 variant="ghost"
-                className="mt-4 w-full justify-start"
+                className="mt-4 w-full justify-start text-xs"
                 onClick={() => {
-                  signOut();
+                  signOut("manual");
                   navigate("/");
                 }}
               >
@@ -125,7 +177,38 @@ export function AdminLayout({ children, activeKey }: { children: React.ReactNode
         </div>
       </div>
 
-      <main className="flex-1 p-5 pt-20 md:ml-64 md:p-8 overflow-y-auto min-h-screen">
+      {/* Main Content View with Desktop Top Bar */}
+      <main
+        className={`flex-1 p-5 pt-20 md:pt-6 md:p-8 overflow-y-auto min-h-screen transition-all duration-300 ${
+          collapsed ? "md:ml-20" : "md:ml-64"
+        }`}
+      >
+        {/* Desktop Top Right Menu Bar */}
+        <header className="hidden md:flex items-center justify-between mb-6 pb-4 border-b border-slate-200/60">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-[#5B3E96]" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Adesua Administrative Console
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <LanguageSelector variant="outline" />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                signOut("manual");
+                navigate("/");
+              }}
+              className="h-9 text-xs font-semibold text-muted-foreground hover:text-foreground flex items-center gap-1.5 shadow-sm"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign out
+            </Button>
+          </div>
+        </header>
+
         {children}
       </main>
     </div>
