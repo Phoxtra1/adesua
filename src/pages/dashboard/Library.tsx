@@ -68,7 +68,7 @@ export default function UserLibrary() {
 
   const openBook = (b: any) => {
     // Priced, one-time books call Paystack checkout directly rather than opening the subscription modal.
-    if (b.access === "one_time" && Number(b.price) > 0) {
+    if (b.access === "one_time" && Number(b.price) > 0 && !testMode) {
       payOneTime({
         amountUsd: Number(b.price),
         itemType: "book",
