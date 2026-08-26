@@ -142,19 +142,26 @@ export function ScreenSaver({ open, onUnlock }: ScreenSaverProps) {
       data-testid="screensaver-overlay"
       className="fixed inset-0 z-[100] flex flex-col items-center justify-between bg-[#1D0C33] bg-gradient-to-br from-[#270E47] via-[#1B0A33] to-[#120424] backdrop-blur-2xl text-white p-6 sm:p-10 select-none overflow-hidden animate-in fade-in duration-300"
     >
-      {/* Deep Mauve background glow accents */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[30rem] h-[30rem] bg-[#5B3E96]/30 rounded-full blur-[100px] pointer-events-none" />
-      <div className="absolute bottom-1/4 right-10 w-96 h-96 bg-[#7C3AED]/20 rounded-full blur-[100px] pointer-events-none" />
+      {/* Dynamic Animated Particles & Deep Mauve Glow Accents */}
+      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[30rem] h-[30rem] bg-[#5B3E96]/30 rounded-full blur-[100px] pointer-events-none animate-pulse duration-1000" />
+      <div className="absolute bottom-1/4 right-10 w-96 h-96 bg-[#7C3AED]/20 rounded-full blur-[100px] pointer-events-none animate-pulse duration-700" />
+
+      {/* Floating Animated Dots */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-40">
+        <div className="absolute top-12 left-1/6 w-3 h-3 bg-purple-400/40 rounded-full animate-ping duration-1000" />
+        <div className="absolute top-1/3 right-1/4 w-2 h-2 bg-amber-400/50 rounded-full animate-bounce duration-1000" />
+        <div className="absolute bottom-1/3 left-1/3 w-4 h-4 bg-purple-300/30 rounded-full animate-pulse duration-700" />
+      </div>
 
       {/* Top Bar - Live Clock & Date */}
       <div className="w-full max-w-4xl flex flex-col sm:flex-row items-center justify-between gap-2 border-b border-purple-500/20 pb-6 z-10">
         <div className="flex items-center gap-3 text-purple-300">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-500/20 border border-purple-500/30">
-            <Lock className="h-5 w-5 text-purple-300" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-500/20 border border-purple-500/30 shadow-inner">
+            <Lock className="h-5 w-5 text-purple-300 animate-pulse" />
           </div>
           <div>
-            <h2 className="text-sm font-bold tracking-wider text-purple-100 uppercase">Screen Saver Locked</h2>
-            <p className="text-xs text-purple-300/70">Adesua Security Shield Active</p>
+            <h2 className="text-sm font-bold tracking-wider text-purple-100 uppercase">Adesua Screen Locker</h2>
+            <p className="text-xs text-purple-300/70">Security Shield Active</p>
           </div>
         </div>
 

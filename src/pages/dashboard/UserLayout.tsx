@@ -1,5 +1,5 @@
 import { useApp } from "@/lib/store";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Logo } from "@/components/site/Logo";
@@ -21,13 +21,15 @@ import {
   ChevronLeft,
   ChevronRight,
   MessageSquare,
+  Camera,
 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { NotificationBell } from "@/components/site/NotificationBell";
 import { FeedbackModal } from "@/components/FeedbackModal";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { useEntitlement } from "@/hooks/useEntitlement";
 import { ScreenSaver } from "@/components/ScreenSaver";
+import { toast } from "sonner";
 
 const nav = [
   { key: "overview", path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -46,11 +48,14 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
   const navigate = useNavigate();
   const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId))!;
   const signOut = useApp((s) => s.signOut);
+  const updateUser = useApp((s) => s.updateUser);
   const { hasAccess, ready: planReady } = useEntitlement();
   const [open, setOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [screenSaverOpen, setScreenSaverOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Automatic screen saver trigger after 2 minutes of idle inactivity
   useEffect(() => {
@@ -74,6 +79,28 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
       events.forEach((ev) => window.removeEventListener(ev, resetTimer));
     };
   }, [screenSaverOpen]);
+
+  const handleAvatarFilePicker = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Image file size must be less than 5MB.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const dataUrl = event.target?.result as string;
+      try {
+        await updateUser(user.id, { photo: dataUrl });
+        toast.success("Profile picture updated successfully!");
+      } catch {
+        toast.error("Failed to update profile picture.");
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   /** Premium destinations prompt for the right plan before navigating. */
   const go = (item: { path: string; label: string; need?: string }) => {
@@ -125,6 +152,15 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
 
   return (
     <div className="flex min-h-screen bg-[#FAF6F0]">
+      {/* Hidden File Input for Direct Avatar Upload */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleAvatarFilePicker}
+        className="hidden"
+      />
+
       {/* Collapsible Sidebar for Desktop */}
       <aside
         className={`fixed hidden h-full flex-col border-r bg-card p-3 md:flex transition-all duration-300 z-30 ${
@@ -156,22 +192,13 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
           <NavList isCollapsed={collapsed} />
         </div>
 
-        {/* Sidebar Footer */}
+        {/* Sidebar Footer - Clean User & Sign Out */}
         <div className="mt-auto border-t pt-3 space-y-1">
           {!collapsed ? (
             <>
               <p className="truncate px-3 text-xs text-muted-foreground font-medium">
                 {user?.name} · <span className="font-mono">{user?.adesuaId}</span>
               </p>
-              <Button
-                variant="ghost"
-                size="sm"
-                title="Lock Screen Saver"
-                onClick={() => setScreenSaverOpen(true)}
-                className="w-full justify-start text-xs text-muted-foreground hover:text-foreground"
-              >
-                <Lock className="mr-2 h-3.5 w-3.5 text-amber-500" /> Lock Screen Saver
-              </Button>
               <Button
                 variant="ghost"
                 size="sm"
@@ -186,15 +213,6 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
             </>
           ) : (
             <div className="flex flex-col items-center gap-2 py-1">
-              <Button
-                variant="ghost"
-                size="icon"
-                title="Lock Screen Saver"
-                onClick={() => setScreenSaverOpen(true)}
-                className="h-9 w-9 text-amber-500 hover:bg-amber-50"
-              >
-                <Lock className="h-4 w-4" />
-              </Button>
               <Button
                 variant="ghost"
                 size="icon"
@@ -213,29 +231,19 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
       </aside>
 
       {/* Header Mobile Bar */}
-      <div className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b bg-card px-4 md:hidden">
-        <Logo size={30} />
-        <div className="flex items-center gap-1">
+      <div className="fixed top-0 left-0 right-0 z-40 flex items-center justify-between border-b bg-card px-4 py-3 md:hidden">
+        <Logo />
+        <div className="flex items-center gap-2">
           <Button
-            variant="outline"
-            size="icon"
-            title="Submit Feedback"
-            onClick={() => setFeedbackOpen(true)}
-            className="h-8 w-8 text-[#5B3E96] hover:bg-purple-50"
-          >
-            <MessageSquare className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
             title="Lock Screen Saver"
             onClick={() => setScreenSaverOpen(true)}
-            className="h-8 w-8 text-amber-600 hover:bg-amber-50"
+            className="h-9 w-9 text-amber-600 hover:bg-amber-50"
           >
             <Lock className="h-4 w-4" />
           </Button>
-          <LanguageSelector variant="outline" />
-          <NotificationBell />
+
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon">
@@ -252,17 +260,7 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
               <div className="mt-4 border-t pt-2 space-y-1">
                 <Button
                   variant="ghost"
-                  className="w-full justify-start text-xs"
-                  onClick={() => {
-                    setOpen(false);
-                    setScreenSaverOpen(true);
-                  }}
-                >
-                  <Lock className="mr-2 h-4 w-4 text-amber-500" /> Lock Screen Saver
-                </Button>
-                <Button
-                  variant="ghost"
-                  className="w-full justify-start text-xs"
+                  className="w-full justify-start text-xs text-red-600"
                   onClick={() => {
                     signOut("manual");
                     navigate("/");
@@ -285,8 +283,8 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
         {/* Desktop Top Right Menu Bar */}
         <header className="hidden md:flex items-center justify-between mb-6 pb-4 border-b border-slate-200/60">
           <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Adesua Learning Portal
+            <span className="text-xs font-bold uppercase tracking-wider text-[#5B3E96]">
+              Adesua Career Development Portal
             </span>
           </div>
 
@@ -305,28 +303,36 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
 
             <NotificationBell />
 
+            {/* Single Unified Lock Button Beside Notification Bell */}
             <Button
               variant="outline"
               size="sm"
               onClick={() => setScreenSaverOpen(true)}
+              title="Lock Screen Locker"
               className="h-9 text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50 flex items-center gap-1.5 shadow-sm"
             >
               <Lock className="h-3.5 w-3.5 text-amber-600" />
               Lock
             </Button>
 
+            {/* Avatar Capsule - Clicking opens device image picker directly */}
             <div
-              onClick={() => navigate("/dashboard/profile")}
-              title="Edit Profile & Avatar"
-              className="flex items-center gap-2 cursor-pointer border border-slate-200 pl-1.5 pr-3 py-1 rounded-full hover:border-[#5B3E96] hover:bg-purple-50/50 transition-all shadow-xs"
+              onClick={() => fileInputRef.current?.click()}
+              title="Click to Upload Profile Picture from device"
+              className="flex items-center gap-2 cursor-pointer border border-slate-200 pl-1.5 pr-3 py-1 rounded-full hover:border-[#5B3E96] hover:bg-purple-50/50 transition-all shadow-xs group"
             >
-              {user?.photo ? (
-                <img src={user.photo} alt={user.name} className="h-7 w-7 rounded-full object-cover border border-purple-200" />
-              ) : (
-                <div className="h-7 w-7 rounded-full bg-[#5B3E96] text-white flex items-center justify-center font-bold text-xs shadow-xs">
-                  {user?.name ? user.name.charAt(0).toUpperCase() : "A"}
+              <div className="relative">
+                {user?.photo ? (
+                  <img src={user.photo} alt={user.name} className="h-7 w-7 rounded-full object-cover border border-purple-200" />
+                ) : (
+                  <div className="h-7 w-7 rounded-full bg-[#5B3E96] text-white flex items-center justify-center font-bold text-xs shadow-xs">
+                    {user?.name ? user.name.charAt(0).toUpperCase() : "A"}
+                  </div>
+                )}
+                <div className="absolute -bottom-0.5 -right-0.5 bg-[#5B3E96] text-white p-0.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
+                  <Camera className="h-2 w-2" />
                 </div>
-              )}
+              </div>
               <span className="text-xs font-bold text-slate-800 max-w-[100px] truncate">{user?.name?.split(" ")[0] || "Profile"}</span>
             </div>
           </div>

@@ -311,7 +311,7 @@ export default function UserPortfolio() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="goals" className="text-xs font-semibold">Short & Long-Term Educational Goals (comma separated)</Label>
+                  <Label htmlFor="goals" className="text-xs font-semibold">Short & Long-Term Career Development Goals (comma separated)</Label>
                   <Input
                     id="goals"
                     value={goals}
