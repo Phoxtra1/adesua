@@ -8,6 +8,8 @@ import { useApp } from "@/lib/store";
 import { PlatformLoader } from "@/components/ui/platform-loader";
 import { LanguagePrompt } from "@/components/site/LanguagePrompt";
 import { TranslationLayer } from "@/components/site/TranslationLayer";
+import { IdleScreenSaver } from "@/components/site/IdleScreenSaver";
+import { SessionGuard } from "@/components/site/SessionGuard";
 
 // Public pages
 import Index from "./pages/Index";
