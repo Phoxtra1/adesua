@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { Camera, User as UserIcon, Upload, Check } from "lucide-react";
 
 export default function UserProfile() {
   const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId))!;
@@ -15,7 +16,26 @@ export default function UserProfile() {
   const [name, setName] = useState(user?.name || "");
   const [institution, setInstitution] = useState(user?.institution || "");
   const [bio, setBio] = useState(user?.bio || "");
+  const [photo, setPhoto] = useState(user?.photo || "");
   const [saving, setSaving] = useState(false);
+
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Image file size must be less than 5MB.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const dataUrl = event.target?.result as string;
+      setPhoto(dataUrl);
+      toast.success("Profile photo preview updated. Save changes to keep.");
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -25,8 +45,8 @@ export default function UserProfile() {
     }
     setSaving(true);
     try {
-      await updateProfile(user.id, { name, institution, bio });
-      toast.success("Profile updated successfully!");
+      await updateProfile(user.id, { name, institution, bio, photo });
+      toast.success("Profile details & avatar updated successfully!");
     } catch {
       toast.error("Failed to save changes.");
     } finally {
@@ -37,12 +57,61 @@ export default function UserProfile() {
   return (
     <UserLayout activeKey="profile">
       <div className="mb-6">
-        <h1 className="display text-2xl font-semibold text-[#0F172A]">Edit Profile</h1>
-        <p className="text-sm text-muted-foreground mt-1">Manage your identity and school credentials</p>
+        <h1 className="display text-2xl font-semibold text-[#0F172A]">Edit Profile & Avatar</h1>
+        <p className="text-sm text-muted-foreground mt-1">Customize your learner identity, avatar photo, and school credentials</p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="surface p-6 rounded-2xl border bg-card lg:col-span-2 space-y-5">
+        <div className="surface p-6 rounded-2xl border bg-card lg:col-span-2 space-y-6">
+          {/* Profile Photo Uploader Section */}
+          <div className="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-2xl bg-purple-50/50 border border-purple-100">
+            <div className="relative group shrink-0">
+              {photo ? (
+                <img
+                  src={photo}
+                  alt={name}
+                  className="h-24 w-24 rounded-full object-cover border-4 border-white shadow-md"
+                />
+              ) : (
+                <div className="h-24 w-24 rounded-full bg-gradient-to-tr from-[#5B3E96] to-[#E87A24] flex items-center justify-center text-white text-3xl font-bold font-serif shadow-md border-4 border-white">
+                  {name ? name.charAt(0).toUpperCase() : <UserIcon className="h-10 w-10" />}
+                </div>
+              )}
+              <label htmlFor="photo-upload-input" className="absolute bottom-0 right-0 bg-[#5B3E96] hover:bg-[#4a327d] text-white p-2 rounded-full cursor-pointer shadow-md transition-all">
+                <Camera className="h-4 w-4" />
+                <input
+                  id="photo-upload-input"
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePhotoUpload}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            <div className="space-y-1 text-center sm:text-left">
+              <h3 className="font-bold text-sm text-slate-900">Custom Profile Picture</h3>
+              <p className="text-xs text-muted-foreground">Upload a clear photo to personalize your learner profile and security screen saver.</p>
+              <div className="flex items-center gap-2 pt-1 justify-center sm:justify-start">
+                <label
+                  htmlFor="photo-upload-input"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5B3E96] bg-white border border-purple-200 px-3 py-1.5 rounded-xl cursor-pointer hover:bg-purple-50 shadow-xs"
+                >
+                  <Upload className="h-3.5 w-3.5" /> Upload Image File
+                </label>
+                {photo && (
+                  <button
+                    type="button"
+                    onClick={() => setPhoto("")}
+                    className="text-xs text-rose-600 hover:underline font-semibold"
+                  >
+                    Remove Photo
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
           <form onSubmit={handleSave} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">

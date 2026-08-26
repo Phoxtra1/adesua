@@ -314,6 +314,21 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
               <Lock className="h-3.5 w-3.5 text-amber-600" />
               Lock
             </Button>
+
+            <div
+              onClick={() => navigate("/dashboard/profile")}
+              title="Edit Profile & Avatar"
+              className="flex items-center gap-2 cursor-pointer border border-slate-200 pl-1.5 pr-3 py-1 rounded-full hover:border-[#5B3E96] hover:bg-purple-50/50 transition-all shadow-xs"
+            >
+              {user?.photo ? (
+                <img src={user.photo} alt={user.name} className="h-7 w-7 rounded-full object-cover border border-purple-200" />
+              ) : (
+                <div className="h-7 w-7 rounded-full bg-[#5B3E96] text-white flex items-center justify-center font-bold text-xs shadow-xs">
+                  {user?.name ? user.name.charAt(0).toUpperCase() : "A"}
+                </div>
+              )}
+              <span className="text-xs font-bold text-slate-800 max-w-[100px] truncate">{user?.name?.split(" ")[0] || "Profile"}</span>
+            </div>
           </div>
         </header>
 

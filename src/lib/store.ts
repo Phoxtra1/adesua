@@ -238,6 +238,7 @@ function toUser(r: Row): User {
     requiredDocuments: r.required_documents ?? undefined,
     verificationHistory: r.verification_history ?? [],
     online: !!r.online,
+    activeSessionToken: r.active_session_token ?? undefined,
   };
 }
 
@@ -1111,6 +1112,21 @@ export const useApp = create<State>()((set, get) => ({
       ),
     });
 
+    const meNow = get().users.find((u) => u.id === uidNow);
+    const localSessionToken = localStorage.getItem("adesua_session_token");
+    if (
+      uidNow &&
+      meNow?.activeSessionToken &&
+      localSessionToken &&
+      meNow.activeSessionToken !== localSessionToken
+    ) {
+      try {
+        localStorage.setItem("adesua_logout_reason", "another_device");
+      } catch {}
+      void get().signOut("another_device");
+      return;
+    }
+
     {
       const snap = get();
       writeCache({
@@ -1384,6 +1400,21 @@ export const useApp = create<State>()((set, get) => ({
 
     if (error) {
       return { ok: false, error: "Invalid Adesua ID or 6-digit PIN." };
+    }
+
+    const newSessionToken = `sess_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+    try {
+      localStorage.setItem("adesua_session_token", newSessionToken);
+    } catch {}
+
+    const { data: sessData } = await supabase.auth.getSession();
+    if (sessData.session?.user.id) {
+      try {
+        await supabase
+          .from("profiles")
+          .update({ active_session_token: newSessionToken, online: true, last_seen: new Date().toISOString() })
+          .eq("id", sessData.session.user.id);
+      } catch {}
     }
 
     await get().refresh();

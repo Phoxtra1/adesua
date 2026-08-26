@@ -43,6 +43,7 @@ export interface User {
   notes?: string;
   verificationHistory?: { at: string; action: string; note?: string }[];
   requiredDocuments?: string[];
+  activeSessionToken?: string;
 }
 
 /** Determines if a user is currently live/online based on flag and recent heartbeat */
