@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "@/lib/store";
 import { Logo } from "@/components/site/Logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { AlertCircle, ShieldCheck, WifiOff, RotateCcw } from "lucide-react";
+import { AlertCircle, ShieldCheck, WifiOff, RotateCcw, Laptop, Lock, Clock } from "lucide-react";
 import { isValidPin } from "@/lib/id-generator";
 
 function checkNetworkError(errMessage?: string) {
@@ -23,6 +23,39 @@ function checkNetworkError(errMessage?: string) {
   );
 }
 
+function getInitialLogoutReason(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const searchParams = new URLSearchParams(window.location.search);
+    const reasonParam = searchParams.get("reason");
+    const storedReason = localStorage.getItem("adesua_logout_reason");
+    if (reasonParam === "another_device" || storedReason === "another_device") {
+      return "another_device";
+    }
+    if (reasonParam === "lockout" || storedReason === "pin_retry_limit") {
+      return "pin_retry_limit";
+    }
+    return reasonParam || storedReason || "";
+  } catch {
+    return "";
+  }
+}
+
+function getInitialLockoutRemaining(): number {
+  if (typeof window === "undefined") return 0;
+  try {
+    const lockoutUntilRaw = localStorage.getItem("adesua_lockout_until");
+    if (lockoutUntilRaw) {
+      const lockoutUntil = Number(lockoutUntilRaw);
+      const now = Date.now();
+      if (lockoutUntil > now) {
+        return Math.ceil((lockoutUntil - now) / 1000);
+      }
+    }
+  } catch {}
+  return 0;
+}
+
 export default function Login() {
   const navigate = useNavigate();
   const signInWithAdesuaId = useApp((s) => s.signInWithAdesuaId);
@@ -33,8 +66,44 @@ export default function Login() {
   const [error, setError] = useState("");
   const [isNetworkErr, setIsNetworkErr] = useState(false);
 
+  const [sessionStatusMsg, setSessionStatusMsg] = useState("");
+  const [lockoutSeconds, setLockoutSeconds] = useState(0);
+
+  useEffect(() => {
+    const reason = getInitialLogoutReason();
+    if (reason === "another_device") {
+      setSessionStatusMsg(
+        "Your account was signed out because your Adesua ID was signed into from another device."
+      );
+    }
+    const remaining = getInitialLockoutRemaining();
+    if (remaining > 0) {
+      setLockoutSeconds(remaining);
+    }
+  }, []);
+
+  // Ticking countdown timer for lockout duration
+  useEffect(() => {
+    if (lockoutSeconds <= 0) return;
+    const interval = setInterval(() => {
+      setLockoutSeconds((prev) => {
+        if (prev <= 1) {
+          try {
+            localStorage.removeItem("adesua_lockout_until");
+          } catch {}
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [lockoutSeconds]);
+
   const submitSignin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (lockoutSeconds > 0) return;
+
     setError("");
     setIsNetworkErr(false);
     if (!adesuaId.trim()) {
@@ -71,6 +140,12 @@ export default function Login() {
       return;
     }
 
+    // Clear session status messages upon successful sign-in
+    try {
+      localStorage.removeItem("adesua_logout_reason");
+      localStorage.removeItem("adesua_lockout_until");
+    } catch {}
+
     const state = useApp.getState();
     if (state.isAdmin) {
       navigate("/admin");
@@ -84,9 +159,7 @@ export default function Login() {
   return (
     <div className="min-h-screen bg-[#FAF6F0] flex flex-col items-center justify-center p-6 text-slate-900">
       <div className="mb-6">
-        <Link to="/" className="flex items-center gap-2">
-          <Logo withText={true} size={48} />
-        </Link>
+        <Logo withText={true} size={48} />
       </div>
 
       <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200/50 p-8 shadow-[0_10px_30px_rgba(0,0,0,0.04)]">
@@ -99,6 +172,40 @@ export default function Login() {
           </p>
         </div>
 
+        {/* Another device sign out alert notice */}
+        {sessionStatusMsg && (
+          <div
+            data-testid="another-device-notice"
+            className="flex items-start gap-3 rounded-xl border border-purple-200 bg-purple-50 p-4 text-xs text-purple-900 shadow-sm mb-4 animate-in fade-in"
+          >
+            <Laptop className="h-5 w-5 shrink-0 text-[#5B3E96] mt-0.5" />
+            <div>
+              <p className="font-bold text-[#5B3E96]">Signed Out on Another Device</p>
+              <p className="text-purple-800 text-[11.5px] mt-0.5">{sessionStatusMsg}</p>
+            </div>
+          </div>
+        )}
+
+        {/* 60-Second Screen Saver PIN Lockout notice */}
+        {lockoutSeconds > 0 && (
+          <div
+            data-testid="lockout-notice"
+            className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950 shadow-sm mb-4 animate-in fade-in"
+          >
+            <Lock className="h-5 w-5 shrink-0 text-amber-600 mt-0.5" />
+            <div>
+              <p className="font-bold text-amber-900">Screen Saver Lockout Active</p>
+              <p className="text-amber-800 text-[11.5px] mt-0.5">
+                Exceeded 3 failed PIN attempts on the screen saver. Account access is locked out for 60 seconds.
+              </p>
+              <div className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-amber-200/80 font-mono text-amber-950 font-bold text-[11px]">
+                <Clock className="h-3.5 w-3.5 text-amber-700 animate-spin" />
+                Try again in {lockoutSeconds} second{lockoutSeconds === 1 ? "" : "s"}
+              </div>
+            </div>
+          </div>
+        )}
+
         <form onSubmit={submitSignin} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="adesua-id" className="text-xs font-semibold">Adesua ID</Label>
@@ -108,7 +215,7 @@ export default function Login() {
               onChange={(e) => setAdesuaId(e.target.value.toUpperCase())}
               placeholder="AS-XXX-XXXX"
               className="font-mono uppercase tracking-wider h-11 text-sm"
-              disabled={busy}
+              disabled={busy || lockoutSeconds > 0}
             />
           </div>
 
@@ -127,7 +234,7 @@ export default function Login() {
               onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
               placeholder="••••••"
               className="h-11 text-sm tracking-widest"
-              disabled={busy}
+              disabled={busy || lockoutSeconds > 0}
             />
           </div>
 
@@ -160,8 +267,16 @@ export default function Login() {
             </div>
           ) : null}
 
-          <Button type="submit" className="w-full bg-[#E87A24] hover:bg-[#0F172A] text-white font-bold h-11 mt-2 shadow-sm transition-all" disabled={busy}>
-            {busy ? "Authenticating..." : "Sign In"}
+          <Button
+            type="submit"
+            className="w-full bg-[#E87A24] hover:bg-[#0F172A] text-white font-bold h-11 mt-2 shadow-sm transition-all"
+            disabled={busy || lockoutSeconds > 0}
+          >
+            {lockoutSeconds > 0
+              ? `Account Locked (${lockoutSeconds}s)`
+              : busy
+              ? "Authenticating..."
+              : "Sign In"}
           </Button>
         </form>
 

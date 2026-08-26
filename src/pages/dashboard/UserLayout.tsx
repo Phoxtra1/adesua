@@ -18,11 +18,15 @@ import {
   Menu,
   Lock,
   Loader2,
+  ShieldAlert,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { NotificationBell } from "@/components/site/NotificationBell";
 import { FeedbackModal } from "@/components/FeedbackModal";
 import { MessageSquare } from "lucide-react";
+import { LanguageSelector } from "@/components/LanguageSelector";
+import { useEntitlement } from "@/hooks/useEntitlement";
+import { ScreenSaver } from "@/components/ScreenSaver";
 
 const nav = [
   { key: "overview", path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -37,9 +41,6 @@ const nav = [
   { key: "settings", path: "/settings", label: "Settings", icon: Settings },
 ] as { key: string; path: string; label: string; icon: any; need?: "basic" | "growth" | "pro" }[];
 
-import { LanguageSelector } from "@/components/LanguageSelector";
-import { useEntitlement } from "@/hooks/useEntitlement";
-
 export function UserLayout({ children, activeKey }: { children: React.ReactNode; activeKey: string }) {
   const navigate = useNavigate();
   const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId))!;
@@ -47,6 +48,30 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
   const { hasAccess, ready: planReady } = useEntitlement();
   const [open, setOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [screenSaverOpen, setScreenSaverOpen] = useState(false);
+
+  // Automatic screen saver trigger after 2 minutes of idle inactivity
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const IDLE_TIMEOUT_MS = 2 * 60 * 1000;
+
+    const resetTimer = () => {
+      if (screenSaverOpen) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        setScreenSaverOpen(true);
+      }, IDLE_TIMEOUT_MS);
+    };
+
+    const events = ["mousemove", "keydown", "click", "scroll", "touchstart"];
+    events.forEach((ev) => window.addEventListener(ev, resetTimer));
+    resetTimer();
+
+    return () => {
+      clearTimeout(timer);
+      events.forEach((ev) => window.removeEventListener(ev, resetTimer));
+    };
+  }, [screenSaverOpen]);
 
   /** Premium destinations prompt for the right plan before navigating. */
   const go = (item: { path: string; label: string; need?: string }) => {
@@ -57,7 +82,6 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
     }
     navigate(item.path);
   };
-
 
   const NavList = ({ onPick }: { onPick?: () => void }) => (
     <nav className="space-y-1">
@@ -87,7 +111,6 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
           </button>
         );
       })}
-
     </nav>
   );
 
@@ -112,15 +135,24 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
           </div>
         </div>
         <NavList />
-        <div className="mt-auto border-t pt-4">
+        <div className="mt-auto border-t pt-4 space-y-1">
           <p className="truncate px-3 text-xs text-muted-foreground">
             {user?.name} · {user?.adesuaId}
           </p>
           <Button
             variant="ghost"
-            className="mt-2 w-full justify-start text-muted-foreground hover:text-foreground"
+            size="sm"
+            title="Lock Screen Saver"
+            onClick={() => setScreenSaverOpen(true)}
+            className="w-full justify-start text-xs text-muted-foreground hover:text-foreground"
+          >
+            <Lock className="mr-2 h-3.5 w-3.5 text-amber-500" /> Lock Screen Saver
+          </Button>
+          <Button
+            variant="ghost"
+            className="w-full justify-start text-xs text-muted-foreground hover:text-foreground"
             onClick={() => {
-              signOut();
+              signOut("manual");
               navigate("/");
             }}
           >
@@ -142,31 +174,52 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
           >
             <MessageSquare className="h-4 w-4" />
           </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            title="Lock Screen Saver"
+            onClick={() => setScreenSaverOpen(true)}
+            className="h-8 w-8 text-amber-600 hover:bg-amber-50"
+          >
+            <Lock className="h-4 w-4" />
+          </Button>
           <LanguageSelector variant="outline" />
           <NotificationBell />
-        <Sheet open={open} onOpenChange={setOpen}>
-          <SheetTrigger asChild>
-            <Button variant="ghost" size="icon">
-              <Menu className="h-5 w-5" />
-            </Button>
-          </SheetTrigger>
-          <SheetContent side="left" className="w-72 p-4">
-            <div className="mb-6 mt-2">
-              <Logo />
-            </div>
-            <NavList onPick={() => setOpen(false)} />
-            <Button
-              variant="ghost"
-              className="mt-4 w-full justify-start"
-              onClick={() => {
-                signOut();
-                navigate("/");
-              }}
-            >
-              <LogOut className="mr-2 h-4 w-4" /> Sign out
-            </Button>
-          </SheetContent>
-        </Sheet>
+          <Sheet open={open} onOpenChange={setOpen}>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon">
+                <Menu className="h-5 w-5" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="w-72 p-4">
+              <div className="mb-6 mt-2">
+                <Logo />
+              </div>
+              <NavList onPick={() => setOpen(false)} />
+              <div className="mt-4 border-t pt-2 space-y-1">
+                <Button
+                  variant="ghost"
+                  className="w-full justify-start text-xs"
+                  onClick={() => {
+                    setOpen(false);
+                    setScreenSaverOpen(true);
+                  }}
+                >
+                  <Lock className="mr-2 h-4 w-4 text-amber-500" /> Lock Screen Saver
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="w-full justify-start text-xs"
+                  onClick={() => {
+                    signOut("manual");
+                    navigate("/");
+                  }}
+                >
+                  <LogOut className="mr-2 h-4 w-4" /> Sign out
+                </Button>
+              </div>
+            </SheetContent>
+          </Sheet>
         </div>
       </div>
 
@@ -175,6 +228,7 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
       </main>
 
       <FeedbackModal open={feedbackOpen} onOpenChange={setFeedbackOpen} />
+      <ScreenSaver open={screenSaverOpen} onUnlock={() => setScreenSaverOpen(false)} />
     </div>
   );
 }

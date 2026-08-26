@@ -637,7 +637,7 @@ interface State {
   ) => Promise<{ ok: boolean; error?: string }>;
   signInWithGoogle: () => Promise<{ ok: boolean; error?: string }>;
   resetPassword: (email: string) => Promise<{ ok: boolean; error?: string }>;
-  signOut: () => Promise<void>;
+  signOut: (reason?: string) => Promise<void>;
   currentUser: () => User | undefined;
 
   updateUser: (id: string, patch: Partial<User>) => Promise<void>;
@@ -860,8 +860,20 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   init: () => {
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      set({ currentUserId: session?.user.id ?? null });
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      const prevUserId = get().currentUserId;
+      const nextUserId = session?.user.id ?? null;
+
+      if (event === "SIGNED_OUT" || (!nextUserId && prevUserId)) {
+        try {
+          const existingReason = localStorage.getItem("adesua_logout_reason");
+          if (!existingReason && prevUserId) {
+            localStorage.setItem("adesua_logout_reason", "another_device");
+          }
+        } catch {}
+      }
+
+      set({ currentUserId: nextUserId });
       setTimeout(() => void get().refresh(), 0);
     });
 
@@ -1437,7 +1449,16 @@ export const useApp = create<State>()((set, get) => ({
     return error ? { ok: false, error: error.message } : { ok: true };
   },
 
-  signOut: async () => {
+  signOut: async (reason?: string) => {
+    if (reason) {
+      try {
+        localStorage.setItem("adesua_logout_reason", reason);
+      } catch {}
+    } else {
+      try {
+        localStorage.setItem("adesua_logout_reason", "manual");
+      } catch {}
+    }
     const id = get().currentUserId;
     if (id) await supabase.from("profiles").update({ online: false }).eq("id", id);
     await supabase.auth.signOut();

@@ -1,28 +1,29 @@
 import "@testing-library/jest-dom";
 
-const createStorageMock = () => {
-  let store: Record<string, string> = {};
-  return {
-    getItem: (key: string) => store[key] ?? null,
-    setItem: (key: string, value: string) => {
-      store[key] = String(value);
-    },
-    removeItem: (key: string) => {
+const store: Record<string, string> = {};
+const localStorageMock = {
+  getItem: (key: string) => store[key] ?? null,
+  setItem: (key: string, value: string) => {
+    store[key] = String(value);
+  },
+  removeItem: (key: string) => {
+    delete store[key];
+  },
+  clear: () => {
+    for (const key of Object.keys(store)) {
       delete store[key];
-    },
-    clear: () => {
-      store = {};
-    },
-  };
+    }
+  },
 };
 
-const localStorageMock = createStorageMock();
-
 if (typeof window !== "undefined") {
-  Object.defineProperty(window, "localStorage", {
-    value: localStorageMock,
-    writable: true,
-  });
+  try {
+    Object.defineProperty(window, "localStorage", {
+      value: localStorageMock,
+      configurable: true,
+      writable: true,
+    });
+  } catch {}
 
   Object.defineProperty(window, "matchMedia", {
     writable: true,
@@ -39,7 +40,10 @@ if (typeof window !== "undefined") {
   });
 }
 
-Object.defineProperty(globalThis, "localStorage", {
-  value: localStorageMock,
-  writable: true,
-});
+try {
+  Object.defineProperty(globalThis, "localStorage", {
+    value: localStorageMock,
+    configurable: true,
+    writable: true,
+  });
+} catch {}
