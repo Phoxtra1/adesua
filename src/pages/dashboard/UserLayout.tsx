@@ -52,10 +52,30 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
   const { hasAccess, ready: planReady } = useEntitlement();
   const [open, setOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [screenSaverOpen, setScreenSaverOpen] = useState(false);
+  const [screenSaverOpen, setScreenSaverOpen] = useState(() => {
+    try {
+      return localStorage.getItem("adesua_screen_locked") === "true";
+    } catch {
+      return false;
+    }
+  });
   const [collapsed, setCollapsed] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const lockScreen = () => {
+    try {
+      localStorage.setItem("adesua_screen_locked", "true");
+    } catch {}
+    setScreenSaverOpen(true);
+  };
+
+  const unlockScreen = () => {
+    try {
+      localStorage.setItem("adesua_screen_locked", "false");
+    } catch {}
+    setScreenSaverOpen(false);
+  };
 
   // Automatic screen saver trigger after 2 minutes of idle inactivity
   useEffect(() => {
@@ -66,7 +86,7 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
       if (screenSaverOpen) return;
       clearTimeout(timer);
       timer = setTimeout(() => {
-        setScreenSaverOpen(true);
+        lockScreen();
       }, IDLE_TIMEOUT_MS);
     };
 
@@ -94,6 +114,9 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
       const dataUrl = event.target?.result as string;
       try {
         await updateUser(user.id, { photo: dataUrl });
+        try {
+          localStorage.setItem("adesua_user_photo", dataUrl);
+        } catch {}
         toast.success("Profile picture updated successfully!");
       } catch {
         toast.error("Failed to update profile picture.");
@@ -237,8 +260,8 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
           <Button
             variant="ghost"
             size="icon"
-            title="Lock Screen Saver"
-            onClick={() => setScreenSaverOpen(true)}
+            title="Lock Screen Locker"
+            onClick={lockScreen}
             className="h-9 w-9 text-amber-600 hover:bg-amber-50"
           >
             <Lock className="h-4 w-4" />
@@ -307,7 +330,7 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setScreenSaverOpen(true)}
+              onClick={lockScreen}
               title="Lock Screen Locker"
               className="h-9 text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50 flex items-center gap-1.5 shadow-sm"
             >
@@ -342,7 +365,7 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
       </main>
 
       <FeedbackModal open={feedbackOpen} onOpenChange={setFeedbackOpen} />
-      <ScreenSaver open={screenSaverOpen} onUnlock={() => setScreenSaverOpen(false)} />
+      <ScreenSaver open={screenSaverOpen} onUnlock={unlockScreen} />
     </div>
   );
 }

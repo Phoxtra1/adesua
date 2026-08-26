@@ -16,6 +16,25 @@ export function ScreenSaver({ open, onUnlock }: ScreenSaverProps) {
   const { currentUserId, users, signInWithAdesuaId, signOut } = useApp();
   const user = users.find((u) => u.id === currentUserId);
 
+  // Cache user metadata to guarantee instant render even during cold reloads
+  useEffect(() => {
+    if (user?.photo) {
+      try {
+        localStorage.setItem("adesua_user_photo", user.photo);
+      } catch {}
+    }
+    if (user?.name) {
+      try {
+        localStorage.setItem("adesua_user_name", user.name);
+      } catch {}
+    }
+  }, [user]);
+
+  const cachedPhoto = typeof window !== "undefined" ? localStorage.getItem("adesua_user_photo") || undefined : undefined;
+  const cachedName = typeof window !== "undefined" ? localStorage.getItem("adesua_user_name") || undefined : undefined;
+  const displayPhoto = user?.photo || cachedPhoto;
+  const displayName = user?.name || cachedName || "Adesua Account Owner";
+
   const [pin, setPin] = useState("");
   const [failedAttempts, setFailedAttempts] = useState(0);
   const [error, setError] = useState("");
@@ -76,11 +95,11 @@ export function ScreenSaver({ open, onUnlock }: ScreenSaverProps) {
 
     const adesuaId = user?.adesuaId;
     if (!adesuaId) {
-      // Fallback if profile not loaded
+      // Fallback if profile not loaded: redirect to login to sign in or reset PIN
       try {
         localStorage.removeItem("adesua_screen_locked");
       } catch {}
-      signOut("pin_retry_limit");
+      await signOut("pin_retry_limit");
       navigate("/login?reason=lockout");
       return;
     }
@@ -106,7 +125,7 @@ export function ScreenSaver({ open, onUnlock }: ScreenSaverProps) {
         triggerShake();
 
         if (nextAttempts >= 3) {
-          // Exceeded retry limit! Lockout for 60 seconds and sign out
+          // Exceeded retry limit! Lockout for 60 seconds and sign out to sign-in page
           const lockoutUntil = Date.now() + 60 * 1000;
           try {
             localStorage.setItem("adesua_lockout_until", lockoutUntil.toString());
@@ -187,15 +206,15 @@ export function ScreenSaver({ open, onUnlock }: ScreenSaverProps) {
       >
         <div className="flex flex-col items-center text-center space-y-4 mb-6">
           <div className="relative">
-            {user?.photo ? (
+            {displayPhoto ? (
               <img
-                src={user.photo}
-                alt={user.name}
+                src={displayPhoto}
+                alt={displayName}
                 className="h-20 w-20 rounded-full object-cover border-2 border-purple-300/30 shadow-lg"
               />
             ) : (
               <div className="h-20 w-20 rounded-full bg-gradient-to-tr from-[#5B3E96] to-[#E87A24] flex items-center justify-center text-white text-2xl font-bold font-serif shadow-lg border-2 border-purple-300/30">
-                {user?.name ? user.name.charAt(0).toUpperCase() : <UserIcon className="h-8 w-8" />}
+                {displayName ? displayName.charAt(0).toUpperCase() : <UserIcon className="h-8 w-8" />}
               </div>
             )}
             <div className="absolute -bottom-1 -right-1 bg-[#E87A24] text-white p-1.5 rounded-full border-2 border-[#1D0C33]">
@@ -204,7 +223,7 @@ export function ScreenSaver({ open, onUnlock }: ScreenSaverProps) {
           </div>
 
           <div>
-            <h3 className="text-xl font-bold font-serif text-white">{user?.name || "Adesua Account Owner"}</h3>
+            <h3 className="text-xl font-bold font-serif text-white">{displayName}</h3>
           </div>
         </div>
 
