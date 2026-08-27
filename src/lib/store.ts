@@ -1376,6 +1376,15 @@ export const useApp = create<State>()((set, get) => ({
     const syntheticEmail = `adesua_${cleanId}@adesua.internal`;
     const authPassword = `PIN_${pin}`;
 
+    if (isOffline()) {
+      const match = get().users.find((u) => u.adesuaId.trim().toUpperCase() === clean);
+      if (match) {
+        set({ currentUserId: match.id, ready: true });
+        return { ok: true };
+      }
+      return { ok: false, error: "Offline mode active. Account not cached on this device." };
+    }
+
     let { error } = await supabase.auth.signInWithPassword({
       email: syntheticEmail,
       password: authPassword,
@@ -1383,18 +1392,28 @@ export const useApp = create<State>()((set, get) => ({
 
     if (error) {
       // Direct profiles search fallback
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("email, id")
-        .ilike("adesua_id", clean)
-        .maybeSingle();
+      try {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("email, id")
+          .ilike("adesua_id", clean)
+          .maybeSingle();
 
-      if (profile?.email) {
-        const retry = await supabase.auth.signInWithPassword({
-          email: profile.email,
-          password: authPassword,
-        });
-        error = retry.error;
+        if (profile?.email) {
+          const retry = await supabase.auth.signInWithPassword({
+            email: profile.email,
+            password: authPassword,
+          });
+          error = retry.error;
+        }
+      } catch (e) {
+        if (isOffline()) {
+          const match = get().users.find((u) => u.adesuaId.trim().toUpperCase() === clean);
+          if (match) {
+            set({ currentUserId: match.id, ready: true });
+            return { ok: true };
+          }
+        }
       }
     }
 
