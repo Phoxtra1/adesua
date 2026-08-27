@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { Logo } from "@/components/site/Logo";
 import { AuthDialog } from "@/components/site/AuthDialog";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ import {
   Building2,
   ExternalLink,
   ArrowRight,
+  PlayCircle,
 } from "lucide-react";
 
 // SLIDE 1 - LEARNING: Young Black African students studying collaboratively in a modern library environment.
@@ -212,6 +214,16 @@ export default function Index() {
                 onClick={() => open("signup")}
               >
                 Get Started
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                asChild
+                className="rounded-full border-purple-200/80 bg-purple-50/80 hover:bg-purple-100/90 text-[#5B3E96] px-7 py-6 text-base font-bold shadow-sm hover:shadow-md transition-all duration-200 active:scale-95 flex items-center gap-2"
+              >
+                <Link to="/demo">
+                  <PlayCircle className="h-5 w-5 text-[#5B3E96]" /> Demo
+                </Link>
               </Button>
               <Button
                 size="lg"

@@ -13,6 +13,7 @@ import { SessionGuard } from "@/components/site/SessionGuard";
 
 // Public pages
 import Index from "./pages/Index";
+import DemoPage from "./pages/Demo";
 import Pending from "./pages/Pending";
 import NotFound from "./pages/NotFound";
 import Login from "./pages/Login";
@@ -55,6 +56,7 @@ import AdminScholarshipsIntel from "./pages/admin/ScholarshipIntel";
 import AdminAnnouncements from "./pages/admin/Announcements";
 import AdminSettings from "./pages/admin/Settings";
 import AdminFeedback from "./pages/admin/Feedback";
+import AdminDemoVideo from "./pages/admin/DemoVideo";
 
 const queryClient = new QueryClient();
 
@@ -149,6 +151,7 @@ const App = () => (
         <Routes>
           {/* Public Entrance */}
           <Route path="/" element={<Index />} />
+          <Route path="/demo" element={<DemoPage />} />
           <Route path="/pending" element={<Pending />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
@@ -194,6 +197,7 @@ const App = () => (
           <Route path="/admin/analytics" element={<AdminAnalytics />} />
           <Route path="/admin/billing" element={<AdminBilling />} />
           <Route path="/admin/feedback" element={<AdminFeedback />} />
+          <Route path="/admin/demo-video" element={<AdminDemoVideo />} />
 
           <Route path="/admin/learning-materials" element={<AdminMaterials />} />
           <Route path="/admin/learning-materials/create" element={<AdminMaterials />} />

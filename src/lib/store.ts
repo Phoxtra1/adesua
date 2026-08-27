@@ -118,6 +118,10 @@ export interface PlatformSettings {
   theme: "light" | "dark";
   language: LangCode;
   notifications: boolean;
+  demoVideoUrl: string;
+  demoVideoEnabled: boolean;
+  demoVideoProvider: string;
+  demoVideoTitle: string;
 }
 
 export interface AuditEntry {
@@ -207,6 +211,35 @@ const defaultPrefs: LocalPrefs = {
 };
 function writePrefs(p: LocalPrefs) {
   localStorage.setItem(LOCAL_KEY, JSON.stringify(p));
+}
+
+const DEMO_VIDEO_KEY = "adesua-demo-video-config";
+interface DemoVideoPrefs {
+  demoVideoUrl: string;
+  demoVideoEnabled: boolean;
+  demoVideoProvider: string;
+  demoVideoTitle: string;
+}
+
+function readDemoVideoPrefs(): DemoVideoPrefs {
+  try {
+    const raw = localStorage.getItem(DEMO_VIDEO_KEY);
+    if (raw) return { ...defaultDemoVideoPrefs, ...JSON.parse(raw) };
+  } catch {}
+  return defaultDemoVideoPrefs;
+}
+
+const defaultDemoVideoPrefs: DemoVideoPrefs = {
+  demoVideoUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+  demoVideoEnabled: true,
+  demoVideoProvider: "youtube",
+  demoVideoTitle: "Adesua Platform Overview",
+};
+
+function writeDemoVideoPrefs(p: DemoVideoPrefs) {
+  try {
+    localStorage.setItem(DEMO_VIDEO_KEY, JSON.stringify(p));
+  } catch {}
 }
 
 /* ------------------------------ row mappers ------------------------------ */
@@ -858,6 +891,7 @@ export const useApp = create<State>()((set, get) => ({
     paymentsEnabled: false,
     pwaPrompt: true,
     ...readPrefs(),
+    ...readDemoVideoPrefs(),
   },
 
   init: () => {
@@ -1092,6 +1126,10 @@ export const useApp = create<State>()((set, get) => ({
             dipaEnabled: s?.dipa_enabled ?? true,
             paymentsEnabled: !!s?.payments_enabled,
             pwaPrompt: s?.pwa_prompt ?? true,
+            demoVideoUrl: s?.demo_video_url ?? prev.settings.demoVideoUrl ?? readDemoVideoPrefs().demoVideoUrl,
+            demoVideoEnabled: s?.demo_video_enabled ?? (prev.settings.demoVideoEnabled !== undefined ? prev.settings.demoVideoEnabled : readDemoVideoPrefs().demoVideoEnabled),
+            demoVideoProvider: s?.demo_video_provider ?? prev.settings.demoVideoProvider ?? readDemoVideoPrefs().demoVideoProvider,
+            demoVideoTitle: s?.demo_video_title ?? prev.settings.demoVideoTitle ?? readDemoVideoPrefs().demoVideoTitle,
             ...prefs,
           }, prev.settings),
       books: stable(keep(booksRes as any, toBook, prev.books), prev.books),
@@ -1981,6 +2019,12 @@ export const useApp = create<State>()((set, get) => ({
       language: next.language,
       notifications: next.notifications,
     });
+    writeDemoVideoPrefs({
+      demoVideoUrl: next.demoVideoUrl,
+      demoVideoEnabled: next.demoVideoEnabled,
+      demoVideoProvider: next.demoVideoProvider,
+      demoVideoTitle: next.demoVideoTitle,
+    });
     const remote: Row = {};
     if (patch.platformName !== undefined) remote.platform_name = patch.platformName;
     if (patch.supportEmail !== undefined) remote.support_email = patch.supportEmail;
@@ -1989,9 +2033,18 @@ export const useApp = create<State>()((set, get) => ({
     if (patch.paymentsEnabled !== undefined)
       remote.payments_enabled = patch.paymentsEnabled;
     if (patch.pwaPrompt !== undefined) remote.pwa_prompt = patch.pwaPrompt;
+    if (patch.demoVideoUrl !== undefined) remote.demo_video_url = patch.demoVideoUrl;
+    if (patch.demoVideoEnabled !== undefined) remote.demo_video_enabled = patch.demoVideoEnabled;
+    if (patch.demoVideoProvider !== undefined) remote.demo_video_provider = patch.demoVideoProvider;
+    if (patch.demoVideoTitle !== undefined) remote.demo_video_title = patch.demoVideoTitle;
+
     if (Object.keys(remote).length) {
-      await callAdminPublish("settings", "update_settings", remote);
-      await get().refresh();
+      try {
+        await callAdminPublish("settings", "update_settings", remote);
+        await get().refresh();
+      } catch (e) {
+        console.warn("Server settings update notice:", e);
+      }
     }
   },
 

@@ -20,6 +20,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ShieldCheck,
+  Video,
 } from "lucide-react";
 import { useState } from "react";
 import { LanguageSelector } from "@/components/LanguageSelector";
@@ -29,6 +30,7 @@ const nav = [
   { key: "analytics", path: "/admin/analytics", label: "Analytics", icon: LineChart },
   { key: "users", path: "/admin/users", label: "Users & Approvals", icon: Users },
   { key: "feedback", path: "/admin/feedback", label: "User Feedback", icon: MessageSquare },
+  { key: "demo-video", path: "/admin/demo-video", label: "Demo Video", icon: Video },
   { key: "materials", path: "/admin/learning-materials", label: "Learning Materials", icon: BookOpen },
   { key: "careers", path: "/admin/career-pathways", label: "Career & Intel", icon: Compass },
   { key: "institutions", path: "/admin/institutions", label: "Institutions & Intel", icon: Landmark },
