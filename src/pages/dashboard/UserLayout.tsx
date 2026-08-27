@@ -77,10 +77,10 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
     setScreenSaverOpen(false);
   };
 
-  // Automatic screen saver trigger after 2 minutes of idle inactivity
+  // Automatic screen saver trigger after 15 minutes of idle inactivity
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
-    const IDLE_TIMEOUT_MS = 2 * 60 * 1000;
+    const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
 
     const resetTimer = () => {
       if (screenSaverOpen) return;
