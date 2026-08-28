@@ -1459,18 +1459,18 @@ export const useApp = create<State>()((set, get) => ({
       return { ok: false, error: "Invalid Adesua ID or 6-digit PIN." };
     }
 
-    const newSessionToken = `sess_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-    try {
-      localStorage.setItem("adesua_session_token", newSessionToken);
-    } catch {}
-
     const { data: sessData } = await supabase.auth.getSession();
     if (sessData.session?.user.id) {
       try {
         await supabase
           .from("profiles")
-          .update({ active_session_token: newSessionToken, online: true, last_seen: new Date().toISOString() })
+          .update({ online: true, last_seen: new Date().toISOString() })
           .eq("id", sessData.session.user.id);
+      } catch {}
+      // The newest sign-in claims the account; older devices are evicted by
+      // SessionGuard once they see this newer claim.
+      try {
+        await claimSession(sessData.session.user.id);
       } catch {}
     }
 
