@@ -91,7 +91,7 @@ export class SupabaseAdapter implements IBackendAdapter {
     try {
       const { data, error } = await supabase.from("books").upsert(book as any).select().single();
       if (error) return { ok: false, error: error.message };
-      return { ok: true, data: data as Book };
+      return { ok: true, data: data as unknown as Book };
     } catch (err: any) {
       return { ok: false, error: err?.message };
     }
@@ -120,7 +120,7 @@ export class SupabaseAdapter implements IBackendAdapter {
     try {
       const { data, error } = await supabase.from("careers").upsert(career as any).select().single();
       if (error) return { ok: false, error: error.message };
-      return { ok: true, data: data as Career };
+      return { ok: true, data: data as unknown as Career };
     } catch (err: any) {
       return { ok: false, error: err?.message };
     }

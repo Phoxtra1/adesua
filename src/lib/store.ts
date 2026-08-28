@@ -1103,7 +1103,7 @@ export const useApp = create<State>()((set, get) => ({
       ]);
 
     const prefs = readPrefs();
-    const s = settingsRes.data;
+    const s = settingsRes.data as any;
     const isEditingAdmin = window.location.pathname.startsWith("/admin");
     const prev = get();
 
