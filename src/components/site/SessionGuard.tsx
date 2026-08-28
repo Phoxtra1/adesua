@@ -2,11 +2,14 @@ import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";
-import { claimSession, isEvicted, watchSession } from "@/lib/sessionGuard";
+import { claimSession, watchSession } from "@/lib/sessionGuard";
 
 /**
  * Enforces one active device per Adesua ID: the newest sign-in takes the
- * account and every older device is signed out immediately.
+ * account and every older device is signed out.
+ *
+ * This device always claims the account first — it is never signed out on the
+ * strength of a session row that existed before it signed in.
  */
 export function SessionGuard() {
   const navigate = useNavigate();
@@ -24,7 +27,7 @@ export function SessionGuard() {
     const evict = async () => {
       if (evicting.current || disposed) return;
       evicting.current = true;
-      await useApp.getState().signOut();
+      await useApp.getState().signOut("another_device");
       toast.error("Signed out", {
         description:
           "Your Adesua ID was used to sign in on another device. Only one device can be active at a time.",
@@ -35,14 +38,10 @@ export function SessionGuard() {
     let dispose: (() => void) | undefined;
 
     void (async () => {
-      // Another device may have taken over while this tab was closed.
-      if (await isEvicted(currentUserId)) {
-        await evict();
-        return;
-      }
-      await claimSession(currentUserId);
+      // Claim first: the newest sign-in always wins.
+      const claim = await claimSession(currentUserId);
       if (disposed) return;
-      dispose = watchSession(currentUserId, () => void evict());
+      dispose = watchSession(currentUserId, claim, () => void evict());
     })();
 
     return () => {
