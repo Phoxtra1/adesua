@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { supabase } from "@/integrations/supabase/client";
+import { claimSession } from "@/lib/sessionGuard";
 import type {
   Announcement,
   Book,
@@ -1103,7 +1104,7 @@ export const useApp = create<State>()((set, get) => ({
       ]);
 
     const prefs = readPrefs();
-    const s = settingsRes.data;
+    const s = settingsRes.data as any;
     const isEditingAdmin = window.location.pathname.startsWith("/admin");
     const prev = get();
 
@@ -1150,20 +1151,10 @@ export const useApp = create<State>()((set, get) => ({
       ),
     });
 
-    const meNow = get().users.find((u) => u.id === uidNow);
-    const localSessionToken = localStorage.getItem("adesua_session_token");
-    if (
-      uidNow &&
-      meNow?.activeSessionToken &&
-      localSessionToken &&
-      meNow.activeSessionToken !== localSessionToken
-    ) {
-      try {
-        localStorage.setItem("adesua_logout_reason", "another_device");
-      } catch {}
-      void get().signOut("another_device");
-      return;
-    }
+    // Single-device enforcement lives entirely in SessionGuard / active_sessions.
+    // No profile-token check here: it used to sign legitimate users out on refresh.
+
+
 
     {
       const snap = get();
@@ -1459,18 +1450,18 @@ export const useApp = create<State>()((set, get) => ({
       return { ok: false, error: "Invalid Adesua ID or 6-digit PIN." };
     }
 
-    const newSessionToken = `sess_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-    try {
-      localStorage.setItem("adesua_session_token", newSessionToken);
-    } catch {}
-
     const { data: sessData } = await supabase.auth.getSession();
     if (sessData.session?.user.id) {
       try {
         await supabase
           .from("profiles")
-          .update({ active_session_token: newSessionToken, online: true, last_seen: new Date().toISOString() })
+          .update({ online: true, last_seen: new Date().toISOString() })
           .eq("id", sessData.session.user.id);
+      } catch {}
+      // The newest sign-in claims the account; older devices are evicted by
+      // SessionGuard once they see this newer claim.
+      try {
+        await claimSession(sessData.session.user.id);
       } catch {}
     }
 
