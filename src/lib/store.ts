@@ -1151,20 +1151,10 @@ export const useApp = create<State>()((set, get) => ({
       ),
     });
 
-    const meNow = get().users.find((u) => u.id === uidNow);
-    const localSessionToken = localStorage.getItem("adesua_session_token");
-    if (
-      uidNow &&
-      meNow?.activeSessionToken &&
-      localSessionToken &&
-      meNow.activeSessionToken !== localSessionToken
-    ) {
-      try {
-        localStorage.setItem("adesua_logout_reason", "another_device");
-      } catch {}
-      void get().signOut("another_device");
-      return;
-    }
+    // Single-device enforcement lives entirely in SessionGuard / active_sessions.
+    // No profile-token check here: it used to sign legitimate users out on refresh.
+
+
 
     {
       const snap = get();
