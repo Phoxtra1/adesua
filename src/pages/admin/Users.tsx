@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import type { User } from "@/lib/types";
 import { useApp } from "@/lib/store";
 import { AdminLayout } from "./AdminLayout";
 import { Button } from "@/components/ui/button";
