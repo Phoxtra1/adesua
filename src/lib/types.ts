@@ -177,6 +177,7 @@ export interface Career {
   income: string;
   training: string;
   apprenticeships: string;
+  startingAfterJhs?: string;
   partTime: string;
   opportunities: string;
   benefits: string;

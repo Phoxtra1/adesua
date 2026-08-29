@@ -491,29 +491,63 @@ export const dipaScholarshipIntelService = {
   },
 
   /**
-   * Helper to build a complete publishing-ready Scholarship object from a verified Intel record.
+   * Standardizes and enriches scholarship intelligence data into structured pedagogical fields.
    */
-  createScholarshipFromIntelRecord(intel: ScholarshipIntelRecord): Scholarship {
+  enrichScholarshipIntelData(intel: ScholarshipIntelRecord): {
+    eligibility: string;
+    programsCovered: string;
+    description: string;
+    funding: "Partial" | "Fully funded";
+  } {
+    const rawElig = intel.eligibilityRequirements || "";
+    const rawProgs = intel.academicProgrammes || "";
+    const rawDesc = intel.description || "";
+    const rawFund = intel.fundingCoverage || "";
+
     const funding: "Partial" | "Fully funded" =
-      intel.fundingCoverage.toLowerCase().includes("fully") || intel.fundingCoverage.toLowerCase().includes("full")
+      rawFund.toLowerCase().includes("fully") || rawFund.toLowerCase().includes("full")
         ? "Fully funded"
         : "Partial";
 
-    const cleanDescription =
-      intel.description ||
-      `${intel.scholarshipTitle} provided by ${intel.provider} for ${intel.institution}. Covered funding: ${intel.fundingCoverage}.`;
+    const eligibility =
+      rawElig.startsWith("Candidate") || rawElig.startsWith("Eligibility")
+        ? rawElig
+        : `Candidate Eligibility & Target Audience Criteria:\n${rawElig}`;
+
+    const programsCovered =
+      rawProgs.startsWith("Covered") || rawProgs.startsWith("Academic")
+        ? rawProgs
+        : `Academic Programmes & Fields Covered:\n${rawProgs}`;
+
+    const description =
+      rawDesc ||
+      `${intel.scholarshipTitle} provided by ${intel.provider} for candidates in ${intel.country}. Funding coverage: ${intel.fundingCoverage}.`;
+
+    return {
+      eligibility,
+      programsCovered,
+      description,
+      funding,
+    };
+  },
+
+  /**
+   * Helper to build a complete publishing-ready Scholarship object from a verified Intel record.
+   */
+  createScholarshipFromIntelRecord(intel: ScholarshipIntelRecord): Scholarship {
+    const enriched = this.enrichScholarshipIntelData(intel);
 
     return {
       id: crypto.randomUUID(),
       name: `${intel.provider} - ${intel.scholarshipTitle}`,
       location: intel.country,
       category: intel.degreeLevel,
-      eligibility: intel.eligibilityRequirements,
-      programsCovered: intel.academicProgrammes,
+      eligibility: enriched.eligibility,
+      programsCovered: enriched.programsCovered,
       website: intel.officialApplicationUrl || intel.sourceUrl,
-      description: cleanDescription,
+      description: enriched.description,
       duration: "Full Program Duration",
-      funding,
+      funding: enriched.funding,
       published: true,
       createdAt: new Date().toISOString(),
       openingAt: intel.openingDate,
@@ -525,20 +559,16 @@ export const dipaScholarshipIntelService = {
    * Helper to apply updates from an Intel record directly to an existing Scholarship catalog item.
    */
   applyIntelUpdateToScholarship(intel: ScholarshipIntelRecord, existing: Scholarship): Scholarship {
+    const enriched = this.enrichScholarshipIntelData(intel);
     const updated = { ...existing };
 
     if (intel.applicationDeadline) updated.closingAt = intel.applicationDeadline;
     if (intel.openingDate) updated.openingAt = intel.openingDate;
-    if (intel.eligibilityRequirements) updated.eligibility = intel.eligibilityRequirements;
-    if (intel.academicProgrammes) updated.programsCovered = intel.academicProgrammes;
+    if (intel.eligibilityRequirements) updated.eligibility = enriched.eligibility;
+    if (intel.academicProgrammes) updated.programsCovered = enriched.programsCovered;
     if (intel.officialApplicationUrl) updated.website = intel.officialApplicationUrl;
-    if (intel.description) updated.description = intel.description;
-    if (intel.fundingCoverage) {
-      updated.funding =
-        intel.fundingCoverage.toLowerCase().includes("fully") || intel.fundingCoverage.toLowerCase().includes("full")
-          ? "Fully funded"
-          : "Partial";
-    }
+    if (intel.description) updated.description = enriched.description;
+    if (intel.fundingCoverage) updated.funding = enriched.funding;
 
     return updated;
   }

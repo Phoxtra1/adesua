@@ -337,39 +337,104 @@ export const dipaCareerIntelService = {
   },
 
   /**
+   * Standardizes and enriches career intelligence text into structured pedagogical fields.
+   */
+  enrichCareerIntelData(intel: CareerIntelRecord): {
+    training: string;
+    apprenticeships: string;
+    startingAfterJhs: string;
+    opportunities: string;
+    benefits: string;
+    risks: string;
+    challenges: string;
+    jurisdictions: string;
+  } {
+    const rawReqs = intel.academicRequirements || "";
+    const rawAppr = intel.hasApprenticeshipOption || "";
+    const rawCategory = intel.category || "";
+
+    // 1. Build standardized JHS entry pathway section
+    let startingAfterJhs = "";
+    if (
+      rawReqs.toLowerCase().includes("jhs") ||
+      rawAppr.toLowerCase().includes("jhs") ||
+      rawReqs.toLowerCase().includes("bece") ||
+      rawAppr.toLowerCase().includes("bece")
+    ) {
+      startingAfterJhs = `${rawAppr ? rawAppr + "\n" : ""}${rawReqs}`;
+    } else if (
+      rawCategory.toLowerCase().includes("green") ||
+      rawCategory.toLowerCase().includes("engineering") ||
+      rawCategory.toLowerCase().includes("tvet")
+    ) {
+      startingAfterJhs =
+        "Direct JHS/BECE Pathway: JHS graduates can gain immediate entry into 1 to 3-year CTVET National Certificate II & Master Craft programs, vocational technical institutes (e.g. ATTC, Asuansi), or structured industrial apprenticeships without needing prior SHS qualification.";
+    } else if (
+      rawCategory.toLowerCase().includes("ict") ||
+      rawCategory.toLowerCase().includes("digital") ||
+      rawCategory.toLowerCase().includes("tech")
+    ) {
+      startingAfterJhs =
+        "Direct JHS/BECE Pathway: JHS graduates with strong analytical interest can start via hands-on TVET computer hardware/networking craft certifications, coding bootcamps, and practical trade apprenticeships to build technical entry portfolios.";
+    } else if (
+      rawCategory.toLowerCase().includes("agri") ||
+      rawCategory.toLowerCase().includes("agribusiness")
+    ) {
+      startingAfterJhs =
+        "Direct JHS/BECE Pathway: JHS graduates can enter directly into Agricultural Mechanization Craft programs, greenhouse management apprenticeships, and district farm institute certificate courses.";
+    } else {
+      startingAfterJhs =
+        "Direct JHS/BECE Pathway: BECE graduates can enroll in 1-2 year CTVET National Craft Certificate courses, direct trade apprenticeships, or specialized skill development modules to initiate practical workplace entry.";
+    }
+
+    // 2. Enriched training narrative
+    const training =
+      rawReqs.startsWith("Accredited") || rawReqs.startsWith("Academic")
+        ? rawReqs
+        : `Accredited Qualification & Academic Pathways:\n${rawReqs}`;
+
+    // 3. Enriched apprenticeships narrative
+    const apprenticeships =
+      rawAppr.startsWith("Practical") || rawAppr.startsWith("Industry")
+        ? rawAppr
+        : `Practical Workshop & Apprenticeship Modules:\n${rawAppr}`;
+
+    return {
+      training,
+      apprenticeships,
+      startingAfterJhs,
+      opportunities: intel.marketOpportunities || "Expanding regional and international demand.",
+      benefits: intel.benefits || "Strong career growth and high practical impact.",
+      risks: intel.risks || "Requires ongoing skill adaptation.",
+      challenges: intel.challenges || "Technical and operational learning curve.",
+      jurisdictions: intel.jurisdictionRelevance || "Ghana & ECOWAS Regional Market Demand",
+    };
+  },
+
+  /**
    * Helper to construct a complete publishing-ready Career object from a verified Intel record.
    */
   createCareerFromIntelRecord(intel: CareerIntelRecord): Career {
-    const narrative = buildCareerNarrative({
-      name: intel.careerTitle,
-      category: intel.category,
-      focusPrograms: intel.focusPrograms,
-      description: intel.description,
-      training: intel.academicRequirements,
-      apprenticeships: intel.hasApprenticeshipOption,
-      partTime: intel.hybridAdaptability,
-      opportunities: intel.marketOpportunities,
-      benefits: intel.benefits,
-      risks: intel.risks,
-      challenges: intel.challenges,
-      jurisdictions: intel.jurisdictionRelevance,
-    });
+    const enriched = this.enrichCareerIntelData(intel);
     return {
       id: crypto.randomUUID(),
       name: intel.careerTitle,
       category: intel.category,
       focusPrograms: intel.focusPrograms,
-      cover: intel.coverImage || "https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=800&auto=format&fit=crop&q=60",
-      description: narrative.description,
+      cover:
+        intel.coverImage ||
+        "https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=800&auto=format&fit=crop&q=60",
+      description: intel.description,
       income: intel.estimatedIncome,
-      training: narrative.training,
-      apprenticeships: narrative.apprenticeships,
-      partTime: narrative.partTime,
-      opportunities: narrative.opportunities,
-      benefits: narrative.benefits,
-      risks: narrative.risks,
-      challenges: narrative.challenges,
-      jurisdictions: narrative.jurisdictions,
+      training: enriched.training,
+      apprenticeships: enriched.apprenticeships,
+      startingAfterJhs: enriched.startingAfterJhs,
+      partTime: intel.hybridAdaptability,
+      opportunities: enriched.opportunities,
+      benefits: enriched.benefits,
+      risks: enriched.risks,
+      challenges: enriched.challenges,
+      jurisdictions: enriched.jurisdictions,
       published: true,
       customThinkDeeper: intel.thinkDeeperScenario,
       createdAt: new Date().toISOString(),
@@ -380,19 +445,21 @@ export const dipaCareerIntelService = {
    * Helper to apply updates from an Intel record directly to an existing Career catalog item.
    */
   applyIntelUpdateToCareer(intel: CareerIntelRecord, existing: Career): Career {
+    const enriched = this.enrichCareerIntelData(intel);
     const updated = { ...existing };
     if (intel.category) updated.category = intel.category;
     if (intel.focusPrograms) updated.focusPrograms = intel.focusPrograms;
     if (intel.description) updated.description = intel.description;
     if (intel.estimatedIncome) updated.income = intel.estimatedIncome;
-    if (intel.academicRequirements) updated.training = intel.academicRequirements;
-    if (intel.hasApprenticeshipOption) updated.apprenticeships = intel.hasApprenticeshipOption;
+    if (intel.academicRequirements) updated.training = enriched.training;
+    if (intel.hasApprenticeshipOption) updated.apprenticeships = enriched.apprenticeships;
+    updated.startingAfterJhs = enriched.startingAfterJhs;
     if (intel.hybridAdaptability) updated.partTime = intel.hybridAdaptability;
-    if (intel.marketOpportunities) updated.opportunities = intel.marketOpportunities;
-    if (intel.benefits) updated.benefits = intel.benefits;
-    if (intel.risks) updated.risks = intel.risks;
-    if (intel.challenges) updated.challenges = intel.challenges;
-    if (intel.jurisdictionRelevance) updated.jurisdictions = intel.jurisdictionRelevance;
+    if (intel.marketOpportunities) updated.opportunities = enriched.opportunities;
+    if (intel.benefits) updated.benefits = enriched.benefits;
+    if (intel.risks) updated.risks = enriched.risks;
+    if (intel.challenges) updated.challenges = enriched.challenges;
+    if (intel.jurisdictionRelevance) updated.jurisdictions = enriched.jurisdictions;
     if (intel.thinkDeeperScenario) updated.customThinkDeeper = intel.thinkDeeperScenario;
     if (intel.coverImage) updated.cover = intel.coverImage;
     return updated;

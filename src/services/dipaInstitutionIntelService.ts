@@ -275,20 +275,60 @@ export const dipaInstitutionIntelService = {
   },
 
   /**
+   * Standardizes and enriches institution intelligence text into clean pedagogical fields.
+   */
+  enrichInstitutionIntelData(intel: InstitutionIntelRecord): {
+    requirements: string;
+    programs: string;
+    description: string;
+    fees: string;
+  } {
+    const rawReqs = intel.entryRequirements || "";
+    const rawProgs = intel.availablePrograms || "";
+    const rawDesc = intel.campusDescription || "";
+    const rawFees = intel.estimatedCost || "";
+
+    const requirements =
+      rawReqs.startsWith("Admissions") || rawReqs.startsWith("Entry")
+        ? rawReqs
+        : `Entry Admission Requirements & Prerequisite Certificates:\n${rawReqs}`;
+
+    const programs =
+      rawProgs.startsWith("Offered") || rawProgs.startsWith("Available")
+        ? rawProgs
+        : `Available Academic & Professional Programmes:\n${rawProgs}`;
+
+    const description =
+      rawDesc.startsWith("Campus") || rawDesc.startsWith("Institutional")
+        ? rawDesc
+        : `Campus & Institutional Overview:\n${rawDesc}`;
+
+    return {
+      requirements,
+      programs,
+      description,
+      fees: rawFees || "Accredited Standard Fees",
+    };
+  },
+
+  /**
    * Helper to construct a complete publishing-ready Institution object from a verified Intel record.
    */
   createInstitutionFromIntelRecord(intel: InstitutionIntelRecord): Institution {
+    const enriched = this.enrichInstitutionIntelData(intel);
     return {
       id: crypto.randomUUID(),
       name: intel.institutionName,
       location: intel.location,
       category: intel.category,
-      requirements: intel.entryRequirements,
-      programs: intel.availablePrograms,
+      requirements: enriched.requirements,
+      programs: enriched.programs,
       website: intel.officialWebsiteUrl,
-      cover: intel.coverImage || "https://images.unsplash.com/photo-1562774053-701939374585?w=800&auto=format&fit=crop&q=60",
-      description: intel.campusDescription,
-      fees: intel.estimatedCost,
+      cover:
+        intel.coverImage ||
+        "https://images.unsplash.com/photo-1562774053-701939374585?w=800&auto=format&fit=crop&q=60",
+      description: enriched.description,
+      fees: enriched.fees,
       published: true,
       createdAt: new Date().toISOString(),
     };
@@ -298,15 +338,16 @@ export const dipaInstitutionIntelService = {
    * Helper to apply updates from an Intel record directly to an existing Institution catalog item.
    */
   applyIntelUpdateToInstitution(intel: InstitutionIntelRecord, existing: Institution): Institution {
+    const enriched = this.enrichInstitutionIntelData(intel);
     const updated = { ...existing };
     if (intel.location) updated.location = intel.location;
     if (intel.category) updated.category = intel.category;
-    if (intel.entryRequirements) updated.requirements = intel.entryRequirements;
-    if (intel.availablePrograms) updated.programs = intel.availablePrograms;
+    if (intel.entryRequirements) updated.requirements = enriched.requirements;
+    if (intel.availablePrograms) updated.programs = enriched.programs;
     if (intel.officialWebsiteUrl) updated.website = intel.officialWebsiteUrl;
     if (intel.coverImage) updated.cover = intel.coverImage;
-    if (intel.campusDescription) updated.description = intel.campusDescription;
-    if (intel.estimatedCost) updated.fees = intel.estimatedCost;
+    if (intel.campusDescription) updated.description = enriched.description;
+    if (intel.estimatedCost) updated.fees = enriched.fees;
     return updated;
   }
 };

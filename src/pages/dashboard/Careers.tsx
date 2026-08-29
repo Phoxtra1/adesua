@@ -335,6 +335,18 @@ export default function UserCareers() {
               </div>
             )}
 
+            {active?.startingAfterJhs && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-1.5 shadow-sm">
+                <h4 className="font-bold text-amber-900 text-xs tracking-wider uppercase flex items-center gap-1.5">
+                  <GraduationCap className="h-4 w-4 text-amber-700" />
+                  Starting right after JHS
+                </h4>
+                <p className="whitespace-pre-wrap text-xs text-amber-950 leading-relaxed font-normal">
+                  {active.startingAfterJhs}
+                </p>
+              </div>
+            )}
+
             {active?.partTime && (
               <div>
                 <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Part-time & Hybrid Alternatives</h4>
