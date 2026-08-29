@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react";
-import { getDipaWeeklyQuota, DipaWeeklyQuotaState } from "@/services/dipaQuotaService";
+import { useMemo } from "react";
+import { useApp } from "@/lib/store";
+import { computeDipaWeeklyQuota } from "@/services/dipaQuotaService";
 import { Sparkles, ShieldCheck, RefreshCw, Layers, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -10,16 +11,14 @@ interface DipaQuotaBannerProps {
 }
 
 export function DipaQuotaBanner({ onRunScan, scanning }: DipaQuotaBannerProps) {
-  const [quota, setQuota] = useState<DipaWeeklyQuotaState>(getDipaWeeklyQuota());
+  const careerIntel = useApp((s) => s.careerIntel);
+  const institutionIntel = useApp((s) => s.institutionIntel);
+  const scholarshipIntel = useApp((s) => s.scholarshipIntel);
 
-  useEffect(() => {
-    // Refresh quota state on component mount & when active
-    setQuota(getDipaWeeklyQuota());
-    const interval = setInterval(() => {
-      setQuota(getDipaWeeklyQuota());
-    }, 5000);
-    return () => clearInterval(interval);
-  }, [scanning]);
+  const quota = useMemo(
+    () => computeDipaWeeklyQuota({ careerIntel, institutionIntel, scholarshipIntel }),
+    [careerIntel, institutionIntel, scholarshipIntel],
+  );
 
   const percentage = Math.min(100, Math.round((quota.extractedThisWeek / quota.targetWeeklyQuota) * 100));
   const remaining = Math.max(0, quota.targetWeeklyQuota - quota.extractedThisWeek);
@@ -29,6 +28,16 @@ export function DipaQuotaBanner({ onRunScan, scanning }: DipaQuotaBannerProps) {
     day: "numeric",
     year: "numeric",
   });
+
+  const formattedLastScan = quota.lastScanTime
+    ? new Date(quota.lastScanTime).toLocaleString(undefined, {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "No discoveries yet this week";
+
 
   return (
     <div className="surface rounded-2xl border border-purple-200 bg-gradient-to-r from-purple-900/5 via-indigo-900/5 to-slate-900/5 p-4 sm:p-5 shadow-sm space-y-3.5 mb-6">
