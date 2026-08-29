@@ -1,22 +1,39 @@
 /**
  * Dipa Intelligence Weekly Rate Limiting & Quota Management Service.
- * Ensures Dipa fetches up to a target of 10 combined items per week across Careers, Institutions, and Scholarships.
+ *
+ * The quota is DERIVED, never stored: it is computed live from the actual
+ * intelligence records discovered during the current week across Careers,
+ * Institutions and Scholarships. This guarantees the banner always reflects
+ * reality (no stale "0 / 10" after a real scan, no drift between devices).
  */
 
 export interface DipaWeeklyQuotaState {
-  weekStartDate: string; // ISO date string of start of current week (Monday 00:00 GMT)
-  extractedThisWeek: number; // total items extracted across all categories this week
+  weekStartDate: string; // ISO timestamp of Monday 00:00 (local) of the current week
+  extractedThisWeek: number; // total items discovered across all categories this week
   targetWeeklyQuota: number; // default 10 combined items
   categoryCounts: {
     careers: number;
     institutions: number;
     scholarships: number;
   };
-  lastScanTime?: string;
+  lastScanTime?: string; // most recent discovery timestamp this week
+}
+
+export const DIPA_WEEKLY_TARGET = 10;
+
+/** Any intel record carries a discovery timestamp. */
+export interface DiscoveredRecord {
+  dateDiscovered?: string;
+}
+
+export interface DipaQuotaSources {
+  careerIntel?: DiscoveredRecord[];
+  institutionIntel?: DiscoveredRecord[];
+  scholarshipIntel?: DiscoveredRecord[];
 }
 
 /**
- * Calculates ISO timestamp for Monday 00:00:00 GMT of the current week.
+ * Calculates the ISO timestamp for Monday 00:00:00 of the current week.
  */
 export function getWeekStartDate(date: Date = new Date()): string {
   const d = new Date(date);
@@ -27,75 +44,51 @@ export function getWeekStartDate(date: Date = new Date()): string {
   return monday.toISOString();
 }
 
-const QUOTA_STORAGE_KEY = "adesua_dipa_weekly_quota_v1";
+function countThisWeek(records: DiscoveredRecord[] | undefined, weekStart: number): { count: number; latest?: string } {
+  let count = 0;
+  let latest: string | undefined;
+  for (const rec of records ?? []) {
+    if (!rec?.dateDiscovered) continue;
+    const ts = new Date(rec.dateDiscovered).getTime();
+    if (Number.isNaN(ts) || ts < weekStart) continue;
+    count += 1;
+    if (!latest || ts > new Date(latest).getTime()) latest = rec.dateDiscovered;
+  }
+  return { count, latest };
+}
 
 /**
- * Gets or initializes the active weekly quota state.
- * Automatically resets when crossing into a new calendar week.
+ * Computes the live weekly quota state from the current intelligence records.
  */
-export function getDipaWeeklyQuota(): DipaWeeklyQuotaState {
-  const currentWeekStart = getWeekStartDate();
-  try {
-    const stored = localStorage.getItem(QUOTA_STORAGE_KEY);
-    if (stored) {
-      const parsed: DipaWeeklyQuotaState = JSON.parse(stored);
-      if (parsed.weekStartDate === currentWeekStart) {
-        return parsed;
-      }
-    }
-  } catch {
-    /* ignore storage errors */
-  }
+export function computeDipaWeeklyQuota(sources: DipaQuotaSources): DipaWeeklyQuotaState {
+  const weekStartDate = getWeekStartDate();
+  const weekStart = new Date(weekStartDate).getTime();
 
-  const initial: DipaWeeklyQuotaState = {
-    weekStartDate: currentWeekStart,
-    extractedThisWeek: 0,
-    targetWeeklyQuota: 10,
+  const careers = countThisWeek(sources.careerIntel, weekStart);
+  const institutions = countThisWeek(sources.institutionIntel, weekStart);
+  const scholarships = countThisWeek(sources.scholarshipIntel, weekStart);
+
+  const lastScanTime = [careers.latest, institutions.latest, scholarships.latest]
+    .filter(Boolean)
+    .sort((a, b) => new Date(b!).getTime() - new Date(a!).getTime())[0];
+
+  return {
+    weekStartDate,
+    extractedThisWeek: careers.count + institutions.count + scholarships.count,
+    targetWeeklyQuota: DIPA_WEEKLY_TARGET,
     categoryCounts: {
-      careers: 0,
-      institutions: 0,
-      scholarships: 0,
+      careers: careers.count,
+      institutions: institutions.count,
+      scholarships: scholarships.count,
     },
-    lastScanTime: new Date().toISOString(),
+    lastScanTime,
   };
-
-  saveDipaWeeklyQuota(initial);
-  return initial;
 }
 
 /**
- * Persists weekly quota state to storage.
+ * Remaining combined discoveries allowed for the current week.
  */
-export function saveDipaWeeklyQuota(quota: DipaWeeklyQuotaState): void {
-  try {
-    localStorage.setItem(QUOTA_STORAGE_KEY, JSON.stringify(quota));
-  } catch {
-    /* ignore storage errors */
-  }
-}
-
-/**
- * Updates quota state when new items are extracted.
- */
-export function recordExtractionQuota(
-  category: "careers" | "institutions" | "scholarships",
-  count: number
-): DipaWeeklyQuotaState {
-  const quota = getDipaWeeklyQuota();
-  quota.categoryCounts[category] += count;
-  quota.extractedThisWeek =
-    quota.categoryCounts.careers +
-    quota.categoryCounts.institutions +
-    quota.categoryCounts.scholarships;
-  quota.lastScanTime = new Date().toISOString();
-  saveDipaWeeklyQuota(quota);
-  return quota;
-}
-
-/**
- * Calculates remaining available quota for the current week.
- */
-export function getRemainingWeeklyQuota(): number {
-  const quota = getDipaWeeklyQuota();
+export function computeRemainingWeeklyQuota(sources: DipaQuotaSources): number {
+  const quota = computeDipaWeeklyQuota(sources);
   return Math.max(0, quota.targetWeeklyQuota - quota.extractedThisWeek);
 }
