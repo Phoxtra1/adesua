@@ -2,6 +2,24 @@ import { uid, now, callAdminFn } from "./store";
 import { splitIntoLessons } from "./contentFormat";
 import type { Book, Lesson, LessonSource, SourceSection, ProcessingManifest, ProcessingStatus } from "./types";
 
+function parseChapterNumber(val: string): number {
+  if (!val) return 1;
+  if (/^\d+$/.test(val)) return parseInt(val, 10);
+  const romanMap: Record<string, number> = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 };
+  let num = 0;
+  const str = val.toUpperCase();
+  for (let i = 0; i < str.length; i++) {
+    const current = romanMap[str[i]] || 0;
+    const next = romanMap[str[i + 1]] || 0;
+    if (current < next) {
+      num -= current;
+    } else {
+      num += current;
+    }
+  }
+  return num > 0 ? num : 1;
+}
+
 /**
  * Splits original raw source content into discrete identifiable sections.
  * Preserves exact text of each section while tracking chapter/lesson numbers.
@@ -11,7 +29,7 @@ export function splitSourceIntoSections(sourceContent: string, sourceId: string)
   if (!trimmed) return [];
 
   // Split on chapter or section headings if present (# Chapter X, Chapter X, Lesson X)
-  const headingRegex = /(?=\n#+\s*|\n\b(?:Chapter|Lesson|Part)\s+\d+)/gi;
+  const headingRegex = /(?=\n#+\s*|\n\b(?:Chapter|Lesson|Part|Module|Unit|Section|Topic)\b)/gi;
   let rawChunks = trimmed.split(headingRegex).map((c) => c.trim()).filter(Boolean);
 
   // If no heading markers were found, split by double newlines into logical chunks (500 - 2000 chars)
@@ -33,10 +51,10 @@ export function splitSourceIntoSections(sourceContent: string, sourceId: string)
   }
 
   return rawChunks.map((chunk, index) => {
-    const chapterMatch = chunk.match(/(?:Chapter|Part)\s+(\d+)/i);
-    const lessonMatch = chunk.match(/Lesson\s+(\d+)/i);
-    const chapterNumber = chapterMatch ? parseInt(chapterMatch[1], 10) : Math.floor(index / 2) + 1;
-    const lessonNumber = lessonMatch ? parseInt(lessonMatch[1], 10) : (index % 2) + 1;
+    const chapterMatch = chunk.match(/(?:Chapter|Part|Module|Unit|Section)\s+([0-9]+|\b[ivxlcdm]+\b)/i);
+    const lessonMatch = chunk.match(/Lesson\s+([0-9]+|\b[ivxlcdm]+\b)/i);
+    const chapterNumber = chapterMatch ? parseChapterNumber(chapterMatch[1]) : Math.floor(index / 2) + 1;
+    const lessonNumber = lessonMatch ? parseChapterNumber(lessonMatch[1]) : (index % 2) + 1;
 
     return {
       id: uid(),

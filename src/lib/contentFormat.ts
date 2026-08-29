@@ -19,7 +19,7 @@ export function cleanInline(text: string): string {
 }
 
 const HEADING_RE =
-  /^\s*(?:#{1,4}\s*|\*{0,2})(chapter|lesson|module|unit|section|part|topic)\s*([0-9]+|[ivxlcdm]+)?\s*[:.\-–]?\s*(.*)$/i;
+  /^\s*(?:#{1,4}\s*|\*{0,2})(chapter|lesson|module|unit|section|part|topic)(?:\s+(?:([0-9]+)|\b([ivxlcdm]+)\b))?\s*[:.\-–]?\s*(.*)$/i;
 
 const HASH_RE = /^\s*#{1,4}\s+(.+?)\s*#*\s*$/;
 
@@ -32,8 +32,10 @@ function isHeading(line: string): string | null {
 
   const m = trimmed.match(HEADING_RE);
   if (m) {
-    const label = [m[1], m[2]].filter(Boolean).join(" ");
-    const rest = cleanInline(m[3] || "").trim();
+    const keyword = m[1];
+    const num = m[2] || m[3];
+    const label = [keyword, num].filter(Boolean).join(" ");
+    const rest = cleanInline(m[4] || "").replace(/^[:.\-–\s]+/, "").trim();
     return rest ? `${capitalise(label)}: ${rest}` : capitalise(label);
   }
 

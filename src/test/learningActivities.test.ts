@@ -5,6 +5,7 @@ import {
   getLearningActivityForLesson,
   getThinkDeeperPrompts,
 } from "../lib/learningActivities";
+import { splitIntoLessons } from "../lib/contentFormat";
 import type { Book, Lesson } from "../lib/types";
 
 describe("learningActivities", () => {
@@ -105,5 +106,26 @@ describe("learningActivities", () => {
 
     const prompts = getThinkDeeperPrompts(book, lesson, "SHS");
     expect(prompts[0].question).toContain("Copyright Act 690");
+  });
+
+  it("parses chapter headings cleanly without stealing leading letters from words starting with Roman numeral characters", () => {
+    const rawContent = `Chapter 1: Introduction to ICT
+Content for chapter 1 introduction to ICT...
+
+Chapter Introduction to Information Technology
+Content for chapter introduction...
+
+Chapter XXI: Advanced Network Architecture
+Content for chapter 21 advanced network architecture...
+
+Chapter Digital Media Systems
+Content for digital media...`;
+
+    const lessons = splitIntoLessons(rawContent, "Fallback");
+    expect(lessons.length).toBe(4);
+    expect(lessons[0].title).toBe("Chapter 1: Introduction to ICT");
+    expect(lessons[1].title).toBe("Chapter: Introduction to Information Technology");
+    expect(lessons[2].title).toBe("Chapter XXI: Advanced Network Architecture");
+    expect(lessons[3].title).toBe("Chapter: Digital Media Systems");
   });
 });
