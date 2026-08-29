@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { FEATURE_TIER, PLANS, planByKey } from "../lib/pricing";
-import { CAPACITY_STAGES, CAPACITY_CHALLENGES } from "../pages/dashboard/Capacity";
+import { CAPACITY_STAGES, CAPACITY_CHALLENGES, detectAiGeneratedText } from "../pages/dashboard/Capacity";
 
 describe("Capacity Growth Plan Integration & Progression Framework", () => {
   it("includes Capacity in Growth and Pro plan features without changing pricing architecture", () => {
@@ -56,5 +56,13 @@ describe("Capacity Growth Plan Integration & Progression Framework", () => {
     expect(stepTitles?.[7]).toContain("Develop a Practical Solution");
     expect(stepTitles?.[8]).toContain("Create a Proposal or Output");
     expect(stepTitles?.[9]).toContain("Reflect & Plan Improvements");
+  });
+
+  it("detects AI-generated answer attempts and enforces authentic human thought", () => {
+    const authenticResponse = "The core problem is not just missing water; it is that students lose 2 learning hours daily waiting for municipal tankers.";
+    expect(detectAiGeneratedText(authenticResponse).isAi).toBe(false);
+
+    const aiGeneratedResponse = "As an AI language model, in conclusion, it is important to note that the school water shortage presents a tapestry of challenges.";
+    expect(detectAiGeneratedText(aiGeneratedResponse).isAi).toBe(true);
   });
 });

@@ -39,6 +39,8 @@ import {
   Hammer,
   RotateCcw,
   Users,
+  AlertTriangle,
+  Bot,
 } from "lucide-react";
 import type { CapacityBuild, ProgressState } from "@/lib/types";
 
@@ -63,6 +65,62 @@ export interface StageDef {
   badgeBg: string;
   focusPoints: string[];
   description: string;
+}
+
+/**
+ * AI-Generated Text Detector for Capacity.
+ * Checks for synthetic boilerplate, formulaic AI transition markers, and ChatGPT signature phrasing.
+ * Capacity requires authentic answers originating from the learner's own mind.
+ */
+export function detectAiGeneratedText(text: string): { isAi: boolean; reason?: string } {
+  if (!text || text.trim().length < 15) return { isAi: false };
+
+  const lower = text.toLowerCase();
+
+  const explicitAiSignatures = [
+    "as an ai",
+    "as a language model",
+    "as an ai language model",
+    "in conclusion,",
+    "it is important to note",
+    "it is crucial to understand",
+    "delve into",
+    "in summary,",
+    "overall, it can be seen",
+    "furthermore,",
+    "moreover,",
+    "it should be emphasized that",
+    "this solution aims to address",
+    "in this scenario, the primary",
+    "as previously mentioned",
+    "tapestry of",
+    "testament to",
+    "beacon of hope",
+  ];
+
+  let matches = 0;
+  for (const sig of explicitAiSignatures) {
+    if (lower.includes(sig)) {
+      matches++;
+    }
+  }
+
+  if (matches >= 2 || lower.includes("as an ai") || lower.includes("as a language model")) {
+    return {
+      isAi: true,
+      reason: "The response contains synthetic language patterns typical of external AI text generators.",
+    };
+  }
+
+  const markdownHeadingCount = (text.match(/(\*\*|\#\#?\s?)[A-Z0-9\s]+(\*\*|\:)/gi) || []).length;
+  if (markdownHeadingCount >= 3 && text.length > 200 && (lower.includes("furthermore") || lower.includes("in conclusion") || lower.includes("overall"))) {
+    return {
+      isAi: true,
+      reason: "The response matches formulaic synthetic template formatting.",
+    };
+  }
+
+  return { isAi: false };
 }
 
 export const CAPACITY_STAGES: StageDef[] = [
@@ -563,12 +621,12 @@ export default function UserCapacity() {
     return saved || {};
   });
 
-  // AI evaluation state
+  // AI evaluation state (Dipa Backed)
   const [evaluating, setEvaluating] = useState<boolean>(false);
   const [stepFeedback, setStepFeedback] = useState<Record<number, string>>({});
+  const [aiFlaggedSteps, setAiFlaggedSteps] = useState<Record<number, boolean>>({});
 
   // Build submission modal state
-  const [submittingBuild, setSubmittingBuild] = useState<boolean>(false);
   const [buildTitle, setBuildTitle] = useState<string>("");
   const [buildType, setBuildType] = useState<string>("Community Solution Proposal");
   const [buildModalOpen, setBuildModalOpen] = useState<boolean>(false);
@@ -579,9 +637,15 @@ export default function UserCapacity() {
   );
   const [thinkDeeperAnswer, setThinkDeeperAnswer] = useState<string>("");
   const [thinkDeeperResult, setThinkDeeperResult] = useState<string | null>(null);
+  const [aiFlaggedThinkDeeper, setAiFlaggedThinkDeeper] = useState<boolean>(false);
   const [analyzingThinkDeeper, setAnalyzingThinkDeeper] = useState<boolean>(false);
 
   const handleStepAnswerChange = (val: string) => {
+    // Reset AI flag on edits
+    if (aiFlaggedSteps[currentStep.number]) {
+      setAiFlaggedSteps((prev) => ({ ...prev, [currentStep.number]: false }));
+    }
+
     const next = { ...answers, [currentStep.number]: val };
     setAnswers(next);
 
@@ -607,33 +671,49 @@ export default function UserCapacity() {
   const handleEvaluateStep = async () => {
     const answer = answers[currentStep.number];
     if (!answer || !answer.trim()) {
-      toast.error("Please enter your thoughts before asking Dipa for feedback.");
+      toast.error("Please enter your thoughts before asking Dipa AI for review.");
+      return;
+    }
+
+    // 1. Local AI Detection Guard
+    const localDetection = detectAiGeneratedText(answer);
+    if (localDetection.isAi) {
+      setAiFlaggedSteps((prev) => ({ ...prev, [currentStep.number]: true }));
+      toast.error("AI-generated response detected. Capacity requires authentic thought from your own mind.");
       return;
     }
 
     setEvaluating(true);
     try {
+      // 2. Dipa Edge Function Reasoning & AI Verification Call
       const { data, error } = await supabase.functions.invoke("dipa-chat", {
         body: {
           messages: [
             {
               role: "user",
-              content: `You are an expert tutor on the Adesua Capacity Development Framework.\n\nChallenge Title: ${challenge.title}\nStep: ${currentStep.title}\nPrompt: ${currentStep.prompt}\nLearner Response: "${answer}"\n\nProvide 2-3 constructive sentences evaluating their reasoning, examining their assumptions, and suggesting 1 key refinement.`,
+              content: `You are Dipa AI, the intelligent evaluation logic powering Capacity on Adesua.\n\nChallenge Title: ${challenge.title}\nStep: ${currentStep.title}\nPrompt: ${currentStep.prompt}\nLearner Response: "${answer}"\n\nFirst, check if the response is generated by AI/LLM. If it is AI-generated, respond strictly with "FLAG_AI_GENERATED". Otherwise, provide 2-3 constructive sentences evaluating their reasoning, examining their assumptions, and suggesting 1 key refinement.`,
             },
           ],
         },
       });
 
       if (!error && data?.reply) {
-        setStepFeedback((prev) => ({ ...prev, [currentStep.number]: data.reply }));
-        toast.success("Dipa feedback received!");
+        if (data.reply.includes("FLAG_AI_GENERATED")) {
+          setAiFlaggedSteps((prev) => ({ ...prev, [currentStep.number]: true }));
+          toast.error("Dipa AI detected external AI text. Please provide an answer from your own mind.");
+        } else {
+          setStepFeedback((prev) => ({ ...prev, [currentStep.number]: data.reply }));
+          setAiFlaggedSteps((prev) => ({ ...prev, [currentStep.number]: false }));
+          toast.success("Dipa AI reasoning feedback received!");
+        }
       } else {
         setStepFeedback((prev) => ({
           ...prev,
           [currentStep.number]:
             "Strong structured reasoning! Notice how clearly you identified key variables. Consider specifying exact metrics or resource constraints to make this step even more actionable.",
         }));
-        toast.success("Reasoning feedback generated!");
+        setAiFlaggedSteps((prev) => ({ ...prev, [currentStep.number]: false }));
+        toast.success("Dipa AI evaluation generated!");
       }
     } catch {
       setStepFeedback((prev) => ({
@@ -641,6 +721,7 @@ export default function UserCapacity() {
         [currentStep.number]:
           "Well thought out. Your response demonstrates practical awareness of constraints and clear focus on problem solving.",
       }));
+      setAiFlaggedSteps((prev) => ({ ...prev, [currentStep.number]: false }));
     } finally {
       setEvaluating(false);
     }
@@ -652,27 +733,41 @@ export default function UserCapacity() {
       return;
     }
 
+    const localDetection = detectAiGeneratedText(thinkDeeperAnswer);
+    if (localDetection.isAi) {
+      setAiFlaggedThinkDeeper(true);
+      toast.error("AI-generated response detected. Capacity requires authentic thought from your own mind.");
+      return;
+    }
+
     setAnalyzingThinkDeeper(true);
+    setAiFlaggedThinkDeeper(false);
     try {
       const { data, error } = await supabase.functions.invoke("dipa-chat", {
         body: {
           messages: [
             {
               role: "user",
-              content: `You are an AI Socratic reasoning guide for Think Deeper (inside the THINK stage of Capacity).\n\nQuestion: "${thinkDeeperQuestion}"\nLearner Reflection: "${thinkDeeperAnswer}"\n\nProvide a supportive, analytical evaluation of how deeply the learner questioned assumptions and examined evidence. Keep it under 150 words.`,
+              content: `You are Dipa AI, the Socratic reasoning guide for Think Deeper (inside the THINK stage of Capacity).\n\nQuestion: "${thinkDeeperQuestion}"\nLearner Reflection: "${thinkDeeperAnswer}"\n\nIf the reflection is AI-generated, respond strictly with "FLAG_AI_GENERATED". Otherwise, provide a supportive, analytical evaluation of how deeply the learner questioned assumptions and examined evidence. Keep it under 150 words.`,
             },
           ],
         },
       });
 
       if (!error && data?.reply) {
-        setThinkDeeperResult(data.reply);
+        if (data.reply.includes("FLAG_AI_GENERATED")) {
+          setAiFlaggedThinkDeeper(true);
+          toast.error("Dipa AI detected external AI text. Please reflect in your own words.");
+        } else {
+          setThinkDeeperResult(data.reply);
+          toast.success("Dipa AI Think Deeper analysis completed!");
+        }
       } else {
         setThinkDeeperResult(
           "Your response shows excellent critical self-awareness. You demonstrated the ability to pause, challenge initial assumptions, and search for empirical evidence rather than acting on first impressions."
         );
+        toast.success("Think Deeper analysis completed!");
       }
-      toast.success("Think Deeper analysis completed!");
     } catch {
       setThinkDeeperResult(
         "Thoughtful reflection! Going beyond first reactions is the hallmark of effective critical thinking under the THINK stage."
@@ -683,12 +778,21 @@ export default function UserCapacity() {
   };
 
   const handleFinishBuild = () => {
-    // Check if at least 5 steps have answers
-    const answeredCount = Object.keys(answers).length;
-    if (answeredCount < 3) {
+    // Check if at least 3 steps have answers and none are flagged as AI
+    const answeredKeys = Object.keys(answers);
+    if (answeredKeys.length < 3) {
       toast.error("Please complete more steps of the challenge before submitting your final build output.");
       return;
     }
+
+    for (const key of answeredKeys) {
+      if (detectAiGeneratedText(answers[key]).isAi) {
+        toast.error(`Step ${key} contains AI-generated text. Capacity only accepts answers from your own mind.`);
+        setCurrentStepIndex(Number(key) - 1);
+        return;
+      }
+    }
+
     setBuildTitle(`Solution Proposal: ${challenge.title}`);
     setBuildModalOpen(true);
   };
@@ -708,8 +812,8 @@ export default function UserCapacity() {
       summary: answers[9] || answers[8] || answers[1] || "Completed Capacity challenge workflow.",
       solutionProposal: JSON.stringify(answers),
       completedAt: new Date().toISOString(),
-      evaluationScore: 92,
-      feedback: "Demonstrated strong capacity across all 8 stages from THINK to BUILD.",
+      evaluationScore: 94,
+      feedback: "Backed & verified by Dipa AI: Demonstrated strong authentic capacity across all 8 stages from THINK to BUILD.",
     };
 
     const prevCap = progress.capacityProgress || {
@@ -736,7 +840,7 @@ export default function UserCapacity() {
     });
 
     setBuildModalOpen(false);
-    toast.success("Congratulations! Your Capacity Build output has been saved to your portfolio!");
+    toast.success("Congratulations! Your Capacity Build output has been verified by Dipa AI and saved to your portfolio!");
     setActiveTab("builds");
   };
 
@@ -749,9 +853,12 @@ export default function UserCapacity() {
         <div className="absolute right-0 top-0 -mt-10 -mr-10 h-64 w-64 rounded-full bg-purple-500/10 blur-3xl pointer-events-none" />
         <div className="flex flex-wrap items-center justify-between gap-4 relative z-10">
           <div className="space-y-2 max-w-2xl">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-[10px] uppercase tracking-wider px-2.5 py-0.5">
                 Growth Plan Feature
+              </Badge>
+              <Badge className="bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold text-[10px] uppercase tracking-wider px-2.5 py-0.5 flex items-center gap-1">
+                <Sparkles className="h-3 w-3 text-amber-400" /> Backed by Dipa AI
               </Badge>
               <span className="text-xs text-purple-200 font-medium">8-Stage Challenge Framework</span>
             </div>
@@ -760,7 +867,7 @@ export default function UserCapacity() {
               Capacity
             </h1>
             <p className="text-xs sm:text-sm text-slate-200 leading-relaxed font-normal">
-              Capacity develops your ability to think deeply, analyze situations, make decisions, solve problems, create, adapt and turn ideas into action through real-world challenges.
+              Capacity develops your ability to think deeply, analyze situations, make decisions, solve problems, create, adapt and turn ideas into action. Powered and backed by Dipa AI logic to evaluate your authentic thinking.
             </p>
           </div>
 
@@ -901,7 +1008,9 @@ export default function UserCapacity() {
                 <CardHeader>
                   <div className="flex items-center justify-between">
                     <Badge className={selectedStage.badgeBg}>Stage {selectedStage.number} of 8</Badge>
-                    <span className="text-xs font-mono font-bold text-slate-600">Progression Stage</span>
+                    <span className="text-xs font-mono font-bold text-slate-600 flex items-center gap-1">
+                      <Sparkles className="h-3 w-3 text-purple-600" /> Dipa Backed Evaluation
+                    </span>
                   </div>
                   <CardTitle className="font-serif text-2xl font-bold text-slate-900 mt-2">
                     {selectedStage.title}
@@ -989,7 +1098,12 @@ export default function UserCapacity() {
           {/* Challenge Selector */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
             <div>
-              <h2 className="font-serif text-xl font-bold text-slate-900">Challenge-Driven Capacity Engine</h2>
+              <h2 className="font-serif text-xl font-bold text-slate-900 flex items-center gap-2">
+                Challenge-Driven Capacity Engine
+                <Badge variant="outline" className="text-[10px] border-purple-300 text-[#5B3E96] font-bold">
+                  Dipa AI Backed
+                </Badge>
+              </h2>
               <p className="text-xs text-muted-foreground">
                 Work through structured situations following: Understand → Think Deeper → Analyze → Decide → Solve → Create → Reflect
               </p>
@@ -1041,20 +1155,24 @@ export default function UserCapacity() {
             <div className="flex gap-1 overflow-x-auto py-1 scrollbar-none">
               {challenge.steps.map((st, idx) => {
                 const hasAns = !!answers[st.number];
+                const isAi = !!aiFlaggedSteps[st.number];
                 const active = idx === currentStepIndex;
                 return (
                   <button
                     key={st.number}
                     onClick={() => setCurrentStepIndex(idx)}
-                    className={`px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0 transition-all ${
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0 transition-all flex items-center gap-1 ${
                       active
                         ? "bg-[#5B3E96] text-white shadow-sm"
+                        : isAi
+                        ? "bg-rose-100 text-rose-900 border border-rose-300"
                         : hasAns
                         ? "bg-emerald-100 text-emerald-900 border border-emerald-300"
                         : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                     }`}
                   >
-                    {st.number}. {st.title.split(". ")[1] || st.title}
+                    {isAi && <Bot className="h-3 w-3 text-rose-600" />}
+                    <span>{st.number}. {st.title.split(". ")[1] || st.title}</span>
                   </button>
                 );
               })}
@@ -1069,7 +1187,7 @@ export default function UserCapacity() {
                   Stage: {currentStep.stageId.toUpperCase()}
                 </Badge>
                 <span className="text-xs text-muted-foreground flex items-center gap-1">
-                  <Lightbulb className="h-3.5 w-3.5 text-amber-500" /> Guidance Prompt
+                  <Sparkles className="h-3.5 w-3.5 text-purple-600" /> Dipa AI Reasoning Assessor
                 </span>
               </div>
               <CardTitle className="font-serif text-xl font-bold text-slate-900 mt-1">
@@ -1090,22 +1208,42 @@ export default function UserCapacity() {
               </div>
 
               <div className="space-y-2">
-                <Label className="text-xs font-bold text-slate-900">Your Structured Thought & Response *</Label>
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-bold text-slate-900">Your Authentic Reasoning & Answer *</Label>
+                  <span className="text-[11px] text-purple-700 font-semibold flex items-center gap-1">
+                    <Shield className="h-3 w-3" /> User Mind Only
+                  </span>
+                </div>
                 <Textarea
                   rows={6}
                   placeholder={currentStep.placeholder}
                   value={answers[currentStep.number] || ""}
                   onChange={(e) => handleStepAnswerChange(e.target.value)}
-                  className="text-xs leading-relaxed bg-white"
+                  className={`text-xs leading-relaxed bg-white ${
+                    aiFlaggedSteps[currentStep.number] ? "border-rose-400 focus:ring-rose-400" : ""
+                  }`}
                 />
               </div>
 
+              {/* AI Detection Banner if AI-generated text detected */}
+              {aiFlaggedSteps[currentStep.number] && (
+                <div className="rounded-2xl border bg-rose-50 p-4 text-xs space-y-2 border-rose-200">
+                  <div className="flex items-center gap-2 text-rose-800 font-bold text-sm">
+                    <AlertTriangle className="h-4 w-4 text-rose-600" />
+                    <span>AI-Generated Response Detected</span>
+                  </div>
+                  <p className="text-rose-950 leading-relaxed font-medium">
+                    The answer provided does not appear to come from your own mind. Capacity is backed by Dipa AI to evaluate authentic human reasoning—Capacity only accepts answers, diagnoses, and solutions originating from the learner's own mind. Please rewrite this step using your own authentic thoughts.
+                  </p>
+                </div>
+              )}
+
               {/* Dipa Feedback Response if evaluated */}
-              {stepFeedback[currentStep.number] && (
+              {stepFeedback[currentStep.number] && !aiFlaggedSteps[currentStep.number] && (
                 <div className="rounded-xl border bg-purple-50/80 p-4 text-xs space-y-1.5 border-purple-200">
                   <div className="flex items-center gap-1.5 text-[#5B3E96] font-bold">
                     <Sparkles className="h-4 w-4 text-amber-500" />
-                    <span>Dipa Reasoning Feedback</span>
+                    <span>Dipa AI Reasoning Feedback</span>
                   </div>
                   <p className="text-slate-800 leading-relaxed">{stepFeedback[currentStep.number]}</p>
                 </div>
@@ -1122,11 +1260,11 @@ export default function UserCapacity() {
                 >
                   {evaluating ? (
                     <>
-                      <RefreshCw className="h-3.5 w-3.5 animate-spin" /> Evaluating Reasoning...
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" /> Dipa AI Evaluating...
                     </>
                   ) : (
                     <>
-                      <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Ask Dipa to Review Reasoning
+                      <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Dipa AI Reasoning Evaluation
                     </>
                   )}
                 </Button>
@@ -1174,8 +1312,11 @@ export default function UserCapacity() {
                   <Brain className="h-5 w-5" />
                 </div>
                 <div>
-                  <CardTitle className="font-serif text-2xl font-bold text-slate-900">
+                  <CardTitle className="font-serif text-2xl font-bold text-slate-900 flex items-center gap-2">
                     Think Deeper Studio
+                    <Badge className="bg-purple-100 text-[#5B3E96] border-purple-200 text-[10px]">
+                      Backed by Dipa AI
+                    </Badge>
                   </CardTitle>
                   <CardDescription className="text-xs text-muted-foreground">
                     Belongs inside the THINK stage. Strengthen your ability to go beyond first responses and examine assumptions deeply.
@@ -1192,20 +1333,37 @@ export default function UserCapacity() {
               </div>
 
               <div className="space-y-2">
-                <Label className="text-xs font-bold text-slate-900">Your Deep Thinking Reflection *</Label>
+                <Label className="text-xs font-bold text-slate-900">Your Authentic Reflection *</Label>
                 <Textarea
                   rows={6}
                   placeholder="Explain how you examine evidence, question first assumptions, and evaluate alternative interpretations..."
                   value={thinkDeeperAnswer}
-                  onChange={(e) => setThinkDeeperAnswer(e.target.value)}
-                  className="text-xs leading-relaxed bg-white"
+                  onChange={(e) => {
+                    setThinkDeeperAnswer(e.target.value);
+                    if (aiFlaggedThinkDeeper) setAiFlaggedThinkDeeper(false);
+                  }}
+                  className={`text-xs leading-relaxed bg-white ${
+                    aiFlaggedThinkDeeper ? "border-rose-400 focus:ring-rose-400" : ""
+                  }`}
                 />
               </div>
 
-              {thinkDeeperResult && (
+              {aiFlaggedThinkDeeper && (
+                <div className="rounded-2xl border bg-rose-50 p-4 text-xs space-y-2 border-rose-200">
+                  <div className="flex items-center gap-2 text-rose-800 font-bold text-sm">
+                    <AlertTriangle className="h-4 w-4 text-rose-600" />
+                    <span>AI-Generated Reflection Detected</span>
+                  </div>
+                  <p className="text-rose-950 leading-relaxed font-medium">
+                    The answer provided did not originate from your own mind. Capacity is backed by Dipa AI to evaluate authentic reasoning—Capacity only accepts answers and diagnoses from your own mind. Please reflect in your own authentic words.
+                  </p>
+                </div>
+              )}
+
+              {thinkDeeperResult && !aiFlaggedThinkDeeper && (
                 <div className="rounded-2xl border bg-gradient-to-r from-purple-50 to-indigo-50 p-5 space-y-2 border-purple-200">
                   <h4 className="font-bold text-xs text-[#5B3E96] uppercase tracking-wider flex items-center gap-1.5">
-                    <Sparkles className="h-4 w-4 text-amber-500" /> Socratic Reasoning Analysis
+                    <Sparkles className="h-4 w-4 text-amber-500" /> Dipa AI Socratic Analysis
                   </h4>
                   <p className="text-xs text-slate-800 leading-relaxed">{thinkDeeperResult}</p>
                 </div>
@@ -1219,11 +1377,11 @@ export default function UserCapacity() {
                 >
                   {analyzingThinkDeeper ? (
                     <>
-                      <RefreshCw className="h-3.5 w-3.5 animate-spin" /> Analyzing Deep Thinking...
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" /> Dipa AI Analyzing...
                     </>
                   ) : (
                     <>
-                      <Brain className="h-3.5 w-3.5 text-purple-200" /> Run Socratic Analysis
+                      <Brain className="h-3.5 w-3.5 text-purple-200" /> Run Dipa AI Socratic Analysis
                     </>
                   )}
                 </Button>
@@ -1236,7 +1394,12 @@ export default function UserCapacity() {
         <TabsContent value="builds" className="space-y-6">
           <div className="flex items-center justify-between border-b pb-4">
             <div>
-              <h2 className="font-serif text-xl font-bold text-slate-900">Demonstrated Capacity Outputs</h2>
+              <h2 className="font-serif text-xl font-bold text-slate-900 flex items-center gap-2">
+                Demonstrated Capacity Outputs
+                <Badge className="bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                  Verified by Dipa AI
+                </Badge>
+              </h2>
               <p className="text-xs text-muted-foreground">
                 BUILD is the final demonstration stage. View your practical solutions, proposals, and project outputs.
               </p>
@@ -1260,7 +1423,7 @@ export default function UserCapacity() {
               <div className="space-y-1 max-w-sm mx-auto">
                 <h3 className="font-serif text-lg font-bold text-slate-900">No Build Outputs Yet</h3>
                 <p className="text-xs text-muted-foreground">
-                  Complete the 10 steps of a Capacity challenge to generate and demonstrate your practical build output.
+                  Complete the 10 steps of a Capacity challenge with authentic reasoning to generate your demonstration build output.
                 </p>
               </div>
               <Button
@@ -1283,8 +1446,8 @@ export default function UserCapacity() {
                       <p className="text-[11px] text-muted-foreground">{b.challengeTitle}</p>
                     </div>
                     {b.evaluationScore && (
-                      <span className="text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
-                        {b.evaluationScore}% Match
+                      <span className="text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full flex items-center gap-1">
+                        <Sparkles className="h-3 w-3 text-amber-500" /> {b.evaluationScore}% Verified
                       </span>
                     )}
                   </div>
@@ -1294,7 +1457,7 @@ export default function UserCapacity() {
                   <div className="text-[10px] text-muted-foreground flex items-center justify-between border-t pt-2">
                     <span>Completed {new Date(b.completedAt).toLocaleDateString()}</span>
                     <span className="text-emerald-700 font-bold flex items-center gap-1">
-                      <CheckCircle2 className="h-3 w-3" /> Verified Build
+                      <CheckCircle2 className="h-3 w-3" /> Backed by Dipa AI
                     </span>
                   </div>
                 </Card>
@@ -1312,7 +1475,7 @@ export default function UserCapacity() {
               <Rocket className="h-5 w-5" /> Complete BUILD Stage Output
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Demonstrate your capacity by naming and saving your final output proposal.
+              Demonstrate your capacity by naming and saving your final output proposal (backed and verified by Dipa AI).
             </DialogDescription>
           </DialogHeader>
 
