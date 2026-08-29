@@ -89,7 +89,7 @@ export function DipaQuotaBanner({ onRunScan, scanning }: DipaQuotaBannerProps) {
           <Progress value={percentage} className="h-2 bg-purple-100" />
           <div className="flex flex-wrap items-center justify-between text-[10px] text-muted-foreground pt-0.5">
             <span className="flex items-center gap-1">
-              <Calendar className="h-3 w-3 text-slate-500" /> Week Cycle Started: {formattedWeekStart}
+              <Calendar className="h-3 w-3 text-slate-500" /> Week Cycle Started: {formattedWeekStart} · Last discovery: {formattedLastScan}
             </span>
             <span>
               Breakdown: {quota.categoryCounts.careers} Careers | {quota.categoryCounts.institutions} Institutions | {quota.categoryCounts.scholarships} Scholarships
