@@ -377,6 +377,19 @@ export interface LeadershipActivity {
   completedAt: string;
 }
 
+export interface CapacityBuild {
+  id: string;
+  challengeId: string;
+  challengeTitle: string;
+  outputTitle: string;
+  outputType: string;
+  summary: string;
+  solutionProposal: string;
+  completedAt: string;
+  evaluationScore?: number;
+  feedback?: string;
+}
+
 export interface ProgressState {
   reading: Record<string, number>;
   streak: number;
@@ -388,6 +401,12 @@ export interface ProgressState {
   leadershipActivities?: LeadershipActivity[];
   certificates?: Certificate[];
   projects?: PortfolioProject[];
+  capacityProgress?: {
+    completedStages: string[];
+    completedChallenges: string[];
+    challengeStepAnswers: Record<string, Record<string, string>>;
+    submittedBuilds: CapacityBuild[];
+  };
 }
 
 export interface SavedState {

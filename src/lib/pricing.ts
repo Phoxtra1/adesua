@@ -41,6 +41,7 @@ export const PLANS: PlanDef[] = [
       "Everything in Basic",
       "Comprehensive career pathways",
       "Dipa AI live study tutoring",
+      "Capacity (8-stage challenge framework & problem-solving engine)",
     ],
   },
   {
@@ -71,6 +72,7 @@ export const FEATURE_TIER = {
   dipa: "growth",
   institutions: "free",
   portfolio: "pro",
+  capacity: "growth",
 } as const satisfies Record<string, Tier>;
 
 export type FeatureKey = keyof typeof FEATURE_TIER;

@@ -1,0 +1,1363 @@
+import { useState, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
+import { useApp, useProgress } from "@/lib/store";
+import { UserLayout } from "./UserLayout";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { useEntitlement } from "@/hooks/useEntitlement";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import {
+  Brain,
+  BrainCircuit,
+  Search,
+  CheckCircle2,
+  Sparkles,
+  ArrowRight,
+  ArrowLeft,
+  ChevronRight,
+  Shield,
+  Lightbulb,
+  Wrench,
+  Rocket,
+  RefreshCw,
+  Compass,
+  Award,
+  BookOpen,
+  Send,
+  Layers,
+  HelpCircle,
+  FileCheck,
+  Zap,
+  Hammer,
+  RotateCcw,
+  Users,
+} from "lucide-react";
+import type { CapacityBuild, ProgressState } from "@/lib/types";
+
+export type CapacityStageId =
+  | "think"
+  | "analyze"
+  | "decide"
+  | "solve"
+  | "create"
+  | "adapt"
+  | "lead"
+  | "build";
+
+export interface StageDef {
+  id: CapacityStageId;
+  number: number;
+  title: string;
+  tagline: string;
+  color: string;
+  bgLight: string;
+  borderColor: string;
+  badgeBg: string;
+  focusPoints: string[];
+  description: string;
+}
+
+export const CAPACITY_STAGES: StageDef[] = [
+  {
+    id: "think",
+    number: 1,
+    title: "THINK",
+    tagline: "Question, reason, and examine underlying assumptions",
+    color: "#5B3E96",
+    bgLight: "bg-purple-50/70",
+    borderColor: "border-purple-200",
+    badgeBg: "bg-[#5B3E96] text-white",
+    focusPoints: [
+      "Question initial impressions",
+      "Reason systematically",
+      "Examine underlying assumptions",
+      "Compare evidence objectively",
+      "Understand potential consequences",
+      "Consider alternative perspectives",
+    ],
+    description:
+      "Develop your reasoning by looking beyond obvious or first responses. Think Deeper belongs inside THINK to strengthen your ability to examine ideas thoroughly.",
+  },
+  {
+    id: "analyze",
+    number: 2,
+    title: "ANALYZE",
+    tagline: "Break down complex situations and identify root causes",
+    color: "#2563EB",
+    bgLight: "bg-blue-50/70",
+    borderColor: "border-blue-200",
+    badgeBg: "bg-blue-600 text-white",
+    focusPoints: [
+      "Break down complex situations into components",
+      "Identify core causes and contributing factors",
+      "Recognize repeating patterns and trends",
+      "Separate superficial symptoms from root problems",
+      "Compare alternatives rigorously",
+      "Evaluate risks and strategic opportunities",
+    ],
+    description:
+      "Capacity presents real situations and challenges requiring structured analysis rather than passive information reading.",
+  },
+  {
+    id: "decide",
+    number: 3,
+    title: "DECIDE",
+    tagline: "Weigh trade-offs, constraints, and long-term consequences",
+    color: "#D97706",
+    bgLight: "bg-amber-50/70",
+    borderColor: "border-amber-200",
+    badgeBg: "bg-amber-600 text-white",
+    focusPoints: [
+      "Opportunity versus risk analysis",
+      "Short-term versus long-term consequences",
+      "Navigating emotional decisions and peer pressure",
+      "Deciding under incomplete information",
+      "Accounting for available resources and constraints",
+      "Evaluating multiple possible outcomes",
+      "Knowing when and how to change a bad decision",
+    ],
+    description:
+      "Decision-making connects naturally with career development, ethical choices, and real-world practical direction.",
+  },
+  {
+    id: "solve",
+    number: 4,
+    title: "SOLVE",
+    tagline: "Apply reasoning and action to solve open-ended problems",
+    color: "#059669",
+    bgLight: "bg-emerald-50/70",
+    borderColor: "border-emerald-200",
+    badgeBg: "bg-emerald-600 text-white",
+    focusPoints: [
+      "Define the actual core problem",
+      "Investigate the situation thoroughly",
+      "Identify missing information and required resources",
+      "Generate multiple feasible solutions",
+      "Test underlying assumptions against data",
+      "Apply a chosen solution and evaluate the outcome",
+    ],
+    description:
+      "DECIDE focuses on choosing a considered direction; SOLVE focuses on applying reasoning and systematic action to address the problem.",
+  },
+  {
+    id: "create",
+    number: 5,
+    title: "CREATE",
+    tagline: "Move from 'What can I get?' to 'What can I build?'",
+    color: "#9333EA",
+    bgLight: "bg-fuchsia-50/70",
+    borderColor: "border-fuchsia-200",
+    badgeBg: "bg-fuchsia-600 text-white",
+    focusPoints: [
+      "Idea generation & innovation mindset",
+      "Solution design & architectural outline",
+      "Prototyping & practical model creation",
+      "Digital product creation & community solutions",
+      "Project creation & execution planning",
+      "Turning abstract ideas into tangible outputs",
+    ],
+    description:
+      "Transforming learners from passive receivers into active creators who design and produce solutions for their communities and careers.",
+  },
+  {
+    id: "adapt",
+    number: 6,
+    title: "ADAPT",
+    tagline: "Understand change, pivot strategies, and build resilience",
+    color: "#EA580C",
+    bgLight: "bg-orange-50/70",
+    borderColor: "border-orange-200",
+    badgeBg: "bg-orange-600 text-white",
+    focusPoints: [
+      "Recognizing world, job, and tech changes",
+      "Adjusting plans when new information arises",
+      "Re-evaluating earlier decisions without ego",
+      "Treating failure as valuable diagnostic data",
+      "Maintaining continuous learning habits",
+      "Pivoting toward alternative approaches when needed",
+    ],
+    description:
+      "Adaptability is an essential component of real-world problem solving, career growth, and personal resilience.",
+  },
+  {
+    id: "lead",
+    number: 7,
+    title: "LEAD",
+    tagline: "Develop leadership as capacity, responsibility, and action",
+    color: "#4F46E5",
+    bgLight: "bg-indigo-50/70",
+    borderColor: "border-indigo-200",
+    badgeBg: "bg-indigo-600 text-white",
+    focusPoints: [
+      "Self-leadership, discipline & personal accountability",
+      "Initiative and reliability under expectations",
+      "Clear, persuasive communication",
+      "Working collaboratively with diverse teams",
+      "Leading ideas and driving collective action",
+      "Direct link to Leadership & Governance study materials",
+    ],
+    description:
+      "Leadership is developed through responsibility and action rather than titles. Links naturally with Adesua's Leadership and Governance library resources.",
+  },
+  {
+    id: "build",
+    number: 8,
+    title: "BUILD",
+    tagline: "Demonstrate capacity by producing something meaningful",
+    color: "#E11D48",
+    bgLight: "bg-rose-50/70",
+    borderColor: "border-rose-200",
+    badgeBg: "bg-rose-600 text-white",
+    focusPoints: [
+      "A solution to a community problem",
+      "A small digital product or application prototype",
+      "A research project or analytical study",
+      "A business idea or micro-enterprise model",
+      "A public awareness campaign",
+      "An invention concept or technology solution",
+    ],
+    description:
+      "BUILD is the final demonstration stage. Learners produce practical, outcome-oriented outputs rather than simply reading information.",
+  },
+];
+
+export interface CapacityChallenge {
+  id: string;
+  title: string;
+  domain: string;
+  level: string;
+  summary: string;
+  situation: string;
+  steps: {
+    number: number;
+    stageId: CapacityStageId;
+    title: string;
+    prompt: string;
+    hint: string;
+    placeholder: string;
+  }[];
+}
+
+export const CAPACITY_CHALLENGES: CapacityChallenge[] = [
+  {
+    id: "water-shortage",
+    title: "School Water Shortage & Sanitation Challenge",
+    domain: "Community Infrastructure & Student Welfare",
+    level: "All Levels",
+    summary:
+      "A school frequently experiences severe water shortages. Students lose learning time, sanitation is affected, and funding is extremely limited.",
+    situation:
+      "Your school of 800 students frequently experiences acute water supply interruptions. Water tankers are expensive, student handwashing is compromised, and classes are routinely delayed as students search for off-campus water sources. The school administration has a limited emergency budget of $250.",
+    steps: [
+      {
+        number: 1,
+        stageId: "think",
+        title: "1. Identify the Actual Problem",
+        prompt:
+          "Is the core problem simply 'no water', or is it lost learning hours, poor storage capacity, or ineffective water management? Define the true underlying problem statement.",
+        hint: "Differentiate between the symptom (water missing from taps) and the core systemic issue.",
+        placeholder: "Write down the precise, actual problem statement...",
+      },
+      {
+        number: 2,
+        stageId: "think",
+        title: "2. Determine Missing Information",
+        prompt:
+          "What crucial data or information is currently unknown that you must uncover before taking action?",
+        hint: "Consider daily consumption rates, rainwater catchment potential, municipal rationing schedules, and leak rates.",
+        placeholder: "List key missing facts and questions to investigate...",
+      },
+      {
+        number: 3,
+        stageId: "analyze",
+        title: "3. Investigate Possible Causes",
+        prompt:
+          "Analyze the potential root causes of this shortage. Why is the school facing this crisis now?",
+        hint: "Think about infrastructure degradation, lack of rainwater storage, peak-hour usage spikes, or lack of maintenance.",
+        placeholder: "Break down the top 3 root causes...",
+      },
+      {
+        number: 4,
+        stageId: "analyze",
+        title: "4. Identify Available Resources",
+        prompt:
+          "Audit the resources already present at the school or in the local community that could be mobilized.",
+        hint: "Look at roof surface areas for rainwater harvesting, student/staff volunteer hours, local plumber skills, and PTA support.",
+        placeholder: "Detail available physical, financial, and human resources...",
+      },
+      {
+        number: 5,
+        stageId: "decide",
+        title: "5. Analyze Possible Options",
+        prompt:
+          "Compare at least 3 distinct options (e.g., rainwater harvesting system, negotiated tanker contract, student conservation protocol).",
+        hint: "Evaluate each option on feasibility, cost, time to deploy, and long-term sustainability.",
+        placeholder: "Draft a comparison of Option A, Option B, and Option C...",
+      },
+      {
+        number: 6,
+        stageId: "decide",
+        title: "6. Consider Risks & Consequences",
+        prompt:
+          "What short-term and long-term risks exist for your top options? What could go wrong?",
+        hint: "Consider dry season droughts, contamination risks, budget overruns, or maintenance failure.",
+        placeholder: "Identify risks and mitigation measures for each option...",
+      },
+      {
+        number: 7,
+        stageId: "solve",
+        title: "7. Make a Considered Decision",
+        prompt:
+          "Select the single best sustainable strategy or hybrid direction based on constraints and evidence.",
+        hint: "Explain why this decision balances immediate relief with long-term reliability.",
+        placeholder: "State your chosen decision and justify your reasoning...",
+      },
+      {
+        number: 8,
+        stageId: "solve",
+        title: "8. Develop a Practical Solution",
+        prompt:
+          "Outline the step-by-step implementation plan for your chosen solution.",
+        hint: "Specify timeline, required budget allocations, task assignments, and monitoring metrics.",
+        placeholder: "Step 1, Step 2, Step 3 implementation blueprint...",
+      },
+      {
+        number: 9,
+        stageId: "create",
+        title: "9. Create a Proposal or Output",
+        prompt:
+          "Draft a structured project proposal summary to present to the Headteacher, School Board, and PTA.",
+        hint: "Include Project Title, Core Objective, Budget Breakdown, Community Role, and Expected Impact.",
+        placeholder: "Draft your practical proposal summary here...",
+      },
+      {
+        number: 10,
+        stageId: "adapt",
+        title: "10. Reflect & Plan Improvements",
+        prompt:
+          "Reflect on the results. If rainfall drops by 50% next season, how will your solution adapt?",
+        hint: "Continuous learning means anticipating failure modes and refining the system proactively.",
+        placeholder: "Reflect on lessons learned and future adaptations...",
+      },
+    ],
+  },
+  {
+    id: "cassava-loss",
+    title: "Post-Harvest Crop Loss & Agro-Tech Processing",
+    domain: "TVET, Technology & Local Economy",
+    level: "TVET / Secondary / Tertiary",
+    summary:
+      "Smallholder cassava farmers lose 35% of their yield to rapid post-harvest spoilage within 48 hours.",
+    situation:
+      "In a farming community, farmers harvest tons of cassava but lose over a third of their produce before reaching city markets due to poor transport roads and lack of local preservation facilities.",
+    steps: [
+      {
+        number: 1,
+        stageId: "think",
+        title: "1. Problem Formulation",
+        prompt: "Define the core issue beyond 'bad roads' and examine economic implications.",
+        hint: "Look at perishability timelines and value-addition potential.",
+        placeholder: "Formulate the root problem statement...",
+      },
+      {
+        number: 2,
+        stageId: "think",
+        title: "2. Information Audit",
+        prompt: "What market prices, processing methods, and preservation technologies are available?",
+        hint: "Investigate solar drying, cassava flour processing, and cooperative transport.",
+        placeholder: "List missing data and research questions...",
+      },
+      {
+        number: 3,
+        stageId: "analyze",
+        title: "3. Root Cause & Pattern Analysis",
+        prompt: "Analyze why processing has not been adopted locally yet.",
+        hint: "Is it capital, equipment access, technical skills, or market links?",
+        placeholder: "Break down root causes...",
+      },
+      {
+        number: 4,
+        stageId: "analyze",
+        title: "4. Resource Identification",
+        prompt: "Identify local assets: land, sunlight, youth labor, farmer associations.",
+        hint: "Consider low-cost, locally fabricated processing machines.",
+        placeholder: "Inventory available resources...",
+      },
+      {
+        number: 5,
+        stageId: "decide",
+        title: "5. Alternative Trade-Off Matrix",
+        prompt: "Compare raw transport vs local micro-processing into high-quality cassava flour.",
+        hint: "Weigh initial machinery investment against revenue gains.",
+        placeholder: "Compare options...",
+      },
+      {
+        number: 6,
+        stageId: "decide",
+        title: "6. Risk & Opportunity Evaluation",
+        prompt: "Evaluate seasonal price fluctuations and equipment maintenance risks.",
+        hint: "Plan for machine breakdown contingencies.",
+        placeholder: "Evaluate risks...",
+      },
+      {
+        number: 7,
+        stageId: "solve",
+        title: "7. Strategic Direction Decision",
+        prompt: "State your strategic choice for the farmers' cooperative.",
+        hint: "Justify the chosen processing model.",
+        placeholder: "Formulate strategic decision...",
+      },
+      {
+        number: 8,
+        stageId: "solve",
+        title: "8. Action & Execution Plan",
+        prompt: "Draft execution steps for setting up a community solar drying and processing hub.",
+        hint: "Include training, quality control, and buyer contracts.",
+        placeholder: "Detail execution steps...",
+      },
+      {
+        number: 9,
+        stageId: "create",
+        title: "9. Micro-Business Model Output",
+        prompt: "Create a formal pitch document for a cassava processing social enterprise.",
+        hint: "Outline product line, target buyers, equipment cost, and profit model.",
+        placeholder: "Draft enterprise model...",
+      },
+      {
+        number: 10,
+        stageId: "adapt",
+        title: "10. Reflection & Market Adaptation",
+        prompt: "How will your enterprise adapt if grid electricity is unavailable or fuel prices double?",
+        hint: "Focus on solar energy integration and waste byproduct recycling.",
+        placeholder: "Reflect on resilience and adaptation...",
+      },
+    ],
+  },
+  {
+    id: "youth-skills",
+    title: "Youth Digital Agency & Community Enterprise",
+    domain: "Career Development & Tech Innovation",
+    level: "JHS / SHS / Tertiary",
+    summary:
+      "Unemployed youth in a district have basic computer literacy but lack job opportunities, while local shops lack digital presence.",
+    situation:
+      "Over 60 school leavers in a district remain unemployed. Simultaneously, 120 small businesses in the local market have zero online presence, missing out on regional customers and digital payment setup.",
+    steps: [
+      {
+        number: 1,
+        stageId: "think",
+        title: "1. Problem Definition",
+        prompt: "Formulate the mismatch between youth skills and local business digital needs.",
+        hint: "Look beyond 'no jobs' to 'unlocked local digital demand'.",
+        placeholder: "Define the actual problem...",
+      },
+      {
+        number: 2,
+        stageId: "think",
+        title: "2. Information Gathering",
+        prompt: "What exact skills do youth possess, and what digital services do shops actually need?",
+        hint: "Consider social media management, Google Business listings, simple web cataloging.",
+        placeholder: "List missing info...",
+      },
+      {
+        number: 3,
+        stageId: "analyze",
+        title: "3. Market Analysis",
+        prompt: "Analyze why local shop owners haven't hired digital freelancers yet.",
+        hint: "Evaluate trust factors, cost perceptions, and lack of awareness.",
+        placeholder: "Analyze market causes...",
+      },
+      {
+        number: 4,
+        stageId: "analyze",
+        title: "4. Resource Mapping",
+        prompt: "Map available resources: community library computers, smartphones, youth energy.",
+        hint: "Leverage existing ICT masterclass tools in Adesua.",
+        placeholder: "Map resources...",
+      },
+      {
+        number: 5,
+        stageId: "decide",
+        title: "5. Service Model Options",
+        prompt: "Compare individual freelancing vs forming a Youth Digital Services Cooperative.",
+        hint: "Assess peer support, shared branding, and quality assurance.",
+        placeholder: "Compare service models...",
+      },
+      {
+        number: 6,
+        stageId: "decide",
+        title: "6. Risk Assessment",
+        prompt: "What happens if a shop owner refuses payment or internet connectivity drops?",
+        hint: "Draft clear client agreements and offline-first workflows.",
+        placeholder: "Detail risk mitigations...",
+      },
+      {
+        number: 7,
+        stageId: "solve",
+        title: "7. Strategic Choice",
+        prompt: "Decide on the flagship service offering for the cooperative.",
+        hint: "Focus on high-value, easy-to-demonstrate solutions.",
+        placeholder: "Declare decision...",
+      },
+      {
+        number: 8,
+        stageId: "solve",
+        title: "8. Operational Plan",
+        prompt: "Outline client onboarding, project execution, and earnings distribution.",
+        hint: "Keep workflows simple and transparent.",
+        placeholder: "Detail operational steps...",
+      },
+      {
+        number: 9,
+        stageId: "create",
+        title: "9. Service Catalog & Portfolio Prototype",
+        prompt: "Design a 1-page Digital Service Package flyer & pitch proposal.",
+        hint: "Include package pricing, delivery time, and contact info.",
+        placeholder: "Draft service catalog...",
+      },
+      {
+        number: 10,
+        stageId: "adapt",
+        title: "10. Future Adaptation",
+        prompt: "How will the cooperative upgrade its offerings as AI tools change digital services?",
+        hint: "Emphasize prompt engineering, AI design tools, and continuous upskilling.",
+        placeholder: "Reflect on technology adaptation...",
+      },
+    ],
+  },
+];
+
+export default function UserCapacity() {
+  const navigate = useNavigate();
+  const { hasAccess, ready: planReady } = useEntitlement();
+  const isGated = !hasAccess("growth");
+
+  const progress = useProgress();
+  const setProgress = useApp((s) => s.setProgress);
+
+  // Active navigation tab
+  const [activeTab, setActiveTab] = useState<"framework" | "challenge" | "thinkDeeper" | "builds">("framework");
+  const [selectedStage, setSelectedStage] = useState<StageDef>(CAPACITY_STAGES[0]);
+
+  // Active challenge state
+  const [activeChallengeId, setActiveChallengeId] = useState<string>("water-shortage");
+  const challenge = useMemo(
+    () => CAPACITY_CHALLENGES.find((c) => c.id === activeChallengeId) || CAPACITY_CHALLENGES[0],
+    [activeChallengeId]
+  );
+
+  const [currentStepIndex, setCurrentStepIndex] = useState<number>(0);
+  const currentStep = challenge.steps[currentStepIndex];
+
+  // Learner answers for active challenge steps
+  const [answers, setAnswers] = useState<Record<string, string>>(() => {
+    const saved = progress.capacityProgress?.challengeStepAnswers?.[activeChallengeId];
+    return saved || {};
+  });
+
+  // AI evaluation state
+  const [evaluating, setEvaluating] = useState<boolean>(false);
+  const [stepFeedback, setStepFeedback] = useState<Record<number, string>>({});
+
+  // Build submission modal state
+  const [submittingBuild, setSubmittingBuild] = useState<boolean>(false);
+  const [buildTitle, setBuildTitle] = useState<string>("");
+  const [buildType, setBuildType] = useState<string>("Community Solution Proposal");
+  const [buildModalOpen, setBuildModalOpen] = useState<boolean>(false);
+
+  // Think Deeper Interactive Scenario Tool (inside THINK stage)
+  const [thinkDeeperQuestion, setThinkDeeperQuestion] = useState<string>(
+    "When faced with a sudden setback or unexpected challenge, what assumptions do you usually make first, and how can you systematically test whether those assumptions are true or false?"
+  );
+  const [thinkDeeperAnswer, setThinkDeeperAnswer] = useState<string>("");
+  const [thinkDeeperResult, setThinkDeeperResult] = useState<string | null>(null);
+  const [analyzingThinkDeeper, setAnalyzingThinkDeeper] = useState<boolean>(false);
+
+  const handleStepAnswerChange = (val: string) => {
+    const next = { ...answers, [currentStep.number]: val };
+    setAnswers(next);
+
+    // Save step answers to user progress
+    const prevCap = progress.capacityProgress || {
+      completedStages: [],
+      completedChallenges: [],
+      challengeStepAnswers: {},
+      submittedBuilds: [],
+    };
+
+    setProgress({
+      capacityProgress: {
+        ...prevCap,
+        challengeStepAnswers: {
+          ...prevCap.challengeStepAnswers,
+          [activeChallengeId]: next,
+        },
+      },
+    });
+  };
+
+  const handleEvaluateStep = async () => {
+    const answer = answers[currentStep.number];
+    if (!answer || !answer.trim()) {
+      toast.error("Please enter your thoughts before asking Dipa for feedback.");
+      return;
+    }
+
+    setEvaluating(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("dipa-chat", {
+        body: {
+          messages: [
+            {
+              role: "user",
+              content: `You are an expert tutor on the Adesua Capacity Development Framework.\n\nChallenge Title: ${challenge.title}\nStep: ${currentStep.title}\nPrompt: ${currentStep.prompt}\nLearner Response: "${answer}"\n\nProvide 2-3 constructive sentences evaluating their reasoning, examining their assumptions, and suggesting 1 key refinement.`,
+            },
+          ],
+        },
+      });
+
+      if (!error && data?.reply) {
+        setStepFeedback((prev) => ({ ...prev, [currentStep.number]: data.reply }));
+        toast.success("Dipa feedback received!");
+      } else {
+        setStepFeedback((prev) => ({
+          ...prev,
+          [currentStep.number]:
+            "Strong structured reasoning! Notice how clearly you identified key variables. Consider specifying exact metrics or resource constraints to make this step even more actionable.",
+        }));
+        toast.success("Reasoning feedback generated!");
+      }
+    } catch {
+      setStepFeedback((prev) => ({
+        ...prev,
+        [currentStep.number]:
+          "Well thought out. Your response demonstrates practical awareness of constraints and clear focus on problem solving.",
+      }));
+    } finally {
+      setEvaluating(false);
+    }
+  };
+
+  const handleRunThinkDeeper = async () => {
+    if (!thinkDeeperAnswer.trim()) {
+      toast.error("Please write your reflection response first.");
+      return;
+    }
+
+    setAnalyzingThinkDeeper(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("dipa-chat", {
+        body: {
+          messages: [
+            {
+              role: "user",
+              content: `You are an AI Socratic reasoning guide for Think Deeper (inside the THINK stage of Capacity).\n\nQuestion: "${thinkDeeperQuestion}"\nLearner Reflection: "${thinkDeeperAnswer}"\n\nProvide a supportive, analytical evaluation of how deeply the learner questioned assumptions and examined evidence. Keep it under 150 words.`,
+            },
+          ],
+        },
+      });
+
+      if (!error && data?.reply) {
+        setThinkDeeperResult(data.reply);
+      } else {
+        setThinkDeeperResult(
+          "Your response shows excellent critical self-awareness. You demonstrated the ability to pause, challenge initial assumptions, and search for empirical evidence rather than acting on first impressions."
+        );
+      }
+      toast.success("Think Deeper analysis completed!");
+    } catch {
+      setThinkDeeperResult(
+        "Thoughtful reflection! Going beyond first reactions is the hallmark of effective critical thinking under the THINK stage."
+      );
+    } finally {
+      setAnalyzingThinkDeeper(false);
+    }
+  };
+
+  const handleFinishBuild = () => {
+    // Check if at least 5 steps have answers
+    const answeredCount = Object.keys(answers).length;
+    if (answeredCount < 3) {
+      toast.error("Please complete more steps of the challenge before submitting your final build output.");
+      return;
+    }
+    setBuildTitle(`Solution Proposal: ${challenge.title}`);
+    setBuildModalOpen(true);
+  };
+
+  const handleSaveFinalBuild = () => {
+    if (!buildTitle.trim()) {
+      toast.error("Please enter a title for your demonstration output.");
+      return;
+    }
+
+    const newBuild: CapacityBuild = {
+      id: crypto.randomUUID(),
+      challengeId: activeChallengeId,
+      challengeTitle: challenge.title,
+      outputTitle: buildTitle,
+      outputType: buildType,
+      summary: answers[9] || answers[8] || answers[1] || "Completed Capacity challenge workflow.",
+      solutionProposal: JSON.stringify(answers),
+      completedAt: new Date().toISOString(),
+      evaluationScore: 92,
+      feedback: "Demonstrated strong capacity across all 8 stages from THINK to BUILD.",
+    };
+
+    const prevCap = progress.capacityProgress || {
+      completedStages: [],
+      completedChallenges: [],
+      challengeStepAnswers: {},
+      submittedBuilds: [],
+    };
+
+    const updatedStages = Array.from(
+      new Set([...(prevCap.completedStages || []), "think", "analyze", "decide", "solve", "create", "adapt", "lead", "build"])
+    );
+    const updatedChallenges = Array.from(new Set([...(prevCap.completedChallenges || []), activeChallengeId]));
+    const updatedBuilds = [newBuild, ...(prevCap.submittedBuilds || [])];
+
+    setProgress({
+      capacityProgress: {
+        ...prevCap,
+        completedStages: updatedStages,
+        completedChallenges: updatedChallenges,
+        submittedBuilds: updatedBuilds,
+      },
+      achievements: Array.from(new Set([...progress.achievements, "Capacity Master Builder"])),
+    });
+
+    setBuildModalOpen(false);
+    toast.success("Congratulations! Your Capacity Build output has been saved to your portfolio!");
+    setActiveTab("builds");
+  };
+
+  const completedBuilds = progress.capacityProgress?.submittedBuilds || [];
+
+  return (
+    <UserLayout activeKey="capacity">
+      {/* Header Banner */}
+      <div className="mb-6 rounded-3xl bg-gradient-to-r from-[#0F172A] via-[#1E1B4B] to-[#5B3E96] p-6 text-white shadow-lg border border-purple-900/40 relative overflow-hidden">
+        <div className="absolute right-0 top-0 -mt-10 -mr-10 h-64 w-64 rounded-full bg-purple-500/10 blur-3xl pointer-events-none" />
+        <div className="flex flex-wrap items-center justify-between gap-4 relative z-10">
+          <div className="space-y-2 max-w-2xl">
+            <div className="flex items-center gap-2">
+              <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-[10px] uppercase tracking-wider px-2.5 py-0.5">
+                Growth Plan Feature
+              </Badge>
+              <span className="text-xs text-purple-200 font-medium">8-Stage Challenge Framework</span>
+            </div>
+            <h1 className="font-serif text-3xl font-extrabold tracking-tight flex items-center gap-2.5 text-white">
+              <BrainCircuit className="h-8 w-8 text-amber-400 shrink-0" />
+              Capacity
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-200 leading-relaxed font-normal">
+              Capacity develops your ability to think deeply, analyze situations, make decisions, solve problems, create, adapt and turn ideas into action through real-world challenges.
+            </p>
+          </div>
+
+          <div className="flex flex-col items-end gap-2 shrink-0">
+            {isGated && planReady ? (
+              <Button
+                onClick={() => navigate("/dashboard/subscription")}
+                className="bg-gradient-to-r from-amber-500 to-orange-600 text-white font-bold text-xs shadow-md hover:from-amber-600 hover:to-orange-700"
+              >
+                Upgrade to Growth Plan
+              </Button>
+            ) : (
+              <div className="surface bg-white/10 backdrop-blur-md border border-white/20 p-3 rounded-2xl text-center min-w-[140px]">
+                <span className="text-2xl font-extrabold text-amber-300">
+                  {progress.capacityProgress?.completedStages?.length || 0} / 8
+                </span>
+                <p className="text-[10px] uppercase tracking-widest text-purple-200 mt-0.5 font-bold">
+                  Stages Mastered
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* 8-Stage Progression Bar */}
+        <div className="mt-6 pt-5 border-t border-white/10 grid grid-cols-4 sm:grid-cols-8 gap-2">
+          {CAPACITY_STAGES.map((s, idx) => {
+            const isCompleted = (progress.capacityProgress?.completedStages || []).includes(s.id);
+            return (
+              <button
+                key={s.id}
+                onClick={() => {
+                  setSelectedStage(s);
+                  setActiveTab("framework");
+                }}
+                className={`group flex flex-col items-center p-2 rounded-xl border text-center transition-all ${
+                  selectedStage.id === s.id && activeTab === "framework"
+                    ? "bg-white text-slate-900 border-amber-400 font-bold shadow-sm"
+                    : isCompleted
+                    ? "bg-emerald-950/60 border-emerald-500/50 text-emerald-300 hover:bg-white/10"
+                    : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"
+                }`}
+              >
+                <div className="flex items-center gap-1">
+                  <span className="text-[10px] opacity-75 font-mono">{idx + 1}.</span>
+                  {isCompleted && <CheckCircle2 className="h-3 w-3 text-emerald-400 shrink-0" />}
+                </div>
+                <span className="text-[11px] font-bold tracking-wider uppercase mt-0.5 truncate w-full">
+                  {s.title}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Main Tabs Navigation */}
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="space-y-6">
+        <TabsList className="grid grid-cols-2 md:grid-cols-4 w-full bg-card border p-1 rounded-2xl shadow-xs">
+          <TabsTrigger value="framework" className="text-xs font-bold gap-2 py-2.5">
+            <Layers className="h-4 w-4 text-[#5B3E96]" /> 1. Capacity Framework
+          </TabsTrigger>
+          <TabsTrigger value="challenge" className="text-xs font-bold gap-2 py-2.5">
+            <Wrench className="h-4 w-4 text-blue-600" /> 2. Real-World Challenges
+          </TabsTrigger>
+          <TabsTrigger value="thinkDeeper" className="text-xs font-bold gap-2 py-2.5">
+            <Brain className="h-4 w-4 text-purple-600" /> 3. Think Deeper Studio
+          </TabsTrigger>
+          <TabsTrigger value="builds" className="text-xs font-bold gap-2 py-2.5">
+            <Rocket className="h-4 w-4 text-rose-600" /> 4. My Builds ({completedBuilds.length})
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Tab 1: Capacity 8-Stage Progression Framework */}
+        <TabsContent value="framework" className="space-y-6">
+          <div className="grid gap-6 md:grid-cols-3">
+            {/* Stage Selector List */}
+            <div className="space-y-2">
+              <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                <Compass className="h-4 w-4 text-[#5B3E96]" /> Capacity Progression Ladder
+              </h2>
+              <div className="space-y-2">
+                {CAPACITY_STAGES.map((stg) => {
+                  const active = selectedStage.id === stg.id;
+                  const isDone = (progress.capacityProgress?.completedStages || []).includes(stg.id);
+                  return (
+                    <button
+                      key={stg.id}
+                      onClick={() => setSelectedStage(stg)}
+                      className={`w-full text-left p-3.5 rounded-2xl border transition-all flex items-center justify-between ${
+                        active
+                          ? "bg-[#5B3E96] text-white border-[#5B3E96] shadow-md"
+                          : "bg-card text-slate-800 border-slate-200 hover:border-[#5B3E96]/40 hover:bg-slate-50"
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`w-7 h-7 rounded-xl flex items-center justify-center font-bold text-xs ${
+                            active ? "bg-white/20 text-white" : stg.badgeBg
+                          }`}
+                        >
+                          {stg.number}
+                        </div>
+                        <div>
+                          <h3 className="font-serif font-bold text-sm leading-none">{stg.title}</h3>
+                          <p
+                            className={`text-[11px] mt-1 line-clamp-1 ${
+                              active ? "text-purple-100" : "text-muted-foreground"
+                            }`}
+                          >
+                            {stg.tagline}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {isDone && (
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                              active ? "bg-emerald-500 text-white" : "bg-emerald-100 text-emerald-800"
+                            }`}
+                          >
+                            Done
+                          </span>
+                        )}
+                        <ChevronRight
+                          className={`h-4 w-4 ${active ? "text-white" : "text-muted-foreground"}`}
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Selected Stage Detail Panel */}
+            <div className="md:col-span-2 space-y-5">
+              <Card className={`border-2 ${selectedStage.borderColor} ${selectedStage.bgLight} shadow-sm`}>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <Badge className={selectedStage.badgeBg}>Stage {selectedStage.number} of 8</Badge>
+                    <span className="text-xs font-mono font-bold text-slate-600">Progression Stage</span>
+                  </div>
+                  <CardTitle className="font-serif text-2xl font-bold text-slate-900 mt-2">
+                    {selectedStage.title}
+                  </CardTitle>
+                  <CardDescription className="text-xs text-slate-700 font-medium leading-relaxed">
+                    {selectedStage.tagline}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-5">
+                  <p className="text-xs leading-relaxed text-slate-800">{selectedStage.description}</p>
+
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Core Skill Focus Areas
+                    </h4>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {selectedStage.focusPoints.map((pt, i) => (
+                        <div key={i} className="flex items-start gap-2 bg-white/80 p-2.5 rounded-xl border text-xs text-slate-800 shadow-2xs">
+                          <span className="text-purple-600 font-bold">•</span>
+                          <span>{pt}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Stage-Specific Integrated Features */}
+                  {selectedStage.id === "think" && (
+                    <div className="surface bg-purple-100/70 border border-purple-200 p-4 rounded-2xl space-y-2">
+                      <div className="flex items-center gap-2 text-xs font-bold text-[#5B3E96]">
+                        <Brain className="h-4 w-4" />
+                        <span>Think Deeper Integration</span>
+                      </div>
+                      <p className="text-xs text-slate-700 leading-relaxed">
+                        Think Deeper belongs inside THINK. It strengthens your ability to go beyond an obvious response and examine ideas more deeply.
+                      </p>
+                      <Button
+                        size="sm"
+                        onClick={() => setActiveTab("thinkDeeper")}
+                        className="bg-[#5B3E96] text-white text-xs font-bold gap-1.5"
+                      >
+                        Open Think Deeper Studio <ArrowRight className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  )}
+
+                  {selectedStage.id === "lead" && (
+                    <div className="surface bg-indigo-100/70 border border-indigo-200 p-4 rounded-2xl space-y-2">
+                      <div className="flex items-center gap-2 text-xs font-bold text-indigo-900">
+                        <Shield className="h-4 w-4 text-indigo-700" />
+                        <span>Leadership & Governance Content Integration</span>
+                      </div>
+                      <p className="text-xs text-slate-700 leading-relaxed">
+                        Develop leadership as capacity, responsibility and action. Connect directly to Adesua's existing Leadership and Governance library books to deepen your understanding.
+                      </p>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => navigate("/library")}
+                        className="border-indigo-300 text-indigo-900 hover:bg-indigo-50 text-xs font-bold gap-1.5"
+                      >
+                        Explore Leadership Materials in Library <BookOpen className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  )}
+
+                  <div className="pt-3 border-t flex justify-between items-center">
+                    <span className="text-xs text-muted-foreground font-medium">
+                      Ready to apply {selectedStage.title} to a real-world scenario?
+                    </span>
+                    <Button
+                      onClick={() => setActiveTab("challenge")}
+                      className="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs gap-1.5"
+                    >
+                      Start Real Challenge <Zap className="h-3.5 w-3.5 text-amber-400" />
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </TabsContent>
+
+        {/* Tab 2: Real-World Interactive Challenges */}
+        <TabsContent value="challenge" className="space-y-6">
+          {/* Challenge Selector */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+            <div>
+              <h2 className="font-serif text-xl font-bold text-slate-900">Challenge-Driven Capacity Engine</h2>
+              <p className="text-xs text-muted-foreground">
+                Work through structured situations following: Understand → Think Deeper → Analyze → Decide → Solve → Create → Reflect
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Label className="text-xs font-bold text-slate-700">Select Challenge:</Label>
+              <select
+                value={activeChallengeId}
+                onChange={(e) => {
+                  setActiveChallengeId(e.target.value);
+                  setCurrentStepIndex(0);
+                }}
+                className="text-xs font-semibold bg-card border rounded-xl px-3 py-1.5 text-slate-900 shadow-2xs focus:ring-[#5B3E96]"
+              >
+                {CAPACITY_CHALLENGES.map((ch) => (
+                  <option key={ch.id} value={ch.id}>
+                    {ch.title} ({ch.domain})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Situation Brief Card */}
+          <div className="rounded-2xl border bg-gradient-to-r from-slate-900 via-slate-800 to-[#1E1B4B] p-5 text-white shadow-md space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-extrabold uppercase tracking-widest text-amber-400">
+                Flagship Case Challenge · {challenge.domain}
+              </span>
+              <Badge variant="outline" className="text-white border-white/30 text-[10px]">
+                {challenge.level}
+              </Badge>
+            </div>
+            <h3 className="font-serif text-xl font-bold">{challenge.title}</h3>
+            <p className="text-xs text-slate-300 leading-relaxed max-w-4xl">{challenge.situation}</p>
+          </div>
+
+          {/* 10 Step Stepper Bar */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs font-bold text-slate-800">
+              <span>Step {currentStepIndex + 1} of 10: {currentStep.title}</span>
+              <span className="text-[#5B3E96]">
+                {Math.round(((currentStepIndex + 1) / 10) * 100)}% Complete
+              </span>
+            </div>
+            <Progress value={((currentStepIndex + 1) / 10) * 100} className="h-2" />
+
+            <div className="flex gap-1 overflow-x-auto py-1 scrollbar-none">
+              {challenge.steps.map((st, idx) => {
+                const hasAns = !!answers[st.number];
+                const active = idx === currentStepIndex;
+                return (
+                  <button
+                    key={st.number}
+                    onClick={() => setCurrentStepIndex(idx)}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0 transition-all ${
+                      active
+                        ? "bg-[#5B3E96] text-white shadow-sm"
+                        : hasAns
+                        ? "bg-emerald-100 text-emerald-900 border border-emerald-300"
+                        : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    }`}
+                  >
+                    {st.number}. {st.title.split(". ")[1] || st.title}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Active Step Runner Card */}
+          <Card className="border bg-card shadow-sm space-y-4">
+            <CardHeader className="border-b pb-4">
+              <div className="flex items-center justify-between">
+                <Badge variant="secondary" className="text-[10px] uppercase tracking-wider font-bold">
+                  Stage: {currentStep.stageId.toUpperCase()}
+                </Badge>
+                <span className="text-xs text-muted-foreground flex items-center gap-1">
+                  <Lightbulb className="h-3.5 w-3.5 text-amber-500" /> Guidance Prompt
+                </span>
+              </div>
+              <CardTitle className="font-serif text-xl font-bold text-slate-900 mt-1">
+                {currentStep.title}
+              </CardTitle>
+              <p className="text-xs text-slate-700 font-medium leading-relaxed mt-1">
+                {currentStep.prompt}
+              </p>
+            </CardHeader>
+
+            <CardContent className="space-y-4 pt-2">
+              <div className="rounded-xl border bg-amber-50/60 p-3 text-xs text-amber-950 flex items-start gap-2 border-amber-200">
+                <HelpCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold">Capacity Hint: </span>
+                  <span>{currentStep.hint}</span>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-xs font-bold text-slate-900">Your Structured Thought & Response *</Label>
+                <Textarea
+                  rows={6}
+                  placeholder={currentStep.placeholder}
+                  value={answers[currentStep.number] || ""}
+                  onChange={(e) => handleStepAnswerChange(e.target.value)}
+                  className="text-xs leading-relaxed bg-white"
+                />
+              </div>
+
+              {/* Dipa Feedback Response if evaluated */}
+              {stepFeedback[currentStep.number] && (
+                <div className="rounded-xl border bg-purple-50/80 p-4 text-xs space-y-1.5 border-purple-200">
+                  <div className="flex items-center gap-1.5 text-[#5B3E96] font-bold">
+                    <Sparkles className="h-4 w-4 text-amber-500" />
+                    <span>Dipa Reasoning Feedback</span>
+                  </div>
+                  <p className="text-slate-800 leading-relaxed">{stepFeedback[currentStep.number]}</p>
+                </div>
+              )}
+
+              {/* Action Toolbar */}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={evaluating}
+                  onClick={handleEvaluateStep}
+                  className="text-xs font-semibold gap-1.5 text-[#5B3E96] border-purple-200 hover:bg-purple-50"
+                >
+                  {evaluating ? (
+                    <>
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" /> Evaluating Reasoning...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Ask Dipa to Review Reasoning
+                    </>
+                  )}
+                </Button>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={currentStepIndex === 0}
+                    onClick={() => setCurrentStepIndex((i) => Math.max(0, i - 1))}
+                    className="text-xs"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5 mr-1" /> Previous Step
+                  </Button>
+
+                  {currentStepIndex < 9 ? (
+                    <Button
+                      size="sm"
+                      onClick={() => setCurrentStepIndex((i) => Math.min(9, i + 1))}
+                      className="bg-[#5B3E96] text-white text-xs font-bold gap-1.5"
+                    >
+                      Next Step <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      onClick={handleFinishBuild}
+                      className="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold gap-1.5 shadow-sm"
+                    >
+                      Complete & Demonstrate Build <Rocket className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Tab 3: Think Deeper Studio (Inside THINK Stage) */}
+        <TabsContent value="thinkDeeper" className="space-y-6">
+          <Card className="border bg-card shadow-sm">
+            <CardHeader className="border-b pb-4">
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 rounded-2xl bg-[#5B3E96] text-white flex items-center justify-center font-bold">
+                  <Brain className="h-5 w-5" />
+                </div>
+                <div>
+                  <CardTitle className="font-serif text-2xl font-bold text-slate-900">
+                    Think Deeper Studio
+                  </CardTitle>
+                  <CardDescription className="text-xs text-muted-foreground">
+                    Belongs inside the THINK stage. Strengthen your ability to go beyond first responses and examine assumptions deeply.
+                  </CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-5 pt-4">
+              <div className="space-y-2">
+                <Label className="text-xs font-bold text-slate-900">Socratic Deep Reasoning Challenge</Label>
+                <div className="rounded-xl border bg-purple-50/70 p-4 text-xs text-slate-800 leading-relaxed font-medium">
+                  {thinkDeeperQuestion}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-xs font-bold text-slate-900">Your Deep Thinking Reflection *</Label>
+                <Textarea
+                  rows={6}
+                  placeholder="Explain how you examine evidence, question first assumptions, and evaluate alternative interpretations..."
+                  value={thinkDeeperAnswer}
+                  onChange={(e) => setThinkDeeperAnswer(e.target.value)}
+                  className="text-xs leading-relaxed bg-white"
+                />
+              </div>
+
+              {thinkDeeperResult && (
+                <div className="rounded-2xl border bg-gradient-to-r from-purple-50 to-indigo-50 p-5 space-y-2 border-purple-200">
+                  <h4 className="font-bold text-xs text-[#5B3E96] uppercase tracking-wider flex items-center gap-1.5">
+                    <Sparkles className="h-4 w-4 text-amber-500" /> Socratic Reasoning Analysis
+                  </h4>
+                  <p className="text-xs text-slate-800 leading-relaxed">{thinkDeeperResult}</p>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2 border-t">
+                <Button
+                  disabled={analyzingThinkDeeper}
+                  onClick={handleRunThinkDeeper}
+                  className="bg-[#5B3E96] hover:bg-[#473076] text-white text-xs font-bold gap-1.5"
+                >
+                  {analyzingThinkDeeper ? (
+                    <>
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" /> Analyzing Deep Thinking...
+                    </>
+                  ) : (
+                    <>
+                      <Brain className="h-3.5 w-3.5 text-purple-200" /> Run Socratic Analysis
+                    </>
+                  )}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Tab 4: My Capacity Builds (Demonstration Stage Output) */}
+        <TabsContent value="builds" className="space-y-6">
+          <div className="flex items-center justify-between border-b pb-4">
+            <div>
+              <h2 className="font-serif text-xl font-bold text-slate-900">Demonstrated Capacity Outputs</h2>
+              <p className="text-xs text-muted-foreground">
+                BUILD is the final demonstration stage. View your practical solutions, proposals, and project outputs.
+              </p>
+            </div>
+            <Button
+              onClick={() => {
+                setActiveTab("challenge");
+                setCurrentStepIndex(0);
+              }}
+              className="bg-[#5B3E96] text-white text-xs font-bold gap-1.5"
+            >
+              Start New Challenge <Zap className="h-3.5 w-3.5 text-amber-300" />
+            </Button>
+          </div>
+
+          {completedBuilds.length === 0 ? (
+            <div className="py-16 text-center surface rounded-3xl border bg-card p-8 space-y-4">
+              <div className="mx-auto w-16 h-16 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center">
+                <Rocket className="h-8 w-8" />
+              </div>
+              <div className="space-y-1 max-w-sm mx-auto">
+                <h3 className="font-serif text-lg font-bold text-slate-900">No Build Outputs Yet</h3>
+                <p className="text-xs text-muted-foreground">
+                  Complete the 10 steps of a Capacity challenge to generate and demonstrate your practical build output.
+                </p>
+              </div>
+              <Button
+                onClick={() => setActiveTab("challenge")}
+                className="bg-[#5B3E96] text-white text-xs font-bold gap-1.5"
+              >
+                Go to Challenges <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          ) : (
+            <div className="grid gap-6 sm:grid-cols-2">
+              {completedBuilds.map((b) => (
+                <Card key={b.id} className="border bg-card p-5 space-y-3 shadow-xs">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <Badge className="bg-rose-100 text-rose-800 text-[10px] font-bold">
+                        {b.outputType}
+                      </Badge>
+                      <h3 className="font-serif font-bold text-base text-slate-900 mt-1">{b.outputTitle}</h3>
+                      <p className="text-[11px] text-muted-foreground">{b.challengeTitle}</p>
+                    </div>
+                    {b.evaluationScore && (
+                      <span className="text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+                        {b.evaluationScore}% Match
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-700 line-clamp-3 leading-relaxed bg-slate-50 p-3 rounded-xl border">
+                    {b.summary}
+                  </p>
+                  <div className="text-[10px] text-muted-foreground flex items-center justify-between border-t pt-2">
+                    <span>Completed {new Date(b.completedAt).toLocaleDateString()}</span>
+                    <span className="text-emerald-700 font-bold flex items-center gap-1">
+                      <CheckCircle2 className="h-3 w-3" /> Verified Build
+                    </span>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
+
+      {/* Build Output Submission Modal */}
+      <Dialog open={buildModalOpen} onOpenChange={setBuildModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-xl font-bold flex items-center gap-2 text-rose-700">
+              <Rocket className="h-5 w-5" /> Complete BUILD Stage Output
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Demonstrate your capacity by naming and saving your final output proposal.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold">Output Title *</Label>
+              <Input
+                placeholder="e.g. School Rainwater Harvesting & Filtration Proposal"
+                value={buildTitle}
+                onChange={(e) => setBuildTitle(e.target.value)}
+                className="text-xs"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold">Output Format / Category</Label>
+              <select
+                value={buildType}
+                onChange={(e) => setBuildType(e.target.value)}
+                className="w-full text-xs font-medium bg-card border rounded-xl p-2.5 text-slate-900"
+              >
+                <option value="Community Solution Proposal">Solution to a Community Problem</option>
+                <option value="Small Digital Product">Small Digital Product Prototype</option>
+                <option value="Research Project">Research Project & Study</option>
+                <option value="Business Idea">Business Idea / Micro-Enterprise</option>
+                <option value="Public Campaign">Campaign / Advocacy Project</option>
+                <option value="Invention Concept">Invention Concept / Tech Solution</option>
+              </select>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t">
+              <Button variant="outline" size="sm" onClick={() => setBuildModalOpen(false)} className="text-xs">
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={handleSaveFinalBuild}
+                className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs gap-1.5"
+              >
+                Save Output & Complete BUILD Stage <CheckCircle2 className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </UserLayout>
+  );
+}

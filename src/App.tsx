@@ -28,6 +28,7 @@ import LearnerPortal from "./pages/institution/LearnerPortal";
 
 // User pages
 import UserOverview from "./pages/dashboard/Overview";
+import UserCapacity from "./pages/dashboard/Capacity";
 import UserLibrary from "./pages/dashboard/Library";
 import BookReader from "./pages/dashboard/BookReader";
 import UserAssessment from "./pages/dashboard/Assessment";
@@ -169,6 +170,7 @@ const App = () => (
 
           {/* User authenticated dashboard section */}
           <Route path="/dashboard" element={<RequireUser><UserOverview /></RequireUser>} />
+          <Route path="/capacity" element={<RequireUser><UserCapacity /></RequireUser>} />
           <Route path="/library" element={<RequireUser><UserLibrary /></RequireUser>} />
           <Route path="/library/:id" element={<RequireUser><BookReader /></RequireUser>} />
           <Route path="/assessment" element={<RequireUser><UserAssessment /></RequireUser>} />
