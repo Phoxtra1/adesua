@@ -28,7 +28,7 @@ import type {
 import { dipaScholarshipIntelService, INITIAL_SCHOLARSHIP_INTEL } from "@/services/dipaScholarshipIntelService";
 import { dipaCareerIntelService, INITIAL_CAREER_INTEL } from "@/services/dipaCareerIntelService";
 import { dipaInstitutionIntelService, INITIAL_INSTITUTION_INTEL } from "@/services/dipaInstitutionIntelService";
-import { getDipaWeeklyQuota, recordExtractionQuota, getRemainingWeeklyQuota } from "@/services/dipaQuotaService";
+import { computeRemainingWeeklyQuota } from "@/services/dipaQuotaService";
 import { detectLanguage, type LangCode } from "./i18n";
 import { generateAdesuaId, generateRecoveryId, isValidPin } from "./id-generator";
 
@@ -1790,7 +1790,7 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   runDipaIntelScan: async () => {
-    const remainingQuota = getRemainingWeeklyQuota();
+    const remainingQuota = computeRemainingWeeklyQuota(get());
     if (remainingQuota <= 0) {
       return { addedCount: 0, totalScanned: 0, quotaReached: true };
     }
@@ -1800,7 +1800,6 @@ export const useApp = create<State>()((set, get) => ({
       const nextIntel = [...result.added, ...scholarshipIntel];
       set({ scholarshipIntel: nextIntel });
       writeCache({ ...readCache(), scholarshipIntel: nextIntel });
-      recordExtractionQuota("scholarships", result.added.length);
     }
     return { addedCount: result.added.length, totalScanned: result.totalScanned, quotaReached: false };
   },
@@ -1849,7 +1848,7 @@ export const useApp = create<State>()((set, get) => ({
 
   /* -------------------------- Career Intel -------------------------- */
   runDipaCareerIntelScan: async () => {
-    const remainingQuota = getRemainingWeeklyQuota();
+    const remainingQuota = computeRemainingWeeklyQuota(get());
     if (remainingQuota <= 0) {
       return { addedCount: 0, totalScanned: 0, quotaReached: true };
     }
@@ -1859,7 +1858,6 @@ export const useApp = create<State>()((set, get) => ({
       const nextIntel = [...result.added, ...careerIntel];
       set({ careerIntel: nextIntel });
       writeCache({ ...readCache(), careerIntel: nextIntel });
-      recordExtractionQuota("careers", result.added.length);
     }
     return { addedCount: result.added.length, totalScanned: result.totalScanned, quotaReached: false };
   },
@@ -1908,7 +1906,7 @@ export const useApp = create<State>()((set, get) => ({
 
   /* ------------------------ Institution Intel ------------------------ */
   runDipaInstitutionIntelScan: async () => {
-    const remainingQuota = getRemainingWeeklyQuota();
+    const remainingQuota = computeRemainingWeeklyQuota(get());
     if (remainingQuota <= 0) {
       return { addedCount: 0, totalScanned: 0, quotaReached: true };
     }
@@ -1918,7 +1916,6 @@ export const useApp = create<State>()((set, get) => ({
       const nextIntel = [...result.added, ...institutionIntel];
       set({ institutionIntel: nextIntel });
       writeCache({ ...readCache(), institutionIntel: nextIntel });
-      recordExtractionQuota("institutions", result.added.length);
     }
     return { addedCount: result.added.length, totalScanned: result.totalScanned, quotaReached: false };
   },
@@ -1932,7 +1929,7 @@ export const useApp = create<State>()((set, get) => ({
     const instRes = await get().runDipaInstitutionIntelScan();
     totalAdded += instRes.addedCount;
 
-    const remaining = getRemainingWeeklyQuota();
+    const remaining = computeRemainingWeeklyQuota(get());
     return { addedCount: totalAdded, quotaReached: remaining <= 0 };
   },
 
