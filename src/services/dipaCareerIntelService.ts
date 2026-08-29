@@ -1,5 +1,6 @@
 import type { Career, CareerIntelRecord, DetectionType, ChangeDetail } from "@/lib/types";
 import { normalizeEntityName, normalizeUrl, isEntityDuplicate } from "./dipaDeduplicationUtils";
+import { buildCareerNarrative } from "@/lib/careerNarrative";
 
 /**
  * Approved Official Sources Monitored by Dipa for Emerging Careers, Skills & Labor Market Intelligence.
@@ -283,21 +284,37 @@ export const dipaCareerIntelService = {
         detectionType = "UPDATE";
       }
 
+      // Expand every discovery to the flagship long-form template (incl. post-JHS pathway)
+      const narrative = buildCareerNarrative({
+        name: disc.careerTitle || "Emerging Professional Career",
+        category: disc.category,
+        focusPrograms: disc.focusPrograms,
+        description: disc.description,
+        training: disc.academicRequirements,
+        apprenticeships: disc.hasApprenticeshipOption,
+        partTime: disc.hybridAdaptability,
+        opportunities: disc.marketOpportunities,
+        benefits: disc.benefits,
+        risks: disc.risks,
+        challenges: disc.challenges,
+        jurisdictions: disc.jurisdictionRelevance,
+      });
+
       const newRecord: CareerIntelRecord = {
         id: `cintel-${crypto.randomUUID()}`,
         careerTitle: disc.careerTitle || "Emerging Professional Career",
         category: disc.category || "General Industry",
         focusPrograms: disc.focusPrograms || "Relevant Diploma / Technical Training",
-        description: disc.description || `${disc.careerTitle} in ${disc.category}.`,
+        description: narrative.description,
         estimatedIncome: disc.estimatedIncome || "Competitive Market Income",
-        jurisdictionRelevance: disc.jurisdictionRelevance || "High Demand in Ghana & West Africa",
-        academicRequirements: disc.academicRequirements || "Relevant Diploma, HND or Degree",
-        hasApprenticeshipOption: disc.hasApprenticeshipOption || "Apprenticeship pathways available",
-        hybridAdaptability: disc.hybridAdaptability || "Hybrid Adaptable",
-        marketOpportunities: disc.marketOpportunities || "Strong growth trajectory",
-        benefits: disc.benefits || "Career stability and professional growth",
-        risks: disc.risks || "Standard industry risks",
-        challenges: disc.challenges || "Technical adaptation requirements",
+        jurisdictionRelevance: narrative.jurisdictions,
+        academicRequirements: narrative.training,
+        hasApprenticeshipOption: narrative.apprenticeships,
+        hybridAdaptability: narrative.partTime,
+        marketOpportunities: narrative.opportunities,
+        benefits: narrative.benefits,
+        risks: narrative.risks,
+        challenges: narrative.challenges,
         thinkDeeperScenario: disc.thinkDeeperScenario,
         coverImage: disc.coverImage,
         sourceUrl: disc.sourceUrl,
@@ -323,14 +340,11 @@ export const dipaCareerIntelService = {
    * Helper to construct a complete publishing-ready Career object from a verified Intel record.
    */
   createCareerFromIntelRecord(intel: CareerIntelRecord): Career {
-    return {
-      id: crypto.randomUUID(),
+    const narrative = buildCareerNarrative({
       name: intel.careerTitle,
       category: intel.category,
       focusPrograms: intel.focusPrograms,
-      cover: intel.coverImage || "https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=800&auto=format&fit=crop&q=60",
       description: intel.description,
-      income: intel.estimatedIncome,
       training: intel.academicRequirements,
       apprenticeships: intel.hasApprenticeshipOption,
       partTime: intel.hybridAdaptability,
@@ -339,6 +353,23 @@ export const dipaCareerIntelService = {
       risks: intel.risks,
       challenges: intel.challenges,
       jurisdictions: intel.jurisdictionRelevance,
+    });
+    return {
+      id: crypto.randomUUID(),
+      name: intel.careerTitle,
+      category: intel.category,
+      focusPrograms: intel.focusPrograms,
+      cover: intel.coverImage || "https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=800&auto=format&fit=crop&q=60",
+      description: narrative.description,
+      income: intel.estimatedIncome,
+      training: narrative.training,
+      apprenticeships: narrative.apprenticeships,
+      partTime: narrative.partTime,
+      opportunities: narrative.opportunities,
+      benefits: narrative.benefits,
+      risks: narrative.risks,
+      challenges: narrative.challenges,
+      jurisdictions: narrative.jurisdictions,
       published: true,
       customThinkDeeper: intel.thinkDeeperScenario,
       createdAt: new Date().toISOString(),

@@ -1,60 +1,40 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import {
-  getDipaWeeklyQuota,
-  recordExtractionQuota,
-  getRemainingWeeklyQuota,
-  saveDipaWeeklyQuota,
+  computeDipaWeeklyQuota,
+  computeRemainingWeeklyQuota,
   getWeekStartDate,
-  DipaWeeklyQuotaState,
 } from "@/services/dipaQuotaService";
 
-describe("Dipa Quota Service", () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
+const now = new Date().toISOString();
+const lastWeek = new Date(new Date(getWeekStartDate()).getTime() - 3 * 86400000).toISOString();
 
-  it("initializes with full weekly quota of 10 items", () => {
-    const quota = getDipaWeeklyQuota();
+describe("Dipa Quota Service (derived from live discoveries)", () => {
+  it("reports a full quota when nothing was discovered this week", () => {
+    const quota = computeDipaWeeklyQuota({});
     expect(quota.targetWeeklyQuota).toBe(10);
     expect(quota.extractedThisWeek).toBe(0);
-    expect(getRemainingWeeklyQuota()).toBe(10);
+    expect(computeRemainingWeeklyQuota({})).toBe(10);
   });
 
-  it("accurately records extraction across categories and decrements remaining quota", () => {
-    const r1 = recordExtractionQuota("careers", 3);
-    expect(r1.categoryCounts.careers).toBe(3);
-    expect(r1.extractedThisWeek).toBe(3);
-    expect(getRemainingWeeklyQuota()).toBe(7);
-
-    const r2 = recordExtractionQuota("scholarships", 4);
-    expect(r2.categoryCounts.scholarships).toBe(4);
-    expect(r2.extractedThisWeek).toBe(7);
-    expect(getRemainingWeeklyQuota()).toBe(3);
-
-    const r3 = recordExtractionQuota("institutions", 3);
-    expect(r3.categoryCounts.institutions).toBe(3);
-    expect(r3.extractedThisWeek).toBe(10);
-    expect(getRemainingWeeklyQuota()).toBe(0);
-  });
-
-  it("resets quota when entering a new calendar week", () => {
-    const state = getDipaWeeklyQuota();
-    recordExtractionQuota("careers", 5);
-    expect(getRemainingWeeklyQuota()).toBe(5);
-
-    // Simulate old week state
-    const oldWeekState: DipaWeeklyQuotaState = {
-      weekStartDate: "2026-01-05T00:00:00.000Z",
-      extractedThisWeek: 10,
-      targetWeeklyQuota: 10,
-      categoryCounts: { careers: 5, institutions: 3, scholarships: 2 },
+  it("counts real discoveries across categories in real time", () => {
+    const sources = {
+      careerIntel: Array.from({ length: 3 }, () => ({ dateDiscovered: now })),
+      scholarshipIntel: Array.from({ length: 4 }, () => ({ dateDiscovered: now })),
+      institutionIntel: Array.from({ length: 2 }, () => ({ dateDiscovered: now })),
     };
-    saveDipaWeeklyQuota(oldWeekState);
+    const quota = computeDipaWeeklyQuota(sources);
+    expect(quota.categoryCounts).toEqual({ careers: 3, institutions: 2, scholarships: 4 });
+    expect(quota.extractedThisWeek).toBe(9);
+    expect(computeRemainingWeeklyQuota(sources)).toBe(1);
+  });
 
-    // Fetching quota should automatically detect expired week and re-initialize
-    const freshQuota = getDipaWeeklyQuota();
-    expect(freshQuota.extractedThisWeek).toBe(0);
-    expect(freshQuota.weekStartDate).toBe(getWeekStartDate());
-    expect(getRemainingWeeklyQuota()).toBe(10);
+  it("ignores discoveries made before the current week", () => {
+    const sources = {
+      careerIntel: [{ dateDiscovered: lastWeek }, { dateDiscovered: now }],
+    };
+    const quota = computeDipaWeeklyQuota(sources);
+    expect(quota.extractedThisWeek).toBe(1);
+    expect(quota.weekStartDate).toBe(getWeekStartDate());
+    expect(computeRemainingWeeklyQuota(sources)).toBe(9);
   });
 });
