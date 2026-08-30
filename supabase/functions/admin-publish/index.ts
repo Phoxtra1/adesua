@@ -47,20 +47,9 @@ Deno.serve(async (req) => {
     }
 
     if (table === "platform_settings") {
-      let { error } = await admin.from("platform_settings").update(payload).eq("id", true);
-      if (error && error.message && (error.message.includes("column") || error.message.includes("schema cache"))) {
-        const sanitized = { ...payload };
-        delete sanitized.demo_video_url;
-        delete sanitized.demo_video_enabled;
-        delete sanitized.demo_video_provider;
-        delete sanitized.demo_video_title;
-        if (Object.keys(sanitized).length > 0) {
-          const retryRes = await admin.from("platform_settings").update(sanitized).eq("id", true);
-          if (!retryRes.error) error = null;
-        } else {
-          error = null;
-        }
-      }
+      // Demo video columns now exist on platform_settings — never silently drop
+      // them, otherwise the homepage player loses its configured URL.
+      const { error } = await admin.from("platform_settings").update(payload).eq("id", true);
       if (error) return json({ error: error.message }, 400);
       await audit(admin, "update_settings", "platform_settings", payload, actor);
       return json({ ok: true, entity: "platform_settings", operation: "update" });
