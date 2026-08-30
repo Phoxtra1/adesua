@@ -33,7 +33,7 @@ export function DemoVideoManager() {
 
   // Synchronize local input state when store settings hydrate
   useEffect(() => {
-    if (settings.demoVideoUrl) setInputUrl(settings.demoVideoUrl);
+    setInputUrl(settings.demoVideoUrl ?? "");
     if (settings.demoVideoTitle) setInputTitle(settings.demoVideoTitle);
     if (settings.demoVideoEnabled !== undefined) setIsEnabled(settings.demoVideoEnabled);
   }, [settings.demoVideoUrl, settings.demoVideoTitle, settings.demoVideoEnabled]);
