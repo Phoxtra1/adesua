@@ -272,7 +272,7 @@ export function DemoVideoManager() {
 
             {/* Embedded Live Player Instance */}
             <UniversalVideoPlayer
-              url={settings.demoVideoUrl || "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}
+              url={settings.demoVideoUrl || ""}
               enabled={settings.demoVideoEnabled !== false}
               title={settings.demoVideoTitle || "Adesua Interactive Demo"}
               autoPlay={false}

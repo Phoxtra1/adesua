@@ -231,7 +231,7 @@ function readDemoVideoPrefs(): DemoVideoPrefs {
 }
 
 const defaultDemoVideoPrefs: DemoVideoPrefs = {
-  demoVideoUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+  demoVideoUrl: "",
   demoVideoEnabled: true,
   demoVideoProvider: "youtube",
   demoVideoTitle: "Adesua Platform Overview",
@@ -2009,12 +2009,18 @@ export const useApp = create<State>()((set, get) => ({
       language: next.language,
       notifications: next.notifications,
     });
-    writeDemoVideoPrefs({
-      demoVideoUrl: next.demoVideoUrl,
-      demoVideoEnabled: next.demoVideoEnabled,
-      demoVideoProvider: next.demoVideoProvider,
-      demoVideoTitle: next.demoVideoTitle,
-    });
+    const demoPrefs: DemoVideoPrefs = {
+      demoVideoUrl: next.demoVideoUrl ?? "",
+      demoVideoEnabled: next.demoVideoEnabled !== false,
+      demoVideoProvider: next.demoVideoProvider ?? "youtube",
+      demoVideoTitle: next.demoVideoTitle ?? "Adesua Platform Overview",
+    };
+    writeDemoVideoPrefs(demoPrefs);
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("adesua_demo_video_updated", { detail: demoPrefs }));
+    }
+
     const remote: Row = {};
     if (patch.platformName !== undefined) remote.platform_name = patch.platformName;
     if (patch.supportEmail !== undefined) remote.support_email = patch.supportEmail;

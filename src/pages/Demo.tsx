@@ -9,7 +9,7 @@ export default function DemoPage() {
   const navigate = useNavigate();
   const settings = useApp((s) => s.settings);
 
-  const videoUrl = settings.demoVideoUrl || "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+  const videoUrl = settings.demoVideoUrl || "";
   const isEnabled = settings.demoVideoEnabled !== false;
   const videoTitle = settings.demoVideoTitle || "Adesua Interactive Demo";
 

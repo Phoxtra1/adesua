@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useApp } from "@/lib/store";
+import { UniversalVideoPlayer } from "@/components/UniversalVideoPlayer";
 import { Logo } from "@/components/site/Logo";
 import { AuthDialog } from "@/components/site/AuthDialog";
 import { Button } from "@/components/ui/button";
@@ -97,10 +99,12 @@ const landingFeatures = [
 ];
 
 export default function Index() {
+  const settings = useApp((s) => s.settings);
   const [authOpen, setAuthOpen] = useState(false);
   const [tab, setTab] = useState<"signin" | "signup">("signup");
   const [slide, setSlide] = useState(0);
   const [applyModalOpen, setApplyModalOpen] = useState(false);
+  const [demoModalOpen, setDemoModalOpen] = useState(false);
   const [touchStart, setTouchStart] = useState<number | null>(null);
 
   // Hero image carousel automatic progression (5-6 seconds)
@@ -218,12 +222,10 @@ export default function Index() {
               <Button
                 size="lg"
                 variant="outline"
-                asChild
+                onClick={() => setDemoModalOpen(true)}
                 className="rounded-full border-purple-200/80 bg-purple-50/80 hover:bg-purple-100/90 text-[#5B3E96] px-7 py-6 text-base font-bold shadow-sm hover:shadow-md transition-all duration-200 active:scale-95 flex items-center gap-2"
               >
-                <Link to="/demo">
-                  <PlayCircle className="h-5 w-5 text-[#5B3E96]" /> Demo
-                </Link>
+                <PlayCircle className="h-5 w-5 text-[#5B3E96]" /> Demo
               </Button>
               <Button
                 size="lg"
@@ -468,6 +470,50 @@ export default function Index() {
           >
             Understood
           </Button>
+        </DialogContent>
+      </Dialog>
+
+      {/* Homepage Demo Video Modal Dialog */}
+      <Dialog open={demoModalOpen} onOpenChange={setDemoModalOpen}>
+        <DialogContent className="sm:max-w-4xl bg-[#FAF6F0] p-4 sm:p-6 border-purple-200/80">
+          <DialogHeader className="mb-2">
+            <DialogTitle className="flex items-center gap-2 text-lg sm:text-xl font-bold font-serif text-slate-900">
+              <PlayCircle className="h-5 w-5 text-[#5B3E96]" />
+              {settings.demoVideoTitle || "Adesua Interactive Demo"}
+            </DialogTitle>
+            <DialogDescription className="text-xs sm:text-sm text-slate-600">
+              Watch how Adesua empowers student growth, career exploration, and personalized learning.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="w-full my-2">
+            <UniversalVideoPlayer
+              url={settings.demoVideoUrl || ""}
+              enabled={settings.demoVideoEnabled !== false}
+              title={settings.demoVideoTitle || "Adesua Interactive Demo"}
+              autoPlay={true}
+            />
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-slate-200/80 mt-2">
+            <Link
+              to="/demo"
+              onClick={() => setDemoModalOpen(false)}
+              className="text-xs font-semibold text-[#5B3E96] hover:underline inline-flex items-center gap-1"
+            >
+              Open dedicated demo page <ExternalLink className="h-3.5 w-3.5" />
+            </Link>
+
+            <Button
+              className="w-full sm:w-auto rounded-full bg-[#E87A24] hover:bg-[#0F172A] text-white px-6 py-2 text-xs font-bold shadow-sm"
+              onClick={() => {
+                setDemoModalOpen(false);
+                open("signup");
+              }}
+            >
+              Get Started Now
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>
