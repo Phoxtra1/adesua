@@ -18,6 +18,8 @@ interface UniversalVideoPlayerProps {
   title?: string;
   autoPlay?: boolean;
   className?: string;
+  /** When false, the settings are still hydrating — show a loader, not an error. */
+  ready?: boolean;
 }
 
 export function UniversalVideoPlayer({
@@ -26,6 +28,7 @@ export function UniversalVideoPlayer({
   title,
   autoPlay = true,
   className = "",
+  ready = true,
 }: UniversalVideoPlayerProps) {
   const [videoInfo, setVideoInfo] = useState<VideoSourceInfo | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -46,9 +49,9 @@ export function UniversalVideoPlayer({
     }
 
     if (!url || !url.trim()) {
-      setIsLoading(false);
-      setHasError(true);
-      setErrorMessage("No active demo video URL configured.");
+      // Still hydrating settings — keep the loader instead of flashing an error.
+      setVideoInfo(null);
+      setIsLoading(!ready ? true : false);
       return;
     }
 
@@ -60,7 +63,7 @@ export function UniversalVideoPlayer({
       setHasError(true);
       setErrorMessage(parsed.errorMessage || "The configured video link could not be loaded.");
     }
-  }, [url, enabled]);
+  }, [url, enabled, ready]);
 
   const handleIframeLoad = () => {
     setIsLoading(false);
@@ -101,6 +104,25 @@ export function UniversalVideoPlayer({
         </h3>
         <p className="text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
           The Adesua interactive demo video is currently disabled by administrators. Please check back soon or explore our platform features directly.
+        </p>
+      </div>
+    );
+  }
+
+  // Awaiting configuration (no URL saved yet) — neutral, never a red error.
+  if (!url || !url.trim()) {
+    return (
+      <div className={`w-full rounded-3xl border border-slate-200 bg-white/80 p-8 sm:p-12 text-center shadow-lg backdrop-blur-md ${className}`}>
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-slate-500 shadow-inner mb-4">
+          {ready ? <Film className="h-8 w-8 stroke-[1.75]" /> : <RefreshCw className="h-8 w-8 animate-spin stroke-[1.75]" />}
+        </div>
+        <h3 className="text-xl font-bold font-serif text-slate-900 mb-2">
+          {ready ? "Demo Video Coming Soon" : "Loading Demo…"}
+        </h3>
+        <p className="text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
+          {ready
+            ? "No demo video has been published yet. An administrator can add one from the Demo Video section of the admin console."
+            : "Fetching the latest demo video configuration."}
         </p>
       </div>
     );
