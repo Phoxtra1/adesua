@@ -100,6 +100,7 @@ const landingFeatures = [
 
 export default function Index() {
   const settings = useApp((s) => s.settings);
+  const storeReady = useApp((s) => s.ready);
   const [authOpen, setAuthOpen] = useState(false);
   const [tab, setTab] = useState<"signin" | "signup">("signup");
   const [slide, setSlide] = useState(0);
