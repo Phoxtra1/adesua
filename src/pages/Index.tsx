@@ -492,6 +492,7 @@ export default function Index() {
               enabled={settings.demoVideoEnabled !== false}
               title={settings.demoVideoTitle || "Adesua Interactive Demo"}
               autoPlay={true}
+              ready={storeReady}
             />
           </div>
 

@@ -8,6 +8,7 @@ import { Link, useNavigate } from "react-router-dom";
 export default function DemoPage() {
   const navigate = useNavigate();
   const settings = useApp((s) => s.settings);
+  const storeReady = useApp((s) => s.ready);
 
   const videoUrl = settings.demoVideoUrl || "";
   const isEnabled = settings.demoVideoEnabled !== false;
@@ -66,6 +67,7 @@ export default function DemoPage() {
             enabled={isEnabled}
             title={videoTitle}
             autoPlay={true}
+            ready={storeReady}
           />
         </div>
 
