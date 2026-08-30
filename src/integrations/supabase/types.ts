@@ -944,6 +944,10 @@ export type Database = {
       }
       platform_settings: {
         Row: {
+          demo_video_enabled: boolean
+          demo_video_provider: string | null
+          demo_video_title: string | null
+          demo_video_url: string | null
           dipa_enabled: boolean
           id: boolean
           payments_enabled: boolean
@@ -954,6 +958,10 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          demo_video_enabled?: boolean
+          demo_video_provider?: string | null
+          demo_video_title?: string | null
+          demo_video_url?: string | null
           dipa_enabled?: boolean
           id?: boolean
           payments_enabled?: boolean
@@ -964,6 +972,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          demo_video_enabled?: boolean
+          demo_video_provider?: string | null
+          demo_video_title?: string | null
+          demo_video_url?: string | null
           dipa_enabled?: boolean
           id?: boolean
           payments_enabled?: boolean
