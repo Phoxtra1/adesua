@@ -163,9 +163,11 @@ export default function AdminInstitutions() {
     try {
       const res = await runDipaScan();
       if (res.quotaReached) {
-        toast.info("Weekly extraction limit of 10 combined items reached for this week. Real-time detection remains active.");
+        toast.warning("Weekly quota exhausted: You have reached the limit of 10 institution discoveries for this week.");
       } else if (res.addedCount > 0) {
         toast.success(`Dipa discovered ${res.addedCount} new institution opportunities!`);
+      } else if (res.noNewItems) {
+        toast.info("No new items found: All discovered institutions in the scan pool have already been ingested or suppressed.");
       } else {
         toast.info("Dipa scan complete: All active institution intelligence records are up to date.");
       }

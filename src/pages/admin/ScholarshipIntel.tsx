@@ -66,9 +66,11 @@ export default function AdminScholarshipsIntel() {
     try {
       const result = await runDipaScan();
       if (result.quotaReached) {
-        toast.info("Weekly extraction limit of 10 combined items reached for this week. Real-time detection remains active.");
+        toast.warning("Weekly quota exhausted: You have reached the limit of 10 scholarship discoveries for this week.");
       } else if (result.addedCount > 0) {
         toast.success(`Dipa discovered ${result.addedCount} new intelligence records!`);
+      } else if (result.noNewItems) {
+        toast.info("No new items found: All discovered scholarships in the scan pool have already been ingested or suppressed.");
       } else {
         toast.info("Dipa scan complete: No new non-duplicate updates found across monitored sources.");
       }

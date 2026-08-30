@@ -11,9 +11,9 @@ const lastWeek = new Date(new Date(getWeekStartDate()).getTime() - 3 * 86400000)
 describe("Dipa Quota Service (derived from live discoveries)", () => {
   it("reports a full quota when nothing was discovered this week", () => {
     const quota = computeDipaWeeklyQuota({});
-    expect(quota.targetWeeklyQuota).toBe(10);
+    expect(quota.targetWeeklyQuota).toBe(30);
     expect(quota.extractedThisWeek).toBe(0);
-    expect(computeRemainingWeeklyQuota({})).toBe(10);
+    expect(computeRemainingWeeklyQuota({})).toBe(30);
   });
 
   it("counts real discoveries across categories in real time", () => {
@@ -25,7 +25,7 @@ describe("Dipa Quota Service (derived from live discoveries)", () => {
     const quota = computeDipaWeeklyQuota(sources);
     expect(quota.categoryCounts).toEqual({ careers: 3, institutions: 2, scholarships: 4 });
     expect(quota.extractedThisWeek).toBe(9);
-    expect(computeRemainingWeeklyQuota(sources)).toBe(1);
+    expect(computeRemainingWeeklyQuota(sources)).toBe(21);
   });
 
   it("ignores discoveries made before the current week", () => {
@@ -35,6 +35,6 @@ describe("Dipa Quota Service (derived from live discoveries)", () => {
     const quota = computeDipaWeeklyQuota(sources);
     expect(quota.extractedThisWeek).toBe(1);
     expect(quota.weekStartDate).toBe(getWeekStartDate());
-    expect(computeRemainingWeeklyQuota(sources)).toBe(9);
+    expect(computeRemainingWeeklyQuota(sources)).toBe(29);
   });
 });

@@ -170,12 +170,17 @@ export const dipaInstitutionIntelService = {
   async runDipaDetection(
     existingInstitutions: Institution[],
     currentIntel: InstitutionIntelRecord[],
-    maxQuota: number = 10
-  ): Promise<{ added: InstitutionIntelRecord[]; totalScanned: number }> {
+    maxQuota: number = 10,
+    suppressedSignatures?: Set<string>
+  ): Promise<{ added: InstitutionIntelRecord[]; totalScanned: number; quotaReached: boolean; noNewItems: boolean }> {
+    if (maxQuota <= 0) {
+      return { added: [], totalScanned: APPROVED_INSTITUTION_SOURCES.length, quotaReached: true, noNewItems: false };
+    }
+
     const timestamp = new Date().toISOString();
     const added: InstitutionIntelRecord[] = [];
 
-    // Sync memory from currentIntel & existingInstitutions
+    // Sync memory from currentIntel, existingInstitutions, and suppressedSignatures
     currentIntel.forEach((rec) => {
       if (rec.officialWebsiteUrl) dipaInstitutionMemorySignatures.add(normalizeUrl(rec.officialWebsiteUrl));
       if (rec.institutionName) dipaInstitutionMemorySignatures.add(normalizeEntityName(rec.institutionName));
@@ -184,7 +189,11 @@ export const dipaInstitutionIntelService = {
       if (inst.website) dipaInstitutionMemorySignatures.add(normalizeUrl(inst.website));
       if (inst.name) dipaInstitutionMemorySignatures.add(normalizeEntityName(inst.name));
     });
+    if (suppressedSignatures) {
+      suppressedSignatures.forEach((sig) => dipaInstitutionMemorySignatures.add(sig));
+    }
 
+    // Comprehensive dynamic discovery pool (15 technical universities & TVET institutes)
     const dynamicDiscoveries: Partial<InstitutionIntelRecord>[] = [
       {
         institutionName: "Koforidua Technical University (KTU)",
@@ -211,6 +220,175 @@ export const dipaInstitutionIntelService = {
         entryRequirements: "BECE Completion Certificate or direct entrance assessment for trade apprentices.",
         sourceUrl: "https://ctvet.gov.gh/asuansi-profile",
         confidence: 94,
+      },
+      {
+        institutionName: "Takoradi Technical University (TTU)",
+        location: "Sekondi-Takoradi, Western Region, Ghana",
+        category: "Technical University",
+        estimatedCost: "GHS 3,800 - GHS 6,500 / Academic Year",
+        officialWebsiteUrl: "https://ttu.edu.gh",
+        coverImage: "https://images.unsplash.com/photo-1562774053-701939374585?w=800&auto=format&fit=crop&q=60",
+        campusDescription: "Takoradi Technical University is a premier tertiary institution specializing in petroleum engineering, maritime logistics, graphic design, mechatronics, and renewable energy technology in the Western Region's industrial corridor.",
+        availablePrograms: "B.Tech & HND in Petroleum Engineering, Maritime Logistics, Welding & Fabrication, Electrical & Electronics, Graphic Industrial Art.",
+        entryRequirements: "WASSCE/SSSCE passes in 3 Core and 3 Elective subjects or CTVET HND pathway.",
+        sourceUrl: "https://gtec.edu.gh/institution/ttu",
+        confidence: 97,
+      },
+      {
+        institutionName: "Kumasi Technical University (KsTU)",
+        location: "Kumasi, Ashanti Region, Ghana",
+        category: "Technical University",
+        estimatedCost: "GHS 4,000 - GHS 6,800 / Academic Year",
+        officialWebsiteUrl: "https://kstu.edu.gh",
+        coverImage: "https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?w=800&auto=format&fit=crop&q=60",
+        campusDescription: "Kumasi Technical University is an accredited center of excellence in engineering, chemical technology, entrepreneurship, and computer systems in the heart of Ashanti Region.",
+        availablePrograms: "B.Tech & HND in Civil Engineering, Chemical Engineering, Computer Science, Fashion Design, Agribusiness.",
+        entryRequirements: "WASSCE/SSSCE 6 credits or CTVET Master Craft Certificate.",
+        sourceUrl: "https://gtec.edu.gh/institution/kstu",
+        confidence: 96,
+      },
+      {
+        institutionName: "Accra Technical Training Centre (ATTC)",
+        location: "Accra, Greater Accra Region, Ghana",
+        category: "TVET",
+        estimatedCost: "GHS 1,600 - GHS 3,000 / Academic Year",
+        officialWebsiteUrl: "https://attc.edu.gh",
+        coverImage: "https://images.unsplash.com/photo-1581092335397-9583fe92d232?w=800&auto=format&fit=crop&q=60",
+        campusDescription: "Accra Technical Training Centre is a premier joint Ghana-Canada vocational institution providing practical trade skills in motor vehicle mechanics, architectural drafting, computer hardware, and industrial electronics.",
+        availablePrograms: "CTVET National Certificates in Motor Vehicle Mechanics, Refrigeration & Air Conditioning, Architectural Drafting, Electronics.",
+        entryRequirements: "BECE qualification or TVET preliminary placement.",
+        sourceUrl: "https://ctvet.gov.gh/attc-accra",
+        confidence: 95,
+      },
+      {
+        institutionName: "Sunyani Technical University (STU)",
+        location: "Sunyani, Bono Region, Ghana",
+        category: "Technical University",
+        estimatedCost: "GHS 3,400 - GHS 5,800 / Academic Year",
+        officialWebsiteUrl: "https://stu.edu.gh",
+        coverImage: "https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=800&auto=format&fit=crop&q=60",
+        campusDescription: "Sunyani Technical University focuses on materials engineering, green energy systems, wood technology, and agricultural mechanization in West-Central Ghana.",
+        availablePrograms: "B.Tech & HND in Materials Engineering, Electrical Power Systems, Wood Technology, Hospitality Management.",
+        entryRequirements: "WASSCE/SSSCE credits or CTVET trade certificates.",
+        sourceUrl: "https://gtec.edu.gh/institution/stu",
+        confidence: 95,
+      },
+      {
+        institutionName: "Ho Technical University (HTU)",
+        location: "Ho, Volta Region, Ghana",
+        category: "Technical University",
+        estimatedCost: "GHS 3,500 - GHS 5,900 / Academic Year",
+        officialWebsiteUrl: "https://htu.edu.gh",
+        coverImage: "https://images.unsplash.com/photo-1498243691581-b145c3f54a5a?w=800&auto=format&fit=crop&q=60",
+        campusDescription: "Ho Technical University is renowned for applied arts, hospitality management, civil engineering technology, and food science in the Volta Region.",
+        availablePrograms: "B.Tech & HND in Civil Engineering, Food Technology, Fashion Design & Textiles, ICT, Agro-Enterprise.",
+        entryRequirements: "WASSCE credits or CTVET HND preparatory track.",
+        sourceUrl: "https://gtec.edu.gh/institution/htu",
+        confidence: 96,
+      },
+      {
+        institutionName: "Cape Coast Technical University (CCTU)",
+        location: "Cape Coast, Central Region, Ghana",
+        category: "Technical University",
+        estimatedCost: "GHS 3,700 - GHS 6,200 / Academic Year",
+        officialWebsiteUrl: "https://cctu.edu.gh",
+        coverImage: "https://images.unsplash.com/photo-1519452635265-7b1fbfd1e4e0?w=800&auto=format&fit=crop&q=60",
+        campusDescription: "Cape Coast Technical University leads in renewable energy engineering, tourism management, automation, and mechanical systems.",
+        availablePrograms: "B.Tech & HND in Renewable Energy Technology, Mechanical Engineering, Tourism Management, Accounting & Finance.",
+        entryRequirements: "WASSCE/SSSCE pass grades or CTVET diploma qualifications.",
+        sourceUrl: "https://gtec.edu.gh/institution/cctu",
+        confidence: 95,
+      },
+      {
+        institutionName: "Tamale Technical University (TaTU)",
+        location: "Tamale, Northern Region, Ghana",
+        category: "Technical University",
+        estimatedCost: "GHS 3,300 - GHS 5,600 / Academic Year",
+        officialWebsiteUrl: "https://tatu.edu.gh",
+        coverImage: "https://images.unsplash.com/photo-1509062522246-3755977927d7?w=800&auto=format&fit=crop&q=60",
+        campusDescription: "Tamale Technical University is Northern Ghana's hub for agricultural engineering, water sanitation technology, automotive mechatronics, and ICT.",
+        availablePrograms: "B.Tech & HND in Agricultural Engineering, Water Resources Tech, Computer Science, Media & Communication.",
+        entryRequirements: "WASSCE passes or Northern TVET trade certificate pathways.",
+        sourceUrl: "https://gtec.edu.gh/institution/tatu",
+        confidence: 96,
+      },
+      {
+        institutionName: "Bolgatanga Technical University (BTU)",
+        location: "Bolgatanga, Upper East Region, Ghana",
+        category: "Technical University",
+        estimatedCost: "GHS 3,200 - GHS 5,400 / Academic Year",
+        officialWebsiteUrl: "https://btu.edu.gh",
+        coverImage: "https://images.unsplash.com/photo-1523580494863-6f3031224c94?w=800&auto=format&fit=crop&q=60",
+        campusDescription: "Bolgatanga Technical University specializes in ecological agriculture, industrial craft design, procurement, and building technology.",
+        availablePrograms: "B.Tech & HND in Ecological Agriculture, Building Technology, Procurement Management, Statistics.",
+        entryRequirements: "WASSCE credits or CTVET craft certificates.",
+        sourceUrl: "https://gtec.edu.gh/institution/btu",
+        confidence: 94,
+      },
+      {
+        institutionName: "Wa Technical University (WTU)",
+        location: "Wa, Upper West Region, Ghana",
+        category: "Technical University",
+        estimatedCost: "GHS 3,100 - GHS 5,300 / Academic Year",
+        officialWebsiteUrl: "https://wtu.edu.gh",
+        coverImage: "https://images.unsplash.com/photo-1546410531-bb4caa6b424d?w=800&auto=format&fit=crop&q=60",
+        campusDescription: "Wa Technical University focuses on solar energy installations, dryland agribusiness, information systems, and TVET education.",
+        availablePrograms: "B.Tech & HND in Solar Energy Systems, Dryland Agriculture, Information Technology, Business Studies.",
+        entryRequirements: "WASSCE 6 credits or CTVET entrance exams.",
+        sourceUrl: "https://gtec.edu.gh/institution/wtu",
+        confidence: 93,
+      },
+      {
+        institutionName: "Tema Technical Institute (TTI)",
+        location: "Tema, Greater Accra Region, Ghana",
+        category: "TVET",
+        estimatedCost: "GHS 1,500 - GHS 2,900 / Academic Year",
+        officialWebsiteUrl: "https://ctvet.gov.gh/tema-tech",
+        coverImage: "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?w=800&auto=format&fit=crop&q=60",
+        campusDescription: "Tema Technical Institute trains skilled tradespeople for Ghana's primary industrial port city in heavy welding, electrical fittings, and marine engine repairs.",
+        availablePrograms: "CTVET Craft Certificates in Marine Engine Repair, Heavy Fabrication, Industrial Electrical, Piping Technology.",
+        entryRequirements: "BECE qualification or trade apprenticeship placement.",
+        sourceUrl: "https://ctvet.gov.gh/tti-tema",
+        confidence: 95,
+      },
+      {
+        institutionName: "Dabokpa Technical Institute (DTI)",
+        location: "Tamale, Northern Region, Ghana",
+        category: "TVET",
+        estimatedCost: "GHS 1,400 - GHS 2,700 / Academic Year",
+        officialWebsiteUrl: "https://ctvet.gov.gh/dabokpa-tech",
+        coverImage: "https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=800&auto=format&fit=crop&q=60",
+        campusDescription: "Dabokpa Technical Institute is a leading vocational school in Northern Ghana offering trade mastery in auto-body repair, tailoring, electrical installation, and blocklaying.",
+        availablePrograms: "CTVET Craft Certificates in Auto Body Repair, Fashion & Design, Blocklaying & Concreting, Electrical Power.",
+        entryRequirements: "BECE certificate or mature student assessment.",
+        sourceUrl: "https://ctvet.gov.gh/dabokpa-profile",
+        confidence: 94,
+      },
+      {
+        institutionName: "Kikam Technical Institute (KTI)",
+        location: "Kikam, Western Region, Ghana",
+        category: "TVET",
+        estimatedCost: "GHS 1,500 - GHS 2,800 / Academic Year",
+        officialWebsiteUrl: "https://ctvet.gov.gh/kikam-tech",
+        coverImage: "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=800&auto=format&fit=crop&q=60",
+        campusDescription: "Kikam Technical Institute provides specialized technical training in heavy machinery mechanics, carpentry, electrical installation, and plumbing for Western Region's industrial workforce.",
+        availablePrograms: "CTVET Craft Diplomas in Heavy Duty Mechanics, Electrical Installation, Plumbing & Sanitary Tech, Woodwork.",
+        entryRequirements: "BECE completion or craft apprenticeship entrance test.",
+        sourceUrl: "https://ctvet.gov.gh/kikam-profile",
+        confidence: 94,
+      },
+      {
+        institutionName: "Abetifi Presbyterian Technical Institute",
+        location: "Abetifi-Kwahu, Eastern Region, Ghana",
+        category: "TVET",
+        estimatedCost: "GHS 1,600 - GHS 2,900 / Academic Year",
+        officialWebsiteUrl: "https://ctvet.gov.gh/abetifi-tech",
+        coverImage: "https://images.unsplash.com/photo-1509062522246-3755977927d7?w=800&auto=format&fit=crop&q=60",
+        campusDescription: "Abetifi Presbyterian Technical Institute combines disciplined vocational training with modern practical labs in electrical engineering, computer maintenance, and building technology.",
+        availablePrograms: "CTVET Certificates in Computer Hardware Maintenance, Electrical Engineering Craft, Building Construction.",
+        entryRequirements: "BECE Certificate or CTVET placement assessment.",
+        sourceUrl: "https://ctvet.gov.gh/abetifi-profile",
+        confidence: 93,
       }
     ];
 
@@ -271,7 +449,8 @@ export const dipaInstitutionIntelService = {
       added.push(newRecord);
     }
 
-    return { added, totalScanned: APPROVED_INSTITUTION_SOURCES.length };
+    const noNewItems = added.length === 0 && maxQuota > 0;
+    return { added, totalScanned: APPROVED_INSTITUTION_SOURCES.length, quotaReached: false, noNewItems };
   },
 
   /**

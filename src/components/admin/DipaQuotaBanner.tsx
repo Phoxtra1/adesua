@@ -57,7 +57,7 @@ export function DipaQuotaBanner({ onRunScan, scanning }: DipaQuotaBannerProps) {
               </span>
             </div>
             <p className="text-xs text-muted-foreground">
-              Weekly quota policy: <span className="font-semibold text-slate-800">10 combined items/week</span> across Careers, Institutions & Scholarships.
+              Weekly quota policy: <span className="font-semibold text-slate-800">10 items/week per category</span> (10 Careers + 10 Institutions + 10 Scholarships = 30 total/week).
             </p>
           </div>
         </div>
@@ -80,10 +80,10 @@ export function DipaQuotaBanner({ onRunScan, scanning }: DipaQuotaBannerProps) {
           <div className="flex items-center justify-between text-[11px]">
             <span className="font-bold text-slate-700 flex items-center gap-1.5">
               <Layers className="h-3.5 w-3.5 text-[#5B3E96]" />
-              Weekly Extraction Quota (Combined Careers, Schools & Scholarships)
+              Weekly Extraction Quota (10 each across Careers, Schools & Scholarships)
             </span>
             <span className="font-extrabold text-[#5B3E96]">
-              {quota.extractedThisWeek} / {quota.targetWeeklyQuota} Items Fetched ({remaining} Remaining)
+              {quota.extractedThisWeek} / {quota.targetWeeklyQuota} Total Items Fetched ({remaining} Remaining)
             </span>
           </div>
           <Progress value={percentage} className="h-2 bg-purple-100" />
@@ -92,7 +92,7 @@ export function DipaQuotaBanner({ onRunScan, scanning }: DipaQuotaBannerProps) {
               <Calendar className="h-3 w-3 text-slate-500" /> Week Cycle Started: {formattedWeekStart} · Last discovery: {formattedLastScan}
             </span>
             <span>
-              Breakdown: {quota.categoryCounts.careers} Careers | {quota.categoryCounts.institutions} Institutions | {quota.categoryCounts.scholarships} Scholarships
+              Breakdown: {quota.categoryCounts.careers}/10 Careers | {quota.categoryCounts.institutions}/10 Institutions | {quota.categoryCounts.scholarships}/10 Scholarships
             </span>
           </div>
         </div>

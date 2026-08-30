@@ -28,7 +28,7 @@ import type {
 import { dipaScholarshipIntelService, INITIAL_SCHOLARSHIP_INTEL } from "@/services/dipaScholarshipIntelService";
 import { dipaCareerIntelService, INITIAL_CAREER_INTEL } from "@/services/dipaCareerIntelService";
 import { dipaInstitutionIntelService, INITIAL_INSTITUTION_INTEL } from "@/services/dipaInstitutionIntelService";
-import { computeRemainingWeeklyQuota } from "@/services/dipaQuotaService";
+import { computeRemainingWeeklyQuota, recordDipaLedgerAction, getSuppressedSignatures } from "@/services/dipaQuotaService";
 import { detectLanguage, type LangCode } from "./i18n";
 import { generateAdesuaId, generateRecoveryId, isValidPin } from "./id-generator";
 
@@ -1791,19 +1791,30 @@ export const useApp = create<State>()((set, get) => ({
     await get().refresh();
   },
 
+  /* ------------------------ Scholarship Intel ------------------------ */
   runDipaIntelScan: async () => {
-    const remainingQuota = computeRemainingWeeklyQuota(get());
+    const remainingQuota = computeRemainingWeeklyQuota(get(), "scholarships");
     if (remainingQuota <= 0) {
-      return { addedCount: 0, totalScanned: 0, quotaReached: true };
+      return { addedCount: 0, totalScanned: 0, quotaReached: true, noNewItems: false };
     }
     const { scholarships, scholarshipIntel } = get();
-    const result = await dipaScholarshipIntelService.runDipaDetection(scholarships, scholarshipIntel, remainingQuota);
+    const suppressedSignatures = getSuppressedSignatures(scholarships, scholarshipIntel);
+    const result = await dipaScholarshipIntelService.runDipaDetection(scholarships, scholarshipIntel, remainingQuota, suppressedSignatures);
+
     if (result.added.length > 0) {
+      result.added.forEach((rec) => {
+        recordDipaLedgerAction("scholarships", "DISCOVERED", rec.scholarshipTitle);
+      });
       const nextIntel = [...result.added, ...scholarshipIntel];
       set({ scholarshipIntel: nextIntel });
       writeCache({ ...readCache(), scholarshipIntel: nextIntel });
     }
-    return { addedCount: result.added.length, totalScanned: result.totalScanned, quotaReached: false };
+    return {
+      addedCount: result.added.length,
+      totalScanned: result.totalScanned,
+      quotaReached: false,
+      noNewItems: result.noNewItems,
+    };
   },
 
   updateScholarshipIntelStatus: async (id, status, reviewNotes) => {
@@ -1833,7 +1844,11 @@ export const useApp = create<State>()((set, get) => ({
     if (!intel) return null;
     const newSchol = dipaScholarshipIntelService.createScholarshipFromIntelRecord(intel);
     await get().saveScholarship(newSchol);
-    await get().updateScholarshipIntelStatus(intelId, "ACTIONED");
+    recordDipaLedgerAction("scholarships", "PUBLISHED", intel.scholarshipTitle);
+    // Drop published record from active discovery queue
+    const nextIntel = get().scholarshipIntel.filter((x) => x.id !== intelId);
+    set({ scholarshipIntel: nextIntel });
+    writeCache({ ...readCache(), scholarshipIntel: nextIntel });
     return newSchol;
   },
 
@@ -1844,24 +1859,38 @@ export const useApp = create<State>()((set, get) => ({
     if (!existingSchol) return null;
     const updatedSchol = dipaScholarshipIntelService.applyIntelUpdateToScholarship(intel, existingSchol);
     await get().saveScholarship(updatedSchol);
-    await get().updateScholarshipIntelStatus(intelId, "ACTIONED");
+    recordDipaLedgerAction("scholarships", "PUBLISHED", intel.scholarshipTitle);
+    // Drop published record from active discovery queue
+    const nextIntel = get().scholarshipIntel.filter((x) => x.id !== intelId);
+    set({ scholarshipIntel: nextIntel });
+    writeCache({ ...readCache(), scholarshipIntel: nextIntel });
     return updatedSchol;
   },
 
   /* -------------------------- Career Intel -------------------------- */
   runDipaCareerIntelScan: async () => {
-    const remainingQuota = computeRemainingWeeklyQuota(get());
+    const remainingQuota = computeRemainingWeeklyQuota(get(), "careers");
     if (remainingQuota <= 0) {
-      return { addedCount: 0, totalScanned: 0, quotaReached: true };
+      return { addedCount: 0, totalScanned: 0, quotaReached: true, noNewItems: false };
     }
     const { careers, careerIntel } = get();
-    const result = await dipaCareerIntelService.runDipaDetection(careers, careerIntel, remainingQuota);
+    const suppressedSignatures = getSuppressedSignatures(careers, careerIntel);
+    const result = await dipaCareerIntelService.runDipaDetection(careers, careerIntel, remainingQuota, suppressedSignatures);
+
     if (result.added.length > 0) {
+      result.added.forEach((rec) => {
+        recordDipaLedgerAction("careers", "DISCOVERED", rec.careerTitle);
+      });
       const nextIntel = [...result.added, ...careerIntel];
       set({ careerIntel: nextIntel });
       writeCache({ ...readCache(), careerIntel: nextIntel });
     }
-    return { addedCount: result.added.length, totalScanned: result.totalScanned, quotaReached: false };
+    return {
+      addedCount: result.added.length,
+      totalScanned: result.totalScanned,
+      quotaReached: false,
+      noNewItems: result.noNewItems,
+    };
   },
 
   updateCareerIntelStatus: async (id, status, reviewNotes) => {
@@ -1891,7 +1920,11 @@ export const useApp = create<State>()((set, get) => ({
     if (!intel) return null;
     const newCareer = dipaCareerIntelService.createCareerFromIntelRecord(intel);
     await get().saveCareer(newCareer);
-    await get().updateCareerIntelStatus(intelId, "ACTIONED");
+    recordDipaLedgerAction("careers", "PUBLISHED", intel.careerTitle);
+    // Drop published record from active discovery queue
+    const nextIntel = get().careerIntel.filter((x) => x.id !== intelId);
+    set({ careerIntel: nextIntel });
+    writeCache({ ...readCache(), careerIntel: nextIntel });
     return newCareer;
   },
 
@@ -1902,24 +1935,38 @@ export const useApp = create<State>()((set, get) => ({
     if (!existing) return null;
     const updated = dipaCareerIntelService.applyIntelUpdateToCareer(intel, existing);
     await get().saveCareer(updated);
-    await get().updateCareerIntelStatus(intelId, "ACTIONED");
+    recordDipaLedgerAction("careers", "PUBLISHED", intel.careerTitle);
+    // Drop published record from active discovery queue
+    const nextIntel = get().careerIntel.filter((x) => x.id !== intelId);
+    set({ careerIntel: nextIntel });
+    writeCache({ ...readCache(), careerIntel: nextIntel });
     return updated;
   },
 
   /* ------------------------ Institution Intel ------------------------ */
   runDipaInstitutionIntelScan: async () => {
-    const remainingQuota = computeRemainingWeeklyQuota(get());
+    const remainingQuota = computeRemainingWeeklyQuota(get(), "institutions");
     if (remainingQuota <= 0) {
-      return { addedCount: 0, totalScanned: 0, quotaReached: true };
+      return { addedCount: 0, totalScanned: 0, quotaReached: true, noNewItems: false };
     }
     const { institutions, institutionIntel } = get();
-    const result = await dipaInstitutionIntelService.runDipaDetection(institutions, institutionIntel, remainingQuota);
+    const suppressedSignatures = getSuppressedSignatures(institutions, institutionIntel);
+    const result = await dipaInstitutionIntelService.runDipaDetection(institutions, institutionIntel, remainingQuota, suppressedSignatures);
+
     if (result.added.length > 0) {
+      result.added.forEach((rec) => {
+        recordDipaLedgerAction("institutions", "DISCOVERED", rec.institutionName);
+      });
       const nextIntel = [...result.added, ...institutionIntel];
       set({ institutionIntel: nextIntel });
       writeCache({ ...readCache(), institutionIntel: nextIntel });
     }
-    return { addedCount: result.added.length, totalScanned: result.totalScanned, quotaReached: false };
+    return {
+      addedCount: result.added.length,
+      totalScanned: result.totalScanned,
+      quotaReached: false,
+      noNewItems: result.noNewItems,
+    };
   },
 
   runUnifiedDipaScan: async () => {
@@ -1962,7 +2009,11 @@ export const useApp = create<State>()((set, get) => ({
     if (!intel) return null;
     const newInst = dipaInstitutionIntelService.createInstitutionFromIntelRecord(intel);
     await get().saveInstitution(newInst);
-    await get().updateInstitutionIntelStatus(intelId, "ACTIONED");
+    recordDipaLedgerAction("institutions", "PUBLISHED", intel.institutionName);
+    // Drop published record from active discovery queue
+    const nextIntel = get().institutionIntel.filter((x) => x.id !== intelId);
+    set({ institutionIntel: nextIntel });
+    writeCache({ ...readCache(), institutionIntel: nextIntel });
     return newInst;
   },
 
@@ -1973,7 +2024,11 @@ export const useApp = create<State>()((set, get) => ({
     if (!existing) return null;
     const updated = dipaInstitutionIntelService.applyIntelUpdateToInstitution(intel, existing);
     await get().saveInstitution(updated);
-    await get().updateInstitutionIntelStatus(intelId, "ACTIONED");
+    recordDipaLedgerAction("institutions", "PUBLISHED", intel.institutionName);
+    // Drop published record from active discovery queue
+    const nextIntel = get().institutionIntel.filter((x) => x.id !== intelId);
+    set({ institutionIntel: nextIntel });
+    writeCache({ ...readCache(), institutionIntel: nextIntel });
     return updated;
   },
   saveAnnouncement: async (a) => {

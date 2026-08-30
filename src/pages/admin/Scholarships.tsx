@@ -157,8 +157,12 @@ export default function AdminScholarships() {
     setScanning(true);
     try {
       const res = await runDipaScan();
-      if (res.addedCount > 0) {
-        toast.success(`Dipa scanned ${res.totalScanned} sources: Discovered ${res.addedCount} new intelligence updates!`);
+      if (res.quotaReached) {
+        toast.warning("Weekly quota exhausted: You have reached the limit of 10 scholarship discoveries for this week.");
+      } else if (res.addedCount > 0) {
+        toast.success(`Dipa scanned ${res.totalScanned} sources: Discovered ${res.addedCount} new scholarship updates!`);
+      } else if (res.noNewItems) {
+        toast.info("No new items found: All discovered scholarships in the scan pool have already been ingested or suppressed.");
       } else {
         toast.info(`Dipa scanned ${res.totalScanned} sources. All active intelligence records are up to date.`);
       }

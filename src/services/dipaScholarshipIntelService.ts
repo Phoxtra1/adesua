@@ -348,12 +348,17 @@ export const dipaScholarshipIntelService = {
   async runDipaDetection(
     existingScholarships: Scholarship[],
     currentIntel: ScholarshipIntelRecord[],
-    maxQuota: number = 10
-  ): Promise<{ added: ScholarshipIntelRecord[]; totalScanned: number }> {
+    maxQuota: number = 10,
+    suppressedSignatures?: Set<string>
+  ): Promise<{ added: ScholarshipIntelRecord[]; totalScanned: number; quotaReached: boolean; noNewItems: boolean }> {
+    if (maxQuota <= 0) {
+      return { added: [], totalScanned: APPROVED_SCHOLARSHIP_SOURCES.length, quotaReached: true, noNewItems: false };
+    }
+
     const timestamp = new Date().toISOString();
     const added: ScholarshipIntelRecord[] = [];
 
-    // Sync memory from currentIntel & existingScholarships
+    // Sync memory from currentIntel, existingScholarships, and suppressedSignatures
     currentIntel.forEach((rec) => {
       if (rec.officialApplicationUrl) dipaMemorySignatures.add(normalizeUrl(rec.officialApplicationUrl));
       if (rec.scholarshipTitle) dipaMemorySignatures.add(normalizeEntityName(rec.scholarshipTitle));
@@ -362,7 +367,11 @@ export const dipaScholarshipIntelService = {
       if (schol.website) dipaMemorySignatures.add(normalizeUrl(schol.website));
       if (schol.name) dipaMemorySignatures.add(normalizeEntityName(schol.name));
     });
+    if (suppressedSignatures) {
+      suppressedSignatures.forEach((sig) => dipaMemorySignatures.add(sig));
+    }
 
+    // Comprehensive dynamic discovery pool (15 scholarship programs)
     const dynamicDiscoveries: Partial<ScholarshipIntelRecord>[] = [
       {
         scholarshipTitle: "Ghana Scholarship Secretariat Foreign Tertiary Bursary 2026",
@@ -414,6 +423,125 @@ export const dipaScholarshipIntelService = {
         officialApplicationUrl: "https://www.campusfrance.org/en/eiffel-scholarship-program-of-excellence",
         sourceUrl: "https://www.campusfrance.org/en/eiffel-scholarship-program-of-excellence",
         confidence: 93,
+        isGhanaianOpportunity: false,
+      },
+      {
+        scholarshipTitle: "MTN Ghana Foundation Bright Scholarship 2026",
+        provider: "MTN Ghana Foundation",
+        institution: "All Public Tertiary & Technical Universities in Ghana",
+        country: "Ghana",
+        degreeLevel: "Undergraduate / HND / B.Tech",
+        academicProgrammes: "Supports STEM (Science, Technology, Engineering, Mathematics), ICT, Data Analytics, and TVET craft programs across Ghanaian public technical universities and traditional universities.",
+        description: "The MTN Bright Scholarship is a full financial award for brilliant but needy Ghanaian students pursuing first degrees or technical diplomas at public tertiary institutions.",
+        fundingCoverage: "GHS 10,000 / Academic Year (Tuition + Accommodation + Stipend + Laptop Computer)",
+        eligibilityRequirements: "Must be a first-year or continuing Ghanaian student in a public tertiary institution with strong academic records (WASSCE 6-12 or GPA 3.5+).",
+        openingDate: "2026-06-01T08:00:00Z",
+        applicationDeadline: "2026-09-30T17:00:00Z",
+        officialApplicationUrl: "https://mtn.com.gh/bright-scholarship",
+        sourceUrl: "https://mtn.com.gh/bright-scholarship-call-2026",
+        confidence: 96,
+        isGhanaianOpportunity: true,
+      },
+      {
+        scholarshipTitle: "Tullow Ghana Tertiary STEM Scholarship",
+        provider: "Tullow Oil Ghana",
+        institution: "KNUST, TTU, University of Ghana & Technical Universities",
+        country: "Ghana",
+        degreeLevel: "Undergraduate / HND / B.Tech / Postgrad",
+        academicProgrammes: "Focuses on Petroleum Engineering, Chemical Engineering, Mechatronics, Geomatic Engineering, and Applied Mathematics.",
+        description: "The Tullow STEM Initiative sponsors young Ghanaians from Western Region and across Ghana to build capacity in oil, gas, and renewable energy technology.",
+        fundingCoverage: "GHS 12,500 / Academic Year (Full Academic Fees + Books + Living Allowance)",
+        eligibilityRequirements: "Ghanaian nationals admitted for STEM programs with priority given to applicants from Western Region coastal communities.",
+        openingDate: "2026-07-15T09:00:00Z",
+        applicationDeadline: "2026-10-30T17:00:00Z",
+        officialApplicationUrl: "https://tullowghana.com/stem-scholarship",
+        sourceUrl: "https://tullowghana.com/stem-scholarship-2026",
+        confidence: 97,
+        isGhanaianOpportunity: true,
+      },
+      {
+        scholarshipTitle: "Valco Trust Fund Technical Education Bursary",
+        provider: "Valco Trust Fund",
+        institution: "Ghanaian Technical Institutes & Vocational Centers",
+        country: "Ghana",
+        degreeLevel: "TVET / Craft Certificates / HND",
+        academicProgrammes: "Covers trade certificates in Electrical Craft, Mechanical Engineering, Automobile Mechanics, Welding & Fabrication, and Agriculture.",
+        description: "The Valco Trust Fund Bursary provides target assistance to vocational and technical trade apprentices to complete TVET certifications.",
+        fundingCoverage: "GHS 4,500 / Academic Year (Tuition + Trade Workshop Toolkits)",
+        eligibilityRequirements: "Enrolled in an accredited Ghanaian technical institute with demonstrated financial need.",
+        openingDate: "2026-08-01T08:00:00Z",
+        applicationDeadline: "2026-10-25T17:00:00Z",
+        officialApplicationUrl: "https://valcotrustfund.org.gh/bursary",
+        sourceUrl: "https://valcotrustfund.org.gh/bursary-2026",
+        confidence: 94,
+        isGhanaianOpportunity: true,
+      },
+      {
+        scholarshipTitle: "Standard Chartered Futuremakers STEM Scholarship",
+        provider: "Standard Chartered Foundation",
+        institution: "University of Ghana & KNUST",
+        country: "Ghana",
+        degreeLevel: "Undergraduate / B.Tech",
+        academicProgrammes: "Computer Science, Data Science, Software Engineering, Financial Technology, Cyber Security.",
+        description: "Futuremakers STEM Scholarship supports young women and disadvantaged youth pursuing technology careers in West Africa.",
+        fundingCoverage: "GHS 9,500 / Academic Year (Tuition + Mentorship + Career Placement Support)",
+        eligibilityRequirements: "Female and underrepresented Ghanaian undergraduate students in tech disciplines with GPA 3.0+.",
+        openingDate: "2026-08-10T09:00:00Z",
+        applicationDeadline: "2026-11-05T17:00:00Z",
+        officialApplicationUrl: "https://sc.com/gh/futuremakers",
+        sourceUrl: "https://sc.com/gh/futuremakers-call-2026",
+        confidence: 95,
+        isGhanaianOpportunity: true,
+      },
+      {
+        scholarshipTitle: "Mastercard Foundation Scholars Program at University of Ghana",
+        provider: "Mastercard Foundation",
+        institution: "University of Ghana, Legon",
+        country: "Ghana",
+        degreeLevel: "Undergraduate Degree",
+        academicProgrammes: "Biological Sciences, Agriculture, Computer Science, Economics, Nursing, Engineering Sciences.",
+        description: "Provides full scholarships to academically talented young Africans with economic barriers to pursue tertiary education in Ghana.",
+        fundingCoverage: "USD 4,800 / Year (Tuition + On-Campus Housing + Monthly Allowance + Laptop)",
+        eligibilityRequirements: "African nationals demonstrating academic excellence, leadership potential, and proven financial need.",
+        openingDate: "2026-06-15T08:00:00Z",
+        applicationDeadline: "2026-10-15T17:00:00Z",
+        officialApplicationUrl: "https://mcf.ug.edu.gh/apply",
+        sourceUrl: "https://mcf.ug.edu.gh/call-2026",
+        confidence: 98,
+        isGhanaianOpportunity: true,
+      },
+      {
+        scholarshipTitle: "African Development Bank (AfDB) Japan Africa Dream Scholarship",
+        provider: "African Development Bank Group",
+        institution: "Selected Japanese & African Partner Universities",
+        country: "Japan / Africa",
+        degreeLevel: "Master's Degree / Research",
+        academicProgrammes: "Energy Systems, Agricultural Tech, Health Science, Sustainable Infrastructure, Data Analytics.",
+        description: "JADS program offers two-year Master's scholarships to high-achieving African scholars to study in energy, agritech, and engineering.",
+        fundingCoverage: "USD 22,000 / Year (Full Tuition + Airfare + Monthly Living Stipend + Health Insurance)",
+        eligibilityRequirements: "Citizens of AfDB member countries holding a Bachelor's degree in engineering or natural sciences with 2+ years work experience.",
+        openingDate: "2026-07-01T09:00:00Z",
+        applicationDeadline: "2026-10-31T23:59:59Z",
+        officialApplicationUrl: "https://www.afdb.org/en/about-us/careers/jads",
+        sourceUrl: "https://www.afdb.org/en/jads-2026",
+        confidence: 95,
+        isGhanaianOpportunity: false,
+      },
+      {
+        scholarshipTitle: "Commonwealth Shared Scholarships for West Africa",
+        provider: "Commonwealth Scholarship Commission UK",
+        institution: "Participating UK Universities",
+        country: "United Kingdom",
+        degreeLevel: "Master's Degree",
+        academicProgrammes: "Development Economics, Global Health, Environmental Sanitation, Renewable Energy, Food Security.",
+        description: "Jointly funded by the UK government and participating universities for scholars from low-income Commonwealth countries.",
+        fundingCoverage: "GBP 28,000 / Award (Full Tuition + Monthly Stipend + Airfare + Thesis Grant)",
+        eligibilityRequirements: "Commonwealth citizens from developing countries holding a 2:1 honours degree minimum.",
+        openingDate: "2026-10-01T09:00:00Z",
+        applicationDeadline: "2026-12-15T16:00:00Z",
+        officialApplicationUrl: "https://cscuk.fcdo.gov.uk/scholarships/commonwealth-shared-scholarships",
+        sourceUrl: "https://cscuk.fcdo.gov.uk/west-africa-2026",
+        confidence: 96,
         isGhanaianOpportunity: false,
       }
     ];
@@ -487,7 +615,8 @@ export const dipaScholarshipIntelService = {
       added.push(newIntelRecord);
     }
 
-    return { added, totalScanned: APPROVED_SCHOLARSHIP_SOURCES.length };
+    const noNewItems = added.length === 0 && maxQuota > 0;
+    return { added, totalScanned: APPROVED_SCHOLARSHIP_SOURCES.length, quotaReached: false, noNewItems };
   },
 
   /**
