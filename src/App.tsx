@@ -42,6 +42,7 @@ import UserNotifications from "./pages/dashboard/Notifications";
 import UserSettings from "./pages/dashboard/Settings";
 import UserProgress from "./pages/dashboard/Progress";
 import UserProfile from "./pages/dashboard/Profile";
+import CodePracticePage from "./pages/dashboard/CodePractice";
 
 // Admin pages (clean direct access, no auth blocks on /admin)
 import AdminOverview from "./pages/admin/Overview";
@@ -192,6 +193,8 @@ const App = () => (
 
           <Route path="/dashboard/subscription" element={<RequireUser><UserSubscription /></RequireUser>} />
           <Route path="/dashboard/notifications" element={<RequireUser><UserNotifications /></RequireUser>} />
+          <Route path="/dashboard/code-practice" element={<RequireUser><CodePracticePage /></RequireUser>} />
+          <Route path="/dashboard/code-practice/:lang" element={<RequireUser><CodePracticePage /></RequireUser>} />
 
           {/* Admin console section (Direct clean access, no auth blockers) */}
           <Route path="/admin" element={<AdminOverview />} />

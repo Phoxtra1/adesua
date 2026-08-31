@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Bookmark, Search, ExternalLink, ArrowLeft, ChevronRight, Library as LibraryIcon } from "lucide-react";
+import { Bookmark, Search, ExternalLink, ArrowLeft, ChevronRight, Library as LibraryIcon, Code2 } from "lucide-react";
 import { EmptyState } from "@/components/States";
 import { useEntitlement } from "@/hooks/useEntitlement";
 import { usePaystackCheckout } from "@/hooks/usePaystackCheckout";
@@ -271,7 +271,7 @@ export default function UserLibrary() {
           })}
         </div>
       ) : category === "ict" && !ictLevel ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {ICT_LEVELS.map((lv) => {
             const count = (grouped.get("ict") ?? []).filter((b) => resolveIctLevel(b.level) === lv).length;
             return (
@@ -296,6 +296,36 @@ export default function UserLibrary() {
               </button>
             );
           })}
+
+          {/* New Code Practice Card placed after Professionals */}
+          <button
+            onClick={() => {
+              if (!hasAccess("basic")) {
+                navigate("/dashboard/subscription");
+                return;
+              }
+              navigate("/dashboard/code-practice");
+            }}
+            className="group rounded-2xl border-2 border-purple-200 bg-gradient-to-br from-purple-50/80 to-purple-100/50 p-5 text-left shadow-sm transition-all hover:-translate-y-1 hover:shadow-md relative overflow-hidden"
+          >
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#5B3E96] text-white shadow-xs">
+                <Code2 className="h-5 w-5" />
+              </div>
+              <Badge className="bg-purple-200/80 text-[#5B3E96] border-none text-[10px] font-bold">
+                ✨ BASIC PLAN
+              </Badge>
+            </div>
+            <h3 className="font-serif text-base font-bold text-slate-900 group-hover:text-[#5B3E96]">
+              Code Practice
+            </h3>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Interactive coding & web development environment
+            </p>
+            <p className="mt-3 text-[11px] font-bold text-[#5B3E96]">
+              Powered by Amineva Global →
+            </p>
+          </button>
         </div>
       ) : list.length === 0 ? (
         <EmptyState title="No learning materials here yet" description="Published materials for this category will appear here." />
