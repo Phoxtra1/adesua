@@ -404,13 +404,11 @@ Deno.serve(async (req) => {
         },
         commissions: (commissions || []).map((c) => ({
           id: c.id,
-          payment_reference: c.payment_reference,
-          subscription_plan: c.subscription_plan,
-          qualifying_amount: Number(c.qualifying_amount),
+          commission_reference: `COM-${c.id.slice(0, 8)}`,
           commission_amount: Number(c.commission_amount),
           currency: c.currency || "GHS",
-          status: c.status,
-          payment_date: c.payment_date,
+          status: String(c.status || "AVAILABLE").toUpperCase(),
+          earned_at: c.payment_date || c.created_at,
         })),
         withdrawals: (withdrawals || []).map((w) => ({
           id: w.id,
@@ -565,7 +563,7 @@ Deno.serve(async (req) => {
     }
 
     // ------------------------------------------------------------------------
-    // 7. REQUEST WITHDRAWAL & INITIATE PAYSTACK TRANSFER
+    // 7. REQUEST WITHDRAWAL (SUBMIT FOR ADMIN APPROVAL & RESERVE BALANCE)
     // ------------------------------------------------------------------------
     if (action === "request-withdrawal") {
       const referrerId = String(body.referrer_id || "");
@@ -575,7 +573,17 @@ Deno.serve(async (req) => {
         return json({ error: "Please enter a valid withdrawal amount." }, 400);
       }
 
-      if (!paystackKey) return json({ error: "Paystack secret key is missing." }, 500);
+      // Fetch admin payout limits or use production defaults
+      const MIN_PAYOUT = 50;
+      const MAX_PAYOUT = 5000;
+
+      if (withdrawAmount < MIN_PAYOUT) {
+        return json({ error: `Minimum payout request threshold is GHS ${MIN_PAYOUT}.` }, 400);
+      }
+
+      if (withdrawAmount > MAX_PAYOUT) {
+        return json({ error: `Maximum single payout request limit is GHS ${MAX_PAYOUT}.` }, 400);
+      }
 
       // Fetch referrer balance & saved payout recipient
       const { data: ref } = await admin
@@ -604,7 +612,7 @@ Deno.serve(async (req) => {
         return json({ error: "Please save your Mobile Money or Bank payout details before requesting withdrawal." }, 400);
       }
 
-      // Reserve withdrawal amount immediately to prevent duplicate requests
+      // Move funds from available_balance to reserved_balance
       const newAvailable = availableBalance - withdrawAmount;
       const newReserved = Number(ref.reserved_balance || 0) + withdrawAmount;
 
@@ -624,19 +632,19 @@ Deno.serve(async (req) => {
           withdrawal_reference: withdrawalRef,
           referrer_id: referrerId,
           amount: withdrawAmount,
-          currency: "GHS",
+          currency: payoutDetails.currency || "GHS",
           payout_type: payoutDetails.payout_type,
           account_name: payoutDetails.account_name,
           account_number: payoutDetails.account_number,
           bank_or_network_name: payoutDetails.bank_or_network_name,
           paystack_recipient_code: payoutDetails.paystack_recipient_code,
-          status: "processing",
+          status: "PAYOUT_REQUESTED",
         })
         .select("*")
         .single();
 
       if (insertErr || !withdrawalRecord) {
-        // Rollback reservation
+        // Rollback reservation if insert fails
         await admin
           .from("referrers")
           .update({
@@ -644,101 +652,16 @@ Deno.serve(async (req) => {
             reserved_balance: ref.reserved_balance || 0,
           })
           .eq("id", referrerId);
-        return json({ error: "Failed to create withdrawal record." }, 500);
+        return json({ error: "Failed to submit payout request." }, 500);
       }
-
-      // Initiate Paystack Transfer (subunits in pesewas: Math.round(amount * 100))
-      const transferPayload = {
-        source: "balance",
-        amount: Math.round(withdrawAmount * 100),
-        recipient: payoutDetails.paystack_recipient_code,
-        reference: withdrawalRef,
-        reason: `Adesua Referral Commission Payout to ${payoutDetails.account_name}`,
-      };
-
-      const tRes = await fetch("https://api.paystack.co/transfer", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${paystackKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(transferPayload),
-      });
-
-      const tData = await tRes.json().catch(() => null);
-
-      if (!tRes.ok || !tData?.status) {
-        const failureMsg = tData?.message || "Paystack transfer request failed.";
-
-        // Restore reserved balance on transfer initiation error
-        await admin
-          .from("referrers")
-          .update({
-            available_balance: availableBalance,
-            reserved_balance: ref.reserved_balance || 0,
-          })
-          .eq("id", referrerId);
-
-        await admin
-          .from("referral_withdrawals")
-          .update({
-            status: "failed",
-            failure_reason: failureMsg,
-          })
-          .eq("id", withdrawalRecord.id);
-
-        return json({ error: `Paystack Transfer Error: ${failureMsg}` }, 400);
-      }
-
-      const transferCode = tData.data?.transfer_code || "";
-      const pStatus = tData.data?.status || "processing";
-
-      // If transfer status is immediately "success", finalize deduction!
-      if (pStatus === "success") {
-        await admin
-          .from("referral_withdrawals")
-          .update({
-            paystack_transfer_code: transferCode,
-            status: "successful",
-            completed_at: new Date().toISOString(),
-          })
-          .eq("id", withdrawalRecord.id);
-
-        await admin
-          .from("referrers")
-          .update({
-            reserved_balance: Math.max(0, newReserved - withdrawAmount),
-            total_paid_out: Number(ref.total_paid_out || 0) + withdrawAmount,
-          })
-          .eq("id", referrerId);
-
-        return json({
-          status: "success",
-          message: "Transfer executed successfully via Paystack!",
-          withdrawal: {
-            reference: withdrawalRef,
-            amount: withdrawAmount,
-            status: "successful",
-          },
-        });
-      }
-
-      // Otherwise transfer is in-flight (pending / processing)
-      await admin
-        .from("referral_withdrawals")
-        .update({
-          paystack_transfer_code: transferCode,
-          status: "processing",
-        })
-        .eq("id", withdrawalRecord.id);
 
       return json({
         status: "success",
-        message: "Paystack Transfer initiated! Final confirmation pending.",
+        message: "Payout request submitted successfully! Pending Adesua administrator review & approval.",
         withdrawal: {
           reference: withdrawalRef,
           amount: withdrawAmount,
-          status: "processing",
+          status: "PAYOUT_REQUESTED",
         },
       });
     }

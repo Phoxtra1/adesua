@@ -259,30 +259,27 @@ Deno.serve(async (req) => {
           .maybeSingle();
 
         if (!existingComm) {
-          // Convert qualifying subscription amount to Ghanaian Cedis (GHS)
-          const USD_TO_GHS = 15.5;
-          let qualifyingGhs = 0;
+          // Determine actual paid currency & verified transaction amount directly from Paystack event data
+          const eventData = body?.data || {};
+          const verifiedCurrency = String(eventData?.currency || record?.currency || "GHS").toUpperCase();
+          const verifiedAmount = Number(
+            eventData?.amount
+              ? eventData.amount / 100
+              : record?.amount_local || record?.amount_usd || 0
+          );
 
-          if (record.currency === "GHS" && record.amount_local) {
-            qualifyingGhs = Number(record.amount_local);
-          } else if (record.amount_usd && Number(record.amount_usd) > 0) {
-            qualifyingGhs = Number(record.amount_usd) * USD_TO_GHS;
-          } else if (record.amount_local && Number(record.amount_local) > 0) {
-            qualifyingGhs = Number(record.amount_local);
-          }
-
-          const commissionAmount = Math.round(qualifyingGhs * 0.10 * 100) / 100;
+          const commissionAmount = Math.round(verifiedAmount * 0.10 * 100) / 100;
 
           await admin.from("referral_commissions").insert({
             referrer_id: refLink.referrer_id,
             learner_id: record.user_id,
             payment_reference: reference,
             subscription_plan: record.plan || "subscription",
-            qualifying_amount: Math.round(qualifyingGhs * 100) / 100,
+            qualifying_amount: Math.round(verifiedAmount * 100) / 100,
             commission_rate: 0.10,
             commission_amount: commissionAmount,
-            currency: "GHS",
-            status: "available",
+            currency: verifiedCurrency,
+            status: "AVAILABLE",
             payment_date: new Date().toISOString(),
             settled_at: new Date().toISOString(),
           });

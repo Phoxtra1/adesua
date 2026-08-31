@@ -912,10 +912,9 @@ export default function ReferralPortal() {
                       <table className="w-full text-xs text-left">
                         <thead className="bg-slate-50 text-slate-700 font-bold uppercase tracking-wider text-[10px] border-b">
                           <tr>
-                            <th className="py-3 px-4">Date</th>
-                            <th className="py-3 px-4">Subscription Plan</th>
-                            <th className="py-3 px-4">Qualifying Payment</th>
-                            <th className="py-3 px-4">10% Commission</th>
+                            <th className="py-3 px-4">Date Earned</th>
+                            <th className="py-3 px-4">Commission Reference</th>
+                            <th className="py-3 px-4">Commission Earned</th>
                             <th className="py-3 px-4">Status</th>
                           </tr>
                         </thead>
@@ -923,26 +922,25 @@ export default function ReferralPortal() {
                           {commissions.map((c) => (
                             <tr key={c.id} className="hover:bg-slate-50/80">
                               <td className="py-3 px-4 text-slate-600 font-mono">
-                                {new Date(c.payment_date).toLocaleDateString()}
+                                {new Date(c.earned_at || c.payment_date).toLocaleDateString()}
                               </td>
-                              <td className="py-3 px-4 font-bold text-slate-900 uppercase">
-                                {c.subscription_plan} Plan
-                              </td>
-                              <td className="py-3 px-4 font-semibold text-slate-800">
-                                {c.currency} {c.qualifying_amount.toFixed(2)}
+                              <td className="py-3 px-4 font-bold font-mono text-purple-800 uppercase">
+                                {c.commission_reference || `COM-${c.id.slice(0, 8)}`}
                               </td>
                               <td className="py-3 px-4 font-extrabold text-emerald-700 text-sm">
-                                +{c.currency} {c.commission_amount.toFixed(2)}
+                                +{c.currency || "GHS"} {Number(c.commission_amount || 0).toFixed(2)}
                               </td>
                               <td className="py-3 px-4">
                                 <Badge
                                   className={
-                                    c.status === "available"
+                                    String(c.status).toUpperCase() === "AVAILABLE" || String(c.status).toUpperCase() === "PAID"
                                       ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                                      : String(c.status).toUpperCase() === "REVERSED"
+                                      ? "bg-rose-100 text-rose-800 border-rose-200"
                                       : "bg-amber-100 text-amber-800 border-amber-200"
                                   }
                                 >
-                                  {c.status}
+                                  {String(c.status || "AVAILABLE").toUpperCase()}
                                 </Badge>
                               </td>
                             </tr>

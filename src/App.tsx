@@ -49,6 +49,7 @@ import CodePracticePage from "./pages/dashboard/CodePractice";
 import AdminOverview from "./pages/admin/Overview";
 import AdminAnalytics from "./pages/admin/Analytics";
 import AdminUsers from "./pages/admin/Users";
+import AdminReferrals from "./pages/admin/Referrals";
 import AdminBilling from "./pages/admin/Billing";
 import AdminMaterials from "./pages/admin/Materials";
 import AdminCareers from "./pages/admin/Careers";
@@ -240,6 +241,8 @@ const App = () => (
           <Route path="/admin/users/:id/activity" element={<AdminUsers />} />
           <Route path="/admin/users/:id/approval" element={<AdminUsers />} />
           <Route path="/admin/users/:id/request-info" element={<AdminUsers />} />
+
+          <Route path="/admin/referrals" element={<AdminReferrals />} />
 
           <Route path="/admin/settings" element={<AdminSettings />} />
           <Route path="/admin/settings/platform" element={<AdminSettings />} />

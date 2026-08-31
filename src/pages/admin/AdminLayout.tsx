@@ -21,6 +21,7 @@ import {
   ChevronRight,
   ShieldCheck,
   Video,
+  Share2,
 } from "lucide-react";
 import { useState } from "react";
 import { LanguageSelector } from "@/components/LanguageSelector";
@@ -29,6 +30,7 @@ const nav = [
   { key: "overview", path: "/admin", label: "Overview", icon: LayoutDashboard },
   { key: "analytics", path: "/admin/analytics", label: "Analytics", icon: LineChart },
   { key: "users", path: "/admin/users", label: "Users & Approvals", icon: Users },
+  { key: "referrals", path: "/admin/referrals", label: "Referral & Finance", icon: Share2 },
   { key: "feedback", path: "/admin/feedback", label: "User Feedback", icon: MessageSquare },
   { key: "demo-video", path: "/admin/demo-video", label: "Demo Video", icon: Video },
   { key: "materials", path: "/admin/learning-materials", label: "Learning Materials", icon: BookOpen },
