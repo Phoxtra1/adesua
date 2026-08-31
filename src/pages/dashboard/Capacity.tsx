@@ -857,9 +857,6 @@ export default function UserCapacity() {
               <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-[10px] uppercase tracking-wider px-2.5 py-0.5">
                 Growth Plan Feature
               </Badge>
-              <Badge className="bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold text-[10px] uppercase tracking-wider px-2.5 py-0.5 flex items-center gap-1">
-                <Sparkles className="h-3 w-3 text-amber-400" /> Backed by Dipa AI
-              </Badge>
               <span className="text-xs text-purple-200 font-medium">8-Stage Challenge Framework</span>
             </div>
             <h1 className="font-serif text-3xl font-extrabold tracking-tight flex items-center gap-2.5 text-white">
@@ -867,7 +864,7 @@ export default function UserCapacity() {
               Capacity
             </h1>
             <p className="text-xs sm:text-sm text-slate-200 leading-relaxed font-normal">
-              Capacity develops your ability to think deeply, analyze situations, make decisions, solve problems, create, adapt and turn ideas into action. Powered and backed by Dipa AI logic to evaluate your authentic thinking.
+              Capacity develops your ability to think deeply, analyze situations, make decisions, solve problems, create, adapt and turn ideas into action through authentic reasoning.
             </p>
           </div>
 
@@ -1009,7 +1006,7 @@ export default function UserCapacity() {
                   <div className="flex items-center justify-between">
                     <Badge className={selectedStage.badgeBg}>Stage {selectedStage.number} of 8</Badge>
                     <span className="text-xs font-mono font-bold text-slate-600 flex items-center gap-1">
-                      <Sparkles className="h-3 w-3 text-purple-600" /> Dipa Backed Evaluation
+                      <Sparkles className="h-3 w-3 text-purple-600" /> Structured Evaluation
                     </span>
                   </div>
                   <CardTitle className="font-serif text-2xl font-bold text-slate-900 mt-2">
@@ -1100,9 +1097,6 @@ export default function UserCapacity() {
             <div>
               <h2 className="font-serif text-xl font-bold text-slate-900 flex items-center gap-2">
                 Challenge-Driven Capacity Engine
-                <Badge variant="outline" className="text-[10px] border-purple-300 text-[#5B3E96] font-bold">
-                  Dipa AI Backed
-                </Badge>
               </h2>
               <p className="text-xs text-muted-foreground">
                 Work through structured situations following: Understand → Think Deeper → Analyze → Decide → Solve → Create → Reflect
@@ -1187,7 +1181,7 @@ export default function UserCapacity() {
                   Stage: {currentStep.stageId.toUpperCase()}
                 </Badge>
                 <span className="text-xs text-muted-foreground flex items-center gap-1">
-                  <Sparkles className="h-3.5 w-3.5 text-purple-600" /> Dipa AI Reasoning Assessor
+                  <Sparkles className="h-3.5 w-3.5 text-purple-600" /> Reasoning Assessor
                 </span>
               </div>
               <CardTitle className="font-serif text-xl font-bold text-slate-900 mt-1">
@@ -1243,7 +1237,7 @@ export default function UserCapacity() {
                 <div className="rounded-xl border bg-purple-50/80 p-4 text-xs space-y-1.5 border-purple-200">
                   <div className="flex items-center gap-1.5 text-[#5B3E96] font-bold">
                     <Sparkles className="h-4 w-4 text-amber-500" />
-                    <span>Dipa AI Reasoning Feedback</span>
+                    <span>Reasoning Feedback</span>
                   </div>
                   <p className="text-slate-800 leading-relaxed">{stepFeedback[currentStep.number]}</p>
                 </div>
@@ -1260,11 +1254,11 @@ export default function UserCapacity() {
                 >
                   {evaluating ? (
                     <>
-                      <RefreshCw className="h-3.5 w-3.5 animate-spin" /> Dipa AI Evaluating...
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" /> Evaluating...
                     </>
                   ) : (
                     <>
-                      <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Dipa AI Reasoning Evaluation
+                      <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Reasoning Evaluation
                     </>
                   )}
                 </Button>
@@ -1314,9 +1308,6 @@ export default function UserCapacity() {
                 <div>
                   <CardTitle className="font-serif text-2xl font-bold text-slate-900 flex items-center gap-2">
                     Think Deeper Studio
-                    <Badge className="bg-purple-100 text-[#5B3E96] border-purple-200 text-[10px]">
-                      Backed by Dipa AI
-                    </Badge>
                   </CardTitle>
                   <CardDescription className="text-xs text-muted-foreground">
                     Belongs inside the THINK stage. Strengthen your ability to go beyond first responses and examine assumptions deeply.
@@ -1363,7 +1354,7 @@ export default function UserCapacity() {
               {thinkDeeperResult && !aiFlaggedThinkDeeper && (
                 <div className="rounded-2xl border bg-gradient-to-r from-purple-50 to-indigo-50 p-5 space-y-2 border-purple-200">
                   <h4 className="font-bold text-xs text-[#5B3E96] uppercase tracking-wider flex items-center gap-1.5">
-                    <Sparkles className="h-4 w-4 text-amber-500" /> Dipa AI Socratic Analysis
+                    <Sparkles className="h-4 w-4 text-amber-500" /> Socratic Analysis
                   </h4>
                   <p className="text-xs text-slate-800 leading-relaxed">{thinkDeeperResult}</p>
                 </div>
@@ -1377,11 +1368,11 @@ export default function UserCapacity() {
                 >
                   {analyzingThinkDeeper ? (
                     <>
-                      <RefreshCw className="h-3.5 w-3.5 animate-spin" /> Dipa AI Analyzing...
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" /> Analyzing...
                     </>
                   ) : (
                     <>
-                      <Brain className="h-3.5 w-3.5 text-purple-200" /> Run Dipa AI Socratic Analysis
+                      <Brain className="h-3.5 w-3.5 text-purple-200" /> Run Socratic Analysis
                     </>
                   )}
                 </Button>
@@ -1397,7 +1388,7 @@ export default function UserCapacity() {
               <h2 className="font-serif text-xl font-bold text-slate-900 flex items-center gap-2">
                 Demonstrated Capacity Outputs
                 <Badge className="bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                  Verified by Dipa AI
+                  Verified Output
                 </Badge>
               </h2>
               <p className="text-xs text-muted-foreground">
@@ -1457,7 +1448,7 @@ export default function UserCapacity() {
                   <div className="text-[10px] text-muted-foreground flex items-center justify-between border-t pt-2">
                     <span>Completed {new Date(b.completedAt).toLocaleDateString()}</span>
                     <span className="text-emerald-700 font-bold flex items-center gap-1">
-                      <CheckCircle2 className="h-3 w-3" /> Backed by Dipa AI
+                      <CheckCircle2 className="h-3 w-3" /> Verified Output
                     </span>
                   </div>
                 </Card>

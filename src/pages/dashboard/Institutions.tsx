@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { Link } from "react-router-dom";
 import { useApp, useSaved } from "@/lib/store";
 import { UserLayout } from "./UserLayout";
 import { Input } from "@/components/ui/input";
@@ -17,6 +18,7 @@ import {
   Wrench,
   Award,
   Sparkles,
+  ShieldCheck,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/States";
@@ -136,11 +138,28 @@ export default function UserInstitutions() {
 
   return (
     <UserLayout activeKey="institutions">
-      <div className="mb-6">
-        <h1 className="display text-2xl font-semibold text-[#0F172A]">Explore Institutions</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          SHS, TVET Centers, Technical Universities, Universities, Apprenticeships, and Training Programs
-        </p>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="display text-2xl font-semibold text-[#0F172A]">Explore Institutions</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            SHS, TVET Centers, Technical Universities, Universities, Apprenticeships, and Training Programs
+          </p>
+        </div>
+
+        {/* Institutional Onboarding Quick Access */}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild size="sm" className="bg-[#E87A24] hover:bg-[#0F172A] text-white font-bold text-xs gap-1.5 shadow-xs">
+            <Link to="/institution/register">
+              <ShieldCheck className="h-4 w-4" /> Register Institution
+            </Link>
+          </Button>
+
+          <Button asChild size="sm" variant="outline" className="border-purple-300 text-[#5B3E96] hover:bg-purple-50 font-bold text-xs gap-1.5">
+            <Link to="/institution/portal">
+              <Building2 className="h-4 w-4" /> Institution Portal
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <div className="relative mb-6 max-w-md">
