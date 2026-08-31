@@ -52,20 +52,32 @@ import {
   getOrCreateReferrerForUser,
 } from "@/lib/referral";
 import { useApp } from "@/lib/store";
-import { AuthDialog } from "@/components/site/AuthDialog";
 
 export default function ReferralPortal() {
-  const currentUserId = useApp((s) => s.currentUserId);
-  const user = useApp((s) => s.users.find((u) => u.id === currentUserId));
-  const signOut = useApp((s) => s.signOut);
-  const [authOpen, setAuthOpen] = useState(false);
-  const [authTab, setAuthTab] = useState<"signin" | "signup">("signup");
-  const openAuth = (tab: "signin" | "signup") => {
-    setAuthTab(tab);
-    setAuthOpen(true);
-  };
+  // Referrer Auth state (Dedicated Session for Partners, Teachers, Affiliates, Students)
+  const [referrer, setReferrer] = useState<ReferrerProfile | null>(() => {
+    try {
+      const saved = localStorage.getItem("adesua_referrer_session");
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
 
-  const [referrer, setReferrer] = useState<ReferrerProfile | null>(null);
+  const [authTab, setAuthTab] = useState<"register" | "login">("register");
+
+  // Registration form
+  const [regFullName, setRegFullName] = useState("");
+  const [regPhone, setRegPhone] = useState("");
+  const [regPassword, setRegPassword] = useState("");
+
+  // Login form
+  const [loginPhone, setLoginPhone] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+
+  // Loading & error states
+  const [busy, setBusy] = useState(false);
+  const [authError, setAuthError] = useState("");
 
   // Dashboard Data
   const [commissions, setCommissions] = useState<CommissionRecord[]>([]);
@@ -110,22 +122,28 @@ export default function ReferralPortal() {
     captureReferralParam();
   }, []);
 
-  // Sync main Adesua user profile with referrer profile automatically
+  // Sync dashboard data on load when referrer is present
   useEffect(() => {
-    if (user) {
-      getOrCreateReferrerForUser(user.id, user.name, user.adesuaId)
-        .then((ref) => {
-          setReferrer(ref);
-          fetchDashboardData(ref.id);
-          fetchPaystackChannels();
-        })
-        .catch((err) => {
-          console.error("Failed to sync referrer profile:", err);
-        });
-    } else {
-      setReferrer(null);
+    if (referrer?.id) {
+      fetchDashboardData(referrer.id);
+      fetchPaystackChannels();
     }
-  }, [user?.id]);
+  }, [referrer?.id]);
+
+  const saveSession = (profile: ReferrerProfile) => {
+    setReferrer(profile);
+    try {
+      localStorage.setItem("adesua_referrer_session", JSON.stringify(profile));
+    } catch {}
+  };
+
+  const logout = () => {
+    setReferrer(null);
+    try {
+      localStorage.removeItem("adesua_referrer_session");
+    } catch {}
+    toast.success("Logged out of Referrer Portal.");
+  };
 
   const fetchDashboardData = async (refId: string) => {
     setLoadingDashboard(true);
@@ -165,6 +183,88 @@ export default function ReferralPortal() {
       }
     } catch (_) {
       // Fallbacks kept
+    }
+  };
+
+  // Referrer Registration Submit
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError("");
+    setBusy(true);
+
+    try {
+      const res = await callReferralApi("register", {
+        full_name: regFullName,
+        phone_number: regPhone,
+        password: regPassword,
+      });
+
+      setBusy(false);
+      if (res.referrer) {
+        saveSession(res.referrer);
+        toast.success("Referrer Partner Account Created! Welcome to Adesua Earnings.");
+        setPasskeyModalOpen(true);
+      }
+    } catch (err: any) {
+      setBusy(false);
+      setAuthError(err.message || "Failed to create referrer account.");
+    }
+  };
+
+  // Referrer Login Submit
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError("");
+    setBusy(true);
+
+    try {
+      const res = await callReferralApi("login", {
+        phone_number: loginPhone,
+        password: loginPassword,
+      });
+
+      setBusy(false);
+      if (res.referrer) {
+        saveSession(res.referrer);
+        toast.success("Welcome back to your Referrer Dashboard!");
+      }
+    } catch (err: any) {
+      setBusy(false);
+      setAuthError(err.message || "Invalid phone number or password.");
+    }
+  };
+
+  // Optional Passkey Security Login (WebAuthn)
+  const handlePasskeyLogin = async () => {
+    if (!navigator.credentials || !window.PublicKeyCredential) {
+      toast.error("Passkeys are not supported on this browser/device.");
+      return;
+    }
+
+    try {
+      const challenge = new Uint8Array(32);
+      crypto.getRandomValues(challenge);
+
+      const credential = (await navigator.credentials.get({
+        publicKey: {
+          challenge,
+          userVerification: "preferred",
+          timeout: 60000,
+        },
+      })) as PublicKeyCredential;
+
+      if (credential) {
+        const rawId = credential.id;
+        const res = await callReferralApi("passkey-login", { credential_id: rawId });
+
+        if (res.referrer) {
+          saveSession(res.referrer);
+          toast.success("Passkey authentication successful! Welcome back.");
+        }
+      }
+    } catch (err: any) {
+      console.warn("Passkey login canceled:", err);
+      toast.error("Passkey authentication failed or was canceled.");
     }
   };
 
@@ -329,18 +429,18 @@ export default function ReferralPortal() {
           </Link>
 
           <div className="flex items-center gap-4">
-            {user ? (
+            {referrer ? (
               <div className="flex items-center gap-3">
                 <span className="hidden sm:inline-block text-xs font-bold text-slate-700">
-                  Partner: <span className="text-[#5B3E96]">{user.name}</span> ({user.adesuaId})
+                  Partner: <span className="text-[#5B3E96]">{referrer.full_name}</span>
                 </span>
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => signOut("manual")}
+                  onClick={logout}
                   className="text-xs border-slate-300 hover:bg-slate-100 font-semibold gap-1.5"
                 >
-                  <LogOut className="h-3.5 w-3.5" /> Sign Out
+                  <LogOut className="h-3.5 w-3.5" /> Log Out
                 </Button>
               </div>
             ) : (
@@ -348,14 +448,14 @@ export default function ReferralPortal() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => openAuth("signin")}
+                  onClick={() => setAuthTab("login")}
                   className="text-xs font-semibold"
                 >
                   Sign In
                 </Button>
                 <Button
                   size="sm"
-                  onClick={() => openAuth("signup")}
+                  onClick={() => setAuthTab("register")}
                   className="bg-[#E87A24] hover:bg-[#0F172A] text-white text-xs font-bold"
                 >
                   Join Partner Program
@@ -439,34 +539,132 @@ export default function ReferralPortal() {
               </Card>
             </div>
 
-            {/* Main Call to Action Card using Main Adesua Auth */}
-            <div className="max-w-md mx-auto bg-white rounded-3xl border border-slate-200 p-8 shadow-md space-y-6 text-center">
-              <div className="space-y-2">
-                <div className="h-12 w-12 rounded-2xl bg-purple-100 flex items-center justify-center text-[#5B3E96] mx-auto">
-                  <Sparkles className="h-6 w-6" />
-                </div>
+            {/* Dedicated Referrer Account Card */}
+            <div className="max-w-md mx-auto bg-white rounded-3xl border border-slate-200 p-8 shadow-md space-y-6">
+              <div className="text-center space-y-2">
                 <h2 className="text-xl font-bold font-serif">Referrer Partner Portal</h2>
-                <p className="text-xs text-slate-500">
-                  Access your referral link and earnings dashboard using your standard Adesua Account.
-                </p>
+                <p className="text-xs text-slate-500">Create a partner account or sign in to your earnings dashboard</p>
               </div>
 
-              <div className="space-y-3 pt-2">
-                <Button
-                  onClick={() => openAuth("signup")}
-                  className="w-full bg-[#E87A24] hover:bg-[#0F172A] text-white font-bold h-11 text-xs shadow-xs"
-                >
-                  Join Partner Program (Create Account)
-                </Button>
+              <Tabs value={authTab} onValueChange={(v) => setAuthTab(v as any)} className="w-full">
+                <TabsList className="grid grid-cols-2 w-full">
+                  <TabsTrigger value="register" className="text-xs font-bold">Create Account</TabsTrigger>
+                  <TabsTrigger value="login" className="text-xs font-bold">Sign In</TabsTrigger>
+                </TabsList>
 
-                <Button
-                  onClick={() => openAuth("signin")}
-                  variant="outline"
-                  className="w-full border-slate-300 font-bold h-11 text-xs text-slate-800 hover:bg-slate-50"
-                >
-                  Sign In with Adesua ID & PIN
-                </Button>
-              </div>
+                {authError && (
+                  <div className="mt-4 flex items-center gap-2 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800 font-medium">
+                    <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+                    <span>{authError}</span>
+                  </div>
+                )}
+
+                {/* REGISTER TAB */}
+                <TabsContent value="register" className="space-y-4 pt-4">
+                  <form onSubmit={handleRegister} className="space-y-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="regName" className="text-xs font-bold">Full Name *</Label>
+                      <Input
+                        id="regName"
+                        value={regFullName}
+                        onChange={(e) => setRegFullName(e.target.value)}
+                        placeholder="e.g. Kwame Asante"
+                        className="h-10 text-xs"
+                        required
+                        disabled={busy}
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="regPhone" className="text-xs font-bold">Phone Number (Private Login) *</Label>
+                      <Input
+                        id="regPhone"
+                        type="tel"
+                        value={regPhone}
+                        onChange={(e) => setRegPhone(e.target.value)}
+                        placeholder="e.g. 0241234567"
+                        className="h-10 text-xs"
+                        required
+                        disabled={busy}
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="regPass" className="text-xs font-bold">Password *</Label>
+                      <Input
+                        id="regPass"
+                        type="password"
+                        value={regPassword}
+                        onChange={(e) => setRegPassword(e.target.value)}
+                        placeholder="At least 6 characters"
+                        className="h-10 text-xs"
+                        required
+                        disabled={busy}
+                      />
+                    </div>
+
+                    <Button
+                      type="submit"
+                      disabled={busy}
+                      className="w-full bg-[#E87A24] hover:bg-[#0F172A] text-white font-bold h-11 text-xs shadow-xs"
+                    >
+                      {busy ? "Creating Account..." : "Create Account & Start Earning"}
+                    </Button>
+                  </form>
+                </TabsContent>
+
+                {/* LOGIN TAB */}
+                <TabsContent value="login" className="space-y-4 pt-4">
+                  <form onSubmit={handleLogin} className="space-y-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="loginPhone" className="text-xs font-bold">Phone Number *</Label>
+                      <Input
+                        id="loginPhone"
+                        type="tel"
+                        value={loginPhone}
+                        onChange={(e) => setLoginPhone(e.target.value)}
+                        placeholder="0241234567"
+                        className="h-10 text-xs"
+                        required
+                        disabled={busy}
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="loginPass" className="text-xs font-bold">Password *</Label>
+                      <Input
+                        id="loginPass"
+                        type="password"
+                        value={loginPassword}
+                        onChange={(e) => setLoginPassword(e.target.value)}
+                        placeholder="Enter your password"
+                        className="h-10 text-xs"
+                        required
+                        disabled={busy}
+                      />
+                    </div>
+
+                    <Button
+                      type="submit"
+                      disabled={busy}
+                      className="w-full bg-[#5B3E96] hover:bg-slate-900 text-white font-bold h-11 text-xs shadow-xs"
+                    >
+                      {busy ? "Authenticating..." : "Sign In to Dashboard"}
+                    </Button>
+
+                    <div className="pt-2 border-t border-slate-100 text-center">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={handlePasskeyLogin}
+                        className="text-xs text-slate-600 hover:text-slate-900 font-semibold gap-1.5"
+                      >
+                        <KeyRound className="h-4 w-4 text-[#5B3E96]" /> Sign In with Passkey / Biometrics
+                      </Button>
+                    </div>
+                  </form>
+                </TabsContent>
+              </Tabs>
             </div>
           </div>
         ) : (
@@ -1050,7 +1248,6 @@ export default function ReferralPortal() {
           </div>
         </DialogContent>
       </Dialog>
-      <AuthDialog open={authOpen} onOpenChange={setAuthOpen} defaultTab={authTab} />
     </div>
   );
 }
