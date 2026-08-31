@@ -747,7 +747,18 @@ Deno.serve(async (req) => {
     // 8. STORE LEARNER REFERRAL LINKAGE (UPON LEARNER REGISTER)
     // ------------------------------------------------------------------------
     if (action === "link-learner-referral") {
-      const learnerId = String(body.learner_id || "");
+      const rawLearner = String(body.learner_id || "");
+      let learnerId = rawLearner;
+      // The client may send an Adesua ID (ADS-123456) instead of the auth UUID.
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawLearner)) {
+        const { data: prof } = await admin
+          .from("profiles")
+          .select("id")
+          .eq("adesua_id", rawLearner.toUpperCase())
+          .maybeSingle();
+        if (!prof) return json({ error: "Learner profile not found." }, 404);
+        learnerId = prof.id;
+      }
       const referralCode = String(body.referral_code || "").trim();
 
       if (!learnerId || !referralCode) {
