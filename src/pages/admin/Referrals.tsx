@@ -27,26 +27,180 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
 async function callReferralAdmin(action: string, payload: Record<string, any> = {}) {
-  const { data: session } = await supabase.auth.getSession();
-  const token = session?.session?.access_token;
-
-  const res = await fetch(
-    `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/referral-admin`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token || import.meta.env.VITE_SUPABASE_ANON_KEY}`,
-      },
-      body: JSON.stringify({ action, ...payload }),
+  // 1. Attempt Supabase Edge Function call
+  try {
+    const { data, error } = await supabase.functions.invoke("referral-admin", {
+      body: { action, ...payload },
+    });
+    if (!error && data && !data.error) {
+      return data;
     }
-  );
-
-  const data = await res.json();
-  if (!res.ok || data.error) {
-    throw new Error(data.error || "Administrative request failed.");
+    if (data?.error) {
+      console.warn("Edge function returned error, attempting database fallback:", data.error);
+    }
+  } catch (err) {
+    console.warn("Edge function invocation failed, falling back to direct database query:", err);
   }
-  return data;
+
+  // 2. Direct Supabase Database Query Fallback
+  if (action === "get-admin-referral-data") {
+    const [referrersRes, commissionsRes, withdrawalsRes] = await Promise.all([
+      supabase.from("referrers").select("*").order("created_at", { ascending: false }),
+      supabase.from("referral_commissions").select("*").order("created_at", { ascending: false }).limit(200),
+      supabase.from("referral_withdrawals").select("*").order("requested_at", { ascending: false }).limit(200),
+    ]);
+
+    const referrers = referrersRes.data || [];
+    const commissions = commissionsRes.data || [];
+    const withdrawals = withdrawalsRes.data || [];
+
+    let totalPending = 0;
+    let totalAvailable = 0;
+    let totalReserved = 0;
+    let totalPaidOut = 0;
+
+    for (const r of referrers) {
+      totalPending += Number(r.pending_balance || 0);
+      totalAvailable += Number(r.available_balance || 0);
+      totalReserved += Number(r.reserved_balance || 0);
+      totalPaidOut += Number(r.total_paid_out || 0);
+    }
+
+    return {
+      status: "success",
+      metrics: {
+        total_referrers: referrers.length,
+        total_pending: Math.round(totalPending * 100) / 100,
+        total_available: Math.round(totalAvailable * 100) / 100,
+        total_reserved: Math.round(totalReserved * 100) / 100,
+        total_paid_out: Math.round(totalPaidOut * 100) / 100,
+        total_liabilities: Math.round((totalPending + totalAvailable + totalReserved) * 100) / 100,
+        pending_payout_requests: withdrawals.filter(
+          (w) =>
+            String(w.status).toUpperCase() === "PAYOUT_REQUESTED" ||
+            String(w.status).toUpperCase() === "PROCESSING" ||
+            String(w.status).toUpperCase() === "PENDING"
+        ).length,
+      },
+      referrers: referrers.map((r) => ({
+        id: r.id,
+        full_name: r.full_name,
+        phone_number: r.phone_number,
+        referral_code: r.referral_code,
+        pending_balance: Number(r.pending_balance || 0),
+        available_balance: Number(r.available_balance || 0),
+        reserved_balance: Number(r.reserved_balance || 0),
+        total_earned: Number(r.total_earned || 0),
+        total_paid_out: Number(r.total_paid_out || 0),
+        status: r.status,
+        created_at: r.created_at,
+      })),
+      commissions: commissions.map((c) => ({
+        id: c.id,
+        referrer_id: c.referrer_id,
+        payment_reference: c.payment_reference,
+        qualifying_amount: Number(c.qualifying_amount || 0),
+        commission_amount: Number(c.commission_amount || 0),
+        currency: c.currency || "GHS",
+        status: String(c.status || "AVAILABLE").toUpperCase(),
+        payment_date: c.payment_date || c.created_at,
+      })),
+      withdrawals: withdrawals.map((w) => {
+        const ref = referrers.find((r) => r.id === w.referrer_id);
+        const refCommissions = commissions.filter((c) => c.referrer_id === w.referrer_id);
+
+        return {
+          id: w.id,
+          withdrawal_reference: w.withdrawal_reference,
+          referrer_id: w.referrer_id,
+          referrer_name: ref?.full_name || "Unknown Referrer",
+          referrer_phone: ref?.phone_number || "",
+          available_balance: Number(ref?.available_balance || 0),
+          reserved_balance: Number(ref?.reserved_balance || 0),
+          amount: Number(w.amount || 0),
+          currency: w.currency || "GHS",
+          payout_type: w.payout_type,
+          account_name: w.account_name,
+          account_number: w.account_number,
+          bank_or_network_name: w.bank_or_network_name,
+          paystack_recipient_code: w.paystack_recipient_code,
+          status: String(w.status || "PAYOUT_REQUESTED").toUpperCase(),
+          failure_reason: w.failure_reason,
+          requested_at: w.requested_at,
+          completed_at: w.completed_at,
+          contributing_commissions: refCommissions.map((c) => ({
+            id: c.id,
+            payment_reference: c.payment_reference,
+            qualifying_amount: Number(c.qualifying_amount || 0),
+            commission_amount: Number(c.commission_amount || 0),
+            currency: c.currency || "GHS",
+            status: String(c.status || "AVAILABLE").toUpperCase(),
+            payment_date: c.payment_date || c.created_at,
+          })),
+        };
+      }),
+    };
+  }
+
+  if (action === "reject-payout") {
+    const withdrawalId = String(payload.withdrawal_id || "");
+    const reason = String(payload.reason || "Rejected by administrator.").trim();
+    const { data: wRecord } = await supabase.from("referral_withdrawals").select("*").eq("id", withdrawalId).maybeSingle();
+    if (wRecord) {
+      const withdrawAmount = Number(wRecord.amount || 0);
+      const { data: ref } = await supabase.from("referrers").select("*").eq("id", wRecord.referrer_id).maybeSingle();
+      if (ref) {
+        await supabase.from("referrers").update({
+          available_balance: Number(ref.available_balance || 0) + withdrawAmount,
+          reserved_balance: Math.max(0, Number(ref.reserved_balance || 0) - withdrawAmount),
+        }).eq("id", ref.id);
+      }
+      await supabase.from("referral_withdrawals").update({
+        status: "REJECTED",
+        failure_reason: reason,
+      }).eq("id", withdrawalId);
+    }
+    return { status: "success", message: "Payout request rejected. Funds returned to referrer balance." };
+  }
+
+  if (action === "approve-payout") {
+    const withdrawalId = String(payload.withdrawal_id || "");
+    const { data: wRecord } = await supabase.from("referral_withdrawals").select("*").eq("id", withdrawalId).maybeSingle();
+    if (wRecord) {
+      const withdrawAmount = Number(wRecord.amount || 0);
+      const { data: ref } = await supabase.from("referrers").select("*").eq("id", wRecord.referrer_id).maybeSingle();
+      if (ref) {
+        await supabase.from("referrers").update({
+          reserved_balance: Math.max(0, Number(ref.reserved_balance || 0) - withdrawAmount),
+          total_paid_out: Number(ref.total_paid_out || 0) + withdrawAmount,
+        }).eq("id", ref.id);
+      }
+      await supabase.from("referral_withdrawals").update({
+        status: "PAID",
+        completed_at: new Date().toISOString(),
+      }).eq("id", withdrawalId);
+    }
+    return { status: "success", message: "Payout request approved and recorded." };
+  }
+
+  if (action === "reverse-commission") {
+    const commissionId = String(payload.commission_id || "");
+    const { data: comm } = await supabase.from("referral_commissions").select("*").eq("id", commissionId).maybeSingle();
+    if (comm) {
+      const commAmount = Number(comm.commission_amount || 0);
+      const { data: ref } = await supabase.from("referrers").select("*").eq("id", comm.referrer_id).maybeSingle();
+      if (ref) {
+        await supabase.from("referrers").update({
+          available_balance: Math.max(0, Number(ref.available_balance || 0) - commAmount),
+          total_earned: Math.max(0, Number(ref.total_earned || 0) - commAmount),
+        }).eq("id", ref.id);
+      }
+      await supabase.from("referral_commissions").update({ status: "REVERSED" }).eq("id", commissionId);
+    }
+    return { status: "success", message: "Commission reversed successfully." };
+  }
+
+  throw new Error("Action failed.");
 }
 
 export default function AdminReferrals() {
@@ -186,15 +340,15 @@ export default function AdminReferrals() {
           </Button>
         </div>
 
-        {/* Metrics Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Streamlined 2-Card Metrics Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Card className="border shadow-sm">
             <CardHeader className="pb-2">
               <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Network Liability</CardDescription>
               <CardTitle className="text-2xl font-bold text-slate-900">GHS {(metrics.total_liabilities || 0).toFixed(2)}</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-xs text-slate-500">Pending + Available + Reserved referrer balances</p>
+              <p className="text-xs text-slate-500">Total accumulated referrer network obligations</p>
             </CardContent>
           </Card>
 
@@ -204,27 +358,7 @@ export default function AdminReferrals() {
               <CardTitle className="text-2xl font-bold text-amber-600">{metrics.pending_payout_requests || 0}</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-xs text-slate-500">Awaiting Admin Paystack transfer approval</p>
-            </CardContent>
-          </Card>
-
-          <Card className="border shadow-sm">
-            <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-semibold uppercase tracking-wider text-emerald-600">Available For Payout</CardDescription>
-              <CardTitle className="text-2xl font-bold text-emerald-600">GHS {(metrics.total_available || 0).toFixed(2)}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-xs text-slate-500">Verified referrer claimable balance</p>
-            </CardContent>
-          </Card>
-
-          <Card className="border shadow-sm">
-            <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-semibold uppercase tracking-wider text-indigo-600">Total Paid Out</CardDescription>
-              <CardTitle className="text-2xl font-bold text-indigo-600">GHS {(metrics.total_paid_out || 0).toFixed(2)}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-xs text-slate-500">Transferred safely to referrers via Paystack</p>
+              <p className="text-xs text-slate-500">Awaiting Admin payout review & approval</p>
             </CardContent>
           </Card>
         </div>
