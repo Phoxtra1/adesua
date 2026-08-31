@@ -259,18 +259,29 @@ Deno.serve(async (req) => {
           .maybeSingle();
 
         if (!existingComm) {
-          const qualifyingAmount = Number(record.amount_local || record.amount_usd || 0);
-          const commissionAmount = Math.round(qualifyingAmount * 0.10 * 100) / 100;
+          // Convert qualifying subscription amount to Ghanaian Cedis (GHS)
+          const USD_TO_GHS = 15.5;
+          let qualifyingGhs = 0;
+
+          if (record.currency === "GHS" && record.amount_local) {
+            qualifyingGhs = Number(record.amount_local);
+          } else if (record.amount_usd && Number(record.amount_usd) > 0) {
+            qualifyingGhs = Number(record.amount_usd) * USD_TO_GHS;
+          } else if (record.amount_local && Number(record.amount_local) > 0) {
+            qualifyingGhs = Number(record.amount_local);
+          }
+
+          const commissionAmount = Math.round(qualifyingGhs * 0.10 * 100) / 100;
 
           await admin.from("referral_commissions").insert({
             referrer_id: refLink.referrer_id,
             learner_id: record.user_id,
             payment_reference: reference,
             subscription_plan: record.plan || "subscription",
-            qualifying_amount: qualifyingAmount,
+            qualifying_amount: Math.round(qualifyingGhs * 100) / 100,
             commission_rate: 0.10,
             commission_amount: commissionAmount,
-            currency: record.currency || "GHS",
+            currency: "GHS",
             status: "available",
             payment_date: new Date().toISOString(),
             settled_at: new Date().toISOString(),

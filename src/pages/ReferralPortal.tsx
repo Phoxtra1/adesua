@@ -203,7 +203,6 @@ export default function ReferralPortal() {
       if (res.referrer) {
         saveSession(res.referrer);
         toast.success("Referrer Partner Account Created! Welcome to Adesua Earnings.");
-        setPasskeyModalOpen(true);
       }
     } catch (err: any) {
       setBusy(false);
@@ -234,7 +233,7 @@ export default function ReferralPortal() {
     }
   };
 
-  // Optional Passkey Security Login (WebAuthn)
+  // Optional Fast Passkey Security Login (WebAuthn)
   const handlePasskeyLogin = async () => {
     if (!navigator.credentials || !window.PublicKeyCredential) {
       toast.error("Passkeys are not supported on this browser/device.");
@@ -249,7 +248,7 @@ export default function ReferralPortal() {
         publicKey: {
           challenge,
           userVerification: "preferred",
-          timeout: 60000,
+          timeout: 15000, // Fast 15s timeout
         },
       })) as PublicKeyCredential;
 
@@ -263,12 +262,12 @@ export default function ReferralPortal() {
         }
       }
     } catch (err: any) {
-      console.warn("Passkey login canceled:", err);
-      toast.error("Passkey authentication failed or was canceled.");
+      console.warn("Passkey login canceled or timed out:", err);
+      toast.error("Passkey login was canceled or timed out.");
     }
   };
 
-  // Optional Passkey Security Setup (WebAuthn)
+  // Optional Fast Passkey Security Setup (WebAuthn)
   const handleCreatePasskey = async () => {
     if (!navigator.credentials || !window.PublicKeyCredential) {
       toast.error("Passkeys are not supported on this browser/device.");
@@ -296,7 +295,7 @@ export default function ReferralPortal() {
           authenticatorSelection: {
             userVerification: "preferred",
           },
-          timeout: 60000,
+          timeout: 15000, // Fast 15s timeout
         },
       })) as PublicKeyCredential;
 
@@ -308,12 +307,12 @@ export default function ReferralPortal() {
         });
 
         setReferrer((prev) => (prev ? { ...prev, has_passkey: true } : prev));
-        toast.success("Passkey security successfully enabled!");
-        setPasskeyModalOpen(false);
+        toast.success("Biometric Passkey enabled for your partner account!");
       }
     } catch (err: any) {
-      console.warn("Passkey registration canceled:", err);
-      toast.info("Passkey setup skipped. You can always log in with phone & password.");
+      console.warn("Passkey creation canceled or timed out:", err);
+      toast.error("Passkey setup was canceled or timed out.");
+    } finally {
       setPasskeyModalOpen(false);
     }
   };
