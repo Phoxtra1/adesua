@@ -20,6 +20,8 @@ import { toast } from "sonner";
 
 interface LessonPanelProps {
   lesson: PracticeLesson;
+  allLessons?: PracticeLesson[];
+  onSelectLesson?: (lessonId: string) => void;
   activeStep: "learn" | "try" | "challenge" | "build";
   onStepChange: (step: "learn" | "try" | "challenge" | "build") => void;
   onApplyCode: (code: string) => void;
@@ -30,6 +32,8 @@ interface LessonPanelProps {
 
 export function LessonPanel({
   lesson,
+  allLessons = [],
+  onSelectLesson,
   activeStep,
   onStepChange,
   onApplyCode,
@@ -52,8 +56,8 @@ export function LessonPanel({
   return (
     <div className="flex flex-col h-full rounded-2xl border bg-card shadow-sm overflow-hidden">
       {/* Header Info */}
-      <div className="border-b p-4 bg-purple-50/50">
-        <div className="flex items-center justify-between gap-2 mb-1">
+      <div className="border-b p-4 bg-purple-50/50 space-y-2">
+        <div className="flex items-center justify-between gap-2">
           <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B3E96]">
             {lesson.moduleTitle}
           </span>
@@ -62,7 +66,27 @@ export function LessonPanel({
           </Badge>
         </div>
         <h2 className="font-serif text-lg font-bold text-slate-900 line-clamp-1">{steps.title}</h2>
-        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{lesson.description}</p>
+        <p className="text-xs text-muted-foreground line-clamp-1">{lesson.description}</p>
+
+        {/* Multi-Example Tab Bar */}
+        {allLessons.length > 1 && onSelectLesson && (
+          <div className="pt-2 flex items-center gap-1.5 overflow-x-auto scrollbar-none border-t border-purple-200/50">
+            <span className="text-[10px] font-bold text-[#5B3E96] shrink-0 uppercase tracking-wider">Examples:</span>
+            {allLessons.map((l, idx) => (
+              <button
+                key={l.id}
+                onClick={() => onSelectLesson(l.id)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all shrink-0 ${
+                  l.id === lesson.id
+                    ? "bg-[#5B3E96] text-white shadow-xs"
+                    : "bg-white text-slate-700 hover:bg-purple-100/70 border border-slate-200"
+                }`}
+              >
+                Ex {idx + 1}: {l.lessonTitle}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Progression Steps Navigation Bar */}

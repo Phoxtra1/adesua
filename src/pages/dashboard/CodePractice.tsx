@@ -232,6 +232,8 @@ export default function CodePracticePage() {
             >
               <LessonPanel
                 lesson={currentLesson}
+                allLessons={currentTech.lessons}
+                onSelectLesson={setActiveLesson}
                 activeStep={activeStep}
                 onStepChange={setActiveStep}
                 onApplyCode={(c) => setCode(currentLesson.id, c)}

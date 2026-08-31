@@ -405,6 +405,60 @@ function fallbackExecuteCpp(code: string): ExecutionResult {
 }
 
 /**
+ * Offline C# execution fallback for Console.WriteLine statements.
+ */
+function fallbackExecuteCSharp(code: string): ExecutionResult {
+  const startTime = performance.now();
+  const logs: string[] = [];
+  const errors: string[] = [];
+
+  const matches = code.matchAll(/Console\.WriteLine\((.*?)\);/g);
+  for (const m of matches) {
+    let content = m[1].trim();
+    if ((content.startsWith('"') && content.endsWith('"')) || (content.startsWith("'") && content.endsWith("'"))) {
+      logs.push(content.slice(1, -1));
+    } else {
+      content = content.replace(/"\s*\+\s*"/g, "").replace(/^"|"$/g, "");
+      logs.push(content);
+    }
+  }
+
+  if (!code.includes("static void Main") && !code.includes("Console.WriteLine")) {
+    errors.push("Error: Program entry point or Console.WriteLine output command not found.");
+  }
+
+  return {
+    success: errors.length === 0,
+    stdout: logs.join("\n"),
+    stderr: errors.join("\n"),
+    executionTimeMs: Math.round(performance.now() - startTime),
+    errorHint: getLearnerFriendlyErrorHint(errors.join("\n"), "csharp"),
+  };
+}
+
+/**
+ * Offline PHP execution fallback for echo statements.
+ */
+function fallbackExecutePHP(code: string): ExecutionResult {
+  const startTime = performance.now();
+  const logs: string[] = [];
+
+  const matches = code.matchAll(/(?:echo|print)\s+([^;]+);/g);
+  for (const m of matches) {
+    let content = m[1].trim();
+    content = content.replace(/^["']|["']$/g, "").replace(/<br\s*\/?>/gi, "");
+    logs.push(content);
+  }
+
+  return {
+    success: true,
+    stdout: logs.length > 0 ? logs.join("\n") : "PHP script executed successfully.",
+    stderr: "",
+    executionTimeMs: Math.round(performance.now() - startTime),
+  };
+}
+
+/**
  * Main safe code execution launcher for Adesua Code Practice.
  */
 export async function executeCode(technologyId: string, sourceCode: string): Promise<ExecutionResult> {
@@ -449,7 +503,21 @@ export async function executeCode(technologyId: string, sourceCode: string): Pro
     return fallbackExecuteCpp(code);
   }
 
-  // 6. Web Dev (HTML & CSS)
+  // 6. C# Execution (Piston API -> fallback parser)
+  if (technologyId === "csharp") {
+    const apiResult = await executeViaPistonAPI("csharp", "6.12.0", code);
+    if (apiResult) return apiResult;
+    return fallbackExecuteCSharp(code);
+  }
+
+  // 7. PHP Execution (Piston API -> fallback parser)
+  if (technologyId === "php") {
+    const apiResult = await executeViaPistonAPI("php", "8.2.3", code);
+    if (apiResult) return apiResult;
+    return fallbackExecutePHP(code);
+  }
+
+  // 8. Web Dev (HTML & CSS)
   if (technologyId === "html" || technologyId === "css") {
     return {
       success: true,

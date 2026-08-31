@@ -135,6 +135,38 @@ else:
           validationRegex: "Needs Revision|Retake Required",
         },
       },
+      {
+        id: "py-loops-3",
+        moduleTitle: "3. Data Iteration",
+        lessonTitle: "Loops & Lists",
+        description: "Process collections of scores and iterate through items using for loops.",
+        steps: {
+          title: "For Loops & List Processing",
+          learnText: "Python lists store multiple items in order `[item1, item2]`. A `for` loop iterates through each element automatically.",
+          codeExample: `scores = [85, 92, 78, 90]
+total = 0
+
+for score in scores:
+    total += score
+
+print("Total Sum:", total)
+print("Average:", total / len(scores))`,
+          understandText: "- `for x in list:` loops over each value.\n- `len(list)` returns the total count of items.",
+          starterCode: `# Calculate total student score
+marks = [10, 20, 30]
+sum_marks = 0
+
+for m in marks:
+    sum_marks += m
+
+print("Sum:", sum_marks)
+`,
+          challengeInstruction: "Add 40 to the marks list and print the new sum.",
+          challengeHint: "Change marks = [10, 20, 30, 40].",
+          expectedOutput: "Sum:",
+          validationRegex: "Sum:",
+        },
+      },
     ],
   },
   {
@@ -189,6 +221,56 @@ console.log("Evaluation Result:", result);
 `,
           solutionHint: "Test the calculateGrade function with different score values.",
           expectedKeywords: ["student score", "evaluation result"],
+        },
+      },
+      {
+        id: "js-functions-2",
+        moduleTitle: "2. Modular Logic",
+        lessonTitle: "Functions & Arrow Syntax",
+        description: "Build reusable functions and modern ES6 arrow functions for calculations.",
+        steps: {
+          title: "Functions & Parameters",
+          learnText: "Functions encapsulate logic. Modern JavaScript uses arrow syntax `const add = (a, b) => a + b;`.",
+          codeExample: `const formatUser = (name, role) => \`User: \${name} (\${role})\`;
+
+console.log(formatUser("Ama", "Student"));
+console.log(formatUser("Kojo", "Instructor"));`,
+          understandText: "- `(args) => expression` creates a concise arrow function.\n- `return` sends a result back.",
+          starterCode: `// Define a function that calculates total bill
+const calculateTotal = (price, taxRate) => price + (price * taxRate);
+
+const itemPrice = 100;
+const tax = 0.15;
+console.log("Total Amount:", calculateTotal(itemPrice, tax));
+`,
+          challengeInstruction: "Call calculateTotal with price 200 and tax 0.20 and print the result.",
+          challengeHint: "console.log('Total:', calculateTotal(200, 0.20));",
+          expectedOutput: "Total Amount:",
+          validationRegex: "Total Amount:",
+        },
+      },
+      {
+        id: "js-arrays-3",
+        moduleTitle: "3. Data Collections",
+        lessonTitle: "Array Filtering & Mapping",
+        description: "Transform arrays using map, filter, and modern array methods.",
+        steps: {
+          title: "Array Methods",
+          learnText: "`filter()` extracts items matching a condition, and `map()` transforms each item in an array.",
+          codeExample: `const scores = [45, 82, 90, 60, 30];
+const passing = scores.filter(s => s >= 50);
+
+console.log("Passing Scores:", passing);`,
+          understandText: "- `.filter(fn)` returns a new array with matching elements.",
+          starterCode: `const numbers = [1, 2, 3, 4, 5];
+const doubled = numbers.map(n => n * 2);
+
+console.log("Doubled Values:", doubled);
+`,
+          challengeInstruction: "Filter numbers to keep only values greater than 2.",
+          challengeHint: "const filtered = numbers.filter(n => n > 2); console.log(filtered);",
+          expectedOutput: "Doubled Values:",
+          validationRegex: "Doubled Values:",
         },
       },
     ],
@@ -247,6 +329,63 @@ console.log(\`\${config.appName} v\${config.version} - Powered by \${config.comp
           validationRegex: "Amineva Global",
         },
       },
+      {
+        id: "ts-generics-2",
+        moduleTitle: "2. Advanced Types",
+        lessonTitle: "Generic Functions",
+        description: "Write reusable functions that work with multiple data types safely.",
+        steps: {
+          title: "Generics in Action",
+          learnText: "Generics `<T>` allow functions to work across different data types while preserving full type safety.",
+          codeExample: `function wrapInArray<T>(item: T): T[] {
+  return [item];
+}
+
+console.log(wrapInArray<string>("Adesua"));
+console.log(wrapInArray<number>(100));`,
+          understandText: "- `<T>` acts as a placeholder for any specified type.",
+          starterCode: `function getFirstItem<T>(arr: T[]): T {
+  return arr[0];
+}
+
+const names: string[] = ["Ama", "Kofi", "Abena"];
+console.log("First Name:", getFirstItem(names));
+`,
+          challengeInstruction: "Call getFirstItem with an array of numbers [10, 20, 30] and print the output.",
+          challengeHint: "const nums = [10, 20, 30]; console.log(getFirstItem(nums));",
+          expectedOutput: "First Name:",
+          validationRegex: "First Name:",
+        },
+      },
+      {
+        id: "ts-unions-3",
+        moduleTitle: "3. Type Guards",
+        lessonTitle: "Union Types & Narrowing",
+        description: "Handle multiple possible data types safely with union types.",
+        steps: {
+          title: "Unions & Type Narrowing",
+          learnText: "Union types `string | number` allow variables to hold values of different types.",
+          codeExample: `type Status = "pending" | "approved" | "rejected";
+
+function printStatus(s: Status) {
+  console.log("Current Status:", s.toUpperCase());
+}
+
+printStatus("approved");`,
+          understandText: "- `type A | B` restricts values to only valid union choices.",
+          starterCode: `type Result = { success: true; data: string } | { success: false; error: string };
+
+const res: Result = { success: true, data: "User verified" };
+if (res.success) {
+  console.log("Data:", res.data);
+}
+`,
+          challengeInstruction: "Create an error result object and print its error message.",
+          challengeHint: "const errRes: Result = { success: false, error: 'Access denied' };",
+          expectedOutput: "Data:",
+          validationRegex: "Data:",
+        },
+      },
     ],
   },
   {
@@ -291,6 +430,77 @@ console.log(\`\${config.appName} v\${config.version} - Powered by \${config.comp
           validationRegex: "Status: Active|Amineva Global",
         },
       },
+      {
+        id: "java-methods-2",
+        moduleTitle: "2. Methods & Parameters",
+        lessonTitle: "Static Methods & Calculations",
+        description: "Create static methods in Java to calculate and process values.",
+        steps: {
+          title: "Java Method Declarations",
+          learnText: "Methods define reusable blocks of code inside Java classes. Return types must be explicitly declared (`int`, `double`, `String`, or `void`).",
+          codeExample: `public class Main {
+    public static int multiply(int a, int b) {
+        return a * b;
+    }
+    public static void main(String[] args) {
+        System.out.println("Product: " + multiply(6, 7));
+    }
+}`,
+          understandText: "- Method syntax: `public static returnType methodName(params)`.",
+          starterCode: `public class Main {
+    public static double addTax(double amount) {
+        return amount * 1.15;
+    }
+    public static void main(String[] args) {
+        double price = 100.0;
+        System.out.println("Total with Tax: " + addTax(price));
+    }
+}
+`,
+          challengeInstruction: "Call addTax with price 250.0 and output the result.",
+          challengeHint: "System.out.println(\"Total: \" + addTax(250.0));",
+          expectedOutput: "Total with Tax:",
+          validationRegex: "Total with Tax:",
+        },
+      },
+      {
+        id: "java-classes-3",
+        moduleTitle: "3. Object-Oriented Java",
+        lessonTitle: "Classes & Constructors",
+        description: "Instantiate objects from custom classes in Java.",
+        steps: {
+          title: "Java Objects",
+          learnText: "Classes serve as blueprints for objects. Fields store data, and constructors initialize objects.",
+          codeExample: `class Student {
+    String name;
+    Student(String n) { name = n; }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Student s = new Student("Ama");
+        System.out.println("Student Name: " + s.name);
+    }
+}`,
+          understandText: "- `new Student(\"Ama\")` allocates a new object in memory.",
+          starterCode: `class Book {
+    String title;
+    Book(String t) { title = t; }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Book b = new Book("Adesua Java Guide");
+        System.out.println("Book Title: " + b.title);
+    }
+}
+`,
+          challengeInstruction: "Create a second book instance with title 'Mastering Programming' and print it.",
+          challengeHint: "Book b2 = new Book(\"Mastering Programming\"); System.out.println(b2.title);",
+          expectedOutput: "Book Title:",
+          validationRegex: "Book Title:",
+        },
+      },
     ],
   },
   {
@@ -332,6 +542,198 @@ int main() {
           challengeHint: "Change the string inside std::cout << \"...\"; to match.",
           expectedOutput: "Performance Ready",
           validationRegex: "Performance Ready|Amineva Global",
+        },
+      },
+      {
+        id: "cpp-logic-2",
+        moduleTitle: "2. Functions & Control",
+        lessonTitle: "Functions & Logic",
+        description: "Write C++ functions with parameters and return values.",
+        steps: {
+          title: "C++ Function Structure",
+          learnText: "C++ functions must be declared before main or prototyped at the top of the file.",
+          codeExample: `#include <iostream>
+
+int square(int x) {
+    return x * x;
+}
+
+int main() {
+    std::cout << "Square of 5: " << square(5) << std::endl;
+    return 0;
+}`,
+          understandText: "- Return type `int` specifies the function output.",
+          starterCode: `#include <iostream>
+
+int max(int a, int b) {
+    return (a > b) ? a : b;
+}
+
+int main() {
+    std::cout << "Max value: " << max(10, 20) << std::endl;
+    return 0;
+}
+`,
+          challengeInstruction: "Call max(50, 30) and print the resulting maximum.",
+          challengeHint: "std::cout << max(50, 30) << std::endl;",
+          expectedOutput: "Max value:",
+          validationRegex: "Max value:",
+        },
+      },
+      {
+        id: "cpp-arrays-3",
+        moduleTitle: "3. Memory & Collections",
+        lessonTitle: "Arrays & Iteration",
+        description: "Work with stack-allocated arrays and loops in C++.",
+        steps: {
+          title: "Fixed Arrays in C++",
+          learnText: "Arrays store fixed-size sequential elements of the same type.",
+          codeExample: `#include <iostream>
+
+int main() {
+    int scores[3] = {90, 85, 95};
+    for (int i = 0; i < 3; i++) {
+        std::cout << "Score " << i + 1 << ": " << scores[i] << std::endl;
+    }
+    return 0;
+}`,
+          understandText: "- `scores[i]` accesses element at index `i` (0-indexed).",
+          starterCode: `#include <iostream>
+
+int main() {
+    int values[4] = {1, 2, 3, 4};
+    std::cout << "First: " << values[0] << std::endl;
+    std::cout << "Last: " << values[3] << std::endl;
+    return 0;
+}
+`,
+          challengeInstruction: "Print the sum of values[0] and values[1].",
+          challengeHint: "std::cout << (values[0] + values[1]) << std::endl;",
+          expectedOutput: "First:",
+          validationRegex: "First:",
+        },
+      },
+    ],
+  },
+  {
+    id: "csharp",
+    name: "C#",
+    category: "programming",
+    iconName: "Cpu",
+    description: "Modern, strongly-typed language for .NET development, cloud apps, and Unity games.",
+    color: "#239120",
+    badge: "Object-Oriented",
+    lessons: [
+      {
+        id: "cs-basics-1",
+        moduleTitle: "1. C# Essentials",
+        lessonTitle: "Console & Variables",
+        description: "Learn C# program structure and Console.WriteLine output statements.",
+        steps: {
+          title: "C# Program Entry Point",
+          learnText: "In C#, output is written using `Console.WriteLine()`. Variables require explicit type definitions (`string`, `int`, `double`).",
+          codeExample: `using System;
+
+class Program {
+    static void Main() {
+        string app = "Adesua C# Environment";
+        Console.WriteLine("Welcome to " + app);
+        Console.WriteLine("Powered by Amineva Global");
+    }
+}`,
+          understandText: "- `Console.WriteLine()` prints text to standard output.\n- `using System;` provides access to core .NET utility classes.",
+          starterCode: `using System;
+
+class Program {
+    static void Main() {
+        string platform = "Adesua";
+        int totalCourses = 8;
+
+        Console.WriteLine("Platform Name: " + platform);
+        Console.WriteLine("Total Courses: " + totalCourses);
+    }
+}
+`,
+          challengeInstruction: "Add Console.WriteLine(\"Powered by Amineva Global\"); inside the Main method.",
+          challengeHint: "Add Console.WriteLine(\"Powered by Amineva Global\"); before the closing brace.",
+          expectedOutput: "Platform Name:",
+          validationRegex: "Platform Name:|Amineva Global",
+        },
+      },
+      {
+        id: "cs-conditionals-2",
+        moduleTitle: "2. Control Flow",
+        lessonTitle: "If-Else Logic",
+        description: "Write conditional branch logic in C#.",
+        steps: {
+          title: "C# Decision Making",
+          learnText: "Use `if`, `else if`, and `else` to control code execution flow.",
+          codeExample: `using System;
+
+class Program {
+    static void Main() {
+        int mark = 85;
+        if (mark >= 80) {
+            Console.WriteLine("Grade: Distinction");
+        } else {
+            Console.WriteLine("Grade: Pass");
+        }
+    }
+}`,
+          understandText: "- Curly braces `{}` group statement blocks together.",
+          starterCode: `using System;
+
+class Program {
+    static void Main() {
+        int age = 18;
+        if (age >= 18) {
+            Console.WriteLine("Status: Eligible Learner");
+        } else {
+            Console.WriteLine("Status: Youth Learner");
+        }
+    }
+}
+`,
+          challengeInstruction: "Change age to 16 and run to verify the Youth Learner output.",
+          challengeHint: "Set int age = 16;",
+          expectedOutput: "Status:",
+          validationRegex: "Status:",
+        },
+      },
+      {
+        id: "cs-methods-3",
+        moduleTitle: "3. Methods & Classes",
+        lessonTitle: "Static Methods & Calculations",
+        description: "Organize C# logic into reusable static methods.",
+        steps: {
+          title: "C# Method Calls",
+          learnText: "Static methods belong to the class and can be invoked directly inside `Main()`.",
+          codeExample: `using System;
+
+class Program {
+    static int Add(int a, int b) {
+        return a + b;
+    }
+    static void Main() {
+        Console.WriteLine("Sum: " + Add(15, 25));
+    }
+}`,
+          understandText: "- `static int Add(int a, int b)` returns an integer sum.",
+          starterCode: `using System;
+
+class Program {
+    static double Multiply(double x, double y) {
+        return x * y;
+    }
+    static void Main() {
+        Console.WriteLine("Result: " + Multiply(4.0, 5.0));
+    }
+}
+`,
+          challengeInstruction: "Call Multiply(10.0, 10.0) and print the output.",
+          challengeHint: "Console.WriteLine(\"Result: \" + Multiply(10.0, 10.0));",
+          expectedOutput: "Result:",
+          validationRegex: "Result:",
         },
       },
     ],
@@ -387,6 +789,76 @@ int main() {
           challengeHint: "Add <h3>Web Development Module</h3> and <button>Start Learning</button> inside the .card div.",
           expectedOutput: "Amineva Global",
           validationRegex: "Amineva Global",
+        },
+      },
+      {
+        id: "html-forms-2",
+        moduleTitle: "2. User Interactivity",
+        lessonTitle: "Forms & Input Controls",
+        description: "Create interactive user registration forms with input fields and buttons.",
+        steps: {
+          title: "HTML Form Elements",
+          learnText: "Forms collect user input using `<form>`, `<input>`, `<label>`, and `<button>` controls.",
+          codeExample: `<form style="font-family: sans-serif; max-w-sm; border: 1px solid #ccc; padding: 15px; border-radius: 8px;">
+  <label style="display: block; font-weight: bold; margin-bottom: 5px;">Student Name:</label>
+  <input type="text" placeholder="Enter full name" style="width: 100%; padding: 8px; margin-bottom: 12px; border-radius: 4px; border: 1px solid #ddd;" />
+  <button type="submit" style="background: #5b3e96; color: white; border: none; padding: 8px 16px; border-radius: 4px;">Submit Profile</button>
+</form>`,
+          understandText: "- `<input type=\"text\">` captures text input.\n- `<button type=\"submit\">` triggers form submission.",
+          starterCode: `<!DOCTYPE html>
+<html>
+<body>
+  <h2>Learner Feedback Form</h2>
+  <form>
+    <label>Email Address:</label><br>
+    <input type="email" placeholder="student@adesua.edu"><br><br>
+    <button type="button">Send Feedback</button>
+  </form>
+</body>
+</html>
+`,
+          challengeInstruction: "Add a textarea element for user comments inside the form.",
+          challengeHint: "<textarea placeholder=\"Enter your comments\"></textarea>",
+          expectedOutput: "Learner Feedback Form",
+          validationRegex: "Learner Feedback Form",
+        },
+      },
+      {
+        id: "html-semantic-3",
+        moduleTitle: "3. Page Layouts",
+        lessonTitle: "Semantic Headers & Navigation",
+        description: "Structure websites using nav, header, section, and footer elements.",
+        steps: {
+          title: "Semantic HTML5 Elements",
+          learnText: "HTML5 semantic elements specify the meaning of web content to browsers and screen readers.",
+          codeExample: `<header style="background: #1e293b; color: white; padding: 15px; text-align: center;">
+  <h2>Adesua Digital Academy</h2>
+  <nav style="display: flex; gap: 15px; justify-content: center; font-size: 14px;">
+    <a href="#" style="color: #38bdf8;">Home</a>
+    <a href="#" style="color: #38bdf8;">Courses</a>
+    <a href="#" style="color: #38bdf8;">Contact</a>
+  </nav>
+</header>`,
+          understandText: "- `<header>`, `<nav>`, `<main>`, and `<footer>` improve SEO and web accessibility.",
+          starterCode: `<!DOCTYPE html>
+<html>
+<body>
+  <header>
+    <h1>Portal Header</h1>
+  </header>
+  <main>
+    <p>Main Portal Content Area</p>
+  </main>
+  <footer>
+    <p>© 2026 Amineva Global</p>
+  </footer>
+</body>
+</html>
+`,
+          challengeInstruction: "Add a nav element inside header with 2 links ('Dashboard' and 'Settings').",
+          challengeHint: "<nav><a href=\"#\">Dashboard</a> <a href=\"#\">Settings</a></nav>",
+          expectedOutput: "Portal Header",
+          validationRegex: "Portal Header",
         },
       },
     ],
@@ -455,6 +927,216 @@ int main() {
           challengeHint: "Inside .btn:hover { add background-color: #4c2885; }",
           expectedOutput: "Execute Code — Adesua",
           validationRegex: "Execute Code",
+        },
+      },
+      {
+        id: "css-grid-2",
+        moduleTitle: "2. Grid Layouts",
+        lessonTitle: "CSS Grid Gallery",
+        description: "Master two-dimensional layouts using CSS Grid.",
+        steps: {
+          title: "2D Layouts with CSS Grid",
+          learnText: "`display: grid` with `grid-template-columns` places items into organized columns and rows.",
+          codeExample: `<style>
+  .grid-container {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    font-family: sans-serif;
+  }
+  .grid-item { background: #5b3e96; color: white; padding: 20px; text-align: center; border-radius: 8px; }
+</style>
+<div class="grid-container">
+  <div class="grid-item">1</div>
+  <div class="grid-item">2</div>
+  <div class="grid-item">3</div>
+</div>`,
+          understandText: "- `repeat(3, 1fr)` creates 3 equal-width columns.\n- `gap` defines spacing between grid cells.",
+          starterCode: `<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    .gallery {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+      font-family: sans-serif;
+    }
+    .box { background: #3b0764; color: white; padding: 25px; border-radius: 12px; }
+  </style>
+</head>
+<body>
+  <div class="gallery">
+    <div class="box">Card A</div>
+    <div class="box">Card B</div>
+  </div>
+</body>
+</html>
+`,
+          challengeInstruction: "Change grid-template-columns to repeat(3, 1fr) and add a third card.",
+          challengeHint: "Add <div class=\"box\">Card C</div> inside .gallery.",
+          expectedOutput: "Card A",
+          validationRegex: "Card A",
+        },
+      },
+      {
+        id: "css-animation-3",
+        moduleTitle: "3. Motion Design",
+        lessonTitle: "Keyframe Animations & Transitions",
+        description: "Bring web components to life with CSS animations.",
+        steps: {
+          title: "CSS Motion & Keyframes",
+          learnText: "CSS `@keyframes` animate elements smoothly between start and end states.",
+          codeExample: `<style>
+  @keyframes pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+    100% { transform: scale(1); }
+  }
+  .pulse-card {
+    animation: pulse 2s infinite ease-in-out;
+    background: #e87a24;
+    color: white;
+    padding: 20px;
+    border-radius: 12px;
+    text-align: center;
+    font-family: sans-serif;
+  }
+</style>
+<div class="pulse-card">Animated Adesua Badge</div>`,
+          understandText: "- `@keyframes name` specifies animation steps.\n- `animation` attaches keyframes to a CSS selector.",
+          starterCode: `<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    .fade-box {
+      background: #5b3e96;
+      color: white;
+      padding: 20px;
+      border-radius: 10px;
+      transition: opacity 0.5s;
+      font-family: sans-serif;
+    }
+    .fade-box:hover { opacity: 0.7; }
+  </style>
+</head>
+<body>
+  <div class="fade-box">Hover to Fade Me</div>
+</body>
+</html>
+`,
+          challengeInstruction: "Add transform: scale(1.02); to .fade-box:hover.",
+          challengeHint: "Inside .fade-box:hover { add transform: scale(1.02); }",
+          expectedOutput: "Hover to Fade Me",
+          validationRegex: "Hover to Fade Me",
+        },
+      },
+    ],
+  },
+  {
+    id: "php",
+    name: "PHP",
+    category: "web_dev",
+    iconName: "Globe",
+    description: "Popular server-side scripting language powering dynamic web apps and database content.",
+    color: "#777BB4",
+    badge: "Server-Side Web",
+    lessons: [
+      {
+        id: "php-basics-1",
+        moduleTitle: "1. Dynamic Server Web",
+        lessonTitle: "Echo Output & Variables",
+        description: "Learn PHP tags, echo statements, and variable interpolation.",
+        steps: {
+          title: "PHP Execution Tags",
+          learnText: "PHP code is written inside `<?php ... ?>` tags. Output is rendered to HTML using `echo`.",
+          codeExample: `<?php
+$siteName = "Adesua Portal";
+$version = 2.0;
+
+echo "<h1>Welcome to " . $siteName . "</h1>";
+echo "<p>Running version: " . $version . "</p>";
+echo "<p>Powered by Amineva Global</p>";
+?>`,
+          understandText: "- `<?php` opens a PHP script block.\n- Variables start with `$` (e.g. `$siteName`).\n- Dot `.` concatenates strings together in PHP.",
+          starterCode: `<?php
+$title = "Adesua Code Practice";
+$author = "Amineva Global";
+
+echo "<h2>" . $title . "</h2>";
+echo "<p>Developed by: " . $author . "</p>";
+?>
+`,
+          challengeInstruction: "Add an echo statement printing: '<p>Status: Active Studio</p>'.",
+          challengeHint: "Add echo \"<p>Status: Active Studio</p>\"; before ?>.",
+          expectedOutput: "Adesua Code Practice",
+          validationRegex: "Adesua Code Practice",
+        },
+      },
+      {
+        id: "php-arrays-2",
+        moduleTitle: "2. Data Arrays",
+        lessonTitle: "Associative Arrays & Loops",
+        description: "Store key-value data in PHP associative arrays and iterate with foreach.",
+        steps: {
+          title: "PHP Arrays & Foreach",
+          learnText: "Associative arrays store key-value pairs (`'key' => 'value'`). Use `foreach` to iterate over entries.",
+          codeExample: `<?php
+$learner = [
+    "name" => "Kofi Mensah",
+    "course" => "Web Development",
+    "status" => "Enrolled"
+];
+
+foreach ($learner as $key => $val) {
+    echo $key . ": " . $val . "<br>";
+}
+?>`,
+          understandText: "- `$arr = ['key' => 'value']` creates an associative array.\n- `foreach ($arr as $k => $v)` loops over key-value pairs.",
+          starterCode: `<?php
+$courses = ["PHP Masterclass", "JavaScript Essentials", "Python Foundations"];
+
+foreach ($courses as $c) {
+    echo "Course: " . $c . "<br>";
+}
+?>
+`,
+          challengeInstruction: "Add 'HTML & CSS Design' to the $courses array.",
+          challengeHint: "$courses = [\"PHP Masterclass\", \"JavaScript Essentials\", \"Python Foundations\", \"HTML & CSS Design\"];",
+          expectedOutput: "Course:",
+          validationRegex: "Course:",
+        },
+      },
+      {
+        id: "php-functions-3",
+        moduleTitle: "3. Server Functions",
+        lessonTitle: "Custom Functions & Formatting",
+        description: "Write custom PHP functions for reusable server business logic.",
+        steps: {
+          title: "PHP Function Definitions",
+          learnText: "Functions are declared using `function name($param) { return $val; }`.",
+          codeExample: `<?php
+function formatBadge($label) {
+    return "<span style='background:#5b3e96; color:white; padding:4px 8px; border-radius:4px;'>" . $label . "</span>";
+}
+
+echo formatBadge("Adesua Verified");
+?>`,
+          understandText: "- `function name(...)` defines reusable server-side logic.",
+          starterCode: `<?php
+function calculateDiscount($price, $discountPercent) {
+    return $price - ($price * ($discountPercent / 100));
+}
+
+$originalPrice = 100;
+$finalPrice = calculateDiscount($originalPrice, 20);
+echo "Final Discounted Price: $" . $finalPrice;
+?>
+`,
+          challengeInstruction: "Call calculateDiscount with $originalPrice = 200 and discountPercent = 15.",
+          challengeHint: "echo calculateDiscount(200, 15);",
+          expectedOutput: "Final Discounted Price:",
+          validationRegex: "Final Discounted Price:",
         },
       },
     ],

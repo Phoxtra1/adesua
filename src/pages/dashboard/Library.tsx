@@ -313,7 +313,7 @@ export default function UserLibrary() {
                 <Code2 className="h-5 w-5" />
               </div>
               <Badge className="bg-purple-200/80 text-[#5B3E96] border-none text-[10px] font-bold">
-                ✨ BASIC PLAN
+                ✨ INTERACTIVE STUDIO
               </Badge>
             </div>
             <h3 className="font-serif text-base font-bold text-slate-900 group-hover:text-[#5B3E96]">

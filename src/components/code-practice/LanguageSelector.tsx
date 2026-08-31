@@ -10,6 +10,8 @@ import {
   Terminal,
   Layout,
   Palette,
+  Cpu,
+  Globe,
   Sparkles,
   ChevronRight,
 } from "lucide-react";
@@ -22,6 +24,8 @@ const ICON_MAP: Record<string, any> = {
   Terminal,
   Layout,
   Palette,
+  Cpu,
+  Globe,
 };
 
 interface LanguageSelectorProps {
