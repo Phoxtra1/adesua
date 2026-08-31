@@ -451,26 +451,92 @@ export default function Index() {
       {/* Auth Dialog (Create Account / Sign In with Adesua ID & PIN) */}
       <AuthDialog open={authOpen} onOpenChange={setAuthOpen} defaultTab={tab} />
 
-      {/* Institutional Onboarding Modal */}
+      {/* Activated Institutional Onboarding & Management Modal */}
       <Dialog open={applyModalOpen} onOpenChange={setApplyModalOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="display flex items-center gap-2 text-lg">
-              <Building2 className="h-5 w-5 text-[#E87A24]" /> Institutional Onboarding
-            </DialogTitle>
-            <DialogDescription className="pt-2 text-sm text-slate-600">
-              Institutional application and partner onboarding for SHS, TVET, and Tertiary institutions is currently inactive for now.
-            </DialogDescription>
+        <DialogContent className="sm:max-w-lg bg-white border border-slate-200/80 shadow-2xl p-6 rounded-2xl">
+          <DialogHeader className="space-y-1.5 text-left border-b pb-4">
+            <div className="flex items-center gap-2">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[#E87A24] flex items-center justify-center font-bold">
+                <Building2 className="h-5 w-5" />
+              </div>
+              <div>
+                <DialogTitle className="font-serif text-xl font-bold text-slate-900 flex items-center gap-2">
+                  Institutional Onboarding & Hub
+                </DialogTitle>
+                <DialogDescription className="text-xs text-slate-500">
+                  Partner with Adesua to list your school, enroll learners, and manage academic cohorts.
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
-          <div className="rounded-lg border bg-slate-50 p-3 text-xs text-slate-500">
-            Please check back soon or contact support for institutional inquiries.
+
+          <div className="space-y-4 pt-2">
+            {/* Primary Action Card 1: Register Institution */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2 hover:border-amber-400 hover:bg-amber-50/30 transition-all group">
+              <div className="flex items-start justify-between">
+                <div className="space-y-0.5">
+                  <h4 className="text-sm font-bold font-serif text-slate-900 flex items-center gap-1.5">
+                    <ShieldCheck className="h-4 w-4 text-[#E87A24]" /> Apply for Institutional Partnership
+                  </h4>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    Submit an application to list your High School (SHS), TVET Center, College, or University.
+                  </p>
+                </div>
+              </div>
+              <Button
+                asChild
+                className="w-full bg-[#E87A24] hover:bg-[#0F172A] text-white font-bold text-xs h-9 mt-1 gap-1.5 shadow-xs"
+                onClick={() => setApplyModalOpen(false)}
+              >
+                <Link to="/institution/register">
+                  Register Institution <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </Button>
+            </div>
+
+            {/* Primary Action Card 2: Institutional Console / Portal */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2 hover:border-purple-300 hover:bg-purple-50/30 transition-all group">
+              <div className="flex items-start justify-between">
+                <div className="space-y-0.5">
+                  <h4 className="text-sm font-bold font-serif text-slate-900 flex items-center gap-1.5">
+                    <GraduationCap className="h-4 w-4 text-[#5B3E96]" /> Institutional Admin Console & Demo
+                  </h4>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    Access the institutional dashboard, per-campus tracker, cohort assignments, and admin tools.
+                  </p>
+                </div>
+              </div>
+              <Button
+                asChild
+                variant="outline"
+                className="w-full border-purple-200 text-[#5B3E96] hover:bg-purple-100/60 font-bold text-xs h-9 mt-1 gap-1.5"
+                onClick={() => setApplyModalOpen(false)}
+              >
+                <Link to="/institution/portal">
+                  Open Institutional Console <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </Button>
+            </div>
+
+            {/* Secondary Action Links: Login / Join */}
+            <div className="grid grid-cols-2 gap-3 pt-1 border-t border-slate-100 text-xs">
+              <Link
+                to="/institution/login"
+                onClick={() => setApplyModalOpen(false)}
+                className="rounded-lg border border-slate-200 p-2.5 text-center font-semibold text-slate-700 hover:bg-slate-100 transition-colors flex items-center justify-center gap-1"
+              >
+                Admin Login
+              </Link>
+
+              <Link
+                to="/institution/join"
+                onClick={() => setApplyModalOpen(false)}
+                className="rounded-lg border border-slate-200 p-2.5 text-center font-semibold text-slate-700 hover:bg-slate-100 transition-colors flex items-center justify-center gap-1"
+              >
+                Join via Token
+              </Link>
+            </div>
           </div>
-          <Button
-            className="w-full bg-[#E87A24] hover:bg-[#D66C1B] text-white mt-2 font-semibold"
-            onClick={() => setApplyModalOpen(false)}
-          >
-            Understood
-          </Button>
         </DialogContent>
       </Dialog>
 
