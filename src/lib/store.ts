@@ -618,25 +618,25 @@ interface State {
     adminNotes?: string
   ) => Promise<void>;
 
-  runDipaIntelScan: () => Promise<{ addedCount: number; totalScanned: number; quotaReached?: boolean }>;
+  runDipaIntelScan: () => Promise<{ addedCount: number; totalScanned: number; quotaReached?: boolean; noNewItems?: boolean }>;
   updateScholarshipIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
   removeScholarshipIntel: (id: string) => Promise<void>;
   createScholarshipFromIntel: (intelId: string) => Promise<Scholarship | null>;
   applyIntelUpdateToScholarship: (intelId: string) => Promise<Scholarship | null>;
 
-  runDipaCareerIntelScan: () => Promise<{ addedCount: number; totalScanned: number; quotaReached?: boolean }>;
+  runDipaCareerIntelScan: () => Promise<{ addedCount: number; totalScanned: number; quotaReached?: boolean; noNewItems?: boolean }>;
   updateCareerIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
   removeCareerIntel: (id: string) => Promise<void>;
   createCareerFromIntel: (intelId: string) => Promise<Career | null>;
   applyIntelUpdateToCareer: (intelId: string) => Promise<Career | null>;
 
-  runDipaInstitutionIntelScan: () => Promise<{ addedCount: number; totalScanned: number; quotaReached?: boolean }>;
+  runDipaInstitutionIntelScan: () => Promise<{ addedCount: number; totalScanned: number; quotaReached?: boolean; noNewItems?: boolean }>;
   updateInstitutionIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
   removeInstitutionIntel: (id: string) => Promise<void>;
   createInstitutionFromIntel: (intelId: string) => Promise<Institution | null>;
   applyIntelUpdateToInstitution: (intelId: string) => Promise<Institution | null>;
 
-  runUnifiedDipaScan: () => Promise<{ addedCount: number; quotaReached?: boolean }>;
+  runUnifiedDipaScan: () => Promise<{ addedCount: number; quotaReached?: boolean; noNewItems?: boolean }>;
 
   init: () => () => void;
   refresh: () => Promise<void>;

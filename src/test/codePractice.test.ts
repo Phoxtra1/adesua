@@ -1,4 +1,4 @@
-import { describe, it, opacity, expect } from "vitest";
+import { describe, it, expect } from "vitest";
 import { executeCode, getLearnerFriendlyErrorHint, generateWebPreviewDocument } from "../lib/codeExecutionEngine";
 import { CODE_PRACTICE_CATALOG } from "../lib/codePracticeData";
 import { useCodePractice } from "../lib/codePracticeStore";
@@ -19,8 +19,8 @@ describe("Adesua Code Practice Module Tests", () => {
     const programming = CODE_PRACTICE_CATALOG.filter((t) => t.category === "programming");
     const webDev = CODE_PRACTICE_CATALOG.filter((t) => t.category === "web_dev");
 
-    expect(programming.map((p) => p.id)).toEqual(["python", "javascript", "typescript", "java", "cpp"]);
-    expect(webDev.map((w) => w.id)).toEqual(["html", "css"]);
+    expect(programming.map((p) => p.id)).toEqual(["python", "javascript", "typescript", "java", "cpp", "csharp"]);
+    expect(webDev.map((w) => w.id)).toEqual(["html", "css", "php"]);
 
     // HTML and CSS must NOT be categorized as programming languages
     expect(programming.find((p) => p.id === "html")).toBeUndefined();
