@@ -617,6 +617,7 @@ interface State {
     status: UserFeedback["status"],
     adminNotes?: string
   ) => Promise<void>;
+  deleteFeedback: (id: string) => Promise<void>;
 
   runDipaIntelScan: () => Promise<{ addedCount: number; totalScanned: number; quotaReached?: boolean; noNewItems?: boolean }>;
   updateScholarshipIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
@@ -790,6 +791,20 @@ const isOffline = () =>
 let lastAutoRefresh = 0;
 const AUTO_REFRESH_MS = 15000;
 
+const FEEDBACK_STORAGE_KEY = "adesua_user_feedback_v2";
+
+function readStoredFeedback(): UserFeedback[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(FEEDBACK_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {}
+  return [];
+}
+
 const cachedBoot = readCache();
 
 export const useApp = create<State>()((set, get) => ({
@@ -813,35 +828,7 @@ export const useApp = create<State>()((set, get) => ({
   competency: null,
   progress: {},
   saved: {},
-  feedbackList: [
-    {
-      id: "fb-101",
-      userId: "usr-demo-1",
-      userName: "Kofi Mensah",
-      userEmail: "kofi.mensah@example.com",
-      userLevel: "Tertiary",
-      userInstitution: "University of Ghana",
-      category: "feature_request",
-      subject: "Offline Mode for ICT Masterclass Videos",
-      message: "It would be amazing to download ICT Masterclass lessons so I can watch them offline when internet connection is poor.",
-      createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
-      status: "pending",
-    },
-    {
-      id: "fb-102",
-      userId: "usr-demo-2",
-      userName: "Ama Serwaa",
-      userEmail: "ama.serwaa@example.com",
-      userLevel: "SHS",
-      userInstitution: "Achimota School",
-      category: "suggestion",
-      subject: "Interactive AI Quiz Explanations",
-      message: "Love the assessment feature! Can Dipa provide step-by-step logic breakdown for questions I missed?",
-      createdAt: new Date(Date.now() - 86400000 * 4).toISOString(),
-      status: "reviewed",
-      adminNotes: "Good suggestion! Will consider for v1.2 release.",
-    },
-  ],
+  feedbackList: readStoredFeedback(),
 
   submitFeedback: async (input) => {
     const user = get().currentUser();
@@ -862,7 +849,23 @@ export const useApp = create<State>()((set, get) => ({
     const nextList = [newFb, ...get().feedbackList];
     set({ feedbackList: nextList });
     try {
-      localStorage.setItem("adesua_user_feedback", JSON.stringify(nextList));
+      localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(nextList));
+    } catch {}
+
+    try {
+      await supabase.from("user_feedback").insert({
+        id: newFb.id,
+        user_id: newFb.userId,
+        user_name: newFb.userName,
+        user_email: newFb.userEmail,
+        user_level: newFb.userLevel,
+        user_institution: newFb.userInstitution,
+        category: newFb.category,
+        subject: newFb.subject,
+        message: newFb.message,
+        created_at: newFb.createdAt,
+        status: newFb.status,
+      });
     } catch {}
 
     try {
@@ -884,7 +887,26 @@ export const useApp = create<State>()((set, get) => ({
     );
     set({ feedbackList: nextList });
     try {
-      localStorage.setItem("adesua_user_feedback", JSON.stringify(nextList));
+      localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(nextList));
+    } catch {}
+
+    try {
+      await supabase.from("user_feedback").update({
+        status,
+        admin_notes: adminNotes,
+      }).eq("id", id);
+    } catch {}
+  },
+
+  deleteFeedback: async (id) => {
+    const nextList = get().feedbackList.filter((fb) => fb.id !== id);
+    set({ feedbackList: nextList });
+    try {
+      localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(nextList));
+    } catch {}
+
+    try {
+      await supabase.from("user_feedback").delete().eq("id", id);
     } catch {}
   },
   settings: {
@@ -920,6 +942,39 @@ export const useApp = create<State>()((set, get) => ({
       set({ currentUserId: data.session?.user.id ?? null });
       void get().refresh();
     });
+
+    // Fetch and sync real user feedback submissions from Supabase
+    void supabase
+      .from("user_feedback")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .then(({ data }) => {
+        if (data && data.length > 0) {
+          const dbList: UserFeedback[] = data.map((row) => ({
+            id: row.id,
+            userId: row.user_id || "anonymous",
+            userName: row.user_name || "Learner",
+            userEmail: row.user_email || "",
+            userLevel: row.user_level,
+            userInstitution: row.user_institution,
+            category: row.category,
+            subject: row.subject,
+            message: row.message,
+            createdAt: row.created_at,
+            status: row.status || "pending",
+            adminNotes: row.admin_notes,
+          }));
+
+          const dbIds = new Set(dbList.map((i) => i.id));
+          const localOnly = get().feedbackList.filter((i) => !dbIds.has(i.id));
+          const merged = [...dbList, ...localOnly];
+          set({ feedbackList: merged });
+          try {
+            localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(merged));
+          } catch {}
+        }
+      })
+      .catch(() => {});
 
     let disposed = false;
     let attempt = 0;

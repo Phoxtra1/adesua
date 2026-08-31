@@ -5,8 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { MessageSquare, Search, Filter, CheckCircle2, Clock, MessageCircle, User, Building, GraduationCap } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { MessageSquare, Search, Filter, CheckCircle2, Clock, MessageCircle, User, Building, GraduationCap, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import type { UserFeedback, FeedbackCategory } from "@/lib/types";
 
@@ -22,6 +22,7 @@ const CATEGORY_LABELS: Record<FeedbackCategory, { label: string; class: string }
 export default function AdminFeedback() {
   const feedbackList = useApp((s) => s.feedbackList);
   const updateFeedbackStatus = useApp((s) => s.updateFeedbackStatus);
+  const deleteFeedback = useApp((s) => s.deleteFeedback);
 
   const [q, setQ] = useState("");
   const [selectedCat, setSelectedCat] = useState<string>("all");
@@ -48,12 +49,21 @@ export default function AdminFeedback() {
     setAdminNotes("");
   };
 
+  const handleDelete = async (id: string, subject: string) => {
+    if (!confirm(`Are you sure you want to permanently delete feedback "${subject}"?`)) return;
+    await deleteFeedback(id);
+    toast.success("Feedback entry removed");
+    if (activeFeedback?.id === id) {
+      setActiveFeedback(null);
+    }
+  };
+
   return (
     <AdminLayout activeKey="feedback">
       <div className="mb-6">
         <h1 className="display text-2xl font-semibold text-[#0F172A]">User Feedback & Inquiries</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Review, categorize, and respond to user submissions, suggestions, complaints, and feature requests
+          Review, categorize, respond to, and manage user submissions, suggestions, complaints, and feature requests
         </p>
       </div>
 
@@ -104,7 +114,7 @@ export default function AdminFeedback() {
         <div className="surface p-12 rounded-2xl border bg-card text-center space-y-3">
           <MessageSquare className="h-10 w-10 text-muted-foreground mx-auto" />
           <h3 className="font-bold text-slate-800 text-sm">No feedback submissions found</h3>
-          <p className="text-xs text-muted-foreground">Adjust filters or search query to find entries.</p>
+          <p className="text-xs text-muted-foreground">Real feedback submitted by users from the platform will land here.</p>
         </div>
       ) : (
         <div className="grid gap-4">
@@ -159,17 +169,27 @@ export default function AdminFeedback() {
                     )}
                   </div>
 
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="text-xs font-semibold text-[#5B3E96]"
-                    onClick={() => {
-                      setActiveFeedback(fb);
-                      setAdminNotes(fb.adminNotes ?? "");
-                    }}
-                  >
-                    Review & Respond
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-xs font-semibold border-rose-200 text-rose-600 hover:bg-rose-50 gap-1"
+                      onClick={() => handleDelete(fb.id, fb.subject)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" /> Remove
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-xs font-semibold text-[#5B3E96] border-purple-200 hover:bg-purple-50"
+                      onClick={() => {
+                        setActiveFeedback(fb);
+                        setAdminNotes(fb.adminNotes ?? "");
+                      }}
+                    >
+                      Review & Respond
+                    </Button>
+                  </div>
                 </div>
 
                 {fb.adminNotes && (
@@ -193,7 +213,7 @@ export default function AdminFeedback() {
                 Review Feedback Entry
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground">
-                Update processing status and add internal resolution notes
+                Update processing status, add internal resolution notes, or remove entry
               </DialogDescription>
             </DialogHeader>
 
@@ -217,30 +237,41 @@ export default function AdminFeedback() {
                 />
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t">
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => handleUpdateStatus("pending")}
-                  className="text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50"
+                  onClick={() => handleDelete(activeFeedback.id, activeFeedback.subject)}
+                  className="text-xs font-semibold text-rose-600 border-rose-200 hover:bg-rose-50 gap-1"
                 >
-                  Mark Pending
+                  <Trash2 className="h-3.5 w-3.5" /> Delete Entry
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleUpdateStatus("reviewed")}
-                  className="text-xs font-semibold text-blue-700 border-blue-200 hover:bg-blue-50"
-                >
-                  Mark Reviewed
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={() => handleUpdateStatus("resolved")}
-                  className="action-bg text-xs font-bold px-4"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Mark Resolved
-                </Button>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleUpdateStatus("pending")}
+                    className="text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50"
+                  >
+                    Mark Pending
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleUpdateStatus("reviewed")}
+                    className="text-xs font-semibold text-blue-700 border-blue-200 hover:bg-blue-50"
+                  >
+                    Mark Reviewed
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => handleUpdateStatus("resolved")}
+                    className="action-bg text-xs font-bold px-4"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Mark Resolved
+                  </Button>
+                </div>
               </div>
             </div>
           </DialogContent>
