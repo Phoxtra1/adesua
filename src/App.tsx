@@ -19,6 +19,7 @@ import NotFound from "./pages/NotFound";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import ResetPin from "./pages/ResetPin";
+import ReferralPortal from "./pages/ReferralPortal";
 
 import InstitutionLogin from "./pages/institution/Login";
 import InstitutionRegister from "./pages/institution/Register";
@@ -156,6 +157,7 @@ const App = () => (
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/reset-pin" element={<ResetPin />} />
+          <Route path="/referral" element={<ReferralPortal />} />
 
           {/* Institution Portal */}
           <Route path="/institution/login" element={<InstitutionLogin />} />

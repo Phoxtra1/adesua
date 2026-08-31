@@ -97,6 +97,64 @@ Deno.serve(async (req) => {
       return json({ received: true });
     }
 
+    // Handle Paystack Transfer Webhooks (transfer.success, transfer.failed, transfer.reversed)
+    if (type.startsWith("transfer.")) {
+      const transferRef = String(data?.reference || reference);
+      const { data: wRecord } = await admin
+        .from("referral_withdrawals")
+        .select("*")
+        .eq("withdrawal_reference", transferRef)
+        .maybeSingle();
+
+      if (wRecord) {
+        const { data: refProfile } = await admin
+          .from("referrers")
+          .select("reserved_balance, available_balance, total_paid_out")
+          .eq("id", wRecord.referrer_id)
+          .maybeSingle();
+
+        const wAmount = Number(wRecord.amount || 0);
+
+        if (type === "transfer.success") {
+          await admin
+            .from("referral_withdrawals")
+            .update({ status: "successful", completed_at: new Date().toISOString() })
+            .eq("id", wRecord.id);
+
+          if (refProfile) {
+            await admin
+              .from("referrers")
+              .update({
+                reserved_balance: Math.max(0, Number(refProfile.reserved_balance || 0) - wAmount),
+                total_paid_out: Number(refProfile.total_paid_out || 0) + wAmount,
+              })
+              .eq("id", wRecord.referrer_id);
+          }
+          return json({ received: true, transfer_status: "successful" });
+        }
+
+        if (type === "transfer.failed" || type === "transfer.reversed") {
+          const reason = String(data?.reason || data?.gateway_response || "Transfer failed or reversed by Paystack.");
+          await admin
+            .from("referral_withdrawals")
+            .update({ status: type === "transfer.failed" ? "failed" : "reversed", failure_reason: reason })
+            .eq("id", wRecord.id);
+
+          // Restore funds to available balance
+          if (refProfile) {
+            await admin
+              .from("referrers")
+              .update({
+                reserved_balance: Math.max(0, Number(refProfile.reserved_balance || 0) - wAmount),
+                available_balance: Number(refProfile.available_balance || 0) + wAmount,
+              })
+              .eq("id", wRecord.referrer_id);
+          }
+          return json({ received: true, transfer_status: type });
+        }
+      }
+    }
+
     const { data: record } = await admin
       .from("payments")
       .select("*")
@@ -183,6 +241,65 @@ Deno.serve(async (req) => {
       }
       await admin.from("profiles").update({ plan: record.plan }).eq("id", record.user_id);
       subscriptionUpdated = true;
+    }
+
+    // Process 10% Referral Commission for valid referrer
+    try {
+      const { data: refLink } = await admin
+        .from("referrals")
+        .select("*")
+        .eq("learner_id", record.user_id)
+        .maybeSingle();
+
+      if (refLink && refLink.referrer_id) {
+        const { data: existingComm } = await admin
+          .from("referral_commissions")
+          .select("id")
+          .eq("payment_reference", reference)
+          .maybeSingle();
+
+        if (!existingComm) {
+          const qualifyingAmount = Number(record.amount_local || record.amount_usd || 0);
+          const commissionAmount = Math.round(qualifyingAmount * 0.10 * 100) / 100;
+
+          await admin.from("referral_commissions").insert({
+            referrer_id: refLink.referrer_id,
+            learner_id: record.user_id,
+            payment_reference: reference,
+            subscription_plan: record.plan || "subscription",
+            qualifying_amount: qualifyingAmount,
+            commission_rate: 0.10,
+            commission_amount: commissionAmount,
+            currency: record.currency || "GHS",
+            status: "available",
+            payment_date: new Date().toISOString(),
+            settled_at: new Date().toISOString(),
+          });
+
+          const { data: refProfile } = await admin
+            .from("referrers")
+            .select("available_balance, total_earned")
+            .eq("id", refLink.referrer_id)
+            .maybeSingle();
+
+          if (refProfile) {
+            await admin
+              .from("referrers")
+              .update({
+                available_balance: Number(refProfile.available_balance || 0) + commissionAmount,
+                total_earned: Number(refProfile.total_earned || 0) + commissionAmount,
+              })
+              .eq("id", refLink.referrer_id);
+          }
+
+          await admin
+            .from("referrals")
+            .update({ status: "subscribed" })
+            .eq("id", refLink.id);
+        }
+      }
+    } catch (refErr) {
+      console.error("Error processing referral commission in webhook:", refErr);
     }
 
     await admin.from("notifications").insert({

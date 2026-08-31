@@ -167,6 +167,14 @@ export default function Index() {
               Apply
               <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-[#0F172A] transition-all duration-300 group-hover:w-full" />
             </button>
+            <Link
+              to="/referral"
+              className="relative text-sm font-bold text-[#E87A24] hover:text-[#0F172A] transition-colors duration-200 py-1.5 group font-sans flex items-center gap-1.5"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-[#E87A24]" />
+              Referral
+              <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-[#E87A24] transition-all duration-300 group-hover:w-full" />
+            </Link>
             <Button
               className="rounded-full bg-[#E87A24] hover:bg-[#0F172A] text-white px-6 py-2.5 text-sm font-bold shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 active:scale-95"
               onClick={() => open("signup")}

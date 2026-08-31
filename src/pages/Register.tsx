@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "@/lib/store";
 import { Logo } from "@/components/site/Logo";
+import { captureReferralParam, linkLearnerReferral } from "@/lib/referral";
 import { AuthDialog } from "@/components/site/AuthDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,6 +55,10 @@ export default function Register() {
     recoveryId: string;
   } | null>(null);
 
+  useEffect(() => {
+    captureReferralParam();
+  }, []);
+
   const submitSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -91,6 +96,9 @@ export default function Register() {
         }
         return;
       }
+
+      // Link referral if referred
+      linkLearnerReferral(res.adesuaId);
 
       setExternalCredentials({
         adesuaId: res.adesuaId,

@@ -23,6 +23,7 @@ import {
   MessageSquare,
   Camera,
   BrainCircuit,
+  Wallet,
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { NotificationBell } from "@/components/site/NotificationBell";
@@ -43,6 +44,7 @@ const nav = [
   { key: "portfolio", path: "/portfolio", label: "Portfolio", icon: UserRound },
   { key: "saved", path: "/saved-items", label: "Saved", icon: Bookmark },
   { key: "subscription", path: "/dashboard/subscription", label: "Subscription", icon: CreditCard },
+  { key: "referral", path: "/referral", label: "Referral & Earnings", icon: Wallet },
   { key: "settings", path: "/settings", label: "Settings", icon: Settings },
 ] as { key: string; path: string; label: string; icon: any; need?: "basic" | "growth" | "pro" }[];
 
