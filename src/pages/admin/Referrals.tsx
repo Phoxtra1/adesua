@@ -58,6 +58,10 @@ export default function AdminReferrals() {
   const [busyMap, setBusyMap] = useState<Record<string, boolean>>({});
   const [search, setSearch] = useState("");
 
+  // Review & Verify Modal State
+  const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [reviewingWithdrawal, setReviewingWithdrawal] = useState<any>(null);
+
   // Reject Modal State
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [selectedWithdrawal, setSelectedWithdrawal] = useState<any>(null);
@@ -82,6 +86,11 @@ export default function AdminReferrals() {
     loadData();
   }, []);
 
+  const handleOpenReviewModal = (w: any) => {
+    setReviewingWithdrawal(w);
+    setReviewModalOpen(true);
+  };
+
   const handleApprovePayout = async (w: any) => {
     if (!confirm(`Approve payout request of ${w.currency || "GHS"} ${w.amount.toFixed(2)} to ${w.account_name}? This will execute a Paystack transfer.`)) return;
 
@@ -89,6 +98,8 @@ export default function AdminReferrals() {
     try {
       const res = await callReferralAdmin("approve-payout", { withdrawal_id: w.id });
       toast.success(res.message || "Payout approved!");
+      setReviewModalOpen(false);
+      setReviewingWithdrawal(null);
       loadData();
     } catch (err: any) {
       toast.error(err.message || "Payout approval failed.");
@@ -114,6 +125,8 @@ export default function AdminReferrals() {
       toast.success(res.message || "Payout request rejected.");
       setRejectModalOpen(false);
       setSelectedWithdrawal(null);
+      setReviewModalOpen(false);
+      setReviewingWithdrawal(null);
       loadData();
     } catch (err: any) {
       toast.error(err.message || "Rejection failed.");
@@ -151,9 +164,10 @@ export default function AdminReferrals() {
   };
 
   const filteredWithdrawals = withdrawals.filter((w) =>
-    w.withdrawal_reference.toLowerCase().includes(search.toLowerCase()) ||
-    w.account_name.toLowerCase().includes(search.toLowerCase()) ||
-    w.account_number.includes(search)
+    (w.withdrawal_reference || "").toLowerCase().includes(search.toLowerCase()) ||
+    (w.account_name || "").toLowerCase().includes(search.toLowerCase()) ||
+    (w.referrer_name || "").toLowerCase().includes(search.toLowerCase()) ||
+    (w.account_number || "").includes(search)
   );
 
   return (
@@ -162,9 +176,9 @@ export default function AdminReferrals() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Referral & Commission Finance</h1>
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Referral Payout Management</h1>
             <p className="text-sm text-slate-500">
-              Manage network liabilities, review payout requests, approve Paystack transfers, and audit commissions.
+              Review and verify referrer payout requests, audit contributing commissions, and approve Paystack transfers.
             </p>
           </div>
           <Button variant="outline" onClick={loadData} disabled={loading} className="gap-2 self-start sm:self-auto">
@@ -234,13 +248,13 @@ export default function AdminReferrals() {
             <Card className="border shadow-sm">
               <CardHeader className="pb-3 flex flex-row items-center justify-between">
                 <div>
-                  <CardTitle className="text-base font-bold">Payout Approvals & Paystack Transfer Gateway</CardTitle>
-                  <CardDescription className="text-xs">Review referrer withdrawal requests before transferring funds.</CardDescription>
+                  <CardTitle className="text-base font-bold">Referral Payout Verification & Approval</CardTitle>
+                  <CardDescription className="text-xs">Review requested amounts, referrers, and contributing commissions before transferring.</CardDescription>
                 </div>
                 <div className="relative w-64">
                   <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
                   <Input
-                    placeholder="Search reference or account..."
+                    placeholder="Search referrer, ref, or account..."
                     className="pl-9 h-9 text-xs"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
@@ -252,9 +266,9 @@ export default function AdminReferrals() {
                   <TableHeader>
                     <TableRow className="bg-slate-50/50">
                       <TableHead className="text-xs font-bold">Reference & Date</TableHead>
-                      <TableHead className="text-xs font-bold">Account Name & Number</TableHead>
-                      <TableHead className="text-xs font-bold">Network / Bank</TableHead>
-                      <TableHead className="text-xs font-bold">Amount</TableHead>
+                      <TableHead className="text-xs font-bold">Referrer</TableHead>
+                      <TableHead className="text-xs font-bold">Payout Destination</TableHead>
+                      <TableHead className="text-xs font-bold">Requested Amount</TableHead>
                       <TableHead className="text-xs font-bold">Status</TableHead>
                       <TableHead className="text-xs font-bold text-right">Action</TableHead>
                     </TableRow>
@@ -263,7 +277,7 @@ export default function AdminReferrals() {
                     {filteredWithdrawals.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={6} className="text-center py-8 text-slate-500 text-xs">
-                          No payout requests found.
+                          No referral payout requests found.
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -274,36 +288,37 @@ export default function AdminReferrals() {
                             <div className="text-[11px] text-slate-500">{new Date(w.requested_at).toLocaleDateString()}</div>
                           </TableCell>
                           <TableCell className="text-xs">
-                            <div className="font-semibold text-slate-900">{w.account_name}</div>
-                            <div className="text-[11px] text-slate-500">{w.account_number}</div>
+                            <div className="font-semibold text-slate-900">{w.referrer_name}</div>
+                            <div className="text-[11px] text-slate-500">{w.referrer_phone}</div>
                           </TableCell>
-                          <TableCell className="text-xs font-medium text-slate-700">{w.bank_or_network_name}</TableCell>
+                          <TableCell className="text-xs">
+                            <div className="font-medium text-slate-800">{w.account_name}</div>
+                            <div className="text-[11px] text-slate-500">{w.bank_or_network_name} ({w.account_number})</div>
+                          </TableCell>
                           <TableCell className="text-xs font-bold text-slate-900">{w.currency || "GHS"} {w.amount.toFixed(2)}</TableCell>
                           <TableCell>{statusBadge(w.status)}</TableCell>
                           <TableCell className="text-right">
-                            {w.status === "PAYOUT_REQUESTED" ? (
-                              <div className="flex items-center justify-end gap-2">
+                            <div className="flex items-center justify-end gap-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleOpenReviewModal(w)}
+                                className="h-8 text-xs font-semibold gap-1 border-purple-200 text-purple-700 hover:bg-purple-50"
+                              >
+                                <Search className="h-3.5 w-3.5" /> Review & Verify
+                              </Button>
+
+                              {w.status === "PAYOUT_REQUESTED" && (
                                 <Button
                                   size="sm"
                                   disabled={busyMap[w.id]}
                                   onClick={() => handleApprovePayout(w)}
                                   className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold gap-1"
                                 >
-                                  <ShieldCheck className="h-3.5 w-3.5" /> Approve & Transfer
+                                  <ShieldCheck className="h-3.5 w-3.5" /> Approve
                                 </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={busyMap[w.id]}
-                                  onClick={() => handleOpenRejectModal(w)}
-                                  className="h-8 border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold gap-1"
-                                >
-                                  <XCircle className="h-3.5 w-3.5" /> Reject
-                                </Button>
-                              </div>
-                            ) : (
-                              <span className="text-xs text-slate-400 font-medium">Completed</span>
-                            )}
+                              )}
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))
@@ -412,7 +427,120 @@ export default function AdminReferrals() {
           </TabsContent>
         </Tabs>
 
-        {/* Reject Payout Dialog */}
+        {/* MODAL 1: REVIEW & VERIFY PAYOUT DETAILS & CONTRIBUTING COMMISSIONS */}
+        <Dialog open={reviewModalOpen} onOpenChange={setReviewModalOpen}>
+          <DialogContent className="sm:max-w-xl">
+            <DialogHeader>
+              <DialogTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <ShieldCheck className="h-5 w-5 text-purple-700" /> Payout Request Verification
+              </DialogTitle>
+              <DialogDescription className="text-xs">
+                Audit referrer balance, verified destination details, and contributing commissions before approving.
+              </DialogDescription>
+            </DialogHeader>
+
+            {reviewingWithdrawal && (
+              <div className="space-y-4 py-2 text-xs">
+                {/* Referrer & Amount Summary */}
+                <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 rounded-xl border">
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-slate-500 block">Referrer Identity</span>
+                    <p className="font-bold text-slate-900">{reviewingWithdrawal.referrer_name}</p>
+                    <p className="text-slate-500">{reviewingWithdrawal.referrer_phone}</p>
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-slate-500 block">Requested Payout</span>
+                    <p className="font-extrabold text-emerald-700 text-sm">
+                      {reviewingWithdrawal.currency || "GHS"} {reviewingWithdrawal.amount.toFixed(2)}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Available Balance: GHS {(reviewingWithdrawal.available_balance || 0).toFixed(2)}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Verified Destination Details */}
+                <div className="p-3 bg-purple-50/60 border border-purple-100 rounded-xl space-y-1">
+                  <span className="text-[10px] uppercase font-bold text-purple-900 block">Paystack Verified Payout Destination</span>
+                  <div className="flex justify-between items-center text-slate-800 font-medium">
+                    <span>Account Name: <strong>{reviewingWithdrawal.account_name}</strong></span>
+                    <span>{reviewingWithdrawal.bank_or_network_name}</span>
+                  </div>
+                  <div className="flex justify-between items-center text-slate-600 font-mono text-[11px]">
+                    <span>Account No: {reviewingWithdrawal.account_number}</span>
+                    <span>Recipient Code: {reviewingWithdrawal.paystack_recipient_code || "N/A"}</span>
+                  </div>
+                </div>
+
+                {/* Contributing Commissions Table */}
+                <div className="space-y-1.5">
+                  <span className="text-xs font-bold text-slate-900 block">Contributing Referral Commissions</span>
+                  <div className="border rounded-lg overflow-hidden max-h-48 overflow-y-auto">
+                    <Table>
+                      <TableHeader className="bg-slate-50">
+                        <TableRow>
+                          <TableHead className="text-[10px] font-bold py-2">Payment Ref</TableHead>
+                          <TableHead className="text-[10px] font-bold py-2">Customer Paid</TableHead>
+                          <TableHead className="text-[10px] font-bold py-2">Commission (10%)</TableHead>
+                          <TableHead className="text-[10px] font-bold py-2">Date</TableHead>
+                          <TableHead className="text-[10px] font-bold py-2">Status</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {(!reviewingWithdrawal.contributing_commissions || reviewingWithdrawal.contributing_commissions.length === 0) ? (
+                          <TableRow>
+                            <TableCell colSpan={5} className="text-center py-4 text-slate-400">
+                              No contributing commissions found.
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          reviewingWithdrawal.contributing_commissions.map((c: any) => (
+                            <TableRow key={c.id}>
+                              <TableCell className="font-mono text-[11px] py-1.5 font-medium">{c.payment_reference}</TableCell>
+                              <TableCell className="py-1.5 text-slate-700">{c.currency || "GHS"} {c.qualifying_amount.toFixed(2)}</TableCell>
+                              <TableCell className="py-1.5 font-bold text-emerald-700">{c.currency || "GHS"} {c.commission_amount.toFixed(2)}</TableCell>
+                              <TableCell className="py-1.5 text-slate-500">{new Date(c.payment_date).toLocaleDateString()}</TableCell>
+                              <TableCell className="py-1.5">{statusBadge(c.status)}</TableCell>
+                            </TableRow>
+                          ))
+                        )}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button variant="outline" size="sm" onClick={() => setReviewModalOpen(false)}>
+                Close
+              </Button>
+
+              {reviewingWithdrawal?.status === "PAYOUT_REQUESTED" && (
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleOpenRejectModal(reviewingWithdrawal)}
+                    className="border-rose-200 text-rose-600 hover:bg-rose-50 font-bold"
+                  >
+                    <XCircle className="h-3.5 w-3.5 mr-1" /> Reject Request
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={busyMap[reviewingWithdrawal.id]}
+                    onClick={() => handleApprovePayout(reviewingWithdrawal)}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5 mr-1" /> Approve & Transfer
+                  </Button>
+                </div>
+              )}
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* MODAL 2: REJECT PAYOUT DIALOG */}
         <Dialog open={rejectModalOpen} onOpenChange={setRejectModalOpen}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>

@@ -95,22 +95,40 @@ Deno.serve(async (req) => {
           status: String(c.status || "AVAILABLE").toUpperCase(),
           payment_date: c.payment_date || c.created_at,
         })),
-        withdrawals: withdrawals.map((w) => ({
-          id: w.id,
-          withdrawal_reference: w.withdrawal_reference,
-          referrer_id: w.referrer_id,
-          amount: Number(w.amount || 0),
-          currency: w.currency || "GHS",
-          payout_type: w.payout_type,
-          account_name: w.account_name,
-          account_number: w.account_number,
-          bank_or_network_name: w.bank_or_network_name,
-          paystack_recipient_code: w.paystack_recipient_code,
-          status: String(w.status || "PAYOUT_REQUESTED").toUpperCase(),
-          failure_reason: w.failure_reason,
-          requested_at: w.requested_at,
-          completed_at: w.completed_at,
-        })),
+        withdrawals: withdrawals.map((w) => {
+          const ref = referrers.find((r) => r.id === w.referrer_id);
+          const refCommissions = commissions.filter((c) => c.referrer_id === w.referrer_id);
+
+          return {
+            id: w.id,
+            withdrawal_reference: w.withdrawal_reference,
+            referrer_id: w.referrer_id,
+            referrer_name: ref?.full_name || "Unknown Referrer",
+            referrer_phone: ref?.phone_number || "",
+            available_balance: Number(ref?.available_balance || 0),
+            reserved_balance: Number(ref?.reserved_balance || 0),
+            amount: Number(w.amount || 0),
+            currency: w.currency || "GHS",
+            payout_type: w.payout_type,
+            account_name: w.account_name,
+            account_number: w.account_number,
+            bank_or_network_name: w.bank_or_network_name,
+            paystack_recipient_code: w.paystack_recipient_code,
+            status: String(w.status || "PAYOUT_REQUESTED").toUpperCase(),
+            failure_reason: w.failure_reason,
+            requested_at: w.requested_at,
+            completed_at: w.completed_at,
+            contributing_commissions: refCommissions.map((c) => ({
+              id: c.id,
+              payment_reference: c.payment_reference,
+              qualifying_amount: Number(c.qualifying_amount || 0),
+              commission_amount: Number(c.commission_amount || 0),
+              currency: c.currency || "GHS",
+              status: String(c.status || "AVAILABLE").toUpperCase(),
+              payment_date: c.payment_date || c.created_at,
+            })),
+          };
+        }),
       });
     }
 
