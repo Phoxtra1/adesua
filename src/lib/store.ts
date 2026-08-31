@@ -1404,8 +1404,6 @@ export const useApp = create<State>()((set, get) => ({
     if (!isValidPin(pin)) return { ok: false, error: "PIN must be 6 numeric digits." };
 
     const cleanId = clean.replace(/[^A-Z0-9]/g, "").toLowerCase();
-    const syntheticEmail = `adesua_${cleanId}@adesua.internal`;
-    const authPassword = `PIN_${pin}`;
 
     if (isOffline()) {
       const match = get().users.find((u) => u.adesuaId.trim().toUpperCase() === clean);
@@ -1416,12 +1414,34 @@ export const useApp = create<State>()((set, get) => ({
       return { ok: false, error: "Offline mode active. Account not cached on this device." };
     }
 
-    let { error } = await supabase.auth.signInWithPassword({
-      email: syntheticEmail,
-      password: authPassword,
-    });
+    const candidateEmails = [
+      `inst_${cleanId}@adesua.internal`,
+      `adesua_${cleanId}@adesua.internal`,
+      `${cleanId}@adesua.internal`,
+    ];
+    const candidatePasswords = [`PIN_${pin}`, pin];
 
-    if (error) {
+    let authenticatedUser: any = null;
+    let lastErr: any = null;
+
+    for (const email of candidateEmails) {
+      for (const password of candidatePasswords) {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+
+        if (!error && data.user) {
+          authenticatedUser = data.user;
+          break;
+        } else {
+          lastErr = error;
+        }
+      }
+      if (authenticatedUser) break;
+    }
+
+    if (!authenticatedUser) {
       // Direct profiles search fallback
       try {
         const { data: profile } = await supabase
@@ -1431,11 +1451,16 @@ export const useApp = create<State>()((set, get) => ({
           .maybeSingle();
 
         if (profile?.email) {
-          const retry = await supabase.auth.signInWithPassword({
-            email: profile.email,
-            password: authPassword,
-          });
-          error = retry.error;
+          for (const password of candidatePasswords) {
+            const retry = await supabase.auth.signInWithPassword({
+              email: profile.email,
+              password,
+            });
+            if (!retry.error && retry.data.user) {
+              authenticatedUser = retry.data.user;
+              break;
+            }
+          }
         }
       } catch (e) {
         if (isOffline()) {
@@ -1448,8 +1473,8 @@ export const useApp = create<State>()((set, get) => ({
       }
     }
 
-    if (error) {
-      return { ok: false, error: "Invalid Adesua ID or 6-digit PIN." };
+    if (!authenticatedUser) {
+      return { ok: false, error: lastErr?.message || "Invalid Adesua ID or 6-digit PIN." };
     }
 
     const { data: sessData } = await supabase.auth.getSession();

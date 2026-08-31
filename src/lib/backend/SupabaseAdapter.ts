@@ -7,12 +7,35 @@ export class SupabaseAdapter implements IBackendAdapter {
 
   async signInWithAdesuaId(adesuaId: string, pin: string): Promise<BackendActionResult<{ user: User }>> {
     try {
-      const email = `${adesuaId.toLowerCase().replace(/[^a-z0-9]/g, "")}@adesua.internal`;
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password: pin });
-      if (error || !data.user) {
-        return { ok: false, error: error?.message ?? "Authentication failed." };
+      const cleanId = adesuaId.toLowerCase().replace(/[^a-z0-9]/g, "");
+      const candidateEmails = [
+        `inst_${cleanId}@adesua.internal`,
+        `adesua_${cleanId}@adesua.internal`,
+        `${cleanId}@adesua.internal`,
+      ];
+      const candidatePasswords = [`PIN_${pin}`, pin];
+
+      let authenticatedUser: any = null;
+      let lastErr: any = null;
+
+      for (const email of candidateEmails) {
+        for (const password of candidatePasswords) {
+          const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+          if (!error && data.user) {
+            authenticatedUser = data.user;
+            break;
+          } else {
+            lastErr = error;
+          }
+        }
+        if (authenticatedUser) break;
       }
-      const { data: profile } = await supabase.from("profiles").select("*").eq("id", data.user.id).single();
+
+      if (!authenticatedUser) {
+        return { ok: false, error: lastErr?.message ?? "Authentication failed." };
+      }
+
+      const { data: profile } = await supabase.from("profiles").select("*").eq("id", authenticatedUser.id).single();
       return { ok: true, data: { user: profile as any } };
     } catch (err: any) {
       return { ok: false, error: err?.message ?? "Sign-in exception." };

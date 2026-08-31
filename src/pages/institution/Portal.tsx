@@ -82,32 +82,38 @@ export default function InstitutionPortal() {
 
     try {
       if (!user) {
-        setupTestInstitution();
+        navigate("/institution/login", { replace: true });
         setLoading(false);
         return;
       }
 
-      // Fetch member record
-      const { data: member, error: memberErr } = await supabase
+      // Fetch member record or fallback to created_by lookup
+      const { data: member } = await supabase
         .from("institution_members")
         .select("*")
         .eq("user_id", user.id)
         .maybeSingle();
 
-      if (memberErr || !member) {
-        setupTestInstitution();
-        setLoading(false);
-        return;
+      let inst: any = null;
+
+      if (member) {
+        setMemberRecord(member);
+        const { data: instData } = await supabase
+          .from("institutions")
+          .select("*")
+          .eq("id", member.institution_id)
+          .maybeSingle();
+        inst = instData;
       }
 
-      setMemberRecord(member);
-
-      // Fetch institution
-      const { data: inst } = await supabase
-        .from("institutions")
-        .select("*")
-        .eq("id", member.institution_id)
-        .maybeSingle();
+      if (!inst) {
+        const { data: createdInst } = await supabase
+          .from("institutions")
+          .select("*")
+          .eq("created_by", user.id)
+          .maybeSingle();
+        inst = createdInst;
+      }
 
       if (!inst) {
         setupTestInstitution();

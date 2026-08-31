@@ -35,7 +35,7 @@ import { isUserOnline } from "@/lib/types";
 export default function AdminUsers() {
   const rawUsers = useApp((s) => s.users);
   const users = useMemo(
-    () => rawUsers.filter((u) => u.accountType !== "admin"),
+    () => rawUsers.filter((u) => u.accountType !== "admin" && u.accountType !== "institution"),
     [rawUsers],
   );
   const setStatus = useApp((s) => s.setUserStatus);

@@ -102,6 +102,15 @@ Deno.serve(async (req) => {
         .eq("institution_id", institutionId)
         .eq("role", "institution_admin");
 
+      if (patch.status) {
+        if (data.created_by) {
+          await admin.from("profiles").update({ status: patch.status }).eq("id", data.created_by);
+        }
+        if (admins?.length) {
+          await admin.from("profiles").update({ status: patch.status }).in("id", admins.map((a) => a.user_id));
+        }
+      }
+
       const title = patch.status
         ? `Institution ${String(patch.status)}`
         : "Institution licence updated";
