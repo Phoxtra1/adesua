@@ -120,3 +120,15 @@ export async function linkLearnerReferral(learnerId: string) {
     console.warn("Learner referral linkage notice:", err);
   }
 }
+
+/**
+ * Gets or automatically creates a referrer record tied to the main Adesua user profile.
+ */
+export async function getOrCreateReferrerForUser(userId: string, fullName: string, adesuaId?: string): Promise<ReferrerProfile> {
+  const res = await callReferralApi("get-or-create-referrer", {
+    user_id: userId,
+    full_name: fullName,
+    adesua_id: adesuaId,
+  });
+  return res.referrer;
+}

@@ -133,7 +133,112 @@ Deno.serve(async (req) => {
     }
 
     // ------------------------------------------------------------------------
-    // 1. REGISTER REFERRER
+    // 1. GET OR CREATE REFERRER FOR MAIN ADESUA USER AUTHENTICATION
+    // ------------------------------------------------------------------------
+    if (action === "get-or-create-referrer") {
+      const userId = String(body.user_id || "").trim();
+      const fullName = String(body.full_name || "Adesua Partner").trim();
+      const adesuaId = String(body.adesua_id || "").trim();
+      const baseUrl = String(body.origin || "https://adesua.app");
+
+      if (!userId && !adesuaId) {
+        return json({ error: "Main Adesua User ID or Adesua ID is required." }, 400);
+      }
+
+      // Check if referrer record already exists for this Adesua user
+      let query = admin.from("referrers").select("*");
+      if (userId) {
+        query = query.or(`user_id.eq.${userId},phone_number.eq.${adesuaId || userId}`);
+      } else {
+        query = query.eq("phone_number", adesuaId);
+      }
+      const { data: existingRef } = await query.maybeSingle();
+
+      if (existingRef) {
+        // If user_id wasn't linked yet, update it
+        if (userId && !existingRef.user_id) {
+          await admin.from("referrers").update({ user_id: userId }).eq("id", existingRef.id);
+        }
+        return json({
+          status: "success",
+          referrer: {
+            id: existingRef.id,
+            user_id: existingRef.user_id || userId,
+            full_name: existingRef.full_name,
+            phone_number: existingRef.phone_number,
+            referral_code: existingRef.referral_code,
+            referral_link: existingRef.referral_link,
+            pending_balance: Number(existingRef.pending_balance || 0),
+            available_balance: Number(existingRef.available_balance || 0),
+            total_earned: Number(existingRef.total_earned || 0),
+            total_paid_out: Number(existingRef.total_paid_out || 0),
+            has_passkey: !!existingRef.passkey_credential_id,
+          },
+        });
+      }
+
+      // Create new referrer profile tied to main Adesua account
+      let referralCode = generateReferralCode();
+      let unique = false;
+      for (let i = 0; i < 5; i++) {
+        const { data: cCheck } = await admin
+          .from("referrers")
+          .select("id")
+          .eq("referral_code", referralCode)
+          .maybeSingle();
+        if (!cCheck) {
+          unique = true;
+          break;
+        }
+        referralCode = generateReferralCode();
+      }
+
+      const referralLink = `${baseUrl}/register?ref=${referralCode}`;
+      const phoneOrId = adesuaId || userId || `REF-${Date.now()}`;
+
+      const { data: newRef, error: createErr } = await admin
+        .from("referrers")
+        .insert({
+          user_id: userId || null,
+          full_name: fullName,
+          phone_number: phoneOrId,
+          password_hash: "adesua_main_auth",
+          referral_code: referralCode,
+          referral_link: referralLink,
+          pending_balance: 0,
+          available_balance: 0,
+          reserved_balance: 0,
+          total_earned: 0,
+          total_paid_out: 0,
+          status: "active",
+        })
+        .select("*")
+        .single();
+
+      if (createErr || !newRef) {
+        return json({ error: createErr?.message || "Failed to create referrer record." }, 500);
+      }
+
+      return json({
+        status: "success",
+        referrer: {
+          id: newRef.id,
+          user_id: newRef.user_id,
+          full_name: newRef.full_name,
+          phone_number: newRef.phone_number,
+          referral_code: newRef.referral_code,
+          referral_link: newRef.referral_link,
+          pending_balance: Number(newRef.pending_balance || 0),
+          available_balance: Number(newRef.available_balance || 0),
+          total_earned: Number(newRef.total_earned || 0),
+          total_paid_out: Number(newRef.total_paid_out || 0),
+          has_passkey: false,
+        },
+      });
+    }
+
+    // ------------------------------------------------------------------------
+    // 1B. REGISTER REFERRER (FALLBACK)
     // ------------------------------------------------------------------------
     if (action === "register") {
       const fullName = String(body.full_name || "").trim();
