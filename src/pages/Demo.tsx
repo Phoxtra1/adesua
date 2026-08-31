@@ -60,8 +60,8 @@ export default function DemoPage() {
           </p>
         </div>
 
-        {/* Universal Player Container - Moderate, Crisp, Medium-Smallish Max-Width */}
-        <div className="w-full max-w-3xl mx-auto">
+        {/* Universal Player Container - Moderate, Crisp, HD Proportion */}
+        <div className="w-full max-w-2xl mx-auto rounded-3xl overflow-hidden shadow-xl border border-slate-300/80">
           <UniversalVideoPlayer
             url={videoUrl}
             enabled={isEnabled}
@@ -72,7 +72,7 @@ export default function DemoPage() {
         </div>
 
         {/* Supporting Banner */}
-        <div className="mt-8 max-w-3xl mx-auto w-full rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="mt-8 max-w-2xl mx-auto w-full rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3 text-left">
             <div className="h-10 w-10 rounded-xl bg-purple-100 flex items-center justify-center text-[#5B3E96] shrink-0">
               <PlayCircle className="h-5 w-5" />

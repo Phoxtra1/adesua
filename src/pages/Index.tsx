@@ -542,18 +542,25 @@ export default function Index() {
 
       {/* Homepage Demo Video Modal Dialog */}
       <Dialog open={demoModalOpen} onOpenChange={setDemoModalOpen}>
-        <DialogContent className="sm:max-w-4xl bg-[#FAF6F0] p-4 sm:p-6 border-purple-200/80">
-          <DialogHeader className="mb-2">
-            <DialogTitle className="flex items-center gap-2 text-lg sm:text-xl font-bold font-serif text-slate-900">
-              <PlayCircle className="h-5 w-5 text-[#5B3E96]" />
-              {settings.demoVideoTitle || "Adesua Interactive Demo"}
-            </DialogTitle>
-            <DialogDescription className="text-xs sm:text-sm text-slate-600">
-              Watch how Adesua empowers student growth, career exploration, and personalized learning.
-            </DialogDescription>
+        <DialogContent className="sm:max-w-2xl bg-[#FAF6F0] p-5 sm:p-6 border-2 border-purple-200/80 shadow-2xl rounded-3xl text-slate-900 overflow-hidden">
+          <DialogHeader className="mb-1 space-y-1 text-left">
+            <div className="flex items-center gap-2">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#5B3E96] text-white shadow-xs">
+                <PlayCircle className="h-4 w-4" />
+              </div>
+              <div>
+                <DialogTitle className="text-base sm:text-lg font-bold font-serif text-slate-900 tracking-tight leading-snug">
+                  {settings.demoVideoTitle || "Adesua Interactive Platform Demo"}
+                </DialogTitle>
+                <DialogDescription className="text-xs text-slate-600 font-medium">
+                  Watch how Adesua empowers student growth, career exploration, and personalized learning.
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
 
-          <div className="w-full my-2">
+          {/* Moderate, Crisp Video Player Container */}
+          <div className="w-full my-1.5 max-w-xl sm:max-w-2xl mx-auto overflow-hidden rounded-2xl border border-slate-300/80 shadow-md bg-slate-950">
             <UniversalVideoPlayer
               url={settings.demoVideoUrl || ""}
               enabled={settings.demoVideoEnabled !== false}
@@ -563,17 +570,18 @@ export default function Index() {
             />
           </div>
 
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-slate-200/80 mt-2">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2.5 border-t border-slate-200/80 mt-1">
             <Link
               to="/demo"
               onClick={() => setDemoModalOpen(false)}
-              className="text-xs font-semibold text-[#5B3E96] hover:underline inline-flex items-center gap-1"
+              className="text-xs font-bold text-[#5B3E96] hover:text-[#422D70] hover:underline inline-flex items-center gap-1.5 transition-colors"
             >
-              Open dedicated demo page <ExternalLink className="h-3.5 w-3.5" />
+              <span>Open full interactive demo page</span>
+              <ExternalLink className="h-3.5 w-3.5" />
             </Link>
 
             <Button
-              className="w-full sm:w-auto rounded-full bg-[#E87A24] hover:bg-[#0F172A] text-white px-6 py-2 text-xs font-bold shadow-sm"
+              className="w-full sm:w-auto rounded-full bg-[#E87A24] hover:bg-[#0F172A] text-white px-6 py-2.5 text-xs font-bold shadow-md transition-all duration-200"
               onClick={() => {
                 setDemoModalOpen(false);
                 open("signup");
