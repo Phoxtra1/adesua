@@ -1,4 +1,4 @@
-import { describe, it, opacity, expect } from "vitest";
+import { describe, it, expect } from "vitest";
 import { executeCode, getLearnerFriendlyErrorHint, generateWebPreviewDocument } from "../lib/codeExecutionEngine";
 import { CODE_PRACTICE_CATALOG } from "../lib/codePracticeData";
 import { useCodePractice } from "../lib/codePracticeStore";

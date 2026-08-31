@@ -52,12 +52,18 @@ import {
   getOrCreateReferrerForUser,
 } from "@/lib/referral";
 import { useApp } from "@/lib/store";
+import { AuthDialog } from "@/components/site/AuthDialog";
 
 export default function ReferralPortal() {
   const currentUserId = useApp((s) => s.currentUserId);
   const user = useApp((s) => s.users.find((u) => u.id === currentUserId));
-  const openAuth = useApp((s) => s.open);
   const signOut = useApp((s) => s.signOut);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authTab, setAuthTab] = useState<"signin" | "signup">("signup");
+  const openAuth = (tab: "signin" | "signup") => {
+    setAuthTab(tab);
+    setAuthOpen(true);
+  };
 
   const [referrer, setReferrer] = useState<ReferrerProfile | null>(null);
 
@@ -130,7 +136,6 @@ export default function ReferralPortal() {
           ...prev,
           ...res.referrer,
         }));
-        saveSession({ ...referrer, ...res.referrer });
       }
       if (res.commissions) setCommissions(res.commissions);
       if (res.withdrawals) setWithdrawals(res.withdrawals);
@@ -202,9 +207,7 @@ export default function ReferralPortal() {
           credential_id: rawId,
         });
 
-        if (referrer) {
-          saveSession({ ...referrer, has_passkey: true });
-        }
+        setReferrer((prev) => (prev ? { ...prev, has_passkey: true } : prev));
         toast.success("Passkey security successfully enabled!");
         setPasskeyModalOpen(false);
       }
@@ -1047,6 +1050,7 @@ export default function ReferralPortal() {
           </div>
         </DialogContent>
       </Dialog>
+      <AuthDialog open={authOpen} onOpenChange={setAuthOpen} defaultTab={authTab} />
     </div>
   );
 }
