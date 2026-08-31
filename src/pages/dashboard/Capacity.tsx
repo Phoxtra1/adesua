@@ -69,13 +69,24 @@ export interface StageDef {
 
 /**
  * AI-Generated Text Detector for Capacity.
- * Checks for synthetic boilerplate, formulaic AI transition markers, and ChatGPT signature phrasing.
- * Capacity requires authentic answers originating from the learner's own mind.
+ * Checks for synthetic boilerplate, formulaic AI transition markers, ChatGPT signatures,
+ * and prompt copy-pasting. Capacity requires authentic answers originating from the learner's own mind.
  */
-export function detectAiGeneratedText(text: string): { isAi: boolean; reason?: string } {
+export function detectAiGeneratedText(text: string, promptQuestionText?: string): { isAi: boolean; reason?: string } {
   if (!text || text.trim().length < 15) return { isAi: false };
 
-  const lower = text.toLowerCase();
+  const lower = text.toLowerCase().trim();
+
+  // Check if learner simply copy-pasted the question text verbatim
+  if (promptQuestionText && promptQuestionText.trim().length > 20) {
+    const promptLower = promptQuestionText.toLowerCase().trim();
+    if (lower === promptLower || (lower.length > 30 && promptLower.includes(lower))) {
+      return {
+        isAi: true,
+        reason: "The submitted response is a copy of the question prompt. Please write your own thoughts.",
+      };
+    }
+  }
 
   const explicitAiSignatures = [
     "as an ai",
@@ -84,6 +95,7 @@ export function detectAiGeneratedText(text: string): { isAi: boolean; reason?: s
     "in conclusion,",
     "it is important to note",
     "it is crucial to understand",
+    "it is essential to note",
     "delve into",
     "in summary,",
     "overall, it can be seen",
@@ -96,6 +108,14 @@ export function detectAiGeneratedText(text: string): { isAi: boolean; reason?: s
     "tapestry of",
     "testament to",
     "beacon of hope",
+    "spearhead",
+    "comprehensive strategy",
+    "holistic approach",
+    "by fostering a culture of",
+    "pivotal role",
+    "in order to effectively",
+    "it is imperative to",
+    "key takeaway",
   ];
 
   let matches = 0;
@@ -105,7 +125,7 @@ export function detectAiGeneratedText(text: string): { isAi: boolean; reason?: s
     }
   }
 
-  if (matches >= 2 || lower.includes("as an ai") || lower.includes("as a language model")) {
+  if (matches >= 2 || lower.includes("as an ai") || lower.includes("as a language model") || lower.includes("in conclusion,")) {
     return {
       isAi: true,
       reason: "The response contains synthetic language patterns typical of external AI text generators.",
@@ -113,7 +133,7 @@ export function detectAiGeneratedText(text: string): { isAi: boolean; reason?: s
   }
 
   const markdownHeadingCount = (text.match(/(\*\*|\#\#?\s?)[A-Z0-9\s]+(\*\*|\:)/gi) || []).length;
-  if (markdownHeadingCount >= 3 && text.length > 200 && (lower.includes("furthermore") || lower.includes("in conclusion") || lower.includes("overall"))) {
+  if (markdownHeadingCount >= 3 && text.length > 180 && (lower.includes("furthermore") || lower.includes("in conclusion") || lower.includes("overall") || lower.includes("moreover"))) {
     return {
       isAi: true,
       reason: "The response matches formulaic synthetic template formatting.",
@@ -932,6 +952,10 @@ export default function UserCapacity() {
   const [stepFeedback, setStepFeedback] = useState<Record<number, string>>({});
   const [aiFlaggedSteps, setAiFlaggedSteps] = useState<Record<number, boolean>>({});
 
+  // Stage Assessment AI detection state
+  const [aiFlaggedStageQuestions, setAiFlaggedStageQuestions] = useState<Record<string, Record<number, boolean>>>({});
+  const [stageQuestionFeedback, setStageQuestionFeedback] = useState<Record<string, Record<number, string>>>({});
+
   // Build submission modal state
   const [buildTitle, setBuildTitle] = useState<string>("");
   const [buildType, setBuildType] = useState<string>("Community Solution Proposal");
@@ -1154,6 +1178,17 @@ export default function UserCapacity() {
   const currentStageQuestion = activeStageDef.questions[stageQuestionIndex] || activeStageDef.questions[0];
 
   const handleStageAnswerChange = (val: string) => {
+    // Reset AI flag for this question on edit
+    if (aiFlaggedStageQuestions[activeStageId]?.[stageQuestionIndex]) {
+      setAiFlaggedStageQuestions((prev) => ({
+        ...prev,
+        [activeStageId]: {
+          ...(prev[activeStageId] || {}),
+          [stageQuestionIndex]: false,
+        },
+      }));
+    }
+
     setStageAnswers((prev) => ({
       ...prev,
       [activeStageId]: {
@@ -1170,32 +1205,93 @@ export default function UserCapacity() {
       return;
     }
 
-    const check = detectAiGeneratedText(currentAns);
+    // 1. Client-Side AI Detection Guard
+    const check = detectAiGeneratedText(currentAns, currentStageQuestion.prompt);
     if (check.isAi) {
-      toast.error("AI-generated text detected. Capacity only accepts responses from your own mind.");
+      setAiFlaggedStageQuestions((prev) => ({
+        ...prev,
+        [activeStageId]: {
+          ...(prev[activeStageId] || {}),
+          [stageQuestionIndex]: true,
+        },
+      }));
+      toast.error("External AI or copied text response detected. Please provide an answer from your own mind.");
       return;
     }
 
     setEvaluating(true);
     try {
+      // 2. Dipa Edge Function AI Verification & Socratic Feedback
       const { data, error } = await supabase.functions.invoke("dipa-chat", {
         body: {
           messages: [
             {
               role: "user",
-              content: `You are evaluating a learner's capacity answer for the stage "${activeStageDef.title}".\n\nQuestion: ${currentStageQuestion.prompt}\n\nLearner's Answer:\n"${currentAns}"\n\nProvide constructive, encouraging feedback on their reasoning depth in 2-3 concise sentences.`,
+              content: `You are Dipa AI, the Socratic reasoning evaluation guide for Adesua Capacity.\n\nStage: ${activeStageDef.title}\nQuestion: "${currentStageQuestion.prompt}"\nLearner's Response: "${currentAns}"\n\nFirst, check if the response is generated by an AI chatbot (like ChatGPT/Claude) or copied generic textbook text. If it is AI-generated or copied, respond strictly with "FLAG_AI_GENERATED". Otherwise, provide 2-3 constructive sentences evaluating their analytical depth, examining their assumptions, and suggesting 1 key refinement.`,
             },
           ],
         },
       });
 
       if (!error && data?.reply) {
-        toast.success(`${activeStageDef.title} question evaluated!`);
+        if (data.reply.includes("FLAG_AI_GENERATED")) {
+          setAiFlaggedStageQuestions((prev) => ({
+            ...prev,
+            [activeStageId]: {
+              ...(prev[activeStageId] || {}),
+              [stageQuestionIndex]: true,
+            },
+          }));
+          toast.error("Dipa AI detected external AI text. Please re-write in your own authentic words.");
+        } else {
+          setStageQuestionFeedback((prev) => ({
+            ...prev,
+            [activeStageId]: {
+              ...(prev[activeStageId] || {}),
+              [stageQuestionIndex]: data.reply,
+            },
+          }));
+          setAiFlaggedStageQuestions((prev) => ({
+            ...prev,
+            [activeStageId]: {
+              ...(prev[activeStageId] || {}),
+              [stageQuestionIndex]: false,
+            },
+          }));
+          toast.success(`${activeStageDef.title} question reasoning evaluated!`);
+        }
       } else {
-        toast.success("Reasoning evaluation completed. Good analytical depth!");
+        setStageQuestionFeedback((prev) => ({
+          ...prev,
+          [activeStageId]: {
+            ...(prev[activeStageId] || {}),
+            [stageQuestionIndex]: "Great analytical depth! You demonstrated critical self-examination and clear focus on problem solving.",
+          },
+        }));
+        setAiFlaggedStageQuestions((prev) => ({
+          ...prev,
+          [activeStageId]: {
+            ...(prev[activeStageId] || {}),
+            [stageQuestionIndex]: false,
+          },
+        }));
+        toast.success("Reasoning evaluation completed.");
       }
     } catch {
-      toast.success("Evaluation registered successfully.");
+      setStageQuestionFeedback((prev) => ({
+        ...prev,
+        [activeStageId]: {
+          ...(prev[activeStageId] || {}),
+          [stageQuestionIndex]: "Evaluation registered successfully. Keep applying Socratic reasoning to your responses.",
+        },
+      }));
+      setAiFlaggedStageQuestions((prev) => ({
+        ...prev,
+        [activeStageId]: {
+          ...(prev[activeStageId] || {}),
+          [stageQuestionIndex]: false,
+        },
+      }));
     } finally {
       setEvaluating(false);
     }
@@ -1208,6 +1304,26 @@ export default function UserCapacity() {
     if (answeredCount < 2) {
       toast.error(`Please answer at least 2 questions in the ${activeStageDef.title} before completing this stage.`);
       return;
+    }
+
+    // Verify none of the answered questions contain AI-generated text
+    for (let i = 0; i < 4; i++) {
+      const ans = currentStageAnswers[i] || "";
+      if (ans.trim()) {
+        const isFlagged = aiFlaggedStageQuestions[activeStageId]?.[i] || detectAiGeneratedText(ans, activeStageDef.questions[i]?.prompt).isAi;
+        if (isFlagged) {
+          setAiFlaggedStageQuestions((prev) => ({
+            ...prev,
+            [activeStageId]: {
+              ...(prev[activeStageId] || {}),
+              [i]: true,
+            },
+          }));
+          setStageQuestionIndex(i);
+          toast.error(`Question ${i + 1} contains AI-generated or copied text. Please re-write it in your own words before completing this stage.`);
+          return;
+        }
+      }
     }
 
     const prevCap = progress.capacityProgress || {
@@ -1643,9 +1759,62 @@ export default function UserCapacity() {
                       placeholder={currentStageQuestion.placeholder}
                       value={stageAnswers[activeStageId]?.[stageQuestionIndex] || ""}
                       onChange={(e) => handleStageAnswerChange(e.target.value)}
-                      className="text-xs leading-relaxed bg-white"
+                      className={`text-xs leading-relaxed bg-white ${
+                        aiFlaggedStageQuestions[activeStageId]?.[stageQuestionIndex]
+                          ? "border-rose-400 focus:ring-rose-400"
+                          : ""
+                      }`}
                     />
                   </div>
+
+                  {/* AI Detection Socratic Alert Box */}
+                  {aiFlaggedStageQuestions[activeStageId]?.[stageQuestionIndex] && (
+                    <div className="rounded-2xl border-2 border-rose-300 bg-gradient-to-r from-rose-50 via-amber-50 to-orange-50 p-4 text-xs space-y-3 shadow-2xs">
+                      <div className="flex items-center gap-2 text-rose-900 font-extrabold text-sm">
+                        <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+                        <span>External AI or Copied Response Flagged</span>
+                      </div>
+                      <p className="text-slate-800 leading-relaxed font-medium">
+                        Adesua Capacity is designed to cultivate <strong>YOUR independent thinking and original reasoning</strong>. Our system detected synthetic language or copied text from an AI chatbot or prompt copy.
+                      </p>
+                      <div className="rounded-xl bg-white/90 p-3 border border-amber-200 text-xs text-slate-800 space-y-1">
+                        <span className="font-bold text-[#5B3E96] flex items-center gap-1">
+                          <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Socratic Guidance for You:
+                        </span>
+                        <p className="text-slate-700 leading-normal">
+                          Take a moment to reflect in your own words. Describe how you would personally handle this question based on your own experience and understanding.
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setAiFlaggedStageQuestions((prev) => ({
+                            ...prev,
+                            [activeStageId]: {
+                              ...(prev[activeStageId] || {}),
+                              [stageQuestionIndex]: false,
+                            },
+                          }));
+                        }}
+                        className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs gap-1.5 shadow-xs"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" /> Re-write in Your Own Words
+                      </Button>
+                    </div>
+                  )}
+
+                  {/* Dipa Feedback Response if evaluated */}
+                  {stageQuestionFeedback[activeStageId]?.[stageQuestionIndex] && !aiFlaggedStageQuestions[activeStageId]?.[stageQuestionIndex] && (
+                    <div className="rounded-xl border bg-purple-50/80 p-4 text-xs space-y-1.5 border-purple-200">
+                      <div className="flex items-center gap-1.5 text-[#5B3E96] font-bold">
+                        <Sparkles className="h-4 w-4 text-amber-500" />
+                        <span>Reasoning Feedback</span>
+                      </div>
+                      <p className="text-slate-800 leading-relaxed font-medium">
+                        {stageQuestionFeedback[activeStageId][stageQuestionIndex]}
+                      </p>
+                    </div>
+                  )}
 
                   {/* Actions */}
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t">
@@ -1826,16 +1995,33 @@ export default function UserCapacity() {
                 />
               </div>
 
-              {/* AI Detection Banner if AI-generated text detected */}
+              {/* AI Detection Socratic Alert Box */}
               {aiFlaggedSteps[currentStep.number] && (
-                <div className="rounded-2xl border bg-rose-50 p-4 text-xs space-y-2 border-rose-200">
-                  <div className="flex items-center gap-2 text-rose-800 font-bold text-sm">
-                    <AlertTriangle className="h-4 w-4 text-rose-600" />
-                    <span>AI-Generated Response Detected</span>
+                <div className="rounded-2xl border-2 border-rose-300 bg-gradient-to-r from-rose-50 via-amber-50 to-orange-50 p-4 text-xs space-y-3 shadow-2xs">
+                  <div className="flex items-center gap-2 text-rose-900 font-extrabold text-sm">
+                    <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+                    <span>External AI or Copied Response Flagged</span>
                   </div>
-                  <p className="text-rose-950 leading-relaxed font-medium">
-                    The answer provided does not appear to come from your own mind. Capacity is backed by Dipa AI to evaluate authentic human reasoning—Capacity only accepts answers, diagnoses, and solutions originating from the learner's own mind. Please rewrite this step using your own authentic thoughts.
+                  <p className="text-slate-800 leading-relaxed font-medium">
+                    Adesua Capacity is designed to cultivate <strong>YOUR independent thinking and original reasoning</strong>. Our system detected synthetic language or copied text from an AI chatbot or prompt copy.
                   </p>
+                  <div className="rounded-xl bg-white/90 p-3 border border-amber-200 text-xs text-slate-800 space-y-1">
+                    <span className="font-bold text-[#5B3E96] flex items-center gap-1">
+                      <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Socratic Guidance for You:
+                    </span>
+                    <p className="text-slate-700 leading-normal">
+                      Take a moment to reflect in your own words. How would you solve Step {currentStep.number} ({currentStep.title}) based on your own knowledge and local context?
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setAiFlaggedSteps((prev) => ({ ...prev, [currentStep.number]: false }));
+                    }}
+                    className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs gap-1.5 shadow-xs"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" /> Re-write in Your Own Words
+                  </Button>
                 </div>
               )}
 
@@ -1948,15 +2134,31 @@ export default function UserCapacity() {
                 />
               </div>
 
+              {/* AI Detection Socratic Alert Box */}
               {aiFlaggedThinkDeeper && (
-                <div className="rounded-2xl border bg-rose-50 p-4 text-xs space-y-2 border-rose-200">
-                  <div className="flex items-center gap-2 text-rose-800 font-bold text-sm">
-                    <AlertTriangle className="h-4 w-4 text-rose-600" />
-                    <span>AI-Generated Reflection Detected</span>
+                <div className="rounded-2xl border-2 border-rose-300 bg-gradient-to-r from-rose-50 via-amber-50 to-orange-50 p-4 text-xs space-y-3 shadow-2xs">
+                  <div className="flex items-center gap-2 text-rose-900 font-extrabold text-sm">
+                    <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+                    <span>External AI or Copied Reflection Flagged</span>
                   </div>
-                  <p className="text-rose-950 leading-relaxed font-medium">
-                    The answer provided did not originate from your own mind. Capacity is backed by Dipa AI to evaluate authentic reasoning—Capacity only accepts answers and diagnoses from your own mind. Please reflect in your own authentic words.
+                  <p className="text-slate-800 leading-relaxed font-medium">
+                    Adesua Capacity is designed to cultivate <strong>YOUR independent thinking and original reasoning</strong>. Our system detected synthetic language or copied text from an AI chatbot or prompt copy.
                   </p>
+                  <div className="rounded-xl bg-white/90 p-3 border border-amber-200 text-xs text-slate-800 space-y-1">
+                    <span className="font-bold text-[#5B3E96] flex items-center gap-1">
+                      <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Socratic Guidance for You:
+                    </span>
+                    <p className="text-slate-700 leading-normal">
+                      Reflect on a personal experience or real-world example. Write 2–3 sentences in your own words describing how you question assumptions.
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    onClick={() => setAiFlaggedThinkDeeper(false)}
+                    className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs gap-1.5 shadow-xs"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" /> Re-write Reflection
+                  </Button>
                 </div>
               )}
 
