@@ -23,12 +23,35 @@ const HEADING_RE =
 
 const HASH_RE = /^\s*#{1,4}\s+(.+?)\s*#*\s*$/;
 
+/** Clean and fix common misspellings or redundancies in chapter titles. */
+export function cleanChapterTitle(rawTitle: string): string {
+  if (!rawTitle) return "Chapter";
+  let t = rawTitle.trim();
+
+  // Fix misspellings of "Chapter Challenge"
+  t = t.replace(/\bchapter\s+c\s+hall?enge\b/i, "Chapter Challenge");
+  t = t.replace(/\bchapter\s+c\s+all?enge\b/i, "Chapter Challenge");
+  t = t.replace(/\bchapter\s+c\b(?!\s*:\s*\w)/i, "Chapter Challenge");
+  t = t.replace(/\bchall?an?g[ee]?\b/i, "Challenge");
+  t = t.replace(/\bcomplet?i?t?i?o?n\b/i, "Completion");
+
+  // Fix redundant "Chapter 1: Chapter Introduction" -> "Chapter 1: Introduction"
+  t = t.replace(/^(Chapter\s+\d+)\s*:\s*Chapter\s+(.*)$/i, "$1: $2");
+
+  // Capitalize properly
+  t = t.replace(/\bchapter\b/gi, "Chapter");
+  t = t.replace(/\bchallenge\b/gi, "Challenge");
+  t = t.replace(/\bcompletion\b/gi, "Completion");
+
+  return t;
+}
+
 function isHeading(line: string): string | null {
   const trimmed = line.trim();
   if (!trimmed || trimmed.length > 120) return null;
 
   const hash = trimmed.match(HASH_RE);
-  if (hash) return cleanInline(hash[1]).trim();
+  if (hash) return cleanChapterTitle(cleanInline(hash[1]).trim());
 
   const m = trimmed.match(HEADING_RE);
   if (m) {
@@ -36,12 +59,13 @@ function isHeading(line: string): string | null {
     const num = m[2] || m[3];
     const label = [keyword, num].filter(Boolean).join(" ");
     const rest = cleanInline(m[4] || "").replace(/^[:.\-–\s]+/, "").trim();
-    return rest ? `${capitalise(label)}: ${rest}` : capitalise(label);
+    const title = rest ? `${capitalise(label)}: ${rest}` : capitalise(label);
+    return cleanChapterTitle(title);
   }
 
   // Bold-only line used as a heading: **Networking Basics**
   const bold = trimmed.match(/^\*\*(.+?)\*\*:?$/);
-  if (bold) return cleanInline(bold[1]).trim();
+  if (bold) return cleanChapterTitle(cleanInline(bold[1]).trim());
 
   return null;
 }

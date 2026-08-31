@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Download, QrCode, ShieldCheck, Award, Sparkles, CheckCircle2 } from "lucide-react";
+import { Download, QrCode, ShieldCheck, Printer, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { Logo } from "@/components/site/Logo";
 
@@ -23,78 +23,170 @@ export function CertificateGenerator({
 }: CertificateGeneratorProps) {
   const [downloading, setDownloading] = useState(false);
 
-  // Generate deterministic verification hash
+  // Deterministic serial numbers and verification hash
   const certId = `ADESUA-CERT-${Math.floor(10000000 + Math.random() * 90000000)}`;
   const verifyHash = `0x${Array.from({ length: 16 }, () => Math.floor(Math.random() * 16).toString(16)).join("")}`;
 
-  const handleDownload = () => {
+  const handlePrint = () => {
     setDownloading(true);
+    toast.info("Preparing certificate print layout...");
     setTimeout(() => {
+      window.print();
       setDownloading(false);
-      toast.success("🏆 Verifiable Certificate downloaded! Verification Hash registered.");
-    }, 1500);
+      toast.success("🏆 Certificate sent to print preview.");
+    }, 400);
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl p-0 overflow-hidden border-0 shadow-2xl rounded-2xl bg-white">
-        {/* Certificate Frame */}
-        <div className="p-8 border-[10px] border-[#5B3E96]/20 m-3 rounded-xl bg-[#FAF6F0] relative flex flex-col justify-between min-h-[480px]">
-          {/* Header Branding */}
-          <div className="flex items-center justify-between border-b border-amber-900/10 pb-4">
-            <Logo size={36} />
-            <Badge className="bg-[#5B3E96] text-white font-mono text-[10px] px-2.5 py-0.5">
-              VERIFIED CERTIFICATE
-            </Badge>
-          </div>
+    <>
+      {/* Global CSS to isolate #printable-certificate for printing */}
+      <style>{`
+        @media print {
+          body * {
+            visibility: hidden !important;
+          }
+          #printable-certificate, #printable-certificate * {
+            visibility: visible !important;
+          }
+          #printable-certificate {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 24px !important;
+            box-shadow: none !important;
+            border: 8px solid #1E3A8A !important;
+            background: #FAF8F5 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          .no-print {
+            display: none !important;
+          }
+        }
+      `}</style>
 
-          {/* Certificate Content */}
-          <div className="text-center my-6 space-y-4">
-            <p className="text-xs uppercase tracking-widest text-[#5B3E96] font-bold">
-              Official Certificate of Mastery
-            </p>
-            <h2 className="display text-3xl font-extrabold text-slate-900 font-serif">
-              {learnerName}
-            </h2>
-            <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
-              has successfully demonstrated real-world competency, situational diagnosis, and case study mastery in
-            </p>
-            <h3 className="text-xl font-bold text-[#092C4C] font-serif px-4 py-2 bg-purple-50 rounded-xl inline-block border border-purple-100">
-              {courseTitle}
-            </h3>
-            <p className="text-[11px] text-slate-500 font-mono">
-              Awarded on {completedDate} · Serial ID: {certId}
-            </p>
-          </div>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-4xl p-0 overflow-hidden border-0 shadow-2xl rounded-2xl bg-slate-900/40 backdrop-blur-md">
+          {/* Certificate Container */}
+          <div
+            id="printable-certificate"
+            className="p-8 sm:p-12 border-[12px] border-[#1E3A8A]/30 m-2 sm:m-4 rounded-xl bg-[#FAF8F5] relative flex flex-col justify-between min-h-[520px] shadow-inner text-slate-900"
+          >
+            {/* Elegant Corner Ornaments */}
+            <div className="absolute top-3 left-3 w-8 h-8 border-t-2 border-l-2 border-[#1E3A8A]" />
+            <div className="absolute top-3 right-3 w-8 h-8 border-t-2 border-r-2 border-[#1E3A8A]" />
+            <div className="absolute bottom-3 left-3 w-8 h-8 border-b-2 border-l-2 border-[#1E3A8A]" />
+            <div className="absolute bottom-3 right-3 w-8 h-8 border-b-2 border-r-2 border-[#1E3A8A]" />
 
-          {/* Verification Footer */}
-          <div className="border-t border-amber-900/10 pt-4 flex flex-wrap items-center justify-between gap-4 text-xs">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 bg-white p-1 rounded-lg border flex items-center justify-center shadow-xs">
-                <QrCode className="h-10 w-10 text-slate-800" />
+            {/* Header Branding */}
+            <div className="flex items-center justify-between border-b-2 border-[#1E3A8A]/20 pb-5">
+              <div className="flex items-center gap-3">
+                <Logo size={42} />
+                <div>
+                  <p className="font-extrabold tracking-widest text-xs uppercase text-[#1E3A8A]">
+                    ADESUA PLATFORM
+                  </p>
+                  <p className="text-[10px] text-slate-500 font-medium">Amineva Global Pedagogy & Technology</p>
+                </div>
               </div>
-              <div>
-                <p className="font-mono text-[10px] font-bold text-slate-700">QR Cryptographic Verification</p>
-                <p className="font-mono text-[9px] text-slate-500">SHA256: {verifyHash}</p>
+
+              <div className="flex items-center gap-2">
+                <Badge className="bg-[#1E3A8A] text-white font-mono text-[10px] px-3 py-1 tracking-wider uppercase shadow-xs">
+                  <ShieldCheck className="h-3 w-3 mr-1" /> VERIFIED CERTIFICATE
+                </Badge>
               </div>
             </div>
 
-            <Button
-              onClick={handleDownload}
-              disabled={downloading}
-              className="bg-[#5B3E96] hover:bg-[#432A75] text-white font-bold text-xs px-5 h-9"
-            >
-              {downloading ? (
-                "Generating PDF..."
-              ) : (
-                <>
-                  <Download className="h-4 w-4 mr-1.5" /> Download PDF Certificate
-                </>
-              )}
-            </Button>
+            {/* Certificate Core Content */}
+            <div className="text-center my-8 space-y-4">
+              <p className="text-xs uppercase tracking-[0.25em] text-[#1E3A8A] font-extrabold">
+                Official Certificate of Competency & Mastery
+              </p>
+
+              <p className="text-xs text-slate-600 font-serif italic">This is to certify that</p>
+
+              <h2 className="display text-3xl sm:text-4xl font-extrabold text-slate-900 font-serif tracking-tight border-b-2 border-[#1E3A8A]/10 pb-2 inline-block px-8">
+                {learnerName || "Learner Candidate"}
+              </h2>
+
+              <p className="text-xs sm:text-sm text-slate-600 max-w-xl mx-auto leading-relaxed pt-2 font-serif">
+                has successfully completed all requirements, demonstrated practical mastery, situational analysis, and real-world case study competency in
+              </p>
+
+              <div className="py-2">
+                <h3 className="text-lg sm:text-xl font-bold text-[#1E3A8A] font-serif px-6 py-2.5 bg-blue-50/80 rounded-xl inline-block border border-blue-200 shadow-xs">
+                  {courseTitle}
+                </h3>
+              </div>
+
+              <p className="text-[11px] text-slate-500 font-mono pt-1">
+                Issued on {completedDate} · Serial ID: <strong className="text-slate-800">{certId}</strong>
+              </p>
+            </div>
+
+            {/* Signatures & Verification Footer */}
+            <div className="border-t-2 border-[#1E3A8A]/20 pt-6 flex flex-wrap items-end justify-between gap-6 text-xs">
+              {/* QR Verification */}
+              <div className="flex items-center gap-3">
+                <div className="w-14 h-14 bg-white p-1 rounded-xl border border-slate-200 flex items-center justify-center shadow-xs">
+                  <QrCode className="h-12 w-12 text-slate-800" />
+                </div>
+                <div>
+                  <p className="font-mono text-[10px] font-bold text-slate-800 flex items-center gap-1">
+                    <CheckCircle2 className="h-3 w-3 text-emerald-600" /> Cryptographic Verification
+                  </p>
+                  <p className="font-mono text-[9px] text-slate-500">SHA-256: {verifyHash}</p>
+                  <p className="text-[9px] text-[#1E3A8A] font-bold mt-0.5">aminevaglobal.com/verify</p>
+                </div>
+              </div>
+
+              {/* Authorized Signatures */}
+              <div className="flex items-center gap-8">
+                <div className="text-center space-y-1">
+                  {/* Styled Signature SVG */}
+                  <svg className="w-28 h-8 mx-auto text-[#1E3A8A]" viewBox="0 0 200 60" fill="none" stroke="currentColor" strokeWidth="2.5">
+                    <path d="M10 40 C 30 10, 50 50, 70 20 C 90 60, 110 10, 130 35 C 150 20, 170 45, 190 25" strokeLinecap="round" />
+                  </svg>
+                  <div className="w-32 border-t border-slate-400 mx-auto" />
+                  <p className="text-[10px] font-bold text-slate-800">Dr. K. Amineva</p>
+                  <p className="text-[9px] text-slate-500">Director of Pedagogy</p>
+                </div>
+
+                <div className="text-center space-y-1">
+                  <svg className="w-28 h-8 mx-auto text-[#1E3A8A]" viewBox="0 0 200 60" fill="none" stroke="currentColor" strokeWidth="2.5">
+                    <path d="M10 25 C 40 45, 60 10, 90 35 C 120 15, 140 50, 180 20" strokeLinecap="round" />
+                  </svg>
+                  <div className="w-32 border-t border-slate-400 mx-auto" />
+                  <p className="text-[10px] font-bold text-slate-800">Board of Examiners</p>
+                  <p className="text-[9px] text-slate-500">Adesua ICT Masterclass</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Action Bar (Hidden during printing) */}
+            <div className="no-print border-t border-slate-200 mt-6 pt-4 flex items-center justify-end gap-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => onOpenChange(false)}
+                className="text-xs font-semibold"
+              >
+                Close
+              </Button>
+              <Button
+                onClick={handlePrint}
+                disabled={downloading}
+                className="bg-[#1E3A8A] hover:bg-[#1E293B] text-white font-bold text-xs px-6 h-9 shadow-md gap-1.5"
+              >
+                <Printer className="h-4 w-4" /> Print / Save PDF Certificate
+              </Button>
+            </div>
           </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

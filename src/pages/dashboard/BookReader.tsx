@@ -14,7 +14,7 @@ import { EmptyState } from "@/components/States";
 import { LiteratureReflectionSection } from "@/components/interactive/LiteratureReflectionSection";
 import { ApplySolveSection } from "@/components/interactive/ApplySolveSection";
 import { RichText } from "@/components/RichText";
-import { splitIntoLessons } from "@/lib/contentFormat";
+import { splitIntoLessons, cleanChapterTitle } from "@/lib/contentFormat";
 import { getThinkDeeperPrompts } from "@/lib/learningActivities";
 
 export default function BookReader() {
@@ -53,8 +53,9 @@ export default function BookReader() {
           name?: string;
           heading?: string;
         };
+        const rawTitle = String(legacy.title ?? legacy.name ?? legacy.heading ?? `Chapter ${index + 1}`).trim();
         return {
-          title: String(legacy.title ?? legacy.name ?? legacy.heading ?? `Chapter ${index + 1}`).trim(),
+          title: cleanChapterTitle(rawTitle),
           body: String(legacy.body ?? legacy.content ?? legacy.text ?? "").trim(),
         };
       })

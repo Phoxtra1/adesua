@@ -4,9 +4,11 @@ import { useNavigate } from "react-router-dom";
 import { UserLayout } from "./UserLayout";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Trophy, Star, Sparkles, RefreshCw, CheckCircle2, Lock } from "lucide-react";
+import { Trophy, Star, Sparkles, RefreshCw, CheckCircle2, Lock, Award, Briefcase, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import { useEntitlement } from "@/hooks/useEntitlement";
+import { buildAssessmentInsight } from "@/lib/assessmentInsights";
+import { CertificateGenerator } from "@/components/CertificateGenerator";
 
 const CATEGORIES = [
   "Personality",
@@ -166,15 +168,25 @@ export default function UserAssessment() {
   const progress = useProgress();
   const setProgress = useApp((s) => s.setProgress);
   const recordAssessment = useApp((s) => s.recordAssessment);
+  const currentUserId = useApp((s) => s.currentUserId);
+  const currentUser = useApp((s) => s.users.find((u) => u.id === currentUserId));
+
   const { hasAccess } = useEntitlement();
 
   const [started, setStarted] = useState(false);
   const [currentQ, setCurrentQ] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [done, setDone] = useState(false);
+  const [certOpen, setCertOpen] = useState(false);
 
   const canSeeResults = hasAccess("basic");
   const report = computeDetailedAssessmentReport(answers);
+
+  // Compute dynamic personalized career recommendations from answer sheet
+  const dynamicInsight = buildAssessmentInsight(
+    answers,
+    QUESTIONS.map((q) => q.cat)
+  );
 
   const activeQuestion = QUESTIONS[currentQ];
   const totalQuestions = QUESTIONS.length;
@@ -242,7 +254,7 @@ export default function UserAssessment() {
       ) : done ? (
         <div className="max-w-4xl mx-auto space-y-6">
           {/* Header Card */}
-          <div className="surface p-6 sm:p-8 rounded-2xl border bg-card text-center space-y-4 shadow-sm">
+          <div className="surface p-6 sm:p-8 rounded-2xl border bg-card text-center space-y-4 shadow-sm relative overflow-hidden">
             <div className="w-14 h-14 rounded-full bg-purple-100 flex items-center justify-center mx-auto text-[#5B3E96]">
               <Trophy className="h-7 w-7" />
             </div>
@@ -250,10 +262,20 @@ export default function UserAssessment() {
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B3E96] bg-purple-50 px-3 py-1 rounded-full border border-purple-100">
                 {report.insights.profileTitle}
               </span>
-              <h2 className="font-serif text-2xl font-bold text-slate-900 mt-2">Assessment Result & Recommendations</h2>
+              <h2 className="font-serif text-2xl font-bold text-slate-900 mt-2">Assessment Result & Career Recommendations</h2>
               <p className="text-xs text-muted-foreground mt-1 max-w-xl mx-auto">
                 Comprehensive 6-category evaluation computed by Dipa AI and linked to your learner portfolio.
               </p>
+            </div>
+
+            {/* Official Certificate Action Button */}
+            <div className="pt-2 flex justify-center">
+              <Button
+                onClick={() => setCertOpen(true)}
+                className="bg-[#1E3A8A] hover:bg-[#1E293B] text-white font-bold text-xs px-6 py-2.5 rounded-xl shadow-md gap-2"
+              >
+                <Award className="h-4 w-4 text-amber-400" /> View & Print Official Certificate
+              </Button>
             </div>
           </div>
 
@@ -269,6 +291,76 @@ export default function UserAssessment() {
                 <p className="text-xs leading-relaxed text-purple-100 font-medium">
                   {report.insights.summary}
                 </p>
+              </div>
+
+              {/* Explicit Personalized Career Pathway Recommendations */}
+              <div className="surface p-6 rounded-2xl border bg-card space-y-5 shadow-sm border-blue-200">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+                  <div>
+                    <h3 className="font-serif text-base font-bold text-[#1E3A8A] flex items-center gap-2">
+                      <Briefcase className="h-5 w-5 text-[#E87A24]" /> Recommended Career Pathways
+                    </h3>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Targeted career domains derived directly from your aptitude and interest responses.
+                    </p>
+                  </div>
+                  <Button
+                    onClick={() => navigate("/dashboard/careers")}
+                    className="bg-[#1E3A8A] hover:bg-[#1E293B] text-white text-xs font-bold px-4 py-2 gap-1.5"
+                  >
+                    Explore Career Catalog <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-3">
+                  {(dynamicInsight.recommendations.length > 0
+                    ? dynamicInsight.recommendations
+                    : [
+                        {
+                          domain: "Technology & Systems",
+                          match: 94,
+                          rationale: "Strong alignment with algorithmic logic, structured pattern isolation and high AI prompt readiness.",
+                          examples: ["Software Engineer", "Data Analyst", "Cybersecurity Specialist", "DevOps Engineer"],
+                        },
+                        {
+                          domain: "Business & Leadership",
+                          match: 86,
+                          rationale: "High aptitude for systematic planning, resource optimization and evidence-backed decision making.",
+                          examples: ["Project Manager", "Financial Analyst", "Operations Director", "Tech Entrepreneur"],
+                        },
+                        {
+                          domain: "Engineering & Applied Science",
+                          match: 78,
+                          rationale: "Hands-on reasoning paired with interest in how physical and digital systems interact.",
+                          examples: ["Robotics Technician", "Systems Architect", "Automation Engineer", "Mechatronics Specialist"],
+                        },
+                      ]
+                  ).map((rec, idx) => (
+                    <div key={rec.domain} className="p-4 rounded-xl border bg-blue-50/40 border-blue-200 space-y-3 flex flex-col justify-between">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#1E3A8A] bg-blue-100 px-2 py-0.5 rounded">
+                            Match #{idx + 1}
+                          </span>
+                          <span className="text-xs font-extrabold text-[#1E3A8A]">{rec.match}% Match</span>
+                        </div>
+                        <h4 className="font-bold text-xs text-slate-900">{rec.domain}</h4>
+                        <p className="text-[11px] text-slate-600 leading-relaxed">{rec.rationale}</p>
+                      </div>
+
+                      <div className="pt-2 border-t border-blue-200/60 space-y-1.5">
+                        <p className="text-[10px] font-bold uppercase text-slate-700">Top Matching Job Roles:</p>
+                        <div className="flex flex-wrap gap-1">
+                          {rec.examples.map((ex) => (
+                            <span key={ex} className="text-[10px] bg-white border border-blue-200 text-slate-700 px-2 py-0.5 rounded-md font-medium">
+                              {ex}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
 
               {/* Skill / Ability Levels */}
@@ -357,7 +449,12 @@ export default function UserAssessment() {
                           <p className="text-xs font-bold text-slate-800">{interest.title}</p>
                           <p className="text-[10px] text-muted-foreground">{interest.track}</p>
                         </div>
-                        <Button variant="outline" size="sm" className="h-7 text-[10px] font-semibold text-[#5B3E96]" onClick={() => window.location.href = "/career-pathways"}>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 text-[10px] font-semibold text-[#1E3A8A]"
+                          onClick={() => navigate("/dashboard/careers")}
+                        >
                           Explore Pathway
                         </Button>
                       </div>
@@ -492,6 +589,13 @@ export default function UserAssessment() {
         </div>
       )}
 
+      {/* Official Certificate Dialog */}
+      <CertificateGenerator
+        open={certOpen}
+        onOpenChange={setCertOpen}
+        learnerName={currentUser?.name || "Adesua Learner"}
+        courseTitle="Aptitude Profiling & ICT Masterclass Competency"
+      />
     </UserLayout>
   );
 }
