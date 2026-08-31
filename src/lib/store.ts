@@ -679,6 +679,7 @@ interface State {
 
   updateUser: (id: string, patch: Partial<User>) => Promise<void>;
   setUserStatus: (id: string, status: UserStatus, note?: string) => Promise<void>;
+  deleteUser: (id: string) => Promise<void>;
   requestInfo: (id: string, message: string) => Promise<void>;
   sendMessage: (userId: string | null, title: string, body: string) => Promise<void>;
   respondToRequest: (
@@ -1694,6 +1695,18 @@ export const useApp = create<State>()((set, get) => ({
     } catch {
       /* ignore */
     }
+  },
+
+  deleteUser: async (id) => {
+    try {
+      await callAdminFn("approve-user", { user_id: id, action: "delete" });
+    } catch (e) {
+      await supabase.from("profiles").delete().eq("id", id);
+    }
+    set((s) => ({ users: s.users.filter((u) => u.id !== id) }));
+    try {
+      localStorage.removeItem(`adesua_approved_user_${id}`);
+    } catch {}
   },
 
   requestInfo: async (id, message) => {

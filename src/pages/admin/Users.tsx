@@ -27,6 +27,7 @@ import {
   Users,
   XCircle,
   AlertTriangle,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
@@ -39,6 +40,7 @@ export default function AdminUsers() {
     [rawUsers],
   );
   const setStatus = useApp((s) => s.setUserStatus);
+  const deleteUser = useApp((s) => s.deleteUser);
   const sendMessage = useApp((s) => s.sendMessage);
   const refresh = useApp((s) => s.refresh);
 
@@ -47,6 +49,19 @@ export default function AdminUsers() {
   const [messages, setMessages] = useState<Record<string, string>>({});
   const [sendingMap, setSendingMap] = useState<Record<string, boolean>>({});
   const [busyMap, setBusyMap] = useState<Record<string, boolean>>({});
+
+  const handleDeleteUser = async (u: User) => {
+    if (!confirm(`Are you sure you want to delete learner ${u.name}? This will remove their record.`)) return;
+    setBusy(u.id, true);
+    try {
+      await deleteUser(u.id);
+      toast.success(`Learner ${u.name} removed.`);
+    } catch (err) {
+      toast.error("Failed to remove user record.");
+    } finally {
+      setBusy(u.id, false);
+    }
+  };
 
   const [filterLevel, setFilterLevel] = useState("all");
   const [filterSubscription, setFilterSubscription] = useState("all");
@@ -340,6 +355,15 @@ export default function AdminUsers() {
                 className="h-11 rounded-xl text-sm text-muted-foreground"
               >
                 <Eye className="h-4 w-4 mr-1.5" /> Profile
+              </Button>
+
+              <Button
+                variant="ghost"
+                disabled={busy}
+                onClick={() => handleDeleteUser(u)}
+                className="h-11 rounded-xl text-sm text-rose-600 hover:bg-rose-50"
+              >
+                <Trash2 className="h-4 w-4 mr-1.5" /> Remove
               </Button>
             </div>
           </div>

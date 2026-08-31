@@ -64,6 +64,14 @@ Deno.serve(async (req) => {
       return json({ ok: true, members: data ?? [] });
     }
 
+    if (action === "delete") {
+      const { data: inst } = await admin.from("institutions").select("name").eq("id", institutionId).maybeSingle();
+      await admin.from("institution_members").delete().eq("institution_id", institutionId);
+      await admin.from("institutions").delete().eq("id", institutionId);
+      await audit(admin, "delete_institution", inst?.name ?? institutionId, { institution_id: institutionId }, actor);
+      return json({ ok: true, deleted: true });
+    }
+
     if (action === "set_license" || action === "set_status") {
       const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
 

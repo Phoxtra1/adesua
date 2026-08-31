@@ -125,6 +125,19 @@ export default function ReferralPortal() {
   // Sync dashboard data on load when referrer is present
   useEffect(() => {
     if (referrer?.id) {
+      try {
+        const cachedPayout = localStorage.getItem(`adesua_referrer_payout_${referrer.id}`);
+        if (cachedPayout) {
+          const parsed = JSON.parse(cachedPayout);
+          setPayoutDetails(parsed);
+          if (parsed.payout_type) setPayoutType(parsed.payout_type);
+          if (parsed.account_name) setPayoutName(parsed.account_name);
+          if (parsed.account_number) setPayoutNumber(parsed.account_number);
+          if (parsed.bank_or_network_code) setPayoutBankOrNetworkCode(parsed.bank_or_network_code);
+          if (parsed.bank_or_network_name) setPayoutBankOrNetworkName(parsed.bank_or_network_name);
+        }
+      } catch {}
+
       fetchDashboardData(referrer.id);
       fetchPaystackChannels();
     }
@@ -164,6 +177,9 @@ export default function ReferralPortal() {
         setPayoutNumber(res.payout_details.account_number);
         setPayoutBankOrNetworkCode(res.payout_details.bank_or_network_code);
         setPayoutBankOrNetworkName(res.payout_details.bank_or_network_name);
+        try {
+          localStorage.setItem(`adesua_referrer_payout_${refId}`, JSON.stringify(res.payout_details));
+        } catch {}
       }
     } catch (err: any) {
       console.error("Failed to load referrer dashboard:", err);
@@ -346,6 +362,11 @@ export default function ReferralPortal() {
       setSavingPayout(false);
       if (res.payout_details) {
         setPayoutDetails(res.payout_details);
+        if (referrer?.id) {
+          try {
+            localStorage.setItem(`adesua_referrer_payout_${referrer.id}`, JSON.stringify(res.payout_details));
+          } catch {}
+        }
         toast.success("Payout details verified and saved with Paystack!");
         setPayoutModalOpen(false);
       }

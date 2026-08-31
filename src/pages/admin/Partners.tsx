@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/States";
-import { Building2, Search, ShieldCheck, ShieldX, PauseCircle, Users } from "lucide-react";
+import { Building2, Search, ShieldCheck, ShieldX, PauseCircle, Users, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 type Partner = {
@@ -49,6 +49,21 @@ export default function AdminPartners() {
   const [plan, setPlan] = useState("none");
   const [seats, setSeats] = useState("0");
   const [expires, setExpires] = useState("");
+
+  const deleteInstitution = async (inst: Partner) => {
+    if (!confirm(`Are you sure you want to delete institution "${inst.name}"? This action cannot be undone.`)) return;
+    setBusy(true);
+    try {
+      await callAdminFn("institution-admin", { action: "delete", institution_id: inst.id });
+      toast.success(`Institution "${inst.name}" removed.`);
+      setActiveId(null);
+      await load();
+    } catch (e: any) {
+      toast.error(e.message ?? "Delete failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -214,6 +229,15 @@ export default function AdminPartners() {
                   onClick={() => mutate(active.id, { status: "rejected" }, "Institution rejected.")}
                 >
                   <ShieldX className="h-4 w-4" /> Reject
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  className="gap-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50"
+                  onClick={() => deleteInstitution(active)}
+                >
+                  <Trash2 className="h-4 w-4" /> Remove Institution
                 </Button>
               </div>
 
