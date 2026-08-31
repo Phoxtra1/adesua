@@ -1175,6 +1175,263 @@ export type Database = {
         }
         Relationships: []
       }
+      referral_commissions: {
+        Row: {
+          commission_amount: number
+          commission_rate: number
+          currency: string
+          id: string
+          learner_id: string
+          payment_date: string
+          payment_reference: string
+          qualifying_amount: number
+          referrer_id: string | null
+          settled_at: string | null
+          status: string
+          subscription_plan: string
+        }
+        Insert: {
+          commission_amount: number
+          commission_rate?: number
+          currency?: string
+          id?: string
+          learner_id: string
+          payment_date?: string
+          payment_reference: string
+          qualifying_amount: number
+          referrer_id?: string | null
+          settled_at?: string | null
+          status?: string
+          subscription_plan: string
+        }
+        Update: {
+          commission_amount?: number
+          commission_rate?: number
+          currency?: string
+          id?: string
+          learner_id?: string
+          payment_date?: string
+          payment_reference?: string
+          qualifying_amount?: number
+          referrer_id?: string | null
+          settled_at?: string | null
+          status?: string
+          subscription_plan?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referral_commissions_referrer_id_fkey"
+            columns: ["referrer_id"]
+            isOneToOne: false
+            referencedRelation: "referrers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      referral_withdrawals: {
+        Row: {
+          account_name: string
+          account_number: string
+          amount: number
+          bank_or_network_name: string
+          completed_at: string | null
+          currency: string
+          failure_reason: string | null
+          id: string
+          payout_type: string
+          paystack_recipient_code: string
+          paystack_transfer_code: string | null
+          referrer_id: string | null
+          requested_at: string
+          status: string
+          withdrawal_reference: string
+        }
+        Insert: {
+          account_name: string
+          account_number: string
+          amount: number
+          bank_or_network_name: string
+          completed_at?: string | null
+          currency?: string
+          failure_reason?: string | null
+          id?: string
+          payout_type: string
+          paystack_recipient_code: string
+          paystack_transfer_code?: string | null
+          referrer_id?: string | null
+          requested_at?: string
+          status?: string
+          withdrawal_reference: string
+        }
+        Update: {
+          account_name?: string
+          account_number?: string
+          amount?: number
+          bank_or_network_name?: string
+          completed_at?: string | null
+          currency?: string
+          failure_reason?: string | null
+          id?: string
+          payout_type?: string
+          paystack_recipient_code?: string
+          paystack_transfer_code?: string | null
+          referrer_id?: string | null
+          requested_at?: string
+          status?: string
+          withdrawal_reference?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referral_withdrawals_referrer_id_fkey"
+            columns: ["referrer_id"]
+            isOneToOne: false
+            referencedRelation: "referrers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      referrals: {
+        Row: {
+          created_at: string
+          id: string
+          learner_id: string
+          referral_code_used: string
+          referrer_id: string | null
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          learner_id: string
+          referral_code_used: string
+          referrer_id?: string | null
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          learner_id?: string
+          referral_code_used?: string
+          referrer_id?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referrals_referrer_id_fkey"
+            columns: ["referrer_id"]
+            isOneToOne: false
+            referencedRelation: "referrers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      referrer_payout_details: {
+        Row: {
+          account_name: string
+          account_number: string
+          bank_or_network_code: string
+          bank_or_network_name: string
+          created_at: string
+          id: string
+          is_verified: boolean
+          payout_type: string
+          paystack_recipient_code: string
+          referrer_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          account_name: string
+          account_number: string
+          bank_or_network_code: string
+          bank_or_network_name: string
+          created_at?: string
+          id?: string
+          is_verified?: boolean
+          payout_type: string
+          paystack_recipient_code: string
+          referrer_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          account_name?: string
+          account_number?: string
+          bank_or_network_code?: string
+          bank_or_network_name?: string
+          created_at?: string
+          id?: string
+          is_verified?: boolean
+          payout_type?: string
+          paystack_recipient_code?: string
+          referrer_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referrer_payout_details_referrer_id_fkey"
+            columns: ["referrer_id"]
+            isOneToOne: true
+            referencedRelation: "referrers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      referrers: {
+        Row: {
+          available_balance: number
+          created_at: string
+          full_name: string
+          id: string
+          passkey_credential_id: string | null
+          passkey_public_key: string | null
+          password_hash: string
+          pending_balance: number
+          phone_number: string
+          referral_code: string
+          referral_link: string
+          reserved_balance: number
+          status: string
+          total_earned: number
+          total_paid_out: number
+          user_id: string | null
+        }
+        Insert: {
+          available_balance?: number
+          created_at?: string
+          full_name: string
+          id?: string
+          passkey_credential_id?: string | null
+          passkey_public_key?: string | null
+          password_hash?: string
+          pending_balance?: number
+          phone_number: string
+          referral_code: string
+          referral_link: string
+          reserved_balance?: number
+          status?: string
+          total_earned?: number
+          total_paid_out?: number
+          user_id?: string | null
+        }
+        Update: {
+          available_balance?: number
+          created_at?: string
+          full_name?: string
+          id?: string
+          passkey_credential_id?: string | null
+          passkey_public_key?: string | null
+          password_hash?: string
+          pending_balance?: number
+          phone_number?: string
+          referral_code?: string
+          referral_link?: string
+          reserved_balance?: number
+          status?: string
+          total_earned?: number
+          total_paid_out?: number
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       saved_items: {
         Row: {
           created_at: string
