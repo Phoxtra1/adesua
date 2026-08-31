@@ -19,7 +19,7 @@ describe("Adesua Code Practice Module Tests", () => {
     const programming = CODE_PRACTICE_CATALOG.filter((t) => t.category === "programming");
     const webDev = CODE_PRACTICE_CATALOG.filter((t) => t.category === "web_dev");
 
-    expect(programming.map((p) => p.id)).toEqual(["python", "javascript", "typescript", "java", "cpp"]);
+    expect(programming.map((p) => p.id)).toEqual(["python", "javascript", "typescript", "java", "cpp", "csharp"]);
     expect(webDev.map((w) => w.id)).toEqual(["html", "css"]);
 
     // HTML and CSS must NOT be categorized as programming languages
