@@ -943,7 +943,7 @@ export const useApp = create<State>()((set, get) => ({
     });
 
     // Fetch and sync real user feedback submissions from Supabase
-    void supabase
+    void (supabase
       .from("user_feedback")
       .select("*")
       .order("created_at", { ascending: false })
@@ -972,8 +972,7 @@ export const useApp = create<State>()((set, get) => ({
             localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(merged));
           } catch {}
         }
-      })
-      .catch(() => {});
+      }) as unknown as Promise<void>).catch(() => {});
 
     let disposed = false;
     let attempt = 0;
@@ -1820,11 +1819,6 @@ export const useApp = create<State>()((set, get) => ({
 
     if (respondError) throw new Error(respondError.message);
 
-    await get().refresh();
-  },
-
-  deleteUser: async (id) => {
-    await callAdminFn("approve-user", { user_id: id, action: "delete_user" });
     await get().refresh();
   },
 
