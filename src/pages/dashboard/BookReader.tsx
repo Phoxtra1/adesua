@@ -16,6 +16,7 @@ import { ApplySolveSection } from "@/components/interactive/ApplySolveSection";
 import { RichText } from "@/components/RichText";
 import { splitIntoLessons, cleanChapterTitle } from "@/lib/contentFormat";
 import { getThinkDeeperPrompts } from "@/lib/learningActivities";
+import { ListenButton } from "@/components/voice/ListenButton";
 
 export default function BookReader() {
   const { id } = useParams<{ id: string }>();
@@ -157,9 +158,20 @@ export default function BookReader() {
         <Button variant="ghost" size="sm" onClick={() => navigate("/library")}>
           <ArrowLeft className="h-4 w-4 mr-2" /> Back to Library
         </Button>
-        <span className="text-xs font-semibold text-muted-foreground">
-          Chapter {currentChapter + 1} of {totalChapters}
-        </span>
+        <div className="flex items-center gap-3">
+          <ListenButton
+            contentId={`${book.id}_ch${currentChapter}`}
+            title={currentText?.title || book.title}
+            subtitle={`Chapter ${currentChapter + 1} of ${totalChapters} · ${book.title}`}
+            category={book.category}
+            text={currentText?.body || ""}
+            variant="amber"
+            size="sm"
+          />
+          <span className="text-xs font-semibold text-muted-foreground">
+            Chapter {currentChapter + 1} of {totalChapters}
+          </span>
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-4 items-start">
@@ -210,8 +222,20 @@ export default function BookReader() {
         {/* Reading Pane */}
         <div className="lg:col-span-3 space-y-4">
           <article className="surface p-6 sm:p-8 rounded-2xl border bg-card min-h-[60vh]">
-            <div className="border-b pb-3 mb-6">
-              <h1 className="font-serif text-2xl font-bold text-slate-900">{currentText?.title}</h1>
+            <div className="border-b pb-3 mb-6 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="font-serif text-2xl font-bold text-slate-900">{currentText?.title}</h1>
+                <p className="text-xs text-muted-foreground mt-0.5">{book.title} · {book.category}</p>
+              </div>
+              <ListenButton
+                contentId={`${book.id}_ch${currentChapter}`}
+                title={currentText?.title || book.title}
+                subtitle={`Chapter ${currentChapter + 1} of ${totalChapters} · ${book.title}`}
+                category={book.category}
+                text={currentText?.body || ""}
+                variant="amber"
+                size="sm"
+              />
             </div>
             <div className="max-w-none text-slate-700 text-[15px] leading-7">
               <RichText text={currentText?.body} />

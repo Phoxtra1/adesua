@@ -29,6 +29,7 @@ import { EmptyState } from "@/components/States";
 import { ThinkDeeperCareerModal } from "@/components/user/ThinkDeeperCareerModal";
 import { ThinkDeeperSection } from "@/components/interactive/ThinkDeeperSection";
 import { useEntitlement } from "@/hooks/useEntitlement";
+import { ListenButton } from "@/components/voice/ListenButton";
 import type { Career } from "@/lib/types";
 import {
   CAREER_CATEGORIES,
@@ -270,16 +271,41 @@ export default function UserCareers() {
                 <p className="text-xs text-[#E87A24] font-semibold mt-1 inline-block">{active?.focusPrograms}</p>
               </div>
               {active && (
-                <Button
-                  className="bg-[#5B3E96] hover:bg-[#473076] text-white font-bold text-xs gap-1.5"
-                  onClick={() => {
-                    const c = active;
-                    setActiveCareerId(null);
-                    setThinkDeeperCareer(c);
-                  }}
-                >
-                  <Brain className="h-3.5 w-3.5" /> Think Deeper
-                </Button>
+                <div className="flex items-center gap-2">
+                  <ListenButton
+                    contentId={`career_${active.id}`}
+                    title={active.name}
+                    subtitle={`Career Guidance · ${active.category || "Pathway"}`}
+                    category="career"
+                    mode="career"
+                    text={[
+                      `Career Pathway: ${active.name}`,
+                      active.category ? `Category: ${active.category}` : "",
+                      active.focusPrograms ? `Focus Programs: ${active.focusPrograms}` : "",
+                      active.description ? `Overview: ${active.description}` : "",
+                      active.income ? `Estimated Income: ${active.income}` : "",
+                      active.training ? `Training and Education: ${active.training}` : "",
+                      active.apprenticeships ? `Apprenticeship Modules: ${active.apprenticeships}` : "",
+                      active.startingAfterJhs ? `Starting right after JHS: ${active.startingAfterJhs}` : "",
+                      active.opportunities ? `Market Outlook and Opportunities: ${active.opportunities}` : "",
+                      active.benefits ? `Pros and Benefits: ${active.benefits}` : "",
+                      active.risks ? `Cons and Risks: ${active.risks}` : "",
+                      active.challenges ? `Day to day Challenges: ${active.challenges}` : "",
+                    ].filter(Boolean).join("\n\n")}
+                    variant="amber"
+                    size="sm"
+                  />
+                  <Button
+                    className="bg-[#5B3E96] hover:bg-[#473076] text-white font-bold text-xs gap-1.5"
+                    onClick={() => {
+                      const c = active;
+                      setActiveCareerId(null);
+                      setThinkDeeperCareer(c);
+                    }}
+                  >
+                    <Brain className="h-3.5 w-3.5" /> Think Deeper
+                  </Button>
+                </div>
               )}
             </div>
           </DialogHeader>

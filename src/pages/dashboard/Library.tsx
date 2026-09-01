@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/States";
 import { useEntitlement } from "@/hooks/useEntitlement";
 import { usePaystackCheckout } from "@/hooks/usePaystackCheckout";
 import { AskDipa } from "@/components/AskDipa";
+import { ListenButton } from "@/components/voice/ListenButton";
 import {
   LIBRARY_CATEGORIES,
   ICT_LEVELS,
@@ -148,19 +149,31 @@ export default function UserLibrary() {
                 <Progress value={progress.reading[b.id]} className="h-1 bg-slate-100" />
               </div>
             )}
-            <div className="flex gap-2">
-              <Button className="action-bg flex-1 font-bold text-xs" onClick={() => openBook(b)}>
-                {b.kind === "external" ? (
-                  <>
-                    External Resource <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
-                  </>
-                ) : progress.reading[b.id] !== undefined ? (
-                  "Continue Reading"
-                ) : (
-                  "Start Reading"
-                )}
-              </Button>
-              <AskDipa book={b} label="" variant="outline" className="px-3" />
+            <div className="flex flex-col gap-2">
+              <div className="flex gap-2">
+                <Button className="action-bg flex-1 font-bold text-xs" onClick={() => openBook(b)}>
+                  {b.kind === "external" ? (
+                    <>
+                      External Resource <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+                    </>
+                  ) : progress.reading[b.id] !== undefined ? (
+                    "Continue Reading"
+                  ) : (
+                    "Start Reading"
+                  )}
+                </Button>
+                <AskDipa book={b} label="" variant="outline" className="px-3" />
+              </div>
+              <ListenButton
+                contentId={`library_${b.id}`}
+                title={b.title}
+                subtitle={`${b.category || "Library"} · ${b.author || "Adesua Editorial"}`}
+                category={b.category}
+                text={b.raw || b.description || b.title}
+                variant="amber"
+                size="sm"
+                className="w-full text-xs"
+              />
             </div>
           </div>
         </article>

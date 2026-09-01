@@ -1,0 +1,304 @@
+import { create } from "zustand";
+import {
+  detectVoiceCategory,
+  getModeVoiceConfig,
+  parseContentIntoChunks,
+  hashContent,
+  getCachedChunks,
+  cacheChunks,
+  type VoiceCategory,
+  type SpeechChunk,
+} from "./dipaVoiceEngine";
+
+export interface ActiveVoiceContent {
+  id: string;
+  title: string;
+  subtitle?: string;
+  category?: string;
+  text: string;
+  mode: VoiceCategory;
+  hash: string;
+}
+
+interface DipaVoiceState {
+  activeContent: ActiveVoiceContent | null;
+  chunks: SpeechChunk[];
+  currentIndex: number;
+  isPlaying: boolean;
+  isPaused: boolean;
+  rate: number;
+  hasIntroducedSession: boolean;
+
+  // Actions
+  startListening: (payload: {
+    id: string;
+    title: string;
+    subtitle?: string;
+    category?: string;
+    text: string;
+    mode?: VoiceCategory;
+  }) => void;
+  play: () => void;
+  pause: () => void;
+  resume: () => void;
+  stop: () => void;
+  seekForward: () => void;
+  seekBackward: () => void;
+  seekToChunk: (index: number) => void;
+  setRate: (rate: number) => void;
+  togglePlayPause: () => void;
+}
+
+// Global utterance reference & SpeechSynthesis controller
+let currentUtterance: SpeechSynthesisUtterance | null = null;
+let speechTimeout: ReturnType<typeof setTimeout> | null = null;
+
+function stopBrowserSpeech() {
+  if (speechTimeout) {
+    clearTimeout(speechTimeout);
+    speechTimeout = null;
+  }
+  if (typeof window !== "undefined" && "speechSynthesis" in window) {
+    window.speechSynthesis.cancel();
+  }
+  currentUtterance = null;
+}
+
+export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
+  activeContent: null,
+  chunks: [],
+  currentIndex: 0,
+  isPlaying: false,
+  isPaused: false,
+  rate: 1.0,
+  hasIntroducedSession: false,
+
+  startListening: ({ id, title, subtitle, category, text, mode: explicitMode }) => {
+    stopBrowserSpeech();
+
+    if (!text || !text.trim()) return;
+
+    const mode = explicitMode || detectVoiceCategory(category || title, text);
+    const contentHash = hashContent(text);
+
+    // Retrieve from cache or parse
+    let parsedChunks = getCachedChunks(id, contentHash);
+    if (!parsedChunks) {
+      parsedChunks = parseContentIntoChunks(text, mode);
+      cacheChunks(id, contentHash, parsedChunks, mode);
+    }
+
+    const state = get();
+    const hasIntro = state.hasIntroducedSession;
+
+    set({
+      activeContent: {
+        id,
+        title,
+        subtitle,
+        category,
+        text,
+        mode,
+        hash: contentHash,
+      },
+      chunks: parsedChunks,
+      currentIndex: 0,
+      isPlaying: true,
+      isPaused: false,
+    });
+
+    // Start playback sequence (with intro if first time in session)
+    speakSequence({
+      intro: !hasIntro,
+      startIndex: 0,
+    });
+  },
+
+  play: () => {
+    const { isPaused, activeContent, chunks, currentIndex } = get();
+    if (isPaused) {
+      get().resume();
+      return;
+    }
+    if (activeContent && chunks.length > 0) {
+      set({ isPlaying: true, isPaused: false });
+      speakSequence({ intro: false, startIndex: currentIndex });
+    }
+  },
+
+  pause: () => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.pause();
+    }
+    if (speechTimeout) {
+      clearTimeout(speechTimeout);
+      speechTimeout = null;
+    }
+    set({ isPlaying: false, isPaused: true });
+  },
+
+  resume: () => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+        set({ isPlaying: true, isPaused: false });
+        return;
+      }
+    }
+    // Fallback if browser cancelled speech during pause
+    const { currentIndex } = get();
+    set({ isPlaying: true, isPaused: false });
+    speakSequence({ intro: false, startIndex: currentIndex });
+  },
+
+  stop: () => {
+    stopBrowserSpeech();
+    set({
+      isPlaying: false,
+      isPaused: false,
+      currentIndex: 0,
+      activeContent: null,
+      chunks: [],
+    });
+  },
+
+  seekForward: () => {
+    const { chunks, currentIndex } = get();
+    if (chunks.length === 0) return;
+    const nextIndex = Math.min(chunks.length - 1, currentIndex + 1);
+    get().seekToChunk(nextIndex);
+  },
+
+  seekBackward: () => {
+    const { chunks, currentIndex } = get();
+    if (chunks.length === 0) return;
+    const prevIndex = Math.max(0, currentIndex - 1);
+    get().seekToChunk(prevIndex);
+  },
+
+  seekToChunk: (index: number) => {
+    const { chunks, isPlaying } = get();
+    if (index < 0 || index >= chunks.length) return;
+
+    stopBrowserSpeech();
+    set({ currentIndex: index });
+
+    if (isPlaying) {
+      speakSequence({ intro: false, startIndex: index });
+    }
+  },
+
+  setRate: (rate: number) => {
+    set({ rate });
+    const { isPlaying, currentIndex } = get();
+    if (isPlaying) {
+      stopBrowserSpeech();
+      speakSequence({ intro: false, startIndex: currentIndex });
+    }
+  },
+
+  togglePlayPause: () => {
+    const { isPlaying, isPaused } = get();
+    if (isPlaying) {
+      get().pause();
+    } else if (isPaused) {
+      get().resume();
+    } else {
+      get().play();
+    }
+  },
+}));
+
+/**
+ * Orchestrates Web Speech API Utterance Queuing and Sequential Chunk Playback
+ */
+function speakSequence({ intro, startIndex }: { intro: boolean; startIndex: number }) {
+  stopBrowserSpeech();
+
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+    console.warn("Speech Synthesis not available in this browser.");
+    return;
+  }
+
+  const { activeContent, chunks, rate } = useDipaVoice.getState();
+  if (!activeContent || chunks.length === 0) return;
+
+  const config = getModeVoiceConfig(activeContent.mode, rate);
+
+  // If intro is required, play introduction utterance first
+  if (intro) {
+    useDipaVoice.setState({ hasIntroducedSession: true });
+
+    const introUtterance = new SpeechSynthesisUtterance("Hi, DIPA here. I can read this for you. Let’s begin.");
+    introUtterance.rate = config.rate;
+    introUtterance.pitch = config.pitch;
+
+    // Pick a smooth natural voice if available
+    const voices = window.speechSynthesis.getVoices();
+    const preferredVoice = voices.find(
+      (v) => v.lang.startsWith("en") && (v.name.includes("Natural") || v.name.includes("Google") || v.name.includes("Neural"))
+    ) || voices.find((v) => v.lang.startsWith("en"));
+    if (preferredVoice) introUtterance.voice = preferredVoice;
+
+    introUtterance.onend = () => {
+      // Begin main content chunk sequence immediately after intro
+      speakChunkAtIndex(startIndex, config);
+    };
+
+    introUtterance.onerror = () => {
+      speakChunkAtIndex(startIndex, config);
+    };
+
+    currentUtterance = introUtterance;
+    window.speechSynthesis.speak(introUtterance);
+  } else {
+    speakChunkAtIndex(startIndex, config);
+  }
+}
+
+/**
+ * Speaks a single SpeechChunk and auto-advances to the next chunk upon completion
+ */
+function speakChunkAtIndex(index: number, config: ReturnType<typeof getModeVoiceConfig>) {
+  const { activeContent, chunks } = useDipaVoice.getState();
+  if (!activeContent || index < 0 || index >= chunks.length) {
+    // Finished reading entire content!
+    useDipaVoice.setState({ isPlaying: false, isPaused: false, currentIndex: 0 });
+    return;
+  }
+
+  const chunk = chunks[index];
+  useDipaVoice.setState({ currentIndex: index, isPlaying: true, isPaused: false });
+
+  const utterance = new SpeechSynthesisUtterance(chunk.text);
+  utterance.rate = config.rate;
+  utterance.pitch = chunk.isDialogue ? config.pitch * 1.08 : config.pitch;
+
+  const voices = window.speechSynthesis.getVoices();
+  const preferredVoice = voices.find(
+    (v) => v.lang.startsWith("en") && (v.name.includes("Natural") || v.name.includes("Google") || v.name.includes("Neural"))
+  ) || voices.find((v) => v.lang.startsWith("en"));
+  if (preferredVoice) utterance.voice = preferredVoice;
+
+  utterance.onend = () => {
+    const currentState = useDipaVoice.getState();
+    if (!currentState.isPlaying || currentState.isPaused) return;
+
+    const pauseTime = chunk.isHeading ? config.pauseMs * 1.5 : chunk.isStanzaBreak ? config.pauseMs * 2.0 : config.pauseMs;
+
+    speechTimeout = setTimeout(() => {
+      speakChunkAtIndex(index + 1, config);
+    }, pauseTime);
+  };
+
+  utterance.onerror = (e) => {
+    console.error("Speech Synthesis error:", e);
+    const currentState = useDipaVoice.getState();
+    if (currentState.isPlaying && index + 1 < chunks.length) {
+      speakChunkAtIndex(index + 1, config);
+    }
+  };
+
+  currentUtterance = utterance;
+  window.speechSynthesis.speak(utterance);
+}

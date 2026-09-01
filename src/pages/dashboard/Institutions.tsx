@@ -5,6 +5,7 @@ import { UserLayout } from "./UserLayout";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
 import {
   Bookmark,
   Search,
@@ -19,6 +20,7 @@ import {
   Award,
   Sparkles,
   ShieldCheck,
+  Lock,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/States";
@@ -146,18 +148,31 @@ export default function UserInstitutions() {
           </p>
         </div>
 
-        {/* Institutional Onboarding Quick Access */}
+        {/* Institutional Onboarding Quick Access (Locked) */}
         <div className="flex flex-wrap items-center gap-2">
-          <Button asChild size="sm" className="bg-[#E87A24] hover:bg-[#0F172A] text-white font-bold text-xs gap-1.5 shadow-xs">
-            <Link to="/institution/register">
-              <ShieldCheck className="h-4 w-4" /> Register Institution
-            </Link>
+          <Button
+            size="sm"
+            onClick={() =>
+              toast.info("Institutional Application Locked", {
+                description: "Institutional registration and onboarding forms are currently locked pending scheduled updates.",
+              })
+            }
+            className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs gap-1.5 shadow-xs"
+          >
+            <Lock className="h-4 w-4" /> Register Institution (Locked)
           </Button>
 
-          <Button asChild size="sm" variant="outline" className="border-purple-300 text-[#5B3E96] hover:bg-purple-50 font-bold text-xs gap-1.5">
-            <Link to="/institution/portal">
-              <Building2 className="h-4 w-4" /> Institution Portal
-            </Link>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              toast.info("Institutional Portal Locked", {
+                description: "Access to the institutional console is currently locked pending scheduled updates.",
+              })
+            }
+            className="border-slate-300 text-slate-700 hover:bg-slate-100 font-bold text-xs gap-1.5"
+          >
+            <Lock className="h-4 w-4 text-amber-600" /> Institution Portal (Locked)
           </Button>
         </div>
       </div>

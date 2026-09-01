@@ -65,19 +65,21 @@ export default function UserProfile() {
         <div className="surface p-6 rounded-2xl border bg-card lg:col-span-2 space-y-6">
           {/* Profile Photo Uploader Section */}
           <div className="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-2xl bg-purple-50/50 border border-purple-100">
-            <div className="relative group shrink-0">
-              {photo ? (
-                <img
-                  src={photo}
-                  alt={name}
-                  className="h-24 w-24 rounded-full object-cover border-4 border-white shadow-md"
-                />
-              ) : (
-                <div className="h-24 w-24 rounded-full bg-gradient-to-tr from-[#5B3E96] to-[#E87A24] flex items-center justify-center text-white text-3xl font-bold font-serif shadow-md border-4 border-white">
-                  {name ? name.charAt(0).toUpperCase() : <UserIcon className="h-10 w-10" />}
-                </div>
-              )}
-              <label htmlFor="photo-upload-input" className="absolute bottom-0 right-0 bg-[#5B3E96] hover:bg-[#4a327d] text-white p-2 rounded-full cursor-pointer shadow-md transition-all">
+            <div className="relative shrink-0">
+              <div className="h-24 w-24 rounded-full overflow-hidden aspect-square border-4 border-white shadow-md shrink-0 bg-slate-100 flex items-center justify-center relative">
+                {photo ? (
+                  <img
+                    src={photo}
+                    alt={name || "Profile photo"}
+                    className="h-full w-full rounded-full object-cover object-center aspect-square shrink-0"
+                  />
+                ) : (
+                  <div className="h-full w-full rounded-full bg-gradient-to-tr from-[#5B3E96] to-[#E87A24] flex items-center justify-center text-white text-3xl font-bold font-serif shadow-md border-4 border-white aspect-square shrink-0">
+                    {name ? name.charAt(0).toUpperCase() : <UserIcon className="h-10 w-10" />}
+                  </div>
+                )}
+              </div>
+              <label htmlFor="photo-upload-input" className="absolute -bottom-1 -right-1 bg-[#5B3E96] hover:bg-[#4a327d] text-white p-2 rounded-full cursor-pointer shadow-md transition-all z-10 border-2 border-white">
                 <Camera className="h-4 w-4" />
                 <input
                   id="photo-upload-input"

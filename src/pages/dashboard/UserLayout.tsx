@@ -31,6 +31,7 @@ import { FeedbackModal } from "@/components/FeedbackModal";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { useEntitlement } from "@/hooks/useEntitlement";
 import { ScreenSaver } from "@/components/ScreenSaver";
+import { DipaVoicePlayerBar } from "@/components/voice/DipaVoicePlayerBar";
 import { toast } from "sonner";
 
 const nav = [
@@ -44,7 +45,6 @@ const nav = [
   { key: "portfolio", path: "/portfolio", label: "Portfolio", icon: UserRound },
   { key: "saved", path: "/saved-items", label: "Saved", icon: Bookmark },
   { key: "subscription", path: "/dashboard/subscription", label: "Subscription", icon: CreditCard },
-  { key: "referral", path: "/referral", label: "Referral & Earnings", icon: Wallet },
   { key: "settings", path: "/settings", label: "Settings", icon: Settings },
 ] as { key: string; path: string; label: string; icon: any; need?: "basic" | "growth" | "pro" }[];
 
@@ -346,13 +346,13 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
             <div
               onClick={() => fileInputRef.current?.click()}
               title="Click to Upload Profile Picture from device"
-              className="flex items-center gap-2 cursor-pointer border border-slate-200 pl-1.5 pr-3 py-1 rounded-full hover:border-[#5B3E96] hover:bg-purple-50/50 transition-all shadow-xs group"
+              className="flex items-center gap-2 cursor-pointer border border-slate-200 pl-1.5 pr-3 py-1 rounded-full hover:border-[#5B3E96] hover:bg-purple-50/50 transition-all shadow-xs group shrink-0"
             >
-              <div className="relative">
+              <div className="relative shrink-0 flex items-center justify-center">
                 {user?.photo ? (
-                  <img src={user.photo} alt={user.name} className="h-7 w-7 rounded-full object-cover border border-purple-200" />
+                  <img src={user.photo} alt={user.name || "Profile"} className="h-7 w-7 rounded-full object-cover object-center aspect-square shrink-0 border border-purple-200" />
                 ) : (
-                  <div className="h-7 w-7 rounded-full bg-[#5B3E96] text-white flex items-center justify-center font-bold text-xs shadow-xs">
+                  <div className="h-7 w-7 rounded-full bg-[#5B3E96] text-white flex items-center justify-center font-bold text-xs shadow-xs aspect-square shrink-0">
                     {user?.name ? user.name.charAt(0).toUpperCase() : "A"}
                   </div>
                 )}
@@ -360,7 +360,7 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
                   <Camera className="h-2 w-2" />
                 </div>
               </div>
-              <span className="text-xs font-bold text-slate-800 max-w-[100px] truncate">{user?.name?.split(" ")[0] || "Profile"}</span>
+              <span className="text-xs font-bold text-slate-800 max-w-[110px] truncate">{user?.name?.split(" ")[0] || "Profile"}</span>
             </div>
           </div>
         </header>
@@ -370,6 +370,7 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
 
       <FeedbackModal open={feedbackOpen} onOpenChange={setFeedbackOpen} />
       <ScreenSaver open={screenSaverOpen} onUnlock={unlockScreen} />
+      <DipaVoicePlayerBar />
     </div>
   );
 }

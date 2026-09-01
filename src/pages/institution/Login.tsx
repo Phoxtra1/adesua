@@ -1,53 +1,9 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { useApp } from "@/lib/store";
+import { Link } from "react-router-dom";
 import { Logo } from "@/components/site/Logo";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { AlertCircle, ShieldCheck } from "lucide-react";
-import { isValidPin } from "@/lib/id-generator";
+import { Lock, ArrowLeft } from "lucide-react";
 
 export default function InstitutionLogin() {
-  const navigate = useNavigate();
-  const signInWithAdesuaId = useApp((s) => s.signInWithAdesuaId);
-  const signOut = useApp((s) => s.signOut);
-
-  const [adesuaId, setAdesuaId] = useState("");
-  const [pin, setPin] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  const submitSignin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    if (!adesuaId.trim()) {
-      return setError("Please enter your Adesua ID (AS-XXX-XXXX).");
-    }
-    if (!isValidPin(pin)) {
-      return setError("PIN must be exactly 6 numeric digits.");
-    }
-
-    setBusy(true);
-    const res = await signInWithAdesuaId(adesuaId, pin);
-    if (!res.ok) {
-      setBusy(false);
-      return setError(res.error ?? "Invalid Adesua ID or PIN.");
-    }
-
-    // Check account type
-    const state = useApp.getState();
-    const user = state.users.find((u) => u.id === state.currentUserId);
-    if (!user || user.accountType !== "institution") {
-      await signOut();
-      setBusy(false);
-      return setError("This account is not registered as an institutional administrator.");
-    }
-
-    setBusy(false);
-    navigate("/institution/portal");
-  };
-
   return (
     <div className="min-h-screen bg-[#FAF6F0] flex flex-col items-center justify-center p-6 text-slate-900">
       <div className="mb-6">
@@ -56,70 +12,31 @@ export default function InstitutionLogin() {
         </Link>
       </div>
 
-      <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200/50 p-8 shadow-[0_10px_30px_rgba(0,0,0,0.04)]">
-        <div className="mb-6 space-y-1.5 text-center">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[#E87A24] bg-amber-500/10 px-3 py-1 rounded-full">
-            Institution Console
-          </span>
-          <h1 className="text-2xl font-bold font-serif flex items-center justify-center gap-2 pt-1">
-            <ShieldCheck className="h-6 w-6 text-[#E87A24]" /> Institution Login
+      <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200/80 p-8 shadow-[0_10px_30px_rgba(0,0,0,0.04)] text-center space-y-5">
+        <div className="mx-auto w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-600 flex items-center justify-center font-bold shadow-xs">
+          <Lock className="h-7 w-7" />
+        </div>
+
+        <div className="space-y-1.5">
+          <h1 className="text-2xl font-bold font-serif text-slate-900">
+            Institutional Login Locked
           </h1>
-          <p className="text-xs text-muted-foreground">
-            Sign in to manage your educational institution.
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Direct access to institutional authentication forms is currently locked pending scheduled platform updates.
           </p>
         </div>
 
-        <form onSubmit={submitSignin} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="adesua-id" className="text-xs font-semibold">Administrator Adesua ID</Label>
-            <Input
-              id="adesua-id"
-              value={adesuaId}
-              onChange={(e) => setAdesuaId(e.target.value.toUpperCase())}
-              placeholder="AS-XXX-XXXX"
-              className="font-mono uppercase tracking-wider h-11 text-sm"
-              disabled={busy}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="pin" className="text-xs font-semibold">6-digit PIN</Label>
-              <Link to="/reset-pin" className="text-xs text-[#E87A24] hover:underline">
-                Forgot PIN?
-              </Link>
-            </div>
-            <Input
-              id="pin"
-              type="password"
-              maxLength={6}
-              value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-              placeholder="••••••"
-              className="h-11 text-sm tracking-widest"
-              disabled={busy}
-            />
-          </div>
-
-          {error && (
-            <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <Button type="submit" className="w-full bg-[#0F172A] hover:bg-[#E87A24] text-white font-bold h-11 mt-2 shadow-sm transition-all" disabled={busy}>
-            {busy ? "Authenticating..." : "Login to Portal"}
-          </Button>
-        </form>
-
-        <div className="mt-6 border-t border-slate-100 pt-5 text-center">
-          <p className="text-xs text-muted-foreground">
-            Need to register your institution?{" "}
-            <Link to="/institution/register" className="font-bold text-[#E87A24] hover:underline">
-              Apply Now
+        <div className="pt-2 space-y-2">
+          <Button asChild className="w-full bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold h-11 shadow-sm">
+            <Link to="/">
+              <ArrowLeft className="mr-2 h-4 w-4" /> Return to Homepage
             </Link>
-          </p>
+          </Button>
+          <Button asChild variant="outline" className="w-full border-slate-200 text-slate-700 h-10 text-xs">
+            <Link to="/dashboard">
+              Go to Learner Dashboard
+            </Link>
+          </Button>
         </div>
       </div>
     </div>
