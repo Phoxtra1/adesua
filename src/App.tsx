@@ -21,6 +21,11 @@ import Register from "./pages/Register";
 import ResetPin from "./pages/ResetPin";
 import ReferralPortal from "./pages/ReferralPortal";
 
+import UserOverview from "./pages/dashboard/Overview";
+import UserCapacity from "./pages/dashboard/Capacity";
+import UserLibrary from "./pages/dashboard/Library";
+import BookReader from "./pages/dashboard/BookReader";
+import UserAssessment from "./pages/dashboard/Assessment";
 import UserCareers from "./pages/dashboard/Careers";
 import UserOpportunities from "./pages/dashboard/Opportunities";
 import UserScholarships from "./pages/dashboard/Scholarships";
