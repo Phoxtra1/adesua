@@ -1,11 +1,11 @@
 /**
  * Dipa Intelligence Weekly Rate Limiting & Quota Management Service.
  *
- * Each category (Careers, Institutions, Scholarships) carries its own 10 items/week quota limit,
+ * Each category (Careers, Opportunities, Scholarships) carries its own 10 items/week quota limit,
  * yielding 30 total combined discoveries allowed per week.
  *
  * The quota is DERIVED live from the actual intelligence records discovered during the
- * current week across Careers, Institutions and Scholarships, synchronized with the persistent ledger.
+ * current week across Careers, Opportunities and Scholarships, synchronized with the persistent ledger.
  */
 
 import { normalizeEntityName, normalizeUrl } from "./dipaDeduplicationUtils";
@@ -17,12 +17,12 @@ export interface DipaWeeklyQuotaState {
   extractedThisWeek: number; // total items discovered across all 3 categories this week
   categoryCounts: {
     careers: number;
-    institutions: number;
+    opportunities: number;
     scholarships: number;
   };
   categoryRemaining: {
     careers: number;
-    institutions: number;
+    opportunities: number;
     scholarships: number;
   };
   lastScanTime?: string; // most recent discovery timestamp this week
@@ -35,6 +35,7 @@ export interface DiscoveredRecord {
   dateDiscovered?: string;
   status?: string;
   careerTitle?: string;
+  opportunityName?: string;
   institutionName?: string;
   scholarshipTitle?: string;
   sourceUrl?: string;
@@ -44,13 +45,13 @@ export interface DiscoveredRecord {
 
 export interface DipaQuotaSources {
   careerIntel?: DiscoveredRecord[];
-  institutionIntel?: DiscoveredRecord[];
+  opportunityIntel?: DiscoveredRecord[];
   scholarshipIntel?: DiscoveredRecord[];
 }
 
 export interface DipaLedgerRecord {
   id: string;
-  category: "careers" | "institutions" | "scholarships";
+  category: "careers" | "opportunities" | "scholarships";
   action: "DISCOVERED" | "PUBLISHED";
   signature: string;
   timestamp: string;
@@ -82,7 +83,7 @@ export function saveDipaLedger(ledger: DipaLedgerRecord[]): void {
 
 /** Records a discovery or publication event into the persistent Dipa ledger. */
 export function recordDipaLedgerAction(
-  category: "careers" | "institutions" | "scholarships",
+  category: "careers" | "opportunities" | "scholarships",
   action: "DISCOVERED" | "PUBLISHED",
   signature: string
 ): void {
@@ -133,30 +134,30 @@ export function computeDipaWeeklyQuota(sources: DipaQuotaSources): DipaWeeklyQuo
   const weekStart = new Date(weekStartDate).getTime();
 
   const careers = countThisWeek(sources.careerIntel, weekStart);
-  const institutions = countThisWeek(sources.institutionIntel, weekStart);
+  const opportunities = countThisWeek(sources.opportunityIntel, weekStart);
   const scholarships = countThisWeek(sources.scholarshipIntel, weekStart);
 
-  const lastScanTime = [careers.latest, institutions.latest, scholarships.latest]
+  const lastScanTime = [careers.latest, opportunities.latest, scholarships.latest]
     .filter(Boolean)
     .sort((a, b) => new Date(b!).getTime() - new Date(a!).getTime())[0];
 
   const carCount = Math.min(DIPA_CATEGORY_WEEKLY_TARGET, careers.count);
-  const instCount = Math.min(DIPA_CATEGORY_WEEKLY_TARGET, institutions.count);
+  const oppCount = Math.min(DIPA_CATEGORY_WEEKLY_TARGET, opportunities.count);
   const scholCount = Math.min(DIPA_CATEGORY_WEEKLY_TARGET, scholarships.count);
 
   return {
     weekStartDate,
     targetPerCategory: DIPA_CATEGORY_WEEKLY_TARGET,
     targetWeeklyQuota: DIPA_TOTAL_WEEKLY_TARGET,
-    extractedThisWeek: carCount + instCount + scholCount,
+    extractedThisWeek: carCount + oppCount + scholCount,
     categoryCounts: {
       careers: carCount,
-      institutions: instCount,
+      opportunities: oppCount,
       scholarships: scholCount,
     },
     categoryRemaining: {
       careers: Math.max(0, DIPA_CATEGORY_WEEKLY_TARGET - carCount),
-      institutions: Math.max(0, DIPA_CATEGORY_WEEKLY_TARGET - instCount),
+      opportunities: Math.max(0, DIPA_CATEGORY_WEEKLY_TARGET - oppCount),
       scholarships: Math.max(0, DIPA_CATEGORY_WEEKLY_TARGET - scholCount),
     },
     lastScanTime,
@@ -168,7 +169,7 @@ export function computeDipaWeeklyQuota(sources: DipaQuotaSources): DipaWeeklyQuo
  */
 export function computeRemainingWeeklyQuota(
   sources: DipaQuotaSources,
-  category?: "careers" | "institutions" | "scholarships"
+  category?: "careers" | "opportunities" | "scholarships"
 ): number {
   const quota = computeDipaWeeklyQuota(sources);
   if (category) {
@@ -176,7 +177,7 @@ export function computeRemainingWeeklyQuota(
   }
   return (
     quota.categoryRemaining.careers +
-    quota.categoryRemaining.institutions +
+    quota.categoryRemaining.opportunities +
     quota.categoryRemaining.scholarships
   );
 }
@@ -195,7 +196,7 @@ export function getSuppressedSignatures(
   // 1. Published catalog entities
   publishedEntities.forEach((ent) => {
     if (!ent) return;
-    const nameSig = normalizeEntityName(ent.name || ent.careerTitle || ent.institutionName || ent.scholarshipTitle || "");
+    const nameSig = normalizeEntityName(ent.name || ent.opportunityName || ent.careerTitle || ent.scholarshipTitle || "");
     const urlSig = normalizeUrl(ent.website || ent.officialWebsiteUrl || ent.officialApplicationUrl || ent.sourceUrl || "");
     if (nameSig) suppressed.add(nameSig);
     if (urlSig) suppressed.add(urlSig);
@@ -204,7 +205,7 @@ export function getSuppressedSignatures(
   // 2. Actioned / Approved intel records
   intelRecords.forEach((rec) => {
     if (!rec) return;
-    const nameSig = normalizeEntityName(rec.careerTitle || rec.institutionName || rec.scholarshipTitle || "");
+    const nameSig = normalizeEntityName(rec.opportunityName || rec.careerTitle || rec.scholarshipTitle || "");
     const urlSig = normalizeUrl(rec.officialWebsiteUrl || rec.officialApplicationUrl || rec.sourceUrl || "");
     if (rec.status === "ACTIONED" || rec.status === "APPROVED") {
       if (nameSig) suppressed.add(nameSig);

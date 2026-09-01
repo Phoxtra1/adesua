@@ -8,12 +8,12 @@ export default function UserSavedItems() {
   const saved = useSaved();
   const books = useApp((s) => s.books);
   const careers = useApp((s) => s.careers);
-  const institutions = useApp((s) => s.institutions);
+  const opportunities = useApp((s) => s.opportunities);
   const scholarships = useApp((s) => s.scholarships);
 
   const savedBooks = saved.books.map((id) => books.find((b) => b.id === id)).filter(Boolean);
   const savedCareers = saved.careers.map((id) => careers.find((c) => c.id === id)).filter(Boolean);
-  const savedSchools = saved.institutions.map((id) => institutions.find((inst) => inst.id === id)).filter(Boolean);
+  const savedOpportunities = (saved.opportunities || []).map((id) => opportunities.find((opp) => opp.id === id)).filter(Boolean);
   const savedSchols = saved.scholarships.map((id) => scholarships.find((sch) => sch.id === id)).filter(Boolean);
 
   return (
@@ -27,7 +27,7 @@ export default function UserSavedItems() {
         <TabsList className="grid w-full grid-cols-4 h-11 rounded-xl bg-slate-100 p-1 mb-6">
           <TabsTrigger value="books" className="text-xs font-semibold rounded-lg">Study Materials</TabsTrigger>
           <TabsTrigger value="careers" className="text-xs font-semibold rounded-lg">Careers</TabsTrigger>
-          <TabsTrigger value="schools" className="text-xs font-semibold rounded-lg">Institutions</TabsTrigger>
+          <TabsTrigger value="opportunities" className="text-xs font-semibold rounded-lg">Opportunities</TabsTrigger>
           <TabsTrigger value="scholarships" className="text-xs font-semibold rounded-lg">Scholarships</TabsTrigger>
         </TabsList>
 
@@ -69,18 +69,18 @@ export default function UserSavedItems() {
           </div>
         </TabsContent>
 
-        <TabsContent value="schools">
+        <TabsContent value="opportunities">
           <div className="surface p-6 rounded-2xl border bg-card min-h-[250px]">
             <h3 className="font-bold font-serif text-sm border-b pb-2 mb-4 text-slate-800 flex items-center gap-1.5">
-              <Landmark className="h-4 w-4 text-[#E87A24]" /> Saved Institutions
+              <Landmark className="h-4 w-4 text-[#E87A24]" /> Saved Opportunities
             </h3>
-            {savedSchools.length === 0 ? (
-              <p className="text-xs text-muted-foreground">No educational institutions bookmarked yet.</p>
+            {savedOpportunities.length === 0 ? (
+              <p className="text-xs text-muted-foreground">No opportunities bookmarked yet.</p>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
-                {savedSchools.map((s: any) => (
-                  <div key={s.id} className="p-3 border bg-slate-50 rounded-xl text-xs font-semibold text-slate-800">
-                    {s.name}
+                {savedOpportunities.map((o: any) => (
+                  <div key={o.id} className="p-3 border bg-slate-50 rounded-xl text-xs font-semibold text-slate-800">
+                    {o.name}
                   </div>
                 ))}
               </div>

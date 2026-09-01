@@ -35,7 +35,7 @@ const nav = [
   { key: "demo-video", path: "/admin/demo-video", label: "Demo Video", icon: Video },
   { key: "materials", path: "/admin/learning-materials", label: "Learning Materials", icon: BookOpen },
   { key: "careers", path: "/admin/career-pathways", label: "Career & Intel", icon: Compass },
-  { key: "institutions", path: "/admin/institutions", label: "Institutions & Intel", icon: Landmark },
+  { key: "opportunities", path: "/admin/opportunities", label: "Opportunities & Intel", icon: Landmark },
   { key: "partners", path: "/admin/partners", label: "Partners & Licensing", icon: Building2 },
   { key: "scholarships", path: "/admin/scholarships", label: "Scholarships & Intel", icon: GraduationCap },
   { key: "announcements", path: "/admin/announcements", label: "Announcements", icon: Megaphone },

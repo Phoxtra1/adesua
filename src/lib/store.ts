@@ -6,8 +6,8 @@ import type {
   Book,
   Career,
   CareerIntelRecord,
-  Institution,
-  InstitutionIntelRecord,
+  Opportunity,
+  OpportunityIntelRecord,
   Level,
   Notification,
   ProgressState,
@@ -27,7 +27,8 @@ import type {
 } from "./types";
 import { dipaScholarshipIntelService, INITIAL_SCHOLARSHIP_INTEL } from "@/services/dipaScholarshipIntelService";
 import { dipaCareerIntelService, INITIAL_CAREER_INTEL } from "@/services/dipaCareerIntelService";
-import { dipaInstitutionIntelService, INITIAL_INSTITUTION_INTEL } from "@/services/dipaInstitutionIntelService";
+import { dipaOpportunityIntelService, INITIAL_OPPORTUNITY_INTEL } from "@/services/dipaOpportunityIntelService";
+import { INITIAL_OPPORTUNITIES } from "@/services/opportunityService";
 import { computeRemainingWeeklyQuota, recordDipaLedgerAction, getSuppressedSignatures } from "@/services/dipaQuotaService";
 import { detectLanguage, type LangCode } from "./i18n";
 import { generateAdesuaId, generateRecoveryId, isValidPin } from "./id-generator";
@@ -469,35 +470,61 @@ function fromCareer(c: Career): Row {
   };
 }
 
-function toSchool(r: Row): Institution {
+function toOpportunity(r: Row): Opportunity {
   return {
     id: r.id,
-    name: r.name,
+    name: r.name ?? r.opportunity_name ?? "",
+    provider: r.provider ?? r.organization ?? "",
+    category: r.category ?? "General Opportunity",
+    country: r.country ?? "Ghana",
     location: r.location ?? "",
-    category: r.category,
-    requirements: r.requirements ?? "",
-    programs: r.programs ?? "",
-    website: r.website ?? "",
-    cover: r.cover_url ?? undefined,
+    locationMode: r.location_mode ?? r.locationMode ?? "Remote",
     description: r.description ?? "",
-    fees: r.fees ?? "",
-    published: !!r.published,
-    createdAt: r.created_at,
+    eligibility: r.eligibility ?? "",
+    requirements: r.requirements ?? "",
+    requiredSkills: r.required_skills ?? r.requiredSkills ?? "",
+    careerRelevance: r.career_relevance ?? r.careerRelevance ?? "",
+    funding: r.funding ?? "",
+    duration: r.duration ?? "",
+    deadline: r.deadline ?? r.application_deadline ?? "",
+    status: r.status ?? (r.published ? "published" : "draft"),
+    published: r.published !== undefined ? !!r.published : true,
+    officialWebsite: r.official_website ?? r.website ?? "",
+    officialApplicationUrl: r.official_application_url ?? r.application_url ?? r.website ?? "",
+    contactEmail: r.contact_email ?? r.email ?? "",
+    contactPage: r.contact_page ?? "",
+    sourceUrl: r.source_url ?? "",
+    dateDiscovered: r.date_discovered ?? r.created_at ?? new Date().toISOString(),
+    lastVerifiedDate: r.last_verified_date ?? r.updated_at ?? new Date().toISOString(),
+    createdAt: r.created_at ?? new Date().toISOString(),
   };
 }
-function fromSchool(i: Institution): Row {
+function fromOpportunity(o: Opportunity): Row {
   return {
-    id: i.id,
-    name: i.name,
-    location: i.location,
-    category: i.category,
-    requirements: i.requirements,
-    programs: i.programs,
-    website: i.website,
-    cover_url: i.cover ?? null,
-    description: i.description,
-    fees: i.fees,
-    published: i.published,
+    id: o.id,
+    name: o.name,
+    provider: o.provider,
+    category: o.category,
+    country: o.country,
+    location: o.location,
+    location_mode: o.locationMode ?? "Remote",
+    description: o.description,
+    eligibility: o.eligibility,
+    requirements: o.requirements,
+    required_skills: o.requiredSkills ?? null,
+    career_relevance: o.careerRelevance ?? null,
+    funding: o.funding ?? null,
+    duration: o.duration ?? null,
+    deadline: o.deadline ?? null,
+    status: o.status,
+    published: o.published,
+    official_website: o.officialWebsite ?? null,
+    official_application_url: o.officialApplicationUrl,
+    contact_email: o.contactEmail ?? null,
+    contact_page: o.contactPage ?? null,
+    source_url: o.sourceUrl ?? null,
+    date_discovered: o.dateDiscovered,
+    last_verified_date: o.lastVerifiedDate,
   };
 }
 
@@ -580,7 +607,7 @@ const emptySaved: SavedState = {
   books: [],
   careers: [],
   scholarships: [],
-  institutions: [],
+  opportunities: [],
 };
 
 const planRank = { none: 0, basic: 1, growth: 2, pro: 3 } as const;
@@ -594,11 +621,11 @@ interface State {
   notifications: Notification[];
   books: Book[];
   careers: Career[];
-  institutions: Institution[];
+  opportunities: Opportunity[];
   scholarships: Scholarship[];
   scholarshipIntel: ScholarshipIntelRecord[];
   careerIntel: CareerIntelRecord[];
-  institutionIntel: InstitutionIntelRecord[];
+  opportunityIntel: OpportunityIntelRecord[];
   announcements: Announcement[];
   settings: PlatformSettings;
   audit: AuditEntry[];
@@ -631,11 +658,15 @@ interface State {
   createCareerFromIntel: (intelId: string) => Promise<Career | null>;
   applyIntelUpdateToCareer: (intelId: string) => Promise<Career | null>;
 
-  runDipaInstitutionIntelScan: () => Promise<{ addedCount: number; totalScanned: number; quotaReached?: boolean; noNewItems?: boolean }>;
-  updateInstitutionIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
-  removeInstitutionIntel: (id: string) => Promise<void>;
-  createInstitutionFromIntel: (intelId: string) => Promise<Institution | null>;
-  applyIntelUpdateToInstitution: (intelId: string) => Promise<Institution | null>;
+  runDipaOpportunityScan: () => Promise<{ added: OpportunityIntelRecord[]; totalScanned: number; quotaReached?: boolean; noNewItems?: boolean }>;
+  updateOpportunityIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
+  removeOpportunityIntel: (id: string) => Promise<void>;
+  publishOpportunityIntel: (intelId: string) => Promise<Opportunity | null>;
+  createOpportunityFromIntel: (intelId: string) => Promise<Opportunity | null>;
+  applyIntelUpdateToOpportunity: (intelId: string) => Promise<Opportunity | null>;
+  addOpportunity: (o: Opportunity) => Promise<void>;
+  updateOpportunity: (id: string, patch: Partial<Opportunity>) => Promise<void>;
+  deleteOpportunity: (id: string) => Promise<void>;
 
   runUnifiedDipaScan: () => Promise<{ addedCount: number; quotaReached?: boolean; noNewItems?: boolean }>;
 
@@ -699,8 +730,8 @@ interface State {
   removeBook: (id: string) => Promise<void>;
   saveCareer: (c: Career) => Promise<void>;
   removeCareer: (id: string) => Promise<void>;
-  saveInstitution: (i: Institution) => Promise<void>;
-  removeInstitution: (id: string) => Promise<void>;
+  saveOpportunity: (o: Opportunity) => Promise<void>;
+  removeOpportunity: (id: string) => Promise<void>;
   saveScholarship: (s: Scholarship) => Promise<void>;
   removeScholarship: (id: string) => Promise<void>;
   saveAnnouncement: (a: Announcement) => Promise<void>;
@@ -725,7 +756,7 @@ const savedKindToType: Record<keyof SavedState, string> = {
   books: "book",
   careers: "career",
   scholarships: "scholarship",
-  institutions: "school",
+  opportunities: "opportunity",
 };
 
 /** Guards against concurrent refresh() runs (prevents render flicker). */
@@ -751,11 +782,11 @@ const CACHE_KEY = "adesua.cache.v2";
 type CacheShape = {
   books: Book[];
   careers: Career[];
-  institutions: Institution[];
+  opportunities: Opportunity[];
   scholarships: Scholarship[];
   scholarshipIntel: ScholarshipIntelRecord[];
   careerIntel: CareerIntelRecord[];
-  institutionIntel: InstitutionIntelRecord[];
+  opportunityIntel: OpportunityIntelRecord[];
   announcements: Announcement[];
   users: User[];
   metrics: AdminMetrics | null;
@@ -816,11 +847,11 @@ export const useApp = create<State>()((set, get) => ({
   notifications: [],
   books: cachedBoot.books ?? [],
   careers: cachedBoot.careers ?? [],
-  institutions: cachedBoot.institutions ?? [],
+  opportunities: cachedBoot.opportunities ?? INITIAL_OPPORTUNITIES,
   scholarships: cachedBoot.scholarships ?? [],
   scholarshipIntel: (cachedBoot as any).scholarshipIntel ?? INITIAL_SCHOLARSHIP_INTEL,
   careerIntel: (cachedBoot as any).careerIntel ?? INITIAL_CAREER_INTEL,
-  institutionIntel: (cachedBoot as any).institutionIntel ?? INITIAL_INSTITUTION_INTEL,
+  opportunityIntel: (cachedBoot as any).opportunityIntel ?? INITIAL_OPPORTUNITY_INTEL,
   announcements: cachedBoot.announcements ?? [],
   audit: [],
   metrics: cachedBoot.metrics ?? null,
@@ -1146,12 +1177,12 @@ export const useApp = create<State>()((set, get) => ({
       await (async () => {
     const uidNow = get().currentUserId;
 
-    const [settingsRes, booksRes, careersRes, schoolsRes, scholarshipsRes, profilesRes] =
+    const [settingsRes, booksRes, careersRes, opportunitiesRes, scholarshipsRes, profilesRes] =
       await Promise.all([
         supabase.from("platform_settings").select("*").maybeSingle(),
         supabase.from("books").select("*").order("created_at", { ascending: false }),
         supabase.from("careers").select("*").order("created_at", { ascending: false }),
-        supabase.from("schools").select("*").order("created_at", { ascending: false }),
+        supabase.from("opportunities").select("*").order("created_at", { ascending: false }),
         supabase
           .from("scholarships")
           .select("*")
@@ -1191,9 +1222,9 @@ export const useApp = create<State>()((set, get) => ({
           }, prev.settings),
       books: stable(keep(booksRes as any, toBook, prev.books), prev.books),
       careers: stable(keep(careersRes as any, toCareer, prev.careers), prev.careers),
-      institutions: stable(
-        keep(schoolsRes as any, toSchool, prev.institutions),
-        prev.institutions,
+      opportunities: stable(
+        keep(opportunitiesRes as any, toOpportunity, prev.opportunities.length > 0 ? prev.opportunities : INITIAL_OPPORTUNITIES),
+        prev.opportunities.length > 0 ? prev.opportunities : INITIAL_OPPORTUNITIES,
       ),
       scholarships: stable(
         keep(scholarshipsRes as any, toScholarship, prev.scholarships),
@@ -1210,18 +1241,16 @@ export const useApp = create<State>()((set, get) => ({
     // Single-device enforcement lives entirely in SessionGuard / active_sessions.
     // No profile-token check here: it used to sign legitimate users out on refresh.
 
-
-
     {
       const snap = get();
       writeCache({
         books: snap.books,
         careers: snap.careers,
-        institutions: snap.institutions,
+        opportunities: snap.opportunities,
         scholarships: snap.scholarships,
         scholarshipIntel: snap.scholarshipIntel,
         careerIntel: snap.careerIntel,
-        institutionIntel: snap.institutionIntel,
+        opportunityIntel: snap.opportunityIntel,
         announcements: snap.announcements,
         users: snap.users,
         metrics: snap.metrics,
@@ -1387,11 +1416,11 @@ export const useApp = create<State>()((set, get) => ({
       writeCache({
         books: snap.books,
         careers: snap.careers,
-        institutions: snap.institutions,
+        opportunities: snap.opportunities,
         scholarships: snap.scholarships,
         scholarshipIntel: snap.scholarshipIntel,
         careerIntel: snap.careerIntel,
-        institutionIntel: snap.institutionIntel,
+        opportunityIntel: snap.opportunityIntel,
         announcements: snap.announcements,
         users: snap.users,
         metrics: snap.metrics,
@@ -1860,13 +1889,37 @@ export const useApp = create<State>()((set, get) => ({
     await callAdminPublish("career", "delete", { id });
     await get().refresh();
   },
-  saveInstitution: async (i) => {
-    await callAdminPublish("school", "upsert", fromSchool(i));
-    await get().refresh();
+  saveOpportunity: async (o) => {
+    const opps = get().opportunities;
+    const exists = opps.some((item) => item.id === o.id);
+    const nextOpps = exists
+      ? opps.map((item) => (item.id === o.id ? o : item))
+      : [o, ...opps];
+    set({ opportunities: nextOpps });
+    writeCache({ ...readCache(), opportunities: nextOpps });
+    try {
+      await callAdminPublish("opportunity", "upsert", fromOpportunity(o));
+    } catch {}
   },
-  removeInstitution: async (id) => {
-    await callAdminPublish("school", "delete", { id });
-    await get().refresh();
+  removeOpportunity: async (id) => {
+    const nextOpps = get().opportunities.filter((item) => item.id !== id);
+    set({ opportunities: nextOpps });
+    writeCache({ ...readCache(), opportunities: nextOpps });
+    try {
+      await callAdminPublish("opportunity", "delete", { id });
+    } catch {}
+  },
+  addOpportunity: async (o) => {
+    await get().saveOpportunity(o);
+  },
+  updateOpportunity: async (id, patch) => {
+    const existing = get().opportunities.find((x) => x.id === id);
+    if (!existing) return;
+    const updated = { ...existing, ...patch, updatedAt: new Date().toISOString() };
+    await get().saveOpportunity(updated);
+  },
+  deleteOpportunity: async (id) => {
+    await get().removeOpportunity(id);
   },
   saveScholarship: async (s) => {
     await callAdminPublish("scholarship", "upsert", fromScholarship(s));
@@ -2029,26 +2082,26 @@ export const useApp = create<State>()((set, get) => ({
     return updated;
   },
 
-  /* ------------------------ Institution Intel ------------------------ */
-  runDipaInstitutionIntelScan: async () => {
-    const remainingQuota = computeRemainingWeeklyQuota(get(), "institutions");
+  /* ------------------------ Opportunity Intel ------------------------ */
+  runDipaOpportunityScan: async () => {
+    const remainingQuota = computeRemainingWeeklyQuota(get(), "opportunities");
     if (remainingQuota <= 0) {
-      return { addedCount: 0, totalScanned: 0, quotaReached: true, noNewItems: false };
+      return { added: [], totalScanned: 0, quotaReached: true, noNewItems: false };
     }
-    const { institutions, institutionIntel } = get();
-    const suppressedSignatures = getSuppressedSignatures(institutions, institutionIntel);
-    const result = await dipaInstitutionIntelService.runDipaDetection(institutions, institutionIntel, remainingQuota, suppressedSignatures);
+    const { opportunities, opportunityIntel } = get();
+    const suppressedSignatures = getSuppressedSignatures(opportunities, opportunityIntel);
+    const result = await dipaOpportunityIntelService.runDipaDetection(opportunities, opportunityIntel, remainingQuota, suppressedSignatures);
 
     if (result.added.length > 0) {
       result.added.forEach((rec) => {
-        recordDipaLedgerAction("institutions", "DISCOVERED", rec.institutionName);
+        recordDipaLedgerAction("opportunities", "DISCOVERED", rec.opportunityName);
       });
-      const nextIntel = [...result.added, ...institutionIntel];
-      set({ institutionIntel: nextIntel });
-      writeCache({ ...readCache(), institutionIntel: nextIntel });
+      const nextIntel = [...result.added, ...opportunityIntel];
+      set({ opportunityIntel: nextIntel });
+      writeCache({ ...readCache(), opportunityIntel: nextIntel });
     }
     return {
-      addedCount: result.added.length,
+      added: result.added,
       totalScanned: result.totalScanned,
       quotaReached: false,
       noNewItems: result.noNewItems,
@@ -2061,15 +2114,15 @@ export const useApp = create<State>()((set, get) => ({
     totalAdded += scholRes.addedCount;
     const careerRes = await get().runDipaCareerIntelScan();
     totalAdded += careerRes.addedCount;
-    const instRes = await get().runDipaInstitutionIntelScan();
-    totalAdded += instRes.addedCount;
+    const oppRes = await get().runDipaOpportunityScan();
+    totalAdded += oppRes.added.length;
 
     const remaining = computeRemainingWeeklyQuota(get());
     return { addedCount: totalAdded, quotaReached: remaining <= 0 };
   },
 
-  updateInstitutionIntelStatus: async (id, status, reviewNotes) => {
-    const nextIntel = get().institutionIntel.map((item) => {
+  updateOpportunityIntelStatus: async (id, status, reviewNotes) => {
+    const nextIntel = get().opportunityIntel.map((item) => {
       if (item.id === id) {
         return {
           ...item,
@@ -2080,42 +2133,48 @@ export const useApp = create<State>()((set, get) => ({
       }
       return item;
     });
-    set({ institutionIntel: nextIntel });
-    writeCache({ ...readCache(), institutionIntel: nextIntel });
+    set({ opportunityIntel: nextIntel });
+    writeCache({ ...readCache(), opportunityIntel: nextIntel });
   },
 
-  removeInstitutionIntel: async (id) => {
-    const nextIntel = get().institutionIntel.filter((item) => item.id !== id);
-    set({ institutionIntel: nextIntel });
-    writeCache({ ...readCache(), institutionIntel: nextIntel });
+  removeOpportunityIntel: async (id) => {
+    const nextIntel = get().opportunityIntel.filter((item) => item.id !== id);
+    set({ opportunityIntel: nextIntel });
+    writeCache({ ...readCache(), opportunityIntel: nextIntel });
   },
 
-  createInstitutionFromIntel: async (intelId) => {
-    const intel = get().institutionIntel.find((x) => x.id === intelId);
+  publishOpportunityIntel: async (intelId) => {
+    const intel = get().opportunityIntel.find((x) => x.id === intelId);
     if (!intel) return null;
-    const newInst = dipaInstitutionIntelService.createInstitutionFromIntelRecord(intel);
-    await get().saveInstitution(newInst);
-    recordDipaLedgerAction("institutions", "PUBLISHED", intel.institutionName);
-    // Drop published record from active discovery queue
-    const nextIntel = get().institutionIntel.filter((x) => x.id !== intelId);
-    set({ institutionIntel: nextIntel });
-    writeCache({ ...readCache(), institutionIntel: nextIntel });
-    return newInst;
+    let publishedOpp: Opportunity | null = null;
+    if (intel.existingOpportunityId) {
+      const existing = get().opportunities.find((o) => o.id === intel.existingOpportunityId);
+      if (existing) {
+        publishedOpp = dipaOpportunityIntelService.applyIntelUpdateToOpportunity(intel, existing);
+      } else {
+        publishedOpp = dipaOpportunityIntelService.createOpportunityFromIntelRecord(intel);
+      }
+    } else {
+      publishedOpp = dipaOpportunityIntelService.createOpportunityFromIntelRecord(intel);
+    }
+
+    if (publishedOpp) {
+      await get().saveOpportunity(publishedOpp);
+      recordDipaLedgerAction("opportunities", "PUBLISHED", intel.opportunityName);
+      // Drop published record from active discovery queue
+      const nextIntel = get().opportunityIntel.filter((x) => x.id !== intelId);
+      set({ opportunityIntel: nextIntel });
+      writeCache({ ...readCache(), opportunityIntel: nextIntel });
+    }
+    return publishedOpp;
   },
 
-  applyIntelUpdateToInstitution: async (intelId) => {
-    const intel = get().institutionIntel.find((x) => x.id === intelId);
-    if (!intel || !intel.existingInstitutionId) return null;
-    const existing = get().institutions.find((i) => i.id === intel.existingInstitutionId);
-    if (!existing) return null;
-    const updated = dipaInstitutionIntelService.applyIntelUpdateToInstitution(intel, existing);
-    await get().saveInstitution(updated);
-    recordDipaLedgerAction("institutions", "PUBLISHED", intel.institutionName);
-    // Drop published record from active discovery queue
-    const nextIntel = get().institutionIntel.filter((x) => x.id !== intelId);
-    set({ institutionIntel: nextIntel });
-    writeCache({ ...readCache(), institutionIntel: nextIntel });
-    return updated;
+  createOpportunityFromIntel: async (intelId) => {
+    return get().publishOpportunityIntel(intelId);
+  },
+
+  applyIntelUpdateToOpportunity: async (intelId) => {
+    return get().publishOpportunityIntel(intelId);
   },
   saveAnnouncement: async (a) => {
     const annPayload = {

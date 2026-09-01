@@ -8,9 +8,11 @@ export default function UserOverview() {
   const allBooks = useApp((s) => s.books);
   const allCareers = useApp((s) => s.careers);
   const allScholarships = useApp((s) => s.scholarships);
+  const allOpportunities = useApp((s) => s.opportunities);
   const books = useMemo(() => allBooks.filter((b) => b.status === "published"), [allBooks]);
   const careers = useMemo(() => allCareers.filter((c) => c.published), [allCareers]);
   const scholarships = useMemo(() => allScholarships.filter((x) => x.published), [allScholarships]);
+  const opportunities = useMemo(() => allOpportunities.filter((x) => x.published), [allOpportunities]);
   const progress = useProgress();
 
   const stats = [
@@ -39,11 +41,12 @@ export default function UserOverview() {
         ))}
       </div>
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-3">
+      <div className="mt-6 grid gap-4 lg:grid-cols-4">
         {[
           ["Library", books.length, "study materials available"],
-          ["Career pathways", careers.length, "published pathways"],
-          ["Scholarships", scholarships.length, "open opportunities"],
+          ["Career Pathways", careers.length, "published pathways"],
+          ["Opportunities", opportunities.length, "active listings"],
+          ["Scholarships", scholarships.length, "open funding grants"],
         ].map(([t, n, s]) => (
           <div key={t as string} className="surface p-5 rounded-2xl border bg-card">
             <p className="text-sm font-semibold">{t as string}</p>

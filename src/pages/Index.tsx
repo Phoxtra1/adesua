@@ -105,7 +105,6 @@ export default function Index() {
   const [authOpen, setAuthOpen] = useState(false);
   const [tab, setTab] = useState<"signin" | "signup">("signup");
   const [slide, setSlide] = useState(0);
-  const [applyModalOpen, setApplyModalOpen] = useState(false);
   const [demoModalOpen, setDemoModalOpen] = useState(false);
   const [touchStart, setTouchStart] = useState<number | null>(null);
 
@@ -160,21 +159,13 @@ export default function Index() {
           </div>
 
           {/* Right-side actions */}
-          <nav className="flex items-center gap-6">
-            <button
-              onClick={() => setApplyModalOpen(true)}
-              className="relative text-sm font-semibold text-slate-700 hover:text-slate-900 transition-colors duration-200 py-1.5 group font-sans flex items-center gap-1.5"
-            >
-              <Lock className="h-3.5 w-3.5 text-amber-600" />
-              Apply
-              <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-[#0F172A] transition-all duration-300 group-hover:w-full" />
-            </button>
+          <nav className="flex items-center gap-4 sm:gap-6">
             <Link
               to="/referral"
               className="relative text-sm font-bold text-[#E87A24] hover:text-[#0F172A] transition-colors duration-200 py-1.5 group font-sans flex items-center gap-1.5"
             >
-              <Sparkles className="h-3.5 w-3.5 text-[#E87A24]" />
-              Referral
+              <Sparkles className="h-4 w-4 text-[#E87A24] animate-pulse" />
+              <span>Referral</span>
               <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-[#E87A24] transition-all duration-300 group-hover:w-full" />
             </Link>
             <Button
@@ -461,49 +452,7 @@ export default function Index() {
       {/* Auth Dialog (Create Account / Sign In with Adesua ID & PIN) */}
       <AuthDialog open={authOpen} onOpenChange={setAuthOpen} defaultTab={tab} />
 
-      {/* Locked Institutional Portal Modal */}
-      <Dialog open={applyModalOpen} onOpenChange={setApplyModalOpen}>
-        <DialogContent className="sm:max-w-md bg-white border border-slate-200/80 shadow-2xl p-6 rounded-2xl">
-          <DialogHeader className="space-y-2 text-center border-b pb-4">
-            <div className="mx-auto w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-600 flex items-center justify-center font-bold shadow-xs">
-              <Lock className="h-6 w-6" />
-            </div>
-            <div>
-              <DialogTitle className="font-serif text-xl font-bold text-slate-900 flex items-center justify-center gap-2">
-                Institutional Portal Locked
-              </DialogTitle>
-              <DialogDescription className="text-xs text-slate-600 mt-1">
-                Institutional access and application authentication forms are currently locked.
-              </DialogDescription>
-            </div>
-          </DialogHeader>
 
-          <div className="space-y-4 pt-2 text-center">
-            <p className="text-xs text-slate-600 leading-relaxed bg-amber-50/60 border border-amber-200/70 p-3.5 rounded-xl font-medium">
-              We are currently upgrading the institutional portal, campus cohort management, and application workflows. Direct access to institutional authentication forms will be restored when system updates are complete.
-            </p>
-
-            <div className="pt-2 flex flex-col gap-2">
-              <Button
-                className="w-full bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs h-10 shadow-sm"
-                onClick={() => setApplyModalOpen(false)}
-              >
-                Understood / Close
-              </Button>
-              <Button
-                variant="ghost"
-                className="w-full text-xs text-slate-500 hover:text-slate-900"
-                onClick={() => {
-                  setApplyModalOpen(false);
-                  open("signup");
-                }}
-              >
-                Sign up as Individual Student / Scholar
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       {/* Homepage Demo Video Modal Dialog */}
       <Dialog open={demoModalOpen} onOpenChange={setDemoModalOpen}>

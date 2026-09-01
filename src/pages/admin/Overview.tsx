@@ -33,7 +33,7 @@ export default function AdminOverview() {
   const quickActions = [
     { label: "Add Learning Material", path: "/admin/learning-materials/create", desc: "Upload PDFs, EPUBs or processed text" },
     { label: "Create Career Pathway", path: "/admin/career-pathways/create", desc: "Define salaries, training, and pros/cons" },
-    { label: "Add Institution", path: "/admin/institutions/create", desc: "Catalog universities, SHS, and TVET centers" },
+    { label: "Manage Opportunities", path: "/admin/opportunities", desc: "Review, edit, and publish discovered opportunities" },
     { label: "Create Scholarship", path: "/admin/scholarships/create", desc: "Announce fully or partially funded grants" },
   ];
 

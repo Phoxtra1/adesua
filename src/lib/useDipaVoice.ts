@@ -241,12 +241,20 @@ function speakSequence({ intro, startIndex }: { intro: boolean; startIndex: numb
     if (preferredVoice) introUtterance.voice = preferredVoice;
 
     introUtterance.onend = () => {
-      // Begin main content chunk sequence immediately after intro
-      speakChunkAtIndex(startIndex, config);
+      // Async wrapper required by Chromium engine so subsequent speak() calls aren't dropped
+      setTimeout(() => {
+        const currentState = useDipaVoice.getState();
+        if (currentState.isPlaying && !currentState.isPaused) {
+          speakChunkAtIndex(startIndex, config);
+        }
+      }, 50);
     };
 
-    introUtterance.onerror = () => {
-      speakChunkAtIndex(startIndex, config);
+    introUtterance.onerror = (e) => {
+      console.warn("Intro utterance warning, proceeding to main content:", e);
+      setTimeout(() => {
+        speakChunkAtIndex(startIndex, config);
+      }, 50);
     };
 
     currentUtterance = introUtterance;
@@ -280,24 +288,42 @@ function speakChunkAtIndex(index: number, config: ReturnType<typeof getModeVoice
   ) || voices.find((v) => v.lang.startsWith("en"));
   if (preferredVoice) utterance.voice = preferredVoice;
 
-  utterance.onend = () => {
+  let advanceCalled = false;
+  const advanceToNext = () => {
+    if (advanceCalled) return;
+    advanceCalled = true;
+    if (speechTimeout) {
+      clearTimeout(speechTimeout);
+      speechTimeout = null;
+    }
+
     const currentState = useDipaVoice.getState();
     if (!currentState.isPlaying || currentState.isPaused) return;
 
-    const pauseTime = chunk.isHeading ? config.pauseMs * 1.5 : chunk.isStanzaBreak ? config.pauseMs * 2.0 : config.pauseMs;
+    const pauseTime = chunk.isHeading ? config.pauseMs * 1.4 : chunk.isStanzaBreak ? config.pauseMs * 1.8 : config.pauseMs;
 
     speechTimeout = setTimeout(() => {
       speakChunkAtIndex(index + 1, config);
-    }, pauseTime);
+    }, Math.max(50, pauseTime));
+  };
+
+  utterance.onend = () => {
+    advanceToNext();
   };
 
   utterance.onerror = (e) => {
-    console.error("Speech Synthesis error:", e);
-    const currentState = useDipaVoice.getState();
-    if (currentState.isPlaying && index + 1 < chunks.length) {
-      speakChunkAtIndex(index + 1, config);
-    }
+    console.warn("Speech Synthesis utterance error, skipping to next chunk:", e);
+    advanceToNext();
   };
+
+  // Safety fallback for Chromium browser engine bug where onend sometimes fails to fire
+  const estimatedTimeMs = Math.max(3000, (chunk.text.length / 10) * 1000 + 3000);
+  speechTimeout = setTimeout(() => {
+    if (!advanceCalled && window.speechSynthesis.speaking) {
+      console.warn("Fallback timeout triggered for chunk playback");
+      advanceToNext();
+    }
+  }, estimatedTimeMs);
 
   currentUtterance = utterance;
   window.speechSynthesis.speak(utterance);

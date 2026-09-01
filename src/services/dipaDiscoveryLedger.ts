@@ -15,7 +15,7 @@
 
 import { normalizeEntityName, normalizeUrl } from "./dipaDeduplicationUtils";
 
-export type LedgerKind = "career" | "institution" | "scholarship";
+export type LedgerKind = "career" | "opportunity" | "scholarship";
 
 export interface LedgerEntry {
   kind: LedgerKind;
@@ -112,12 +112,12 @@ export function recordPublished(kind: LedgerKind, name: string, url?: string) {
 /** Counts of items discovered on/after the given week start, per category. */
 export function countLedgerSince(weekStartMs: number): {
   careers: number;
-  institutions: number;
+  opportunities: number;
   scholarships: number;
   latest?: string;
 } {
   let careers = 0;
-  let institutions = 0;
+  let opportunities = 0;
   let scholarships = 0;
   let latest: string | undefined;
 
@@ -125,10 +125,10 @@ export function countLedgerSince(weekStartMs: number): {
     const ts = new Date(e.discoveredAt).getTime();
     if (Number.isNaN(ts) || ts < weekStartMs) continue;
     if (e.kind === "career") careers += 1;
-    else if (e.kind === "institution") institutions += 1;
+    else if (e.kind === "opportunity") opportunities += 1;
     else if (e.kind === "scholarship") scholarships += 1;
     if (!latest || ts > new Date(latest).getTime()) latest = e.discoveredAt;
   }
 
-  return { careers, institutions, scholarships, latest };
+  return { careers, opportunities, scholarships, latest };
 }

@@ -21,20 +21,8 @@ import Register from "./pages/Register";
 import ResetPin from "./pages/ResetPin";
 import ReferralPortal from "./pages/ReferralPortal";
 
-import InstitutionLogin from "./pages/institution/Login";
-import InstitutionRegister from "./pages/institution/Register";
-import InstitutionPortal from "./pages/institution/Portal";
-import InstitutionJoin from "./pages/institution/Join";
-import LearnerPortal from "./pages/institution/LearnerPortal";
-
-// User pages
-import UserOverview from "./pages/dashboard/Overview";
-import UserCapacity from "./pages/dashboard/Capacity";
-import UserLibrary from "./pages/dashboard/Library";
-import BookReader from "./pages/dashboard/BookReader";
-import UserAssessment from "./pages/dashboard/Assessment";
 import UserCareers from "./pages/dashboard/Careers";
-import UserInstitutions from "./pages/dashboard/Institutions";
+import UserOpportunities from "./pages/dashboard/Opportunities";
 import UserScholarships from "./pages/dashboard/Scholarships";
 import UserPortfolio from "./pages/dashboard/Portfolio";
 import UserSavedItems from "./pages/dashboard/SavedItems";
@@ -53,7 +41,7 @@ import AdminReferrals from "./pages/admin/Referrals";
 import AdminBilling from "./pages/admin/Billing";
 import AdminMaterials from "./pages/admin/Materials";
 import AdminCareers from "./pages/admin/Careers";
-import AdminInstitutions from "./pages/admin/Institutions";
+import AdminOpportunities from "./pages/admin/Opportunities";
 import AdminPartners from "./pages/admin/Partners";
 import AdminScholarships from "./pages/admin/Scholarships";
 import AdminScholarshipsIntel from "./pages/admin/ScholarshipIntel";
@@ -133,23 +121,23 @@ function RequireUser({ children }: { children: ReactElement }) {
   return children;
 }
 
-function RequireInstitution({ children }: { children: ReactElement }) {
-  // Allow seamless access for institutional admin testing and demo mode
-  return children;
-}
+
+
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <BrowserRouter>
-        <ThemeSync />
-        <TranslationLayer />
-        <StoreBootstrap />
-        <SessionGuard />
-        <IdleScreenSaver />
-        <LanguagePrompt />
+  <ErrorBoundary>
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        <BrowserRouter>
+          <ThemeSync />
+          <TranslationLayer />
+          <StoreBootstrap />
+          <SessionGuard />
+          <IdleScreenSaver />
+          <LanguagePrompt />
         <Routes>
           {/* Public Entrance */}
           <Route path="/" element={<Index />} />
@@ -159,16 +147,6 @@ const App = () => (
           <Route path="/register" element={<Register />} />
           <Route path="/reset-pin" element={<ResetPin />} />
           <Route path="/referral" element={<ReferralPortal />} />
-
-          {/* Institution Portal */}
-          <Route path="/institution/login" element={<InstitutionLogin />} />
-          <Route path="/institution/register" element={<InstitutionRegister />} />
-          <Route path="/institution/join" element={<InstitutionJoin />} />
-          <Route path="/institution/learner" element={<LearnerPortal />} />
-          <Route path="/institution/portal" element={<RequireInstitution><InstitutionPortal /></RequireInstitution>} />
-          <Route path="/institution/join/:token" element={<InstitutionJoin />} />
-          <Route path="/institution/join" element={<InstitutionJoin />} />
-
 
           {/* User authenticated dashboard section */}
           <Route path="/dashboard" element={<RequireUser><UserOverview /></RequireUser>} />
@@ -182,8 +160,9 @@ const App = () => (
           <Route path="/assessment/results/:id" element={<RequireUser><UserProgress /></RequireUser>} />
           <Route path="/career-pathways" element={<RequireUser><UserCareers /></RequireUser>} />
           <Route path="/career-pathways/:id" element={<RequireUser><UserCareers /></RequireUser>} />
-          <Route path="/institutions" element={<RequireUser><UserInstitutions /></RequireUser>} />
-          <Route path="/institutions/:id" element={<RequireUser><UserInstitutions /></RequireUser>} />
+          <Route path="/opportunities" element={<RequireUser><UserOpportunities /></RequireUser>} />
+          <Route path="/opportunities/:id" element={<RequireUser><UserOpportunities /></RequireUser>} />
+          <Route path="/dashboard/opportunities" element={<RequireUser><UserOpportunities /></RequireUser>} />
           <Route path="/scholarships" element={<RequireUser><UserScholarships /></RequireUser>} />
           <Route path="/scholarships/:id" element={<RequireUser><UserScholarships /></RequireUser>} />
           <Route path="/progress" element={<RequireUser><UserProgress /></RequireUser>} />
@@ -217,9 +196,9 @@ const App = () => (
           <Route path="/admin/career-pathways/create" element={<AdminCareers />} />
           <Route path="/admin/career-pathways/:id/edit" element={<AdminCareers />} />
 
-          <Route path="/admin/institutions" element={<AdminInstitutions />} />
-          <Route path="/admin/institutions/create" element={<AdminInstitutions />} />
-          <Route path="/admin/institutions/:id/edit" element={<AdminInstitutions />} />
+          <Route path="/admin/opportunities" element={<AdminOpportunities />} />
+          <Route path="/admin/opportunities/create" element={<AdminOpportunities />} />
+          <Route path="/admin/opportunities/:id/edit" element={<AdminOpportunities />} />
 
           <Route path="/admin/partners" element={<AdminPartners />} />
 
@@ -260,6 +239,7 @@ const App = () => (
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
+</ErrorBoundary>
 );
 
 export default App;

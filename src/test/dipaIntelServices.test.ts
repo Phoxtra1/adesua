@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { dipaCareerIntelService } from "@/services/dipaCareerIntelService";
-import { dipaInstitutionIntelService } from "@/services/dipaInstitutionIntelService";
-import type { Career, Institution, CareerIntelRecord, InstitutionIntelRecord } from "@/lib/types";
+import { dipaOpportunityIntelService } from "@/services/dipaOpportunityIntelService";
+import type { Career, Opportunity, CareerIntelRecord, OpportunityIntelRecord } from "@/lib/types";
 
 describe("Dipa Career & Intel Service", () => {
   it("runs Dipa detection and surfaces non-duplicate emerging careers", async () => {
@@ -75,37 +75,46 @@ describe("Dipa Career & Intel Service", () => {
   });
 });
 
-describe("Dipa Institution & Intel Service", () => {
-  it("runs Dipa institution detection and prevents duplicate records", async () => {
-    const existingInstitutions: Institution[] = [];
-    const currentIntel: InstitutionIntelRecord[] = [];
+describe("Dipa Opportunity & Intel Service", () => {
+  it("runs Dipa opportunity detection and prevents duplicate records", async () => {
+    const existingOpportunities: Opportunity[] = [];
+    const currentIntel: OpportunityIntelRecord[] = [];
 
-    const result = await dipaInstitutionIntelService.runDipaDetection(existingInstitutions, currentIntel, 100);
+    const result = await dipaOpportunityIntelService.runDipaDetection(existingOpportunities, currentIntel, 100);
     expect(result.added.length).toBeGreaterThan(0);
     expect(result.totalScanned).toBeGreaterThan(0);
 
     const first = result.added[0];
-    expect(first.institutionName).toBeDefined();
-    expect(first.location).toBeDefined();
-    expect(first.officialWebsiteUrl).toBeDefined();
+    expect(first.opportunityName).toBeDefined();
+    expect(first.provider).toBeDefined();
+    expect(first.officialApplicationUrl).toBeDefined();
 
     // Re-running should return 0 added items due to anti-duplication memory
-    const secondResult = await dipaInstitutionIntelService.runDipaDetection(existingInstitutions, result.added, 100);
+    const secondResult = await dipaOpportunityIntelService.runDipaDetection(existingOpportunities, result.added, 100);
     expect(secondResult.added.length).toBe(0);
   });
 
-  it("converts an InstitutionIntelRecord into a published Institution object", () => {
-    const intelRecord: InstitutionIntelRecord = {
-      id: "iintel-test",
-      institutionName: "Takoradi Technical University",
-      location: "Takoradi",
-      category: "Technical University",
-      estimatedCost: "GHS 4,500 / year",
-      officialWebsiteUrl: "https://ttu.edu.gh",
-      coverImage: "https://example.com/ttu.jpg",
-      campusDescription: "Leading TVET & Engineering technical university.",
-      availablePrograms: "Engineering, ICT, Applied Arts",
-      entryRequirements: "WASSCE passes",
+  it("converts an OpportunityIntelRecord into a published Opportunity object", () => {
+    const intelRecord: OpportunityIntelRecord = {
+      id: "ointel-test",
+      opportunityName: "National AI Fellowship 2026",
+      provider: "Ministry of Communication & Digitalization",
+      category: "Fellowship",
+      country: "Ghana",
+      location: "Accra",
+      locationMode: "Hybrid",
+      description: "Prepares top tech graduates for AI roles.",
+      eligibility: "BSc graduates in CS/STEM",
+      requirements: "Python proficiency",
+      requiredSkills: "Python, ML",
+      careerRelevance: "AI Engineering",
+      funding: "Fully Funded (Stipend provided)",
+      duration: "12 Months",
+      applicationDeadline: "2026-11-30",
+      officialWebsite: "https://moc.gov.gh",
+      officialApplicationUrl: "https://moc.gov.gh/apply",
+      contactEmail: "fellowship@moc.gov.gh",
+      sourceUrl: "https://moc.gov.gh",
       dateDiscovered: new Date().toISOString(),
       lastVerifiedDate: new Date().toISOString(),
       detectionType: "NEW",
@@ -113,10 +122,10 @@ describe("Dipa Institution & Intel Service", () => {
       confidence: 98,
     };
 
-    const institution = dipaInstitutionIntelService.createInstitutionFromIntelRecord(intelRecord);
-    expect(institution.name).toBe("Takoradi Technical University");
-    expect(institution.category).toBe("Technical University");
-    expect(institution.published).toBe(true);
-    expect(institution.website).toBe("https://ttu.edu.gh");
+    const opp = dipaOpportunityIntelService.createOpportunityFromIntelRecord(intelRecord);
+    expect(opp.name).toBe("National AI Fellowship 2026");
+    expect(opp.category).toBe("Fellowship");
+    expect(opp.published).toBe(true);
+    expect(opp.officialApplicationUrl).toBe("https://moc.gov.gh/apply");
   });
 });

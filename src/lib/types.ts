@@ -189,27 +189,6 @@ export interface Career {
   createdAt: string;
 }
 
-export interface Institution {
-  id: string;
-  name: string;
-  location: string;
-  category:
-    | "SHS"
-    | "TVET"
-    | "Technical University"
-    | "University"
-    | "Apprenticeship"
-    | "Training Programs";
-  requirements: string;
-  programs: string;
-  website: string;
-  cover?: string;
-  description: string;
-  fees: string;
-  published: boolean;
-  createdAt: string;
-}
-
 export interface Scholarship {
   id: string;
   name: string;
@@ -244,12 +223,12 @@ export interface ScholarshipIntelRecord {
   provider: string;
   institution: string;
   country: string;
-  degreeLevel: string; // Target groups: SHS, TVET, Apprenticeship, Vocational, University, Technical University, Research/Fellowship, etc.
+  degreeLevel: string;
   academicProgrammes: string;
-  description?: string; // 1-2 clear publishing-ready sentences detailing grant scope
+  description?: string;
   fundingCoverage: "Partial" | "Fully funded" | string;
   eligibilityRequirements: string;
-  languageProficiencyRequirement?: string; // only when explicitly required
+  languageProficiencyRequirement?: string;
   openingDate?: string;
   applicationDeadline?: string;
   applicationMethod?: string;
@@ -259,7 +238,7 @@ export interface ScholarshipIntelRecord {
   lastVerifiedDate: string;
   detectionType: DetectionType;
   status: IntelStatus;
-  confidence: number; // 0-100 percentage score
+  confidence: number;
   existingScholarshipId?: string;
   changeDetails?: ChangeDetail[];
   reviewNotes?: string;
@@ -271,17 +250,17 @@ export interface CareerIntelRecord {
   careerTitle: string;
   category: string;
   focusPrograms: string;
-  description: string; // Substantive explanatory narrative
-  estimatedIncome: string; // e.g. GHS 48,000 - GHS 96,000 / yr
-  jurisdictionRelevance: string; // e.g. High Demand in Ghana & West Africa
+  description: string;
+  estimatedIncome: string;
+  jurisdictionRelevance: string;
   academicRequirements: string;
-  hasApprenticeshipOption: string; // Apprenticeship pathways
-  hybridAdaptability: string; // Part-Time / Hybrid Adaptability
+  hasApprenticeshipOption: string;
+  hybridAdaptability: string;
   marketOpportunities: string;
   benefits: string;
   risks: string;
   challenges: string;
-  thinkDeeperScenario?: string; // Guidance context for Think Deeper
+  thinkDeeperScenario?: string;
   coverImage?: string;
   sourceUrl?: string;
   dateDiscovered: string;
@@ -294,26 +273,95 @@ export interface CareerIntelRecord {
   reviewNotes?: string;
 }
 
-export interface InstitutionIntelRecord {
+export type OpportunityCategory =
+  | "Internship"
+  | "Apprenticeship"
+  | "Fellowship"
+  | "Volunteering"
+  | "Event"
+  | "Training Programme"
+  | "Bootcamp"
+  | "Competition"
+  | "Innovation Challenge"
+  | "Entrepreneurship"
+  | "Startup Programme"
+  | "Incubator / Accelerator"
+  | "Graduate Programme"
+  | "Entry-level"
+  | "Research"
+  | "Exchange Programme"
+  | "Professional Development"
+  | "General Opportunity";
+
+export type OpportunityStatus =
+  | "draft"
+  | "pending_review"
+  | "published"
+  | "rejected"
+  | "closed"
+  | "expired";
+
+export type OpportunityLocationMode = "Remote" | "Hybrid" | "In-person";
+
+export interface Opportunity {
   id: string;
-  institutionName: string;
+  name: string;
+  provider: string;
+  category: OpportunityCategory | string;
+  country: string;
   location: string;
-  category: "SHS" | "TVET" | "Technical University" | "University" | "Apprenticeship" | "Training Programs";
-  estimatedCost: string;
-  officialWebsiteUrl: string;
-  coverImage?: string;
-  campusDescription: string;
-  availablePrograms: string;
-  entryRequirements: string;
+  locationMode?: OpportunityLocationMode;
+  description: string;
+  eligibility: string;
+  requirements: string;
+  requiredSkills?: string;
+  careerRelevance?: string;
+  funding?: string;
+  duration?: string;
+  deadline?: string;
+  status: OpportunityStatus;
+  published: boolean;
+  officialWebsite?: string;
+  officialApplicationUrl: string;
+  contactEmail?: string;
+  contactPage?: string;
+  sourceUrl?: string;
+  dateDiscovered: string;
+  lastVerifiedDate: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface OpportunityIntelRecord {
+  id: string;
+  opportunityName: string;
+  provider: string;
+  category: OpportunityCategory | string;
+  country: string;
+  location: string;
+  locationMode?: OpportunityLocationMode;
+  description: string;
+  eligibility: string;
+  requirements: string;
+  requiredSkills?: string;
+  careerRelevance?: string;
+  funding?: string;
+  duration?: string;
+  applicationDeadline?: string;
+  officialWebsiteUrl?: string;
+  officialApplicationUrl: string;
+  contactEmail?: string;
+  contactPage?: string;
   sourceUrl?: string;
   dateDiscovered: string;
   lastVerifiedDate: string;
   detectionType: DetectionType;
   status: IntelStatus;
   confidence: number;
-  existingInstitutionId?: string;
+  existingOpportunityId?: string;
   changeDetails?: ChangeDetail[];
   reviewNotes?: string;
+  isGhanaianOpportunity?: boolean;
 }
 
 export interface Announcement {
@@ -413,7 +461,7 @@ export interface SavedState {
   books: string[];
   careers: string[];
   scholarships: string[];
-  institutions: string[];
+  opportunities: string[];
 }
 
 export type FeedbackCategory =

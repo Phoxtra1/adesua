@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "@/lib/store";
 import { Logo } from "@/components/site/Logo";
-import { captureReferralParam, linkLearnerReferral } from "@/lib/referral";
 import { AuthDialog } from "@/components/site/AuthDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,9 +13,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { AlertCircle, ShieldCheck, WifiOff, RotateCcw } from "lucide-react";
+import { AlertCircle, ShieldCheck, WifiOff, RotateCcw, Sparkles } from "lucide-react";
 import type { Level } from "@/lib/types";
 import { isValidPin } from "@/lib/id-generator";
+import { captureReferralParam, linkLearnerReferral, getStoredReferralCode } from "@/lib/referral";
 
 const LEVELS: Level[] = ["JHS", "SHS", "Tertiary", "Professional"];
 
@@ -44,6 +44,7 @@ export default function Register() {
   const [level, setLevel] = useState<Level>("SHS");
   const [pin, setPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
+  const [refCode, setRefCode] = useState(() => getStoredReferralCode() || "");
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -56,7 +57,8 @@ export default function Register() {
   } | null>(null);
 
   useEffect(() => {
-    captureReferralParam();
+    const code = captureReferralParam();
+    if (code) setRefCode(code);
   }, []);
 
   const submitSignup = async (e: React.FormEvent) => {
@@ -204,6 +206,31 @@ export default function Register() {
                 disabled={busy}
               />
             </div>
+          </div>
+
+          <div className="space-y-1.5 pt-1">
+            <Label htmlFor="refCode" className="text-xs font-semibold flex items-center justify-between">
+              <span className="flex items-center gap-1">
+                <Sparkles className="h-3.5 w-3.5 text-[#E87A24]" />
+                Referral Code (Optional)
+              </span>
+              {refCode && <span className="text-[10px] text-emerald-600 font-bold">Partner Code Applied</span>}
+            </Label>
+            <Input
+              id="refCode"
+              value={refCode}
+              onChange={(e) => {
+                const val = e.target.value.toUpperCase();
+                setRefCode(val);
+                try {
+                  if (val) localStorage.setItem("adesua_ref_code", val);
+                  else localStorage.removeItem("adesua_ref_code");
+                } catch {}
+              }}
+              placeholder="e.g. ADESUA-8492"
+              className="h-10 text-sm uppercase tracking-wider border-amber-200 focus:border-[#E87A24]"
+              disabled={busy}
+            />
           </div>
 
           {isNetworkErr ? (

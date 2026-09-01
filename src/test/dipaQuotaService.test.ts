@@ -20,10 +20,10 @@ describe("Dipa Quota Service (derived from live discoveries)", () => {
     const sources = {
       careerIntel: Array.from({ length: 3 }, () => ({ dateDiscovered: now })),
       scholarshipIntel: Array.from({ length: 4 }, () => ({ dateDiscovered: now })),
-      institutionIntel: Array.from({ length: 2 }, () => ({ dateDiscovered: now })),
+      opportunityIntel: Array.from({ length: 2 }, () => ({ dateDiscovered: now })),
     };
     const quota = computeDipaWeeklyQuota(sources);
-    expect(quota.categoryCounts).toEqual({ careers: 3, institutions: 2, scholarships: 4 });
+    expect(quota.categoryCounts).toEqual({ careers: 3, opportunities: 2, scholarships: 4 });
     expect(quota.extractedThisWeek).toBe(9);
     expect(computeRemainingWeeklyQuota(sources)).toBe(21);
   });
