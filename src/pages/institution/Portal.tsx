@@ -449,13 +449,14 @@ export default function InstitutionPortal() {
     toast.success(`"${book?.title || "Course"}" enrolled into institutional curriculum!`);
   };
 
-  if (loading) {
+  if (loading || !institution) {
     return (
       <div className="fixed inset-0 flex items-center justify-center bg-[#FAF6F0]">
         <PlatformLoader size={80} label="Authenticating Institutional Console..." />
       </div>
     );
   }
+
 
   return (
     <div className="min-h-screen bg-[#FAF6F0] flex flex-col justify-between text-slate-900 font-sans antialiased">
