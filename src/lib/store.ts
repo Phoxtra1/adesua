@@ -688,7 +688,6 @@ interface State {
     message: string,
     files: File[],
   ) => Promise<void>;
-  deleteUser: (id: string) => Promise<void>;
   setUserRole: (
     id: string,
     role: "admin" | "moderator" | "user",
@@ -944,7 +943,7 @@ export const useApp = create<State>()((set, get) => ({
     });
 
     // Fetch and sync real user feedback submissions from Supabase
-    void supabase
+    void (supabase
       .from("user_feedback")
       .select("*")
       .order("created_at", { ascending: false })
@@ -957,11 +956,11 @@ export const useApp = create<State>()((set, get) => ({
             userEmail: row.user_email || "",
             userLevel: row.user_level,
             userInstitution: row.user_institution,
-            category: row.category,
+            category: row.category as UserFeedback["category"],
             subject: row.subject,
             message: row.message,
             createdAt: row.created_at,
-            status: row.status || "pending",
+            status: (row.status || "pending") as UserFeedback["status"],
             adminNotes: row.admin_notes,
           }));
 
@@ -973,8 +972,7 @@ export const useApp = create<State>()((set, get) => ({
             localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(merged));
           } catch {}
         }
-      })
-      .catch(() => {});
+      }) as unknown as Promise<void>).catch(() => {});
 
     let disposed = false;
     let attempt = 0;
@@ -1821,11 +1819,6 @@ export const useApp = create<State>()((set, get) => ({
 
     if (respondError) throw new Error(respondError.message);
 
-    await get().refresh();
-  },
-
-  deleteUser: async (id) => {
-    await callAdminFn("approve-user", { user_id: id, action: "delete_user" });
     await get().refresh();
   },
 

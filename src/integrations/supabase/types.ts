@@ -1664,6 +1664,51 @@ export type Database = {
           },
         ]
       }
+      user_feedback: {
+        Row: {
+          admin_notes: string | null
+          category: string
+          created_at: string
+          id: string
+          message: string
+          status: string
+          subject: string
+          user_email: string | null
+          user_id: string | null
+          user_institution: string | null
+          user_level: string | null
+          user_name: string | null
+        }
+        Insert: {
+          admin_notes?: string | null
+          category?: string
+          created_at?: string
+          id: string
+          message?: string
+          status?: string
+          subject?: string
+          user_email?: string | null
+          user_id?: string | null
+          user_institution?: string | null
+          user_level?: string | null
+          user_name?: string | null
+        }
+        Update: {
+          admin_notes?: string | null
+          category?: string
+          created_at?: string
+          id?: string
+          message?: string
+          status?: string
+          subject?: string
+          user_email?: string | null
+          user_id?: string | null
+          user_institution?: string | null
+          user_level?: string | null
+          user_name?: string | null
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string

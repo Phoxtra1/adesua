@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useApp } from "@/lib/store";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,10 +26,20 @@ import { toast } from "sonner";
 
 export default function LearnerPortal() {
   const navigate = useNavigate();
-  const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId));
-  const books = useApp((s) => s.books.filter((b) => b.status === "approved" || b.status === "published"));
+  const currentUserId = useApp((s) => s.currentUserId);
+  const allUsers = useApp((s) => s.users);
+  const user = useMemo(() => allUsers.find((u) => u.id === currentUserId), [allUsers, currentUserId]);
+  const allBooks = useApp((s) => s.books);
+  const books = useMemo(
+    () => allBooks.filter((b) => b.status === "approved" || b.status === "published"),
+    [allBooks],
+  );
   const signOut = useApp((s) => s.signOut);
-  const progressState = useApp((s) => s.progress[s.currentUserId ?? ""] || { completedLessons: 0, streak: 0, reading: {} });
+  const progressMap = useApp((s) => s.progress);
+  const progressState = useMemo(
+    () => progressMap[currentUserId ?? ""] || { completedLessons: 0, streak: 0, reading: {} },
+    [progressMap, currentUserId],
+  );
 
   const [loading, setLoading] = useState(true);
   const [member, setMember] = useState<any>(null);

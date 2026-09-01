@@ -38,6 +38,8 @@ export interface CommissionRecord {
   currency: string;
   status: string;
   payment_date: string;
+  earned_at?: string;
+  commission_reference?: string;
 }
 
 export interface WithdrawalRecord {

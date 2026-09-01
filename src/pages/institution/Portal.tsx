@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useApp } from "@/lib/store";
 import { supabase } from "@/integrations/supabase/client";
@@ -40,10 +40,16 @@ import { MembersPanel } from "@/components/institution/MembersPanel";
 
 export default function InstitutionPortal() {
   const navigate = useNavigate();
-  const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId));
+  const currentUserId = useApp((s) => s.currentUserId);
+  const allUsers = useApp((s) => s.users);
+  const user = useMemo(() => allUsers.find((u) => u.id === currentUserId), [allUsers, currentUserId]);
   const signOut = useApp((s) => s.signOut);
   const settings = useApp((s) => s.settings);
-  const books = useApp((s) => s.books.filter((b) => b.status === "approved" || b.status === "published"));
+  const allBooks = useApp((s) => s.books);
+  const books = useMemo(
+    () => allBooks.filter((b) => b.status === "approved" || b.status === "published"),
+    [allBooks],
+  );
 
   const [loading, setLoading] = useState(true);
   const [institution, setInstitution] = useState<any>(null);
@@ -443,13 +449,14 @@ export default function InstitutionPortal() {
     toast.success(`"${book?.title || "Course"}" enrolled into institutional curriculum!`);
   };
 
-  if (loading) {
+  if (loading || !institution) {
     return (
       <div className="fixed inset-0 flex items-center justify-center bg-[#FAF6F0]">
         <PlatformLoader size={80} label="Authenticating Institutional Console..." />
       </div>
     );
   }
+
 
   return (
     <div className="min-h-screen bg-[#FAF6F0] flex flex-col justify-between text-slate-900 font-sans antialiased">
