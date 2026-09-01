@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useApp } from "@/lib/store";
 import { supabase } from "@/integrations/supabase/client";
@@ -40,10 +40,16 @@ import { MembersPanel } from "@/components/institution/MembersPanel";
 
 export default function InstitutionPortal() {
   const navigate = useNavigate();
-  const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId));
+  const currentUserId = useApp((s) => s.currentUserId);
+  const allUsers = useApp((s) => s.users);
+  const user = useMemo(() => allUsers.find((u) => u.id === currentUserId), [allUsers, currentUserId]);
   const signOut = useApp((s) => s.signOut);
   const settings = useApp((s) => s.settings);
-  const books = useApp((s) => s.books.filter((b) => b.status === "approved" || b.status === "published"));
+  const allBooks = useApp((s) => s.books);
+  const books = useMemo(
+    () => allBooks.filter((b) => b.status === "approved" || b.status === "published"),
+    [allBooks],
+  );
 
   const [loading, setLoading] = useState(true);
   const [institution, setInstitution] = useState<any>(null);
