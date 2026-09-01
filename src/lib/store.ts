@@ -688,7 +688,6 @@ interface State {
     message: string,
     files: File[],
   ) => Promise<void>;
-  deleteUser: (id: string) => Promise<void>;
   setUserRole: (
     id: string,
     role: "admin" | "moderator" | "user",
@@ -957,11 +956,11 @@ export const useApp = create<State>()((set, get) => ({
             userEmail: row.user_email || "",
             userLevel: row.user_level,
             userInstitution: row.user_institution,
-            category: row.category,
+            category: row.category as UserFeedback["category"],
             subject: row.subject,
             message: row.message,
             createdAt: row.created_at,
-            status: row.status || "pending",
+            status: (row.status || "pending") as UserFeedback["status"],
             adminNotes: row.admin_notes,
           }));
 

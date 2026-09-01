@@ -103,7 +103,7 @@ async function callReferralAdmin(action: string, payload: Record<string, any> = 
         commission_amount: Number(c.commission_amount || 0),
         currency: c.currency || "GHS",
         status: String(c.status || "AVAILABLE").toUpperCase(),
-        payment_date: c.payment_date || c.created_at,
+        payment_date: c.payment_date || (c as any).created_at,
       })),
       withdrawals: withdrawals.map((w) => {
         const ref = referrers.find((r) => r.id === w.referrer_id);
@@ -135,7 +135,7 @@ async function callReferralAdmin(action: string, payload: Record<string, any> = 
             commission_amount: Number(c.commission_amount || 0),
             currency: c.currency || "GHS",
             status: String(c.status || "AVAILABLE").toUpperCase(),
-            payment_date: c.payment_date || c.created_at,
+            payment_date: c.payment_date || (c as any).created_at,
           })),
         };
       }),
