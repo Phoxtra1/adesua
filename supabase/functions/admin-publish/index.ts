@@ -9,6 +9,8 @@ const TABLES: Record<string, string> = {
   schools: "schools",
   institution: "schools",
   institutions: "schools",
+  opportunity: "opportunities",
+  opportunities: "opportunities",
   scholarship: "scholarships",
   scholarships: "scholarships",
   announcement: "announcements",
@@ -18,7 +20,7 @@ const TABLES: Record<string, string> = {
 };
 
 /** Tables where "published" is a boolean rather than a status enum. */
-const BOOLEAN_PUBLISH = new Set(["careers", "schools", "scholarships"]);
+const BOOLEAN_PUBLISH = new Set(["careers", "schools", "scholarships", "opportunities"]);
 
 Deno.serve(async (req) => {
   const pre = preflight(req);

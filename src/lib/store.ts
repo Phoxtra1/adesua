@@ -28,7 +28,6 @@ import type {
 import { dipaScholarshipIntelService, INITIAL_SCHOLARSHIP_INTEL } from "@/services/dipaScholarshipIntelService";
 import { dipaCareerIntelService, INITIAL_CAREER_INTEL } from "@/services/dipaCareerIntelService";
 import { dipaOpportunityIntelService, INITIAL_OPPORTUNITY_INTEL } from "@/services/dipaOpportunityIntelService";
-import { INITIAL_OPPORTUNITIES } from "@/services/opportunityService";
 import { computeRemainingWeeklyQuota, recordDipaLedgerAction, getSuppressedSignatures } from "@/services/dipaQuotaService";
 import { detectLanguage, type LangCode } from "./i18n";
 import { generateAdesuaId, generateRecoveryId, isValidPin } from "./id-generator";
@@ -847,7 +846,7 @@ export const useApp = create<State>()((set, get) => ({
   notifications: [],
   books: cachedBoot.books ?? [],
   careers: cachedBoot.careers ?? [],
-  opportunities: cachedBoot.opportunities ?? INITIAL_OPPORTUNITIES,
+  opportunities: cachedBoot.opportunities ?? [],
   scholarships: cachedBoot.scholarships ?? [],
   scholarshipIntel: (cachedBoot as any).scholarshipIntel ?? INITIAL_SCHOLARSHIP_INTEL,
   careerIntel: (cachedBoot as any).careerIntel ?? INITIAL_CAREER_INTEL,
@@ -1223,8 +1222,10 @@ export const useApp = create<State>()((set, get) => ({
       books: stable(keep(booksRes as any, toBook, prev.books), prev.books),
       careers: stable(keep(careersRes as any, toCareer, prev.careers), prev.careers),
       opportunities: stable(
-        keep(opportunitiesRes as any, toOpportunity, prev.opportunities.length > 0 ? prev.opportunities : INITIAL_OPPORTUNITIES),
-        prev.opportunities.length > 0 ? prev.opportunities : INITIAL_OPPORTUNITIES,
+        opportunitiesRes.error || !opportunitiesRes.data
+          ? prev.opportunities
+          : opportunitiesRes.data.map(toOpportunity),
+        prev.opportunities,
       ),
       scholarships: stable(
         keep(scholarshipsRes as any, toScholarship, prev.scholarships),
