@@ -165,8 +165,11 @@ const App = () => (
           <Route path="/career-pathways" element={<RequireUser><UserCareers /></RequireUser>} />
           <Route path="/career-pathways/:id" element={<RequireUser><UserCareers /></RequireUser>} />
           <Route path="/opportunities" element={<RequireUser><UserOpportunities /></RequireUser>} />
+          <Route path="/opportunities-intel" element={<RequireUser><UserOpportunities /></RequireUser>} />
+          <Route path="/opportunity-intel" element={<RequireUser><UserOpportunities /></RequireUser>} />
           <Route path="/opportunities/:id" element={<RequireUser><UserOpportunities /></RequireUser>} />
           <Route path="/dashboard/opportunities" element={<RequireUser><UserOpportunities /></RequireUser>} />
+          <Route path="/dashboard/opportunities-intel" element={<RequireUser><UserOpportunities /></RequireUser>} />
           <Route path="/scholarships" element={<RequireUser><UserScholarships /></RequireUser>} />
           <Route path="/scholarships/:id" element={<RequireUser><UserScholarships /></RequireUser>} />
           <Route path="/progress" element={<RequireUser><UserProgress /></RequireUser>} />
@@ -201,6 +204,9 @@ const App = () => (
           <Route path="/admin/career-pathways/:id/edit" element={<AdminCareers />} />
 
           <Route path="/admin/opportunities" element={<AdminOpportunities />} />
+          <Route path="/admin/opportunities-intel" element={<AdminOpportunities />} />
+          <Route path="/admin/opportunity-intel" element={<AdminOpportunities />} />
+          <Route path="/admin/opportunities/intel" element={<AdminOpportunities />} />
           <Route path="/admin/opportunities/create" element={<AdminOpportunities />} />
           <Route path="/admin/opportunities/:id/edit" element={<AdminOpportunities />} />
 
