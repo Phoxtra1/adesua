@@ -945,7 +945,7 @@ class Program {
     }
 
     static void Main() {
-        Console.WriteLine($"Total Bill: ${CalculateTotal(100, 15)}");
+        Console.WriteLine("Total Bill: " + CalculateTotal(100, 15));
     }
 }`,
           understandText: "- `static returnType MethodName(...)` defines reusable calculation methods.",

@@ -6,12 +6,13 @@ import { CODE_PRACTICE_CATALOG, type Technology, type PracticeLesson } from "@/l
 import { useCodePractice } from "@/lib/codePracticeStore";
 import { executeCode, type ExecutionResult } from "@/lib/codeExecutionEngine";
 import { LanguageSelector } from "@/components/code-practice/LanguageSelector";
+import { CodeCampRoadmap } from "@/components/code-practice/CodeCampRoadmap";
 import { CodeEditor } from "@/components/code-practice/CodeEditor";
 import { OutputPanel } from "@/components/code-practice/OutputPanel";
 import { LessonPanel } from "@/components/code-practice/LessonPanel";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Play, Sparkles, ChevronRight, Lock, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Play, Lock, Compass, LayoutGrid } from "lucide-react";
 import { toast } from "sonner";
 
 export default function CodePracticePage() {
@@ -32,7 +33,7 @@ export default function CodePracticePage() {
   const resetCode = useCodePractice((s) => s.resetCode);
   const completeChallenge = useCodePractice((s) => s.completeChallenge);
 
-  const [viewMode, setViewMode] = useState<"catalog" | "workspace">("catalog");
+  const [viewMode, setViewMode] = useState<"catalog" | "roadmap" | "workspace">("catalog");
   const [isRunning, setIsRunning] = useState(false);
   const [executionResult, setExecutionResult] = useState<ExecutionResult | null>(null);
 
@@ -45,7 +46,7 @@ export default function CodePracticePage() {
       const match = CODE_PRACTICE_CATALOG.find((t) => t.id === params.lang);
       if (match) {
         setActiveTech(match.id);
-        setViewMode("workspace");
+        setViewMode("roadmap");
       }
     }
   }, [params.lang]);
@@ -143,22 +144,41 @@ export default function CodePracticePage() {
           <LanguageSelector
             onSelectTechnology={(techId) => {
               setActiveTech(techId);
-              setViewMode("workspace");
+              setViewMode("roadmap");
             }}
           />
         </div>
+      ) : viewMode === "roadmap" ? (
+        <CodeCampRoadmap
+          technology={currentTech}
+          onSelectLesson={(lessonId) => {
+            setActiveLesson(lessonId);
+            setViewMode("workspace");
+          }}
+          onBackToCatalog={() => setViewMode("catalog")}
+          onOpenWorkspace={() => setViewMode("workspace")}
+        />
       ) : (
         <div className="space-y-4 min-h-[85vh] flex flex-col">
           {/* Header Navigation & Lesson Selection */}
           <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-4 rounded-2xl border shadow-xs">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => setViewMode("catalog")}
                 className="h-8 px-2 text-xs font-semibold text-slate-600 hover:text-slate-900"
               >
-                <ArrowLeft className="h-4 w-4 mr-1" /> Catalog
+                <LayoutGrid className="h-3.5 w-3.5 mr-1 text-slate-500" /> Catalog
+              </Button>
+              <div className="h-4 w-px bg-slate-200" />
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setViewMode("roadmap")}
+                className="h-8 px-2 text-xs font-semibold text-[#5B3E96] hover:bg-purple-50"
+              >
+                <Compass className="h-3.5 w-3.5 mr-1" /> Track Roadmap
               </Button>
               <div className="h-4 w-px bg-slate-200" />
               <div className="flex items-center gap-2">
@@ -207,7 +227,7 @@ export default function CodePracticePage() {
             <button
               onClick={() => setMobileTab("code")}
               className={`flex-1 py-2 text-center rounded-lg transition-all ${
-                mobileTab === "code" ? "bg-white text-[#5B3E96] shadow-xs font-bold" : "text-slate-600"
+                mobileTab === "code" ? "bg-white text-[#5B3E96] shadow-xs font-bold" : "text-[#5B3E96]"
               }`}
             >
               💻 Code

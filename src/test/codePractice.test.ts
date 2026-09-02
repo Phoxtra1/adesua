@@ -108,16 +108,36 @@ int main() {
     expect(doc).toContain("ADESUA_CONSOLE_LOG");
   });
 
-  it("manages user drafts and lesson completion in code practice store", () => {
+  it("manages user drafts, orientation completion, and lesson progress in code practice store", () => {
     const store = useCodePractice.getState();
     store.setActiveTech("python");
     expect(useCodePractice.getState().activeTechId).toBe("python");
 
+    // Test orientation tracking
+    expect(store.isOrientationCompleted("python")).toBe(false);
+    store.completeOrientation("python");
+    expect(useCodePractice.getState().isOrientationCompleted("python")).toBe(true);
+    expect(useCodePractice.getState().completedOrientations).toContain("python");
+
+    // Test code saving and challenge completion
     store.setCode("py-intro-1", "print('Custom Draft Code')");
     expect(useCodePractice.getState().userCode["py-intro-1"]).toBe("print('Custom Draft Code')");
 
     store.completeChallenge("py-intro-1");
     expect(useCodePractice.getState().completedChallenges).toContain("py-intro-1");
     expect(useCodePractice.getState().completedLessons).toContain("py-intro-1");
+  });
+
+  it("calculates track completion and certificate state accurately", () => {
+    const store = useCodePractice.getState();
+    const tech = CODE_PRACTICE_CATALOG.find((t) => t.id === "html");
+    if (tech) {
+      expect(store.isTrackCompleted("html")).toBe(false);
+      tech.lessons.forEach((lesson) => {
+        store.completeLesson(lesson.id);
+      });
+      expect(useCodePractice.getState().isTrackCompleted("html")).toBe(true);
+      expect(useCodePractice.getState().getLessonProgress("html")).toBe(100);
+    }
   });
 });

@@ -10,6 +10,7 @@ interface CodePracticeState {
   completedLessons: string[];
   completedChallenges: string[];
   completedProjects: string[];
+  completedOrientations: string[];
   
   setActiveTech: (techId: string) => void;
   setActiveLesson: (lessonId: string) => void;
@@ -19,7 +20,10 @@ interface CodePracticeState {
   completeLesson: (lessonId: string) => void;
   completeChallenge: (lessonId: string) => void;
   completeProject: (projectId: string) => void;
+  completeOrientation: (techId: string) => void;
   getLessonProgress: (techId: string) => number;
+  isOrientationCompleted: (techId: string) => boolean;
+  isTrackCompleted: (techId: string) => boolean;
 }
 
 const STORAGE_KEY = "adesua_code_practice_state_v1";
@@ -41,6 +45,7 @@ function saveState(state: Partial<CodePracticeState>) {
         completedLessons: state.completedLessons,
         completedChallenges: state.completedChallenges,
         completedProjects: state.completedProjects,
+        completedOrientations: state.completedOrientations,
         activeTechId: state.activeTechId,
       })
     );
@@ -57,6 +62,7 @@ export const useCodePractice = create<CodePracticeState>()((set, get) => ({
   completedLessons: saved.completedLessons || [],
   completedChallenges: saved.completedChallenges || [],
   completedProjects: saved.completedProjects || [],
+  completedOrientations: saved.completedOrientations || [],
 
   setActiveTech: (techId) => {
     const tech = CODE_PRACTICE_CATALOG.find((t) => t.id === techId);
@@ -119,11 +125,31 @@ export const useCodePractice = create<CodePracticeState>()((set, get) => ({
     }
   },
 
+  completeOrientation: (techId) => {
+    const { completedOrientations } = get();
+    if (!completedOrientations.includes(techId)) {
+      const nextOrientations = [...completedOrientations, techId];
+      set({ completedOrientations: nextOrientations });
+      saveState({ ...get(), completedOrientations: nextOrientations });
+    }
+  },
+
   getLessonProgress: (techId) => {
     const tech = CODE_PRACTICE_CATALOG.find((t) => t.id === techId);
     if (!tech || tech.lessons.length === 0) return 0;
     const { completedLessons } = get();
     const done = tech.lessons.filter((l) => completedLessons.includes(l.id)).length;
     return Math.round((done / tech.lessons.length) * 100);
+  },
+
+  isOrientationCompleted: (techId) => {
+    return get().completedOrientations.includes(techId);
+  },
+
+  isTrackCompleted: (techId) => {
+    const tech = CODE_PRACTICE_CATALOG.find((t) => t.id === techId);
+    if (!tech || tech.lessons.length === 0) return false;
+    const { completedLessons } = get();
+    return tech.lessons.every((l) => completedLessons.includes(l.id));
   },
 }));
