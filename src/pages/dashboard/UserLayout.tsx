@@ -43,7 +43,6 @@ const nav = [
   { key: "opportunities", path: "/dashboard/opportunities", label: "Opportunities", icon: Landmark },
   { key: "scholarships", path: "/scholarships", label: "Scholarships", icon: GraduationCap, need: "pro" },
   { key: "portfolio", path: "/portfolio", label: "Portfolio", icon: UserRound },
-  { key: "referral", path: "/referral", label: "Referral & Rewards", icon: Wallet },
   { key: "saved", path: "/saved-items", label: "Saved", icon: Bookmark },
   { key: "subscription", path: "/dashboard/subscription", label: "Subscription", icon: CreditCard },
   { key: "settings", path: "/settings", label: "Settings", icon: Settings },
@@ -317,16 +316,6 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
           </div>
 
           <div className="flex items-center gap-3">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => navigate("/referral")}
-              className="h-9 text-xs font-bold text-[#E87A24] border-amber-200 hover:bg-amber-50 flex items-center gap-1.5 shadow-sm"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-[#E87A24]" />
-              Referral Rewards
-            </Button>
-
             <Button
               variant="outline"
               size="sm"
