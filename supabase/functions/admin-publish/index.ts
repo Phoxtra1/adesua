@@ -63,7 +63,7 @@ Deno.serve(async (req) => {
       if (!id) return json({ error: "id is required" }, 400);
       const publish = operation === "publish";
       const patch = BOOLEAN_PUBLISH.has(table)
-        ? { published: publish }
+        ? { published: publish, ...(table === "opportunities" ? { status: publish ? "published" : "draft" } : {}) }
         : { status: publish ? "published" : "draft" };
       const { error } = await admin.from(table).update(patch).eq("id", id);
       if (error) return json({ error: error.message }, 400);
