@@ -77,11 +77,13 @@ function capitalise(s: string) {
 /** Chunk size (characters) used when material has no explicit headings. */
 const CHUNK_TARGET = 4500;
 
+import { getMaterialUnitLabel } from "./libraryCategories";
+
 /**
- * Splits raw material into lessons while preserving 100% of the text.
+ * Splits raw material into lessons/sections while preserving 100% of the text.
  * Prefers author headings; falls back to paragraph-boundary chunking.
  */
-export function splitIntoLessons(raw: string, fallbackTitle = "Introduction"): Lesson[] {
+export function splitIntoLessons(raw: string, fallbackTitle = "Introduction", category = ""): Lesson[] {
   const text = (raw ?? "").replace(/\r\n/g, "\n").trim();
   if (!text) return [];
 
@@ -117,10 +119,10 @@ export function splitIntoLessons(raw: string, fallbackTitle = "Introduction"): L
   if (usable.length > 1) return usable;
 
   // No headings found — chunk by paragraphs, never cutting mid-paragraph.
-  return chunkByParagraph(text, fallbackTitle);
+  return chunkByParagraph(text, fallbackTitle, category);
 }
 
-function chunkByParagraph(text: string, fallbackTitle: string): Lesson[] {
+function chunkByParagraph(text: string, fallbackTitle: string, category = ""): Lesson[] {
   const paragraphs = text.split(/\n{2,}/).filter((p) => p.trim().length);
   if (text.length <= CHUNK_TARGET || paragraphs.length <= 1) {
     return [{ title: fallbackTitle, body: text } as Lesson];
@@ -129,12 +131,13 @@ function chunkByParagraph(text: string, fallbackTitle: string): Lesson[] {
   const out: Lesson[] = [];
   let buf: string[] = [];
   let size = 0;
+  const unitLabel = getMaterialUnitLabel(category, fallbackTitle);
 
   const push = () => {
     if (!buf.length) return;
     const body = buf.join("\n\n");
     out.push({
-      title: `Lesson ${out.length + 1}: ${previewTitle(buf[0])}`,
+      title: `${unitLabel} ${out.length + 1}: ${previewTitle(buf[0])}`,
       body,
     } as Lesson);
     buf = [];

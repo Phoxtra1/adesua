@@ -1,5 +1,6 @@
 import { uid, now, callAdminFn } from "./store";
 import { splitIntoLessons } from "./contentFormat";
+import { getMaterialUnitLabel } from "./libraryCategories";
 import type { Book, Lesson, LessonSource, SourceSection, ProcessingManifest, ProcessingStatus } from "./types";
 
 function parseChapterNumber(val: string): number {
@@ -52,7 +53,7 @@ export function splitSourceIntoSections(sourceContent: string, sourceId: string)
 
   return rawChunks.map((chunk, index) => {
     const chapterMatch = chunk.match(/(?:Chapter|Part|Module|Unit|Section)\s+([0-9]+|\b[ivxlcdm]+\b)/i);
-    const lessonMatch = chunk.match(/Lesson\s+([0-9]+|\b[ivxlcdm]+\b)/i);
+    const lessonMatch = chunk.match(/(?:Lesson|Section)\s+([0-9]+|\b[ivxlcdm]+\b)/i);
     const chapterNumber = chapterMatch ? parseChapterNumber(chapterMatch[1]) : Math.floor(index / 2) + 1;
     const lessonNumber = lessonMatch ? parseChapterNumber(lessonMatch[1]) : (index % 2) + 1;
 
@@ -121,10 +122,11 @@ export async function processSingleSection(
   shouldSimulateFailure: boolean = false
 ): Promise<{ section: SourceSection; lesson: Lesson | null; error?: string }> {
   const updatedSection = { ...section, processingStatus: "processing" as ProcessingStatus };
+  const unitLabel = getMaterialUnitLabel(category, bookTitle);
 
   if (shouldSimulateFailure) {
     updatedSection.processingStatus = "failed";
-    updatedSection.errorMessage = `Dipa processing error on Chapter ${section.chapterNumber}, Lesson ${section.lessonNumber}: Gateway request timeout.`;
+    updatedSection.errorMessage = `Dipa processing error on Chapter ${section.chapterNumber}, ${unitLabel} ${section.lessonNumber}: Gateway request timeout.`;
     return {
       section: updatedSection,
       lesson: null,
@@ -133,7 +135,7 @@ export async function processSingleSection(
   }
 
   try {
-    let generatedTitle = `Chapter ${section.chapterNumber}, Lesson ${section.lessonNumber}`;
+    let generatedTitle = `Chapter ${section.chapterNumber}, ${unitLabel} ${section.lessonNumber}`;
     let generatedBody = section.sourceContent;
 
     const isTestEnv = Boolean(
@@ -145,7 +147,7 @@ export async function processSingleSection(
       try {
         const dipaPromise = callAdminFn("dipa-structure", {
           raw: section.sourceContent,
-          title: `${bookTitle} - Ch ${section.chapterNumber} L ${section.lessonNumber}`,
+          title: `${bookTitle} - Ch ${section.chapterNumber} ${unitLabel.slice(0, 1)} ${section.lessonNumber}`,
           level,
           category,
         });
@@ -193,7 +195,7 @@ export async function processSingleSection(
 
     return { section: updatedSection, lesson };
   } catch (err: any) {
-    const errorMsg = err?.message || `Failed to process Chapter ${section.chapterNumber}, Lesson ${section.lessonNumber}`;
+    const errorMsg = err?.message || `Failed to process Chapter ${section.chapterNumber}, ${unitLabel} ${section.lessonNumber}`;
     updatedSection.processingStatus = "failed";
     updatedSection.errorMessage = errorMsg;
     updatedSection.generatedLessonId = undefined;
@@ -335,8 +337,9 @@ export async function retryFailedSection(
   };
 
   const isSuccess = result.section.processingStatus === "completed";
+  const unitLabel = getMaterialUnitLabel(book.category, book.title);
   const message = isSuccess
-    ? `Chapter ${result.section.chapterNumber}, Lesson ${result.section.lessonNumber} processed successfully!`
+    ? `Chapter ${result.section.chapterNumber}, ${unitLabel} ${result.section.lessonNumber} processed successfully!`
     : `Retry failed: ${result.error || "Unknown error"}`;
 
   return { updatedBook, success: isSuccess, message };
@@ -389,12 +392,13 @@ export function validatePublishReadiness(book: Partial<Book>): {
     (s) => s.processingStatus === "pending" || s.processingStatus === "processing"
   );
   const completedSections = sections.filter((s) => s.processingStatus === "completed");
+  const unitLabel = getMaterialUnitLabel(book.category, book.title);
 
   if (failedSections.length > 0) {
     const f = failedSections[0];
     return {
       canPublish: false,
-      message: `Processing incomplete. Chapter ${f.chapterNumber}, Lesson ${f.lessonNumber} failed to process. Retry this section before publishing.`,
+      message: `Processing incomplete. Chapter ${f.chapterNumber}, ${unitLabel} ${f.lessonNumber} failed to process. Retry this section before publishing.`,
       manifest,
     };
   }
@@ -439,7 +443,7 @@ export function validatePublishReadiness(book: Partial<Book>): {
     if (!linkedLesson) {
       return {
         canPublish: false,
-        message: `Publishing is unavailable: Chapter ${s.chapterNumber}, Lesson ${s.lessonNumber} is missing its linked generated lesson.`,
+        message: `Publishing is unavailable: Chapter ${s.chapterNumber}, ${unitLabel} ${s.lessonNumber} is missing its linked generated lesson.`,
         manifest,
       };
     }

@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Trash2, Edit, Plus, FileText, Sparkles, UploadCloud, Link2, RefreshCw, CheckCircle2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
-import { LIBRARY_CATEGORIES, ICT_LEVELS, ICT_LEVEL_LABELS } from "@/lib/libraryCategories";
+import { LIBRARY_CATEGORIES, ICT_LEVELS, ICT_LEVEL_LABELS, getMaterialUnitLabel } from "@/lib/libraryCategories";
 import { splitIntoLessons } from "@/lib/contentFormat";
 
 import { CaseStudyBuilderDialog } from "@/components/admin/CaseStudyBuilderDialog";
@@ -613,11 +613,11 @@ export default function AdminMaterials() {
             {lessons.length > 0 && (
               <div className="rounded-xl border bg-emerald-50/60 border-emerald-100 p-3 space-y-1">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
-                  {lessons.length} structured lesson{lessons.length === 1 ? "" : "s"} attached
+                  {lessons.length} structured {getMaterialUnitLabel(category, title).toLowerCase()}{lessons.length === 1 ? "" : "s"} attached
                 </p>
                 <ul className="text-[10px] text-slate-700 space-y-0.5 list-decimal list-inside">
                   {lessons.slice(0, 6).map((l, i) => (
-                    <li key={i} className="truncate">{l.title || `Lesson ${i + 1}`}</li>
+                    <li key={i} className="truncate">{l.title || `${getMaterialUnitLabel(category, title)} ${i + 1}`}</li>
                   ))}
                 </ul>
               </div>
@@ -768,7 +768,7 @@ export default function AdminMaterials() {
                             >
                               <div className="flex items-center justify-between">
                                 <span className="font-bold text-slate-800">
-                                  Chapter {sec.chapterNumber}, Lesson {sec.lessonNumber}
+                                  Chapter {sec.chapterNumber}, {getMaterialUnitLabel(category, title)} {sec.lessonNumber}
                                 </span>
                                 <div className="flex items-center gap-2">
                                   <Badge

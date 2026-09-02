@@ -119,7 +119,6 @@ export function categoryByKey(key: LibraryCategoryKey) {
   return LIBRARY_CATEGORIES.find((c) => c.key === key)!;
 }
 
-/** Human price label shown on each library shelf card. */
 export function categoryPriceLabel(cat: LibraryCategory): { text: string; premium: boolean } {
   if (cat.pricing === "plan") {
     const plan = PLANS.find((p) => p.key === cat.planKey);
@@ -130,4 +129,16 @@ export function categoryPriceLabel(cat: LibraryCategory): { text: string; premiu
   }
   if (cat.pricing === "per_book") return { text: "Priced per title", premium: false };
   return { text: "Free access", premium: false };
+}
+
+/** Determines if a material belongs to ICT Masterclass category */
+export function isIctCategory(category?: string, title?: string): boolean {
+  const c = (category || "").toLowerCase();
+  const t = (title || "").toLowerCase();
+  return c === "ict" || c.includes("ict") || t.includes("ict");
+}
+
+/** Returns "Lesson" for ICT Masterclass, and "Section" for Leadership & Governance, Law & Ethics, and general materials. */
+export function getMaterialUnitLabel(category?: string, title?: string): "Lesson" | "Section" {
+  return isIctCategory(category, title) ? "Lesson" : "Section";
 }

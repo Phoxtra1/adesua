@@ -15,6 +15,7 @@ import { LiteratureReflectionSection } from "@/components/interactive/Literature
 import { ApplySolveSection } from "@/components/interactive/ApplySolveSection";
 import { RichText } from "@/components/RichText";
 import { splitIntoLessons, cleanChapterTitle } from "@/lib/contentFormat";
+import { getMaterialUnitLabel } from "@/lib/libraryCategories";
 import { getThinkDeeperPrompts } from "@/lib/learningActivities";
 import { ListenButton } from "@/components/voice/ListenButton";
 
@@ -41,7 +42,7 @@ export default function BookReader() {
   const [reflections, setReflections] = useState<Record<string, string>>({});
 
   /**
-   * Chapters always come from the full authored material. Structured lessons
+   * Chapters/sections always come from the full authored material. Structured lessons
    * are used when present; otherwise the raw content is split (never trimmed).
    */
   const chapters = useMemo(() => {
@@ -70,11 +71,12 @@ export default function BookReader() {
     const coversText = !rawText || structuredLength >= rawText.length * 0.6;
 
     if (coversLessons && coversText) return structured;
-    if (rawText) return splitIntoLessons(rawText, book.title || "Introduction");
+    if (rawText) return splitIntoLessons(rawText, book.title || "Introduction", book.category);
     if (structured.length) return structured;
     return [{ title: "Main Content", body: book.description ?? "" }];
   }, [book]);
 
+  const unitLabel = book ? getMaterialUnitLabel(book.category, book.title) : "Section";
   const totalChapters = chapters.length;
   const currentText = chapters[Math.min(currentChapter, Math.max(totalChapters - 1, 0))];
 
@@ -162,14 +164,14 @@ export default function BookReader() {
           <ListenButton
             contentId={`${book.id}_ch${currentChapter}`}
             title={currentText?.title || book.title}
-            subtitle={`Chapter ${currentChapter + 1} of ${totalChapters} · ${book.title}`}
+            subtitle={`${unitLabel} ${currentChapter + 1} of ${totalChapters} · ${book.title}`}
             category={book.category}
             text={currentText?.body || ""}
             variant="amber"
             size="sm"
           />
           <span className="text-xs font-semibold text-muted-foreground">
-            Chapter {currentChapter + 1} of {totalChapters}
+            {unitLabel} {currentChapter + 1} of {totalChapters}
           </span>
         </div>
       </div>
@@ -230,7 +232,7 @@ export default function BookReader() {
               <ListenButton
                 contentId={`${book.id}_ch${currentChapter}`}
                 title={currentText?.title || book.title}
-                subtitle={`Chapter ${currentChapter + 1} of ${totalChapters} · ${book.title}`}
+                subtitle={`${unitLabel} ${currentChapter + 1} of ${totalChapters} · ${book.title}`}
                 category={book.category}
                 text={currentText?.body || ""}
                 variant="amber"
@@ -245,7 +247,7 @@ export default function BookReader() {
           {/* Bottom Lesson Navigation */}
           <div className="surface p-4 rounded-2xl border bg-card flex items-center justify-between">
             <Button variant="outline" disabled={currentChapter === 0} onClick={handlePrev} className="text-xs hover:bg-[#1E3A8A] hover:text-white">
-              <ArrowLeft className="h-3.5 w-3.5 mr-1.5" /> Previous Chapter
+              <ArrowLeft className="h-3.5 w-3.5 mr-1.5" /> Previous {unitLabel}
             </Button>
             <Button onClick={handleNext} className="bg-[#1E3A8A] hover:bg-[#1E293B] text-white text-xs font-semibold">
               {currentChapter === totalChapters - 1 ? (
@@ -254,7 +256,7 @@ export default function BookReader() {
                 </>
               ) : (
                 <>
-                  Next Chapter <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                  Next {unitLabel} <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
                 </>
               )}
             </Button>
