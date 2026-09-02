@@ -846,7 +846,8 @@ export const useApp = create<State>()((set, get) => ({
   notifications: [],
   books: cachedBoot.books ?? [],
   careers: cachedBoot.careers ?? [],
-  opportunities: cachedBoot.opportunities ?? [],
+  // Seeded demo opportunities (legacy "opp-00x" ids) are never surfaced again.
+  opportunities: (cachedBoot.opportunities ?? []).filter((o: any) => !/^opp-00\d$/.test(String(o?.id ?? ""))),
   scholarships: cachedBoot.scholarships ?? [],
   scholarshipIntel: (cachedBoot as any).scholarshipIntel ?? INITIAL_SCHOLARSHIP_INTEL,
   careerIntel: (cachedBoot as any).careerIntel ?? INITIAL_CAREER_INTEL,
