@@ -831,6 +831,99 @@ export type Database = {
         }
         Relationships: []
       }
+      opportunities: {
+        Row: {
+          career_relevance: string
+          category: string
+          contact_email: string | null
+          contact_page: string | null
+          country: string
+          cover_url: string | null
+          created_at: string
+          created_by: string | null
+          date_discovered: string | null
+          deadline: string | null
+          description: string
+          duration: string
+          eligibility: string
+          funding: string
+          id: string
+          last_verified_date: string | null
+          location: string
+          location_mode: string
+          name: string
+          official_application_url: string | null
+          official_website: string | null
+          provider: string
+          published: boolean
+          required_skills: string
+          requirements: string
+          source_url: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          career_relevance?: string
+          category?: string
+          contact_email?: string | null
+          contact_page?: string | null
+          country?: string
+          cover_url?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_discovered?: string | null
+          deadline?: string | null
+          description?: string
+          duration?: string
+          eligibility?: string
+          funding?: string
+          id?: string
+          last_verified_date?: string | null
+          location?: string
+          location_mode?: string
+          name: string
+          official_application_url?: string | null
+          official_website?: string | null
+          provider?: string
+          published?: boolean
+          required_skills?: string
+          requirements?: string
+          source_url?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          career_relevance?: string
+          category?: string
+          contact_email?: string | null
+          contact_page?: string | null
+          country?: string
+          cover_url?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_discovered?: string | null
+          deadline?: string | null
+          description?: string
+          duration?: string
+          eligibility?: string
+          funding?: string
+          id?: string
+          last_verified_date?: string | null
+          location?: string
+          location_mode?: string
+          name?: string
+          official_application_url?: string | null
+          official_website?: string | null
+          provider?: string
+          published?: boolean
+          required_skills?: string
+          requirements?: string
+          source_url?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       payments: {
         Row: {
           amount_local: number
