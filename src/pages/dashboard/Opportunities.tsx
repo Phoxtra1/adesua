@@ -84,11 +84,13 @@ export default function LearnerOpportunities() {
         return false;
       }
 
-      // Country filter
+      // Country filter - strict jurisdiction matching (matches target country or Global/Remote)
       if (selectedCountry !== "all") {
         const cLower = selectedCountry.toLowerCase();
-        if (cLower === "ghana" && !opp.country.toLowerCase().includes("ghana")) return false;
-        if (cLower !== "ghana" && !opp.country.toLowerCase().includes(cLower)) return false;
+        const oppCountry = opp.country.toLowerCase();
+        const isGlobalOrRemote = oppCountry.includes("remote") || oppCountry.includes("global") || oppCountry.includes("international") || oppCountry.includes("worldwide");
+        const isMatch = oppCountry.includes(cLower) || isGlobalOrRemote;
+        if (!isMatch) return false;
       }
 
       return true;
@@ -192,7 +194,7 @@ export default function LearnerOpportunities() {
         </div>
       </div>
 
-      {/* Opportunity Grid */}
+      {/* Opportunity Grid (5 Cards Per Row) */}
       {filteredOpportunities.length === 0 ? (
         <div className="bg-white p-12 text-center rounded-3xl border border-slate-200">
           <Briefcase className="h-12 w-12 text-slate-300 mx-auto mb-3" />
@@ -212,95 +214,78 @@ export default function LearnerOpportunities() {
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
           {filteredOpportunities.map((opp) => {
             const isSaved = savedOppIds.has(opp.id);
             return (
               <div
                 key={opp.id}
-                className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs flex flex-col justify-between space-y-4 hover:shadow-lg hover:border-purple-200 transition-all group"
+                className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col justify-between space-y-3 hover:shadow-md hover:border-purple-200 transition-all group cursor-pointer"
+                onClick={() => {
+                  setSelectedOpp(opp);
+                  setDetailModalOpen(true);
+                }}
               >
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <Badge className="bg-purple-100 text-purple-900 border-purple-200 text-[11px] font-bold">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-1">
+                    <Badge className="bg-purple-100 text-purple-900 border-purple-200 text-[9px] font-bold px-1.5 py-0.5 truncate">
                       {opp.category}
                     </Badge>
-                    <div className="flex items-center gap-1.5">
-                      <Badge variant="outline" className="text-[10px] text-slate-600">
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Badge variant="outline" className="text-[9px] text-slate-600 px-1 py-0">
                         {opp.locationMode || "Remote"}
                       </Badge>
                       <button
-                        onClick={() => handleToggleBookmark(opp.id, opp.name)}
-                        className="text-slate-400 hover:text-[#E87A24] transition-colors p-1"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggleBookmark(opp.id, opp.name);
+                        }}
+                        className="text-slate-400 hover:text-[#E87A24] transition-colors p-0.5"
                         title={isSaved ? "Saved" : "Save opportunity"}
                       >
                         {isSaved ? (
-                          <BookmarkCheck className="h-4 w-4 text-[#E87A24] fill-[#E87A24]" />
+                          <BookmarkCheck className="h-3.5 w-3.5 text-[#E87A24] fill-[#E87A24]" />
                         ) : (
-                          <Bookmark className="h-4 w-4" />
+                          <Bookmark className="h-3.5 w-3.5" />
                         )}
                       </button>
                     </div>
                   </div>
 
                   <h3
-                    onClick={() => {
-                      setSelectedOpp(opp);
-                      setDetailModalOpen(true);
-                    }}
-                    className="font-bold text-base text-slate-900 group-hover:text-purple-900 cursor-pointer line-clamp-2 transition-colors"
+                    className="font-bold text-xs text-slate-900 group-hover:text-purple-900 line-clamp-2 leading-tight h-8 transition-colors"
                   >
                     {opp.name}
                   </h3>
 
-                  <div className="space-y-1.5 text-xs text-slate-600">
-                    <p className="flex items-center gap-1.5 font-medium text-slate-800">
-                      <Building2 className="h-3.5 w-3.5 text-purple-600 shrink-0" />
-                      <span className="truncate">{opp.provider}</span>
-                    </p>
-                    <p className="flex items-center gap-1.5 text-slate-500">
-                      <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                      <span>{opp.country} ({opp.location})</span>
-                    </p>
+                  <div className="space-y-0.5 text-[11px] text-slate-600">
+                    <p className="font-semibold text-slate-800 truncate">{opp.provider}</p>
+                    <p className="text-slate-500 truncate">{opp.country}</p>
                     {opp.deadline && (
-                      <p className="flex items-center gap-1.5 text-amber-700 font-semibold">
-                        <Calendar className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                        <span>Deadline: {opp.deadline}</span>
-                      </p>
+                      <p className="text-amber-700 font-medium text-[10px] truncate">DL: {opp.deadline}</p>
                     )}
                   </div>
-
-                  <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed pt-2 border-t border-slate-100">
-                    {opp.description}
-                  </p>
-
-                  {opp.funding && (
-                    <div className="bg-emerald-50 text-emerald-900 px-3 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 border border-emerald-200/60">
-                      <Award className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                      <span className="truncate">{opp.funding}</span>
-                    </div>
-                  )}
                 </div>
 
-                <div className="pt-3 border-t border-slate-100 flex items-center gap-2">
+                <div className="pt-2 border-t border-slate-100 flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                   <Button
                     onClick={() => {
                       setSelectedOpp(opp);
                       setDetailModalOpen(true);
                     }}
                     variant="outline"
-                    className="flex-1 h-9 text-xs font-bold border-slate-300 text-slate-800 hover:bg-slate-50"
+                    className="flex-1 h-7 text-[10px] font-bold border-slate-300 text-slate-800 hover:bg-slate-50 px-1"
                   >
-                    View Details
+                    Details
                   </Button>
 
                   <a
                     href={opp.officialApplicationUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex-1 inline-flex items-center justify-center gap-1 h-9 bg-[#E87A24] hover:bg-[#d46a1b] text-white rounded-xl text-xs font-bold shadow-xs transition-colors"
+                    className="flex-1 inline-flex items-center justify-center gap-0.5 h-7 bg-[#E87A24] hover:bg-[#d46a1b] text-white rounded-lg text-[10px] font-bold shadow-xs transition-colors px-1 truncate"
                   >
-                    Apply Now <ExternalLink className="h-3.5 w-3.5" />
+                    Apply <ExternalLink className="h-3 w-3 shrink-0" />
                   </a>
                 </div>
               </div>

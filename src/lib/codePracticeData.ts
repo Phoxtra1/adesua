@@ -40,771 +40,1031 @@ export interface Technology {
 }
 
 export const CODE_PRACTICE_CATALOG: Technology[] = [
-  // --- PROGRAMMING LANGUAGES ---
+  // ==========================================
+  // --- PROGRAMMING LANGUAGES (6 LANGUAGES) ---
+  // ==========================================
+
+  // 1. PYTHON
   {
     id: "python",
     name: "Python",
     category: "programming",
     iconName: "FileCode",
-    description: "Versatile, easy-to-read programming language ideal for data, AI, and automation.",
+    description: "Versatile, easy-to-read programming language ideal for data science, web development, and AI automation.",
     color: "#3776AB",
     badge: "Beginner Friendly",
     lessons: [
       {
         id: "py-intro-1",
-        moduleTitle: "1. Python Fundamentals",
-        lessonTitle: "Output & Variables",
-        description: "Learn how to display messages and store data in Python variables.",
+        moduleTitle: "1. Introduction & Overview",
+        lessonTitle: "Welcome to Python & Output",
+        description: "Understand Python's design philosophy, execution environment, and output formatting with print().",
         steps: {
-          title: "Printing & Variables",
-          learnText: "In Python, the `print()` function displays output to the screen. You create variables simply by assigning a value with `=`. Python automatically detects whether data is text (string), number (integer/float), or boolean.",
-          codeExample: `# Welcome to Adesua Code Practice
-app_name = "Adesua"
-version = 1.0
-
-print("Welcome to " + app_name)
-print("Version:", version)`,
-          understandText: "- `print(...)` outputs text or numbers to the result console.\n- Strings are enclosed in double quotes `\"...\"` or single quotes `'...'`.\n- `+` combines strings together, while commas `,` print multiple values with a space.",
-          starterCode: `# Write a Python program for Adesua learners
-learner_name = "Kwame"
-course = "Python Masterclass"
-
-# Use print() to output: Hello Kwame, welcome to Python Masterclass
-print("Hello " + learner_name + ", welcome to " + course)
+          title: "Python Overview & Printing",
+          learnText: "Python is a high-level, interpreted programming language known for its clean, readable syntax. In Python, you do not need complex boilerplate code to display output. The built-in `print()` function displays text, numbers, and calculated values to the screen.",
+          codeExample: `# Welcome to Adesua Python Tutorial
+print("Hello, World!")
+print("Welcome to Adesua Code Practice Studio.")
+print("Powered by Amineva Global")`,
+          understandText: "- `print(...)` outputs text or numbers to the console.\n- Text values (Strings) are enclosed in double quotes `\"...\"` or single quotes `'...'`.\n- Python executes code sequentially from top to bottom.",
+          starterCode: `# Write your first Python output statement
+print("Hello Adesua Learner!")
+print("Ready to master Python programming.")
 `,
-          challengeInstruction: "Modify the learner_name variable to your own name, and add a second print statement that outputs: 'Powered by Amineva Global'.",
-          challengeHint: "Add a line: print(\"Powered by Amineva Global\") at the bottom.",
+          challengeInstruction: "Add a third print statement that outputs: 'Powered by Amineva Global'.",
+          challengeHint: "Add print(\"Powered by Amineva Global\") at the bottom.",
           expectedOutput: "Powered by Amineva Global",
           validationRegex: "Powered by Amineva Global",
         },
+      },
+      {
+        id: "py-vars-2",
+        moduleTitle: "2. Variables & Data Types",
+        lessonTitle: "Storing Data & Type Concepts",
+        description: "Learn how variables store values in memory and explore Python's core data types (String, Int, Float, Bool).",
+        steps: {
+          title: "Variables, Naming & Data Types",
+          learnText: "A variable is a reserved memory location that stores data. In Python, you create a variable simply by assigning a value using the equals sign (`=`). Python uses dynamic typing, meaning it automatically detects the data type:\n\n- **String (`str`)**: Text enclosed in quotes e.g. `\"Kofi\"`\n- **Integer (`int`)**: Whole numbers e.g. `25`\n- **Float (`float`)**: Decimal numbers e.g. `98.5`\n- **Boolean (`bool`)**: `True` or `False` values.",
+          codeExample: `# Defining Python Variables
+student_name = "Ama Mensah"   # String
+student_age = 22             # Integer
+gpa = 3.85                   # Float
+is_enrolled = True           # Boolean
+
+print("Student:", student_name)
+print("Age:", student_age)
+print("GPA:", gpa)
+print("Enrolled:", is_enrolled)`,
+          understandText: "- Use clear, descriptive variable names in snake_case (e.g. `user_score`).\n- Variables can be reassigned to new values at any time.\n- Combine strings using `+` or format them cleanly using f-strings `f\"Name: {student_name}\"`.",
+          starterCode: `# Adesua Student Profile Variables
+learner_name = "Kwame"
+course_title = "Python Masterclass"
+completed_lessons = 5
+
+print("Learner:", learner_name)
+print("Course:", course_title)
+print("Completed Lessons:", completed_lessons)
+`,
+          challengeInstruction: "Create a new boolean variable `is_certified = True` and print: 'Certified: True'.",
+          challengeHint: "Add is_certified = True and print(\"Certified:\", is_certified).",
+          expectedOutput: "Certified: True",
+          validationRegex: "Certified: True|True",
+        },
         miniProject: {
           id: "py-proj-1",
-          title: "Mini-Project: Student Profile Summarizer",
-          description: "Combine variables and print statements to generate a structured student profile card.",
-          starterCode: `# Student Profile Generator
-student_name = "Ama Mensah"
-student_id = "ADS-2026-089"
-score_math = 88
-score_ict = 95
+          title: "Mini-Project: Student Card Generator",
+          description: "Use variables and print statements to construct a clean, formatted student profile card.",
+          starterCode: `# Student Card Generator
+name = "Abena Osei"
+student_id = "ADS-2026-99"
+score_math = 92
+score_python = 98
 
 print("====================================")
 print("        ADESUA LEARNER PROFILE      ")
 print("====================================")
-print("Name:", student_name)
+print("Name:", name)
 print("ID:", student_id)
-# Calculate average score below and print it
-avg_score = (score_math + score_ict) / 2
-print("Average Score:", avg_score)
-print("Status: EXCELLENT")
+avg = (score_math + score_python) / 2
+print("Average Score:", avg)
+print("Status: DISTINCTION")
 print("====================================")
 `,
-          solutionHint: "Calculate average score using (score_math + score_ict) / 2 and output it using print().",
-          expectedKeywords: ["learner profile", "average score", "ama mensah"],
+          solutionHint: "Calculate average score using (score_math + score_python) / 2 and print the card.",
+          expectedKeywords: ["learner profile", "average score", "abena osei"],
         },
       },
       {
-        id: "py-control-2",
-        moduleTitle: "2. Control Flow & Logic",
-        lessonTitle: "Conditionals & Decisions",
-        description: "Use if, elif, and else to build smart decision-making algorithms.",
+        id: "py-control-3",
+        moduleTitle: "3. Control Flow & Logic",
+        lessonTitle: "If, Elif, Else & Indentation",
+        description: "Master conditional logic statements and comparative operators to direct program flow.",
         steps: {
-          title: "If-Else Conditions",
-          learnText: "Conditionals allow your code to take different actions based on comparison operators (`==`, `>`, `<`, `>=`, `<=`). In Python, code inside an `if` block must be indented using 4 spaces or a Tab key.",
-          codeExample: `score = 85
+          title: "Conditional Decisions in Python",
+          learnText: "Conditionals allow your code to execute different blocks based on true/false comparisons (`==`, `>`, `<`, `>=`, `<=`). Python uses indentation (usually 4 spaces) to define code blocks inside `if`, `elif`, and `else` statements.",
+          codeExample: `score = 88
 
 if score >= 90:
     print("Grade: A - Outstanding!")
-elif score >= 70:
+elif score >= 75:
     print("Grade: B - Very Good!")
 else:
     print("Grade: C - Keep Practicing!")`,
-          understandText: "- `if` checks if a condition is True.\n- `elif` checks another condition if previous conditions were False.\n- Indentation defines which lines belong inside the block.",
-          starterCode: `# Grade Evaluator for Adesua Assessment
-score = 78
+          understandText: "- `if` checks a primary condition.\n- `elif` (short for else-if) tests alternative conditions.\n- `else` handles any remaining cases.\n- Indentation specifies which lines belong inside each block.",
+          starterCode: `# Assessment Pass Evaluator
+test_score = 78
 
-if score >= 80:
-    print("Passed with Distinction")
-elif score >= 50:
-    print("Passed Assessment")
+if test_score >= 80:
+    print("Status: Passed with Distinction")
+elif test_score >= 50:
+    print("Status: Passed Assessment")
 else:
-    print("Needs Revision")
+    print("Status: Retake Required")
 `,
-          challengeInstruction: "Change score to 45 and add an else block that prints 'Status: Retake Required'.",
-          challengeHint: "In the else block, write: print(\"Status: Retake Required\"). Make sure it is indented!",
-          expectedOutput: "Needs Revision",
-          validationRegex: "Needs Revision|Retake Required",
+          challengeInstruction: "Change test_score to 45 and run to verify the 'Status: Retake Required' output.",
+          challengeHint: "Set test_score = 45 and run the code.",
+          expectedOutput: "Retake Required",
+          validationRegex: "Retake Required|Status:",
         },
       },
       {
-        id: "py-loops-3",
-        moduleTitle: "3. Data Iteration",
-        lessonTitle: "Loops & Lists",
-        description: "Process collections of scores and iterate through items using for loops.",
+        id: "py-loops-4",
+        moduleTitle: "4. Collections & Iteration",
+        lessonTitle: "Python Lists & For Loops",
+        description: "Store multiple items in ordered lists and iterate over elements using for loops.",
         steps: {
-          title: "For Loops & List Processing",
-          learnText: "Python lists store multiple items in order `[item1, item2]`. A `for` loop iterates through each element automatically.",
+          title: "Lists & For Loops",
+          learnText: "A Python list `[item1, item2, ...]` stores multiple items under a single variable name. A `for` loop iterates through each element automatically, allowing you to perform calculations or processing on every item.",
           codeExample: `scores = [85, 92, 78, 90]
 total = 0
 
-for score in scores:
-    total += score
+for s in scores:
+    total += s
 
 print("Total Sum:", total)
 print("Average:", total / len(scores))`,
-          understandText: "- `for x in list:` loops over each value.\n- `len(list)` returns the total count of items.",
-          starterCode: `# Calculate total student score
-marks = [10, 20, 30]
-sum_marks = 0
+          understandText: "- Lists are zero-indexed (`list[0]` gets the first element).\n- `for item in collection:` automatically loops through items.\n- `len(collection)` returns the total count of elements.",
+          starterCode: `# Iterate over course modules
+modules = ["Intro to Python", "Variables & Types", "Control Flow", "Loops & Lists"]
 
-for m in marks:
-    sum_marks += m
-
-print("Sum:", sum_marks)
+for m in modules:
+    print("Module:", m)
 `,
-          challengeInstruction: "Add 40 to the marks list and print the new sum.",
-          challengeHint: "Change marks = [10, 20, 30, 40].",
-          expectedOutput: "Sum:",
-          validationRegex: "Sum:",
+          challengeInstruction: "Add 'Functions & Modules' to the modules list and run the loop.",
+          challengeHint: "Update modules list to include 'Functions & Modules'.",
+          expectedOutput: "Module:",
+          validationRegex: "Module:",
         },
       },
     ],
   },
+
+  // 2. JAVASCRIPT
   {
     id: "javascript",
     name: "JavaScript",
     category: "programming",
     iconName: "Code2",
-    description: "The core programming language of the modern web and dynamic applications.",
+    description: "The core programming language of web applications, frontends, and backend Node.js servers.",
     color: "#F7DF1E",
     badge: "Web & Apps",
     lessons: [
       {
-        id: "js-basics-1",
-        moduleTitle: "1. JavaScript Essentials",
-        lessonTitle: "Variables & Console",
-        description: "Master modern JS syntax using let, const, template literals, and console.log.",
+        id: "js-intro-1",
+        moduleTitle: "1. Introduction & Overview",
+        lessonTitle: "JavaScript Execution & Console",
+        description: "Discover how JavaScript runs in browsers and servers, and use console.log to print output.",
         steps: {
-          title: "JavaScript Fundamentals",
-          learnText: "JavaScript uses `const` for variables that do not change and `let` for variables that can be reassigned. Use `console.log()` to display outputs.",
-          codeExample: `const platform = "Adesua";
-let learnerCount = 1000;
-learnerCount += 1;
-
-console.log(\`Platform: \${platform} | Active Learners: \${learnerCount}\`);`,
-          understandText: "- `const` prevents variable re-assignment.\n- Template literals (backticks \`...\`) allow string interpolation with \${variable}.\n- `console.log` sends messages to the output panel.",
-          starterCode: `// Adesua JavaScript Practice
-const title = "Code Practice";
-const developer = "Amineva Global";
-
-console.log("Welcome to " + title);
-console.log(\`Powered by \${developer}\`);
+          title: "JavaScript Basics & Console Output",
+          learnText: "JavaScript (JS) is the lightweight, dynamic programming language that powers interactive web pages and full-stack applications. Code is executed line-by-line, and developers use `console.log()` to send output messages to the console for testing and debugging.",
+          codeExample: `// Welcome to Adesua JavaScript Studio
+console.log("Welcome to JavaScript!");
+console.log("Interactive Web & App Studio");
+console.log("Powered by Amineva Global");`,
+          understandText: "- Single-line comments start with `//`.\n- `console.log(...)` displays output in the developer console.\n- Semicolons `;` at the end of statements are standard practice in modern JS.",
+          starterCode: `// Write your first JavaScript console log
+console.log("Hello Adesua Learner!");
+console.log("JavaScript is ready.");
 `,
-          challengeInstruction: "Create a new variable 'user' with your name and print: 'Learner: [user] is ready to code!' using template literals.",
-          challengeHint: "Add const user = 'Kofi'; console.log(`Learner: ${user} is ready to code!`);",
+          challengeInstruction: "Add a third line: console.log(\"Powered by Amineva Global\");",
+          challengeHint: "Add console.log(\"Powered by Amineva Global\"); at the bottom.",
           expectedOutput: "Amineva Global",
           validationRegex: "Amineva Global",
+        },
+      },
+      {
+        id: "js-vars-2",
+        moduleTitle: "2. Variables & Constants",
+        lessonTitle: "Declaring Data with let & const",
+        description: "Master modern variable keywords (let vs const), data types, and template literals.",
+        steps: {
+          title: "Variables, Scope & Data Types",
+          learnText: "Modern JavaScript uses two key keywords for variables:\n- **`const`**: For values that will NOT be reassigned (immutable reference).\n- **`let`**: For variables whose values will change over time.\n\nData types include **String**, **Number**, **Boolean**, **Null**, and **Undefined**. Combine text using Template Literals with backticks `` `Hello ${name}` ``.",
+          codeExample: `const platformName = "Adesua";
+let activeStudents = 1200;
+activeStudents += 5; // Reassignment allowed for let
+
+const isTrial = false;
+
+console.log(\`Platform: \${platformName}\`);
+console.log(\`Active Students: \${activeStudents}\`);
+console.log(\`Trial Mode: \${isTrial}\`);`,
+          understandText: "- Always prefer `const` by default unless you know the value must change.\n- Template literals backticks `` `...` `` allow embedding variables with `${var}`.\n- Avoid legacy `var` keyword in modern ES6+ code.",
+          starterCode: `// Declaring learner metadata
+const learnerName = "Kofi";
+let completedModules = 3;
+const isCertified = true;
+
+console.log(\`Learner: \${learnerName}\`);
+console.log(\`Modules Completed: \${completedModules}\`);
+`,
+          challengeInstruction: "Add a line logging: 'Certified: true' using the isCertified constant.",
+          challengeHint: "console.log(`Certified: ${isCertified}`);",
+          expectedOutput: "Certified: true",
+          validationRegex: "Certified: true|true",
         },
         miniProject: {
           id: "js-proj-1",
           title: "Mini-Project: Interactive Score Calculator",
-          description: "Create a function that evaluates student test scores and returns feedback.",
-          starterCode: `function calculateGrade(score) {
+          description: "Build a JavaScript function that evaluates student test scores and returns feedback.",
+          starterCode: `function evaluateGrade(score) {
   if (score >= 80) return "Distinction";
   if (score >= 50) return "Pass";
   return "Fail";
 }
 
-const studentScore = 85;
-const result = calculateGrade(studentScore);
-console.log("Student Score:", studentScore);
+const currentScore = 85;
+const result = evaluateGrade(currentScore);
+console.log("Student Score:", currentScore);
 console.log("Evaluation Result:", result);
 `,
-          solutionHint: "Test the calculateGrade function with different score values.",
+          solutionHint: "Call evaluateGrade with a score number and log the result.",
           expectedKeywords: ["student score", "evaluation result"],
         },
       },
       {
-        id: "js-functions-2",
-        moduleTitle: "2. Modular Logic",
-        lessonTitle: "Functions & Arrow Syntax",
-        description: "Build reusable functions and modern ES6 arrow functions for calculations.",
+        id: "js-control-3",
+        moduleTitle: "3. Conditionals & Logic",
+        lessonTitle: "If-Else & Logical Operators",
+        description: "Control execution flow using conditionals, strict equality (===), and boolean logic.",
         steps: {
-          title: "Functions & Parameters",
-          learnText: "Functions encapsulate logic. Modern JavaScript uses arrow syntax `const add = (a, b) => a + b;`.",
-          codeExample: `const formatUser = (name, role) => \`User: \${name} (\${role})\`;
+          title: "Decision Logic & Comparisons",
+          learnText: "JavaScript uses `if`, `else if`, and `else` blocks to evaluate expressions. Always use strict equality (`===`) instead of loose equality (`==`) to compare both value and data type without implicit conversion.",
+          codeExample: `const userRole = "admin";
+const isActive = true;
 
-console.log(formatUser("Ama", "Student"));
-console.log(formatUser("Kojo", "Instructor"));`,
-          understandText: "- `(args) => expression` creates a concise arrow function.\n- `return` sends a result back.",
-          starterCode: `// Define a function that calculates total bill
-const calculateTotal = (price, taxRate) => price + (price * taxRate);
+if (userRole === "admin" && isActive) {
+  console.log("Access Granted: Administrator Panel");
+} else if (userRole === "student") {
+  console.log("Access Granted: Learner Portal");
+} else {
+  console.log("Access Denied");
+}`,
+          understandText: "- `===` checks strict equality (value and type).\n- `&&` represents Logical AND (both conditions must be true).\n- `||` represents Logical OR (at least one condition must be true).",
+          starterCode: `// Course Access Checker
+const userPlan = "basic";
+const hasPaid = true;
 
-const itemPrice = 100;
-const tax = 0.15;
-console.log("Total Amount:", calculateTotal(itemPrice, tax));
+if (userPlan === "basic" && hasPaid) {
+  console.log("Access Granted: Basic Plan Activated");
+} else {
+  console.log("Upgrade Required");
+}
 `,
-          challengeInstruction: "Call calculateTotal with price 200 and tax 0.20 and print the result.",
-          challengeHint: "console.log('Total:', calculateTotal(200, 0.20));",
-          expectedOutput: "Total Amount:",
-          validationRegex: "Total Amount:",
+          challengeInstruction: "Set userPlan = 'none' and hasPaid = false, then run to test the Upgrade Required branch.",
+          challengeHint: "Change constants userPlan = 'none' and hasPaid = false.",
+          expectedOutput: "Upgrade Required",
+          validationRegex: "Upgrade Required",
         },
       },
       {
-        id: "js-arrays-3",
-        moduleTitle: "3. Data Collections",
-        lessonTitle: "Array Filtering & Mapping",
-        description: "Transform arrays using map, filter, and modern array methods.",
+        id: "js-functions-4",
+        moduleTitle: "4. Functions & Collections",
+        lessonTitle: "Arrow Functions & Arrays",
+        description: "Write clean ES6 arrow functions and manipulate arrays using map and filter.",
         steps: {
-          title: "Array Methods",
-          learnText: "`filter()` extracts items matching a condition, and `map()` transforms each item in an array.",
-          codeExample: `const scores = [45, 82, 90, 60, 30];
-const passing = scores.filter(s => s >= 50);
+          title: "Arrow Functions & Array Methods",
+          learnText: "Arrow functions `const fn = (arg) => expression` provide concise syntax for reusable code blocks. Array methods like `.filter()` extract matching elements, while `.map()` transforms elements.",
+          codeExample: `const calculateTax = (price, rate) => price * rate;
+console.log("Tax Amount:", calculateTax(100, 0.15));
 
-console.log("Passing Scores:", passing);`,
-          understandText: "- `.filter(fn)` returns a new array with matching elements.",
+const scores = [45, 88, 92, 60, 30];
+const passingScores = scores.filter(s => s >= 50);
+console.log("Passing Scores:", passingScores);`,
+          understandText: "- Arrow syntax `(params) => returnVal` is clean and standard.\n- `.filter(fn)` returns a new array with items meeting the criteria.\n- `.map(fn)` transforms every item in an array.",
           starterCode: `const numbers = [1, 2, 3, 4, 5];
 const doubled = numbers.map(n => n * 2);
 
 console.log("Doubled Values:", doubled);
 `,
-          challengeInstruction: "Filter numbers to keep only values greater than 2.",
-          challengeHint: "const filtered = numbers.filter(n => n > 2); console.log(filtered);",
+          challengeInstruction: "Use filter to create a new array 'evenNumbers' with only even values from numbers.",
+          challengeHint: "const evenNumbers = numbers.filter(n => n % 2 === 0); console.log(evenNumbers);",
           expectedOutput: "Doubled Values:",
           validationRegex: "Doubled Values:",
         },
       },
     ],
   },
+
+  // 3. TYPESCRIPT
   {
     id: "typescript",
     name: "TypeScript",
     category: "programming",
     iconName: "FileCheck",
-    description: "Strongly typed superset of JavaScript for scalable, reliable software.",
+    description: "Strongly typed superset of JavaScript designed for scalable, type-safe enterprise software.",
     color: "#3178C6",
     badge: "Enterprise Tech",
     lessons: [
       {
-        id: "ts-basics-1",
-        moduleTitle: "1. Type Safety",
-        lessonTitle: "Type Annotations & Interfaces",
-        description: "Learn how explicit types catch bugs before code runs.",
+        id: "ts-intro-1",
+        moduleTitle: "1. Introduction to Type Safety",
+        lessonTitle: "Static Types & Transpilation",
+        description: "Understand why TypeScript adds type annotations to JavaScript to eliminate runtime errors.",
         steps: {
-          title: "Static Typing in TypeScript",
-          learnText: "TypeScript extends JavaScript by adding static type definitions (`string`, `number`, `boolean`). Interfaces allow you to define structured object blueprints.",
-          codeExample: `interface Learner {
+          title: "TypeScript Overview",
+          learnText: "TypeScript (TS) is a typed superset of JavaScript that compiles (transpiles) down to plain JavaScript. By specifying static types at build-time, TypeScript catches common syntax and logic bugs before your software is deployed.",
+          codeExample: `// TypeScript Static Typing
+const appTitle: string = "Adesua Code Practice";
+const appVersion: number = 2.0;
+
+console.log(\`\${appTitle} v\${appVersion}\`);
+console.log("Powered by Amineva Global");`,
+          understandText: "- TypeScript adds type annotations like `: string`, `: number`.\n- Type errors are caught during editing or build step.\n- Executes as standard JavaScript after compilation.",
+          starterCode: `// TypeScript Annotations
+const learnerName: string = "Abena";
+const totalCredits: number = 100;
+
+console.log(\`Learner \${learnerName} has \${totalCredits} credits.\`);
+`,
+          challengeInstruction: "Add a line console.log(\"Powered by Amineva Global\");",
+          challengeHint: "Add console.log(\"Powered by Amineva Global\"); at the bottom.",
+          expectedOutput: "Amineva Global",
+          validationRegex: "Amineva Global",
+        },
+      },
+      {
+        id: "ts-vars-2",
+        moduleTitle: "2. Variables & Type Annotations",
+        lessonTitle: "Explicit Types & Interfaces",
+        description: "Learn explicit primitive type annotations and define structured object interfaces.",
+        steps: {
+          title: "Primitive Types & Interfaces",
+          learnText: "TypeScript allows explicit variable annotations (`: string`, `: number`, `: boolean`, `: string[]`). Interfaces specify the exact shape and property types required for structured JavaScript objects.",
+          codeExample: `interface StudentProfile {
   id: string;
   name: string;
-  completedModules: number;
-  isBasicPlan: boolean;
+  age: number;
+  isEnrolled: boolean;
 }
 
-const currentLearner: Learner = {
+const currentStudent: StudentProfile = {
   id: "ADS-101",
-  name: "Abena Sarpong",
-  completedModules: 5,
-  isBasicPlan: true
+  name: "Kojo Owusu",
+  age: 23,
+  isEnrolled: true
 };
 
-console.log(\`Learner \${currentLearner.name} has completed \${currentLearner.completedModules} modules.\`);`,
-          understandText: "- Type annotations like `: string` guarantee correct data assignment.\n- `interface` defines the shape and property types of objects.",
-          starterCode: `// TypeScript Interface Exercise
-interface AppConfig {
+console.log(\`Student: \${currentStudent.name} (ID: \${currentStudent.id})\`);`,
+          understandText: "- `: string` guarantees only text strings can be assigned.\n- `interface Name { prop: type }` defines object blueprints.\n- Optional properties use `?` syntax e.g. `bio?: string`.",
+          starterCode: `interface AppConfig {
   appName: string;
   version: number;
   company: string;
 }
 
 const config: AppConfig = {
-  appName: "Adesua Code Practice",
+  appName: "Adesua Studio",
   version: 1.0,
   company: "Amineva Global"
 };
 
-console.log(\`\${config.appName} v\${config.version} - Powered by \${config.company}\`);
+console.log(\`\${config.appName} v\${config.version} - \${config.company}\`);
 `,
-          challengeInstruction: "Add an optional property 'isTrial?: boolean;' to AppConfig and set it to false in the config object.",
-          challengeHint: "Inside interface AppConfig add 'isTrial?: boolean;', then inside config object set 'isTrial: false'.",
+          challengeInstruction: "Add an optional property 'isTrial?: boolean;' to AppConfig and set 'isTrial: false' inside config object.",
+          challengeHint: "Add isTrial?: boolean; to interface AppConfig.",
           expectedOutput: "Amineva Global",
           validationRegex: "Amineva Global",
         },
       },
       {
-        id: "ts-generics-2",
-        moduleTitle: "2. Advanced Types",
-        lessonTitle: "Generic Functions",
-        description: "Write reusable functions that work with multiple data types safely.",
+        id: "ts-unions-3",
+        moduleTitle: "3. Union Types & Narrowing",
+        lessonTitle: "Flexible Unions & Type Guards",
+        description: "Handle multiple potential data types safely using union types (A | B) and narrowing.",
         steps: {
-          title: "Generics in Action",
-          learnText: "Generics `<T>` allow functions to work across different data types while preserving full type safety.",
+          title: "Union Types & Type Guards",
+          learnText: "Union types `type Status = 'pending' | 'active' | 'completed';` restrict variables to specific allowed values or multiple data types (`string | number`).",
+          codeExample: `type UserRole = "student" | "instructor" | "admin";
+
+function printRole(role: UserRole) {
+  console.log("User Access Level:", role.toUpperCase());
+}
+
+printRole("admin");`,
+          understandText: "- `A | B` restricts values to valid union members.\n- Narrow types using `typeof` or `if` conditions for safety.",
+          starterCode: `type Result = { success: true; data: string } | { success: false; error: string };
+
+const apiResponse: Result = { success: true, data: "Profile Loaded" };
+
+if (apiResponse.success) {
+  console.log("Data Payload:", apiResponse.data);
+}
+`,
+          challengeInstruction: "Create a second error object with success: false and error: 'Unauthorized', and print its error message.",
+          challengeHint: "const err: Result = { success: false, error: 'Unauthorized' };",
+          expectedOutput: "Data Payload:",
+          validationRegex: "Data Payload:",
+        },
+      },
+      {
+        id: "ts-generics-4",
+        moduleTitle: "4. Generics & Functions",
+        lessonTitle: "Type-Safe Reusable Generics",
+        description: "Write generic functions <T> that preserve exact data types across reusable logic.",
+        steps: {
+          title: "Generics in TypeScript",
+          learnText: "Generics `<T>` act as type variables, allowing function definitions to work with any specified data type while retaining complete type safety.",
           codeExample: `function wrapInArray<T>(item: T): T[] {
   return [item];
 }
 
 console.log(wrapInArray<string>("Adesua"));
-console.log(wrapInArray<number>(100));`,
-          understandText: "- `<T>` acts as a placeholder for any specified type.",
+console.log(wrapInArray<number>(2026));`,
+          understandText: "- `<T>` is a placeholder for the invoked data type.\n- Generics avoid using unsafe `any` types in reusable libraries.",
           starterCode: `function getFirstItem<T>(arr: T[]): T {
   return arr[0];
 }
 
 const names: string[] = ["Ama", "Kofi", "Abena"];
-console.log("First Name:", getFirstItem(names));
+console.log("First Item:", getFirstItem(names));
 `,
-          challengeInstruction: "Call getFirstItem with an array of numbers [10, 20, 30] and print the output.",
-          challengeHint: "const nums = [10, 20, 30]; console.log(getFirstItem(nums));",
-          expectedOutput: "First Name:",
-          validationRegex: "First Name:",
-        },
-      },
-      {
-        id: "ts-unions-3",
-        moduleTitle: "3. Type Guards",
-        lessonTitle: "Union Types & Narrowing",
-        description: "Handle multiple possible data types safely with union types.",
-        steps: {
-          title: "Unions & Type Narrowing",
-          learnText: "Union types `string | number` allow variables to hold values of different types.",
-          codeExample: `type Status = "pending" | "approved" | "rejected";
-
-function printStatus(s: Status) {
-  console.log("Current Status:", s.toUpperCase());
-}
-
-printStatus("approved");`,
-          understandText: "- `type A | B` restricts values to only valid union choices.",
-          starterCode: `type Result = { success: true; data: string } | { success: false; error: string };
-
-const res: Result = { success: true, data: "User verified" };
-if (res.success) {
-  console.log("Data:", res.data);
-}
-`,
-          challengeInstruction: "Create an error result object and print its error message.",
-          challengeHint: "const errRes: Result = { success: false, error: 'Access denied' };",
-          expectedOutput: "Data:",
-          validationRegex: "Data:",
+          challengeInstruction: "Call getFirstItem with a number array [10, 20, 30] and print the result.",
+          challengeHint: "const numbers = [10, 20, 30]; console.log(getFirstItem(numbers));",
+          expectedOutput: "First Item:",
+          validationRegex: "First Item:",
         },
       },
     ],
   },
+
+  // 4. JAVA
   {
     id: "java",
     name: "Java",
     category: "programming",
     iconName: "Coffee",
-    description: "Robust, object-oriented language powerhouse for enterprise systems and Android.",
+    description: "Robust, class-based object-oriented language for enterprise backends, cloud systems, and Android.",
     color: "#007396",
     badge: "Object-Oriented",
     lessons: [
       {
-        id: "java-basics-1",
-        moduleTitle: "1. Java Structure",
-        lessonTitle: "Main Class & Output",
-        description: "Understand Java class structure, public static void main, and System.out.println.",
+        id: "java-intro-1",
+        moduleTitle: "1. Java Structure & Main Entry",
+        lessonTitle: "Classes & public static void main",
+        description: "Understand Java's class-based structure, the main entry point method, and System.out.println.",
         steps: {
-          title: "Java Execution Entry Point",
-          learnText: "Every executable Java program requires a class and a `public static void main(String[] args)` method. Standard output is printed using `System.out.println()`.",
+          title: "Java Class Structure",
+          learnText: "Java is a statically typed, compiled object-oriented language. Every executable Java program must be enclosed inside a `class` definition containing a `public static void main(String[] args)` method. Output is printed using `System.out.println()`.",
           codeExample: `public class Main {
     public static void main(String[] args) {
-        String systemName = "Adesua Code Practice";
-        System.out.println("Welcome to " + systemName);
+        System.out.println("Welcome to Java Programming!");
+        System.out.println("Adesua Enterprise Studio");
         System.out.println("Powered by Amineva Global");
     }
 }`,
-          understandText: "- `public class Main`: Defines the entry class container.\n- `System.out.println()` outputs a line of text followed by a new line.\n- Every Java statement must end with a semicolon `;`.",
+          understandText: "- `public class Main`: Defines the entry class container.\n- `public static void main(String[] args)`: Program entry point.\n- Every Java statement must terminate with a semicolon `;`.",
           starterCode: `public class Main {
     public static void main(String[] args) {
-        String platform = "Adesua";
-        int modulesCount = 12;
-
-        System.out.println("Platform: " + platform);
-        System.out.println("Total Learning Modules: " + modulesCount);
-        System.out.println("Status: Active");
+        System.out.println("Adesua Java Masterclass");
+        System.out.println("Enterprise Grade Execution");
     }
 }
 `,
-          challengeInstruction: "Add a line System.out.println(\"Powered by Amineva Global\"); inside the main method.",
-          challengeHint: "Write System.out.println(\"Powered by Amineva Global\"); before the closing bracket } of main.",
-          expectedOutput: "Status: Active",
-          validationRegex: "Status: Active|Amineva Global",
+          challengeInstruction: "Add a line System.out.println(\"Powered by Amineva Global\"); inside main.",
+          challengeHint: "Add System.out.println(\"Powered by Amineva Global\"); before closing brace of main.",
+          expectedOutput: "Enterprise Grade Execution",
+          validationRegex: "Enterprise Grade Execution|Amineva Global",
         },
       },
       {
-        id: "java-methods-2",
-        moduleTitle: "2. Methods & Parameters",
-        lessonTitle: "Static Methods & Calculations",
-        description: "Create static methods in Java to calculate and process values.",
+        id: "java-vars-2",
+        moduleTitle: "2. Variables & Data Types",
+        lessonTitle: "Primitive Variables & Type Declarations",
+        description: "Learn static variable declarations for String, int, double, and boolean in Java.",
         steps: {
-          title: "Java Method Declarations",
-          learnText: "Methods define reusable blocks of code inside Java classes. Return types must be explicitly declared (`int`, `double`, `String`, or `void`).",
+          title: "Java Variable Declarations",
+          learnText: "Java requires explicit static type declarations for all variables (`String`, `int`, `double`, `boolean`). Once declared, a variable cannot hold a different type of data.",
           codeExample: `public class Main {
-    public static int multiply(int a, int b) {
-        return a * b;
-    }
     public static void main(String[] args) {
-        System.out.println("Product: " + multiply(6, 7));
+        String studentName = "Ama Mensah"; // Text String
+        int studentAge = 21;               // Integer
+        double gpa = 3.92;                 // Double precision decimal
+        boolean isEnrolled = true;        // Boolean
+
+        System.out.println("Student: " + studentName);
+        System.out.println("Age: " + studentAge);
+        System.out.println("GPA: " + gpa);
+        System.out.println("Enrolled: " + isEnrolled);
     }
 }`,
-          understandText: "- Method syntax: `public static returnType methodName(params)`.",
+          understandText: "- `String` starts with a capital S because it is an object class.\n- `int`, `double`, `boolean` are primitive types.\n- Combine variables using `+` concatenation operator.",
           starterCode: `public class Main {
-    public static double addTax(double amount) {
-        return amount * 1.15;
-    }
     public static void main(String[] args) {
-        double price = 100.0;
-        System.out.println("Total with Tax: " + addTax(price));
+        String app = "Adesua Portal";
+        int courses = 15;
+
+        System.out.println("App Name: " + app);
+        System.out.println("Total Courses: " + courses);
     }
 }
 `,
-          challengeInstruction: "Call addTax with price 250.0 and output the result.",
-          challengeHint: "System.out.println(\"Total: \" + addTax(250.0));",
-          expectedOutput: "Total with Tax:",
-          validationRegex: "Total with Tax:",
+          challengeInstruction: "Add a boolean variable `boolean isActive = true;` and print 'Status: Active'.",
+          challengeHint: "boolean isActive = true; System.out.println(\"Status: \" + (isActive ? \"Active\" : \"Inactive\"));",
+          expectedOutput: "Total Courses:",
+          validationRegex: "Total Courses:",
         },
       },
       {
-        id: "java-classes-3",
-        moduleTitle: "3. Object-Oriented Java",
-        lessonTitle: "Classes & Constructors",
-        description: "Instantiate objects from custom classes in Java.",
+        id: "java-control-3",
+        moduleTitle: "3. Control Flow & Conditionals",
+        lessonTitle: "If-Else Decision Logic",
+        description: "Control execution paths using Java if, else if, and else blocks.",
         steps: {
-          title: "Java Objects",
-          learnText: "Classes serve as blueprints for objects. Fields store data, and constructors initialize objects.",
+          title: "Java Decision Making",
+          learnText: "Java evaluates boolean expressions inside `if (...)` conditions using comparative operators (`==`, `>`, `<`, `>=`, `<=`).",
+          codeExample: `public class Main {
+    public static void main(String[] args) {
+        int score = 88;
+        if (score >= 80) {
+            System.out.println("Result: Distinction Passed");
+        } else if (score >= 50) {
+            System.out.println("Result: Regular Pass");
+        } else {
+            System.out.println("Result: Needs Retake");
+        }
+    }
+}`,
+          understandText: "- Statements inside `{}` are executed if the condition is True.\n- `else if` checks subsequent conditions in order.",
+          starterCode: `public class Main {
+    public static void main(String[] args) {
+        int age = 20;
+        if (age >= 18) {
+            System.out.println("Eligible for Adult Certification");
+        } else {
+            System.out.println("Youth Learner Track");
+        }
+    }
+}
+`,
+          challengeInstruction: "Change age to 16 and run to output 'Youth Learner Track'.",
+          challengeHint: "Set int age = 16;",
+          expectedOutput: "Youth Learner Track",
+          validationRegex: "Youth Learner Track",
+        },
+      },
+      {
+        id: "java-methods-4",
+        moduleTitle: "4. Methods & Objects",
+        lessonTitle: "Static Methods & Constructors",
+        description: "Define static methods and custom classes with constructors in Java.",
+        steps: {
+          title: "Java Methods & Classes",
+          learnText: "Methods modularize code inside Java classes. Constructors `ClassName(...)` initialize new object instances created with `new`.",
           codeExample: `class Student {
     String name;
     Student(String n) { name = n; }
 }
 
 public class Main {
+    public static int multiply(int a, int b) {
+        return a * b;
+    }
+
     public static void main(String[] args) {
-        Student s = new Student("Ama");
-        System.out.println("Student Name: " + s.name);
+        Student s = new Student("Kwame");
+        System.out.println("Student: " + s.name);
+        System.out.println("Product: " + multiply(5, 6));
     }
 }`,
-          understandText: "- `new Student(\"Ama\")` allocates a new object in memory.",
-          starterCode: `class Book {
-    String title;
-    Book(String t) { title = t; }
-}
+          understandText: "- `public static returnType name(...)` defines static helper methods.\n- `new ClassName(...)` instantiates an object in memory.",
+          starterCode: `public class Main {
+    public static double addTax(double amount) {
+        return amount * 1.15;
+    }
 
-public class Main {
     public static void main(String[] args) {
-        Book b = new Book("Adesua Java Guide");
-        System.out.println("Book Title: " + b.title);
+        double price = 100.0;
+        System.out.println("Total Amount: " + addTax(price));
     }
 }
 `,
-          challengeInstruction: "Create a second book instance with title 'Mastering Programming' and print it.",
-          challengeHint: "Book b2 = new Book(\"Mastering Programming\"); System.out.println(b2.title);",
-          expectedOutput: "Book Title:",
-          validationRegex: "Book Title:",
+          challengeInstruction: "Call addTax(200.0) and print the output.",
+          challengeHint: "System.out.println(\"Total: \" + addTax(200.0));",
+          expectedOutput: "Total Amount:",
+          validationRegex: "Total Amount:",
         },
       },
     ],
   },
+
+  // 5. C++
   {
     id: "cpp",
     name: "C++",
     category: "programming",
     iconName: "Terminal",
-    description: "High-performance compiled language for systems engineering, game engines, and speed.",
+    description: "High-performance compiled language for systems engineering, game engines, and low-level speed.",
     color: "#00599C",
     badge: "High Performance",
     lessons: [
       {
-        id: "cpp-basics-1",
-        moduleTitle: "1. C++ Fundamentals",
-        lessonTitle: "IO & Main Function",
-        description: "Learn how to use iostream, std::cout, and the main int function in C++.",
+        id: "cpp-intro-1",
+        moduleTitle: "1. C++ Entry Point & Streams",
+        lessonTitle: "iostream, int main, & std::cout",
+        description: "Learn C++ header imports, main int function entry, and stream output using std::cout.",
         steps: {
-          title: "Modern C++ Entry Point",
-          learnText: "C++ includes standard input/output libraries using `#include <iostream>`. The entry point function is `int main()`. Output is sent to `std::cout` using the `<<` stream insertion operator.",
+          title: "Modern C++ Execution Entry",
+          learnText: "C++ is a high-performance compiled systems language. Output streams are imported via `#include <iostream>`. The entry function is `int main()`, and output is directed to `std::cout` using the `<<` insertion operator.",
+          codeExample: `#include <iostream>
+
+int main() {
+    std::cout << "Welcome to C++ Programming!" << std::endl;
+    std::cout << "Adesua Systems Studio" << std::endl;
+    std::cout << "Powered by Amineva Global" << std::endl;
+    return 0;
+}`,
+          understandText: "- `#include <iostream>` provides input/output stream objects.\n- `std::cout << ...` pushes content to output.\n- `std::endl` creates a new line.\n- `return 0;` signals successful execution.",
+          starterCode: `#include <iostream>
+
+int main() {
+    std::cout << "Adesua C++ Environment" << std::endl;
+    std::cout << "High Performance Engine" << std::endl;
+    return 0;
+}
+`,
+          challengeInstruction: "Add std::cout << \"Powered by Amineva Global\" << std::endl; before return 0;",
+          challengeHint: "Add std::cout << \"Powered by Amineva Global\" << std::endl;",
+          expectedOutput: "High Performance Engine",
+          validationRegex: "High Performance Engine|Amineva Global",
+        },
+      },
+      {
+        id: "cpp-vars-2",
+        moduleTitle: "2. Variables & Primitive Types",
+        lessonTitle: "Memory Allocation & Primitive Types",
+        description: "Explore int, double, char, bool, std::string, and const declarations in C++.",
+        steps: {
+          title: "C++ Variables & Memory Types",
+          learnText: "In C++, variables represent explicit typed memory slots (`int`, `double`, `char`, `bool`, `std::string`). Standard string support is provided via `#include <string>`.",
           codeExample: `#include <iostream>
 #include <string>
 
 int main() {
-    std::string product = "Adesua Code Practice";
-    std::cout << "Welcome to " << product << std::endl;
-    std::cout << "Powered by Amineva Global" << std::endl;
+    std::string systemName = "Adesua Studio";
+    int modulesCount = 12;
+    double speedIndex = 99.8;
+    bool isOptimized = true;
+
+    std::cout << "System: " << systemName << std::endl;
+    std::cout << "Modules: " << modulesCount << std::endl;
+    std::cout << "Speed: " << speedIndex << "%" << std::endl;
     return 0;
 }`,
-          understandText: "- `#include <iostream>` imports stream input/output capabilities.\n- `std::cout << ...` pushes content to output.\n- `std::endl` creates a new line.\n- `return 0;` signals successful execution.",
+          understandText: "- C++ is strongly typed; variables must be declared with their explicit data type.\n- Use `const` for immutable read-only variables.",
           starterCode: `#include <iostream>
+#include <string>
 
 int main() {
-    std::cout << "Adesua C++ Learning Environment" << std::endl;
-    std::cout << "Speed and Performance Ready" << std::endl;
+    std::string course = "C++ Masterclass";
+    int lessons = 4;
+
+    std::cout << "Course: " << course << std::endl;
+    std::cout << "Lessons: " << lessons << std::endl;
     return 0;
 }
 `,
-          challengeInstruction: "Modify the output so it displays 'Adesua C++ Masterclass - Powered by Amineva Global'.",
-          challengeHint: "Change the string inside std::cout << \"...\"; to match.",
-          expectedOutput: "Performance Ready",
-          validationRegex: "Performance Ready|Amineva Global",
+          challengeInstruction: "Add std::string author = \"Amineva Global\"; and print it.",
+          challengeHint: "std::cout << \"Author: \" << author << std::endl;",
+          expectedOutput: "Lessons:",
+          validationRegex: "Lessons:",
         },
       },
       {
-        id: "cpp-logic-2",
-        moduleTitle: "2. Functions & Control",
-        lessonTitle: "Functions & Logic",
-        description: "Write C++ functions with parameters and return values.",
+        id: "cpp-control-3",
+        moduleTitle: "3. Conditionals & Logic",
+        lessonTitle: "If-Else & Comparison Logic",
+        description: "Direct control flow using conditional branch statements in C++.",
         steps: {
-          title: "C++ Function Structure",
-          learnText: "C++ functions must be declared before main or prototyped at the top of the file.",
+          title: "C++ Decision Logic",
+          learnText: "Conditionals test boolean logic expressions inside `if (...)` blocks in C++.",
           codeExample: `#include <iostream>
 
-int square(int x) {
-    return x * x;
-}
-
 int main() {
-    std::cout << "Square of 5: " << square(5) << std::endl;
+    int mark = 85;
+    if (mark >= 80) {
+        std::cout << "Grade: Distinction" << std::endl;
+    } else {
+        std::cout << "Grade: Pass" << std::endl;
+    }
     return 0;
 }`,
-          understandText: "- Return type `int` specifies the function output.",
+          understandText: "- Comparison operators (`==`, `>`, `<`, `>=`, `<=`) evaluate to boolean values.",
           starterCode: `#include <iostream>
+
+int main() {
+    int score = 75;
+    if (score >= 50) {
+        std::cout << "Status: Assessment Passed" << std::endl;
+    } else {
+        std::cout << "Status: Retake Required" << std::endl;
+    }
+    return 0;
+}
+`,
+          challengeInstruction: "Change score to 40 and run to verify the Retake Required output.",
+          challengeHint: "Set int score = 40;",
+          expectedOutput: "Status:",
+          validationRegex: "Status:",
+        },
+      },
+      {
+        id: "cpp-functions-4",
+        moduleTitle: "4. Functions & Array Memory",
+        lessonTitle: "Functions & Stack Arrays",
+        description: "Write C++ functions and iterate over stack-allocated fixed arrays.",
+        steps: {
+          title: "Functions & Array Operations",
+          learnText: "C++ functions must specify return type and parameter types. Fixed arrays `int arr[N]` store elements sequentially in memory.",
+          codeExample: `#include <iostream>
 
 int max(int a, int b) {
     return (a > b) ? a : b;
 }
 
 int main() {
-    std::cout << "Max value: " << max(10, 20) << std::endl;
-    return 0;
-}
-`,
-          challengeInstruction: "Call max(50, 30) and print the resulting maximum.",
-          challengeHint: "std::cout << max(50, 30) << std::endl;",
-          expectedOutput: "Max value:",
-          validationRegex: "Max value:",
-        },
-      },
-      {
-        id: "cpp-arrays-3",
-        moduleTitle: "3. Memory & Collections",
-        lessonTitle: "Arrays & Iteration",
-        description: "Work with stack-allocated arrays and loops in C++.",
-        steps: {
-          title: "Fixed Arrays in C++",
-          learnText: "Arrays store fixed-size sequential elements of the same type.",
-          codeExample: `#include <iostream>
-
-int main() {
-    int scores[3] = {90, 85, 95};
-    for (int i = 0; i < 3; i++) {
-        std::cout << "Score " << i + 1 << ": " << scores[i] << std::endl;
-    }
+    int scores[3] = {80, 95, 88};
+    std::cout << "Highest: " << max(scores[0], scores[1]) << std::endl;
     return 0;
 }`,
-          understandText: "- `scores[i]` accesses element at index `i` (0-indexed).",
+          understandText: "- Return type `int` specifies the integer result.\n- Array index `scores[0]` accesses the first element.",
           starterCode: `#include <iostream>
 
 int main() {
-    int values[4] = {1, 2, 3, 4};
-    std::cout << "First: " << values[0] << std::endl;
-    std::cout << "Last: " << values[3] << std::endl;
+    int numbers[3] = {10, 20, 30};
+    std::cout << "First Number: " << numbers[0] << std::endl;
+    std::cout << "Last Number: " << numbers[2] << std::endl;
     return 0;
 }
 `,
-          challengeInstruction: "Print the sum of values[0] and values[1].",
-          challengeHint: "std::cout << (values[0] + values[1]) << std::endl;",
-          expectedOutput: "First:",
-          validationRegex: "First:",
+          challengeInstruction: "Print the sum of numbers[0] + numbers[1].",
+          challengeHint: "std::cout << (numbers[0] + numbers[1]) << std::endl;",
+          expectedOutput: "First Number:",
+          validationRegex: "First Number:",
         },
       },
     ],
   },
+
+  // 6. C#
   {
     id: "csharp",
     name: "C#",
     category: "programming",
     iconName: "Cpu",
-    description: "Modern, strongly-typed language for .NET development, cloud apps, and Unity games.",
+    description: "Modern, object-oriented language powering Microsoft .NET, enterprise cloud services, and Unity games.",
     color: "#239120",
     badge: "Object-Oriented",
     lessons: [
       {
-        id: "cs-basics-1",
-        moduleTitle: "1. C# Essentials",
-        lessonTitle: "Console & Variables",
-        description: "Learn C# program structure and Console.WriteLine output statements.",
+        id: "cs-intro-1",
+        moduleTitle: "1. Introduction & C# Structure",
+        lessonTitle: "System Namespace & Console.WriteLine",
+        description: "Understand C# program structure, System namespace imports, and Console.WriteLine output.",
         steps: {
-          title: "C# Program Entry Point",
-          learnText: "In C#, output is written using `Console.WriteLine()`. Variables require explicit type definitions (`string`, `int`, `double`).",
+          title: "C# Execution Entry",
+          learnText: "C# is an object-oriented, strongly typed language developed by Microsoft for .NET. Console output is printed using `Console.WriteLine()`. The `using System;` directive provides core system classes.",
           codeExample: `using System;
 
 class Program {
     static void Main() {
-        string app = "Adesua C# Environment";
-        Console.WriteLine("Welcome to " + app);
+        Console.WriteLine("Welcome to C# Programming!");
+        Console.WriteLine("Adesua .NET Studio");
         Console.WriteLine("Powered by Amineva Global");
     }
 }`,
-          understandText: "- `Console.WriteLine()` prints text to standard output.\n- `using System;` provides access to core .NET utility classes.",
+          understandText: "- `using System;`: Imports basic .NET functionality.\n- `Console.WriteLine()` prints output text.\n- `static void Main()` is the entry point method.",
           starterCode: `using System;
 
 class Program {
     static void Main() {
-        string platform = "Adesua";
-        int totalCourses = 8;
-
-        Console.WriteLine("Platform Name: " + platform);
-        Console.WriteLine("Total Courses: " + totalCourses);
+        Console.WriteLine("Adesua C# Learning Portal");
+        Console.WriteLine("Modern .NET Environment");
     }
 }
 `,
-          challengeInstruction: "Add Console.WriteLine(\"Powered by Amineva Global\"); inside the Main method.",
-          challengeHint: "Add Console.WriteLine(\"Powered by Amineva Global\"); before the closing brace.",
-          expectedOutput: "Platform Name:",
-          validationRegex: "Platform Name:|Amineva Global",
+          challengeInstruction: "Add Console.WriteLine(\"Powered by Amineva Global\"); inside Main.",
+          challengeHint: "Add Console.WriteLine(\"Powered by Amineva Global\");",
+          expectedOutput: "Modern .NET Environment",
+          validationRegex: "Modern .NET Environment|Amineva Global",
         },
       },
       {
-        id: "cs-conditionals-2",
-        moduleTitle: "2. Control Flow",
-        lessonTitle: "If-Else Logic",
-        description: "Write conditional branch logic in C#.",
+        id: "cs-vars-2",
+        moduleTitle: "2. Variables & Type Safety",
+        lessonTitle: "Declaring Data & String Interpolation",
+        description: "Master C# static data types (string, int, double, bool) and string interpolation ($).",
         steps: {
-          title: "C# Decision Making",
-          learnText: "Use `if`, `else if`, and `else` to control code execution flow.",
+          title: "C# Data Declarations",
+          learnText: "C# is strongly typed. Declare variables with explicit types (`string`, `int`, `double`, `bool`) or implicit `var`. String interpolation `$\"{variable}\"` cleanly embeds values.",
           codeExample: `using System;
 
 class Program {
     static void Main() {
-        int mark = 85;
-        if (mark >= 80) {
-            Console.WriteLine("Grade: Distinction");
-        } else {
-            Console.WriteLine("Grade: Pass");
-        }
+        string appName = "Adesua Studio";
+        int userCount = 500;
+        double rating = 4.9;
+        bool isPro = true;
+
+        Console.WriteLine($"App: {appName} | Active Users: {userCount}");
+        Console.WriteLine($"Rating: {rating}/5 | Pro Tier: {isPro}");
     }
 }`,
-          understandText: "- Curly braces `{}` group statement blocks together.",
+          understandText: "- String interpolation `$\"{var}\"` evaluates embedded variables inside quotes.\n- Implicit typing `var x = 10;` infers integer type statically.",
           starterCode: `using System;
 
 class Program {
     static void Main() {
-        int age = 18;
+        string course = "C# Fundamentals";
+        int modules = 4;
+
+        Console.WriteLine($"Course: {course}");
+        Console.WriteLine($"Modules: {modules}");
+    }
+}
+`,
+          challengeInstruction: "Add string author = \"Amineva Global\"; and print it using string interpolation.",
+          challengeHint: "Console.WriteLine($\"Author: {author}\");",
+          expectedOutput: "Modules:",
+          validationRegex: "Modules:",
+        },
+      },
+      {
+        id: "cs-control-3",
+        moduleTitle: "3. Control Flow & Logic",
+        lessonTitle: "If-Else Decision Making",
+        description: "Write branch decision statements in C# using comparative operators.",
+        steps: {
+          title: "C# Decision Logic",
+          learnText: "Use `if`, `else if`, and `else` statements to branch logic execution paths based on evaluated conditions.",
+          codeExample: `using System;
+
+class Program {
+    static void Main() {
+        int score = 82;
+        if (score >= 80) {
+            Console.WriteLine("Status: Passed with Distinction");
+        } else {
+            Console.WriteLine("Status: Passed");
+        }
+    }
+}`,
+          understandText: "- Statements inside `{}` execute if the condition resolves to true.",
+          starterCode: `using System;
+
+class Program {
+    static void Main() {
+        int age = 19;
         if (age >= 18) {
-            Console.WriteLine("Status: Eligible Learner");
+            Console.WriteLine("Status: Adult Learner");
         } else {
             Console.WriteLine("Status: Youth Learner");
         }
     }
 }
 `,
-          challengeInstruction: "Change age to 16 and run to verify the Youth Learner output.",
+          challengeInstruction: "Set age = 16 and run to verify Youth Learner output.",
           challengeHint: "Set int age = 16;",
           expectedOutput: "Status:",
           validationRegex: "Status:",
         },
       },
       {
-        id: "cs-methods-3",
-        moduleTitle: "3. Methods & Classes",
-        lessonTitle: "Static Methods & Calculations",
-        description: "Organize C# logic into reusable static methods.",
+        id: "cs-methods-4",
+        moduleTitle: "4. Methods & Static Logic",
+        lessonTitle: "Static Methods & Return Values",
+        description: "Organize reusable business logic inside C# static methods.",
         steps: {
-          title: "C# Method Calls",
-          learnText: "Static methods belong to the class and can be invoked directly inside `Main()`.",
+          title: "C# Methods & Returns",
+          learnText: "Static methods allow logic reuse across the class without instantiating an object.",
           codeExample: `using System;
 
 class Program {
-    static int Add(int a, int b) {
-        return a + b;
+    static int CalculateTotal(int price, int tax) {
+        return price + tax;
     }
+
     static void Main() {
-        Console.WriteLine("Sum: " + Add(15, 25));
+        Console.WriteLine($"Total Bill: ${CalculateTotal(100, 15)}");
     }
 }`,
-          understandText: "- `static int Add(int a, int b)` returns an integer sum.",
+          understandText: "- `static returnType MethodName(...)` defines reusable calculation methods.",
           starterCode: `using System;
 
 class Program {
     static double Multiply(double x, double y) {
         return x * y;
     }
+
     static void Main() {
-        Console.WriteLine("Result: " + Multiply(4.0, 5.0));
+        Console.WriteLine($"Product: {Multiply(4.0, 5.0)}");
     }
 }
 `,
-          challengeInstruction: "Call Multiply(10.0, 10.0) and print the output.",
-          challengeHint: "Console.WriteLine(\"Result: \" + Multiply(10.0, 10.0));",
-          expectedOutput: "Result:",
-          validationRegex: "Result:",
+          challengeInstruction: "Call Multiply(10.0, 10.0) and print the product output.",
+          challengeHint: "Console.WriteLine($\"Product: {Multiply(10.0, 10.0)}\");",
+          expectedOutput: "Product:",
+          validationRegex: "Product:",
         },
       },
     ],
   },
 
-  // --- WEB DEVELOPMENT ---
+  // ======================================
+  // --- WEB DEVELOPMENT (3 TECHNOLOGIES) ---
+  // ======================================
+
+  // 7. HTML
   {
     id: "html",
     name: "HTML",
     category: "web_dev",
     iconName: "Layout",
-    description: "HyperText Markup Language: the fundamental structural skeleton of all web pages.",
+    description: "HyperText Markup Language: the fundamental semantic skeleton of all web sites.",
     color: "#E34F26",
     badge: "Web Skeleton",
     lessons: [
       {
-        id: "html-basics-1",
-        moduleTitle: "1. Semantic Structure",
-        lessonTitle: "Headings, Paragraphs & Cards",
-        description: "Build semantic web page layouts with headings, badges, and paragraphs.",
+        id: "html-intro-1",
+        moduleTitle: "1. Introduction & HTML Skeleton",
+        lessonTitle: "Document Structure & Headings",
+        description: "Understand HTML tags, DOCTYPE declaration, body containers, and headings.",
         steps: {
-          title: "HTML Elements & Tags",
-          learnText: "HTML uses elements wrapped in opening and closing tags (e.g. `<h1>Title</h1>`, `<p>Paragraph</p>`). Semantic elements like `<header>`, `<main>`, and `<article>` make web content clear and accessible.",
-          codeExample: `<div style="font-family: sans-serif; padding: 20px; background: #faf6f0;">
-  <h1 style="color: #5b3e96; margin-bottom: 4px;">Adesua Learning Hub</h1>
-  <p style="color: #64748b; font-size: 14px;">Master practical digital skills with real execution.</p>
-  <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 15px 0;">
-  <span style="background: #e9d5ff; color: #5b3e96; padding: 4px 8px; border-radius: 6px; font-weight: bold; font-size: 12px;">
-    Powered by Amineva Global
-  </span>
-</div>`,
-          understandText: "- `<h1>` to `<h6>` represent document headings.\n- `<p>` wraps text blocks.\n- `<span>` and `<div>` group elements for styling.",
-          starterCode: `<!DOCTYPE html>
+          title: "HTML Skeleton & Structure",
+          learnText: "HTML (HyperText Markup Language) defines the structure of web content using elements enclosed in opening and closing tags (e.g. `<h1>Title</h1>`, `<p>Paragraph</p>`). Every web document starts with `<!DOCTYPE html>` followed by `<html>`, `<head>`, and `<body>` tags.",
+          codeExample: `<!DOCTYPE html>
 <html>
 <head>
   <style>
     body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; padding: 20px; }
-    .card { background: #1e293b; padding: 20px; border-radius: 12px; border: 1px solid #334155; }
-    .title { color: #38bdf8; margin-top: 0; }
-    .badge { background: #38bdf820; color: #38bdf8; padding: 4px 10px; border-radius: 20px; font-size: 12px; }
+    h1 { color: #38bdf8; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h2 class="title">Adesua Code Practice</h2>
-    <p>Build real-world projects with practical coding challenges.</p>
-    <span class="badge">Amineva Global</span>
+  <h1>Adesua Digital Studio</h1>
+  <p>Building real web interfaces with semantic markup.</p>
+  <span>Powered by Amineva Global</span>
+</body>
+</html>`,
+          understandText: "- `<h1>` to `<h6>` represent document heading hierarchy.\n- `<p>` wraps blocks of text.\n- `<span>` groups inline text.",
+          starterCode: `<!DOCTYPE html>
+<html>
+<body>
+  <h1>Adesua Code Practice</h1>
+  <p>Learn web development step-by-step.</p>
+</body>
+</html>
+`,
+          challengeInstruction: "Add an <h2> element below the heading that says 'HTML & CSS Masterclass'.",
+          challengeHint: "Add <h2>HTML & CSS Masterclass</h2>",
+          expectedOutput: "Adesua Code Practice",
+          validationRegex: "Adesua Code Practice",
+        },
+      },
+      {
+        id: "html-attrs-2",
+        moduleTitle: "2. Elements & Attributes",
+        lessonTitle: "HTML Attributes & Data Formatting",
+        description: "Learn how attributes (id, class, src, href) store element metadata and configure behavior.",
+        steps: {
+          title: "Attributes: HTML Metadata Variables",
+          learnText: "Attributes provide additional configuration data to HTML tags (e.g. `<a href=\"...\">`, `<img src=\"...\">`, `<div class=\"...\">`). Think of attributes as variables attached directly to HTML elements to define styling and link destinations.",
+          codeExample: `<div id="profile-card" class="card" style="font-family: sans-serif; padding: 15px; border: 1px solid #ccc; border-radius: 8px;">
+  <h2 style="color: #5b3e96; margin-top: 0;">Ama Mensah</h2>
+  <p>Web Developer Learner</p>
+  <a href="https://adesua.edu" target="_blank" style="color: #e87a24; font-weight: bold;">View Profile Link</a>
+</div>`,
+          understandText: "- Attributes are written inside the opening tag: `name=\"value\"`.\n- `class` groups multiple elements for CSS styling.\n- `href` specifies hyperlink destinations.",
+          starterCode: `<!DOCTYPE html>
+<html>
+<body>
+  <div class="banner">
+    <h2>Adesua Badge</h2>
+    <a href="#">Learn More</a>
   </div>
 </body>
 </html>
 `,
-          challengeInstruction: "Add an <h3> tag inside the card that says 'Web Development Module' and add a button element with text 'Start Learning'.",
-          challengeHint: "Add <h3>Web Development Module</h3> and <button>Start Learning</button> inside the .card div.",
-          expectedOutput: "Amineva Global",
-          validationRegex: "Amineva Global",
+          challengeInstruction: "Add class='btn' and target='_blank' to the anchor tag.",
+          challengeHint: "<a href=\"#\" class=\"btn\" target=\"_blank\">Learn More</a>",
+          expectedOutput: "Adesua Badge",
+          validationRegex: "Adesua Badge",
         },
       },
       {
-        id: "html-forms-2",
-        moduleTitle: "2. User Interactivity",
-        lessonTitle: "Forms & Input Controls",
-        description: "Create interactive user registration forms with input fields and buttons.",
+        id: "html-forms-3",
+        moduleTitle: "3. Forms & User Interaction",
+        lessonTitle: "Inputs, Forms & Buttons",
+        description: "Create interactive user registration forms with inputs, textareas, and submit buttons.",
         steps: {
-          title: "HTML Form Elements",
-          learnText: "Forms collect user input using `<form>`, `<input>`, `<label>`, and `<button>` controls.",
-          codeExample: `<form style="font-family: sans-serif; max-w-sm; border: 1px solid #ccc; padding: 15px; border-radius: 8px;">
+          title: "Interactive Web Forms",
+          learnText: "Forms capture user input using `<form>`, `<input>`, `<label>`, `<textarea>`, and `<button>` controls.",
+          codeExample: `<form style="font-family: sans-serif; max-w-sm; border: 1px solid #ddd; padding: 15px; border-radius: 8px;">
   <label style="display: block; font-weight: bold; margin-bottom: 5px;">Student Name:</label>
-  <input type="text" placeholder="Enter full name" style="width: 100%; padding: 8px; margin-bottom: 12px; border-radius: 4px; border: 1px solid #ddd;" />
+  <input type="text" placeholder="Enter full name" style="width: 100%; padding: 8px; margin-bottom: 10px;" />
   <button type="submit" style="background: #5b3e96; color: white; border: none; padding: 8px 16px; border-radius: 4px;">Submit Profile</button>
 </form>`,
-          understandText: "- `<input type=\"text\">` captures text input.\n- `<button type=\"submit\">` triggers form submission.",
+          understandText: "- `<input type=\"text\">` captures text input.\n- `<button type=\"submit\">` submits form data.",
           starterCode: `<!DOCTYPE html>
 <html>
 <body>
@@ -818,28 +1078,27 @@ class Program {
 </html>
 `,
           challengeInstruction: "Add a textarea element for user comments inside the form.",
-          challengeHint: "<textarea placeholder=\"Enter your comments\"></textarea>",
+          challengeHint: "<textarea placeholder=\"Enter comments\"></textarea>",
           expectedOutput: "Learner Feedback Form",
           validationRegex: "Learner Feedback Form",
         },
       },
       {
-        id: "html-semantic-3",
-        moduleTitle: "3. Page Layouts",
-        lessonTitle: "Semantic Headers & Navigation",
-        description: "Structure websites using nav, header, section, and footer elements.",
+        id: "html-semantic-4",
+        moduleTitle: "4. Semantic HTML5 Layouts",
+        lessonTitle: "Header, Nav, Main & Footer",
+        description: "Structure websites using modern semantic layout tags for accessibility and SEO.",
         steps: {
           title: "Semantic HTML5 Elements",
-          learnText: "HTML5 semantic elements specify the meaning of web content to browsers and screen readers.",
+          learnText: "Semantic HTML tags (`<header>`, `<nav>`, `<main>`, `<article>`, `<footer>`) clearly describe their meaning to browsers and accessibility engines.",
           codeExample: `<header style="background: #1e293b; color: white; padding: 15px; text-align: center;">
   <h2>Adesua Digital Academy</h2>
   <nav style="display: flex; gap: 15px; justify-content: center; font-size: 14px;">
     <a href="#" style="color: #38bdf8;">Home</a>
     <a href="#" style="color: #38bdf8;">Courses</a>
-    <a href="#" style="color: #38bdf8;">Contact</a>
   </nav>
 </header>`,
-          understandText: "- `<header>`, `<nav>`, `<main>`, and `<footer>` improve SEO and web accessibility.",
+          understandText: "- Semantic tags replace generic `<div>` soup for clear page outlines.",
           starterCode: `<!DOCTYPE html>
 <html>
 <body>
@@ -863,236 +1122,351 @@ class Program {
       },
     ],
   },
+
+  // 8. CSS
   {
     id: "css",
     name: "CSS",
     category: "web_dev",
     iconName: "Palette",
-    description: "Cascading Style Sheets: design, colors, flexbox layouts, and animations.",
+    description: "Cascading Style Sheets: design, responsive layouts, colors, flexbox, and keyframe animations.",
     color: "#1572B6",
     badge: "Web Styling",
     lessons: [
       {
-        id: "css-basics-1",
-        moduleTitle: "1. Modern Styling",
-        lessonTitle: "Flexbox Layouts & Glassmorphism",
-        description: "Style modern responsive web components using CSS Flexbox and gradient accents.",
+        id: "css-intro-1",
+        moduleTitle: "1. Modern Styling & Selectors",
+        lessonTitle: "CSS Rules, Classes & Colors",
+        description: "Understand CSS syntax rules, class selectors, fonts, and box padding.",
         steps: {
-          title: "Flexbox & Visual Design",
-          learnText: "CSS transforms HTML skeletons into beautiful visual designs. `display: flex` creates flexible layouts. CSS variables, linear gradients, and box shadows give apps a modern look.",
+          title: "CSS Foundations & Selectors",
+          learnText: "CSS (Cascading Style Sheets) controls the visual presentation of HTML elements. CSS rules consist of a selector and declaration blocks specifying properties like `color`, `background-color`, `font-family`, and `padding`.",
           codeExample: `<style>
-  .hero-box {
-    background: linear-gradient(135deg, #5b3e96 0%, #3b0764 100%);
+  .card-container {
+    background: #5b3e96;
     color: white;
-    padding: 30px;
-    border-radius: 16px;
-    box-shadow: 0 10px 25px -5px rgba(91, 62, 150, 0.4);
+    padding: 20px;
+    border-radius: 12px;
     font-family: system-ui, sans-serif;
   }
-  .hero-title { font-size: 24px; font-weight: 800; margin: 0 0 8px 0; }
-  .tag { background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 20px; font-size: 12px; }
+  .card-title { font-size: 20px; font-weight: bold; margin-bottom: 5px; }
 </style>
 
-<div class="hero-box">
-  <div class="hero-title">Adesua Interactive Studio</div>
-  <p>Learn programming by building real web interfaces.</p>
-  <span class="tag">Powered by Amineva Global</span>
+<div class="card-container">
+  <div class="card-title">Adesua Design Studio</div>
+  <p>Styling web elements with modern CSS rules.</p>
 </div>`,
-          understandText: "- `linear-gradient()` creates smooth color transitions.\n- `border-radius` rounds sharp container corners.\n- `box-shadow` adds realistic depth.",
+          understandText: "- `.class-name` targets elements with matching class attributes.\n- Properties terminate with semicolons `;`.",
           starterCode: `<!DOCTYPE html>
 <html>
 <head>
   <style>
-    body { background: #f1f5f9; font-family: sans-serif; display: flex; justify-content: center; padding: 40px; }
-    .btn {
-      background: #5b3e96;
-      color: white;
-      padding: 12px 24px;
-      border: none;
-      border-radius: 8px;
-      font-weight: bold;
-      cursor: pointer;
-      box-shadow: 0 4px 12px rgba(91, 62, 150, 0.3);
-      transition: transform 0.2s;
+    .banner {
+      background: #0f172a;
+      color: #38bdf8;
+      padding: 15px;
+      font-family: sans-serif;
     }
-    .btn:hover { transform: translateY(-2px); }
   </style>
 </head>
 <body>
-  <button class="btn">Execute Code — Adesua</button>
+  <div class="banner">
+    <h2>Adesua Styling Environment</h2>
+  </div>
 </body>
 </html>
 `,
-          challengeInstruction: "Add a hover effect that changes background-color to #4c2885 when the button is hovered.",
-          challengeHint: "Inside .btn:hover { add background-color: #4c2885; }",
-          expectedOutput: "Execute Code — Adesua",
-          validationRegex: "Execute Code",
+          challengeInstruction: "Add border-radius: 8px; inside .banner rule.",
+          challengeHint: "Inside .banner { add border-radius: 8px; }",
+          expectedOutput: "Adesua Styling Environment",
+          validationRegex: "Adesua Styling Environment",
         },
       },
       {
-        id: "css-grid-2",
-        moduleTitle: "2. Grid Layouts",
-        lessonTitle: "CSS Grid Gallery",
-        description: "Master two-dimensional layouts using CSS Grid.",
+        id: "css-vars-2",
+        moduleTitle: "2. Gradients & CSS Variables",
+        lessonTitle: "Linear Gradients & Custom Properties",
+        description: "Use CSS variables (--brand-color) and linear gradients to build modern design tokens.",
         steps: {
-          title: "2D Layouts with CSS Grid",
-          learnText: "`display: grid` with `grid-template-columns` places items into organized columns and rows.",
+          title: "CSS Custom Variables & Gradients",
+          learnText: "CSS Variables (Custom Properties) `--variable-name: value;` allow storing reusable style tokens across your design system. Access them using `var(--variable-name)`.",
           codeExample: `<style>
-  .grid-container {
+  :root {
+    --brand-primary: #5b3e96;
+    --brand-accent: #e87a24;
+  }
+  .hero {
+    background: linear-gradient(135deg, var(--brand-primary) 0%, #3b0764 100%);
+    color: white;
+    padding: 25px;
+    border-radius: 12px;
+    font-family: sans-serif;
+  }
+  .accent-badge { background: var(--brand-accent); padding: 4px 8px; border-radius: 4px; font-size: 12px; }
+</style>
+
+<div class="hero">
+  <h2>Gradient Design Studio</h2>
+  <span class="accent-badge">Amineva Token</span>
+</div>`,
+          understandText: "- `:root` holds global variable tokens accessible everywhere.\n- `linear-gradient()` creates smooth color blends.",
+          starterCode: `<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    :root {
+      --main-bg: #5b3e96;
+    }
+    .box {
+      background-color: var(--main-bg);
+      color: white;
+      padding: 20px;
+      font-family: sans-serif;
+    }
+  </style>
+</head>
+<body>
+  <div class="box">CSS Variable Powered Container</div>
+</body>
+</html>
+`,
+          challengeInstruction: "Change --main-bg to #e87a24 and run the code.",
+          challengeHint: "Set --main-bg: #e87a24;",
+          expectedOutput: "Variable Powered Container",
+          validationRegex: "Variable Powered Container",
+        },
+      },
+      {
+        id: "css-grid-3",
+        moduleTitle: "3. Layout Engines: Flexbox & Grid",
+        lessonTitle: "Flexbox Alignment & CSS Grid",
+        description: "Master modern 1D and 2D layout engines for responsive web design.",
+        steps: {
+          title: "Flexbox & Grid Systems",
+          learnText: "`display: flex` aligns elements in one direction (rows/columns), while `display: grid` arranges items in two-dimensional grid layouts.",
+          codeExample: `<style>
+  .grid-layout {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 10px;
     font-family: sans-serif;
   }
-  .grid-item { background: #5b3e96; color: white; padding: 20px; text-align: center; border-radius: 8px; }
+  .grid-card { background: #5b3e96; color: white; padding: 15px; text-align: center; border-radius: 8px; }
 </style>
-<div class="grid-container">
-  <div class="grid-item">1</div>
-  <div class="grid-item">2</div>
-  <div class="grid-item">3</div>
+<div class="grid-layout">
+  <div class="grid-card">Card 1</div>
+  <div class="grid-card">Card 2</div>
+  <div class="grid-card">Card 3</div>
 </div>`,
-          understandText: "- `repeat(3, 1fr)` creates 3 equal-width columns.\n- `gap` defines spacing between grid cells.",
+          understandText: "- `repeat(3, 1fr)` creates 3 equal columns.\n- `gap` defines spacing between elements.",
           starterCode: `<!DOCTYPE html>
 <html>
 <head>
   <style>
-    .gallery {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 15px;
+    .flex-row {
+      display: flex;
+      justify-content: space-between;
+      background: #1e293b;
+      color: white;
+      padding: 15px;
       font-family: sans-serif;
     }
-    .box { background: #3b0764; color: white; padding: 25px; border-radius: 12px; }
   </style>
 </head>
 <body>
-  <div class="gallery">
-    <div class="box">Card A</div>
-    <div class="box">Card B</div>
+  <div class="flex-row">
+    <div>Left Item</div>
+    <div>Right Item</div>
   </div>
 </body>
 </html>
 `,
-          challengeInstruction: "Change grid-template-columns to repeat(3, 1fr) and add a third card.",
-          challengeHint: "Add <div class=\"box\">Card C</div> inside .gallery.",
-          expectedOutput: "Card A",
-          validationRegex: "Card A",
+          challengeInstruction: "Add align-items: center; to .flex-row.",
+          challengeHint: "Inside .flex-row { add align-items: center; }",
+          expectedOutput: "Left Item",
+          validationRegex: "Left Item",
         },
       },
       {
-        id: "css-animation-3",
-        moduleTitle: "3. Motion Design",
-        lessonTitle: "Keyframe Animations & Transitions",
-        description: "Bring web components to life with CSS animations.",
+        id: "css-animation-4",
+        moduleTitle: "4. Motion & Animation",
+        lessonTitle: "Keyframe Animations & Hover Effects",
+        description: "Bring user interfaces to life with keyframe animations and smooth transitions.",
         steps: {
-          title: "CSS Motion & Keyframes",
-          learnText: "CSS `@keyframes` animate elements smoothly between start and end states.",
+          title: "CSS Keyframes & Transitions",
+          learnText: "CSS `@keyframes` animate elements between visual key states. `transition` smoothly animates property changes over a set duration.",
           codeExample: `<style>
   @keyframes pulse {
     0% { transform: scale(1); }
     50% { transform: scale(1.05); }
     100% { transform: scale(1); }
   }
-  .pulse-card {
+  .animated-badge {
     animation: pulse 2s infinite ease-in-out;
     background: #e87a24;
     color: white;
-    padding: 20px;
-    border-radius: 12px;
+    padding: 15px;
+    border-radius: 10px;
     text-align: center;
     font-family: sans-serif;
   }
 </style>
-<div class="pulse-card">Animated Adesua Badge</div>`,
-          understandText: "- `@keyframes name` specifies animation steps.\n- `animation` attaches keyframes to a CSS selector.",
+<div class="animated-badge">Pulse Animated Badge</div>`,
+          understandText: "- `@keyframes name` defines keyframe stages (0% to 100%).\n- `transition: transform 0.3s;` smoothly interpolates hover states.",
           starterCode: `<!DOCTYPE html>
 <html>
 <head>
   <style>
-    .fade-box {
+    .btn {
       background: #5b3e96;
       color: white;
-      padding: 20px;
-      border-radius: 10px;
-      transition: opacity 0.5s;
+      padding: 12px 24px;
+      border: none;
+      border-radius: 8px;
+      transition: background 0.3s;
       font-family: sans-serif;
     }
-    .fade-box:hover { opacity: 0.7; }
+    .btn:hover { background: #4c2885; }
   </style>
 </head>
 <body>
-  <div class="fade-box">Hover to Fade Me</div>
+  <button class="btn">Hover Button</button>
 </body>
 </html>
 `,
-          challengeInstruction: "Add transform: scale(1.02); to .fade-box:hover.",
-          challengeHint: "Inside .fade-box:hover { add transform: scale(1.02); }",
-          expectedOutput: "Hover to Fade Me",
-          validationRegex: "Hover to Fade Me",
+          challengeInstruction: "Add transform: scale(1.05); inside .btn:hover.",
+          challengeHint: "Inside .btn:hover { add transform: scale(1.05); }",
+          expectedOutput: "Hover Button",
+          validationRegex: "Hover Button",
         },
       },
     ],
   },
+
+  // 9. PHP
   {
     id: "php",
     name: "PHP",
     category: "web_dev",
     iconName: "Globe",
-    description: "Popular server-side scripting language powering dynamic web apps and database content.",
+    description: "Popular server-side scripting language powering dynamic web sites, CMS engines, and databases.",
     color: "#777BB4",
     badge: "Server-Side Web",
     lessons: [
       {
-        id: "php-basics-1",
-        moduleTitle: "1. Dynamic Server Web",
-        lessonTitle: "Echo Output & Variables",
-        description: "Learn PHP tags, echo statements, and variable interpolation.",
+        id: "php-intro-1",
+        moduleTitle: "1. Introduction & Server Scripting",
+        lessonTitle: "PHP Execution Tags & echo",
+        description: "Understand PHP server-side execution tags, echo statements, and HTML embedding.",
         steps: {
-          title: "PHP Execution Tags",
-          learnText: "PHP code is written inside `<?php ... ?>` tags. Output is rendered to HTML using `echo`.",
+          title: "PHP Execution & Output",
+          learnText: "PHP (Hypertext Preprocessor) is a widely used server-side scripting language. PHP code runs on the web server inside `<?php ... ?>` tags, and output is rendered directly into HTML using `echo`.",
           codeExample: `<?php
-$siteName = "Adesua Portal";
-$version = 2.0;
-
-echo "<h1>Welcome to " . $siteName . "</h1>";
-echo "<p>Running version: " . $version . "</p>";
+// Welcome to Adesua PHP Studio
+echo "<h1>Welcome to PHP Programming!</h1>";
+echo "<p>Server-side execution environment.</p>";
 echo "<p>Powered by Amineva Global</p>";
 ?>`,
-          understandText: "- `<?php` opens a PHP script block.\n- Variables start with `$` (e.g. `$siteName`).\n- Dot `.` concatenates strings together in PHP.",
+          understandText: "- `<?php` opens a PHP script block and `?>` closes it.\n- `echo` outputs strings or HTML markup to the browser.\n- Every PHP statement ends with a semicolon `;`.",
           starterCode: `<?php
-$title = "Adesua Code Practice";
-$author = "Amineva Global";
-
-echo "<h2>" . $title . "</h2>";
-echo "<p>Developed by: " . $author . "</p>";
+echo "<h2>Adesua PHP Masterclass</h2>";
+echo "<p>Dynamic server processing.</p>";
 ?>
 `,
-          challengeInstruction: "Add an echo statement printing: '<p>Status: Active Studio</p>'.",
-          challengeHint: "Add echo \"<p>Status: Active Studio</p>\"; before ?>.",
-          expectedOutput: "Adesua Code Practice",
-          validationRegex: "Adesua Code Practice",
+          challengeInstruction: "Add an echo statement printing: '<p>Powered by Amineva Global</p>'.",
+          challengeHint: "echo \"<p>Powered by Amineva Global</p>\";",
+          expectedOutput: "Adesua PHP Masterclass",
+          validationRegex: "Adesua PHP Masterclass",
         },
       },
       {
-        id: "php-arrays-2",
-        moduleTitle: "2. Data Arrays",
-        lessonTitle: "Associative Arrays & Loops",
-        description: "Store key-value data in PHP associative arrays and iterate with foreach.",
+        id: "php-vars-2",
+        moduleTitle: "2. Variables & Data Types",
+        lessonTitle: "$ Variable Prefix & Concatenation",
+        description: "Master PHP variable declaration syntax ($name), string concatenation (.), and types.",
         steps: {
-          title: "PHP Arrays & Foreach",
-          learnText: "Associative arrays store key-value pairs (`'key' => 'value'`). Use `foreach` to iterate over entries.",
+          title: "PHP Variables & Concatenation",
+          learnText: "In PHP, all variables must begin with a dollar sign (`$variableName`). PHP dynamically detects data types. Combine strings using the dot (`.`) concatenation operator.",
           codeExample: `<?php
-$learner = [
-    "name" => "Kofi Mensah",
-    "course" => "Web Development",
-    "status" => "Enrolled"
-];
+$studentName = "Ama Mensah";
+$completedCourses = 4;
+$isCertified = true;
 
-foreach ($learner as $key => $val) {
-    echo $key . ": " . $val . "<br>";
+echo "Student: " . $studentName . "<br>";
+echo "Completed: " . $completedCourses . " courses<br>";
+echo "Certified: " . ($isCertified ? "Yes" : "No");
+?>`,
+          understandText: "- All PHP variables start with `$` (e.g. `$studentName`).\n- Use the dot `.` operator to join strings together in PHP.",
+          starterCode: `<?php
+$title = "Adesua Code Practice";
+$version = 2.0;
+
+echo "Title: " . $title . "<br>";
+echo "Version: " . $version;
+?>
+`,
+          challengeInstruction: "Add $author = 'Amineva Global'; and echo 'Author: ' . $author;",
+          challengeHint: "$author = \"Amineva Global\"; echo \"<br>Author: \" . $author;",
+          expectedOutput: "Title:",
+          validationRegex: "Title:",
+        },
+      },
+      {
+        id: "php-control-3",
+        moduleTitle: "3. Control Flow & Logic",
+        lessonTitle: "If-Else Decision Making",
+        description: "Branch server logic execution paths using PHP if, elseif, and else conditionals.",
+        steps: {
+          title: "PHP Decision Making",
+          learnText: "PHP uses `if`, `elseif`, and `else` statements to execute code blocks based on evaluated conditions.",
+          codeExample: `<?php
+$score = 85;
+
+if ($score >= 80) {
+    echo "Result: Distinction Passed";
+} elseif ($score >= 50) {
+    echo "Result: Regular Pass";
+} else {
+    echo "Result: Retake Required";
 }
 ?>`,
-          understandText: "- `$arr = ['key' => 'value']` creates an associative array.\n- `foreach ($arr as $k => $v)` loops over key-value pairs.",
+          understandText: "- `elseif` (one word) tests secondary conditions in PHP.",
+          starterCode: `<?php
+$userRole = "admin";
+
+if ($userRole === "admin") {
+    echo "Access: Administrator Dashboard";
+} else {
+    echo "Access: Learner Portal";
+}
+?>
+`,
+          challengeInstruction: "Change $userRole to 'student' and verify the Learner Portal output.",
+          challengeHint: "Set $userRole = \"student\";",
+          expectedOutput: "Access:",
+          validationRegex: "Access:",
+        },
+      },
+      {
+        id: "php-arrays-4",
+        moduleTitle: "4. Arrays & Server Functions",
+        lessonTitle: "Associative Arrays & Foreach Loops",
+        description: "Store key-value data in associative arrays and iterate using foreach loops.",
+        steps: {
+          title: "PHP Associative Arrays & Foreach",
+          learnText: "Associative arrays store key-value pairs (`'key' => 'value'`). Iterate over array elements using `foreach ($array as $key => $val)`.",
+          codeExample: `<?php
+$student = [
+    "name" => "Kofi Mensah",
+    "course" => "PHP Masterclass",
+    "status" => "Active"
+];
+
+foreach ($student as $k => $v) {
+    echo $k . ": " . $v . "<br>";
+}
+?>`,
+          understandText: "- `['key' => 'value']` creates key-value associative arrays.\n- `foreach` loops automatically iterate through each key-value pair.",
           starterCode: `<?php
 $courses = ["PHP Masterclass", "JavaScript Essentials", "Python Foundations"];
 
@@ -1105,38 +1479,6 @@ foreach ($courses as $c) {
           challengeHint: "$courses = [\"PHP Masterclass\", \"JavaScript Essentials\", \"Python Foundations\", \"HTML & CSS Design\"];",
           expectedOutput: "Course:",
           validationRegex: "Course:",
-        },
-      },
-      {
-        id: "php-functions-3",
-        moduleTitle: "3. Server Functions",
-        lessonTitle: "Custom Functions & Formatting",
-        description: "Write custom PHP functions for reusable server business logic.",
-        steps: {
-          title: "PHP Function Definitions",
-          learnText: "Functions are declared using `function name($param) { return $val; }`.",
-          codeExample: `<?php
-function formatBadge($label) {
-    return "<span style='background:#5b3e96; color:white; padding:4px 8px; border-radius:4px;'>" . $label . "</span>";
-}
-
-echo formatBadge("Adesua Verified");
-?>`,
-          understandText: "- `function name(...)` defines reusable server-side logic.",
-          starterCode: `<?php
-function calculateDiscount($price, $discountPercent) {
-    return $price - ($price * ($discountPercent / 100));
-}
-
-$originalPrice = 100;
-$finalPrice = calculateDiscount($originalPrice, 20);
-echo "Final Discounted Price: $" . $finalPrice;
-?>
-`,
-          challengeInstruction: "Call calculateDiscount with $originalPrice = 200 and discountPercent = 15.",
-          challengeHint: "echo calculateDiscount(200, 15);",
-          expectedOutput: "Final Discounted Price:",
-          validationRegex: "Final Discounted Price:",
         },
       },
     ],

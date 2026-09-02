@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { useApp } from "@/lib/store";
+import { AdminLayout } from "./AdminLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -194,7 +195,8 @@ export default function AdminOpportunities() {
   };
 
   return (
-    <div className="space-y-6">
+    <AdminLayout activeKey="opportunities">
+      <div className="space-y-6">
       {/* Header & Main Actions */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
         <div>
@@ -367,54 +369,41 @@ export default function AdminOpportunities() {
               <p className="text-xs text-slate-500 mt-1">Try adjusting your search or add a new opportunity.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
               {filteredOpportunities.map((opp) => (
-                <div key={opp.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between space-y-4 hover:shadow-md transition-all">
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <Badge className="bg-purple-100 text-purple-800 text-[10px] font-bold border-purple-200">
+                <div key={opp.id} className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between space-y-2 hover:shadow-md transition-all">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-1">
+                      <Badge className="bg-purple-100 text-purple-800 text-[9px] font-bold border-purple-200 px-1.5 py-0.5 truncate">
                         {opp.category}
                       </Badge>
-                      <Badge variant="outline" className="text-[10px] text-slate-600 border-slate-200">
+                      <Badge variant="outline" className="text-[9px] text-slate-600 border-slate-200 px-1 py-0 shrink-0">
                         {opp.locationMode || "Remote"}
                       </Badge>
                     </div>
 
-                    <h3 className="font-bold text-sm text-slate-900 line-clamp-2">{opp.name}</h3>
+                    <h3 className="font-bold text-xs text-slate-900 line-clamp-2 leading-tight h-8">{opp.name}</h3>
 
-                    <div className="space-y-1 text-xs text-slate-600">
-                      <p className="flex items-center gap-1.5 font-medium">
-                        <Building2 className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                        <span className="truncate">{opp.provider}</span>
-                      </p>
-                      <p className="flex items-center gap-1.5">
-                        <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                        <span>{opp.country} ({opp.location})</span>
-                      </p>
+                    <div className="space-y-0.5 text-[11px] text-slate-600">
+                      <p className="font-semibold text-slate-800 truncate">{opp.provider}</p>
+                      <p className="text-slate-500 truncate">{opp.country}</p>
                       {opp.deadline && (
-                        <p className="flex items-center gap-1.5 text-amber-700 font-medium">
-                          <Calendar className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                          <span>Deadline: {opp.deadline}</span>
-                        </p>
+                        <p className="text-amber-700 font-medium text-[10px] truncate">DL: {opp.deadline}</p>
                       )}
                     </div>
-
-                    <p className="text-xs text-slate-500 line-clamp-3 pt-1 border-t border-slate-100">
-                      {opp.description}
-                    </p>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-1">
                     <a
                       href={opp.officialApplicationUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-xs font-bold text-[#E87A24] hover:underline flex items-center gap-1"
+                      className="text-[10px] font-bold text-[#E87A24] hover:underline flex items-center gap-0.5 truncate"
                     >
-                      <ExternalLink className="h-3.5 w-3.5" /> Official Link
+                      <ExternalLink className="h-3 w-3 shrink-0" /> Link
                     </a>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1 shrink-0">
                       <Button
                         size="icon"
                         variant="ghost"
@@ -422,9 +411,9 @@ export default function AdminOpportunities() {
                           setEditingOpp(opp);
                           setEditModalOpen(true);
                         }}
-                        className="h-8 w-8 text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                        className="h-7 w-7 text-slate-600 hover:text-slate-900 hover:bg-slate-100"
                       >
-                        <Edit2 className="h-3.5 w-3.5" />
+                        <Edit2 className="h-3 w-3" />
                       </Button>
                       <Button
                         size="icon"
@@ -435,9 +424,9 @@ export default function AdminOpportunities() {
                             toast.success("Opportunity removed.");
                           }
                         }}
-                        className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                        className="h-7 w-7 text-destructive hover:bg-destructive/10"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-3 w-3" />
                       </Button>
                     </div>
                   </div>
@@ -458,40 +447,36 @@ export default function AdminOpportunities() {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
               {pendingIntelRecords.map((rec) => (
-                <div key={rec.id} className="bg-white p-5 rounded-2xl border border-amber-200/80 shadow-xs flex flex-col justify-between space-y-4">
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <Badge className="bg-amber-100 text-amber-900 border-amber-300 text-[10px]">
-                        Pending Review
+                <div key={rec.id} className="bg-white p-3.5 rounded-2xl border border-amber-200/80 shadow-xs flex flex-col justify-between space-y-2">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-1">
+                      <Badge className="bg-amber-100 text-amber-900 border-amber-300 text-[9px] px-1.5 py-0.5">
+                        Pending
                       </Badge>
-                      <Badge variant="outline" className="text-[10px] text-slate-600">
-                        {rec.confidence}% Match
+                      <Badge variant="outline" className="text-[9px] text-slate-600 px-1 py-0">
+                        {rec.confidence}%
                       </Badge>
                     </div>
 
-                    <h3 className="font-bold text-sm text-slate-900 line-clamp-2">{rec.opportunityName}</h3>
+                    <h3 className="font-bold text-xs text-slate-900 line-clamp-2 leading-tight h-8">{rec.opportunityName}</h3>
 
-                    <div className="space-y-1 text-xs text-slate-600">
-                      <p className="font-medium text-purple-900">{rec.provider}</p>
-                      <p className="text-slate-500">{rec.category} • {rec.country}</p>
+                    <div className="space-y-0.5 text-[11px] text-slate-600">
+                      <p className="font-medium text-purple-900 truncate">{rec.provider}</p>
+                      <p className="text-slate-500 truncate">{rec.category} • {rec.country}</p>
                       {rec.applicationDeadline && (
-                        <p className="text-amber-700 font-semibold">Deadline: {rec.applicationDeadline}</p>
+                        <p className="text-amber-700 font-semibold text-[10px] truncate">DL: {rec.applicationDeadline}</p>
                       )}
                     </div>
-
-                    <p className="text-xs text-slate-600 line-clamp-3 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                      {rec.description}
-                    </p>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-100 flex items-center gap-2">
+                  <div className="pt-2 border-t border-slate-100 flex items-center gap-1">
                     <Button
                       onClick={() => handlePublishIntel(rec)}
-                      className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-9 shadow-xs gap-1"
+                      className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] h-7 px-1 shadow-xs gap-0.5 truncate"
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Quick Publish
+                      <CheckCircle2 className="h-3 w-3 shrink-0" /> Publish
                     </Button>
                     <Button
                       variant="outline"
@@ -499,9 +484,9 @@ export default function AdminOpportunities() {
                         setSelectedIntel(rec);
                         setReviewModalOpen(true);
                       }}
-                      className="h-9 px-3 text-xs font-semibold border-slate-300 text-slate-700 hover:bg-slate-50"
+                      className="h-7 px-1.5 text-[10px] font-semibold border-slate-300 text-slate-700 hover:bg-slate-50"
                     >
-                      <Eye className="h-3.5 w-3.5 mr-1" /> Review / Edit
+                      <Eye className="h-3 w-3" />
                     </Button>
                   </div>
                 </div>
@@ -771,5 +756,6 @@ export default function AdminOpportunities() {
         </DialogContent>
       </Dialog>
     </div>
+    </AdminLayout>
   );
 }

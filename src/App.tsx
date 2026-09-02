@@ -47,7 +47,6 @@ import AdminBilling from "./pages/admin/Billing";
 import AdminMaterials from "./pages/admin/Materials";
 import AdminCareers from "./pages/admin/Careers";
 import AdminOpportunities from "./pages/admin/Opportunities";
-import AdminPartners from "./pages/admin/Partners";
 import AdminScholarships from "./pages/admin/Scholarships";
 import AdminScholarshipsIntel from "./pages/admin/ScholarshipIntel";
 import AdminAnnouncements from "./pages/admin/Announcements";
@@ -204,9 +203,6 @@ const App = () => (
           <Route path="/admin/opportunities" element={<AdminOpportunities />} />
           <Route path="/admin/opportunities/create" element={<AdminOpportunities />} />
           <Route path="/admin/opportunities/:id/edit" element={<AdminOpportunities />} />
-
-          <Route path="/admin/partners" element={<AdminPartners />} />
-
 
           <Route path="/admin/scholarships" element={<AdminScholarships />} />
           <Route path="/admin/scholarships/create" element={<AdminScholarships />} />
