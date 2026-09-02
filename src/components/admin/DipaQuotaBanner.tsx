@@ -12,12 +12,12 @@ interface DipaQuotaBannerProps {
 
 export function DipaQuotaBanner({ onRunScan, scanning }: DipaQuotaBannerProps) {
   const careerIntel = useApp((s) => s.careerIntel);
-  const institutionIntel = useApp((s) => s.institutionIntel);
+  const opportunityIntel = useApp((s) => s.opportunityIntel);
   const scholarshipIntel = useApp((s) => s.scholarshipIntel);
 
   const quota = useMemo(
-    () => computeDipaWeeklyQuota({ careerIntel, institutionIntel, scholarshipIntel }),
-    [careerIntel, institutionIntel, scholarshipIntel],
+    () => computeDipaWeeklyQuota({ careerIntel, opportunityIntel, scholarshipIntel }),
+    [careerIntel, opportunityIntel, scholarshipIntel],
   );
 
   const percentage = Math.min(100, Math.round((quota.extractedThisWeek / quota.targetWeeklyQuota) * 100));
@@ -92,7 +92,7 @@ export function DipaQuotaBanner({ onRunScan, scanning }: DipaQuotaBannerProps) {
               <Calendar className="h-3 w-3 text-slate-500" /> Week Cycle Started: {formattedWeekStart} · Last discovery: {formattedLastScan}
             </span>
             <span>
-              Breakdown: {quota.categoryCounts.careers}/10 Careers | {quota.categoryCounts.institutions}/10 Institutions | {quota.categoryCounts.scholarships}/10 Scholarships
+              Breakdown: {quota.categoryCounts.careers}/10 Careers | {quota.categoryCounts.opportunities}/10 Opportunities | {quota.categoryCounts.scholarships}/10 Scholarships
             </span>
           </div>
         </div>

@@ -145,7 +145,7 @@ export default function AdminOpportunities() {
         toast.success("Opportunity record updated successfully.");
       } else {
         const newOpp: Opportunity = {
-          id: `opp-${crypto.randomUUID()}`,
+          id: crypto.randomUUID(),
           name: editingOpp.name,
           provider: editingOpp.provider,
           category: editingOpp.category || "General Opportunity",

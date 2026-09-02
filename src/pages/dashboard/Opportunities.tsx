@@ -43,8 +43,9 @@ import { OPPORTUNITY_CATEGORIES, LOCATION_MODES, COUNTRY_OPTIONS } from "@/lib/o
 
 export default function LearnerOpportunities() {
   const opportunities = useApp((s) => s.opportunities);
-  const savedState = useApp((s) => s.savedState);
-  const toggleSaveItem = useApp((s) => s.toggleSaveItem);
+  const currentUserId = useApp((s) => s.currentUserId);
+  const savedMap = useApp((s) => s.saved);
+  const toggleSaved = useApp((s) => s.toggleSaved);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
@@ -94,10 +95,13 @@ export default function LearnerOpportunities() {
     });
   }, [publishedOpportunities, searchQuery, selectedCategory, selectedLocationMode, selectedCountry]);
 
-  const savedOppIds = useMemo(() => new Set(savedState.opportunities || []), [savedState.opportunities]);
+  const savedOppIds = useMemo(
+    () => new Set(savedMap[currentUserId ?? ""]?.opportunities || []),
+    [savedMap, currentUserId],
+  );
 
   const handleToggleBookmark = (id: string, name: string) => {
-    toggleSaveItem("opportunities", id);
+    void toggleSaved("opportunities", id);
     if (savedOppIds.has(id)) {
       toast.info(`Removed "${name}" from saved list.`);
     } else {

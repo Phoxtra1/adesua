@@ -111,7 +111,7 @@ describe("Dipa Opportunity & Intel Service", () => {
       funding: "Fully Funded (Stipend provided)",
       duration: "12 Months",
       applicationDeadline: "2026-11-30",
-      officialWebsite: "https://moc.gov.gh",
+      officialWebsiteUrl: "https://moc.gov.gh",
       officialApplicationUrl: "https://moc.gov.gh/apply",
       contactEmail: "fellowship@moc.gov.gh",
       sourceUrl: "https://moc.gov.gh",
