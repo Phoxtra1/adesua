@@ -95,10 +95,13 @@ export default function LearnerOpportunities() {
     });
   }, [publishedOpportunities, searchQuery, selectedCategory, selectedLocationMode, selectedCountry]);
 
-  const savedOppIds = useMemo(() => new Set(savedState.opportunities || []), [savedState.opportunities]);
+  const savedOppIds = useMemo(
+    () => new Set(savedMap[currentUserId ?? ""]?.opportunities || []),
+    [savedMap, currentUserId],
+  );
 
   const handleToggleBookmark = (id: string, name: string) => {
-    toggleSaveItem("opportunities", id);
+    void toggleSaved("opportunities", id);
     if (savedOppIds.has(id)) {
       toast.info(`Removed "${name}" from saved list.`);
     } else {
