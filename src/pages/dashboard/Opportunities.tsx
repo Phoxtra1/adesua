@@ -1,5 +1,7 @@
 import { useState, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { useApp } from "@/lib/store";
+import { useEntitlement } from "@/hooks/useEntitlement";
 import { UserLayout } from "./UserLayout";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -43,10 +45,14 @@ import type { Opportunity } from "@/lib/types";
 import { OPPORTUNITY_CATEGORIES, LOCATION_MODES, COUNTRY_OPTIONS } from "@/lib/opportunityCategories";
 
 export default function LearnerOpportunities() {
+  const navigate = useNavigate();
   const opportunities = useApp((s) => s.opportunities);
   const currentUserId = useApp((s) => s.currentUserId);
   const savedMap = useApp((s) => s.saved);
   const toggleSaved = useApp((s) => s.toggleSaved);
+  const { hasAccess } = useEntitlement();
+
+  const isGated = !hasAccess("pro");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
@@ -55,6 +61,39 @@ export default function LearnerOpportunities() {
 
   const [selectedOpp, setSelectedOpp] = useState<Opportunity | null>(null);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
+
+  if (isGated) {
+    return (
+      <UserLayout activeKey="opportunities">
+        <div className="mb-6 max-w-7xl mx-auto">
+          <h1 className="display text-2xl font-semibold text-[#0F172A]">Opportunities Portal</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Explore verified internships, fellowships, bootcamps, apprenticeships, and enterprise programs (Pro Plan Only)
+          </p>
+        </div>
+
+        <div className="surface p-8 sm:p-10 rounded-2xl border bg-card max-w-xl mx-auto text-center space-y-5 shadow-sm">
+          <div className="w-16 h-16 rounded-full bg-purple-100 flex items-center justify-center mx-auto text-[#5B3E96]">
+            <Briefcase className="h-8 w-8 text-[#E87A24]" />
+          </div>
+          <div>
+            <Badge className="bg-purple-100 text-[#5B3E96] border-none font-bold uppercase tracking-wider text-[10px] mb-2">
+              Pro Exclusive Feature
+            </Badge>
+            <h2 className="font-serif text-xl font-bold text-slate-900">Unlock Opportunities & Intel Portal</h2>
+            <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
+              Access to verified local & international internships, fellowships, bootcamps, apprenticeships, and enterprise programs requires an active <strong>Pro</strong> subscription.
+            </p>
+          </div>
+          <div className="pt-2">
+            <Button onClick={() => navigate("/dashboard/subscription")} className="action-bg w-full font-bold py-3 text-sm">
+              Upgrade to Pro for Opportunities Access
+            </Button>
+          </div>
+        </div>
+      </UserLayout>
+    );
+  }
 
   // Filter only published opportunities
   const publishedOpportunities = useMemo(() => {
