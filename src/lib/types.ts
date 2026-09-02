@@ -207,6 +207,43 @@ export interface Scholarship {
   closingAt?: string;
 }
 
+export interface Institution {
+  id: string;
+  name: string;
+  location: string;
+  category: string;
+  requirements: string;
+  programs: string;
+  website: string;
+  cover?: string;
+  description: string;
+  fees: string;
+  published: boolean;
+  createdAt: string;
+}
+
+export interface InstitutionIntelRecord {
+  id: string;
+  institutionName: string;
+  location: string;
+  category: "SHS" | "TVET" | "Technical University" | "University" | "Apprenticeship" | "Training Programs" | string;
+  estimatedCost: string;
+  officialWebsiteUrl: string;
+  coverImage?: string;
+  campusDescription: string;
+  availablePrograms: string;
+  entryRequirements: string;
+  sourceUrl?: string;
+  dateDiscovered: string;
+  lastVerifiedDate: string;
+  detectionType: DetectionType;
+  status: IntelStatus;
+  confidence: number;
+  existingInstitutionId?: string;
+  changeDetails?: ChangeDetail[];
+  reviewNotes?: string;
+}
+
 export type DetectionType = "NEW" | "UPDATE" | "CLOSED" | "REOPENED" | "REVIEW";
 export type IntelStatus = "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "REVIEW_LATER" | "ACTIONED";
 
@@ -462,6 +499,7 @@ export interface SavedState {
   careers: string[];
   scholarships: string[];
   opportunities: string[];
+  institutions: string[];
 }
 
 export type FeedbackCategory =
