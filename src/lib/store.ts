@@ -1932,20 +1932,66 @@ export const useApp = create<State>()((set, get) => ({
   /* ------------------------------ content -------------------------------- */
 
   saveBook: async (b) => {
-    await callAdminPublish("book", "upsert", fromBook(b));
-    await get().refresh();
+    const current = get().books;
+    const exists = current.some((x) => x.id === b.id);
+    const nextBooks = exists
+      ? current.map((x) => (x.id === b.id ? b : x))
+      : [b, ...current];
+    set({ books: nextBooks });
+    writeCache({ ...readCache(), books: nextBooks });
+    try {
+      const docData = fromBook(b);
+      try {
+        await appwrite.updateDocument("books", b.id, docData);
+      } catch {
+        await appwrite.createDocument("books", docData, b.id);
+      }
+    } catch {}
+    try {
+      await callAdminPublish("book", "upsert", fromBook(b));
+    } catch {}
   },
   removeBook: async (id) => {
-    await callAdminPublish("book", "delete", { id });
-    await get().refresh();
+    const nextBooks = get().books.filter((x) => x.id !== id);
+    set({ books: nextBooks });
+    writeCache({ ...readCache(), books: nextBooks });
+    try {
+      await appwrite.deleteDocument("books", id);
+    } catch {}
+    try {
+      await callAdminPublish("book", "delete", { id });
+    } catch {}
   },
   saveCareer: async (c) => {
-    await callAdminPublish("career", "upsert", fromCareer(c));
-    await get().refresh();
+    const current = get().careers;
+    const exists = current.some((x) => x.id === c.id);
+    const nextCareers = exists
+      ? current.map((x) => (x.id === c.id ? c : x))
+      : [c, ...current];
+    set({ careers: nextCareers });
+    writeCache({ ...readCache(), careers: nextCareers });
+    try {
+      const docData = fromCareer(c);
+      try {
+        await appwrite.updateDocument("careers", c.id, docData);
+      } catch {
+        await appwrite.createDocument("careers", docData, c.id);
+      }
+    } catch {}
+    try {
+      await callAdminPublish("career", "upsert", fromCareer(c));
+    } catch {}
   },
   removeCareer: async (id) => {
-    await callAdminPublish("career", "delete", { id });
-    await get().refresh();
+    const nextCareers = get().careers.filter((x) => x.id !== id);
+    set({ careers: nextCareers });
+    writeCache({ ...readCache(), careers: nextCareers });
+    try {
+      await appwrite.deleteDocument("careers", id);
+    } catch {}
+    try {
+      await callAdminPublish("career", "delete", { id });
+    } catch {}
   },
   saveOpportunity: async (o) => {
     const opps = get().opportunities;
@@ -1956,6 +2002,14 @@ export const useApp = create<State>()((set, get) => ({
     set({ opportunities: nextOpps });
     writeCache({ ...readCache(), opportunities: nextOpps });
     try {
+      const docData = fromOpportunity(o);
+      try {
+        await appwrite.updateDocument("opportunities", o.id, docData);
+      } catch {
+        await appwrite.createDocument("opportunities", docData, o.id);
+      }
+    } catch {}
+    try {
       await callAdminPublish("opportunity", "upsert", fromOpportunity(o));
     } catch {}
   },
@@ -1963,6 +2017,9 @@ export const useApp = create<State>()((set, get) => ({
     const nextOpps = get().opportunities.filter((item) => item.id !== id);
     set({ opportunities: nextOpps });
     writeCache({ ...readCache(), opportunities: nextOpps });
+    try {
+      await appwrite.deleteDocument("opportunities", id);
+    } catch {}
     try {
       await callAdminPublish("opportunity", "delete", { id });
     } catch {}
@@ -1980,12 +2037,35 @@ export const useApp = create<State>()((set, get) => ({
     await get().removeOpportunity(id);
   },
   saveScholarship: async (s) => {
-    await callAdminPublish("scholarship", "upsert", fromScholarship(s));
-    await get().refresh();
+    const current = get().scholarships;
+    const exists = current.some((x) => x.id === s.id);
+    const nextSchols = exists
+      ? current.map((x) => (x.id === s.id ? s : x))
+      : [s, ...current];
+    set({ scholarships: nextSchols });
+    writeCache({ ...readCache(), scholarships: nextSchols });
+    try {
+      const docData = fromScholarship(s);
+      try {
+        await appwrite.updateDocument("scholarships", s.id, docData);
+      } catch {
+        await appwrite.createDocument("scholarships", docData, s.id);
+      }
+    } catch {}
+    try {
+      await callAdminPublish("scholarship", "upsert", fromScholarship(s));
+    } catch {}
   },
   removeScholarship: async (id) => {
-    await callAdminPublish("scholarship", "delete", { id });
-    await get().refresh();
+    const nextSchols = get().scholarships.filter((x) => x.id !== id);
+    set({ scholarships: nextSchols });
+    writeCache({ ...readCache(), scholarships: nextSchols });
+    try {
+      await appwrite.deleteDocument("scholarships", id);
+    } catch {}
+    try {
+      await callAdminPublish("scholarship", "delete", { id });
+    } catch {}
   },
 
   /* ------------------------ Scholarship Intel ------------------------ */
