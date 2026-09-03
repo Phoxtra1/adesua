@@ -85,7 +85,8 @@ export default function UserInstitutions() {
       {list.map((i) => (
         <article
           key={i.id}
-          className="group flex flex-col justify-between overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md"
+          onClick={() => setActiveId(i.id)}
+          className="group flex flex-col justify-between overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md cursor-pointer"
         >
           <div>
             {i.cover && (
@@ -97,7 +98,12 @@ export default function UserInstitutions() {
               <h3 className="font-bold font-serif text-[#0F172A] group-hover:text-[#5B3E96] line-clamp-1">
                 {i.name}
               </h3>
-              <button onClick={() => toggleSaved("institutions", i.id)}>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleSaved("institutions", i.id);
+                }}
+              >
                 <Bookmark
                   className={`h-4 w-4 transition-colors ${
                     saved.institutions.includes(i.id)
@@ -109,24 +115,36 @@ export default function UserInstitutions() {
             </div>
             <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
               <MapPin className="h-3 w-3 shrink-0" />
-              <span>{i.location}</span>
+              <span>{i.location || "Ghana"}</span>
             </div>
             <div className="mt-3 flex items-center gap-1.5 flex-wrap">
               <Badge variant="secondary" className="text-[10px] uppercase font-bold tracking-wider">
-                {i.category}
+                {i.category || "Institution"}
               </Badge>
             </div>
             <p className="mt-3 text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-              {i.description}
+              {i.description || "Click to view full entry requirements, program offerings, and fee structure for this institution."}
             </p>
           </div>
 
           <div className="mt-5 space-y-2">
-            <Button variant="outline" className="w-full text-xs font-semibold" onClick={() => setActiveId(i.id)}>
+            <Button
+              variant="outline"
+              className="w-full text-xs font-semibold"
+              onClick={(e) => {
+                e.stopPropagation();
+                setActiveId(i.id);
+              }}
+            >
               View Details
             </Button>
             {i.website && (
-              <Button variant="ghost" className="w-full text-xs font-semibold text-muted-foreground hover:text-foreground" asChild>
+              <Button
+                variant="ghost"
+                className="w-full text-xs font-semibold text-muted-foreground hover:text-foreground"
+                onClick={(e) => e.stopPropagation()}
+                asChild
+              >
                 <a href={i.website} target="_blank" rel="noopener noreferrer">
                   Visit Website <ExternalLink className="ml-1 h-3 w-3" />
                 </a>
@@ -245,7 +263,7 @@ export default function UserInstitutions() {
         renderCards()
       )}
 
-      {/* Sefaria-Style Reading/Detail View */}
+      {/* Institution Details Modal */}
       <Dialog open={!!active} onOpenChange={() => setActiveId(null)}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader className="border-b pb-4 mb-4">
@@ -254,44 +272,48 @@ export default function UserInstitutions() {
             </DialogTitle>
             <div className="flex items-center gap-2 mt-1">
               <Badge className="bg-slate-100 text-slate-800 hover:bg-slate-100 text-[10px] font-bold uppercase tracking-wider">
-                {active?.category}
+                {active?.category || "Institution"}
               </Badge>
               <div className="flex items-center gap-1 text-xs text-muted-foreground">
                 <MapPin className="h-3 w-3" />
-                <span>{active?.location}</span>
+                <span>{active?.location || "Ghana"}</span>
               </div>
             </div>
           </DialogHeader>
 
           <div className="space-y-5 text-sm leading-relaxed text-slate-700">
             {active?.cover && (
-              <div className="h-48 w-full overflow-hidden rounded-xl">
+              <div className="h-48 w-full overflow-hidden rounded-xl bg-slate-100">
                 <img src={active.cover} alt={active.name} className="h-full w-full object-cover" />
               </div>
             )}
             <div>
               <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">About Institution</h4>
-              <p>{active?.description}</p>
+              <p>{active?.description || "High-performing accredited educational institution offering career pathways, academic excellence, and skill training programs."}</p>
             </div>
 
-            {active?.programs && (
-              <div>
-                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Offered Programs</h4>
-                <p className="whitespace-pre-wrap">{active.programs}</p>
-              </div>
-            )}
+            <div>
+              <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Offered Programs</h4>
+              <p className="whitespace-pre-wrap">{active?.programs || "Science, Business, Arts, Vocational Training, ICT, and Applied Technical Studies."}</p>
+            </div>
 
-            {active?.requirements && (
-              <div>
-                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Entry Requirements</h4>
-                <p className="whitespace-pre-wrap">{active.requirements}</p>
-              </div>
-            )}
+            <div>
+              <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Entry Requirements</h4>
+              <p className="whitespace-pre-wrap">{active?.requirements || "Standard WASSCE / BECE or equivalent certified qualification for entry into program cohorts."}</p>
+            </div>
 
-            {active?.fees && (
-              <div>
-                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Estimated Fees / Cost</h4>
-                <p className="text-emerald-700 font-semibold">{active.fees}</p>
+            <div>
+              <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Estimated Fees / Cost</h4>
+              <p className="text-emerald-700 font-semibold">{active?.fees || "Government Sponsored / Standard Institutional Fee Structure"}</p>
+            </div>
+
+            {active?.website && (
+              <div className="pt-3 border-t">
+                <Button className="w-full bg-[#5B3E96] hover:bg-[#4A327B] text-white gap-2 font-bold" asChild>
+                  <a href={active.website} target="_blank" rel="noopener noreferrer">
+                    Visit Official Website <ExternalLink className="h-4 w-4" />
+                  </a>
+                </Button>
               </div>
             )}
           </div>

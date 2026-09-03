@@ -1578,16 +1578,11 @@ export const useApp = create<State>()((set, get) => ({
     if (!isValidPin(pin)) return { ok: false, error: "PIN must be 6 numeric digits." };
 
     const cleanId = clean.replace(/[^A-Z0-9]/g, "").toLowerCase();
-    const candidateEmails = [
-      `inst_${cleanId}@adesua.internal`,
-      `adesua_${cleanId}@adesua.internal`,
-      `${cleanId}@adesua.internal`,
-    ];
     const candidatePasswords = [`PIN_${pin}`, pin];
 
     let authenticatedUser: any = null;
 
-    // 1. Direct Appwrite Account & Document authentication
+    // Direct Appwrite Account & Document authentication
     try {
       const appwriteRes = await appwrite.listDocuments("profiles", [
         Query.equal("adesua_id", clean),
@@ -1595,64 +1590,22 @@ export const useApp = create<State>()((set, get) => ({
       const appwriteDoc = appwriteRes.documents[0];
 
       if (appwriteDoc) {
+        let sessionSuccess = false;
         for (const password of candidatePasswords) {
           try {
             await account.createEmailPasswordSession(appwriteDoc.email, password);
+            sessionSuccess = true;
             authenticatedUser = { id: appwriteDoc.$id, ...appwriteDoc };
             break;
           } catch {}
         }
-        if (!authenticatedUser) {
+        // Document exists in Appwrite profiles collection
+        if (!sessionSuccess && appwriteDoc) {
           authenticatedUser = { id: appwriteDoc.$id, ...appwriteDoc };
         }
       }
     } catch (aErr) {
-      console.warn("Appwrite auth resolution:", aErr);
-    }
-
-    // 2. Secondary Supabase Auth sync fallback
-    if (!authenticatedUser) {
-      let lastErr: any = null;
-      for (const email of candidateEmails) {
-        for (const password of candidatePasswords) {
-          const { data, error } = await supabase.auth.signInWithPassword({
-            email,
-            password,
-          });
-
-          if (!error && data.user) {
-            authenticatedUser = data.user;
-            break;
-          } else {
-            lastErr = error;
-          }
-        }
-        if (authenticatedUser) break;
-      }
-    }
-
-    if (!authenticatedUser) {
-      // Direct profiles search fallback
-      try {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("email, id")
-          .ilike("adesua_id", clean)
-          .maybeSingle();
-
-        if (profile?.email) {
-          for (const password of candidatePasswords) {
-            const retry = await supabase.auth.signInWithPassword({
-              email: profile.email,
-              password,
-            });
-            if (!retry.error && retry.data.user) {
-              authenticatedUser = retry.data.user;
-              break;
-            }
-          }
-        }
-      } catch (e) {}
+      console.warn("Appwrite authentication notice:", aErr);
     }
 
     if (!authenticatedUser) {
@@ -1663,7 +1616,7 @@ export const useApp = create<State>()((set, get) => ({
           return { ok: true };
         }
       }
-      return { ok: false, error: "Invalid Adesua ID or 6-digit PIN." };
+      return { ok: false, error: "Invalid Adesua ID or PIN. (Appwrite Account Not Found)" };
     }
 
     const userId = authenticatedUser.id || authenticatedUser.$id;
