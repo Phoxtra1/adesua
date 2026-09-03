@@ -1,4 +1,4 @@
-﻿import { useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useApp, useSaved } from "@/lib/store";
 import { UserLayout } from "./UserLayout";
@@ -43,7 +43,7 @@ const CATEGORY_ICONS: Record<string, any> = {
 
 export default function UserInstitutions() {
   const allInstitutions = useApp((s) => s.institutions);
-  const institutions = useMemo(() => allInstitutions.filter((i) => i.published), [allInstitutions]);
+  const institutions = useMemo(() => allInstitutions.filter((i) => i.published !== false), [allInstitutions]);
   const saved = useSaved();
   const toggleSaved = useApp((s) => s.toggleSaved);
 

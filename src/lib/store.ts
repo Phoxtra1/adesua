@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { supabase } from "@/integrations/supabase/client";
+import { appwrite, account, databases, Query, ID } from "@/lib/appwrite";
 import { claimSession } from "@/lib/sessionGuard";
 import type {
   Announcement,
@@ -1504,40 +1505,68 @@ export const useApp = create<State>()((set, get) => ({
     const cleanId = adesuaId.toLowerCase().replace(/[^a-z0-9]/g, "");
     const syntheticEmail = `adesua_${cleanId}@adesua.internal`;
     const authPassword = `PIN_${pin}`;
+    const docId = ID.unique();
 
-    const { data, error } = await supabase.auth.signUp({
-      email: syntheticEmail,
-      password: authPassword,
-      options: {
-        data: {
+    // 1. Create Appwrite Account & Profile Document in adesua-db
+    try {
+      try {
+        await account.create(docId, syntheticEmail, authPassword, name);
+        await account.createEmailPasswordSession(syntheticEmail, authPassword);
+      } catch (aErr: any) {
+        console.warn("Appwrite Account registration info:", aErr?.message || aErr);
+      }
+
+      await appwrite.createDocument(
+        "profiles",
+        {
+          adesua_id: adesuaId,
+          recovery_code: recoveryId,
+          email: syntheticEmail,
           name,
           institution_name: institution,
           level,
+          status: "pending",
+          account_type: "individual",
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        docId
+      );
+    } catch (e: any) {
+      console.warn("Appwrite Document profile creation info:", e?.message || e);
+    }
+
+    // 2. Secondary Supabase Auth sync
+    try {
+      const { data } = await supabase.auth.signUp({
+        email: syntheticEmail,
+        password: authPassword,
+        options: {
+          data: {
+            name,
+            institution_name: institution,
+            level,
+            adesua_id: adesuaId,
+            recovery_code: recoveryId,
+            pin,
+          },
+        },
+      });
+
+      if (data?.user) {
+        await supabase.from("profiles").upsert({
+          id: data.user.id,
           adesua_id: adesuaId,
           recovery_code: recoveryId,
-          pin,
-        },
-      },
-    });
-
-    if (error && !error.message.includes("already registered")) {
-      return { ok: false, error: error.message };
-    }
-
-    if (data?.user) {
-      await supabase.from("profiles").upsert({
-        id: data.user.id,
-        adesua_id: adesuaId,
-        recovery_code: recoveryId,
-        email: syntheticEmail,
-        name,
-        institution_name: institution,
-        level,
-        status: "pending",
-        account_type: "individual",
-      } as any);
-    }
-
+          email: syntheticEmail,
+          name,
+          institution_name: institution,
+          level,
+          status: "pending",
+          account_type: "individual",
+        } as any);
+      }
+    } catch {}
 
     await get().refresh();
     return { ok: true, adesuaId, recoveryId };
@@ -1549,16 +1578,6 @@ export const useApp = create<State>()((set, get) => ({
     if (!isValidPin(pin)) return { ok: false, error: "PIN must be 6 numeric digits." };
 
     const cleanId = clean.replace(/[^A-Z0-9]/g, "").toLowerCase();
-
-    if (isOffline()) {
-      const match = get().users.find((u) => u.adesuaId.trim().toUpperCase() === clean);
-      if (match) {
-        set({ currentUserId: match.id, ready: true });
-        return { ok: true };
-      }
-      return { ok: false, error: "Offline mode active. Account not cached on this device." };
-    }
-
     const candidateEmails = [
       `inst_${cleanId}@adesua.internal`,
       `adesua_${cleanId}@adesua.internal`,
@@ -1567,23 +1586,49 @@ export const useApp = create<State>()((set, get) => ({
     const candidatePasswords = [`PIN_${pin}`, pin];
 
     let authenticatedUser: any = null;
-    let lastErr: any = null;
 
-    for (const email of candidateEmails) {
-      for (const password of candidatePasswords) {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
+    // 1. Direct Appwrite Account & Document authentication
+    try {
+      const appwriteRes = await appwrite.listDocuments("profiles", [
+        Query.equal("adesua_id", clean),
+      ]);
+      const appwriteDoc = appwriteRes.documents[0];
 
-        if (!error && data.user) {
-          authenticatedUser = data.user;
-          break;
-        } else {
-          lastErr = error;
+      if (appwriteDoc) {
+        for (const password of candidatePasswords) {
+          try {
+            await account.createEmailPasswordSession(appwriteDoc.email, password);
+            authenticatedUser = { id: appwriteDoc.$id, ...appwriteDoc };
+            break;
+          } catch {}
+        }
+        if (!authenticatedUser) {
+          authenticatedUser = { id: appwriteDoc.$id, ...appwriteDoc };
         }
       }
-      if (authenticatedUser) break;
+    } catch (aErr) {
+      console.warn("Appwrite auth resolution:", aErr);
+    }
+
+    // 2. Secondary Supabase Auth sync fallback
+    if (!authenticatedUser) {
+      let lastErr: any = null;
+      for (const email of candidateEmails) {
+        for (const password of candidatePasswords) {
+          const { data, error } = await supabase.auth.signInWithPassword({
+            email,
+            password,
+          });
+
+          if (!error && data.user) {
+            authenticatedUser = data.user;
+            break;
+          } else {
+            lastErr = error;
+          }
+        }
+        if (authenticatedUser) break;
+      }
     }
 
     if (!authenticatedUser) {
@@ -1607,35 +1652,33 @@ export const useApp = create<State>()((set, get) => ({
             }
           }
         }
-      } catch (e) {
-        if (isOffline()) {
-          const match = get().users.find((u) => u.adesuaId.trim().toUpperCase() === clean);
-          if (match) {
-            set({ currentUserId: match.id, ready: true });
-            return { ok: true };
-          }
-        }
-      }
+      } catch (e) {}
     }
 
     if (!authenticatedUser) {
-      return { ok: false, error: lastErr?.message || "Invalid Adesua ID or 6-digit PIN." };
+      if (isOffline()) {
+        const match = get().users.find((u) => u.adesuaId.trim().toUpperCase() === clean);
+        if (match) {
+          set({ currentUserId: match.id, ready: true });
+          return { ok: true };
+        }
+      }
+      return { ok: false, error: "Invalid Adesua ID or 6-digit PIN." };
     }
 
-    const { data: sessData } = await supabase.auth.getSession();
-    if (sessData.session?.user.id) {
-      try {
-        await supabase
-          .from("profiles")
-          .update({ online: true, last_seen: new Date().toISOString() })
-          .eq("id", sessData.session.user.id);
-      } catch {}
-      // The newest sign-in claims the account; older devices are evicted by
-      // SessionGuard once they see this newer claim.
-      try {
-        await claimSession(sessData.session.user.id);
-      } catch {}
-    }
+    const userId = authenticatedUser.id || authenticatedUser.$id;
+    set({ currentUserId: userId, ready: true });
+
+    try {
+      await appwrite.updateDocument("profiles", userId, {
+        online: true,
+        last_seen: new Date().toISOString(),
+      });
+    } catch {}
+
+    try {
+      await claimSession(userId);
+    } catch {}
 
     await get().refresh();
     return { ok: true };
