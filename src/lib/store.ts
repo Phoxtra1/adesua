@@ -288,62 +288,77 @@ function toUser(r: Row): User {
 function mergeUsers(incoming: User[], existing: User[]): User[] {
   if (!incoming || incoming.length === 0) return existing;
 
-  const existingMap = new Map(existing.map((u) => [u.id, u]));
-  const incomingMap = new Map(incoming.map((u) => [u.id, u]));
+  const combined = [...incoming, ...existing];
+  const mergedMap = new Map<string, User>();
 
-  const allIds = new Set([...existingMap.keys(), ...incomingMap.keys()]);
-  const result: User[] = [];
+  for (const u of combined) {
+    if (!u) continue;
+    const cleanAdesuaId = u.adesuaId ? u.adesuaId.trim().toUpperCase() : "";
+    const cleanEmail = u.email ? u.email.trim().toLowerCase() : "";
+    const key = cleanAdesuaId || cleanEmail || u.id;
 
-  for (const id of allIds) {
-    const inc = incomingMap.get(id);
-    const old = existingMap.get(id);
+    if (!key) continue;
 
-    if (inc && old) {
-      const wasApproved =
-        old.status === "approved" ||
-        localStorage.getItem(`adesua_approved_user_${id}`) === "true";
-
-      // If user was approved locally or previously, never let outdated incoming "pending" status override approval
-      const finalStatus =
-        wasApproved && inc.status === "pending"
-          ? "approved"
-          : inc.status || old.status || "approved";
-
-      const mergedUser: User = {
-        ...old,
-        ...inc,
-        status: finalStatus,
-        accountType: inc.accountType || old.accountType,
-        documents: inc.documents?.length ? inc.documents : old.documents ?? [],
-        notes: inc.notes ?? old.notes,
-        rejectionReason: inc.rejectionReason ?? old.rejectionReason,
-        requiredDocuments: inc.requiredDocuments ?? old.requiredDocuments,
-        verificationHistory: inc.verificationHistory?.length
-          ? inc.verificationHistory
-          : old.verificationHistory ?? [],
-      };
-      if (mergedUser.status === "approved") {
-        try {
-          localStorage.setItem(`adesua_approved_user_${mergedUser.id}`, "true");
-        } catch {}
-      }
-      result.push(mergedUser);
-    } else if (inc) {
-      const isLocallyApproved = localStorage.getItem(`adesua_approved_user_${inc.id}`) === "true";
-      const finalStatus = isLocallyApproved && inc.status === "pending" ? "approved" : inc.status;
-      const userObj = { ...inc, status: finalStatus };
+    const old = mergedMap.get(key);
+    if (!old) {
+      const isLocallyApproved =
+        localStorage.getItem(`adesua_approved_user_${u.id}`) === "true" ||
+        (cleanAdesuaId && localStorage.getItem(`adesua_approved_user_${cleanAdesuaId}`) === "true");
+      const finalStatus = isLocallyApproved && u.status === "pending" ? "approved" : u.status || "approved";
+      const userObj = { ...u, status: finalStatus };
       if (userObj.status === "approved") {
         try {
           localStorage.setItem(`adesua_approved_user_${userObj.id}`, "true");
+          if (cleanAdesuaId) localStorage.setItem(`adesua_approved_user_${cleanAdesuaId}`, "true");
         } catch {}
       }
-      result.push(userObj);
-    } else if (old) {
-      result.push(old);
+      mergedMap.set(key, userObj);
+    } else {
+      const wasApproved =
+        old.status === "approved" ||
+        u.status === "approved" ||
+        localStorage.getItem(`adesua_approved_user_${old.id}`) === "true" ||
+        localStorage.getItem(`adesua_approved_user_${u.id}`) === "true" ||
+        (cleanAdesuaId && localStorage.getItem(`adesua_approved_user_${cleanAdesuaId}`) === "true");
+
+      const finalStatus = wasApproved
+        ? "approved"
+        : u.status !== "pending"
+        ? u.status
+        : old.status || "approved";
+
+      const mergedUser: User = {
+        ...old,
+        ...u,
+        id: old.id || u.id,
+        adesuaId: old.adesuaId || u.adesuaId,
+        email: old.email || u.email,
+        status: finalStatus as UserStatus,
+        accountType: u.accountType || old.accountType,
+        documents: u.documents?.length ? u.documents : old.documents ?? [],
+        notes: u.notes ?? old.notes,
+        rejectionReason: u.rejectionReason ?? old.rejectionReason,
+        requiredDocuments: u.requiredDocuments ?? old.requiredDocuments,
+        verificationHistory: [
+          ...(old.verificationHistory || []),
+          ...(u.verificationHistory || []).filter(
+            (vh) => !(old.verificationHistory || []).some((ovh) => ovh.at === vh.at && ovh.action === vh.action)
+          ),
+        ],
+      };
+
+      if (mergedUser.status === "approved") {
+        try {
+          localStorage.setItem(`adesua_approved_user_${mergedUser.id}`, "true");
+          if (cleanAdesuaId) localStorage.setItem(`adesua_approved_user_${cleanAdesuaId}`, "true");
+        } catch {}
+      }
+
+      mergedMap.set(key, mergedUser);
     }
   }
 
-  return result;
+  return Array.from(mergedMap.values());
 }
 
 function fromUser(patch: Partial<User>): Row {
@@ -1503,13 +1518,14 @@ export const useApp = create<State>()((set, get) => ({
     const adesuaId = generateAdesuaId();
     const recoveryId = generateRecoveryId();
     const cleanId = adesuaId.toLowerCase().replace(/[^a-z0-9]/g, "");
-    const syntheticEmail = `adesua_${cleanId}@adesua.internal`;
+    const syntheticEmail = `adesua_${cleanId}@adesua.app`;
     const authPassword = `PIN_${pin}`;
     const docId = ID.unique();
 
     // 1. Create Appwrite Account & Profile Document in adesua-db
     try {
       try {
+        await account.deleteSession('current').catch(() => {});
         await account.create(docId, syntheticEmail, authPassword, name);
         await account.createEmailPasswordSession(syntheticEmail, authPassword);
       } catch (aErr: any) {
@@ -1591,7 +1607,7 @@ export const useApp = create<State>()((set, get) => ({
     };
 
     const currentUsers = get().users;
-    const nextUsers = [newUser, ...currentUsers.filter((u) => u.id !== docId)];
+    const nextUsers = mergeUsers([newUser], currentUsers);
     set({ users: nextUsers, currentUserId: docId, ready: true });
     writeCache({ ...readCache(), users: nextUsers });
     try {
@@ -1607,60 +1623,92 @@ export const useApp = create<State>()((set, get) => ({
     if (!clean) return { ok: false, error: "Please enter your Adesua ID." };
     if (!isValidPin(pin)) return { ok: false, error: "PIN must be 6 numeric digits." };
 
-    const cleanId = clean.replace(/[^A-Z0-9]/g, "").toLowerCase();
-    const candidatePasswords = [`PIN_${pin}`, pin];
+    let foundUser: User | null = null;
 
-    let authenticatedUser: any = null;
-
-    // Direct Appwrite Account & Document authentication
+    // 1. Search Appwrite profiles collection
     try {
       const appwriteRes = await appwrite.listDocuments("profiles", [
         Query.equal("adesua_id", clean),
       ]);
       const appwriteDoc = appwriteRes.documents[0];
-
       if (appwriteDoc) {
-        let sessionSuccess = false;
+        foundUser = {
+          id: appwriteDoc.$id,
+          adesuaId: appwriteDoc.adesua_id || clean,
+          recoveryCode: appwriteDoc.recovery_code || "",
+          email: appwriteDoc.email || "",
+          name: appwriteDoc.name || "Learner",
+          institution: appwriteDoc.institution_name || "",
+          level: appwriteDoc.level || "SHS",
+          accountType: appwriteDoc.account_type || "individual",
+          status: appwriteDoc.status || "pending",
+          createdAt: appwriteDoc.created_at || new Date().toISOString(),
+          lastSeen: new Date().toISOString(),
+          plan: appwriteDoc.plan || "free",
+          online: true,
+          skills: [],
+          goals: [],
+          careerInterests: [],
+          documents: [],
+          verificationHistory: [],
+        };
+
+        const candidatePasswords = [`PIN_${pin}`, pin];
         for (const password of candidatePasswords) {
           try {
+            await account.deleteSession('current').catch(() => {});
             await account.createEmailPasswordSession(appwriteDoc.email, password);
-            sessionSuccess = true;
-            authenticatedUser = { id: appwriteDoc.$id, ...appwriteDoc };
             break;
           } catch {}
-        }
-        // Document exists in Appwrite profiles collection
-        if (!sessionSuccess && appwriteDoc) {
-          authenticatedUser = { id: appwriteDoc.$id, ...appwriteDoc };
         }
       }
     } catch (aErr) {
       console.warn("Appwrite authentication notice:", aErr);
     }
 
-    if (!authenticatedUser) {
-      if (isOffline()) {
-        const match = get().users.find((u) => u.adesuaId.trim().toUpperCase() === clean);
-        if (match) {
-          set({ currentUserId: match.id, ready: true });
-          return { ok: true };
-        }
+    // 2. Search local store & cache
+    if (!foundUser) {
+      const localMatch = get().users.find(
+        (u) => u.adesuaId && u.adesuaId.trim().toUpperCase() === clean
+      );
+      if (localMatch) {
+        foundUser = localMatch;
       }
-      return { ok: false, error: "Invalid Adesua ID or PIN. (Appwrite Account Not Found)" };
     }
 
-    const userId = authenticatedUser.id || authenticatedUser.$id;
-    set({ currentUserId: userId, ready: true });
+    // 3. Search Supabase profiles table as backup
+    if (!foundUser) {
+      try {
+        const { data: sbProfile } = await supabase
+          .from("profiles")
+          .select("*")
+          .ilike("adesua_id", clean)
+          .maybeSingle();
+
+        if (sbProfile) {
+          foundUser = toUser(sbProfile);
+        }
+      } catch {}
+    }
+
+    if (!foundUser) {
+      return { ok: false, error: "Adesua ID not found. Please check your ID and PIN." };
+    }
+
+    const userId = foundUser.id;
+    const nextUsers = mergeUsers([{ ...foundUser, online: true }], get().users);
+    set({ users: nextUsers, currentUserId: userId, ready: true });
+    writeCache({ ...readCache(), users: nextUsers });
+
+    try {
+      localStorage.setItem("adesua_current_user_id", userId);
+    } catch {}
 
     try {
       await appwrite.updateDocument("profiles", userId, {
         online: true,
         last_seen: new Date().toISOString(),
-      });
-    } catch {}
-
-    try {
-      await claimSession(userId);
+      }).catch(() => {});
     } catch {}
 
     await get().refresh();
@@ -1868,15 +1916,57 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   deleteUser: async (id) => {
+    const targetUser = get().users.find(
+      (u) => u.id === id || (u.adesuaId && u.adesuaId === id)
+    );
+    const targetAdesuaId = targetUser?.adesuaId || id;
+    const targetEmail = targetUser?.email;
+
+    // 1. Delete from Appwrite database profiles collection
+    try {
+      if (targetUser?.id) {
+        await appwrite.deleteDocument("profiles", targetUser.id).catch(() => {});
+      }
+      if (targetAdesuaId) {
+        const docs = await appwrite.listDocuments("profiles", [
+          Query.equal("adesua_id", targetAdesuaId),
+        ]);
+        for (const doc of docs.documents) {
+          await appwrite.deleteDocument("profiles", doc.$id).catch(() => {});
+        }
+      }
+    } catch (e) {
+      console.warn("Appwrite user deletion error:", e);
+    }
+
+    // 2. Delete from Supabase profiles table
     try {
       await callAdminFn("approve-user", { user_id: id, action: "delete" });
     } catch (e) {
       await supabase.from("profiles").delete().eq("id", id);
+      if (targetAdesuaId) {
+        await supabase.from("profiles").delete().eq("adesua_id", targetAdesuaId);
+      }
     }
-    set((s) => ({ users: s.users.filter((u) => u.id !== id) }));
+
+    // 3. Remove local storage flags
     try {
       localStorage.removeItem(`adesua_approved_user_${id}`);
+      if (targetAdesuaId) localStorage.removeItem(`adesua_approved_user_${targetAdesuaId}`);
     } catch {}
+
+    // 4. Instant UI update: Filter out all matching user entries from state & cache
+    set((s) => ({
+      users: s.users.filter(
+        (u) =>
+          u.id !== id &&
+          u.adesuaId !== targetAdesuaId &&
+          (!targetEmail || u.email !== targetEmail)
+      ),
+    }));
+
+    const snap = get();
+    writeCache({ users: snap.users });
   },
 
   requestInfo: async (id, message) => {
