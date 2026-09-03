@@ -1568,6 +1568,36 @@ export const useApp = create<State>()((set, get) => ({
       }
     } catch {}
 
+    // 3. Populate active user session in Zustand state & local cache
+    const newUser: User = {
+      id: docId,
+      adesuaId: adesuaId,
+      recoveryCode: recoveryId,
+      email: syntheticEmail,
+      name,
+      institution,
+      level,
+      accountType: "individual",
+      status: "pending",
+      createdAt: new Date().toISOString(),
+      lastSeen: new Date().toISOString(),
+      plan: "free",
+      online: true,
+      skills: [],
+      goals: [],
+      careerInterests: [],
+      documents: [],
+      verificationHistory: [],
+    };
+
+    const currentUsers = get().users;
+    const nextUsers = [newUser, ...currentUsers.filter((u) => u.id !== docId)];
+    set({ users: nextUsers, currentUserId: docId, ready: true });
+    writeCache({ ...readCache(), users: nextUsers });
+    try {
+      localStorage.setItem("adesua_current_user_id", docId);
+    } catch {}
+
     await get().refresh();
     return { ok: true, adesuaId, recoveryId };
   },
