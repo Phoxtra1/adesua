@@ -1,13 +1,3 @@
-/**
- * Dipa Intelligence Weekly Rate Limiting & Quota Management Service.
- *
- * Each category (Careers, Opportunities, Scholarships) carries its own 10 items/week quota limit,
- * yielding 30 total combined discoveries allowed per week.
- *
- * The quota is DERIVED live from the actual intelligence records discovered during the
- * current week across Careers, Opportunities and Scholarships, synchronized with the persistent ledger.
- */
-
 import { normalizeEntityName, normalizeUrl } from "./dipaDeduplicationUtils";
 
 export interface DipaWeeklyQuotaState {
@@ -88,11 +78,7 @@ export function saveDipaLedger(ledger: DipaLedgerRecord[]): void {
 
 /** Records a discovery or publication event into the persistent Dipa ledger. */
 export function recordDipaLedgerAction(
-<<<<<<< HEAD
   category: DipaCategory,
-=======
-  category: "careers" | "opportunities" | "scholarships" | "institutions",
->>>>>>> 3bfd586 (feat: Appwrite backend migration and Dipa quota hardening)
   action: "DISCOVERED" | "PUBLISHED",
   signature: string
 ): void {
@@ -182,11 +168,7 @@ export function computeDipaWeeklyQuota(sources: DipaQuotaSources): DipaWeeklyQuo
  */
 export function computeRemainingWeeklyQuota(
   sources: DipaQuotaSources,
-<<<<<<< HEAD
   category?: DipaCategory
-=======
-  category?: "careers" | "opportunities" | "scholarships" | "institutions"
->>>>>>> 3bfd586 (feat: Appwrite backend migration and Dipa quota hardening)
 ): number {
   const quota = computeDipaWeeklyQuota(sources);
   if (category) {
