@@ -78,7 +78,7 @@ export const appwrite = {
   // Storage Helpers
   getFileViewUrl(bucketId: string, fileId: string) {
     try {
-      return storage.getFileView(bucketId, fileId).href;
+      return String(storage.getFileView(bucketId, fileId));
     } catch {
       return '';
     }

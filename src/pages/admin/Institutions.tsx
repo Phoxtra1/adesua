@@ -42,7 +42,7 @@ export default function AdminInstitutions() {
 
   // Institution Intel hooks
   const institutionIntelRecords = useApp((s) => s.institutionIntel);
-  const runDipaScan = useApp((s) => s.runDipaInstitutionIntelScan);
+  const runDipaScan = useApp((s) => s.runDipaInstitutionScan);
   const updateIntelStatus = useApp((s) => s.updateInstitutionIntelStatus);
   const removeIntelRecord = useApp((s) => s.removeInstitutionIntel);
   const createFromIntel = useApp((s) => s.createInstitutionFromIntel);

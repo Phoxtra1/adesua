@@ -658,6 +658,7 @@ const emptySaved: SavedState = {
   careers: [],
   scholarships: [],
   opportunities: [],
+  institutions: [],
 };
 
 const planRank = { none: 0, basic: 1, growth: 2, pro: 3 } as const;
@@ -1326,9 +1327,6 @@ export const useApp = create<State>()((set, get) => ({
         careerIntel: snap.careerIntel,
         opportunityIntel: snap.opportunityIntel,
         institutionIntel: snap.institutionIntel,
-        scholarshipIntel: snap.scholarshipIntel,
-        careerIntel: snap.careerIntel,
-        opportunityIntel: snap.opportunityIntel,
         announcements: snap.announcements,
         users: snap.users,
         metrics: snap.metrics,
@@ -1606,7 +1604,7 @@ export const useApp = create<State>()((set, get) => ({
       status: "pending",
       createdAt: new Date().toISOString(),
       lastSeen: new Date().toISOString(),
-      plan: "free",
+      plan: "none",
       online: true,
       skills: [],
       goals: [],
