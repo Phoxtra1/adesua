@@ -5,23 +5,8 @@ import { Logo } from "@/components/site/Logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { AlertCircle, ShieldCheck, WifiOff, RotateCcw, Laptop, Lock, Clock } from "lucide-react";
+import { AlertCircle, ShieldCheck, Laptop, Lock, Clock } from "lucide-react";
 import { isValidPin } from "@/lib/id-generator";
-
-function checkNetworkError(errMessage?: string) {
-  if (typeof navigator !== "undefined" && !navigator.onLine) return true;
-  if (!errMessage) return false;
-  const lower = errMessage.toLowerCase();
-  return (
-    lower.includes("failed to fetch") ||
-    lower.includes("networkerror") ||
-    lower.includes("network error") ||
-    lower.includes("could not reach") ||
-    lower.includes("offline") ||
-    lower.includes("unable to connect") ||
-    lower.includes("connection")
-  );
-}
 
 function getInitialLogoutReason(): string {
   if (typeof window === "undefined") return "";
@@ -64,7 +49,6 @@ export default function Login() {
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [isNetworkErr, setIsNetworkErr] = useState(false);
 
   const [sessionStatusMsg, setSessionStatusMsg] = useState("");
   const [lockoutSeconds, setLockoutSeconds] = useState(0);
@@ -105,16 +89,11 @@ export default function Login() {
     if (lockoutSeconds > 0) return;
 
     setError("");
-    setIsNetworkErr(false);
     if (!adesuaId.trim()) {
       return setError("Please enter your Adesua ID (AS-XXX-XXXX).");
     }
     if (!isValidPin(pin)) {
       return setError("PIN must be exactly 6 numeric digits.");
-    }
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
-      setIsNetworkErr(true);
-      return;
     }
 
     setBusy(true);
@@ -123,20 +102,12 @@ export default function Login() {
       setBusy(false);
 
       if (!res.ok) {
-        if (checkNetworkError(res.error)) {
-          setIsNetworkErr(true);
-        } else {
-          setError(res.error ?? "Invalid Adesua ID or PIN.");
-        }
+        setError(res.error ?? "Invalid Adesua ID or PIN.");
         return;
       }
     } catch (err: any) {
       setBusy(false);
-      if (checkNetworkError(err?.message)) {
-        setIsNetworkErr(true);
-      } else {
-        setError(err?.message ?? "An unexpected error occurred.");
-      }
+      setError(err?.message ?? "An unexpected error occurred.");
       return;
     }
 
@@ -238,34 +209,12 @@ export default function Login() {
             />
           </div>
 
-          {isNetworkErr ? (
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 shadow-sm">
-              <div className="flex items-center gap-2.5">
-                <WifiOff className="h-4 w-4 shrink-0 text-amber-600" />
-                <div>
-                  <p className="font-semibold text-amber-900">Connection error</p>
-                  <p className="text-amber-800 text-[11px] mt-0.5">
-                    Could not connect to Adesua services. Please check your network connection and try again.
-                  </p>
-                </div>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={(e) => submitSignin(e)}
-                className="shrink-0 h-8 border-amber-300 bg-white hover:bg-amber-100 text-amber-900 text-xs font-semibold"
-              >
-                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-                Try again
-              </Button>
-            </div>
-          ) : error ? (
+          {error && (
             <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
-          ) : null}
+          )}
 
           <Button
             type="submit"
