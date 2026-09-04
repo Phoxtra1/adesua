@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { supabase } from "@/integrations/supabase/client";
 import { appwrite, account, databases, Query, ID } from "@/lib/appwrite";
+import { deleteAppwriteUserAccount, resetPinWithRecoveryCodeServer } from "./appwriteServer";
 import { claimSession } from "@/lib/sessionGuard";
 import type {
   Announcement,
@@ -252,19 +253,21 @@ function writeDemoVideoPrefs(p: DemoVideoPrefs) {
 type Row = Record<string, any>;
 
 function toUser(r: Row): User {
+  const docId = r.$id || r.id;
+  const createdAt = r.$createdAt || r.created_at || new Date().toISOString();
   return {
-    id: r.id,
+    id: docId,
     adesuaId: r.adesua_id ?? "",
     recoveryCode: r.recovery_code ?? r.recovery_id ?? "",
     email: r.email ?? "",
     name: r.name ?? "",
     institution: r.institution_name ?? "",
-    level: r.level,
-    accountType: r.account_type,
-    status: r.status,
-    createdAt: r.created_at,
-    lastSeen: r.last_seen,
-    plan: r.plan,
+    level: r.level || "SHS",
+    accountType: r.account_type || "individual",
+    status: r.status || "pending",
+    createdAt: createdAt,
+    lastSeen: r.last_seen || createdAt,
+    plan: r.plan || "free",
     photo: r.photo_url ?? undefined,
     bio: r.bio ?? undefined,
     skills: r.skills ?? [],
@@ -378,9 +381,11 @@ function fromUser(patch: Partial<User>): Row {
 }
 
 function toBook(r: Row): Book {
+  const docId = r.$id || r.id;
+  const createdAt = r.$createdAt || r.created_at || new Date().toISOString();
   const rawText = r.raw_content ?? r.raw ?? "";
   return {
-    id: r.id,
+    id: docId,
     title: r.title,
     author: r.author ?? "",
     kind: r.kind,
@@ -400,8 +405,8 @@ function toBook(r: Row): Book {
     customApplySolve: r.custom_apply_solve ?? undefined,
     customReflection: r.custom_reflection ?? undefined,
     customLeadershipScenario: r.custom_leadership_scenario ?? undefined,
-    createdAt: r.created_at,
-    updatedAt: r.updated_at,
+    createdAt: createdAt,
+    updatedAt: r.updated_at || createdAt,
     versions: r.versions ?? [],
     access: r.access,
     lessonSource: r.lesson_source ?? undefined,
@@ -443,8 +448,10 @@ function fromBook(b: Book): Row {
 }
 
 function toCareer(r: Row): Career {
+  const docId = r.$id || r.id;
+  const createdAt = r.$createdAt || r.created_at || new Date().toISOString();
   return {
-    id: r.id,
+    id: docId,
     name: r.name,
     category: r.category ?? undefined,
     focusPrograms: r.focus_programs ?? "",
@@ -462,7 +469,7 @@ function toCareer(r: Row): Career {
     jurisdictions: r.jurisdictions ?? "",
     published: !!r.published,
     customThinkDeeper: r.custom_think_deeper ?? undefined,
-    createdAt: r.created_at,
+    createdAt: createdAt,
   };
 }
 function fromCareer(c: Career): Row {
@@ -489,8 +496,10 @@ function fromCareer(c: Career): Row {
 }
 
 function toOpportunity(r: Row): Opportunity {
+  const docId = r.$id || r.id;
+  const createdAt = r.$createdAt || r.created_at || new Date().toISOString();
   return {
-    id: r.id,
+    id: docId,
     name: r.name ?? r.opportunity_name ?? "",
     provider: r.provider ?? r.organization ?? "",
     category: r.category ?? "General Opportunity",
@@ -512,9 +521,9 @@ function toOpportunity(r: Row): Opportunity {
     contactEmail: r.contact_email ?? r.email ?? "",
     contactPage: r.contact_page ?? "",
     sourceUrl: r.source_url ?? "",
-    dateDiscovered: r.date_discovered ?? r.created_at ?? new Date().toISOString(),
-    lastVerifiedDate: r.last_verified_date ?? r.updated_at ?? new Date().toISOString(),
-    createdAt: r.created_at ?? new Date().toISOString(),
+    dateDiscovered: r.date_discovered ?? createdAt,
+    lastVerifiedDate: r.last_verified_date ?? r.updated_at ?? createdAt,
+    createdAt: createdAt,
   };
 }
 function fromOpportunity(o: Opportunity): Row {
@@ -547,8 +556,10 @@ function fromOpportunity(o: Opportunity): Row {
 }
 
 function toScholarship(r: Row): Scholarship {
+  const docId = r.$id || r.id;
+  const createdAt = r.$createdAt || r.created_at || new Date().toISOString();
   return {
-    id: r.id,
+    id: docId,
     name: r.name,
     location: r.location ?? "",
     category: r.category ?? "",
@@ -560,7 +571,7 @@ function toScholarship(r: Row): Scholarship {
     duration: r.duration ?? "",
     funding: r.funding,
     published: !!r.published,
-    createdAt: r.created_at,
+    createdAt: createdAt,
     openingAt: r.opening_at ?? undefined,
     closingAt: r.closing_at ?? undefined,
   };
@@ -585,8 +596,10 @@ function fromScholarship(s: Scholarship): Row {
 }
 
 function toSchool(r: Row): Institution {
+  const docId = r.$id || r.id;
+  const createdAt = r.$createdAt || r.created_at || new Date().toISOString();
   return {
-    id: r.id,
+    id: docId,
     name: r.name,
     location: r.location ?? "",
     category: r.category ?? "",
@@ -597,7 +610,7 @@ function toSchool(r: Row): Institution {
     description: r.description ?? "",
     fees: r.fees ?? "",
     published: !!r.published,
-    createdAt: r.created_at,
+    createdAt: createdAt,
   };
 }
 function fromSchool(i: Institution): Row {
@@ -617,25 +630,29 @@ function fromSchool(i: Institution): Row {
 }
 
 function toAnnouncement(r: Row): Announcement {
+  const docId = r.$id || r.id;
+  const createdAt = r.$createdAt || r.created_at || new Date().toISOString();
   return {
-    id: r.id,
+    id: docId,
     title: r.title,
     body: r.body ?? "",
     audience: r.audience === "all" ? "all" : [r.audience],
     status: r.status,
     scheduledFor: r.scheduled_for ?? undefined,
-    createdAt: r.created_at,
+    createdAt: createdAt,
   };
 }
 
 function toNotification(r: Row): Notification {
+  const docId = r.$id || r.id;
+  const createdAt = r.$createdAt || r.created_at || new Date().toISOString();
   return {
-    id: r.id,
+    id: docId,
     audience: r.to_admin ? "admin" : (r.user_id ?? "all"),
     kind: r.kind,
     title: r.title,
     body: r.body ?? "",
-    createdAt: r.created_at,
+    createdAt: createdAt,
     read: !!r.read,
     needsResponse: !!r.needs_response,
     response: r.response ?? undefined,
@@ -1754,24 +1771,7 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   resetPinWithRecoveryId: async (recoveryIdInput, newPin) => {
-    const cleanRec = recoveryIdInput.trim().toUpperCase();
-    if (!cleanRec) return { ok: false, error: "Please enter your Recovery ID." };
-    if (!isValidPin(newPin))
-      return { ok: false, error: "New PIN must be 6 numeric digits." };
-
-    try {
-      const payload = await callAdminFn<{ ok?: boolean; error?: string }>("reset-pin", {
-        recovery_code: cleanRec,
-        new_pin: newPin,
-      });
-      if (!payload?.ok) {
-        return { ok: false, error: payload?.error ?? "Could not reset your PIN." };
-      }
-      return { ok: true };
-    } catch (e: any) {
-      return { ok: false, error: e?.message || "Recovery details did not match any account." };
-    }
-
+    return await resetPinWithRecoveryCodeServer(recoveryIdInput, newPin);
   },
 
 
@@ -1964,7 +1964,12 @@ export const useApp = create<State>()((set, get) => ({
     const targetAdesuaId = targetUser?.adesuaId || id;
     const targetEmail = targetUser?.email;
 
-    // 1. Delete from Appwrite database profiles collection
+    // 1. Delete Appwrite User Auth account using secret API Key
+    if (targetUser?.id) {
+      await deleteAppwriteUserAccount(targetUser.id).catch(() => {});
+    }
+
+    // 2. Delete from Appwrite database profiles collection
     try {
       if (targetUser?.id) {
         await appwrite.deleteDocument("profiles", targetUser.id).catch(() => {});
@@ -1979,16 +1984,6 @@ export const useApp = create<State>()((set, get) => ({
       }
     } catch (e) {
       console.warn("Appwrite user deletion error:", e);
-    }
-
-    // 2. Delete from Supabase profiles table
-    try {
-      await callAdminFn("approve-user", { user_id: id, action: "delete" });
-    } catch (e) {
-      await supabase.from("profiles").delete().eq("id", id);
-      if (targetAdesuaId) {
-        await supabase.from("profiles").delete().eq("adesua_id", targetAdesuaId);
-      }
     }
 
     // 3. Remove local storage flags
@@ -2704,29 +2699,16 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   uploadCover: async (file) => {
-    const path = `${crypto.randomUUID()}-${file.name}`;
     try {
-      // Privileged, server-issued upload token — no service key in the browser.
-      const signed = await callAdminFn<{ token: string }>("admin-storage", {
-        action: "upload_url",
-        bucket: "covers",
-        path,
-      });
-      const { error: upErr } = await supabase.storage
-        .from("covers")
-        .uploadToSignedUrl(path, signed.token, file);
-      if (upErr) throw new Error(upErr.message);
-      const read = await callAdminFn<{ url: string }>("admin-storage", {
-        action: "read_url",
-        bucket: "covers",
-        path,
-        expires_in: 60 * 60 * 24 * 365,
-      });
-      return read.url ?? null;
+      const fileId = ID.unique();
+      const uploaded = await appwrite.uploadFile("covers", file, fileId);
+      if (uploaded?.$id) {
+        return appwrite.getFileViewUrl("covers", uploaded.$id);
+      }
     } catch (e) {
-      console.error("cover upload failed", e);
-      return null;
+      console.warn("Appwrite cover upload notice:", e);
     }
+    return null;
   },
 
 }));

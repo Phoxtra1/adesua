@@ -14,7 +14,7 @@ export interface DipaWeeklyQuotaState {
   weekStartDate: string; // ISO timestamp of Monday 00:00 (local) of current week
   targetPerCategory: number; // default 10 per category
   targetWeeklyQuota: number; // default 30 total combined items
-  extractedThisWeek: number; // total items discovered across all 3 categories this week
+  extractedThisWeek: number; // total items discovered across categories this week
   categoryCounts: {
     careers: number;
     opportunities: number;
@@ -31,7 +31,7 @@ export interface DipaWeeklyQuotaState {
 }
 
 export const DIPA_CATEGORY_WEEKLY_TARGET = 10;
-export const DIPA_TOTAL_WEEKLY_TARGET = 30;
+export const DIPA_TOTAL_WEEKLY_TARGET = 40;
 
 export interface DiscoveredRecord {
   dateDiscovered?: string;
@@ -88,7 +88,11 @@ export function saveDipaLedger(ledger: DipaLedgerRecord[]): void {
 
 /** Records a discovery or publication event into the persistent Dipa ledger. */
 export function recordDipaLedgerAction(
+<<<<<<< HEAD
   category: DipaCategory,
+=======
+  category: "careers" | "opportunities" | "scholarships" | "institutions",
+>>>>>>> 3bfd586 (feat: Appwrite backend migration and Dipa quota hardening)
   action: "DISCOVERED" | "PUBLISHED",
   signature: string
 ): void {
@@ -156,7 +160,7 @@ export function computeDipaWeeklyQuota(sources: DipaQuotaSources): DipaWeeklyQuo
     weekStartDate,
     targetPerCategory: DIPA_CATEGORY_WEEKLY_TARGET,
     targetWeeklyQuota: DIPA_TOTAL_WEEKLY_TARGET,
-    extractedThisWeek: carCount + oppCount + scholCount,
+    extractedThisWeek: carCount + oppCount + scholCount + instCount,
     categoryCounts: {
       careers: carCount,
       opportunities: oppCount,
@@ -178,7 +182,11 @@ export function computeDipaWeeklyQuota(sources: DipaQuotaSources): DipaWeeklyQuo
  */
 export function computeRemainingWeeklyQuota(
   sources: DipaQuotaSources,
+<<<<<<< HEAD
   category?: DipaCategory
+=======
+  category?: "careers" | "opportunities" | "scholarships" | "institutions"
+>>>>>>> 3bfd586 (feat: Appwrite backend migration and Dipa quota hardening)
 ): number {
   const quota = computeDipaWeeklyQuota(sources);
   if (category) {
@@ -187,7 +195,8 @@ export function computeRemainingWeeklyQuota(
   return (
     quota.categoryRemaining.careers +
     quota.categoryRemaining.opportunities +
-    quota.categoryRemaining.scholarships
+    quota.categoryRemaining.scholarships +
+    quota.categoryRemaining.institutions
   );
 }
 

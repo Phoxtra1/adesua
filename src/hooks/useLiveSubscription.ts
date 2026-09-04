@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { appwrite, Query } from "@/lib/appwrite";
 import { useApp } from "@/lib/store";
 
 export interface LiveSubscription {
@@ -48,6 +49,24 @@ export function useLiveSubscription() {
       setLoading(false);
       return;
     }
+    try {
+      const appwriteRes = await appwrite.listDocuments("subscriptions", [
+        Query.equal("user_id", userId),
+      ]);
+      const doc = appwriteRes.documents[0];
+      if (doc) {
+        setSub({
+          plan: doc.plan || "none",
+          status: doc.status || "active",
+          provider: doc.provider || null,
+          period_start: doc.period_start || doc.created_at || null,
+          period_end: doc.period_end || null,
+        });
+        setLoading(false);
+        return;
+      }
+    } catch {}
+
     const { data } = await supabase
       .from("subscriptions")
       .select("plan, status, provider, period_start, period_end")
