@@ -1264,15 +1264,12 @@ export const useApp = create<State>()((set, get) => ({
     const [settingsRes, booksRes, careersRes, opportunitiesRes, scholarshipsRes, schoolsRes, profilesRes] =
       await Promise.all([
         supabase.from("platform_settings").select("*").maybeSingle(),
-        supabase.from("books").select("*").order("created_at", { ascending: false }),
-        supabase.from("careers").select("*").order("created_at", { ascending: false }),
-        supabase.from("opportunities").select("*").order("created_at", { ascending: false }),
-        supabase
-          .from("scholarships")
-          .select("*")
-          .order("created_at", { ascending: false }),
-        supabase.from("schools").select("*").order("created_at", { ascending: false }),
-        supabase.from("profiles").select("*").order("created_at", { ascending: false }),
+        appwrite.listDocuments("books", [Query.orderDesc("$createdAt"), Query.limit(5000)]).then(res => ({ data: res.documents, error: null })).catch(error => ({ data: null, error })),
+        appwrite.listDocuments("careers", [Query.orderDesc("$createdAt"), Query.limit(5000)]).then(res => ({ data: res.documents, error: null })).catch(error => ({ data: null, error })),
+        appwrite.listDocuments("opportunities", [Query.orderDesc("$createdAt"), Query.limit(5000)]).then(res => ({ data: res.documents, error: null })).catch(error => ({ data: null, error })),
+        appwrite.listDocuments("scholarships", [Query.orderDesc("$createdAt"), Query.limit(5000)]).then(res => ({ data: res.documents, error: null })).catch(error => ({ data: null, error })),
+        appwrite.listDocuments("schools", [Query.orderDesc("$createdAt"), Query.limit(5000)]).then(res => ({ data: res.documents, error: null })).catch(error => ({ data: null, error })),
+        appwrite.listDocuments("profiles", [Query.orderDesc("$createdAt"), Query.limit(5000)]).then(res => ({ data: res.documents, error: null })).catch(error => ({ data: null, error })),
       ]);
 
     const prefs = readPrefs();
@@ -1675,6 +1672,22 @@ export const useApp = create<State>()((set, get) => ({
       }
     }
 
+    // 2.5 Fallback Supabase authentication
+    if (!verified) {
+      for (const password of [`PIN_${pin}`, pin]) {
+        try {
+          const { error } = await supabase.auth.signInWithPassword({
+            email: loginEmail,
+            password: password,
+          });
+          if (!error) {
+            verified = true;
+            break;
+          }
+        } catch (err) {}
+      }
+    }
+
     // 3. Fallback PIN verification if Appwrite Cloud is unavailable or rate-limited (402)
     const storedPin =
       localStorage.getItem(`adesua_pin_${cleanId}`) ||
@@ -2011,7 +2024,15 @@ export const useApp = create<State>()((set, get) => ({
       if (targetAdesuaId) localStorage.removeItem(`adesua_approved_user_${targetAdesuaId}`);
     } catch {}
 
-    // 4. Instant UI update: Filter out all matching user entries from state & cache
+    // 4. Inform backend
+    try {
+      await callAdminFn("approve-user", {
+        user_id: id,
+        action: "delete",
+      });
+    } catch {}
+
+    // 5. Instant UI update: Filter out all matching user entries from state & cache
     set((s) => ({
       users: s.users.filter(
         (u) =>
