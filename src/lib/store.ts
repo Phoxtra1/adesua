@@ -1522,16 +1522,23 @@ export const useApp = create<State>()((set, get) => ({
     const authPassword = `PIN_${pin}`;
     const docId = ID.unique();
 
-    // 1. Create Appwrite Account & Profile Document in adesua-db
+    // 1. Appwrite is the identity authority. If the account cannot be created
+    //    there we must NOT pretend the registration succeeded.
     try {
-      try {
-        await account.deleteSession('current').catch(() => {});
-        await account.create(docId, syntheticEmail, authPassword, name);
-        await account.createEmailPasswordSession(syntheticEmail, authPassword);
-      } catch (aErr: any) {
-        console.warn("Appwrite Account registration info:", aErr?.message || aErr);
-      }
+      await account.deleteSession("current").catch(() => {});
+      await account.create(docId, syntheticEmail, authPassword, name);
+      await account.createEmailPasswordSession(syntheticEmail, authPassword);
+    } catch (aErr: any) {
+      const msg = String(aErr?.message || aErr || "");
+      return {
+        ok: false,
+        error: /network|fetch|connection/i.test(msg)
+          ? "Could not reach Adesua services. Check your connection and try again."
+          : msg || "Could not create your account.",
+      };
+    }
 
+    try {
       await appwrite.createDocument(
         "profiles",
         {
@@ -1543,13 +1550,15 @@ export const useApp = create<State>()((set, get) => ({
           level,
           status: "pending",
           account_type: "individual",
+          plan: "free",
+          online: true,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         },
         docId
       );
     } catch (e: any) {
-      console.warn("Appwrite Document profile creation info:", e?.message || e);
+      console.warn("Appwrite profile document creation failed:", e?.message || e);
     }
 
     // 2. Secondary Supabase Auth sync
