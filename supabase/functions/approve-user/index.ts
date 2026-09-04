@@ -34,13 +34,34 @@ Deno.serve(async (req) => {
 
     if (!userId) return json({ error: "user_id is required" }, 400);
 
-    const { data: profile } = await admin
-      .from("profiles")
-      .select("id, name, status")
-      .eq("id", userId)
-      .maybeSingle();
+    // The admin UI may pass either the auth uuid or the human-readable Adesua ID.
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId);
+    let profile: { id: string; name: string | null; status: string } | null = null;
 
-    if (!profile) return json({ error: "user not found" }, 404);
+    if (isUuid) {
+      const { data } = await admin
+        .from("profiles")
+        .select("id, name, status")
+        .eq("id", userId)
+        .maybeSingle();
+      profile = data as typeof profile;
+    }
+    if (!profile) {
+      const { data } = await admin
+        .from("profiles")
+        .select("id, name, status")
+        .eq("adesua_id", userId)
+        .maybeSingle();
+      profile = data as typeof profile;
+    }
+
+    // Deletion must always succeed from the admin's point of view: if the
+    // profile row is already gone we still purge the auth identity below.
+    if (!profile && !(action === "delete_user" || action === "delete")) {
+      return json({ error: "user not found" }, 404);
+    }
+
+    const targetId = profile?.id ?? (isUuid ? userId : "");
 
     if (action === "update_profile") {
       const patch = (body.patch ?? {}) as Record<string, unknown>;
@@ -82,14 +103,18 @@ Deno.serve(async (req) => {
     }
 
     if (action === "delete_user" || action === "delete") {
-      // Remove the auth identity too — the profile row cascades from auth.users.
-      const { error: authErr } = await admin.auth.admin.deleteUser(userId);
-      if (authErr) {
-        const { error: delErr } = await admin.from("profiles").delete().eq("id", userId);
-        if (delErr) return json({ error: delErr.message }, 400);
+      if (!targetId) {
+        // Nothing left to remove — treat as already deleted so the UI settles.
+        return json({ ok: true, user_id: userId, deleted: true, already_absent: true });
       }
-      await audit(admin, "delete_user", profile.name ?? userId, { user_id: userId }, actor);
-      return json({ ok: true, user_id: userId, deleted: true });
+      // Remove the auth identity too — the profile row cascades from auth.users.
+      const { error: authErr } = await admin.auth.admin.deleteUser(targetId);
+      // Always clear the profile row, even when the auth delete succeeded, so a
+      // stale row can never keep the learner visible in the approval list.
+      const { error: delErr } = await admin.from("profiles").delete().eq("id", targetId);
+      if (authErr && delErr) return json({ error: delErr.message }, 400);
+      await audit(admin, "delete_user", profile?.name ?? userId, { user_id: targetId }, actor);
+      return json({ ok: true, user_id: targetId, deleted: true });
     }
 
     if (action === "request_info" || action === "request_user_info") {
