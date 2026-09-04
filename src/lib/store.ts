@@ -1738,6 +1738,12 @@ export const useApp = create<State>()((set, get) => ({
       }).catch(() => {});
     } catch {}
 
+    // Keep the data-layer session aligned with the verified Appwrite identity so
+    // protected reads/writes continue to work while the data migration proceeds.
+    try {
+      await supabase.auth.signInWithPassword({ email: loginEmail, password: `PIN_${pin}` });
+    } catch {}
+
     await get().refresh();
     return { ok: true };
   },
@@ -1820,6 +1826,10 @@ export const useApp = create<State>()((set, get) => ({
         users: state.users.map((u) => (u.id === id ? { ...u, online: false } : u)),
       }));
     }
+    // End the Appwrite identity session first — it is the auth authority.
+    try {
+      await account.deleteSession("current");
+    } catch {}
     await supabase.auth.signOut();
     set({ currentUserId: null, isAdmin: false });
   },
