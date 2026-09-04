@@ -1632,58 +1632,74 @@ export const useApp = create<State>()((set, get) => ({
 
     let foundUser: User | null = null;
 
-    // 1. Search Appwrite profiles collection
+    // The login email is derived deterministically from the Adesua ID, so the
+    // PIN is always verified by Appwrite before any session state is created.
+    const cleanId = clean.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const derivedEmail = `adesua_${cleanId}@adesua.app`;
+
+    // 1. Locate the Appwrite profile document (identity source of truth).
+    let appwriteDoc: any = null;
+    let lookupFailed = false;
     try {
       const appwriteRes = await appwrite.listDocuments("profiles", [
         Query.equal("adesua_id", clean),
       ]);
-      const appwriteDoc = appwriteRes.documents[0];
-      if (appwriteDoc) {
-        foundUser = {
-          id: appwriteDoc.$id,
-          adesuaId: appwriteDoc.adesua_id || clean,
-          recoveryCode: appwriteDoc.recovery_code || "",
-          email: appwriteDoc.email || "",
-          name: appwriteDoc.name || "Learner",
-          institution: appwriteDoc.institution_name || "",
-          level: appwriteDoc.level || "SHS",
-          accountType: appwriteDoc.account_type || "individual",
-          status: appwriteDoc.status || "pending",
-          createdAt: appwriteDoc.created_at || new Date().toISOString(),
-          lastSeen: new Date().toISOString(),
-          plan: appwriteDoc.plan || "free",
-          online: true,
-          skills: [],
-          goals: [],
-          careerInterests: [],
-          documents: [],
-          verificationHistory: [],
-        };
-
-        const candidatePasswords = [`PIN_${pin}`, pin];
-        for (const password of candidatePasswords) {
-          try {
-            await account.deleteSession('current').catch(() => {});
-            await account.createEmailPasswordSession(appwriteDoc.email, password);
-            break;
-          } catch {}
-        }
-      }
+      appwriteDoc = appwriteRes.documents[0] ?? null;
     } catch (aErr) {
-      console.warn("Appwrite authentication notice:", aErr);
+      lookupFailed = true;
+      console.warn("Appwrite profile lookup notice:", aErr);
     }
 
-    // 2. Search local store & cache
-    if (!foundUser) {
-      const localMatch = get().users.find(
-        (u) => u.adesuaId && u.adesuaId.trim().toUpperCase() === clean
-      );
-      if (localMatch) {
-        foundUser = localMatch;
+    // 2. Verify the PIN with Appwrite. No session, no sign-in — ever.
+    const loginEmail = appwriteDoc?.email || derivedEmail;
+    let verified = false;
+    let networkFailure = false;
+    for (const password of [`PIN_${pin}`, pin]) {
+      try {
+        await account.deleteSession("current").catch(() => {});
+        await account.createEmailPasswordSession(loginEmail, password);
+        verified = true;
+        break;
+      } catch (err: any) {
+        const msg = String(err?.message || err || "");
+        if (/network|fetch|connection|timeout/i.test(msg)) networkFailure = true;
       }
     }
 
-    // 3. Search Supabase profiles table as backup
+    if (!verified) {
+      if (networkFailure || lookupFailed) {
+        return {
+          ok: false,
+          error: "Could not reach Adesua services. Check your connection and try again.",
+        };
+      }
+      return { ok: false, error: "Adesua ID or PIN is incorrect." };
+    }
+
+    if (appwriteDoc) {
+      foundUser = {
+        id: appwriteDoc.$id,
+        adesuaId: appwriteDoc.adesua_id || clean,
+        recoveryCode: appwriteDoc.recovery_code || "",
+        email: appwriteDoc.email || derivedEmail,
+        name: appwriteDoc.name || "Learner",
+        institution: appwriteDoc.institution_name || "",
+        level: appwriteDoc.level || "SHS",
+        accountType: appwriteDoc.account_type || "individual",
+        status: appwriteDoc.status || "pending",
+        createdAt: appwriteDoc.created_at || new Date().toISOString(),
+        lastSeen: new Date().toISOString(),
+        plan: appwriteDoc.plan || "none",
+        online: true,
+        skills: [],
+        goals: [],
+        careerInterests: [],
+        documents: [],
+        verificationHistory: [],
+      };
+    }
+
+    // 3. Mirror record (profile row / local cache) only AFTER PIN verification.
     if (!foundUser) {
       try {
         const { data: sbProfile } = await supabase
@@ -1691,11 +1707,15 @@ export const useApp = create<State>()((set, get) => ({
           .select("*")
           .ilike("adesua_id", clean)
           .maybeSingle();
-
-        if (sbProfile) {
-          foundUser = toUser(sbProfile);
-        }
+        if (sbProfile) foundUser = toUser(sbProfile);
       } catch {}
+    }
+
+    if (!foundUser) {
+      const localMatch = get().users.find(
+        (u) => u.adesuaId && u.adesuaId.trim().toUpperCase() === clean,
+      );
+      if (localMatch) foundUser = localMatch;
     }
 
     if (!foundUser) {
