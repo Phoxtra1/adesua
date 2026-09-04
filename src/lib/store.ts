@@ -658,6 +658,7 @@ const emptySaved: SavedState = {
   careers: [],
   scholarships: [],
   opportunities: [],
+  institutions: [],
 };
 
 const planRank = { none: 0, basic: 1, growth: 2, pro: 3 } as const;
@@ -1326,9 +1327,6 @@ export const useApp = create<State>()((set, get) => ({
         careerIntel: snap.careerIntel,
         opportunityIntel: snap.opportunityIntel,
         institutionIntel: snap.institutionIntel,
-        scholarshipIntel: snap.scholarshipIntel,
-        careerIntel: snap.careerIntel,
-        opportunityIntel: snap.opportunityIntel,
         announcements: snap.announcements,
         users: snap.users,
         metrics: snap.metrics,
@@ -1522,16 +1520,23 @@ export const useApp = create<State>()((set, get) => ({
     const authPassword = `PIN_${pin}`;
     const docId = ID.unique();
 
-    // 1. Create Appwrite Account & Profile Document in adesua-db
+    // 1. Appwrite is the identity authority. If the account cannot be created
+    //    there we must NOT pretend the registration succeeded.
     try {
-      try {
-        await account.deleteSession('current').catch(() => {});
-        await account.create(docId, syntheticEmail, authPassword, name);
-        await account.createEmailPasswordSession(syntheticEmail, authPassword);
-      } catch (aErr: any) {
-        console.warn("Appwrite Account registration info:", aErr?.message || aErr);
-      }
+      await account.deleteSession("current").catch(() => {});
+      await account.create(docId, syntheticEmail, authPassword, name);
+      await account.createEmailPasswordSession(syntheticEmail, authPassword);
+    } catch (aErr: any) {
+      const msg = String(aErr?.message || aErr || "");
+      return {
+        ok: false,
+        error: /network|fetch|connection/i.test(msg)
+          ? "Could not reach Adesua services. Check your connection and try again."
+          : msg || "Could not create your account.",
+      };
+    }
 
+    try {
       await appwrite.createDocument(
         "profiles",
         {
@@ -1543,13 +1548,15 @@ export const useApp = create<State>()((set, get) => ({
           level,
           status: "pending",
           account_type: "individual",
+          plan: "free",
+          online: true,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         },
         docId
       );
     } catch (e: any) {
-      console.warn("Appwrite Document profile creation info:", e?.message || e);
+      console.warn("Appwrite profile document creation failed:", e?.message || e);
     }
 
     // 2. Secondary Supabase Auth sync
@@ -1597,7 +1604,7 @@ export const useApp = create<State>()((set, get) => ({
       status: "pending",
       createdAt: new Date().toISOString(),
       lastSeen: new Date().toISOString(),
-      plan: "free",
+      plan: "none",
       online: true,
       skills: [],
       goals: [],
@@ -1625,58 +1632,74 @@ export const useApp = create<State>()((set, get) => ({
 
     let foundUser: User | null = null;
 
-    // 1. Search Appwrite profiles collection
+    // The login email is derived deterministically from the Adesua ID, so the
+    // PIN is always verified by Appwrite before any session state is created.
+    const cleanId = clean.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const derivedEmail = `adesua_${cleanId}@adesua.app`;
+
+    // 1. Locate the Appwrite profile document (identity source of truth).
+    let appwriteDoc: any = null;
+    let lookupFailed = false;
     try {
       const appwriteRes = await appwrite.listDocuments("profiles", [
         Query.equal("adesua_id", clean),
       ]);
-      const appwriteDoc = appwriteRes.documents[0];
-      if (appwriteDoc) {
-        foundUser = {
-          id: appwriteDoc.$id,
-          adesuaId: appwriteDoc.adesua_id || clean,
-          recoveryCode: appwriteDoc.recovery_code || "",
-          email: appwriteDoc.email || "",
-          name: appwriteDoc.name || "Learner",
-          institution: appwriteDoc.institution_name || "",
-          level: appwriteDoc.level || "SHS",
-          accountType: appwriteDoc.account_type || "individual",
-          status: appwriteDoc.status || "pending",
-          createdAt: appwriteDoc.created_at || new Date().toISOString(),
-          lastSeen: new Date().toISOString(),
-          plan: appwriteDoc.plan || "free",
-          online: true,
-          skills: [],
-          goals: [],
-          careerInterests: [],
-          documents: [],
-          verificationHistory: [],
-        };
-
-        const candidatePasswords = [`PIN_${pin}`, pin];
-        for (const password of candidatePasswords) {
-          try {
-            await account.deleteSession('current').catch(() => {});
-            await account.createEmailPasswordSession(appwriteDoc.email, password);
-            break;
-          } catch {}
-        }
-      }
+      appwriteDoc = appwriteRes.documents[0] ?? null;
     } catch (aErr) {
-      console.warn("Appwrite authentication notice:", aErr);
+      lookupFailed = true;
+      console.warn("Appwrite profile lookup notice:", aErr);
     }
 
-    // 2. Search local store & cache
-    if (!foundUser) {
-      const localMatch = get().users.find(
-        (u) => u.adesuaId && u.adesuaId.trim().toUpperCase() === clean
-      );
-      if (localMatch) {
-        foundUser = localMatch;
+    // 2. Verify the PIN with Appwrite. No session, no sign-in — ever.
+    const loginEmail = appwriteDoc?.email || derivedEmail;
+    let verified = false;
+    let networkFailure = false;
+    for (const password of [`PIN_${pin}`, pin]) {
+      try {
+        await account.deleteSession("current").catch(() => {});
+        await account.createEmailPasswordSession(loginEmail, password);
+        verified = true;
+        break;
+      } catch (err: any) {
+        const msg = String(err?.message || err || "");
+        if (/network|fetch|connection|timeout/i.test(msg)) networkFailure = true;
       }
     }
 
-    // 3. Search Supabase profiles table as backup
+    if (!verified) {
+      if (networkFailure || lookupFailed) {
+        return {
+          ok: false,
+          error: "Could not reach Adesua services. Check your connection and try again.",
+        };
+      }
+      return { ok: false, error: "Adesua ID or PIN is incorrect." };
+    }
+
+    if (appwriteDoc) {
+      foundUser = {
+        id: appwriteDoc.$id,
+        adesuaId: appwriteDoc.adesua_id || clean,
+        recoveryCode: appwriteDoc.recovery_code || "",
+        email: appwriteDoc.email || derivedEmail,
+        name: appwriteDoc.name || "Learner",
+        institution: appwriteDoc.institution_name || "",
+        level: appwriteDoc.level || "SHS",
+        accountType: appwriteDoc.account_type || "individual",
+        status: appwriteDoc.status || "pending",
+        createdAt: appwriteDoc.created_at || new Date().toISOString(),
+        lastSeen: new Date().toISOString(),
+        plan: appwriteDoc.plan || "none",
+        online: true,
+        skills: [],
+        goals: [],
+        careerInterests: [],
+        documents: [],
+        verificationHistory: [],
+      };
+    }
+
+    // 3. Mirror record (profile row / local cache) only AFTER PIN verification.
     if (!foundUser) {
       try {
         const { data: sbProfile } = await supabase
@@ -1684,15 +1707,24 @@ export const useApp = create<State>()((set, get) => ({
           .select("*")
           .ilike("adesua_id", clean)
           .maybeSingle();
-
-        if (sbProfile) {
-          foundUser = toUser(sbProfile);
-        }
+        if (sbProfile) foundUser = toUser(sbProfile);
       } catch {}
     }
 
     if (!foundUser) {
-      return { ok: false, error: "Adesua ID not found. Please check your ID and PIN." };
+      const localMatch = get().users.find(
+        (u) => u.adesuaId && u.adesuaId.trim().toUpperCase() === clean,
+      );
+      if (localMatch) foundUser = localMatch;
+    }
+
+    if (!foundUser) {
+      // Removed learner: no profile record exists any more, so the credential
+      // must not grant a session even though it authenticated.
+      try {
+        await account.deleteSession("current");
+      } catch {}
+      return { ok: false, error: "This Adesua ID is no longer active. Contact support." };
     }
 
     const userId = foundUser.id;
@@ -1709,6 +1741,12 @@ export const useApp = create<State>()((set, get) => ({
         online: true,
         last_seen: new Date().toISOString(),
       }).catch(() => {});
+    } catch {}
+
+    // Keep the data-layer session aligned with the verified Appwrite identity so
+    // protected reads/writes continue to work while the data migration proceeds.
+    try {
+      await supabase.auth.signInWithPassword({ email: loginEmail, password: `PIN_${pin}` });
     } catch {}
 
     await get().refresh();
@@ -1793,6 +1831,10 @@ export const useApp = create<State>()((set, get) => ({
         users: state.users.map((u) => (u.id === id ? { ...u, online: false } : u)),
       }));
     }
+    // End the Appwrite identity session first — it is the auth authority.
+    try {
+      await account.deleteSession("current");
+    } catch {}
     await supabase.auth.signOut();
     set({ currentUserId: null, isAdmin: false });
   },

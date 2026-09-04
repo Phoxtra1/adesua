@@ -19,11 +19,13 @@ export interface DipaWeeklyQuotaState {
     careers: number;
     opportunities: number;
     scholarships: number;
+    institutions: number;
   };
   categoryRemaining: {
     careers: number;
     opportunities: number;
     scholarships: number;
+    institutions: number;
   };
   lastScanTime?: string; // most recent discovery timestamp this week
 }
@@ -47,11 +49,14 @@ export interface DipaQuotaSources {
   careerIntel?: DiscoveredRecord[];
   opportunityIntel?: DiscoveredRecord[];
   scholarshipIntel?: DiscoveredRecord[];
+  institutionIntel?: DiscoveredRecord[];
 }
+
+export type DipaCategory = "careers" | "opportunities" | "scholarships" | "institutions";
 
 export interface DipaLedgerRecord {
   id: string;
-  category: "careers" | "opportunities" | "scholarships";
+  category: DipaCategory;
   action: "DISCOVERED" | "PUBLISHED";
   signature: string;
   timestamp: string;
@@ -83,7 +88,7 @@ export function saveDipaLedger(ledger: DipaLedgerRecord[]): void {
 
 /** Records a discovery or publication event into the persistent Dipa ledger. */
 export function recordDipaLedgerAction(
-  category: "careers" | "opportunities" | "scholarships",
+  category: DipaCategory,
   action: "DISCOVERED" | "PUBLISHED",
   signature: string
 ): void {
@@ -136,14 +141,16 @@ export function computeDipaWeeklyQuota(sources: DipaQuotaSources): DipaWeeklyQuo
   const careers = countThisWeek(sources.careerIntel, weekStart);
   const opportunities = countThisWeek(sources.opportunityIntel, weekStart);
   const scholarships = countThisWeek(sources.scholarshipIntel, weekStart);
+  const institutions = countThisWeek(sources.institutionIntel, weekStart);
 
-  const lastScanTime = [careers.latest, opportunities.latest, scholarships.latest]
+  const lastScanTime = [careers.latest, opportunities.latest, scholarships.latest, institutions.latest]
     .filter(Boolean)
     .sort((a, b) => new Date(b!).getTime() - new Date(a!).getTime())[0];
 
   const carCount = Math.min(DIPA_CATEGORY_WEEKLY_TARGET, careers.count);
   const oppCount = Math.min(DIPA_CATEGORY_WEEKLY_TARGET, opportunities.count);
   const scholCount = Math.min(DIPA_CATEGORY_WEEKLY_TARGET, scholarships.count);
+  const instCount = Math.min(DIPA_CATEGORY_WEEKLY_TARGET, institutions.count);
 
   return {
     weekStartDate,
@@ -154,11 +161,13 @@ export function computeDipaWeeklyQuota(sources: DipaQuotaSources): DipaWeeklyQuo
       careers: carCount,
       opportunities: oppCount,
       scholarships: scholCount,
+      institutions: instCount,
     },
     categoryRemaining: {
       careers: Math.max(0, DIPA_CATEGORY_WEEKLY_TARGET - carCount),
       opportunities: Math.max(0, DIPA_CATEGORY_WEEKLY_TARGET - oppCount),
       scholarships: Math.max(0, DIPA_CATEGORY_WEEKLY_TARGET - scholCount),
+      institutions: Math.max(0, DIPA_CATEGORY_WEEKLY_TARGET - instCount),
     },
     lastScanTime,
   };
@@ -169,7 +178,7 @@ export function computeDipaWeeklyQuota(sources: DipaQuotaSources): DipaWeeklyQuo
  */
 export function computeRemainingWeeklyQuota(
   sources: DipaQuotaSources,
-  category?: "careers" | "opportunities" | "scholarships"
+  category?: DipaCategory
 ): number {
   const quota = computeDipaWeeklyQuota(sources);
   if (category) {
