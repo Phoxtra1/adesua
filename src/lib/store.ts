@@ -1719,7 +1719,12 @@ export const useApp = create<State>()((set, get) => ({
     }
 
     if (!foundUser) {
-      return { ok: false, error: "Adesua ID not found. Please check your ID and PIN." };
+      // Removed learner: no profile record exists any more, so the credential
+      // must not grant a session even though it authenticated.
+      try {
+        await account.deleteSession("current");
+      } catch {}
+      return { ok: false, error: "This Adesua ID is no longer active. Contact support." };
     }
 
     const userId = foundUser.id;
