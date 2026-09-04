@@ -69,14 +69,14 @@ Deno.serve(async (req) => {
       delete patch.id;
       delete patch.adesua_id;
       delete patch.recovery_code;
-      if (!Object.keys(patch).length) return json({ ok: true, user_id: userId, unchanged: true });
+      if (!Object.keys(patch).length) return json({ ok: true, user_id: targetId, unchanged: true });
       const { error } = await admin
         .from("profiles")
         .update({ ...patch, updated_at: new Date().toISOString() })
-        .eq("id", userId);
+        .eq("id", targetId);
       if (error) return json({ error: error.message }, 400);
-      await audit(admin, "update_profile", profile.name ?? userId, { user_id: userId, patch }, actor);
-      return json({ ok: true, user_id: userId });
+      await audit(admin, "update_profile", profile?.name ?? userId, { user_id: targetId, patch }, actor);
+      return json({ ok: true, user_id: targetId });
     }
 
     if (action === "set_role") {
@@ -88,24 +88,24 @@ Deno.serve(async (req) => {
       if (grant) {
         const { error } = await admin
           .from("user_roles")
-          .upsert({ user_id: userId, role }, { onConflict: "user_id,role" });
+          .upsert({ user_id: targetId, role }, { onConflict: "user_id,role" });
         if (error) return json({ error: error.message }, 400);
       } else {
         const { error } = await admin
           .from("user_roles")
           .delete()
-          .eq("user_id", userId)
+          .eq("user_id", targetId)
           .eq("role", role);
         if (error) return json({ error: error.message }, 400);
       }
-      await audit(admin, grant ? "grant_role" : "revoke_role", profile.name ?? userId, { user_id: userId, role }, actor);
-      return json({ ok: true, user_id: userId, role, granted: grant });
+      await audit(admin, grant ? "grant_role" : "revoke_role", profile?.name ?? userId, { user_id: targetId, role }, actor);
+      return json({ ok: true, user_id: targetId, role, granted: grant });
     }
 
     if (action === "delete_user" || action === "delete") {
       if (!targetId) {
         // Nothing left to remove — treat as already deleted so the UI settles.
-        return json({ ok: true, user_id: userId, deleted: true, already_absent: true });
+        return json({ ok: true, user_id: targetId, deleted: true, already_absent: true });
       }
       // Remove the auth identity too — the profile row cascades from auth.users.
       const { error: authErr } = await admin.auth.admin.deleteUser(targetId);
@@ -122,13 +122,13 @@ Deno.serve(async (req) => {
       const { error: updateError } = await admin
         .from("profiles")
         .update({ status: "info_requested", updated_at: new Date().toISOString() })
-        .eq("id", userId);
+        .eq("id", targetId);
       if (updateError) return json({ error: updateError.message }, 400);
 
       const { data: notif, error: notifErr } = await admin
         .from("notifications")
         .insert({
-          user_id: userId,
+          user_id: targetId,
           kind: "verification",
           title: "Additional information required",
           body: message,
@@ -138,8 +138,8 @@ Deno.serve(async (req) => {
         .single();
       if (notifErr) return json({ error: notifErr.message }, 400);
 
-      await audit(admin, "request_info", profile.name ?? userId, { user_id: userId, message }, actor);
-      return json({ ok: true, user_id: userId, status: "info_requested", notification_id: notif?.id });
+      await audit(admin, "request_info", profile?.name ?? userId, { user_id: targetId, message }, actor);
+      return json({ ok: true, user_id: targetId, status: "info_requested", notification_id: notif?.id });
     }
 
     const newStatus: Status = STATUSES.includes(statusInput)
@@ -151,13 +151,13 @@ Deno.serve(async (req) => {
     const { error: updateError } = await admin
       .from("profiles")
       .update({ status: newStatus, updated_at: new Date().toISOString() })
-      .eq("id", userId);
+      .eq("id", targetId);
     if (updateError) return json({ error: updateError.message }, 400);
 
     const { data: readBackRow, error: readBackErr } = await admin
       .from("profiles")
       .select("status")
-      .eq("id", userId)
+      .eq("id", targetId)
       .single();
     if (readBackErr || !readBackRow) {
       return json({ error: readBackErr?.message || "Failed to confirm persisted status" }, 400);
@@ -165,7 +165,7 @@ Deno.serve(async (req) => {
     const persistedStatus = readBackRow.status as Status;
 
     const { error: notifErr } = await admin.from("notifications").insert({
-      user_id: userId,
+      user_id: targetId,
       kind: "system",
       title: TITLES[persistedStatus] || TITLES[newStatus],
       body: note ?? BODIES[persistedStatus] ?? BODIES[newStatus],
@@ -175,12 +175,12 @@ Deno.serve(async (req) => {
     await audit(
       admin,
       `set_status_${persistedStatus}`,
-      profile.name ?? userId,
-      { user_id: userId, note, previous: profile.status, persisted_status: persistedStatus },
+      profile?.name ?? userId,
+      { user_id: targetId, note, previous: profile?.status, persisted_status: persistedStatus },
       actor,
     );
 
-    return json({ ok: true, user_id: userId, status: persistedStatus });
+    return json({ ok: true, user_id: targetId, status: persistedStatus });
   } catch (e) {
     console.error(e);
     return json({ error: e instanceof Error ? e.message : "unexpected error" }, 500);
