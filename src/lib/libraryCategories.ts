@@ -50,9 +50,9 @@ export const LIBRARY_CATEGORIES: LibraryCategory[] = [
   },
   {
     key: "leadership_governance",
-    label: "L & G (Leadership & Governance)",
+    label: "L & G",
     value: "L & G",
-    blurb: "Leadership, governance, and public administration",
+    blurb: "Leadership & Governance",
     aliases: ["leadership", "governance", "leadership & governance", "leadership and governance", "l&g", "l & g", "lng"],
     pricing: "free",
   },

@@ -45,6 +45,7 @@ export default function AdminMaterials() {
   const [objectives, setObjectives] = useState("");
   const [raw, setRaw] = useState("");
   const [externalUrl, setExternalUrl] = useState("");
+  const [coverUrl, setCoverUrl] = useState("");
   const [lessons, setLessons] = useState<{ id?: string; sourceSectionId?: string; title: string; body: string }[]>([]);
   const [access, setAccess] = useState<"free" | "basic" | "growth" | "pro" | "one_time" | "external">("free");
   const [customApplySolve, setCustomApplySolve] = useState("");
@@ -111,6 +112,7 @@ export default function AdminMaterials() {
       setObjectives(normalized.objectives || "");
       setRaw(normalized.raw || "");
       setExternalUrl(normalized.externalUrl || "");
+      setCoverUrl(normalized.cover || "");
       setLessons(Array.isArray(normalized.lessons) ? normalized.lessons : []);
       setAccess(normalized.access || "free");
       setCustomApplySolve(normalized.customApplySolve || "");
@@ -135,6 +137,7 @@ export default function AdminMaterials() {
       setObjectives("");
       setRaw("");
       setExternalUrl("");
+      setCoverUrl("");
       setLessons([]);
       setAccess("free");
       setCustomApplySolve("");
@@ -847,51 +850,55 @@ export default function AdminMaterials() {
               </div>
             )}
 
-            <div className="space-y-1">
-              <Label htmlFor="m-obj" className="font-bold">Compiled Learning Objectives</Label>
-              <Textarea id="m-obj" value={objectives} onChange={(e) => setObjectives(e.target.value)} placeholder="What learners will master..." className="min-h-[60px]" />
-            </div>
+            {kind === "adesua" && (
+              <>
+                <div className="space-y-1">
+                  <Label htmlFor="m-obj" className="font-bold">Compiled Learning Objectives</Label>
+                  <Textarea id="m-obj" value={objectives} onChange={(e) => setObjectives(e.target.value)} placeholder="What learners will master..." className="min-h-[60px]" />
+                </div>
 
-            {/* Custom Interactive Exercises & Scenario Overrides */}
-            <div className="p-4 bg-[#5B3E96]/5 rounded-xl border border-[#5B3E96]/20 space-y-3">
-              <p className="font-bold text-xs text-[#5B3E96] uppercase tracking-wider">Custom Interactive Content Overrides (Optional)</p>
-              <p className="text-[10px] text-muted-foreground">
-                Leave empty to let Dipa AI automatically generate exercises and scenarios from lesson content.
-              </p>
+                {/* Custom Interactive Exercises & Scenario Overrides */}
+                <div className="p-4 bg-[#5B3E96]/5 rounded-xl border border-[#5B3E96]/20 space-y-3">
+                  <p className="font-bold text-xs text-[#5B3E96] uppercase tracking-wider">Custom Interactive Content Overrides (Optional)</p>
+                  <p className="text-[10px] text-muted-foreground">
+                    Leave empty to let Dipa AI automatically generate exercises and scenarios from lesson content.
+                  </p>
 
-              <div className="space-y-1">
-                <Label htmlFor="m-apply" className="font-bold">Custom Apply & Solve Content</Label>
-                <Textarea
-                  id="m-apply"
-                  value={customApplySolve}
-                  onChange={(e) => setCustomApplySolve(e.target.value)}
-                  placeholder="Specific practical exercises, hands-on tasks, digital safety challenges..."
-                  className="min-h-[50px] text-xs bg-background"
-                />
-              </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="m-apply" className="font-bold">Custom Apply & Solve Content</Label>
+                    <Textarea
+                      id="m-apply"
+                      value={customApplySolve}
+                      onChange={(e) => setCustomApplySolve(e.target.value)}
+                      placeholder="Specific practical exercises, hands-on tasks, digital safety challenges..."
+                      className="min-h-[50px] text-xs bg-background"
+                    />
+                  </div>
 
-              <div className="space-y-1">
-                <Label htmlFor="m-refl" className="font-bold">Custom Literature Reflection Content</Label>
-                <Textarea
-                  id="m-refl"
-                  value={customReflection}
-                  onChange={(e) => setCustomReflection(e.target.value)}
-                  placeholder="Custom reflection questions, reading discussion prompts, life application questions..."
-                  className="min-h-[50px] text-xs bg-background"
-                />
-              </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="m-refl" className="font-bold">Custom Literature Reflection Content</Label>
+                    <Textarea
+                      id="m-refl"
+                      value={customReflection}
+                      onChange={(e) => setCustomReflection(e.target.value)}
+                      placeholder="Custom reflection questions, reading discussion prompts, life application questions..."
+                      className="min-h-[50px] text-xs bg-background"
+                    />
+                  </div>
 
-              <div className="space-y-1">
-                <Label htmlFor="m-lead" className="font-bold">Custom L&G Leadership Scenario</Label>
-                <Textarea
-                  id="m-lead"
-                  value={customLeadershipScenario}
-                  onChange={(e) => setCustomLeadershipScenario(e.target.value)}
-                  placeholder="Real-life leadership scenarios (e.g. school leadership, team conflict, community decisions)..."
-                  className="min-h-[50px] text-xs bg-background"
-                />
-              </div>
-            </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="m-lead" className="font-bold">Custom L&G Leadership Scenario</Label>
+                    <Textarea
+                      id="m-lead"
+                      value={customLeadershipScenario}
+                      onChange={(e) => setCustomLeadershipScenario(e.target.value)}
+                      placeholder="Real-life leadership scenarios (e.g. school leadership, team conflict, community decisions)..."
+                      className="min-h-[50px] text-xs bg-background"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
 
             {/* Live Publish Readiness Status Indicator */}
             {(() => {

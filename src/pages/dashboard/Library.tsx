@@ -68,8 +68,8 @@ export default function UserLibrary() {
   }, [books, grouped, category, ictLevel, q, searching]);
 
   const openBook = (b: any) => {
-    // Priced, one-time books call Paystack checkout directly rather than opening the subscription modal.
-    if (b.access === "one_time" && Number(b.price) > 0 && !testMode) {
+    // Priced single-purchase titles trigger Paystack checkout directly
+    if ((b.access === "one_time" || b.kind === "third_party") && Number(b.price) > 0) {
       payOneTime({
         amountUsd: Number(b.price),
         itemType: "book",
@@ -78,7 +78,7 @@ export default function UserLibrary() {
       });
       return;
     }
-    const need = b.access === "external" || b.access === "one_time" ? "free" : b.access;
+    const need = b.access === "external" || b.access === "one_time" || b.kind === "third_party" ? "free" : b.access;
     if (need !== "free" && !planReady) return;
     if (!hasAccess(need as "free" | "basic" | "growth" | "pro")) {
       navigate("/dashboard/subscription");
