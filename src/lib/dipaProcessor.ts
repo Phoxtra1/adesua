@@ -369,6 +369,11 @@ export function validatePublishReadiness(book: Partial<Book>): {
     return { canPublish: true, message: "Ready to publish third-party resource." };
   }
 
+  // PDF materials or attached file resources can be published directly
+  if (book.fileName || (book.externalUrl && (book.externalUrl.includes(".pdf") || book.externalUrl.includes("materials/")))) {
+    return { canPublish: true, message: "Ready to publish attached PDF file resource." };
+  }
+
   const raw = book.raw?.trim() || book.lessonSource?.sourceContent?.trim();
   if (!raw) {
     return { canPublish: false, message: "Publishing is unavailable: Original source material is missing." };

@@ -1086,29 +1086,24 @@ export const useApp = create<State>()((set, get) => ({
 
   init: () => {
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      const prevUserId = get().currentUserId;
       const nextUserId = session?.user.id ?? null;
 
-      if (event === "SIGNED_OUT" || (!nextUserId && prevUserId)) {
+      if (event === "SIGNED_OUT") {
         writeLastUserId(null);
-        try {
-          const existingReason = localStorage.getItem("adesua_logout_reason");
-          if (!existingReason && prevUserId) {
-            localStorage.setItem("adesua_logout_reason", "another_device");
-          }
-        } catch {}
+        set({ currentUserId: null });
       } else if (nextUserId) {
         writeLastUserId(nextUserId);
+        set({ currentUserId: nextUserId });
       }
-
-      set({ currentUserId: nextUserId });
       setTimeout(() => void get().refresh(), 0);
     });
 
     void supabase.auth.getSession().then(({ data }) => {
       const activeUserId = data.session?.user.id ?? readLastUserId();
-      if (activeUserId) writeLastUserId(activeUserId);
-      set({ currentUserId: activeUserId });
+      if (activeUserId) {
+        writeLastUserId(activeUserId);
+        set({ currentUserId: activeUserId });
+      }
       void get().refresh();
     });
 

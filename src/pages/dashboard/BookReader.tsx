@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { DipaChat } from "@/components/DipaChat";
-import { ArrowLeft, ArrowRight, Sparkles, CheckCircle, Brain, BookOpen, Lightbulb, Save, Wrench } from "lucide-react";
+import { ArrowLeft, ArrowRight, Sparkles, CheckCircle, Brain, BookOpen, Lightbulb, Save, Wrench, FileText, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
 import { LiteratureReflectionSection } from "@/components/interactive/LiteratureReflectionSection";
@@ -33,6 +33,18 @@ export default function BookReader() {
   const book = books.find((b) => b.id === id);
   const userLevel = currentUser?.level || book?.level || "JHS";
   const [currentChapter, setCurrentChapter] = useState(0);
+
+  const pdfUrl = useMemo(() => {
+    if (!book) return null;
+    const candidate = book.externalUrl || book.fileName;
+    if (!candidate) return null;
+    if (candidate.toLowerCase().includes(".pdf") || candidate.includes("materials/")) {
+      return candidate;
+    }
+    return null;
+  }, [book]);
+
+  const [viewMode, setViewMode] = useState<"pdf" | "text">(pdfUrl ? "pdf" : "text");
 
   // Think Deeper / practice state
   const [thinkDeeperOpen, setThinkDeeperOpen] = useState(false);
@@ -161,6 +173,30 @@ export default function BookReader() {
           <ArrowLeft className="h-4 w-4 mr-2" /> Back to Library
         </Button>
         <div className="flex items-center gap-3">
+          {pdfUrl && (
+            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border">
+              <Button
+                variant={viewMode === "pdf" ? "default" : "ghost"}
+                size="sm"
+                onClick={() => setViewMode("pdf")}
+                className={`text-xs h-7 px-2.5 font-bold rounded-lg ${
+                  viewMode === "pdf" ? "bg-[#1E3A8A] text-white" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <FileText className="h-3.5 w-3.5 mr-1" /> Original PDF
+              </Button>
+              <Button
+                variant={viewMode === "text" ? "default" : "ghost"}
+                size="sm"
+                onClick={() => setViewMode("text")}
+                className={`text-xs h-7 px-2.5 font-bold rounded-lg ${
+                  viewMode === "text" ? "bg-[#1E3A8A] text-white" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <BookOpen className="h-3.5 w-3.5 mr-1" /> Text Reader
+              </Button>
+            </div>
+          )}
           <ListenButton
             contentId={`${book.id}_ch${currentChapter}`}
             title={currentText?.title || book.title}
@@ -184,9 +220,12 @@ export default function BookReader() {
             {chapters.map((ch, idx) => (
               <button
                 key={idx}
-                onClick={() => goTo(idx)}
+                onClick={() => {
+                  goTo(idx);
+                  if (pdfUrl) setViewMode("text");
+                }}
                 className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
-                  idx === currentChapter
+                  idx === currentChapter && viewMode === "text"
                     ? "bg-[#1E3A8A]/10 text-[#1E3A8A] font-bold border-l-2 border-[#1E3A8A]"
                     : "text-muted-foreground hover:bg-[#1E3A8A] hover:text-white"
                 }`}
@@ -223,26 +262,47 @@ export default function BookReader() {
 
         {/* Reading Pane */}
         <div className="lg:col-span-3 space-y-4">
-          <article className="surface p-6 sm:p-8 rounded-2xl border bg-card min-h-[60vh]">
-            <div className="border-b pb-3 mb-6 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 className="font-serif text-2xl font-bold text-slate-900">{currentText?.title}</h1>
-                <p className="text-xs text-muted-foreground mt-0.5">{book.title} · {book.category}</p>
+          {viewMode === "pdf" && pdfUrl ? (
+            <div className="space-y-4">
+              <div className="surface p-4 rounded-2xl border bg-card flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 className="font-serif text-xl font-bold text-slate-900">{book.title}</h1>
+                  <p className="text-xs text-muted-foreground mt-0.5">Original Author PDF Document · {book.category}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <a href={pdfUrl} target="_blank" rel="noopener noreferrer">
+                    <Button variant="outline" size="sm" className="text-xs gap-1.5 font-bold">
+                      <ExternalLink className="h-3.5 w-3.5" /> Fullscreen / Download PDF
+                    </Button>
+                  </a>
+                </div>
               </div>
-              <ListenButton
-                contentId={`${book.id}_ch${currentChapter}`}
-                title={currentText?.title || book.title}
-                subtitle={`${unitLabel} ${currentChapter + 1} of ${totalChapters} · ${book.title}`}
-                category={book.category}
-                text={currentText?.body || ""}
-                variant="amber"
-                size="sm"
-              />
+              <div className="surface rounded-2xl border overflow-hidden bg-slate-900 shadow-md h-[78vh] w-full">
+                <iframe src={pdfUrl} className="w-full h-full border-0" title={book.title} />
+              </div>
             </div>
-            <div className="max-w-none text-slate-700 text-[15px] leading-7">
-              <RichText text={currentText?.body} />
-            </div>
-          </article>
+          ) : (
+            <article className="surface p-6 sm:p-8 rounded-2xl border bg-card min-h-[60vh]">
+              <div className="border-b pb-3 mb-6 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 className="font-serif text-2xl font-bold text-slate-900">{currentText?.title}</h1>
+                  <p className="text-xs text-muted-foreground mt-0.5">{book.title} · {book.category}</p>
+                </div>
+                <ListenButton
+                  contentId={`${book.id}_ch${currentChapter}`}
+                  title={currentText?.title || book.title}
+                  subtitle={`${unitLabel} ${currentChapter + 1} of ${totalChapters} · ${book.title}`}
+                  category={book.category}
+                  text={currentText?.body || ""}
+                  variant="amber"
+                  size="sm"
+                />
+              </div>
+              <div className="max-w-none text-slate-700 text-[15px] leading-7">
+                <RichText text={currentText?.body} />
+              </div>
+            </article>
+          )}
 
           {/* Bottom Lesson Navigation */}
           <div className="surface p-4 rounded-2xl border bg-card flex items-center justify-between">
