@@ -38,7 +38,6 @@ import { dipaOpportunityIntelService, INITIAL_OPPORTUNITY_INTEL } from "@/servic
 import { dipaInstitutionIntelService, INITIAL_INSTITUTION_INTEL } from "@/services/dipaInstitutionIntelService";
 import { computeRemainingWeeklyQuota, recordDipaLedgerAction, getSuppressedSignatures } from "@/services/dipaQuotaService";
 import { detectLanguage, type LangCode } from "./i18n";
-import { DEFAULT_INSTITUTIONS } from "./institutionCategories";
 import { generateAdesuaId, generateRecoveryId, isValidPin } from "./id-generator";
 
 export const uid = () => crypto.randomUUID();
@@ -980,10 +979,9 @@ export const useApp = create<State>()((set, get) => ({
   notifications: [],
   books: cachedBoot.books ?? [],
   careers: cachedBoot.careers ?? [],
-  // Seeded demo opportunities (legacy "opp-00x" ids) are never surfaced again.
-  opportunities: (cachedBoot.opportunities ?? []).filter((o: any) => !/^opp-00\d$/.test(String(o?.id ?? ""))),
+  opportunities: cachedBoot.opportunities ?? [],
   scholarships: cachedBoot.scholarships ?? [],
-  institutions: (cachedBoot.institutions && cachedBoot.institutions.length > 0) ? cachedBoot.institutions : DEFAULT_INSTITUTIONS,
+  institutions: cachedBoot.institutions ?? [],
   scholarshipIntel: (cachedBoot as any).scholarshipIntel ?? INITIAL_SCHOLARSHIP_INTEL,
   careerIntel: (cachedBoot as any).careerIntel ?? INITIAL_CAREER_INTEL,
   opportunityIntel: (cachedBoot as any).opportunityIntel ?? INITIAL_OPPORTUNITY_INTEL,
@@ -2490,40 +2488,13 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
       : [i, ...current];
     set({ institutions: nextInsts });
     writeCache({ ...readCache(), institutions: nextInsts });
-    try {
-      const docData = fromSchool(i);
-      try {
-        await appwrite.updateDocument("institutions", i.id, docData);
-      } catch {
-        try {
-          await appwrite.createDocument("institutions", docData, i.id);
-        } catch {
-          try {
-            await appwrite.updateDocument("schools", i.id, docData);
-          } catch {
-            await appwrite.createDocument("schools", docData, i.id);
-          }
-        }
-      }
-    } catch (e) {
-      console.warn("Appwrite institution write notice:", e);
-    }
-    try {
-      await callAdminPublish("school", "upsert", fromSchool(i));
-    } catch {}
+    await persistRecord("institutions", "school", i.id, fromSchool(i));
   },
   removeInstitution: async (id) => {
     const nextInsts = get().institutions.filter((x) => x.id !== id);
     set({ institutions: nextInsts });
     writeCache({ ...readCache(), institutions: nextInsts });
-    try {
-      await appwrite.deleteDocument("institutions", id).catch(() => appwrite.deleteDocument("schools", id));
-    } catch (e) {
-      console.warn("Appwrite institution delete notice:", e);
-    }
-    try {
-      await callAdminPublish("school", "delete", { id });
-    } catch {}
+    await purgeRecord("institutions", "school", id);
   },
 
   /* ------------------------ Institution Intel ------------------------ */

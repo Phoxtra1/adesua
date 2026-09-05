@@ -259,10 +259,14 @@ export default function UserInstitutions() {
             })}
           </div>
 
-          <div>
-            <h2 className="text-lg font-bold font-serif text-slate-900 mb-4">Accredited Educational & Technical Institutions</h2>
-            {renderCards(institutions)}
-          </div>
+          {institutions.length > 0 ? (
+            <div>
+              <h2 className="text-lg font-bold font-serif text-slate-900 mb-4">Accredited Educational & Technical Institutions</h2>
+              {renderCards(institutions)}
+            </div>
+          ) : (
+            <EmptyState title="No published institutions yet" description="Institutions published from the catalog or Dipa Intel will appear here." />
+          )}
         </div>
       ) : list.length === 0 ? (
         <EmptyState title="No institutions in this category yet" description="Published institutions under this category will appear here." />
