@@ -68,8 +68,14 @@ export default function UserLibrary() {
   }, [books, grouped, category, ictLevel, q, searching]);
 
   const openBook = (b: any) => {
+    // Third-Party publications open directly for viewing & evaluation (paywall bypassed for third-party titles)
+    if (b.kind === "third_party") {
+      navigate(`/library/${b.id}`);
+      return;
+    }
+
     // Priced single-purchase titles trigger Paystack checkout directly
-    if ((b.access === "one_time" || b.kind === "third_party") && Number(b.price) > 0) {
+    if (b.access === "one_time" && Number(b.price) > 0) {
       payOneTime({
         amountUsd: Number(b.price),
         itemType: "book",
@@ -78,7 +84,7 @@ export default function UserLibrary() {
       });
       return;
     }
-    const need = b.access === "external" || b.access === "one_time" || b.kind === "third_party" ? "free" : b.access;
+    const need = b.access === "external" || b.access === "one_time" ? "free" : b.access;
     if (need !== "free" && !planReady) return;
     if (!hasAccess(need as "free" | "basic" | "growth" | "pro")) {
       navigate("/dashboard/subscription");
