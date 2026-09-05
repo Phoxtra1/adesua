@@ -18,6 +18,7 @@ import { splitIntoLessons, cleanChapterTitle } from "@/lib/contentFormat";
 import { getMaterialUnitLabel } from "@/lib/libraryCategories";
 import { getThinkDeeperPrompts } from "@/lib/learningActivities";
 import { ListenButton } from "@/components/voice/ListenButton";
+import { AskDipa } from "@/components/AskDipa";
 
 export default function BookReader() {
   const { id } = useParams<{ id: string }>();
@@ -214,32 +215,54 @@ export default function BookReader() {
 
       <div className="grid gap-6 lg:grid-cols-4 items-start">
         {/* Table of Contents / Sidebar */}
-        <aside className="surface p-5 rounded-2xl border bg-card lg:sticky lg:top-4">
-          <h2 className="font-bold text-sm tracking-wide uppercase text-slate-800 mb-4">Table of Contents</h2>
-          <div className="space-y-1 max-h-[50vh] overflow-y-auto pr-1">
-            {chapters.map((ch, idx) => (
-              <button
-                key={idx}
-                onClick={() => {
-                  goTo(idx);
-                  if (pdfUrl) setViewMode("text");
-                }}
-                className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
-                  idx === currentChapter && viewMode === "text"
-                    ? "bg-[#1E3A8A]/10 text-[#1E3A8A] font-bold border-l-2 border-[#1E3A8A]"
-                    : "text-muted-foreground hover:bg-[#1E3A8A] hover:text-white"
-                }`}
-              >
-                {idx + 1}. {ch.title}
-              </button>
-            ))}
+        <aside className="surface p-5 rounded-2xl border bg-card lg:sticky lg:top-4 space-y-4">
+          {/* Book Cover Banner */}
+          {book.cover ? (
+            <div className="overflow-hidden rounded-xl border bg-slate-100 shadow-xs">
+              <img src={book.cover} alt={book.title} className="h-44 w-full object-cover" />
+            </div>
+          ) : isThirdPartyLiterature && (
+            <div className="rounded-xl border border-purple-200 bg-gradient-to-br from-[#5B3E96] to-[#3B2568] p-4 text-white shadow-xs text-center">
+              <BookOpen className="h-7 w-7 mx-auto mb-1.5 text-purple-200" />
+              <p className="font-serif font-bold text-xs line-clamp-2">{book.title}</p>
+              <p className="text-[10px] text-purple-200 mt-0.5">{book.author || "Third-Party Publication"}</p>
+            </div>
+          )}
+
+          <div>
+            <h2 className="font-bold text-sm tracking-wide uppercase text-slate-800 mb-3">Table of Contents</h2>
+            <div className="space-y-1 max-h-[45vh] overflow-y-auto pr-1">
+              {chapters.map((ch, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => {
+                    goTo(idx);
+                    if (pdfUrl) setViewMode("text");
+                  }}
+                  className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
+                    idx === currentChapter && viewMode === "text"
+                      ? "bg-[#1E3A8A]/10 text-[#1E3A8A] font-bold border-l-2 border-[#1E3A8A]"
+                      : "text-muted-foreground hover:bg-[#1E3A8A] hover:text-white"
+                  }`}
+                >
+                  {idx + 1}. {ch.title}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Companion activities */}
-          <div className="mt-5 border-t pt-4 space-y-2">
+          <div className="border-t pt-4 space-y-2">
             <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
               Interactive Companions
             </p>
+            <AskDipa
+              book={book}
+              lesson={currentText}
+              topic={`${book.title} - ${currentText?.title || "Reading"}`}
+              label="Ask Dipa Assistant ✨"
+              className="w-full justify-start text-xs bg-[#5B3E96] hover:bg-[#473076]"
+            />
             <Button
               variant="outline"
               size="sm"

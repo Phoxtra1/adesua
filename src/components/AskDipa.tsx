@@ -34,12 +34,19 @@ export function AskDipa({ book, lesson, topic, label = "Ask Dipa", className = "
     },
   ]);
 
-  const suggestions = [
-    `Explain the key ideas in ${scope} simply`,
-    `Give me 3 practice questions on ${scope}`,
-    `Summarise this chapter in bullet points`,
-    `How does ${scope} apply in real life?`,
-  ];
+  const suggestions = book?.kind === "third_party"
+    ? [
+        `Explain the proverbs and idioms in ${scope}`,
+        `What does the key expression in this section mean in context?`,
+        `Explain this stanza / passage and its literary devices`,
+        `Provide a contextual analysis of this chapter`,
+      ]
+    : [
+        `Explain the key ideas in ${scope} simply`,
+        `Give me 3 practice questions on ${scope}`,
+        `Summarise this chapter in bullet points`,
+        `How does ${scope} apply in real life?`,
+      ];
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;

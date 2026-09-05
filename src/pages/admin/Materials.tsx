@@ -289,34 +289,36 @@ export default function AdminMaterials() {
 
     let payload: Book = {
       id: activeBook ? activeBook.id : uid(),
-      title,
-      author,
+      title: title.trim(),
+      author: author.trim() || undefined,
       kind,
-      category,
+      category: category || (kind === "external" ? "External Book" : "General Book"),
       subjectTag,
-      level,
+      level: kind === "third_party" || kind === "external" ? "General" : level,
       price: Number(price),
       description,
-      objectives,
+      objectives: kind === "third_party" || kind === "external" ? "" : objectives,
       raw,
       externalUrl: externalUrl.trim() || (uploadedFilePath ? uploadedFilePath : undefined),
-      access,
-      customApplySolve,
-      customReflection,
-      customLeadershipScenario,
+      access: kind === "third_party" ? "one_time" : (kind === "external" ? "free" : access),
+      cover: coverUrl.trim() || activeBook?.cover || undefined,
+      customApplySolve: kind === "third_party" || kind === "external" ? "" : customApplySolve,
+      customReflection: kind === "third_party" || kind === "external" ? "" : customReflection,
+      customLeadershipScenario: kind === "third_party" || kind === "external" ? "" : customLeadershipScenario,
       fileName: uploadedFileName || uploadedFilePath || undefined,
       lessons,
       status: activeBook ? activeBook.status : "published",
       createdAt: activeBook ? activeBook.createdAt : now(),
       updatedAt: now(),
       versions: activeBook ? [...(activeBook.versions || []), { at: now(), note: "revision" }] : [{ at: now(), note: "initial creation" }],
-      lessonSource: lessonSource || undefined,
-      sourceSections: sourceSections || undefined,
-      manifest: manifest || undefined,
+      lessonSource: kind === "adesua" ? (lessonSource || undefined) : undefined,
+      sourceSections: kind === "adesua" ? (sourceSections || undefined) : undefined,
+      manifest: kind === "adesua" ? (manifest || undefined) : undefined,
     };
 
-    // Auto-ensure source sections and lessons are initialized cleanly
-    payload = ensureSourceSectionsForBook(payload);
+    if (kind === "adesua") {
+      payload = ensureSourceSectionsForBook(payload);
+    }
 
     if (payload.status === "published") {
       const val = validatePublishReadiness(payload);
@@ -529,11 +531,24 @@ export default function AdminMaterials() {
 
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-1">
-                <Label htmlFor="m-kind" className="font-bold">Content Type</Label>
-                <select id="m-kind" value={kind} onChange={(e: any) => setKind(e.target.value)} className="w-full h-10 px-3 border rounded-md bg-background">
-                  <option value="adesua">Adesua Original (Dipa restructured)</option>
+                <Label htmlFor="m-kind" className="font-bold">Content Type *</Label>
+                <select
+                  id="m-kind"
+                  value={kind}
+                  onChange={(e: any) => {
+                    const nextKind = e.target.value;
+                    setKind(nextKind);
+                    if (nextKind === "external") {
+                      setCategory("External Book");
+                    } else if (nextKind === "third_party" && (!category || category === "External Book" || category === "ICT")) {
+                      setCategory("Novels");
+                    }
+                  }}
+                  className="w-full h-10 px-3 border rounded-md bg-background text-xs font-medium"
+                >
+                  <option value="adesua">Adesua Original</option>
                   <option value="third_party">Third-Party Publication</option>
-                  <option value="external">External Link Resource</option>
+                  <option value="external">External Source</option>
                 </select>
               </div>
 
@@ -546,7 +561,7 @@ export default function AdminMaterials() {
                     setCategory(e.target.value);
                     if (e.target.value === "ICT" && level === "General") setLevel("JHS");
                   }}
-                  className="w-full h-10 px-3 border rounded-md bg-background"
+                  className="w-full h-10 px-3 border rounded-md bg-background text-xs font-medium"
                 >
                   <option value="">Select a category…</option>
                   {LIBRARY_CATEGORIES.map((c) => (
@@ -556,42 +571,49 @@ export default function AdminMaterials() {
                 <p className="text-[10px] text-muted-foreground">Routes this material to the matching Library shelf.</p>
               </div>
 
-              <div className="space-y-1">
-                <Label htmlFor="m-level" className="font-bold">
-                  {category === "ICT" ? "ICT Level *" : "Target Level"}
-                </Label>
-                <select id="m-level" value={level} onChange={(e: any) => setLevel(e.target.value)} className="w-full h-10 px-3 border rounded-md bg-background">
-                  {ICT_LEVELS.map((lv) => (
-                    <option key={lv} value={lv}>{ICT_LEVEL_LABELS[lv]}</option>
-                  ))}
-                  {category !== "ICT" && <option value="General">General</option>}
-                </select>
-              </div>
+              {kind === "adesua" && (
+                <div className="space-y-1">
+                  <Label htmlFor="m-level" className="font-bold">
+                    {category === "ICT" ? "ICT Level *" : "Target Level"}
+                  </Label>
+                  <select id="m-level" value={level} onChange={(e: any) => setLevel(e.target.value)} className="w-full h-10 px-3 border rounded-md bg-background text-xs">
+                    {ICT_LEVELS.map((lv) => (
+                      <option key={lv} value={lv}>{ICT_LEVEL_LABELS[lv]}</option>
+                    ))}
+                    {category !== "ICT" && <option value="General">General</option>}
+                  </select>
+                </div>
+              )}
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1">
-                <Label htmlFor="m-access" className="font-bold">Access Tier Gate</Label>
-                <select id="m-access" value={access} onChange={(e: any) => setAccess(e.target.value)} className="w-full h-10 px-3 border rounded-md bg-background">
-                  <option value="free">Free Access</option>
-                  <option value="basic">Basic Subscription Tier</option>
-                  <option value="growth">Growth Subscription Tier</option>
-                  <option value="pro">Pro Subscription Tier</option>
-                </select>
-              </div>
+              {kind === "adesua" && (
+                <div className="space-y-1">
+                  <Label htmlFor="m-access" className="font-bold">Access Tier Gate</Label>
+                  <select id="m-access" value={access} onChange={(e: any) => setAccess(e.target.value)} className="w-full h-10 px-3 border rounded-md bg-background text-xs">
+                    <option value="free">Free Access</option>
+                    <option value="basic">Basic Subscription Tier</option>
+                    <option value="growth">Growth Subscription Tier</option>
+                    <option value="pro">Pro Subscription Tier</option>
+                  </select>
+                </div>
+              )}
 
               <div className="space-y-1">
                 <Label htmlFor="m-price" className="font-bold">Single-Purchase Price (USD)</Label>
-                <Input id="m-price" type="number" min={0} value={price} onChange={(e) => setPrice(e.target.value)} className="h-10 text-xs" />
+                <Input id="m-price" type="number" min={0} value={price} onChange={(e) => setPrice(e.target.value)} className="h-10 text-xs" placeholder="0 for Free" />
+                {kind === "third_party" && (
+                  <p className="text-[10px] text-muted-foreground">Purchased directly via Paystack checkout.</p>
+                )}
               </div>
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="m-desc" className="font-bold">Short Course Description</Label>
-              <Textarea id="m-desc" value={description} onChange={(e) => setDescription(e.target.value)} className="min-h-[60px]" />
+              <Label htmlFor="m-desc" className="font-bold">Description / Overview</Label>
+              <Textarea id="m-desc" value={description} onChange={(e) => setDescription(e.target.value)} className="min-h-[60px] text-xs" placeholder="Provide a summary for learners..." />
             </div>
 
-            {(kind === "external" || access === "external") && (
+            {kind === "external" && (
               <div className="space-y-1">
                 <Label htmlFor="m-external" className="font-bold flex items-center gap-1.5">
                   <Link2 className="h-3.5 w-3.5 text-[#5B3E96]" /> External Resource Link *
@@ -605,41 +627,45 @@ export default function AdminMaterials() {
                   className="h-10 text-xs"
                 />
                 <p className="text-[10px] text-muted-foreground">
-                  Learners open this link directly instead of the in-app reader.
+                  Learners click this link to open the external platform.
                 </p>
               </div>
             )}
 
-            {lessons.length > 0 && (
-              <div className="rounded-xl border bg-emerald-50/60 border-emerald-100 p-3 space-y-1">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
-                  {lessons.length} structured {getMaterialUnitLabel(category, title).toLowerCase()}{lessons.length === 1 ? "" : "s"} attached
-                </p>
-                <ul className="text-[10px] text-slate-700 space-y-0.5 list-decimal list-inside">
-                  {lessons.slice(0, 6).map((l, i) => (
-                    <li key={i} className="truncate">{l.title || `${getMaterialUnitLabel(category, title)} ${i + 1}`}</li>
-                  ))}
-                </ul>
+            {kind !== "external" && (
+              <div className="space-y-2">
+                <Label className="font-bold">Book File Upload (PDF, EPUB, DOCX)</Label>
+                <div className="border border-dashed rounded-xl p-4 bg-slate-50 text-center relative cursor-pointer hover:bg-slate-100/55 transition-colors">
+                  <Input type="file" accept=".pdf,.epub,.docx,.doc,.txt" onChange={handleFileUpload} className="absolute inset-0 opacity-0 cursor-pointer" />
+                  <UploadCloud className="h-6 w-6 text-slate-400 mx-auto mb-2" />
+                  <p className="font-semibold text-slate-600 text-xs">Drag PDF, EPUB, or DOCX files here or click to browse</p>
+                  <p className="text-[10px] text-muted-foreground mt-0.5">Supports PDF, EPUB, DOCX up to 25MB</p>
+                  {uploadedFileName && (
+                    <div className="mt-3 inline-flex items-center gap-1.5 bg-white border px-3 py-1.5 rounded-full text-[10px] text-slate-700 font-medium">
+                      <FileText className="h-3.5 w-3.5 text-blue-500" />
+                      <span>{uploadedFileName}</span>
+                      <span className="text-[9px] uppercase font-bold text-emerald-600">({uploadStatus})</span>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
-            {/* Drag & Drop File Upload Panel */}
-            <div className="space-y-1">
-              <Label className="font-bold">Course Book File (PDF, EPUB, DOCX)</Label>
-              <div className="border border-dashed rounded-xl p-4 bg-slate-50 text-center relative cursor-pointer hover:bg-slate-100/55 transition-colors">
-                <Input type="file" accept=".pdf,.epub,.docx,.doc" onChange={handleFileUpload} className="absolute inset-0 opacity-0 cursor-pointer" />
-                <UploadCloud className="h-6 w-6 text-slate-400 mx-auto mb-2" />
-                <p className="font-semibold text-slate-600">Drag files here or click to browse</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">Supports PDF, EPUB, DOCX up to 25MB</p>
-                {uploadedFileName && (
-                  <div className="mt-3 inline-flex items-center gap-1.5 bg-white border px-3 py-1.5 rounded-full text-[10px] text-slate-700 font-medium">
-                    <FileText className="h-3.5 w-3.5 text-blue-500" />
-                    <span>{uploadedFileName}</span>
-                    <span className="text-[9px] uppercase font-bold text-emerald-600">({uploadStatus})</span>
-                  </div>
-                )}
+            {kind === "third_party" && (
+              <div className="space-y-1 border-t pt-3">
+                <Label htmlFor="m-cover" className="font-bold text-xs">Optional Fallback Cover Image URL</Label>
+                <Input
+                  id="m-cover"
+                  value={coverUrl}
+                  onChange={(e) => setCoverUrl(e.target.value)}
+                  placeholder="https://... Optional fallback cover image if file has no embedded cover"
+                  className="h-9 text-xs"
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  By default, the reader automatically extracts the cover/first page from the uploaded file.
+                </p>
               </div>
-            </div>
+            )}
 
             {/* Dipa Source Section Processing & Coverage Panel */}
             {kind === "adesua" && (
