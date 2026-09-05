@@ -87,6 +87,7 @@ function RequireUser({ children }: { children: ReactElement }) {
   const currentUserId = useApp((s) => s.currentUserId);
   const users = useApp((s) => s.users);
   const user = users.find((u) => u.id === currentUserId);
+  const currentPath = window.location.pathname;
 
   if (!ready) {
     return (
@@ -98,18 +99,24 @@ function RequireUser({ children }: { children: ReactElement }) {
 
   const hasSessionInStorage = typeof window !== "undefined" && Boolean(
     localStorage.getItem("adesua-last-active-user-id") ||
-    Object.keys(localStorage).some((k) => k.startsWith("sb-") && k.endsWith("-auth-token"))
+    localStorage.getItem("adesua_current_user_id") ||
+    (currentUserId && localStorage.getItem(`adesua_approved_user_${currentUserId}`) === "true")
   );
 
   // Not signed in at all and no active session stored
-  if (!currentUserId && !user && !hasSessionInStorage) return <Navigate to="/" replace />;
+  if (!currentUserId && !user && !hasSessionInStorage) return <Navigate to="/login" replace />;
+
+  if (user?.accountType === "admin") {
+    if (currentPath.startsWith("/admin")) {
+      return children;
+    }
+    return <Navigate to="/admin" replace />;
+  }
 
   const isLocallyApproved =
     user?.status === "approved" ||
     (currentUserId && localStorage.getItem(`adesua_approved_user_${currentUserId}`) === "true") ||
     hasSessionInStorage;
-
-  if (user?.accountType === "admin") return <Navigate to="/admin" replace />;
 
   if (isLocallyApproved) {
     if (user && user.status === "approved") {
@@ -125,15 +132,35 @@ function RequireUser({ children }: { children: ReactElement }) {
     return <Navigate to="/pending" replace />;
   }
 
-  // If session exists but network drop delayed profile hydration, preserve dashboard access
-  if (currentUserId && !user) {
-    return children;
+  return children;
+}
+
+function RequireAdmin({ children }: { children: ReactElement }) {
+  const ready = useApp((s) => s.ready);
+  const currentUserId = useApp((s) => s.currentUserId);
+  const users = useApp((s) => s.users);
+  const user = users.find((u) => u.id === currentUserId);
+
+  if (!ready) {
+    return (
+      <div className="fixed inset-0 flex items-center justify-center bg-[#FAF6F0]">
+        <PlatformLoader size={60} label="Restoring session..." />
+      </div>
+    );
+  }
+
+  const hasSessionInStorage = typeof window !== "undefined" && Boolean(
+    localStorage.getItem("adesua-last-active-user-id") ||
+    localStorage.getItem("adesua_current_user_id") ||
+    (currentUserId && localStorage.getItem(`adesua_approved_user_${currentUserId}`) === "true")
+  );
+
+  if (!currentUserId && !user && !hasSessionInStorage) {
+    return <Navigate to="/login" replace />;
   }
 
   return children;
 }
-
-
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 
@@ -148,7 +175,6 @@ const App = () => (
           <TranslationLayer />
           <StoreBootstrap />
           <SessionGuard />
-          <IdleScreenSaver />
           <LanguagePrompt />
         <Routes>
           {/* Public Entrance */}
@@ -198,75 +224,68 @@ const App = () => (
           <Route path="/dashboard/code-practice/:lang" element={<RequireUser><CodePracticePage /></RequireUser>} />
 
           {/* Admin console section (Direct clean access, no auth blockers) */}
-          <Route path="/admin" element={<AdminOverview />} />
-          <Route path="/admin/overview" element={<AdminOverview />} />
-          <Route path="/admin/analytics" element={<AdminAnalytics />} />
-          <Route path="/admin/billing" element={<AdminBilling />} />
-          <Route path="/admin/feedback" element={<AdminFeedback />} />
-          <Route path="/admin/demo-video" element={<AdminDemoVideo />} />
+          <Route path="/admin" element={<RequireAdmin><AdminOverview /></RequireAdmin>} />
+          <Route path="/admin/overview" element={<RequireAdmin><AdminOverview /></RequireAdmin>} />
+          <Route path="/admin/analytics" element={<RequireAdmin><AdminAnalytics /></RequireAdmin>} />
+          <Route path="/admin/billing" element={<RequireAdmin><AdminBilling /></RequireAdmin>} />
+          <Route path="/admin/feedback" element={<RequireAdmin><AdminFeedback /></RequireAdmin>} />
+          <Route path="/admin/demo-video" element={<RequireAdmin><AdminDemoVideo /></RequireAdmin>} />
 
-          <Route path="/admin/learning-materials" element={<AdminMaterials />} />
-          <Route path="/admin/learning-materials/create" element={<AdminMaterials />} />
-          <Route path="/admin/learning-materials/:id" element={<AdminMaterials />} />
-          <Route path="/admin/learning-materials/:id/edit" element={<AdminMaterials />} />
-          <Route path="/admin/learning-materials/:id/preview" element={<AdminMaterials />} />
-          <Route path="/admin/learning-materials/review" element={<AdminMaterials />} />
-          <Route path="/admin/learning-materials/history" element={<AdminMaterials />} />
+          <Route path="/admin/learning-materials" element={<RequireAdmin><AdminMaterials /></RequireAdmin>} />
+          <Route path="/admin/learning-materials/create" element={<RequireAdmin><AdminMaterials /></RequireAdmin>} />
+          <Route path="/admin/learning-materials/:id" element={<RequireAdmin><AdminMaterials /></RequireAdmin>} />
+          <Route path="/admin/learning-materials/:id/edit" element={<RequireAdmin><AdminMaterials /></RequireAdmin>} />
+          <Route path="/admin/learning-materials/:id/preview" element={<RequireAdmin><AdminMaterials /></RequireAdmin>} />
+          <Route path="/admin/learning-materials/review" element={<RequireAdmin><AdminMaterials /></RequireAdmin>} />
+          <Route path="/admin/learning-materials/history" element={<RequireAdmin><AdminMaterials /></RequireAdmin>} />
 
-          <Route path="/admin/career-pathways" element={<AdminCareers />} />
-          <Route path="/admin/career-pathways/create" element={<AdminCareers />} />
-          <Route path="/admin/career-pathways/:id/edit" element={<AdminCareers />} />
+          <Route path="/admin/career-pathways" element={<RequireAdmin><AdminCareers /></RequireAdmin>} />
+          <Route path="/admin/career-pathways/create" element={<RequireAdmin><AdminCareers /></RequireAdmin>} />
+          <Route path="/admin/career-pathways/:id/edit" element={<RequireAdmin><AdminCareers /></RequireAdmin>} />
 
-          <Route path="/admin/institutions" element={<AdminInstitutions />} />
-          <Route path="/admin/institutions-intel" element={<AdminInstitutions />} />
-          <Route path="/admin/institution-intel" element={<AdminInstitutions />} />
-          <Route path="/admin/institutions/intel" element={<AdminInstitutions />} />
-          <Route path="/admin/institutions/create" element={<AdminInstitutions />} />
-          <Route path="/admin/institutions/:id/edit" element={<AdminInstitutions />} />
+          <Route path="/admin/institutions" element={<RequireAdmin><AdminInstitutions /></RequireAdmin>} />
+          <Route path="/admin/institutions-intel" element={<RequireAdmin><AdminInstitutions /></RequireAdmin>} />
+          <Route path="/admin/institution-intel" element={<RequireAdmin><AdminInstitutions /></RequireAdmin>} />
+          <Route path="/admin/institutions/intel" element={<RequireAdmin><AdminInstitutions /></RequireAdmin>} />
+          <Route path="/admin/institutions/create" element={<RequireAdmin><AdminInstitutions /></RequireAdmin>} />
+          <Route path="/admin/institutions/:id/edit" element={<RequireAdmin><AdminInstitutions /></RequireAdmin>} />
 
-          <Route path="/admin/opportunities" element={<AdminOpportunities />} />
-          <Route path="/admin/opportunities-intel" element={<AdminOpportunities />} />
-          <Route path="/admin/opportunity-intel" element={<AdminOpportunities />} />
-          <Route path="/admin/opportunities/intel" element={<AdminOpportunities />} />
-          <Route path="/admin/opportunities/create" element={<AdminOpportunities />} />
-          <Route path="/admin/opportunities/:id/edit" element={<AdminOpportunities />} />
+          <Route path="/admin/opportunities" element={<RequireAdmin><AdminOpportunities /></RequireAdmin>} />
+          <Route path="/admin/opportunities-intel" element={<RequireAdmin><AdminOpportunities /></RequireAdmin>} />
+          <Route path="/admin/opportunity-intel" element={<RequireAdmin><AdminOpportunities /></RequireAdmin>} />
+          <Route path="/admin/opportunities/intel" element={<RequireAdmin><AdminOpportunities /></RequireAdmin>} />
+          <Route path="/admin/opportunities/create" element={<RequireAdmin><AdminOpportunities /></RequireAdmin>} />
+          <Route path="/admin/opportunities/:id/edit" element={<RequireAdmin><AdminOpportunities /></RequireAdmin>} />
 
-          <Route path="/admin/scholarships" element={<AdminScholarships />} />
-          <Route path="/admin/opportunities-intel" element={<AdminOpportunities />} />
-          <Route path="/admin/opportunity-intel" element={<AdminOpportunities />} />
-          <Route path="/admin/opportunities/intel" element={<AdminOpportunities />} />
-          <Route path="/admin/opportunities/create" element={<AdminOpportunities />} />
-          <Route path="/admin/opportunities/:id/edit" element={<AdminOpportunities />} />
+          <Route path="/admin/scholarships" element={<RequireAdmin><AdminScholarships /></RequireAdmin>} />
+          <Route path="/admin/scholarships/create" element={<RequireAdmin><AdminScholarships /></RequireAdmin>} />
+          <Route path="/admin/scholarships/:id/edit" element={<RequireAdmin><AdminScholarships /></RequireAdmin>} />
 
-          <Route path="/admin/scholarships" element={<AdminScholarships />} />
-          <Route path="/admin/scholarships/create" element={<AdminScholarships />} />
-          <Route path="/admin/scholarships/:id/edit" element={<AdminScholarships />} />
+          <Route path="/admin/scholarship-intel" element={<RequireAdmin><AdminScholarshipsIntel /></RequireAdmin>} />
 
-          <Route path="/admin/scholarship-intel" element={<AdminScholarshipsIntel />} />
+          <Route path="/admin/announcements" element={<RequireAdmin><AdminAnnouncements /></RequireAdmin>} />
+          <Route path="/admin/announcements/create" element={<RequireAdmin><AdminAnnouncements /></RequireAdmin>} />
+          <Route path="/admin/announcements/:id/edit" element={<RequireAdmin><AdminAnnouncements /></RequireAdmin>} />
+          <Route path="/admin/announcements/history" element={<RequireAdmin><AdminAnnouncements /></RequireAdmin>} />
 
-          <Route path="/admin/announcements" element={<AdminAnnouncements />} />
-          <Route path="/admin/announcements/create" element={<AdminAnnouncements />} />
-          <Route path="/admin/announcements/:id/edit" element={<AdminAnnouncements />} />
-          <Route path="/admin/announcements/history" element={<AdminAnnouncements />} />
+          <Route path="/admin/users" element={<RequireAdmin><AdminUsers /></RequireAdmin>} />
+          <Route path="/admin/users/pending" element={<RequireAdmin><AdminUsers /></RequireAdmin>} />
+          <Route path="/admin/users/:id" element={<RequireAdmin><AdminUsers /></RequireAdmin>} />
+          <Route path="/admin/users/:id/activity" element={<RequireAdmin><AdminUsers /></RequireAdmin>} />
+          <Route path="/admin/users/:id/approval" element={<RequireAdmin><AdminUsers /></RequireAdmin>} />
+          <Route path="/admin/users/:id/request-info" element={<RequireAdmin><AdminUsers /></RequireAdmin>} />
 
-          <Route path="/admin/users" element={<AdminUsers />} />
-          <Route path="/admin/users/pending" element={<AdminUsers />} />
-          <Route path="/admin/users/:id" element={<AdminUsers />} />
-          <Route path="/admin/users/:id/activity" element={<AdminUsers />} />
-          <Route path="/admin/users/:id/approval" element={<AdminUsers />} />
-          <Route path="/admin/users/:id/request-info" element={<AdminUsers />} />
+          <Route path="/admin/referrals" element={<RequireAdmin><AdminReferrals /></RequireAdmin>} />
 
-          <Route path="/admin/referrals" element={<AdminReferrals />} />
-
-          <Route path="/admin/settings" element={<AdminSettings />} />
-          <Route path="/admin/settings/platform" element={<AdminSettings />} />
-          <Route path="/admin/settings/test-mode" element={<AdminSettings />} />
-          <Route path="/admin/settings/language" element={<AdminSettings />} />
-          <Route path="/admin/settings/notifications" element={<AdminSettings />} />
-          <Route path="/admin/settings/dipa" element={<AdminSettings />} />
-          <Route path="/admin/settings/preferences" element={<AdminSettings />} />
-          <Route path="/admin/settings/account" element={<AdminSettings />} />
-          <Route path="/admin/settings/audit-logs" element={<AdminSettings />} />
+          <Route path="/admin/settings" element={<RequireAdmin><AdminSettings /></RequireAdmin>} />
+          <Route path="/admin/settings/platform" element={<RequireAdmin><AdminSettings /></RequireAdmin>} />
+          <Route path="/admin/settings/test-mode" element={<RequireAdmin><AdminSettings /></RequireAdmin>} />
+          <Route path="/admin/settings/language" element={<RequireAdmin><AdminSettings /></RequireAdmin>} />
+          <Route path="/admin/settings/notifications" element={<RequireAdmin><AdminSettings /></RequireAdmin>} />
+          <Route path="/admin/settings/dipa" element={<RequireAdmin><AdminSettings /></RequireAdmin>} />
+          <Route path="/admin/settings/preferences" element={<RequireAdmin><AdminSettings /></RequireAdmin>} />
+          <Route path="/admin/settings/account" element={<RequireAdmin><AdminSettings /></RequireAdmin>} />
+          <Route path="/admin/settings/audit-logs" element={<RequireAdmin><AdminSettings /></RequireAdmin>} />
 
           {/* Catch-all Not Found Route */}
           <Route path="*" element={<NotFound />} />
