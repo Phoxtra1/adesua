@@ -80,9 +80,9 @@ export default function UserInstitutions() {
 
   const crumbLabel = category ? institutionCategoryByKey(category).label : null;
 
-  const renderCards = () => (
+  const renderCards = (items: Institution[] = list) => (
     <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      {list.map((i) => (
+      {items.map((i) => (
         <article
           key={i.id}
           onClick={() => setActiveId(i.id)}
@@ -228,34 +228,41 @@ export default function UserInstitutions() {
           renderCards()
         )
       ) : !category ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {INSTITUTION_CATEGORIES.map((c) => {
-            const count = (grouped.get(c.key) ?? []).length;
-            const IconComp = CATEGORY_ICONS[c.iconName] || GraduationCap;
-            return (
-              <button
-                key={c.key}
-                onClick={() => setCategory(c.key)}
-                className="group flex flex-col justify-between rounded-2xl border bg-card p-5 text-left shadow-sm transition-all hover:-translate-y-1 hover:shadow-md"
-              >
-                <div>
-                  <div className="mb-2 flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100 text-[#5B3E96]">
-                    <IconComp className="h-4 w-4" />
+        <div className="space-y-8">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {INSTITUTION_CATEGORIES.map((c) => {
+              const count = (grouped.get(c.key) ?? []).length;
+              const IconComp = CATEGORY_ICONS[c.iconName] || GraduationCap;
+              return (
+                <button
+                  key={c.key}
+                  onClick={() => setCategory(c.key)}
+                  className="group flex flex-col justify-between rounded-2xl border bg-card p-5 text-left shadow-sm transition-all hover:-translate-y-1 hover:shadow-md"
+                >
+                  <div>
+                    <div className="mb-2 flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100 text-[#5B3E96]">
+                      <IconComp className="h-4 w-4" />
+                    </div>
+                    <h3 className="font-serif text-base font-bold text-slate-900 group-hover:text-[#5B3E96]">
+                      {c.label}
+                    </h3>
+                    <p className="mt-1 text-xs text-muted-foreground leading-relaxed">{c.blurb}</p>
                   </div>
-                  <h3 className="font-serif text-base font-bold text-slate-900 group-hover:text-[#5B3E96]">
-                    {c.label}
-                  </h3>
-                  <p className="mt-1 text-xs text-muted-foreground leading-relaxed">{c.blurb}</p>
-                </div>
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-slate-500">
-                    {count} {count === 1 ? "institution" : "institutions"}
-                  </span>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-[#5B3E96]" />
-                </div>
-              </button>
-            );
-          })}
+                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      {count} {count === 1 ? "institution" : "institutions"}
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-[#5B3E96]" />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div>
+            <h2 className="text-lg font-bold font-serif text-slate-900 mb-4">Accredited Educational & Technical Institutions</h2>
+            {renderCards(institutions)}
+          </div>
         </div>
       ) : list.length === 0 ? (
         <EmptyState title="No institutions in this category yet" description="Published institutions under this category will appear here." />

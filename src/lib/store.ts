@@ -38,6 +38,7 @@ import { dipaOpportunityIntelService, INITIAL_OPPORTUNITY_INTEL } from "@/servic
 import { dipaInstitutionIntelService, INITIAL_INSTITUTION_INTEL } from "@/services/dipaInstitutionIntelService";
 import { computeRemainingWeeklyQuota, recordDipaLedgerAction, getSuppressedSignatures } from "@/services/dipaQuotaService";
 import { detectLanguage, type LangCode } from "./i18n";
+import { DEFAULT_INSTITUTIONS } from "./institutionCategories";
 import { generateAdesuaId, generateRecoveryId, isValidPin } from "./id-generator";
 
 export const uid = () => crypto.randomUUID();
@@ -268,6 +269,34 @@ const defaultDemoVideoPrefs: DemoVideoPrefs = {
 function writeDemoVideoPrefs(p: DemoVideoPrefs) {
   try {
     localStorage.setItem(DEMO_VIDEO_KEY, JSON.stringify(p));
+  } catch {}
+}
+
+const TEST_MODE_KEY = "adesua-test-mode";
+function readTestMode(): boolean {
+  try {
+    const raw = localStorage.getItem(TEST_MODE_KEY);
+    if (raw !== null) return JSON.parse(raw) === true;
+  } catch {}
+  return false;
+}
+function writeTestMode(v: boolean) {
+  try {
+    localStorage.setItem(TEST_MODE_KEY, JSON.stringify(v));
+  } catch {}
+}
+
+const LAST_USER_KEY = "adesua-last-active-user-id";
+function readLastUserId(): string | null {
+  try {
+    return localStorage.getItem(LAST_USER_KEY);
+  } catch {}
+  return null;
+}
+function writeLastUserId(uid: string | null) {
+  try {
+    if (uid) localStorage.setItem(LAST_USER_KEY, uid);
+    else localStorage.removeItem(LAST_USER_KEY);
   } catch {}
 }
 
@@ -947,14 +976,14 @@ export const useApp = create<State>()((set, get) => ({
   // Hydrated from the offline snapshot so the dashboards render real content
   // immediately - with or without a network connection.
   users: cachedBoot.users ?? [],
-  currentUserId: null,
+  currentUserId: readLastUserId(),
   notifications: [],
   books: cachedBoot.books ?? [],
   careers: cachedBoot.careers ?? [],
   // Seeded demo opportunities (legacy "opp-00x" ids) are never surfaced again.
   opportunities: (cachedBoot.opportunities ?? []).filter((o: any) => !/^opp-00\d$/.test(String(o?.id ?? ""))),
   scholarships: cachedBoot.scholarships ?? [],
-  institutions: cachedBoot.institutions ?? [],
+  institutions: (cachedBoot.institutions && cachedBoot.institutions.length > 0) ? cachedBoot.institutions : DEFAULT_INSTITUTIONS,
   scholarshipIntel: (cachedBoot as any).scholarshipIntel ?? INITIAL_SCHOLARSHIP_INTEL,
   careerIntel: (cachedBoot as any).careerIntel ?? INITIAL_CAREER_INTEL,
   opportunityIntel: (cachedBoot as any).opportunityIntel ?? INITIAL_OPPORTUNITY_INTEL,
@@ -1049,7 +1078,7 @@ export const useApp = create<State>()((set, get) => ({
   settings: {
     platformName: "Adesua",
     supportEmail: "support@amineva.com",
-    testMode: false,
+    testMode: readTestMode(),
     dipaEnabled: true,
     paymentsEnabled: false,
     pwaPrompt: true,
@@ -1063,12 +1092,15 @@ export const useApp = create<State>()((set, get) => ({
       const nextUserId = session?.user.id ?? null;
 
       if (event === "SIGNED_OUT" || (!nextUserId && prevUserId)) {
+        writeLastUserId(null);
         try {
           const existingReason = localStorage.getItem("adesua_logout_reason");
           if (!existingReason && prevUserId) {
             localStorage.setItem("adesua_logout_reason", "another_device");
           }
         } catch {}
+      } else if (nextUserId) {
+        writeLastUserId(nextUserId);
       }
 
       set({ currentUserId: nextUserId });
@@ -1076,7 +1108,9 @@ export const useApp = create<State>()((set, get) => ({
     });
 
     void supabase.auth.getSession().then(({ data }) => {
-      set({ currentUserId: data.session?.user.id ?? null });
+      const activeUserId = data.session?.user.id ?? readLastUserId();
+      if (activeUserId) writeLastUserId(activeUserId);
+      set({ currentUserId: activeUserId });
       void get().refresh();
     });
 
@@ -2697,7 +2731,10 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     const remote: Row = {};
     if (patch.platformName !== undefined) remote.platform_name = patch.platformName;
     if (patch.supportEmail !== undefined) remote.support_email = patch.supportEmail;
-    if (patch.testMode !== undefined) remote.test_mode = patch.testMode;
+    if (patch.testMode !== undefined) {
+      writeTestMode(patch.testMode);
+      remote.test_mode = patch.testMode;
+    }
     if (patch.dipaEnabled !== undefined) remote.dipa_enabled = patch.dipaEnabled;
     if (patch.paymentsEnabled !== undefined)
       remote.payments_enabled = patch.paymentsEnabled;

@@ -96,12 +96,18 @@ function RequireUser({ children }: { children: ReactElement }) {
     );
   }
 
-  // Not signed in at all
-  if (!currentUserId && !user) return <Navigate to="/" replace />;
+  const hasSessionInStorage = typeof window !== "undefined" && Boolean(
+    localStorage.getItem("adesua-last-active-user-id") ||
+    Object.keys(localStorage).some((k) => k.startsWith("sb-") && k.endsWith("-auth-token"))
+  );
+
+  // Not signed in at all and no active session stored
+  if (!currentUserId && !user && !hasSessionInStorage) return <Navigate to="/" replace />;
 
   const isLocallyApproved =
     user?.status === "approved" ||
-    (currentUserId && localStorage.getItem(`adesua_approved_user_${currentUserId}`) === "true");
+    (currentUserId && localStorage.getItem(`adesua_approved_user_${currentUserId}`) === "true") ||
+    hasSessionInStorage;
 
   if (user?.accountType === "admin") return <Navigate to="/admin" replace />;
 
