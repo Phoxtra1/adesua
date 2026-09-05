@@ -1297,227 +1297,212 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
       return;
     }
     refreshRunning = true;
+    if (!get().ready) set({ ready: true });
+
     try {
       await (async () => {
-    const uidNow = get().currentUserId;
+        const uidNow = get().currentUserId;
 
-    const [
-      settingsRes,
-      booksRes,
-      careersRes,
-      opportunitiesRes,
-      scholarshipsRes,
-      schoolsRes,
-      profilesRes,
-      appwriteBooksRes,
-      appwriteCareersRes,
-      appwriteOppsRes,
-      appwriteScholsRes,
-      appwriteInstsRes,
-      appwriteAnnsRes,
-      appwriteProfilesRes,
-    ] = await Promise.all([
-      supabase.from("platform_settings").select("*").maybeSingle().catch(() => ({ data: null, error: true })),
-      supabase.from("books").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
-      supabase.from("careers").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
-      supabase.from("opportunities").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
-      supabase.from("scholarships").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
-      supabase.from("schools").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
-      supabase.from("profiles").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+        const [
+          settingsRes,
+          booksRes,
+          careersRes,
+          opportunitiesRes,
+          scholarshipsRes,
+          schoolsRes,
+          profilesRes,
+          appwriteBooksRes,
+          appwriteCareersRes,
+          appwriteOppsRes,
+          appwriteScholsRes,
+          appwriteInstsRes,
+          appwriteAnnsRes,
+          appwriteProfilesRes,
+        ] = await Promise.all([
+          supabase.from("platform_settings").select("*").maybeSingle().catch(() => ({ data: null, error: true })),
+          supabase.from("books").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+          supabase.from("careers").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+          supabase.from("opportunities").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+          supabase.from("scholarships").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+          supabase.from("schools").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+          supabase.from("profiles").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
 
-      appwrite.listDocuments("books", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
-      appwrite.listDocuments("careers", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
-      appwrite.listDocuments("opportunities", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
-      appwrite.listDocuments("scholarships", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
-      appwrite.listDocuments("institutions", [Query.orderDesc("$createdAt"), Query.limit(5000)]).then((res: any) => res?.documents?.length ? res : appwrite.listDocuments("schools", [Query.orderDesc("$createdAt"), Query.limit(5000)])).catch(() => ({ documents: [] })),
-      appwrite.listDocuments("announcements", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
-      appwrite.listDocuments("profiles", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
-    ]);
+          appwrite.listDocuments("books", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
+          appwrite.listDocuments("careers", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
+          appwrite.listDocuments("opportunities", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
+          appwrite.listDocuments("scholarships", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
+          appwrite.listDocuments("institutions", [Query.orderDesc("$createdAt"), Query.limit(5000)]).then((res: any) => res?.documents?.length ? res : appwrite.listDocuments("schools", [Query.orderDesc("$createdAt"), Query.limit(5000)])).catch(() => ({ documents: [] })),
+          appwrite.listDocuments("announcements", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
+          appwrite.listDocuments("profiles", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
+        ]);
 
-    const prefs = readPrefs();
-    const s = settingsRes.data as any;
-    const isEditingAdmin = window.location.pathname.startsWith("/admin");
-    const prev = get();
+        const prefs = readPrefs();
+        const s = settingsRes.data as any;
+        const isEditingAdmin = window.location.pathname.startsWith("/admin");
+        const prev = get();
 
-    const keep = <T,>(res: { data: Row[] | null; error: unknown }, map: (r: Row) => T, fallback: T[]): T[] => {
-      if (res.error || !res.data) return fallback;
-      return res.data.map(map);
-    };
+        const keep = <T,>(res: { data: Row[] | null; error: unknown }, map: (r: Row) => T, fallback: T[]): T[] => {
+          if (res.error || !res.data) return fallback;
+          return res.data.map(map);
+        };
 
-    const sbBooks = keep(booksRes as any, toBook, []);
-    const apBooks = (appwriteBooksRes?.documents ?? []).map(toBook);
-    const mergedBooks = mergeByDocId(apBooks, sbBooks, prev.books);
+        const sbBooks = keep(booksRes as any, toBook, []);
+        const apBooks = (appwriteBooksRes?.documents ?? []).map(toBook);
+        const mergedBooks = mergeByDocId(apBooks, sbBooks, prev.books);
 
-    const sbCareers = keep(careersRes as any, toCareer, []);
-    const apCareers = (appwriteCareersRes?.documents ?? []).map(toCareer);
-    const mergedCareers = mergeByDocId(apCareers, sbCareers, prev.careers);
+        const sbCareers = keep(careersRes as any, toCareer, []);
+        const apCareers = (appwriteCareersRes?.documents ?? []).map(toCareer);
+        const mergedCareers = mergeByDocId(apCareers, sbCareers, prev.careers);
 
-    const sbOpps = opportunitiesRes.error || !opportunitiesRes.data ? [] : opportunitiesRes.data.map(toOpportunity);
-    const apOpps = (appwriteOppsRes?.documents ?? []).map(toOpportunity);
-    const mergedOpps = mergeByDocId(apOpps, sbOpps, prev.opportunities);
+        const sbOpps = (opportunitiesRes as any).error || !(opportunitiesRes as any).data ? [] : (opportunitiesRes as any).data.map(toOpportunity);
+        const apOpps = (appwriteOppsRes?.documents ?? []).map(toOpportunity);
+        const mergedOpps = mergeByDocId(apOpps, sbOpps, prev.opportunities);
 
-    const sbSchols = keep(scholarshipsRes as any, toScholarship, []);
-    const apSchols = (appwriteScholsRes?.documents ?? []).map(toScholarship);
-    const mergedSchols = mergeByDocId(apSchols, sbSchols, prev.scholarships);
+        const sbSchols = keep(scholarshipsRes as any, toScholarship, []);
+        const apSchols = (appwriteScholsRes?.documents ?? []).map(toScholarship);
+        const mergedSchols = mergeByDocId(apSchols, sbSchols, prev.scholarships);
 
-    const sbInsts = keep(schoolsRes as any, toSchool, []);
-    const apInsts = (appwriteInstsRes?.documents ?? []).map(toSchool);
-    const mergedInsts = mergeByDocId(apInsts, sbInsts, prev.institutions);
+        const sbInsts = keep(schoolsRes as any, toSchool, []);
+        const apInsts = (appwriteInstsRes?.documents ?? []).map(toSchool);
+        const mergedInsts = mergeByDocId(apInsts, sbInsts, prev.institutions);
 
-    const sbUsers = profilesRes.error || !profilesRes.data || profilesRes.data.length === 0 ? [] : profilesRes.data.map(toUser);
-    const apUsers = (appwriteProfilesRes?.documents ?? []).map(toUser);
-    const mergedUsersList = mergeUsers(mergeByDocId(apUsers, sbUsers), prev.users);
+        const sbUsers = (profilesRes as any).error || !(profilesRes as any).data || (profilesRes as any).data.length === 0 ? [] : (profilesRes as any).data.map(toUser);
+        const apUsers = (appwriteProfilesRes?.documents ?? []).map(toUser);
+        const mergedUsersList = mergeUsers(mergeByDocId(apUsers, sbUsers), prev.users);
 
-    set({
-      settings: settingsRes.error
-        ? prev.settings
-        : stable({
-            platformName: s?.platform_name ?? "Adesua",
-            supportEmail: s?.support_email ?? "support@amineva.com",
-            testMode: !!s?.test_mode,
-            dipaEnabled: s?.dipa_enabled ?? true,
-            paymentsEnabled: !!s?.payments_enabled,
-            pwaPrompt: s?.pwa_prompt ?? true,
-            demoVideoUrl: s?.demo_video_url ?? prev.settings.demoVideoUrl ?? readDemoVideoPrefs().demoVideoUrl,
-            demoVideoEnabled: s?.demo_video_enabled ?? (prev.settings.demoVideoEnabled !== undefined ? prev.settings.demoVideoEnabled : readDemoVideoPrefs().demoVideoEnabled),
-            demoVideoProvider: s?.demo_video_provider ?? prev.settings.demoVideoProvider ?? readDemoVideoPrefs().demoVideoProvider,
-            demoVideoTitle: s?.demo_video_title ?? prev.settings.demoVideoTitle ?? readDemoVideoPrefs().demoVideoTitle,
-            ...prefs,
-          }, prev.settings),
-      books: stable(mergedBooks, prev.books),
-      careers: stable(mergedCareers, prev.careers),
-      opportunities: stable(mergedOpps, prev.opportunities),
-      scholarships: stable(mergedSchols, prev.scholarships),
-      institutions: stable(mergedInsts, prev.institutions),
-      users: stable(mergedUsersList, prev.users),
-    });
+        const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement);
 
-    // Single-device enforcement lives entirely in SessionGuard / active_sessions.
-    // No profile-token check here: it used to sign legitimate users out on refresh.
+        set({
+          settings: settingsRes.error
+            ? prev.settings
+            : stable({
+                platformName: s?.platform_name ?? "Adesua",
+                supportEmail: s?.support_email ?? "support@amineva.com",
+                testMode: !!s?.test_mode,
+                dipaEnabled: s?.dipa_enabled ?? true,
+                paymentsEnabled: !!s?.payments_enabled,
+                pwaPrompt: s?.pwa_prompt ?? true,
+                demoVideoUrl: s?.demo_video_url ?? prev.settings.demoVideoUrl ?? readDemoVideoPrefs().demoVideoUrl,
+                demoVideoEnabled: s?.demo_video_enabled ?? (prev.settings.demoVideoEnabled !== undefined ? prev.settings.demoVideoEnabled : readDemoVideoPrefs().demoVideoEnabled),
+                demoVideoProvider: s?.demo_video_provider ?? prev.settings.demoVideoProvider ?? readDemoVideoPrefs().demoVideoProvider,
+                demoVideoTitle: s?.demo_video_title ?? prev.settings.demoVideoTitle ?? readDemoVideoPrefs().demoVideoTitle,
+                ...prefs,
+              }, prev.settings),
+          books: stable(mergedBooks, prev.books),
+          careers: stable(mergedCareers, prev.careers),
+          opportunities: stable(mergedOpps, prev.opportunities),
+          scholarships: stable(mergedSchols, prev.scholarships),
+          institutions: stable(mergedInsts, prev.institutions),
+          users: stable(mergedUsersList, prev.users),
+        });
 
-    {
-      const snap = get();
-      writeCache({
-        books: snap.books,
-        careers: snap.careers,
-        opportunities: snap.opportunities,
-        scholarships: snap.scholarships,
-        institutions: snap.institutions,
-        scholarshipIntel: snap.scholarshipIntel,
-        careerIntel: snap.careerIntel,
-        opportunityIntel: snap.opportunityIntel,
-        institutionIntel: snap.institutionIntel,
-        announcements: snap.announcements,
-        users: snap.users,
-        metrics: snap.metrics,
-      });
-    }
+        {
+          const snap = get();
+          writeCache({
+            books: snap.books,
+            careers: snap.careers,
+            opportunities: snap.opportunities,
+            scholarships: snap.scholarships,
+            institutions: snap.institutions,
+            scholarshipIntel: snap.scholarshipIntel,
+            careerIntel: snap.careerIntel,
+            opportunityIntel: snap.opportunityIntel,
+            institutionIntel: snap.institutionIntel,
+            announcements: snap.announcements,
+            users: snap.users,
+            metrics: snap.metrics,
+          });
+        }
 
+        if (!uidNow) {
+          const mergedAnns = mergeByDocId(apAnns, prev.announcements);
+          set({
+            ready: true,
+            isAdmin: isEditingAdmin,
+            announcements: stable(mergedAnns, prev.announcements),
+            metrics: prev.metrics ?? null,
+          });
+          if (isEditingAdmin) {
+            await get().refreshAdmin().catch(() => {});
+          }
+          return;
+        }
 
-    if (!uidNow) {
-      set({
-        ready: true,
-        isAdmin: isEditingAdmin,
-        notifications: [],
-        announcements: [],
-        audit: [],
-        metrics: prev.metrics ?? null,
-      });
-      if (isEditingAdmin) {
-        await get().refreshAdmin();
-      }
-      return;
-    }
+        const [
+          rolesRes,
+          notifRes,
+          annRes,
+          progressRes,
+          assessRes,
+          savedRes,
+          projectsRes,
+        ] = await Promise.all([
+          supabase.from("user_roles").select("role").eq("user_id", uidNow).catch(() => ({ data: null, error: true })),
+          supabase.from("notifications").select("*").eq("user_id", uidNow).order("created_at", { ascending: false }).limit(200).catch(() => ({ data: null, error: true })),
+          supabase.from("announcements").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+          supabase.from("progress").select("*").eq("user_id", uidNow).maybeSingle().catch(() => ({ data: null, error: true })),
+          supabase.from("assessments").select("*").eq("user_id", uidNow).order("completed_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+          supabase.from("saved_items").select("*").eq("user_id", uidNow).catch(() => ({ data: null, error: true })),
+          supabase.from("portfolio_items").select("*").eq("user_id", uidNow).order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+        ]);
 
-    const [
-      rolesRes,
-      notifRes,
-      annRes,
-      progressRes,
-      assessRes,
-      savedRes,
-      projectsRes,
-    ] = await Promise.all([
-      supabase.from("user_roles").select("role").eq("user_id", uidNow),
-      supabase
-        .from("notifications")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(200),
-      supabase
-        .from("announcements")
-        .select("*")
-        .order("created_at", { ascending: false }),
-      supabase.from("progress").select("*").eq("user_id", uidNow).maybeSingle(),
-      supabase
-        .from("assessments")
-        .select("*")
-        .eq("user_id", uidNow)
-        .order("completed_at", { ascending: false }),
-      supabase.from("saved_items").select("*").eq("user_id", uidNow),
-      supabase
-        .from("portfolio_items")
-        .select("*")
-        .eq("user_id", uidNow)
-        .order("created_at", { ascending: false }),
-    ]);
+        const isAdmin = isEditingAdmin || ((rolesRes as any).data ?? []).some((r: Row) => r.role === "admin");
 
-    const isAdmin =
-      isEditingAdmin || (rolesRes.data ?? []).some((r: Row) => r.role === "admin");
+        const savedState: SavedState = { ...emptySaved };
+        ((savedRes as any).data ?? []).forEach((r: Row) => {
+          const key = (Object.keys(savedKindToType) as (keyof SavedState)[]).find(
+            (k) => savedKindToType[k] === r.item_type,
+          );
+          if (key) savedState[key] = [...savedState[key], r.item_id];
+        });
 
-    const savedState: SavedState = { ...emptySaved };
-    (savedRes.data ?? []).forEach((r: Row) => {
-      const key = (Object.keys(savedKindToType) as (keyof SavedState)[]).find(
-        (k) => savedKindToType[k] === r.item_type,
-      );
-      if (key) savedState[key] = [...savedState[key], r.item_id];
-    });
+        const sbAnns = (annRes as any).error || !(annRes as any).data ? [] : (annRes as any).data.map(toAnnouncement);
+        const mergedAnns = mergeByDocId(apAnns, sbAnns, prev.announcements);
 
-    const sbAnns = annRes.error || !annRes.data ? [] : annRes.data.map(toAnnouncement);
-    const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement);
-    const mergedAnns = mergeByDocId(apAnns, sbAnns, prev.announcements);
+        const p = (progressRes as any).data;
+        set({
+          ready: true,
+          isAdmin,
+          notifications: stable(
+            (notifRes as any).error
+              ? get().notifications
+              : ((notifRes as any).data ?? []).map(toNotification),
+            get().notifications,
+          ),
+          announcements: stable(mergedAnns, prev.announcements),
+          progress: {
+            [uidNow]: {
+              reading: (p?.reading as Record<string, number>) ?? {},
+              streak: p?.streak ?? 0,
+              completedLessons: p?.completed_lessons ?? 0,
+              achievements: p?.achievements ?? [],
+              answers: (p?.answers as Record<string, number>) ?? {},
+              assessments: ((assessRes as any).data ?? []).map((a: Row) => ({
+                section: a.section,
+                score: a.score,
+                total: a.total,
+                completedAt: a.completed_at,
+              })),
+              projects: ((projectsRes as any).data ?? []).map((pj: Row) => ({
+                id: pj.id,
+                title: pj.title,
+                description: pj.description ?? "",
+                kind: (pj.kind as any) ?? "other",
+                link: pj.link ?? undefined,
+                createdAt: pj.created_at,
+              })),
+            },
+          },
+          saved: { [uidNow]: savedState },
+        });
 
-    const p = progressRes.data;
-    set({
-      ready: true,
-      isAdmin,
-      notifications: stable(
-        notifRes.error
-          ? get().notifications
-          : (notifRes.data ?? []).map(toNotification),
-        get().notifications,
-      ),
-      announcements: stable(mergedAnns, prev.announcements),
-      progress: {
-        [uidNow]: {
-          reading: (p?.reading as Record<string, number>) ?? {},
-          streak: p?.streak ?? 0,
-          completedLessons: p?.completed_lessons ?? 0,
-          achievements: p?.achievements ?? [],
-          answers: (p?.answers as Record<string, number>) ?? {},
-          assessments: (assessRes.data ?? []).map((a: Row) => ({
-            section: a.section,
-            score: a.score,
-            total: a.total,
-            completedAt: a.completed_at,
-          })),
-          projects: (projectsRes.data ?? []).map((pj: Row) => ({
-            id: pj.id,
-            title: pj.title,
-            description: pj.description ?? "",
-            kind: (pj.kind as any) ?? "other",
-            link: pj.link ?? undefined,
-            createdAt: pj.created_at,
-          })),
-        },
-      },
-      saved: { [uidNow]: savedState },
-    });
-
-    if (isAdmin) await get().refreshAdmin();
-    })();
+        if (isAdmin) await get().refreshAdmin().catch(() => {});
+      })();
+    } catch (e) {
+      console.warn("Refresh notice:", e);
     } finally {
       refreshRunning = false;
+      if (!get().ready) set({ ready: true });
     }
   },
 

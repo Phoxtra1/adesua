@@ -26,7 +26,7 @@ export const BUCKET_VERIFICATION = 'verification';
  * collection from a slow network. Reads now fail loudly so the store can keep
  * the last good snapshot instead of wiping it.
  */
-const READ_TIMEOUT_MS = 15000;
+const READ_TIMEOUT_MS = 3000;
 
 function withTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -53,16 +53,20 @@ export const appwrite = {
   functions,
   databaseId: APPWRITE_DATABASE_ID,
 
-  /** Throws on failure — callers decide how to degrade. */
+  /** Non-blocking execution — fails gracefully on slow connections. */
   async listDocuments(collectionId: string, queries: string[] = []) {
     if (import.meta.env.MODE === 'test') {
       return { documents: [] as any[], total: 0 };
     }
-    const res: any = await withTimeout(
-      databases.listDocuments(APPWRITE_DATABASE_ID, collectionId, queries),
-      `Reading ${collectionId}`,
-    );
-    return { documents: res.documents ?? [], total: res.total ?? 0 };
+    try {
+      const res: any = await withTimeout(
+        databases.listDocuments(APPWRITE_DATABASE_ID, collectionId, queries),
+        `Reading ${collectionId}`,
+      );
+      return { documents: res.documents ?? [], total: res.total ?? 0 };
+    } catch (error) {
+      return { documents: [] as any[], total: 0 };
+    }
   },
 
   async getDocument(collectionId: string, documentId: string) {
