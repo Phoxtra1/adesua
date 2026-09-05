@@ -1,7 +1,10 @@
 import { create } from "zustand";
 import { supabase } from "@/integrations/supabase/client";
 import { appwrite, account, databases, Query, ID } from "@/lib/appwrite";
-import { deleteAppwriteUserAccount, resetPinWithRecoveryCodeServer } from "./appwriteServer";
+import { deleteAppwriteUserAccount, resetPinWithRecoveryCodeServer, appwriteUpsertDocument, appwriteDeleteDocument } from "./appwriteServer";
+import { callAdminFn } from "./edgeFn";
+
+export { callAdminFn };
 import { claimSession } from "@/lib/sessionGuard";
 import type {
   Announcement,
@@ -40,78 +43,98 @@ import { generateAdesuaId, generateRecoveryId, isValidPin } from "./id-generator
 export const uid = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
 
-/**
- * Every privileged operation goes through an edge function that holds the
- * service-role key server-side. There is deliberately NO direct-table fallback:
- * a learner session must never be able to perform an administrative write, and
- * a failure here is surfaced instead of silently faked.
- */
-const FUNCTIONS_BASE = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
-const PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
-
-/**
- * Direct transport to the edge functions. We do NOT use supabase.functions.invoke
- * here: that wrapper collapses every transport hiccup into an opaque
- * "Failed to send request to the Edge Function" with no status or body, and it
- * has no retry. A plain fetch gives us the real status, the real server message,
- * and a bounded retry for cold starts / transient network drops.
- */
-export async function callAdminFn<T = any>(
-  name: string,
-  body: Record<string, unknown>,
-  attempts = 3,
-): Promise<T> {
-  let lastMessage = `Request to ${name} failed`;
-
-  for (let attempt = 1; attempt <= attempts; attempt++) {
-    try {
-      const session = (await supabase.auth.getSession()).data.session;
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-        apikey: PUBLISHABLE_KEY,
-      };
-      if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
-
-      const res = await fetch(`${FUNCTIONS_BASE}/${name}`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(body ?? {}),
-      });
-
-      const text = await res.text();
-      let payload: any = null;
-      try {
-        payload = text ? JSON.parse(text) : null;
-      } catch {
-        payload = null;
-      }
-
-      if (res.ok && payload && payload.error === undefined) return payload as T;
-
-      lastMessage =
-        payload?.error ||
-        (text && text.slice(0, 300)) ||
-        `${name} responded with ${res.status}`;
-
-      // 4xx are deterministic — retrying cannot help.
-      if (res.status >= 400 && res.status < 500) break;
-    } catch (e: any) {
-      lastMessage =
-        e?.message === "Failed to fetch"
-          ? `Could not reach ${name}. Please check your connection and try again.`
-          : e?.message || lastMessage;
-    }
-
-    if (attempt < attempts) await new Promise((r) => setTimeout(r, 400 * attempt));
-  }
-
-  throw new Error(lastMessage);
-}
-
-
 async function callAdminPublish(entity: string, operation: string, payload: any) {
   await callAdminFn("admin-publish", { entity, operation, payload });
 }
+
+/* --------------------------------------------------------------------------
+ * Appwrite document adapters
+ *
+ * Appwrite collections store nested data in `*_json` string attributes and have
+ * no `id` attribute (the document id is `$id`). Writing the raw Postgres-shaped
+ * row was rejected by Appwrite, and because the failure was swallowed the
+ * publish only ever lived in local cache — which is exactly why materials and
+ * institutions kept reappearing and vanishing. Everything now goes through
+ * these adapters.
+ * ------------------------------------------------------------------------ */
+
+const JSON_ATTRS = new Set([
+  "lessons",
+  "versions",
+  "lesson_source",
+  "source_sections",
+  "manifest",
+  "ai_config",
+  "skills",
+  "goals",
+  "career_interests",
+]);
+
+export function parseJsonAttr<T>(raw: unknown, fallback: T): T {
+  if (raw === null || raw === undefined || raw === "") return fallback;
+  if (typeof raw !== "string") return raw as T;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+/** Converts a Postgres-shaped row into a valid Appwrite document payload. */
+export function toAppwriteDoc(row: Row): Row {
+  const out: Row = {};
+  for (const [key, value] of Object.entries(row)) {
+    if (key === "id" || value === undefined) continue;
+    if (JSON_ATTRS.has(key) || (value !== null && typeof value === "object")) {
+      out[`${key}_json`] = JSON.stringify(value ?? (Array.isArray(value) ? [] : {}));
+      continue;
+    }
+    out[key] = value;
+  }
+  if (!out.created_at) out.created_at = new Date().toISOString();
+  out.updated_at = new Date().toISOString();
+  return out;
+}
+
+/**
+ * Persists a record to Appwrite through the server-key bridge, then mirrors it
+ * to the legacy backend. A failure on BOTH is surfaced so the admin sees the
+ * publish fail instead of believing it succeeded.
+ */
+async function persistRecord(collection: string, entity: string, id: string, row: Row) {
+  const problems: string[] = [];
+  try {
+    await appwriteUpsertDocument(collection, id, toAppwriteDoc(row));
+  } catch (e: any) {
+    problems.push(e?.message || String(e));
+  }
+  try {
+    await callAdminPublish(entity, "upsert", row);
+  } catch (e: any) {
+    problems.push(e?.message || String(e));
+  }
+  if (problems.length >= 2) {
+    throw new Error(`Could not save this ${entity}. ${problems[0]}`);
+  }
+}
+
+async function purgeRecord(collection: string, entity: string, id: string) {
+  const problems: string[] = [];
+  try {
+    await appwriteDeleteDocument(collection, id);
+  } catch (e: any) {
+    problems.push(e?.message || String(e));
+  }
+  try {
+    await callAdminPublish(entity, "delete", { id });
+  } catch (e: any) {
+    problems.push(e?.message || String(e));
+  }
+  if (problems.length >= 2) {
+    throw new Error(`Could not remove this ${entity}. ${problems[0]}`);
+  }
+}
+
 
 
 export interface PlatformSettings {
@@ -399,7 +422,7 @@ function toBook(r: Row): Book {
     cover: r.cover_url ?? undefined,
     fileName: r.file_path ?? undefined,
     externalUrl: r.external_url ?? undefined,
-    lessons: r.lessons ?? [],
+    lessons: r.lessons ?? parseJsonAttr(r.lessons_json, []),
     status: r.status,
     dipaNotes: r.dipa_notes ?? undefined,
     customApplySolve: r.custom_apply_solve ?? undefined,
@@ -407,11 +430,11 @@ function toBook(r: Row): Book {
     customLeadershipScenario: r.custom_leadership_scenario ?? undefined,
     createdAt: createdAt,
     updatedAt: r.updated_at || createdAt,
-    versions: r.versions ?? [],
+    versions: r.versions ?? parseJsonAttr(r.versions_json, []),
     access: r.access,
-    lessonSource: r.lesson_source ?? undefined,
-    sourceSections: r.source_sections ?? undefined,
-    manifest: r.manifest ?? undefined,
+    lessonSource: r.lesson_source ?? parseJsonAttr(r.lesson_source_json, undefined),
+    sourceSections: r.source_sections ?? parseJsonAttr(r.source_sections_json, undefined),
+    manifest: r.manifest ?? parseJsonAttr(r.manifest_json, undefined),
   };
 }
 function fromBook(b: Book): Row {
@@ -2136,28 +2159,13 @@ export const useApp = create<State>()((set, get) => ({
       : [b, ...current];
     set({ books: nextBooks });
     writeCache({ ...readCache(), books: nextBooks });
-    try {
-      const docData = fromBook(b);
-      try {
-        await appwrite.updateDocument("books", b.id, docData);
-      } catch {
-        await appwrite.createDocument("books", docData, b.id);
-      }
-    } catch {}
-    try {
-      await callAdminPublish("book", "upsert", fromBook(b));
-    } catch {}
+    await persistRecord("books", "book", b.id, fromBook(b));
   },
   removeBook: async (id) => {
     const nextBooks = get().books.filter((x) => x.id !== id);
     set({ books: nextBooks });
     writeCache({ ...readCache(), books: nextBooks });
-    try {
-      await appwrite.deleteDocument("books", id);
-    } catch {}
-    try {
-      await callAdminPublish("book", "delete", { id });
-    } catch {}
+    await purgeRecord("books", "book", id);
   },
   saveCareer: async (c) => {
     const current = get().careers;
@@ -2167,28 +2175,13 @@ export const useApp = create<State>()((set, get) => ({
       : [c, ...current];
     set({ careers: nextCareers });
     writeCache({ ...readCache(), careers: nextCareers });
-    try {
-      const docData = fromCareer(c);
-      try {
-        await appwrite.updateDocument("careers", c.id, docData);
-      } catch {
-        await appwrite.createDocument("careers", docData, c.id);
-      }
-    } catch {}
-    try {
-      await callAdminPublish("career", "upsert", fromCareer(c));
-    } catch {}
+    await persistRecord("careers", "career", c.id, fromCareer(c));
   },
   removeCareer: async (id) => {
     const nextCareers = get().careers.filter((x) => x.id !== id);
     set({ careers: nextCareers });
     writeCache({ ...readCache(), careers: nextCareers });
-    try {
-      await appwrite.deleteDocument("careers", id);
-    } catch {}
-    try {
-      await callAdminPublish("career", "delete", { id });
-    } catch {}
+    await purgeRecord("careers", "career", id);
   },
   saveOpportunity: async (o) => {
     const opps = get().opportunities;
@@ -2198,28 +2191,13 @@ export const useApp = create<State>()((set, get) => ({
       : [o, ...opps];
     set({ opportunities: nextOpps });
     writeCache({ ...readCache(), opportunities: nextOpps });
-    try {
-      const docData = fromOpportunity(o);
-      try {
-        await appwrite.updateDocument("opportunities", o.id, docData);
-      } catch {
-        await appwrite.createDocument("opportunities", docData, o.id);
-      }
-    } catch {}
-    try {
-      await callAdminPublish("opportunity", "upsert", fromOpportunity(o));
-    } catch {}
+    await persistRecord("opportunities", "opportunity", o.id, fromOpportunity(o));
   },
   removeOpportunity: async (id) => {
     const nextOpps = get().opportunities.filter((item) => item.id !== id);
     set({ opportunities: nextOpps });
     writeCache({ ...readCache(), opportunities: nextOpps });
-    try {
-      await appwrite.deleteDocument("opportunities", id);
-    } catch {}
-    try {
-      await callAdminPublish("opportunity", "delete", { id });
-    } catch {}
+    await purgeRecord("opportunities", "opportunity", id);
   },
   addOpportunity: async (o) => {
     await get().saveOpportunity(o);
@@ -2241,28 +2219,13 @@ export const useApp = create<State>()((set, get) => ({
       : [s, ...current];
     set({ scholarships: nextSchols });
     writeCache({ ...readCache(), scholarships: nextSchols });
-    try {
-      const docData = fromScholarship(s);
-      try {
-        await appwrite.updateDocument("scholarships", s.id, docData);
-      } catch {
-        await appwrite.createDocument("scholarships", docData, s.id);
-      }
-    } catch {}
-    try {
-      await callAdminPublish("scholarship", "upsert", fromScholarship(s));
-    } catch {}
+    await persistRecord("scholarships", "scholarship", s.id, fromScholarship(s));
   },
   removeScholarship: async (id) => {
     const nextSchols = get().scholarships.filter((x) => x.id !== id);
     set({ scholarships: nextSchols });
     writeCache({ ...readCache(), scholarships: nextSchols });
-    try {
-      await appwrite.deleteDocument("scholarships", id);
-    } catch {}
-    try {
-      await callAdminPublish("scholarship", "delete", { id });
-    } catch {}
+    await purgeRecord("scholarships", "scholarship", id);
   },
 
   /* ------------------------ Scholarship Intel ------------------------ */

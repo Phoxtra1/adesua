@@ -18,6 +18,32 @@ export const BUCKET_COVERS = 'covers';
 export const BUCKET_MATERIALS = 'materials';
 export const BUCKET_VERIFICATION = 'verification';
 
+/**
+ * A slow or failed catalogue read must NEVER look like "there is no content".
+ * The previous implementation raced every list against a 1s timer and resolved
+ * with an empty array, which is exactly why published institutions and
+ * materials appeared and then disappeared: the caller could not tell an empty
+ * collection from a slow network. Reads now fail loudly so the store can keep
+ * the last good snapshot instead of wiping it.
+ */
+const READ_TIMEOUT_MS = 15000;
+
+function withTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label} timed out`)), READ_TIMEOUT_MS);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
 // Appwrite Collection Helper Wrapper
 export const appwrite = {
   client: appwriteClient,
@@ -27,20 +53,16 @@ export const appwrite = {
   functions,
   databaseId: APPWRITE_DATABASE_ID,
 
-  // Database helper methods
+  /** Throws on failure — callers decide how to degrade. */
   async listDocuments(collectionId: string, queries: string[] = []) {
     if (import.meta.env.MODE === 'test') {
-      return { documents: [], total: 0 };
+      return { documents: [] as any[], total: 0 };
     }
-    try {
-      const timeoutPromise = new Promise<{ documents: []; total: 0 }>((resolve) =>
-        setTimeout(() => resolve({ documents: [], total: 0 }), 1000)
-      );
-      const fetchPromise = databases.listDocuments(APPWRITE_DATABASE_ID, collectionId, queries);
-      return await Promise.race([fetchPromise, timeoutPromise]);
-    } catch (error) {
-      return { documents: [], total: 0 };
-    }
+    const res: any = await withTimeout(
+      databases.listDocuments(APPWRITE_DATABASE_ID, collectionId, queries),
+      `Reading ${collectionId}`,
+    );
+    return { documents: res.documents ?? [], total: res.total ?? 0 };
   },
 
   async getDocument(collectionId: string, documentId: string) {
@@ -48,12 +70,11 @@ export const appwrite = {
       return null;
     }
     try {
-      const timeoutPromise = new Promise<null>((resolve) =>
-        setTimeout(() => resolve(null), 1000)
+      return await withTimeout(
+        databases.getDocument(APPWRITE_DATABASE_ID, collectionId, documentId),
+        `Reading ${collectionId}/${documentId}`,
       );
-      const fetchPromise = databases.getDocument(APPWRITE_DATABASE_ID, collectionId, documentId);
-      return await Promise.race([fetchPromise, timeoutPromise]);
-    } catch (error) {
+    } catch {
       return null;
     }
   },

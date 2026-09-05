@@ -1,0 +1,191 @@
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+
+/**
+ * Server-side Appwrite bridge.
+ *
+ * The Appwrite server API key lives ONLY here (edge secret). The browser never
+ * sees it. Everything that needs elevated Appwrite rights — account deletion,
+ * PIN reset, and durable collection writes for publishing — goes through this
+ * function so a publish can never "succeed" locally while silently failing
+ * server-side.
+ */
+
+const ENDPOINT = Deno.env.get("APPWRITE_ENDPOINT") ?? "https://fra.cloud.appwrite.io/v1";
+const PROJECT = Deno.env.get("APPWRITE_PROJECT_ID") ?? "adesua";
+const DATABASE = Deno.env.get("APPWRITE_DATABASE_ID") ?? "adesua-db";
+const API_KEY = Deno.env.get("APPWRITE_API_KEY") ?? "";
+
+/** Collections the client may write through this bridge. */
+const COLLECTIONS = new Set([
+  "profiles",
+  "books",
+  "careers",
+  "schools",
+  "scholarships",
+  "opportunities",
+  "institutions",
+  "announcements",
+]);
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+function headers() {
+  return {
+    "Content-Type": "application/json",
+    "X-Appwrite-Project": PROJECT,
+    "X-Appwrite-Key": API_KEY,
+  };
+}
+
+async function aw(path: string, init: RequestInit = {}) {
+  const res = await fetch(`${ENDPOINT}${path}`, {
+    ...init,
+    headers: { ...headers(), ...(init.headers ?? {}) },
+  });
+  const text = await res.text();
+  let payload: any = null;
+  try {
+    payload = text ? JSON.parse(text) : null;
+  } catch {
+    payload = null;
+  }
+  return { ok: res.ok, status: res.status, payload, message: payload?.message ?? text };
+}
+
+const docsPath = (collection: string) =>
+  `/databases/${DATABASE}/collections/${collection}/documents`;
+
+async function findProfiles(field: string, value: string) {
+  const q = encodeURIComponent(`equal("${field}", ["${value}"])`);
+  const res = await aw(`${docsPath("profiles")}?queries[]=${q}`);
+  return res.ok ? (res.payload?.documents ?? []) : [];
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  if (!API_KEY) return json({ error: "Appwrite server key is not configured." }, 500);
+
+  let body: Record<string, any> = {};
+  try {
+    body = await req.json();
+  } catch {
+    body = {};
+  }
+
+  const action = String(body.action ?? "");
+
+  try {
+    /* ---------------------------- account deletion --------------------------- */
+    if (action === "delete_user") {
+      const userId = String(body.user_id ?? "").trim();
+      const adesuaId = String(body.adesua_id ?? "").trim().toUpperCase();
+      if (!userId && !adesuaId) return json({ error: "user_id or adesua_id is required" }, 400);
+
+      const targets = new Set<string>();
+      if (userId) targets.add(userId);
+
+      if (adesuaId) {
+        for (const doc of await findProfiles("adesua_id", adesuaId)) targets.add(doc.$id);
+      }
+
+      let removedDocs = 0;
+      let removedAccounts = 0;
+      for (const id of targets) {
+        const del = await aw(`${docsPath("profiles")}/${id}`, { method: "DELETE" });
+        if (del.ok || del.status === 404) removedDocs += del.ok ? 1 : 0;
+        const acc = await aw(`/users/${id}`, { method: "DELETE" });
+        if (acc.ok) removedAccounts += 1;
+      }
+
+      return json({ ok: true, removed_documents: removedDocs, removed_accounts: removedAccounts });
+    }
+
+    /* -------------------------------- PIN reset ------------------------------ */
+    if (action === "reset_pin") {
+      const recovery = String(body.recovery_code ?? "").trim().toUpperCase();
+      const adesuaId = String(body.adesua_id ?? "").trim().toUpperCase();
+      const newPin = String(body.new_pin ?? "").trim();
+
+      if (!recovery) return json({ error: "Enter your Recovery ID." }, 400);
+      if (!/^\d{6}$/.test(newPin)) return json({ error: "New PIN must be exactly 6 digits." }, 400);
+
+      let matches = await findProfiles("recovery_code", recovery);
+      if (matches.length === 0) matches = await findProfiles("recovery_id", recovery);
+      if (adesuaId) {
+        const narrowed = matches.filter(
+          (d: any) => String(d.adesua_id ?? "").toUpperCase() === adesuaId,
+        );
+        if (narrowed.length > 0) matches = narrowed;
+      }
+
+      const profile = matches[0];
+      // Never disclose which half of the pair was wrong.
+      if (!profile) return json({ error: "Recovery details did not match any account." }, 400);
+
+      const update = await aw(`/users/${profile.$id}/password`, {
+        method: "PATCH",
+        body: JSON.stringify({ password: `PIN_${newPin}` }),
+      });
+      if (!update.ok) return json({ error: "Could not reset the PIN. Please try again." }, 400);
+
+      await aw(`${docsPath("profiles")}/${profile.$id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ data: { last_seen: new Date().toISOString() } }),
+      });
+
+      return json({ ok: true, adesua_id: profile.adesua_id ?? null });
+    }
+
+    /* --------------------- durable collection writes (publish) ---------------- */
+    if (action === "upsert_document") {
+      const collection = String(body.collection ?? "");
+      const id = String(body.id ?? "").trim();
+      const data = body.data ?? {};
+      if (!COLLECTIONS.has(collection)) return json({ error: "unsupported collection" }, 400);
+      if (!id) return json({ error: "id is required" }, 400);
+
+      const patch = await aw(`${docsPath(collection)}/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ data }),
+      });
+      if (patch.ok) return json({ ok: true, id, created: false });
+
+      if (patch.status !== 404) {
+        return json({ error: patch.message || "Appwrite rejected the update." }, 400);
+      }
+
+      const created = await aw(docsPath(collection), {
+        method: "POST",
+        body: JSON.stringify({ documentId: id, data }),
+      });
+      if (!created.ok) {
+        return json({ error: created.message || "Appwrite rejected the document." }, 400);
+      }
+      return json({ ok: true, id, created: true });
+    }
+
+    if (action === "delete_document") {
+      const collection = String(body.collection ?? "");
+      const id = String(body.id ?? "").trim();
+      if (!COLLECTIONS.has(collection)) return json({ error: "unsupported collection" }, 400);
+      if (!id) return json({ error: "id is required" }, 400);
+
+      const res = await aw(`${docsPath(collection)}/${id}`, { method: "DELETE" });
+      if (!res.ok && res.status !== 404) {
+        return json({ error: res.message || "Appwrite rejected the delete." }, 400);
+      }
+      return json({ ok: true, id, already_absent: res.status === 404 });
+    }
+
+    return json({ error: `unknown action: ${action || "(none)"}` }, 400);
+  } catch (e) {
+    console.error("appwrite-admin error", e);
+    return json({ error: e instanceof Error ? e.message : "unexpected error" }, 500);
+  }
+});
