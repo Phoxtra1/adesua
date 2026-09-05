@@ -491,10 +491,14 @@ export default function AdminMaterials() {
                       variant="ghost"
                       size="icon"
                       className="h-8 w-8 text-rose-600 hover:text-rose-950"
-                      onClick={() => {
+                      onClick={async () => {
                         if (confirm(`Are you sure you want to delete "${b.title}"?`)) {
-                          deleteBook(b.id);
-                          toast.success("Material deleted successfully.");
+                          try {
+                            await deleteBook(b.id);
+                            toast.success("Material deleted successfully.");
+                          } catch (err) {
+                            toast.error("Failed to delete material.");
+                          }
                         }
                       }}
                     >

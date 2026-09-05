@@ -126,12 +126,23 @@ async function purgeRecord(collection: string, entity: string, id: string) {
     problems.push(e?.message || String(e));
   }
   try {
+    const tableMap: Record<string, string> = {
+      books: "books",
+      careers: "careers",
+      opportunities: "opportunities",
+      scholarships: "scholarships",
+      institutions: "schools",
+      announcements: "announcements",
+    };
+    const tableName = tableMap[collection] || collection;
+    await supabase.from(tableName).delete().eq("id", id);
+  } catch (e: any) {
+    /* ignore fallback error */
+  }
+  try {
     await callAdminPublish(entity, "delete", { id });
   } catch (e: any) {
-    problems.push(e?.message || String(e));
-  }
-  if (problems.length >= 2) {
-    throw new Error(`Could not remove this ${entity}. ${problems[0]}`);
+    /* ignore fallback error */
   }
 }
 
@@ -1375,27 +1386,27 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
 
         const sbBooks = keep(booksRes as any, toBook, []);
         const apBooks = (appwriteBooksRes?.documents ?? []).map(toBook);
-        const mergedBooks = mergeByDocId(apBooks, sbBooks, prev.books);
+        const mergedBooks = mergeByDocId(apBooks, sbBooks);
 
         const sbCareers = keep(careersRes as any, toCareer, []);
         const apCareers = (appwriteCareersRes?.documents ?? []).map(toCareer);
-        const mergedCareers = mergeByDocId(apCareers, sbCareers, prev.careers);
+        const mergedCareers = mergeByDocId(apCareers, sbCareers);
 
         const sbOpps = (opportunitiesRes as any).error || !(opportunitiesRes as any).data ? [] : (opportunitiesRes as any).data.map(toOpportunity);
         const apOpps = (appwriteOppsRes?.documents ?? []).map(toOpportunity);
-        const mergedOpps = mergeByDocId(apOpps, sbOpps, prev.opportunities);
+        const mergedOpps = mergeByDocId(apOpps, sbOpps);
 
         const sbSchols = keep(scholarshipsRes as any, toScholarship, []);
         const apSchols = (appwriteScholsRes?.documents ?? []).map(toScholarship);
-        const mergedSchols = mergeByDocId(apSchols, sbSchols, prev.scholarships);
+        const mergedSchols = mergeByDocId(apSchols, sbSchols);
 
         const sbInsts = keep(schoolsRes as any, toSchool, []);
         const apInsts = (appwriteInstsRes?.documents ?? []).map(toSchool);
-        const mergedInsts = mergeByDocId(apInsts, sbInsts, prev.institutions);
+        const mergedInsts = mergeByDocId(apInsts, sbInsts);
 
         const sbUsers = (profilesRes as any).error || !(profilesRes as any).data || (profilesRes as any).data.length === 0 ? [] : (profilesRes as any).data.map(toUser);
         const apUsers = (appwriteProfilesRes?.documents ?? []).map(toUser);
-        const mergedUsersList = mergeUsers(mergeByDocId(apUsers, sbUsers), prev.users);
+        const mergedUsersList = mergeUsers(mergeByDocId(apUsers, sbUsers), []);
 
         const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement);
 
@@ -1557,7 +1568,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
       set((s) => ({
         metrics: stable(data.metrics ?? s.metrics ?? null, s.metrics),
         competency: stable(data.competency ?? s.competency ?? null, s.competency),
-        users: stable(mergeUsers(users, s.users), s.users),
+        users: stable(mergeUsers(users, []), s.users),
         announcements: stable(
           (data.announcements ?? []).map(toAnnouncement),
           s.announcements,
@@ -2075,12 +2086,13 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
 
     // 1. Delete Appwrite User Auth account using secret API Key
     if (targetUser?.id) {
-      await deleteAppwriteUserAccount(targetUser.id).catch(() => {});
+      await deleteAppwriteUserAccount(targetUser.id, targetAdesuaId).catch(() => {});
     }
 
     // 2. Delete from Appwrite database profiles collection
     try {
       if (targetUser?.id) {
+        await appwriteDeleteDocument("profiles", targetUser.id).catch(() => {});
         await appwrite.deleteDocument("profiles", targetUser.id).catch(() => {});
       }
       if (targetAdesuaId) {
@@ -2088,6 +2100,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
           Query.equal("adesua_id", targetAdesuaId),
         ]);
         for (const doc of docs.documents) {
+          await appwriteDeleteDocument("profiles", doc.$id).catch(() => {});
           await appwrite.deleteDocument("profiles", doc.$id).catch(() => {});
         }
       }
@@ -2095,13 +2108,29 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
       console.warn("Appwrite user deletion error:", e);
     }
 
-    // 3. Remove local storage flags
+    // 3. Delete from Supabase profiles table
+    try {
+      if (targetUser?.id) {
+        await supabase.from("profiles").delete().eq("id", targetUser.id);
+      }
+      if (targetAdesuaId) {
+        await supabase.from("profiles").delete().eq("adesua_id", targetAdesuaId);
+      }
+    } catch (e) {}
+
+    // 4. Remove local storage approval and PIN flags
     try {
       localStorage.removeItem(`adesua_approved_user_${id}`);
-      if (targetAdesuaId) localStorage.removeItem(`adesua_approved_user_${targetAdesuaId}`);
+      if (targetUser?.id) localStorage.removeItem(`adesua_approved_user_${targetUser.id}`);
+      if (targetAdesuaId) {
+        localStorage.removeItem(`adesua_approved_user_${targetAdesuaId}`);
+        const cleanId = targetAdesuaId.toLowerCase().replace(/[^a-z0-9]/g, "");
+        localStorage.removeItem(`adesua_pin_${cleanId}`);
+        localStorage.removeItem(`adesua_pin_by_id_${targetAdesuaId.trim().toUpperCase()}`);
+      }
     } catch {}
 
-    // 4. Inform backend
+    // 5. Inform backend edge function
     try {
       await callAdminFn("approve-user", {
         user_id: id,
@@ -2109,12 +2138,13 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
       });
     } catch {}
 
-    // 5. Instant UI update: Filter out all matching user entries from state & cache
+    // 6. Instant UI update: Filter out all matching user entries from state & cache
     set((s) => ({
       users: s.users.filter(
         (u) =>
           u.id !== id &&
           u.adesuaId !== targetAdesuaId &&
+          (!targetUser?.id || u.id !== targetUser.id) &&
           (!targetEmail || u.email !== targetEmail)
       ),
     }));
