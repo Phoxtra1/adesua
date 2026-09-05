@@ -1275,6 +1275,23 @@ export const useApp = create<State>()((set, get) => ({
     if (refreshRunning) return;
     // Offline: never wipe or re-render the cached snapshot. The UI keeps the
     // last good data and picks up again on the "online" event.
+function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | null)[]): T[] {
+  const map = new Map<string, T>();
+  for (const list of sources) {
+    if (!list) continue;
+    for (const item of list) {
+      if (!item || !item.id) continue;
+      const existing = map.get(item.id);
+      if (!existing) {
+        map.set(item.id, item);
+      } else {
+        map.set(item.id, { ...existing, ...item });
+      }
+    }
+  }
+  return Array.from(map.values());
+}
+
     if (isOffline()) {
       if (!get().ready) set({ ready: true });
       return;
@@ -1284,30 +1301,72 @@ export const useApp = create<State>()((set, get) => ({
       await (async () => {
     const uidNow = get().currentUserId;
 
-    const [settingsRes, booksRes, careersRes, opportunitiesRes, scholarshipsRes, schoolsRes, profilesRes] =
-      await Promise.all([
-        supabase.from("platform_settings").select("*").maybeSingle(),
-        appwrite.listDocuments("books", [Query.orderDesc("$createdAt"), Query.limit(5000)]).then(res => ({ data: res.documents, error: null })).catch(error => ({ data: null, error })),
-        appwrite.listDocuments("careers", [Query.orderDesc("$createdAt"), Query.limit(5000)]).then(res => ({ data: res.documents, error: null })).catch(error => ({ data: null, error })),
-        appwrite.listDocuments("opportunities", [Query.orderDesc("$createdAt"), Query.limit(5000)]).then(res => ({ data: res.documents, error: null })).catch(error => ({ data: null, error })),
-        appwrite.listDocuments("scholarships", [Query.orderDesc("$createdAt"), Query.limit(5000)]).then(res => ({ data: res.documents, error: null })).catch(error => ({ data: null, error })),
-        appwrite.listDocuments("schools", [Query.orderDesc("$createdAt"), Query.limit(5000)]).then(res => ({ data: res.documents, error: null })).catch(error => ({ data: null, error })),
-        appwrite.listDocuments("profiles", [Query.orderDesc("$createdAt"), Query.limit(5000)]).then(res => ({ data: res.documents, error: null })).catch(error => ({ data: null, error })),
-      ]);
+    const [
+      settingsRes,
+      booksRes,
+      careersRes,
+      opportunitiesRes,
+      scholarshipsRes,
+      schoolsRes,
+      profilesRes,
+      appwriteBooksRes,
+      appwriteCareersRes,
+      appwriteOppsRes,
+      appwriteScholsRes,
+      appwriteInstsRes,
+      appwriteAnnsRes,
+      appwriteProfilesRes,
+    ] = await Promise.all([
+      supabase.from("platform_settings").select("*").maybeSingle().catch(() => ({ data: null, error: true })),
+      supabase.from("books").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+      supabase.from("careers").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+      supabase.from("opportunities").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+      supabase.from("scholarships").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+      supabase.from("schools").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+      supabase.from("profiles").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+
+      appwrite.listDocuments("books", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
+      appwrite.listDocuments("careers", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
+      appwrite.listDocuments("opportunities", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
+      appwrite.listDocuments("scholarships", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
+      appwrite.listDocuments("institutions", [Query.orderDesc("$createdAt"), Query.limit(5000)]).then((res: any) => res?.documents?.length ? res : appwrite.listDocuments("schools", [Query.orderDesc("$createdAt"), Query.limit(5000)])).catch(() => ({ documents: [] })),
+      appwrite.listDocuments("announcements", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
+      appwrite.listDocuments("profiles", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
+    ]);
 
     const prefs = readPrefs();
     const s = settingsRes.data as any;
     const isEditingAdmin = window.location.pathname.startsWith("/admin");
     const prev = get();
 
-    // Keep the previously loaded collection whenever a query fails or returns empty (offline,
-    // cold start, transient socket error). Overwriting with [] on failure is
-    // what made dashboards and metric cards flash/blink between values.
     const keep = <T,>(res: { data: Row[] | null; error: unknown }, map: (r: Row) => T, fallback: T[]): T[] => {
       if (res.error || !res.data) return fallback;
-      if (res.data.length === 0 && fallback && fallback.length > 0) return fallback;
       return res.data.map(map);
     };
+
+    const sbBooks = keep(booksRes as any, toBook, []);
+    const apBooks = (appwriteBooksRes?.documents ?? []).map(toBook);
+    const mergedBooks = mergeByDocId(apBooks, sbBooks, prev.books);
+
+    const sbCareers = keep(careersRes as any, toCareer, []);
+    const apCareers = (appwriteCareersRes?.documents ?? []).map(toCareer);
+    const mergedCareers = mergeByDocId(apCareers, sbCareers, prev.careers);
+
+    const sbOpps = opportunitiesRes.error || !opportunitiesRes.data ? [] : opportunitiesRes.data.map(toOpportunity);
+    const apOpps = (appwriteOppsRes?.documents ?? []).map(toOpportunity);
+    const mergedOpps = mergeByDocId(apOpps, sbOpps, prev.opportunities);
+
+    const sbSchols = keep(scholarshipsRes as any, toScholarship, []);
+    const apSchols = (appwriteScholsRes?.documents ?? []).map(toScholarship);
+    const mergedSchols = mergeByDocId(apSchols, sbSchols, prev.scholarships);
+
+    const sbInsts = keep(schoolsRes as any, toSchool, []);
+    const apInsts = (appwriteInstsRes?.documents ?? []).map(toSchool);
+    const mergedInsts = mergeByDocId(apInsts, sbInsts, prev.institutions);
+
+    const sbUsers = profilesRes.error || !profilesRes.data || profilesRes.data.length === 0 ? [] : profilesRes.data.map(toUser);
+    const apUsers = (appwriteProfilesRes?.documents ?? []).map(toUser);
+    const mergedUsersList = mergeUsers(mergeByDocId(apUsers, sbUsers), prev.users);
 
     set({
       settings: settingsRes.error
@@ -1325,28 +1384,12 @@ export const useApp = create<State>()((set, get) => ({
             demoVideoTitle: s?.demo_video_title ?? prev.settings.demoVideoTitle ?? readDemoVideoPrefs().demoVideoTitle,
             ...prefs,
           }, prev.settings),
-      books: stable(keep(booksRes as any, toBook, prev.books), prev.books),
-      careers: stable(keep(careersRes as any, toCareer, prev.careers), prev.careers),
-      opportunities: stable(
-        opportunitiesRes.error || !opportunitiesRes.data
-          ? prev.opportunities
-          : opportunitiesRes.data.map(toOpportunity),
-        prev.opportunities,
-      ),
-      scholarships: stable(
-        keep(scholarshipsRes as any, toScholarship, prev.scholarships),
-        prev.scholarships,
-      ),
-      institutions: stable(
-        keep(schoolsRes as any, toSchool, prev.institutions),
-        prev.institutions,
-      ),
-      users: stable(
-        profilesRes.error || !profilesRes.data || profilesRes.data.length === 0
-          ? prev.users
-          : mergeUsers(profilesRes.data.map(toUser), prev.users),
-        prev.users,
-      ),
+      books: stable(mergedBooks, prev.books),
+      careers: stable(mergedCareers, prev.careers),
+      opportunities: stable(mergedOpps, prev.opportunities),
+      scholarships: stable(mergedSchols, prev.scholarships),
+      institutions: stable(mergedInsts, prev.institutions),
+      users: stable(mergedUsersList, prev.users),
     });
 
     // Single-device enforcement lives entirely in SessionGuard / active_sessions.
@@ -1430,6 +1473,10 @@ export const useApp = create<State>()((set, get) => ({
       if (key) savedState[key] = [...savedState[key], r.item_id];
     });
 
+    const sbAnns = annRes.error || !annRes.data ? [] : annRes.data.map(toAnnouncement);
+    const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement);
+    const mergedAnns = mergeByDocId(apAnns, sbAnns, prev.announcements);
+
     const p = progressRes.data;
     set({
       ready: true,
@@ -1440,12 +1487,7 @@ export const useApp = create<State>()((set, get) => ({
           : (notifRes.data ?? []).map(toNotification),
         get().notifications,
       ),
-      announcements: stable(
-        annRes.error
-          ? get().announcements
-          : (annRes.data ?? []).map(toAnnouncement),
-        get().announcements,
-      ),
+      announcements: stable(mergedAnns, prev.announcements),
       progress: {
         [uidNow]: {
           reading: (p?.reading as Record<string, number>) ?? {},
@@ -2422,12 +2464,47 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   saveInstitution: async (i) => {
-    await callAdminPublish("school", "upsert", fromSchool(i));
-    await get().refresh();
+    const current = get().institutions;
+    const exists = current.some((x) => x.id === i.id);
+    const nextInsts = exists
+      ? current.map((x) => (x.id === i.id ? i : x))
+      : [i, ...current];
+    set({ institutions: nextInsts });
+    writeCache({ ...readCache(), institutions: nextInsts });
+    try {
+      const docData = fromSchool(i);
+      try {
+        await appwrite.updateDocument("institutions", i.id, docData);
+      } catch {
+        try {
+          await appwrite.createDocument("institutions", docData, i.id);
+        } catch {
+          try {
+            await appwrite.updateDocument("schools", i.id, docData);
+          } catch {
+            await appwrite.createDocument("schools", docData, i.id);
+          }
+        }
+      }
+    } catch (e) {
+      console.warn("Appwrite institution write notice:", e);
+    }
+    try {
+      await callAdminPublish("school", "upsert", fromSchool(i));
+    } catch {}
   },
   removeInstitution: async (id) => {
-    await callAdminPublish("school", "delete", { id });
-    await get().refresh();
+    const nextInsts = get().institutions.filter((x) => x.id !== id);
+    set({ institutions: nextInsts });
+    writeCache({ ...readCache(), institutions: nextInsts });
+    try {
+      await appwrite.deleteDocument("institutions", id).catch(() => appwrite.deleteDocument("schools", id));
+    } catch (e) {
+      console.warn("Appwrite institution delete notice:", e);
+    }
+    try {
+      await callAdminPublish("school", "delete", { id });
+    } catch {}
   },
 
   /* ------------------------ Institution Intel ------------------------ */
@@ -2562,26 +2639,52 @@ export const useApp = create<State>()((set, get) => ({
     return get().publishOpportunityIntel(intelId);
   },
   saveAnnouncement: async (a) => {
+    const current = get().announcements;
+    const exists = current.some((x) => x.id === a.id);
+    const nextAnns = exists
+      ? current.map((x) => (x.id === a.id ? a : x))
+      : [a, ...current];
+    set({ announcements: nextAnns });
+    writeCache({ ...readCache(), announcements: nextAnns });
     const annPayload = {
       id: a.id,
       title: a.title,
       body: a.body,
-      audience: Array.isArray(a.audience) ? a.audience[0] : "all",
+      audience: Array.isArray(a.audience) ? a.audience[0] : a.audience || "all",
       status: a.status,
       scheduled_for: a.scheduledFor ?? null,
+      created_at: a.createdAt,
     };
-    await callAdminPublish("announcement", "upsert", annPayload);
-    if (a.status === "published") {
+    try {
       try {
-        await callAdminFn("broadcast-announcement", { announcement_id: a.id });
-
-      } catch {}
+        await appwrite.updateDocument("announcements", a.id, annPayload);
+      } catch {
+        await appwrite.createDocument("announcements", annPayload, a.id);
+      }
+    } catch (e) {
+      console.warn("Appwrite announcement write notice:", e);
     }
-    await get().refresh();
+    try {
+      await callAdminPublish("announcement", "upsert", annPayload);
+      if (a.status === "published") {
+        try {
+          await callAdminFn("broadcast-announcement", { announcement_id: a.id });
+        } catch {}
+      }
+    } catch {}
   },
   removeAnnouncement: async (id) => {
-    await callAdminPublish("announcement", "delete", { id });
-    await get().refresh();
+    const nextAnns = get().announcements.filter((x) => x.id !== id);
+    set({ announcements: nextAnns });
+    writeCache({ ...readCache(), announcements: nextAnns });
+    try {
+      await appwrite.deleteDocument("announcements", id);
+    } catch (e) {
+      console.warn("Appwrite announcement delete notice:", e);
+    }
+    try {
+      await callAdminPublish("announcement", "delete", { id });
+    } catch {}
   },
 
   /* ------------------------------ settings ------------------------------- */
