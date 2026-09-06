@@ -2261,10 +2261,11 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     await persistRecord("books", "book", b.id, fromBook(b));
   },
   removeBook: async (id) => {
-    const nextBooks = get().books.filter((x) => x.id !== id);
-    set({ books: nextBooks });
-    writeCache({ ...readCache(), books: nextBooks });
-    await purgeRecord("books", "book", id);
+    const current = get().books;
+    const existing = current.find((x) => x.id === id);
+    if (!existing) return;
+    const updated = { ...existing, published: false, status: "draft" };
+    await get().saveBook(updated as any);
   },
   saveCareer: async (c) => {
     const current = get().careers;
@@ -2277,10 +2278,11 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     await persistRecord("careers", "career", c.id, fromCareer(c));
   },
   removeCareer: async (id) => {
-    const nextCareers = get().careers.filter((x) => x.id !== id);
-    set({ careers: nextCareers });
-    writeCache({ ...readCache(), careers: nextCareers });
-    await purgeRecord("careers", "career", id);
+    const current = get().careers;
+    const existing = current.find((x) => x.id === id);
+    if (!existing) return;
+    const updated = { ...existing, published: false, status: "draft" };
+    await get().saveCareer(updated as any);
   },
   saveOpportunity: async (o) => {
     const opps = get().opportunities;
@@ -2293,10 +2295,11 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     await persistRecord("opportunities", "opportunity", o.id, fromOpportunity(o));
   },
   removeOpportunity: async (id) => {
-    const nextOpps = get().opportunities.filter((item) => item.id !== id);
-    set({ opportunities: nextOpps });
-    writeCache({ ...readCache(), opportunities: nextOpps });
-    await purgeRecord("opportunities", "opportunity", id);
+    const current = get().opportunities;
+    const existing = current.find((x) => x.id === id);
+    if (!existing) return;
+    const updated = { ...existing, published: false, status: "draft" };
+    await get().saveOpportunity(updated as any);
   },
   addOpportunity: async (o) => {
     await get().saveOpportunity(o);
@@ -2321,10 +2324,11 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     await persistRecord("scholarships", "scholarship", s.id, fromScholarship(s));
   },
   removeScholarship: async (id) => {
-    const nextSchols = get().scholarships.filter((x) => x.id !== id);
-    set({ scholarships: nextSchols });
-    writeCache({ ...readCache(), scholarships: nextSchols });
-    await purgeRecord("scholarships", "scholarship", id);
+    const current = get().scholarships;
+    const existing = current.find((x) => x.id === id);
+    if (!existing) return;
+    const updated = { ...existing, published: false, status: "draft" };
+    await get().saveScholarship(updated as any);
   },
 
   /* ------------------------ Scholarship Intel ------------------------ */
@@ -2531,10 +2535,11 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     await persistRecord("institutions", "school", i.id, fromSchool(i));
   },
   removeInstitution: async (id) => {
-    const nextInsts = get().institutions.filter((x) => x.id !== id);
-    set({ institutions: nextInsts });
-    writeCache({ ...readCache(), institutions: nextInsts });
-    await purgeRecord("institutions", "school", id);
+    const current = get().institutions;
+    const existing = current.find((x) => x.id === id);
+    if (!existing) return;
+    const updated = { ...existing, published: false, status: "draft" };
+    await get().saveInstitution(updated as any);
   },
 
   /* ------------------------ Institution Intel ------------------------ */
