@@ -2275,7 +2275,13 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
       : [c, ...current];
     set({ careers: nextCareers });
     writeCache({ ...readCache(), careers: nextCareers });
-    await persistRecord("careers", "career", c.id, fromCareer(c));
+    try {
+      await persistRecord("careers", "career", c.id, fromCareer(c));
+    } catch (e) {
+      set({ careers: current });
+      writeCache({ ...readCache(), careers: current });
+      throw e;
+    }
   },
   removeCareer: async (id) => {
     const current = get().careers;

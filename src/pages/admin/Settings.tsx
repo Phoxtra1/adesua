@@ -107,11 +107,6 @@ export default function AdminSettings() {
             )}
           </div>
         </div>
-
-        {/* Demo Video Configuration Card */}
-        <div className="pt-4 border-t">
-          <DemoVideoManager />
-        </div>
       </div>
     </AdminLayout>
   );
