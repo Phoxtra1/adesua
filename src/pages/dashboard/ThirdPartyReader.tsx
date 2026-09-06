@@ -54,7 +54,7 @@ export default function ThirdPartyReader() {
   const [viewMode, setViewMode] = useState<"pdf" | "text">("pdf");
   const [location, setLocation] = useState<string | number>(0);
 
-  // Think Deeper / practice state
+  // Dipa / practice state
   const [thinkDeeperOpen, setThinkDeeperOpen] = useState(false);
   const [practiceOpen, setPracticeOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"socratic" | "dipa" | "notes">("socratic");
@@ -100,7 +100,7 @@ export default function ThirdPartyReader() {
   const totalChapters = chapters.length;
   const currentText = chapters[Math.min(currentChapter, Math.max(totalChapters - 1, 0))];
 
-  /** Dynamic Think Deeper prompts tailored to subject, level & active chapter */
+  /** Dynamic Dipa prompts tailored to subject, level & active chapter */
   const thinkDeeperPrompts = useMemo(() => {
     if (!book) return [];
     return getThinkDeeperPrompts(book, currentText, userLevel);
@@ -267,7 +267,7 @@ export default function ThirdPartyReader() {
               className="w-full text-xs gap-1.5 justify-start text-[#1E3A8A] border-[#1E3A8A]/30 hover:bg-[#1E3A8A] hover:text-white hover:border-[#1E3A8A] transition-all"
               onClick={() => setThinkDeeperOpen(true)}
             >
-              <Brain className="h-3.5 w-3.5" /> Think Deeper
+              <Brain className="h-3.5 w-3.5" /> Dipa
             </Button>
             <Button
               variant="outline"
@@ -366,12 +366,12 @@ export default function ThirdPartyReader() {
         </DialogContent>
       </Dialog>
 
-      {/* Think Deeper Dialog */}
+      {/* Dipa Dialog */}
       <Dialog open={thinkDeeperOpen} onOpenChange={setThinkDeeperOpen}>
         <DialogContent className="sm:max-w-2xl max-h-[88vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="display flex items-center gap-2 text-xl font-bold text-[#1E3A8A]">
-              <Sparkles className="h-5 w-5 text-amber-500" /> Think Deeper: {currentText?.title}
+              <Sparkles className="h-5 w-5 text-amber-500" /> Dipa: {currentText?.title}
             </DialogTitle>
             <DialogDescription className="text-xs">
               Deepen your retention with Socratic reflection questions ({thinkDeeperPrompts[0]?.levelLabel || userLevel}), real-world applications, and live AI tutoring.

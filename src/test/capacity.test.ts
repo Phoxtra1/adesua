@@ -30,10 +30,10 @@ describe("Capacity Growth Plan Integration & Progression Framework", () => {
     ]);
   });
 
-  it("places Think Deeper inside THINK stage and links Leadership in LEAD stage", () => {
+  it("places Dipa inside THINK stage and links Leadership in LEAD stage", () => {
     const thinkStage = CAPACITY_STAGES.find((s) => s.id === "think");
     expect(thinkStage).toBeDefined();
-    expect(thinkStage?.description).toContain("Think Deeper belongs inside THINK");
+    expect(thinkStage?.description).toContain("Dipa belongs inside THINK");
 
     const leadStage = CAPACITY_STAGES.find((s) => s.id === "lead");
     expect(leadStage).toBeDefined();

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useApp } from "@/lib/store";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -80,7 +81,7 @@ export function ThinkDeeperCareerModal({ career, open, onOpenChange }: ThinkDeep
               growthAreas: parsed.growthAreas || ["Deepening specialized domain knowledge", "Expanding risk mitigation frameworks"],
               recommendedPath: parsed.recommendedPath || `Focus on advanced training programs in ${career.focusPrograms || "this specialization"}.`,
             });
-            toast.success("Think Deeper Critical Assessment completed!");
+            toast.success("Dipa Critical Assessment completed!");
             return;
           }
         } catch {
@@ -103,7 +104,7 @@ export function ThinkDeeperCareerModal({ career, open, onOpenChange }: ThinkDeep
         ],
         recommendedPath: `Enroll in courses covering ${career.focusPrograms || "core domain fundamentals"} and build real-world portfolio projects.`,
       });
-      toast.success("Think Deeper Assessment generated successfully!");
+      toast.success("Dipa Assessment generated successfully!");
     } catch {
       setReport({
         suitabilityScore: 84,
@@ -127,7 +128,7 @@ export function ThinkDeeperCareerModal({ career, open, onOpenChange }: ThinkDeep
             </div>
             <div>
               <DialogTitle className="font-serif text-xl font-bold text-slate-900">
-                Think Deeper: Critical Career Assessment
+                Dipa: Critical Career Assessment
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground">
                 Evaluated suitability & problem-solving diagnostic for <strong>{career.name}</strong>
@@ -237,14 +238,14 @@ export function ThinkDeeperCareerModal({ career, open, onOpenChange }: ThinkDeep
                   </>
                 ) : (
                   <>
-                    <Sparkles className="h-3.5 w-3.5 text-amber-300" /> Run Think Deeper Evaluation
+                    <Sparkles className="h-3.5 w-3.5 text-amber-300" /> Run Dipa Evaluation
                   </>
                 )}
               </Button>
             </div>
           </TabsContent>
 
-          {/* Tab 3: Think Deeper Evaluation Report */}
+          {/* Tab 3: Dipa Evaluation Report */}
           <TabsContent value="report" className="space-y-4">
             {evaluating ? (
               <div className="py-12 text-center space-y-3">
@@ -312,7 +313,7 @@ export function ThinkDeeperCareerModal({ career, open, onOpenChange }: ThinkDeep
                   <Button variant="outline" className="text-xs" onClick={() => setActiveTab("scenario")}>
                     Re-take Assessment
                   </Button>
-                  <Button className="action-bg text-xs font-bold" onClick={() => onOpenChange(false)}>
+                  <Button className="action-bg text-xs font-bold" onClick={handleSave}>
                     Save Report & Close
                   </Button>
                 </div>

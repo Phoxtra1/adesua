@@ -28,7 +28,7 @@ const THEME: Record<string, { icon: typeof Cpu; bg: string }> = {
 const ACTIVITY_LABEL: Record<string, string> = {
   challenge: "Dipa Challenge",
   apply_it: "Apply It Exercise",
-  think_deeper: "Think Deeper",
+  think_deeper: "Dipa",
   reflection: "Literature Reflection",
   leadership: "Leadership Experience",
 };

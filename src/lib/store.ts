@@ -738,6 +738,7 @@ const emptySaved: SavedState = {
   scholarships: [],
   opportunities: [],
   institutions: [],
+  assessments: [],
 };
 
 const planRank = { none: 0, basic: 1, growth: 2, pro: 3 } as const;
@@ -879,7 +880,8 @@ interface State {
 
   setSettings: (patch: Partial<PlatformSettings>) => Promise<void>;
 
-  toggleSaved: (kind: keyof SavedState, id: string) => Promise<void>;
+  toggleSaved: (kind: keyof Omit<SavedState, "assessments">, id: string) => Promise<void>;
+  saveAssessmentReport: (careerId: string, report: any) => Promise<void>;
   setProgress: (patch: Partial<ProgressState>) => Promise<void>;
   recordAssessment: (
     section: string,
@@ -898,6 +900,8 @@ const savedKindToType: Record<keyof SavedState, string> = {
   scholarships: "scholarship",
   opportunities: "opportunity",
   institutions: "institution",
+  assessments: "assessment",
+  assessments: "assessment",
 };
 
 /** Guards against concurrent refresh() runs (prevents render flicker). */
@@ -2256,18 +2260,16 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     const nextBooks = exists
       ? current.map((x) => (x.id === b.id ? b : x))
       : [b, ...current];
+    await persistRecord("books", "book", b.id, fromBook(b));
     set({ books: nextBooks });
     writeCache({ ...readCache(), books: nextBooks });
-    await persistRecord("books", "book", b.id, fromBook(b));
   },
   removeBook: async (id) => {
     const current = get().books;
     const existing = current.find((x) => x.id === id);
     if (!existing) return;
-    await purgeRecord("books", "book", id);
-    const nextBooks = current.filter((x) => x.id !== id);
-    set({ books: nextBooks });
-    writeCache({ ...readCache(), books: nextBooks });
+    const updated = { ...existing, status: "draft" as const };
+    await get().saveBook(updated);
   },
   saveCareer: async (c) => {
     const current = get().careers;
@@ -2275,24 +2277,16 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     const nextCareers = exists
       ? current.map((x) => (x.id === c.id ? c : x))
       : [c, ...current];
+    await persistRecord("careers", "career", c.id, fromCareer(c));
     set({ careers: nextCareers });
     writeCache({ ...readCache(), careers: nextCareers });
-    try {
-      await persistRecord("careers", "career", c.id, fromCareer(c));
-    } catch (e) {
-      set({ careers: current });
-      writeCache({ ...readCache(), careers: current });
-      throw e;
-    }
   },
   removeCareer: async (id) => {
     const current = get().careers;
     const existing = current.find((x) => x.id === id);
     if (!existing) return;
-    await purgeRecord("careers", "career", id);
-    const nextCareers = current.filter((x) => x.id !== id);
-    set({ careers: nextCareers });
-    writeCache({ ...readCache(), careers: nextCareers });
+    const updated = { ...existing, published: false };
+    await get().saveCareer(updated);
   },
   saveOpportunity: async (o) => {
     const opps = get().opportunities;
@@ -2300,9 +2294,9 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     const nextOpps = exists
       ? opps.map((item) => (item.id === o.id ? o : item))
       : [o, ...opps];
+    await persistRecord("opportunities", "opportunity", o.id, fromOpportunity(o));
     set({ opportunities: nextOpps });
     writeCache({ ...readCache(), opportunities: nextOpps });
-    await persistRecord("opportunities", "opportunity", o.id, fromOpportunity(o));
   },
   removeOpportunity: async (id) => {
     const current = get().opportunities;
@@ -2329,9 +2323,9 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     const nextSchols = exists
       ? current.map((x) => (x.id === s.id ? s : x))
       : [s, ...current];
+    await persistRecord("scholarships", "scholarship", s.id, fromScholarship(s));
     set({ scholarships: nextSchols });
     writeCache({ ...readCache(), scholarships: nextSchols });
-    await persistRecord("scholarships", "scholarship", s.id, fromScholarship(s));
   },
   removeScholarship: async (id) => {
     const current = get().scholarships;
@@ -2541,9 +2535,9 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     const nextInsts = exists
       ? current.map((x) => (x.id === i.id ? i : x))
       : [i, ...current];
+    await persistRecord("institutions", "school", i.id, fromSchool(i));
     set({ institutions: nextInsts });
     writeCache({ ...readCache(), institutions: nextInsts });
-    await persistRecord("institutions", "school", i.id, fromSchool(i));
   },
   removeInstitution: async (id) => {
     const current = get().institutions;
@@ -2710,9 +2704,9 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
   },
   removeAnnouncement: async (id) => {
     const nextAnns = get().announcements.filter((x) => x.id !== id);
+    await purgeRecord("announcements", "announcement", id);
     set({ announcements: nextAnns });
     writeCache({ ...readCache(), announcements: nextAnns });
-    await purgeRecord("announcements", "announcement", id);
   },
 
   /* ------------------------------ settings ------------------------------- */
@@ -2769,8 +2763,8 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     const userId = get().currentUserId;
     if (!userId) return;
     const current = get().saved[userId] ?? emptySaved;
-    const itemType = savedKindToType[kind];
-    if (current[kind].includes(id)) {
+    const itemType = savedKindToType[kind as keyof typeof savedKindToType];
+    if ((current[kind] as string[]).includes(id)) {
       await supabase
         .from("saved_items")
         .delete()
@@ -2782,17 +2776,26 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
         .from("saved_items")
         .insert({ user_id: userId, item_type: itemType, item_id: id });
     }
-    set({
-      saved: {
-        ...get().saved,
-        [userId]: {
-          ...current,
-          [kind]: current[kind].includes(id)
-            ? current[kind].filter((x) => x !== id)
-            : [...current[kind], id],
-        },
-      },
+    await get().refresh();
+  },
+
+  saveAssessmentReport: async (careerId, report) => {
+    const userId = get().currentUserId;
+    if (!userId) return;
+
+    // Convert report to JSON string and store in saved_items metadata (if possible) or assessments.
+    // Wait, we can use the `assessments` table for this!
+    // `recordAssessment` already writes to `assessments` table.
+    // "await supabase.from('assessments').insert({ user_id: userId, section, score, total, answers });"
+    // Let's use `assessments` table and serialize report into `answers` JSON.
+    await supabase.from("assessments").insert({
+      user_id: userId,
+      section: "Dipa Career Assessment: " + careerId,
+      score: report.suitabilityScore || 0,
+      total: 100,
+      answers: report
     });
+    await get().refresh();
   },
 
   setProgress: async (patch) => {

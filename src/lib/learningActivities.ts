@@ -812,7 +812,7 @@ export function getLearningActivityForLesson(
 }
 
 /**
- * Generates dynamic, subject- and level-specific Think Deeper Socratic reflection prompts.
+ * Generates dynamic, subject- and level-specific Dipa Socratic reflection prompts.
  */
 export function getThinkDeeperPrompts(
   book: Book,
