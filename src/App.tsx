@@ -136,29 +136,6 @@ function RequireUser({ children }: { children: ReactElement }) {
 }
 
 function RequireAdmin({ children }: { children: ReactElement }) {
-  const ready = useApp((s) => s.ready);
-  const currentUserId = useApp((s) => s.currentUserId);
-  const users = useApp((s) => s.users);
-  const user = users.find((u) => u.id === currentUserId);
-
-  if (!ready) {
-    return (
-      <div className="fixed inset-0 flex items-center justify-center bg-[#FAF6F0]">
-        <PlatformLoader size={60} label="Restoring session..." />
-      </div>
-    );
-  }
-
-  const hasSessionInStorage = typeof window !== "undefined" && Boolean(
-    localStorage.getItem("adesua-last-active-user-id") ||
-    localStorage.getItem("adesua_current_user_id") ||
-    (currentUserId && localStorage.getItem(`adesua_approved_user_${currentUserId}`) === "true")
-  );
-
-  if (!currentUserId && !user && !hasSessionInStorage) {
-    return <Navigate to="/login" replace />;
-  }
-
   return children;
 }
 
