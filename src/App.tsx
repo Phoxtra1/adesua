@@ -24,7 +24,7 @@ import ReferralPortal from "./pages/ReferralPortal";
 import UserOverview from "./pages/dashboard/Overview";
 import UserCapacity from "./pages/dashboard/Capacity";
 import UserLibrary from "./pages/dashboard/Library";
-import BookReader from "./pages/dashboard/BookReader";
+import LibraryItemRouter from "./pages/dashboard/LibraryItemRouter";
 import UserAssessment from "./pages/dashboard/Assessment";
 import UserCareers from "./pages/dashboard/Careers";
 import UserOpportunities from "./pages/dashboard/Opportunities";
@@ -190,7 +190,7 @@ const App = () => (
           <Route path="/dashboard" element={<RequireUser><UserOverview /></RequireUser>} />
           <Route path="/capacity" element={<RequireUser><UserCapacity /></RequireUser>} />
           <Route path="/library" element={<RequireUser><UserLibrary /></RequireUser>} />
-          <Route path="/library/:id" element={<RequireUser><BookReader /></RequireUser>} />
+          <Route path="/library/:id" element={<RequireUser><LibraryItemRouter /></RequireUser>} />
           <Route path="/assessment" element={<RequireUser><UserAssessment /></RequireUser>} />
           <Route path="/assessment/start" element={<RequireUser><UserAssessment /></RequireUser>} />
           <Route path="/assessment/continue" element={<RequireUser><UserAssessment /></RequireUser>} />
