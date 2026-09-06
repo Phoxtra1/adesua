@@ -14,6 +14,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Ban,
   Check,
   CheckCircle,
@@ -49,15 +59,18 @@ export default function AdminUsers() {
   const [messages, setMessages] = useState<Record<string, string>>({});
   const [sendingMap, setSendingMap] = useState<Record<string, boolean>>({});
   const [busyMap, setBusyMap] = useState<Record<string, boolean>>({});
+  const [pendingDelete, setPendingDelete] = useState<User | null>(null);
 
+  // The preview/iframe environment can block window.confirm, which made the
+  // Remove button look dead. Confirmation now happens in-app.
   const handleDeleteUser = async (u: User) => {
-    if (!confirm(`Are you sure you want to delete learner ${u.name}? This will remove their record.`)) return;
+    setPendingDelete(null);
     setBusy(u.id, true);
     try {
       await deleteUser(u.id);
       toast.success(`Learner ${u.name} removed.`);
-    } catch (err) {
-      toast.error("Failed to remove user record.");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to remove user record.");
     } finally {
       setBusy(u.id, false);
     }
@@ -360,7 +373,7 @@ export default function AdminUsers() {
               <Button
                 variant="ghost"
                 disabled={busy}
-                onClick={() => handleDeleteUser(u)}
+                onClick={() => setPendingDelete(u)}
                 className="h-11 rounded-xl text-sm text-rose-600 hover:bg-rose-50"
               >
                 <Trash2 className="h-4 w-4 mr-1.5" /> Remove
@@ -676,6 +689,25 @@ export default function AdminUsers() {
           )}
         </DialogContent>
       </Dialog>
+      <AlertDialog open={!!pendingDelete} onOpenChange={(o) => !o && setPendingDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {pendingDelete?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently deletes their account and record. They will no longer be able to sign in.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-rose-600 hover:bg-rose-700 text-white"
+              onClick={() => pendingDelete && handleDeleteUser(pendingDelete)}
+            >
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AdminLayout>
   );
 }

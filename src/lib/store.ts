@@ -135,7 +135,7 @@ async function purgeRecord(collection: string, entity: string, id: string) {
       announcements: "announcements",
     };
     const tableName = tableMap[collection] || collection;
-    await supabase.from(tableName).delete().eq("id", id);
+    await (supabase as any).from(tableName).delete().eq("id", id);
   } catch (e: any) {
     /* ignore fallback error */
   }
@@ -1357,13 +1357,13 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
           appwriteAnnsRes,
           appwriteProfilesRes,
         ] = await Promise.all([
-          supabase.from("platform_settings").select("*").maybeSingle().catch(() => ({ data: null, error: true })),
-          supabase.from("books").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
-          supabase.from("careers").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
-          supabase.from("opportunities").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
-          supabase.from("scholarships").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
-          supabase.from("schools").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
-          supabase.from("profiles").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+          (supabase as any).from("platform_settings").select("*").maybeSingle().catch(() => ({ data: null, error: true })),
+          (supabase as any).from("books").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+          (supabase as any).from("careers").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+          (supabase as any).from("opportunities").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+          (supabase as any).from("scholarships").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+          (supabase as any).from("schools").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+          (supabase as any).from("profiles").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
 
           appwrite.listDocuments("books", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
           appwrite.listDocuments("careers", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
@@ -1394,7 +1394,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
 
         const sbOpps = (opportunitiesRes as any).error || !(opportunitiesRes as any).data ? [] : (opportunitiesRes as any).data.map(toOpportunity);
         const apOpps = (appwriteOppsRes?.documents ?? []).map(toOpportunity);
-        const mergedOpps = mergeByDocId(apOpps, sbOpps);
+        const mergedOpps = mergeByDocId(apOpps, sbOpps) as Opportunity[];
 
         const sbSchols = keep(scholarshipsRes as any, toScholarship, []);
         const apSchols = (appwriteScholsRes?.documents ?? []).map(toScholarship);
@@ -1475,13 +1475,13 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
           savedRes,
           projectsRes,
         ] = await Promise.all([
-          supabase.from("user_roles").select("role").eq("user_id", uidNow).catch(() => ({ data: null, error: true })),
-          supabase.from("notifications").select("*").eq("user_id", uidNow).order("created_at", { ascending: false }).limit(200).catch(() => ({ data: null, error: true })),
-          supabase.from("announcements").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
-          supabase.from("progress").select("*").eq("user_id", uidNow).maybeSingle().catch(() => ({ data: null, error: true })),
-          supabase.from("assessments").select("*").eq("user_id", uidNow).order("completed_at", { ascending: false }).catch(() => ({ data: null, error: true })),
-          supabase.from("saved_items").select("*").eq("user_id", uidNow).catch(() => ({ data: null, error: true })),
-          supabase.from("portfolio_items").select("*").eq("user_id", uidNow).order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+          (supabase as any).from("user_roles").select("role").eq("user_id", uidNow).catch(() => ({ data: null, error: true })),
+          (supabase as any).from("notifications").select("*").eq("user_id", uidNow).order("created_at", { ascending: false }).limit(200).catch(() => ({ data: null, error: true })),
+          (supabase as any).from("announcements").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+          (supabase as any).from("progress").select("*").eq("user_id", uidNow).maybeSingle().catch(() => ({ data: null, error: true })),
+          (supabase as any).from("assessments").select("*").eq("user_id", uidNow).order("completed_at", { ascending: false }).catch(() => ({ data: null, error: true })),
+          (supabase as any).from("saved_items").select("*").eq("user_id", uidNow).catch(() => ({ data: null, error: true })),
+          (supabase as any).from("portfolio_items").select("*").eq("user_id", uidNow).order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
         ]);
 
         const isAdmin = isEditingAdmin || ((rolesRes as any).data ?? []).some((r: Row) => r.role === "admin");
@@ -2083,16 +2083,23 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     );
     const targetAdesuaId = targetUser?.adesuaId || id;
     const targetEmail = targetUser?.email;
+    // A removal must be confirmed by at least one server before the row leaves
+    // the list, otherwise the next refresh brings the learner straight back.
+    let serverRemoved = false;
 
     // 1. Delete Appwrite User Auth account using secret API Key
     if (targetUser?.id) {
-      await deleteAppwriteUserAccount(targetUser.id, targetAdesuaId).catch(() => {});
+      const ok = await deleteAppwriteUserAccount(targetUser.id, targetAdesuaId);
+      if (ok) serverRemoved = true;
     }
 
     // 2. Delete from Appwrite database profiles collection
     try {
       if (targetUser?.id) {
-        await appwriteDeleteDocument("profiles", targetUser.id).catch(() => {});
+        await appwriteDeleteDocument("profiles", targetUser.id).then(
+          () => { serverRemoved = true; },
+          () => {},
+        );
         await appwrite.deleteDocument("profiles", targetUser.id).catch(() => {});
       }
       if (targetAdesuaId) {
@@ -2100,7 +2107,10 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
           Query.equal("adesua_id", targetAdesuaId),
         ]);
         for (const doc of docs.documents) {
-          await appwriteDeleteDocument("profiles", doc.$id).catch(() => {});
+          await appwriteDeleteDocument("profiles", doc.$id).then(
+            () => { serverRemoved = true; },
+            () => {},
+          );
           await appwrite.deleteDocument("profiles", doc.$id).catch(() => {});
         }
       }
@@ -2133,10 +2143,15 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     // 5. Inform backend edge function
     try {
       await callAdminFn("approve-user", {
-        user_id: id,
+        user_id: targetUser?.id || id,
         action: "delete",
       });
-    } catch {}
+      serverRemoved = true;
+    } catch (e: any) {
+      if (!serverRemoved) {
+        throw new Error(e?.message || "Could not remove this learner. Please try again.");
+      }
+    }
 
     // 6. Instant UI update: Filter out all matching user entries from state & cache
     set((s) => ({
@@ -2670,36 +2685,18 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
       scheduled_for: a.scheduledFor ?? null,
       created_at: a.createdAt,
     };
-    try {
+    await persistRecord("announcements", "announcement", a.id, annPayload);
+    if (a.status === "published") {
       try {
-        await appwrite.updateDocument("announcements", a.id, annPayload);
-      } catch {
-        await appwrite.createDocument("announcements", annPayload, a.id);
-      }
-    } catch (e) {
-      console.warn("Appwrite announcement write notice:", e);
+        await callAdminFn("broadcast-announcement", { announcement_id: a.id });
+      } catch {}
     }
-    try {
-      await callAdminPublish("announcement", "upsert", annPayload);
-      if (a.status === "published") {
-        try {
-          await callAdminFn("broadcast-announcement", { announcement_id: a.id });
-        } catch {}
-      }
-    } catch {}
   },
   removeAnnouncement: async (id) => {
     const nextAnns = get().announcements.filter((x) => x.id !== id);
     set({ announcements: nextAnns });
     writeCache({ ...readCache(), announcements: nextAnns });
-    try {
-      await appwrite.deleteDocument("announcements", id);
-    } catch (e) {
-      console.warn("Appwrite announcement delete notice:", e);
-    }
-    try {
-      await callAdminPublish("announcement", "delete", { id });
-    } catch {}
+    await purgeRecord("announcements", "announcement", id);
   },
 
   /* ------------------------------ settings ------------------------------- */
