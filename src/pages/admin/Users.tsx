@@ -363,7 +363,7 @@ export default function AdminUsers() {
               <Button
                 variant="ghost"
                 disabled={busy}
-                onClick={() => handleDeleteUser(u)}
+                onClick={() => setPendingDelete(u)}
                 className="h-11 rounded-xl text-sm text-rose-600 hover:bg-rose-50"
               >
                 <Trash2 className="h-4 w-4 mr-1.5" /> Remove
