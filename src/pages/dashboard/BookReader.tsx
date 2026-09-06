@@ -19,6 +19,7 @@ import { getMaterialUnitLabel } from "@/lib/libraryCategories";
 import { getThinkDeeperPrompts } from "@/lib/learningActivities";
 import { ListenButton } from "@/components/voice/ListenButton";
 import { AskDipa } from "@/components/AskDipa";
+import { ReactReader } from "react-reader";
 
 export default function BookReader() {
   const { id } = useParams<{ id: string }>();
@@ -35,17 +36,22 @@ export default function BookReader() {
   const userLevel = currentUser?.level || book?.level || "JHS";
   const [currentChapter, setCurrentChapter] = useState(0);
 
-  const pdfUrl = useMemo(() => {
+  const documentUrl = useMemo(() => {
     if (!book) return null;
     const candidate = book.externalUrl || book.fileName;
     if (!candidate) return null;
-    if (candidate.toLowerCase().includes(".pdf") || candidate.includes("materials/")) {
+    if (candidate.toLowerCase().includes(".pdf") || candidate.toLowerCase().includes(".epub") || candidate.includes("materials/")) {
       return candidate;
     }
     return null;
   }, [book]);
 
-  const [viewMode, setViewMode] = useState<"pdf" | "text">(pdfUrl ? "pdf" : "text");
+  const isEpub = useMemo(() => {
+    return documentUrl?.toLowerCase().includes(".epub");
+  }, [documentUrl]);
+
+  const [viewMode, setViewMode] = useState<"pdf" | "text">(documentUrl ? "pdf" : "text");
+  const [location, setLocation] = useState<string | number>(0);
 
   // Think Deeper / practice state
   const [thinkDeeperOpen, setThinkDeeperOpen] = useState(false);
@@ -174,7 +180,7 @@ export default function BookReader() {
           <ArrowLeft className="h-4 w-4 mr-2" /> Back to Library
         </Button>
         <div className="flex items-center gap-3">
-          {pdfUrl && (
+          {documentUrl && (
             <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border">
               <Button
                 variant={viewMode === "pdf" ? "default" : "ghost"}
@@ -184,7 +190,7 @@ export default function BookReader() {
                   viewMode === "pdf" ? "bg-[#1E3A8A] text-white" : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                <FileText className="h-3.5 w-3.5 mr-1" /> Original PDF
+                <FileText className="h-3.5 w-3.5 mr-1" /> Document View
               </Button>
               <Button
                 variant={viewMode === "text" ? "default" : "ghost"}
@@ -237,7 +243,7 @@ export default function BookReader() {
                   key={idx}
                   onClick={() => {
                     goTo(idx);
-                    if (pdfUrl) setViewMode("text");
+                    if (documentUrl) setViewMode("text");
                   }}
                   className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
                     idx === currentChapter && viewMode === "text"
@@ -285,23 +291,34 @@ export default function BookReader() {
 
         {/* Reading Pane */}
         <div className="lg:col-span-3 space-y-4">
-          {viewMode === "pdf" && pdfUrl ? (
+          {viewMode === "pdf" && documentUrl ? (
             <div className="space-y-4">
               <div className="surface p-4 rounded-2xl border bg-card flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h1 className="font-serif text-xl font-bold text-slate-900">{book.title}</h1>
-                  <p className="text-xs text-muted-foreground mt-0.5">Original Author PDF Document · {book.category}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{isThirdPartyLiterature ? "Third-Party Publication" : "Original Author PDF Document"} · {book.category}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <a href={pdfUrl} target="_blank" rel="noopener noreferrer">
+                  <a href={documentUrl} target="_blank" rel="noopener noreferrer">
                     <Button variant="outline" size="sm" className="text-xs gap-1.5 font-bold">
-                      <ExternalLink className="h-3.5 w-3.5" /> Fullscreen / Download PDF
+                      <ExternalLink className="h-3.5 w-3.5" /> Fullscreen / Download
                     </Button>
                   </a>
                 </div>
               </div>
               <div className="surface rounded-2xl border overflow-hidden bg-slate-900 shadow-md h-[78vh] w-full">
-                <iframe src={pdfUrl} className="w-full h-full border-0" title={book.title} />
+                {isEpub ? (
+                  <div style={{ height: "100%", width: "100%" }}>
+                    <ReactReader
+                      url={documentUrl}
+                      title={book.title}
+                      location={location}
+                      locationChanged={(epubcifi: string) => setLocation(epubcifi)}
+                    />
+                  </div>
+                ) : (
+                  <iframe src={documentUrl} className="w-full h-full border-0" title={book.title} />
+                )}
               </div>
             </div>
           ) : (
