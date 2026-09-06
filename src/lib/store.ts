@@ -2670,36 +2670,18 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
       scheduled_for: a.scheduledFor ?? null,
       created_at: a.createdAt,
     };
-    try {
+    await persistRecord("announcements", "announcement", a.id, annPayload);
+    if (a.status === "published") {
       try {
-        await appwrite.updateDocument("announcements", a.id, annPayload);
-      } catch {
-        await appwrite.createDocument("announcements", annPayload, a.id);
-      }
-    } catch (e) {
-      console.warn("Appwrite announcement write notice:", e);
+        await callAdminFn("broadcast-announcement", { announcement_id: a.id });
+      } catch {}
     }
-    try {
-      await callAdminPublish("announcement", "upsert", annPayload);
-      if (a.status === "published") {
-        try {
-          await callAdminFn("broadcast-announcement", { announcement_id: a.id });
-        } catch {}
-      }
-    } catch {}
   },
   removeAnnouncement: async (id) => {
     const nextAnns = get().announcements.filter((x) => x.id !== id);
     set({ announcements: nextAnns });
     writeCache({ ...readCache(), announcements: nextAnns });
-    try {
-      await appwrite.deleteDocument("announcements", id);
-    } catch (e) {
-      console.warn("Appwrite announcement delete notice:", e);
-    }
-    try {
-      await callAdminPublish("announcement", "delete", { id });
-    } catch {}
+    await purgeRecord("announcements", "announcement", id);
   },
 
   /* ------------------------------ settings ------------------------------- */
