@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useApp, useSaved } from "@/lib/store";
 import { UserLayout } from "./UserLayout";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Bookmark, Star, Landmark, GraduationCap } from "lucide-react";
+import { Bookmark, Star, Landmark, GraduationCap, Sparkles } from "lucide-react";
 
 export default function UserSavedItems() {
   const saved = useSaved();
@@ -15,6 +15,8 @@ export default function UserSavedItems() {
   const savedCareers = saved.careers.map((id) => careers.find((c) => c.id === id)).filter(Boolean);
   const savedOpportunities = (saved.opportunities || []).map((id) => opportunities.find((opp) => opp.id === id)).filter(Boolean);
   const savedSchols = saved.scholarships.map((id) => scholarships.find((sch) => sch.id === id)).filter(Boolean);
+  const progress = useApp((s) => s.progress[s.currentUserId ?? ""] || { assessments: [] });
+  const savedAssessments = (progress.assessments || []).filter((a: any) => a.section?.startsWith("Dipa Career Assessment: "));
 
   return (
     <UserLayout activeKey="saved">
@@ -29,6 +31,7 @@ export default function UserSavedItems() {
           <TabsTrigger value="careers" className="text-xs font-semibold rounded-lg">Careers</TabsTrigger>
           <TabsTrigger value="opportunities" className="text-xs font-semibold rounded-lg">Opportunities</TabsTrigger>
           <TabsTrigger value="scholarships" className="text-xs font-semibold rounded-lg">Scholarships</TabsTrigger>
+          <TabsTrigger value="assessments" className="text-xs font-semibold rounded-lg">Assessments</TabsTrigger>
         </TabsList>
 
         <TabsContent value="books">
@@ -102,6 +105,56 @@ export default function UserSavedItems() {
                     {s.name}
                   </div>
                 ))}
+              </div>
+            )}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="assessments">
+          <div className="surface p-6 rounded-2xl border bg-card min-h-[250px]">
+            <h3 className="font-bold font-serif text-sm border-b pb-2 mb-4 text-slate-800 flex items-center gap-1.5">
+              <Sparkles className="h-4 w-4 text-amber-500" /> Saved Assessment Reports
+            </h3>
+            {savedAssessments.length === 0 ? (
+              <p className="text-xs text-muted-foreground">No Dipa Assessment Reports saved yet.</p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {savedAssessments.map((a: any, idx: number) => {
+                  const cId = a.section.replace("Dipa Career Assessment: ", "");
+                  const c = careers.find(x => x.id === cId);
+                  const r = a.answers || {};
+                  return (
+                  <div key={idx} className="p-4 border bg-purple-50/50 rounded-xl space-y-3 relative group">
+                    <div>
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-purple-700 mb-1">Dipa Career Evaluation</div>
+                      <div className="font-bold text-slate-900 text-sm">{c?.name || "Career Pathway"}</div>
+                    </div>
+
+                    <div className="flex items-center gap-4 py-2 border-y border-purple-200/50">
+                      <div>
+                        <div className="text-[10px] text-slate-500 font-semibold uppercase">Suitability</div>
+                        <div className="text-lg font-black text-purple-900">{a.score}%</div>
+                      </div>
+                      <div className="flex-1 text-[11px] leading-tight text-slate-700 font-medium">
+                        {r.verdict}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="text-[10px] font-bold uppercase text-emerald-700">Key Strengths</div>
+                      <ul className="text-[10px] text-slate-700 list-disc pl-3 space-y-0.5">
+                        {(r.keyStrengths || []).map((s: string, i: number) => <li key={i}>{s}</li>)}
+                      </ul>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="text-[10px] font-bold uppercase text-amber-700">Growth Areas</div>
+                      <ul className="text-[10px] text-slate-700 list-disc pl-3 space-y-0.5">
+                        {(r.growthAreas || []).map((s: string, i: number) => <li key={i}>{s}</li>)}
+                      </ul>
+                    </div>
+                  </div>
+                )})}
               </div>
             )}
           </div>

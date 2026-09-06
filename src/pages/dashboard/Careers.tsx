@@ -63,7 +63,7 @@ export default function UserCareers() {
   const [category, setCategory] = useState<CareerCategoryKey | null>(null);
   const [activeCareerId, setActiveCareerId] = useState<string | null>(null);
 
-  // Think Deeper Career Assessment State
+  // Dipa Career Assessment State
   const [thinkDeeperCareer, setThinkDeeperCareer] = useState<Career | null>(null);
 
   const isGated = !hasAccess("growth");
@@ -156,7 +156,7 @@ export default function UserCareers() {
               className="w-full text-xs font-bold bg-[#5B3E96] hover:bg-[#473076] text-white gap-1.5 shadow-sm"
               onClick={() => handleOpenThinkDeeper(c)}
             >
-              <Brain className="h-3.5 w-3.5 text-purple-200" /> Think Deeper
+              <Brain className="h-3.5 w-3.5 text-purple-200" /> Dipa
             </Button>
             <Button variant="outline" className="w-full text-xs font-semibold" onClick={() => handleOpenCareer(c.id)}>
               Explore Career Details
@@ -303,7 +303,7 @@ export default function UserCareers() {
                       setThinkDeeperCareer(c);
                     }}
                   >
-                    <Brain className="h-3.5 w-3.5" /> Think Deeper
+                    <Brain className="h-3.5 w-3.5" /> Dipa
                   </Button>
                 </div>
               )}
@@ -311,12 +311,12 @@ export default function UserCareers() {
           </DialogHeader>
 
           <div className="space-y-5 text-sm leading-relaxed text-slate-700">
-            {/* Prominent Think Deeper Action Banner inside Career Detail */}
+            {/* Prominent Dipa Action Banner inside Career Detail */}
             {active && (
               <div className="rounded-xl border bg-gradient-to-r from-purple-50 to-indigo-50 p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="space-y-0.5 max-w-md">
                   <span className="font-bold text-xs text-[#5B3E96] flex items-center gap-1">
-                    <Brain className="h-4 w-4" /> Think Deeper Critical Assessment
+                    <Brain className="h-4 w-4" /> Dipa Critical Assessment
                   </span>
                   <p className="text-[11px] text-slate-600">
                     Evaluate your problem-solving mindset, diagnostic aptitude, and readiness for {active.name}.
@@ -330,7 +330,7 @@ export default function UserCareers() {
                     setThinkDeeperCareer(c);
                   }}
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-amber-300" /> Start Think Deeper
+                  <Sparkles className="h-3.5 w-3.5 text-amber-300" /> Start Dipa
                 </Button>
               </div>
             )}
@@ -421,7 +421,7 @@ export default function UserCareers() {
         </DialogContent>
       </Dialog>
 
-      {/* Think Deeper Career Assessment Modal */}
+      {/* Dipa Career Assessment Modal */}
       <ThinkDeeperCareerModal
         career={thinkDeeperCareer}
         open={!!thinkDeeperCareer}
