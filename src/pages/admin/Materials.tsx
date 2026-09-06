@@ -559,6 +559,21 @@ export default function AdminMaterials() {
                   onChange={(e: any) => {
                     const nextKind = e.target.value;
                     setKind(nextKind);
+                    if (nextKind === "third_party") {
+                      setAccess("one_time");
+                      setLevel("General");
+                      setObjectives("");
+                      setCustomApplySolve("");
+                      setCustomReflection("");
+                      setCustomLeadershipScenario("");
+                    } else if (nextKind === "external") {
+                      setAccess("free");
+                      setLevel("General");
+                      setObjectives("");
+                      setCustomApplySolve("");
+                      setCustomReflection("");
+                      setCustomLeadershipScenario("");
+                    }
                     if (nextKind === "external") {
                       setCategory("External Book");
                     } else if (nextKind === "third_party" && (!category || category === "External Book" || category === "ICT")) {
