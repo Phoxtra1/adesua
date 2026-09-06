@@ -68,11 +68,7 @@ export function resolveInstitutionCategory(i: Pick<Institution, "category" | "na
   if (cat && INSTITUTION_CATEGORIES.some((ic) => ic.key === cat)) {
     return cat as InstitutionCategoryKey;
   }
-  const text = `${norm(i.category)} ${norm(i.name)} ${norm(i.description)}`;
-  for (const ic of INSTITUTION_CATEGORIES) {
-    if (ic.aliases.some((a) => text.includes(a))) return ic.key;
-  }
-  return "University";
+  return (cat as InstitutionCategoryKey) || "University";
 }
 
 export function institutionCategoryByKey(key: InstitutionCategoryKey): InstitutionCategory {
