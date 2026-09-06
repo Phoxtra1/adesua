@@ -110,15 +110,15 @@ const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
 const SAVED_LANG_KEY = "adesua-lang-preference";
 
 export function detectLanguage(): LanguageCode {
-  const saved = localStorage.getItem(SAVED_LANG_KEY) as LanguageCode;
+  const saved = typeof localStorage !== "undefined" ? localStorage.getItem(SAVED_LANG_KEY) as LanguageCode : undefined;
   if (saved && ["en", "fr", "sw", "es", "tw"].includes(saved)) return saved;
-  const browserLang = navigator.language.substring(0, 2).toLowerCase();
+  const browserLang = typeof navigator !== "undefined" && navigator.language ? navigator.language.substring(0, 2).toLowerCase() : "en";
   if (["fr", "sw", "es", "tw"].includes(browserLang)) return browserLang as LanguageCode;
   return "en";
 }
 
 export function translatePhrase(key: string, fallback?: string, langOverride?: LanguageCode): string {
-  const activeLang = langOverride || (localStorage.getItem(SAVED_LANG_KEY) as LanguageCode) || "en";
+  const activeLang = langOverride || (typeof localStorage !== "undefined" ? localStorage.getItem(SAVED_LANG_KEY) as LanguageCode : undefined) || "en";
   return TRANSLATIONS[activeLang]?.[key] || fallback || TRANSLATIONS.en[key] || key;
 }
 
@@ -127,9 +127,9 @@ export const useLanguage = create<{
   setLanguage: (lang: LanguageCode) => void;
   t: (key: string, fallback?: string) => string;
 }>((set, get) => ({
-  lang: (localStorage.getItem(SAVED_LANG_KEY) as LanguageCode) || "en",
+  lang: (typeof localStorage !== "undefined" ? localStorage.getItem(SAVED_LANG_KEY) as LanguageCode : undefined) || "en",
   setLanguage: (lang: LanguageCode) => {
-    localStorage.setItem(SAVED_LANG_KEY, lang);
+    if (typeof localStorage !== "undefined") localStorage.setItem(SAVED_LANG_KEY, lang);
     set({ lang });
   },
   t: (key: string, fallback?: string) => {

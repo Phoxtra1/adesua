@@ -27,7 +27,9 @@ import {
   Check,
   RotateCcw,
   AlertTriangle,
-  FileText
+  FileText,
+  UploadCloud,
+  ImageIcon
 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
@@ -39,6 +41,7 @@ export default function AdminInstitutions() {
   const institutions = useApp((s) => s.institutions);
   const saveInstitution = useApp((s) => s.saveInstitution);
   const deleteInstitution = useApp((s) => s.removeInstitution);
+  const supabase = useApp((s) => s.supabase);
 
   // Institution Intel hooks
   const institutionIntelRecords = useApp((s) => s.institutionIntel);
@@ -64,6 +67,10 @@ export default function AdminInstitutions() {
   const [campusDescription, setCampusDescription] = useState("");
   const [availablePrograms, setAvailablePrograms] = useState("");
   const [entryRequirements, setEntryRequirements] = useState("");
+
+  // Image upload fallback state
+  const [uploadedImageName, setUploadedImageName] = useState("");
+  const [uploadStatus, setUploadStatus] = useState<"idle" | "processing" | "success">("idle");
 
   // Dipa Scan & Intel states
   const [scanning, setScanning] = useState(false);
@@ -92,6 +99,8 @@ export default function AdminInstitutions() {
       setCampusDescription(inst.description || "");
       setAvailablePrograms(inst.programs || "");
       setEntryRequirements(inst.requirements || "");
+      setUploadedImageName("");
+      setUploadStatus("idle");
     } else {
       setActiveInst(null);
       setName("");
@@ -103,8 +112,37 @@ export default function AdminInstitutions() {
       setCampusDescription("");
       setAvailablePrograms("");
       setEntryRequirements("");
+      setUploadedImageName("");
+      setUploadStatus("idle");
     }
     setOpen(true);
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadedImageName(file.name);
+    setUploadStatus("processing");
+
+    try {
+      const ext = file.name.split(".").pop();
+      const path = `institutions/${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
+
+      const { error } = await supabase.storage.from("materials").upload(path, file, {
+        upsert: true,
+      });
+
+      if (error) throw error;
+      const { data: pubData } = supabase.storage.from("materials").getPublicUrl(path);
+      setCover(pubData?.publicUrl || path);
+      setUploadStatus("success");
+      toast.success(`Successfully uploaded "${file.name}" as cover image.`);
+    } catch (err: any) {
+      setUploadStatus("idle");
+      setUploadedImageName("");
+      toast.error(`Image upload failed: ${err.message || "Unknown error"}`);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -747,9 +785,22 @@ ${rec.entryRequirements}`;
               </div>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor="i-cover" className="font-bold">Cover Image URL</Label>
               <Input id="i-cover" value={cover} onChange={(e) => setCover(e.target.value)} placeholder="https://images.unsplash.com/..." className="h-10 text-xs" />
+
+              <div className="border border-dashed rounded-xl p-4 bg-slate-50 text-center relative cursor-pointer hover:bg-slate-100/55 transition-colors">
+                <Input type="file" accept="image/png, image/jpeg, image/webp" onChange={handleImageUpload} className="absolute inset-0 opacity-0 cursor-pointer" />
+                <UploadCloud className="h-6 w-6 text-slate-400 mx-auto mb-2" />
+                <p className="font-semibold text-slate-600 text-xs">Upload Cover Image Fallback (PNG, JPG, WEBP)</p>
+                {uploadedImageName && (
+                  <div className="mt-3 inline-flex items-center gap-1.5 bg-white border px-3 py-1.5 rounded-full text-[10px] text-slate-700 font-medium">
+                    <ImageIcon className="h-3.5 w-3.5 text-blue-500" />
+                    <span>{uploadedImageName}</span>
+                    <span className="text-[9px] uppercase font-bold text-emerald-600">({uploadStatus})</span>
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="space-y-1">
