@@ -8,6 +8,16 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Trash2, Edit, Plus, FileText, Sparkles, UploadCloud, Link2, RefreshCw, CheckCircle2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
@@ -32,6 +42,19 @@ export default function AdminMaterials() {
   const [activeBook, setActiveBook] = useState<Book | null>(null);
   const [caseBuilderOpen, setCaseBuilderOpen] = useState(false);
   const [caseTargetBook, setCaseTargetBook] = useState<Book | null>(null);
+  // window.confirm can be blocked inside the preview frame, which made Delete
+  // appear inactive. Confirmation is handled in-app instead.
+  const [pendingDelete, setPendingDelete] = useState<Book | null>(null);
+
+  const confirmDeleteBook = async (b: Book) => {
+    setPendingDelete(null);
+    try {
+      await deleteBook(b.id);
+      toast.success("Material deleted successfully.");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to delete material.");
+    }
+  };
 
   // Form states
   const [title, setTitle] = useState("");
@@ -491,16 +514,7 @@ export default function AdminMaterials() {
                       variant="ghost"
                       size="icon"
                       className="h-8 w-8 text-rose-600 hover:text-rose-950"
-                      onClick={async () => {
-                        if (confirm(`Are you sure you want to delete "${b.title}"?`)) {
-                          try {
-                            await deleteBook(b.id);
-                            toast.success("Material deleted successfully.");
-                          } catch (err) {
-                            toast.error("Failed to delete material.");
-                          }
-                        }
-                      }}
+                      onClick={() => setPendingDelete(b)}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -966,6 +980,25 @@ export default function AdminMaterials() {
         onOpenChange={setCaseBuilderOpen}
         selectedBook={caseTargetBook}
       />
+      <AlertDialog open={!!pendingDelete} onOpenChange={(o) => !o && setPendingDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete "{pendingDelete?.title}"?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This removes the material for everyone. Learners will no longer see it in the library.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-rose-600 hover:bg-rose-700 text-white"
+              onClick={() => pendingDelete && confirmDeleteBook(pendingDelete)}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AdminLayout>
   );
 }
