@@ -2083,16 +2083,23 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     );
     const targetAdesuaId = targetUser?.adesuaId || id;
     const targetEmail = targetUser?.email;
+    // A removal must be confirmed by at least one server before the row leaves
+    // the list, otherwise the next refresh brings the learner straight back.
+    let serverRemoved = false;
 
     // 1. Delete Appwrite User Auth account using secret API Key
     if (targetUser?.id) {
-      await deleteAppwriteUserAccount(targetUser.id, targetAdesuaId).catch(() => {});
+      const ok = await deleteAppwriteUserAccount(targetUser.id, targetAdesuaId);
+      if (ok) serverRemoved = true;
     }
 
     // 2. Delete from Appwrite database profiles collection
     try {
       if (targetUser?.id) {
-        await appwriteDeleteDocument("profiles", targetUser.id).catch(() => {});
+        await appwriteDeleteDocument("profiles", targetUser.id).then(
+          () => { serverRemoved = true; },
+          () => {},
+        );
         await appwrite.deleteDocument("profiles", targetUser.id).catch(() => {});
       }
       if (targetAdesuaId) {
@@ -2100,7 +2107,10 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
           Query.equal("adesua_id", targetAdesuaId),
         ]);
         for (const doc of docs.documents) {
-          await appwriteDeleteDocument("profiles", doc.$id).catch(() => {});
+          await appwriteDeleteDocument("profiles", doc.$id).then(
+            () => { serverRemoved = true; },
+            () => {},
+          );
           await appwrite.deleteDocument("profiles", doc.$id).catch(() => {});
         }
       }
@@ -2133,10 +2143,15 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     // 5. Inform backend edge function
     try {
       await callAdminFn("approve-user", {
-        user_id: id,
+        user_id: targetUser?.id || id,
         action: "delete",
       });
-    } catch {}
+      serverRemoved = true;
+    } catch (e: any) {
+      if (!serverRemoved) {
+        throw new Error(e?.message || "Could not remove this learner. Please try again.");
+      }
+    }
 
     // 6. Instant UI update: Filter out all matching user entries from state & cache
     set((s) => ({
