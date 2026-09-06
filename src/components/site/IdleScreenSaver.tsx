@@ -69,7 +69,7 @@ export function IdleScreenSaver() {
       reset();
       return;
     }
-    await bailToLogin();
+    setError("Incorrect PIN. Please try again or sign in with a different account.");
   };
 
   return (

@@ -137,8 +137,8 @@ async function executeJSInSandbox(code: string, isTypeScript = false): Promise<E
   if (canUseWorker) {
     try {
       return await new Promise((resolve) => {
-        let logs: string[] = [];
-        let errors: string[] = [];
+        const logs: string[] = [];
+        const errors: string[] = [];
 
         const workerCode = `
           self.onmessage = function(e) {
@@ -289,7 +289,7 @@ function fallbackExecutePython(code: string): ExecutionResult {
     const assignMatch = line.match(/^([a-zA-Z_]\w*)\s*=\s*(.*)$/);
     if (assignMatch && !line.startsWith("print")) {
       const varName = assignMatch[1];
-      let valStr = assignMatch[2].trim();
+      const valStr = assignMatch[2].trim();
       if ((valStr.startsWith('"') && valStr.endsWith('"')) || (valStr.startsWith("'") && valStr.endsWith("'"))) {
         variables[varName] = valStr.slice(1, -1);
       } else if (!isNaN(Number(valStr))) {
@@ -302,7 +302,7 @@ function fallbackExecutePython(code: string): ExecutionResult {
 
     // Handle print statements
     if (line.startsWith("print(") && line.endsWith(")")) {
-      let inner = line.slice(6, -1).trim();
+      const inner = line.slice(6, -1).trim();
       let outStr = inner;
 
       for (const [k, v] of Object.entries(variables)) {
@@ -375,7 +375,7 @@ function fallbackExecuteCpp(code: string): ExecutionResult {
 
   const matches = code.matchAll(/std::cout\s*<<\s*(.*?);/g);
   for (const m of matches) {
-    let raw = m[1];
+    const raw = m[1];
     const parts = raw.split("<<");
     let lineStr = "";
     for (let p of parts) {

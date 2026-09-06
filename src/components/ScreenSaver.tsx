@@ -21,12 +21,12 @@ export function ScreenSaver({ open, onUnlock }: ScreenSaverProps) {
     if (user?.photo) {
       try {
         localStorage.setItem("adesua_user_photo", user.photo);
-      } catch {}
+      } catch (e) { /* ignore */ }
     }
     if (user?.name) {
       try {
         localStorage.setItem("adesua_user_name", user.name);
-      } catch {}
+      } catch (e) { /* ignore */ }
     }
   }, [user]);
 
@@ -98,7 +98,7 @@ export function ScreenSaver({ open, onUnlock }: ScreenSaverProps) {
       // Fallback if profile not loaded: redirect to login to sign in or reset PIN
       try {
         localStorage.removeItem("adesua_screen_locked");
-      } catch {}
+      } catch (e) { /* ignore */ }
       await signOut("pin_retry_limit");
       navigate("/login?reason=lockout");
       return;
@@ -116,7 +116,7 @@ export function ScreenSaver({ open, onUnlock }: ScreenSaverProps) {
         setError("");
         try {
           localStorage.setItem("adesua_screen_locked", "false");
-        } catch {}
+        } catch (e) { /* ignore */ }
         onUnlock();
       } else {
         const nextAttempts = failedAttempts + 1;
@@ -131,7 +131,7 @@ export function ScreenSaver({ open, onUnlock }: ScreenSaverProps) {
             localStorage.setItem("adesua_lockout_until", lockoutUntil.toString());
             localStorage.setItem("adesua_logout_reason", "pin_retry_limit");
             localStorage.removeItem("adesua_screen_locked");
-          } catch {}
+          } catch (e) { /* ignore */ }
 
           await signOut("pin_retry_limit");
           navigate("/login?reason=lockout");
@@ -153,7 +153,7 @@ export function ScreenSaver({ open, onUnlock }: ScreenSaverProps) {
           localStorage.setItem("adesua_lockout_until", lockoutUntil.toString());
           localStorage.setItem("adesua_logout_reason", "pin_retry_limit");
           localStorage.removeItem("adesua_screen_locked");
-        } catch {}
+        } catch (e) { /* ignore */ }
 
         await signOut("pin_retry_limit");
         navigate("/login?reason=lockout");

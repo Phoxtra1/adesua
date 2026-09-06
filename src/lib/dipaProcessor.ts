@@ -315,7 +315,7 @@ export async function retryFailedSection(
   const updatedSections = [...book.sourceSections];
   updatedSections[sectionIdx] = result.section;
 
-  let updatedLessons = [...(book.lessons || [])];
+  const updatedLessons = [...(book.lessons || [])];
   if (result.lesson) {
     const existingIdx = updatedLessons.findIndex(
       (l) => l.sourceSectionId === targetSection.id || (targetSection.generatedLessonId && l.id === targetSection.generatedLessonId)
