@@ -1818,7 +1818,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
         const { data: sbProfile } = await supabase
           .from("profiles")
           .select("*")
-          .ilike("adesua_id", clean)
+          .eq("adesua_id", clean)
           .maybeSingle();
         if (sbProfile) foundUser = toUser(sbProfile);
       } catch (e) { /* ignore */ }
