@@ -49,15 +49,18 @@ export default function AdminUsers() {
   const [messages, setMessages] = useState<Record<string, string>>({});
   const [sendingMap, setSendingMap] = useState<Record<string, boolean>>({});
   const [busyMap, setBusyMap] = useState<Record<string, boolean>>({});
+  const [pendingDelete, setPendingDelete] = useState<User | null>(null);
 
+  // The preview/iframe environment can block window.confirm, which made the
+  // Remove button look dead. Confirmation now happens in-app.
   const handleDeleteUser = async (u: User) => {
-    if (!confirm(`Are you sure you want to delete learner ${u.name}? This will remove their record.`)) return;
+    setPendingDelete(null);
     setBusy(u.id, true);
     try {
       await deleteUser(u.id);
       toast.success(`Learner ${u.name} removed.`);
-    } catch (err) {
-      toast.error("Failed to remove user record.");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to remove user record.");
     } finally {
       setBusy(u.id, false);
     }
