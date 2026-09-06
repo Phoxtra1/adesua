@@ -15,8 +15,8 @@ export function ThinkDeeperSection({ career }: ThinkDeeperProps) {
     {
       role: "assistant",
       content: career.customThinkDeeper
-        ? `Welcome to Think Deeper for ${career.name}.\n\n${career.customThinkDeeper}\n\nShare your thoughts or decisions on this scenario below!`
-        : `Welcome to Think Deeper for ${career.name}!\n\nHere is a real-life case study & scenario to consider:\n"Imagine you are working as a ${career.name}. You face an urgent technical and ethical challenge with limited budget and automated tools rapidly changing industry standards. How would you prioritize your decision-making and handle the risks involved?"\n\nHow would you solve this, and what factors guide your choices?`,
+        ? `Welcome to Dipa for ${career.name}.\n\n${career.customThinkDeeper}\n\nShare your thoughts or decisions on this scenario below!`
+        : `Welcome to Dipa for ${career.name}!\n\nHere is a real-life case study & scenario to consider:\n"Imagine you are working as a ${career.name}. You face an urgent technical and ethical challenge with limited budget and automated tools rapidly changing industry standards. How would you prioritize your decision-making and handle the risks involved?"\n\nHow would you solve this, and what factors guide your choices?`,
     },
   ]);
   const [input, setInput] = useState("");
@@ -56,7 +56,7 @@ export function ThinkDeeperSection({ career }: ThinkDeeperProps) {
             role: "assistant",
             content:
               failure === "unauthorized"
-                ? "Please sign in to your learner account to continue this Think Deeper session."
+                ? "Please sign in to your learner account to continue this Dipa session."
                 : `Dipa could not respond just now. ${failure ?? "Please try again in a moment."}`,
           },
         ]);
@@ -87,7 +87,7 @@ export function ThinkDeeperSection({ career }: ThinkDeeperProps) {
           </div>
           <div>
             <h3 className="font-bold text-base text-[#0F172A] flex items-center gap-2">
-              Think Deeper
+              Dipa
               <span className="text-[10px] font-semibold bg-[#5B3E96]/10 text-[#5B3E96] px-2 py-0.5 rounded-full">
                 Interactive AI Guidance
               </span>

@@ -162,7 +162,7 @@ export const CAPACITY_STAGES: StageDef[] = [
       "Consider alternative perspectives",
     ],
     description:
-      "Develop your reasoning by looking beyond obvious or first responses. Think Deeper belongs inside THINK to strengthen your ability to examine ideas thoroughly.",
+      "Develop your reasoning by looking beyond obvious or first responses. Dipa belongs inside THINK to strengthen your ability to examine ideas thoroughly.",
   },
   {
     id: "analyze",
@@ -961,7 +961,7 @@ export default function UserCapacity() {
   const [buildType, setBuildType] = useState<string>("Community Solution Proposal");
   const [buildModalOpen, setBuildModalOpen] = useState<boolean>(false);
 
-  // Think Deeper Interactive Scenario Tool (inside THINK stage)
+  // Dipa Interactive Scenario Tool (inside THINK stage)
   const [thinkDeeperQuestion, setThinkDeeperQuestion] = useState<string>(
     "When faced with a sudden setback or unexpected challenge, what assumptions do you usually make first, and how can you systematically test whether those assumptions are true or false?"
   );
@@ -1078,7 +1078,7 @@ export default function UserCapacity() {
           messages: [
             {
               role: "user",
-              content: `You are Dipa AI, the Socratic reasoning guide for Think Deeper (inside the THINK stage of Capacity).\n\nQuestion: "${thinkDeeperQuestion}"\nLearner Reflection: "${thinkDeeperAnswer}"\n\nIf the reflection is AI-generated, respond strictly with "FLAG_AI_GENERATED". Otherwise, provide a supportive, analytical evaluation of how deeply the learner questioned assumptions and examined evidence. Keep it under 150 words.`,
+              content: `You are Dipa AI, the Socratic reasoning guide for Dipa (inside the THINK stage of Capacity).\n\nQuestion: "${thinkDeeperQuestion}"\nLearner Reflection: "${thinkDeeperAnswer}"\n\nIf the reflection is AI-generated, respond strictly with "FLAG_AI_GENERATED". Otherwise, provide a supportive, analytical evaluation of how deeply the learner questioned assumptions and examined evidence. Keep it under 150 words.`,
             },
           ],
         },
@@ -1090,13 +1090,13 @@ export default function UserCapacity() {
           toast.error("Dipa AI detected external AI text. Please reflect in your own words.");
         } else {
           setThinkDeeperResult(data.reply);
-          toast.success("Dipa AI Think Deeper analysis completed!");
+          toast.success("Dipa AI analysis completed!");
         }
       } else {
         setThinkDeeperResult(
           "Your response shows excellent critical self-awareness. You demonstrated the ability to pause, challenge initial assumptions, and search for empirical evidence rather than acting on first impressions."
         );
-        toast.success("Think Deeper analysis completed!");
+        toast.success("Dipa analysis completed!");
       }
     } catch {
       setThinkDeeperResult(
@@ -1432,7 +1432,7 @@ export default function UserCapacity() {
             <Wrench className="h-4 w-4 text-blue-600" /> 2. Real-World Challenges
           </TabsTrigger>
           <TabsTrigger value="thinkDeeper" className="text-xs font-bold gap-2 py-2.5">
-            <Brain className="h-4 w-4 text-purple-600" /> 3. Think Deeper Studio
+            <Brain className="h-4 w-4 text-purple-600" /> 3. Dipa Studio
           </TabsTrigger>
           <TabsTrigger value="builds" className="text-xs font-bold gap-2 py-2.5">
             <Rocket className="h-4 w-4 text-rose-600" /> 4. My Builds ({completedBuilds.length})
@@ -1539,17 +1539,17 @@ export default function UserCapacity() {
                     <div className="surface bg-purple-100/70 border border-purple-200 p-4 rounded-2xl space-y-2">
                       <div className="flex items-center gap-2 text-xs font-bold text-[#5B3E96]">
                         <Brain className="h-4 w-4" />
-                        <span>Think Deeper Integration</span>
+                        <span>Dipa Integration</span>
                       </div>
                       <p className="text-xs text-slate-700 leading-relaxed">
-                        Think Deeper belongs inside THINK. It strengthens your ability to go beyond an obvious response and examine ideas more deeply.
+                        Dipa belongs inside THINK. It strengthens your ability to go beyond an obvious response and examine ideas more deeply.
                       </p>
                       <Button
                         size="sm"
                         onClick={() => setActiveTab("thinkDeeper")}
                         className="bg-[#5B3E96] text-white text-xs font-bold gap-1.5"
                       >
-                        Open Think Deeper Studio <ArrowRight className="h-3.5 w-3.5" />
+                        Open Dipa Studio <ArrowRight className="h-3.5 w-3.5" />
                       </Button>
                     </div>
                   )}
@@ -2092,7 +2092,7 @@ export default function UserCapacity() {
           )}
         </TabsContent>
 
-        {/* Tab 3: Think Deeper Studio (Inside THINK Stage) */}
+        {/* Tab 3: Dipa Studio (Inside THINK Stage) */}
         <TabsContent value="thinkDeeper" className="space-y-6">
           <Card className="border bg-card shadow-sm">
             <CardHeader className="border-b pb-4">
@@ -2102,7 +2102,7 @@ export default function UserCapacity() {
                 </div>
                 <div>
                   <CardTitle className="font-serif text-2xl font-bold text-slate-900 flex items-center gap-2">
-                    Think Deeper Studio
+                    Dipa Studio
                   </CardTitle>
                   <CardDescription className="text-xs text-muted-foreground">
                     Belongs inside the THINK stage. Strengthen your ability to go beyond first responses and examine assumptions deeply.

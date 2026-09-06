@@ -500,6 +500,7 @@ export interface SavedState {
   scholarships: string[];
   opportunities: string[];
   institutions: string[];
+  assessments: string[];
 }
 
 export type FeedbackCategory =

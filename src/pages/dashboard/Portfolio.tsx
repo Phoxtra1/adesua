@@ -579,7 +579,7 @@ export default function UserPortfolio() {
                 <div className="p-3 bg-purple-50/50 border border-purple-100 rounded-xl space-y-1">
                   <span className="font-bold text-[#5B3E96] block text-[11px]">Leadership & Ethics Scenarios</span>
                   <p className="text-slate-700 leading-snug">
-                    Interactive "Think Deeper" and "Leadership Scenario" responses are evaluated by Dipa to refine your problem-solving metrics.
+                    Interactive "Dipa" and "Leadership Scenario" responses are evaluated by Dipa to refine your problem-solving metrics.
                   </p>
                 </div>
 
