@@ -1394,7 +1394,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
 
         const sbOpps = (opportunitiesRes as any).error || !(opportunitiesRes as any).data ? [] : (opportunitiesRes as any).data.map(toOpportunity);
         const apOpps = (appwriteOppsRes?.documents ?? []).map(toOpportunity);
-        const mergedOpps = mergeByDocId(apOpps, sbOpps);
+        const mergedOpps = mergeByDocId(apOpps, sbOpps) as Opportunity[];
 
         const sbSchols = keep(scholarshipsRes as any, toScholarship, []);
         const apSchols = (appwriteScholsRes?.documents ?? []).map(toScholarship);
