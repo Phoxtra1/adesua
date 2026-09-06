@@ -144,11 +144,13 @@ export default function BookReader() {
               <Button variant="outline" size="sm" onClick={toggleFullscreen} className="text-xs gap-1.5 font-bold">
                 <Maximize className="h-3.5 w-3.5" /> Fullscreen
               </Button>
-              <a href={documentUrl} target="_blank" rel="noopener noreferrer" download>
-                <Button variant="outline" size="sm" className="text-xs gap-1.5 font-bold">
-                  <Download className="h-3.5 w-3.5" /> Download
-                </Button>
-              </a>
+              {(!documentUrl.toLowerCase().endswith('.docx') && !documentUrl.toLowerCase().endswith('.doc')) && (
+                <a href={documentUrl} target="_blank" rel="noopener noreferrer" download>
+                  <Button variant="outline" size="sm" className="text-xs gap-1.5 font-bold">
+                    <Download className="h-3.5 w-3.5" /> Download
+                  </Button>
+                </a>
+              )}
             </div>
           </div>
 

@@ -23,8 +23,9 @@ import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
 import { LIBRARY_CATEGORIES, ICT_LEVELS, ICT_LEVEL_LABELS, getMaterialUnitLabel } from "@/lib/libraryCategories";
 import { splitIntoLessons } from "@/lib/contentFormat";
+import { BookForm } from "@/components/admin/BookForm";
 
-import { CaseStudyBuilderDialog } from "@/components/admin/CaseStudyBuilderDialog";
+
 import {
   processSourceSections,
   retryFailedSection,
@@ -39,10 +40,9 @@ export default function AdminMaterials() {
   const deleteBook = useApp((s) => s.removeBook);
 
   const [open, setOpen] = useState(false);
+  const [bookFormOpen, setBookFormOpen] = useState(false);
   const [activeBook, setActiveBook] = useState<Book | null>(null);
-  const [caseBuilderOpen, setCaseBuilderOpen] = useState(false);
-  const [caseTargetBook, setCaseTargetBook] = useState<Book | null>(null);
-  // window.confirm can be blocked inside the preview frame, which made Delete
+    // window.confirm can be blocked inside the preview frame, which made Delete
   // appear inactive. Confirmation is handled in-app instead.
   const [pendingDelete, setPendingDelete] = useState<Book | null>(null);
 
@@ -387,15 +387,9 @@ export default function AdminMaterials() {
           <p className="text-sm text-muted-foreground mt-1">Catalog and manage courses, study books, and links</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            onClick={() => {
-              setCaseTargetBook(null);
-              setCaseBuilderOpen(true);
-            }}
-            className="font-bold text-xs px-4 border-purple-200 text-[#5B3E96] bg-purple-50 hover:bg-purple-100"
-          >
-            <Sparkles className="h-4 w-4 mr-1.5" /> No-Code Case Activity Builder
+
+                    <Button onClick={() => setBookFormOpen(true)} className="font-bold text-xs px-4 border-blue-200 text-[#2563EB] bg-blue-50 hover:bg-blue-100" variant="outline">
+            <Plus className="h-4 w-4 mr-1.5" /> Book
           </Button>
           <Button onClick={() => handleOpenForm()} className="action-bg font-bold text-xs px-4">
             <Plus className="h-4 w-4 mr-1.5" /> Add New Material
@@ -600,7 +594,7 @@ export default function AdminMaterials() {
                   className="w-full h-10 px-3 border rounded-md bg-background text-xs font-medium"
                 >
                   <option value="">Select a category…</option>
-                  {LIBRARY_CATEGORIES.map((c) => (
+                  {LIBRARY_CATEGORIES.filter(c => !["novels", "poems", "drama", "stories", "general"].includes(c.key)).map((c) => (
                     <option key={c.key} value={c.value}>{c.label}</option>
                   ))}
                 </select>
@@ -635,13 +629,7 @@ export default function AdminMaterials() {
                 </div>
               )}
 
-              <div className="space-y-1">
-                <Label htmlFor="m-price" className="font-bold">Single-Purchase Price (USD)</Label>
-                <Input id="m-price" type="number" min={0} value={price} onChange={(e) => setPrice(e.target.value)} className="h-10 text-xs" placeholder="0 for Free" />
-                {kind === "third_party" && (
-                  <p className="text-[10px] text-muted-foreground">Purchased directly via Paystack checkout.</p>
-                )}
-              </div>
+
             </div>
 
             <div className="space-y-1">
@@ -990,11 +978,7 @@ export default function AdminMaterials() {
       </Dialog>
 
       {/* No-Code Case Study & Activity Builder Dialog */}
-      <CaseStudyBuilderDialog
-        open={caseBuilderOpen}
-        onOpenChange={setCaseBuilderOpen}
-        selectedBook={caseTargetBook}
-      />
+
       <AlertDialog open={!!pendingDelete} onOpenChange={(o) => !o && setPendingDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -1014,6 +998,7 @@ export default function AdminMaterials() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <BookForm open={bookFormOpen} onOpenChange={setBookFormOpen} />
     </AdminLayout>
   );
 }
