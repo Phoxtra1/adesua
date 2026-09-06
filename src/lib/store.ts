@@ -265,7 +265,7 @@ function readDemoVideoPrefs(): DemoVideoPrefs {
   try {
     const raw = localStorage.getItem(DEMO_VIDEO_KEY);
     if (raw) return { ...defaultDemoVideoPrefs, ...JSON.parse(raw) };
-  } catch {}
+  } catch (e) { /* ignore */ }
   return defaultDemoVideoPrefs;
 }
 
@@ -279,7 +279,7 @@ const defaultDemoVideoPrefs: DemoVideoPrefs = {
 function writeDemoVideoPrefs(p: DemoVideoPrefs) {
   try {
     localStorage.setItem(DEMO_VIDEO_KEY, JSON.stringify(p));
-  } catch {}
+  } catch (e) { /* ignore */ }
 }
 
 const TEST_MODE_KEY = "adesua-test-mode";
@@ -287,27 +287,27 @@ function readTestMode(): boolean {
   try {
     const raw = localStorage.getItem(TEST_MODE_KEY);
     if (raw !== null) return JSON.parse(raw) === true;
-  } catch {}
+  } catch (e) { /* ignore */ }
   return false;
 }
 function writeTestMode(v: boolean) {
   try {
     localStorage.setItem(TEST_MODE_KEY, JSON.stringify(v));
-  } catch {}
+  } catch (e) { /* ignore */ }
 }
 
 const LAST_USER_KEY = "adesua-last-active-user-id";
 function readLastUserId(): string | null {
   try {
     return localStorage.getItem(LAST_USER_KEY);
-  } catch {}
+  } catch (e) { /* ignore */ }
   return null;
 }
 function writeLastUserId(uid: string | null) {
   try {
     if (uid) localStorage.setItem(LAST_USER_KEY, uid);
     else localStorage.removeItem(LAST_USER_KEY);
-  } catch {}
+  } catch (e) { /* ignore */ }
 }
 
 /* ------------------------------ row mappers ------------------------------ */
@@ -375,7 +375,7 @@ function mergeUsers(incoming: User[], existing: User[]): User[] {
         try {
           localStorage.setItem(`adesua_approved_user_${userObj.id}`, "true");
           if (cleanAdesuaId) localStorage.setItem(`adesua_approved_user_${cleanAdesuaId}`, "true");
-        } catch {}
+        } catch (e) { /* ignore */ }
       }
       mergedMap.set(key, userObj);
     } else {
@@ -416,7 +416,7 @@ function mergeUsers(incoming: User[], existing: User[]): User[] {
         try {
           localStorage.setItem(`adesua_approved_user_${mergedUser.id}`, "true");
           if (cleanAdesuaId) localStorage.setItem(`adesua_approved_user_${cleanAdesuaId}`, "true");
-        } catch {}
+        } catch (e) { /* ignore */ }
       }
 
       mergedMap.set(key, mergedUser);
@@ -974,7 +974,7 @@ function readStoredFeedback(): UserFeedback[] {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) return parsed;
     }
-  } catch {}
+  } catch (e) { /* ignore */ }
   return [];
 }
 
@@ -1025,7 +1025,7 @@ export const useApp = create<State>()((set, get) => ({
     set({ feedbackList: nextList });
     try {
       localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(nextList));
-    } catch {}
+    } catch (e) { /* ignore */ }
 
     try {
       await supabase.from("user_feedback").insert({
@@ -1041,7 +1041,7 @@ export const useApp = create<State>()((set, get) => ({
         created_at: newFb.createdAt,
         status: newFb.status,
       });
-    } catch {}
+    } catch (e) { /* ignore */ }
 
     try {
       await supabase.from("notifications").insert({
@@ -1053,7 +1053,7 @@ export const useApp = create<State>()((set, get) => ({
         created_at: new Date().toISOString(),
         read: false,
       });
-    } catch {}
+    } catch (e) { /* ignore */ }
   },
 
   updateFeedbackStatus: async (id, status, adminNotes) => {
@@ -1063,14 +1063,14 @@ export const useApp = create<State>()((set, get) => ({
     set({ feedbackList: nextList });
     try {
       localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(nextList));
-    } catch {}
+    } catch (e) { /* ignore */ }
 
     try {
       await supabase.from("user_feedback").update({
         status,
         admin_notes: adminNotes,
       }).eq("id", id);
-    } catch {}
+    } catch (e) { /* ignore */ }
   },
 
   deleteFeedback: async (id) => {
@@ -1078,11 +1078,11 @@ export const useApp = create<State>()((set, get) => ({
     set({ feedbackList: nextList });
     try {
       localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(nextList));
-    } catch {}
+    } catch (e) { /* ignore */ }
 
     try {
       await supabase.from("user_feedback").delete().eq("id", id);
-    } catch {}
+    } catch (e) { /* ignore */ }
   },
   settings: {
     platformName: "Adesua",
@@ -1146,7 +1146,7 @@ export const useApp = create<State>()((set, get) => ({
           set({ feedbackList: merged });
           try {
             localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(merged));
-          } catch {}
+          } catch (e) { /* ignore */ }
         }
       }) as unknown as Promise<void>).catch(() => {});
 
@@ -1684,13 +1684,13 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
           account_type: "individual",
         } as any);
       }
-    } catch {}
+    } catch (e) { /* ignore */ }
 
     // 3. Store local PIN credential for resilient offline / quota-exceeded fallback
     try {
       localStorage.setItem(`adesua_pin_${cleanId}`, pin);
       localStorage.setItem(`adesua_pin_by_id_${adesuaId.trim().toUpperCase()}`, pin);
-    } catch {}
+    } catch (e) { /* ignore */ }
 
     // 4. Populate active user session in Zustand state & local cache
     const newUser: User = {
@@ -1720,7 +1720,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     writeCache({ ...readCache(), users: nextUsers });
     try {
       localStorage.setItem("adesua_current_user_id", docId);
-    } catch {}
+    } catch (e) { /* ignore */ }
 
     await get().refresh();
     return { ok: true, adesuaId, recoveryId };
@@ -1772,7 +1772,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
             verified = true;
             break;
           }
-        } catch (err) {}
+        } catch (err) { /* ignore */ }
       }
     }
 
@@ -1817,7 +1817,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
           .ilike("adesua_id", clean)
           .maybeSingle();
         if (sbProfile) foundUser = toUser(sbProfile);
-      } catch {}
+      } catch (e) { /* ignore */ }
     }
 
     if (!foundUser) {
@@ -1873,18 +1873,18 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
       localStorage.setItem("adesua_current_user_id", userId);
       localStorage.setItem(`adesua_pin_${cleanId}`, pin);
       localStorage.setItem(`adesua_pin_by_id_${clean}`, pin);
-    } catch {}
+    } catch (e) { /* ignore */ }
 
     try {
       await appwrite.updateDocument("profiles", userId, {
         online: true,
         last_seen: new Date().toISOString(),
       }).catch(() => {});
-    } catch {}
+    } catch (e) { /* ignore */ }
 
     try {
       await supabase.auth.signInWithPassword({ email: loginEmail, password: `PIN_${pin}` });
-    } catch {}
+    } catch (e) { /* ignore */ }
 
     await get().refresh();
     return { ok: true };
@@ -1936,17 +1936,17 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     if (reason) {
       try {
         localStorage.setItem("adesua_logout_reason", reason);
-      } catch {}
+      } catch (e) { /* ignore */ }
     } else {
       try {
         localStorage.setItem("adesua_logout_reason", "manual");
-      } catch {}
+      } catch (e) { /* ignore */ }
     }
     const id = get().currentUserId;
     if (id) {
       try {
         await supabase.from("profiles").update({ online: false, last_seen: new Date().toISOString() }).eq("id", id);
-      } catch {}
+      } catch (e) { /* ignore */ }
       set((state) => ({
         users: state.users.map((u) => (u.id === id ? { ...u, online: false } : u)),
       }));
@@ -1954,7 +1954,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     // End the Appwrite identity session first — it is the auth authority.
     try {
       await account.deleteSession("current");
-    } catch {}
+    } catch (e) { /* ignore */ }
     await supabase.auth.signOut();
     set({ currentUserId: null, isAdmin: false });
   },
@@ -2030,11 +2030,11 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     if (confirmedStatus === "approved") {
       try {
         localStorage.setItem(`adesua_approved_user_${id}`, "true");
-      } catch {}
+      } catch (e) { /* ignore */ }
     } else {
       try {
         localStorage.removeItem(`adesua_approved_user_${id}`);
-      } catch {}
+      } catch (e) { /* ignore */ }
     }
 
     // Mutate local state using confirmed status
@@ -2126,7 +2126,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
       if (targetAdesuaId) {
         await supabase.from("profiles").delete().eq("adesua_id", targetAdesuaId);
       }
-    } catch (e) {}
+    } catch (e) { /* ignore */ }
 
     // 4. Remove local storage approval and PIN flags
     try {
@@ -2138,7 +2138,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
         localStorage.removeItem(`adesua_pin_${cleanId}`);
         localStorage.removeItem(`adesua_pin_by_id_${targetAdesuaId.trim().toUpperCase()}`);
       }
-    } catch {}
+    } catch (e) { /* ignore */ }
 
     // 5. Inform backend edge function
     try {
@@ -2264,8 +2264,10 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     const current = get().books;
     const existing = current.find((x) => x.id === id);
     if (!existing) return;
-    const updated = { ...existing, published: false, status: "draft" };
-    await get().saveBook(updated as any);
+    await purgeRecord("books", "book", id);
+    const nextBooks = current.filter((x) => x.id !== id);
+    set({ books: nextBooks });
+    writeCache({ ...readCache(), books: nextBooks });
   },
   saveCareer: async (c) => {
     const current = get().careers;
@@ -2287,8 +2289,10 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     const current = get().careers;
     const existing = current.find((x) => x.id === id);
     if (!existing) return;
-    const updated = { ...existing, published: false, status: "draft" };
-    await get().saveCareer(updated as any);
+    await purgeRecord("careers", "career", id);
+    const nextCareers = current.filter((x) => x.id !== id);
+    set({ careers: nextCareers });
+    writeCache({ ...readCache(), careers: nextCareers });
   },
   saveOpportunity: async (o) => {
     const opps = get().opportunities;
@@ -2456,6 +2460,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
   },
 
   removeCareerIntel: async (id) => {
+    await purgeRecord("careerIntel", "careerIntel", id);
     const nextIntel = get().careerIntel.filter((item) => item.id !== id);
     set({ careerIntel: nextIntel });
     writeCache({ ...readCache(), careerIntel: nextIntel });
@@ -2700,7 +2705,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     if (a.status === "published") {
       try {
         await callAdminFn("broadcast-announcement", { announcement_id: a.id });
-      } catch {}
+      } catch (e) { /* ignore */ }
     }
   },
   removeAnnouncement: async (id) => {
