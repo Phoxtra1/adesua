@@ -16,7 +16,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useApp } from "@/lib/store";
-import { supabase } from "@/integrations/supabase/client";
+import { appwrite } from "@/lib/appwrite";
 
 const THEME: Record<string, { icon: typeof Cpu; bg: string }> = {
   ict: { icon: Cpu, bg: "bg-emerald-50 text-emerald-800 border-emerald-200" },
@@ -54,16 +54,12 @@ export function CompetencyHeatmap() {
 
   // Live stream: every new learner submission refreshes the analytics.
   useEffect(() => {
-    const channel = supabase
-      .channel(`competency-live-${Math.random().toString(36).slice(2)}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "activity_submissions" },
-        () => void refreshAdmin(),
-      )
-      .subscribe();
+    const unsubscribe = appwrite.client.subscribe(
+      `databases.${appwrite.databaseId}.collections.activity_submissions.documents`,
+      () => void refreshAdmin()
+    );
     return () => {
-      void supabase.removeChannel(channel);
+      unsubscribe();
     };
   }, [refreshAdmin]);
 

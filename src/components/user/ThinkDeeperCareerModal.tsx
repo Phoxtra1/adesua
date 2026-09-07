@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Brain, CheckCircle2, Lightbulb, RefreshCw, Sparkles, Target, Zap, FileText } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { appwrite } from "@/lib/appwrite";
 import { toast } from "sonner";
 import type { Career } from "@/lib/types";
 
@@ -57,16 +57,20 @@ export function ThinkDeeperCareerModal({ career, open, onOpenChange }: ThinkDeep
 
     try {
       // Invoke Edge AI for critical evaluation
-      const { data, error } = await supabase.functions.invoke("dipa-chat", {
-        body: {
+      let data: any = null, error: any = null;
+      try {
+        const res = await appwrite.functions.createExecution("dipa-chat", JSON.stringify({
           messages: [
             {
               role: "user",
               content: `You are an expert career evaluation psychologist. Evaluate this learner's critical thinking response for the career "${career.name}".\n\nLearner's Solution Response:\n"${scenarioAnswer}"\n\nSelf-Rated Competencies (out of 5):\nAnalytical Thinking: ${ratings.analytical}, Problem Solving: ${ratings.problemSolving}, Adaptability: ${ratings.adaptability}, Technical Aptitude: ${ratings.technicalAptitude}.\n\nProvide a JSON object response format strictly with:\n- suitabilityScore (number 60-98)\n- verdict (short summary 2-3 sentences)\n- keyStrengths (array of 3 strings)\n- growthAreas (array of 2 strings)\n- recommendedPath (short recommendation on what skills to build next in West Africa)`,
             },
           ],
-        },
-      });
+        },));
+        data = res.responseBody ? JSON.parse(res.responseBody) : {};
+      } catch (err: any) {
+        error = err;
+      }
 
       if (!error && data?.reply) {
         try {

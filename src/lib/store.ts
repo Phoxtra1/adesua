@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { supabase } from "@/integrations/supabase/client";
 import { appwrite, account, databases, Query, ID } from "@/lib/appwrite";
 import { deleteAppwriteUserAccount, resetPinWithRecoveryCodeServer, appwriteUpsertDocument, appwriteDeleteDocument } from "./appwriteServer";
 import { callAdminFn } from "./edgeFn";
@@ -1346,13 +1345,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
         const uidNow = get().currentUserId;
 
         const [
-          settingsRes,
-          booksRes,
-          careersRes,
-          opportunitiesRes,
-          scholarshipsRes,
-          schoolsRes,
-          profilesRes,
+          appwriteSettingsRes,
           appwriteBooksRes,
           appwriteCareersRes,
           appwriteOppsRes,
@@ -1361,14 +1354,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
           appwriteAnnsRes,
           appwriteProfilesRes,
         ] = await Promise.all([
-          (supabase as any).from("platform_settings").select("*").maybeSingle().catch(() => ({ data: null, error: true })),
-          (supabase as any).from("books").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
-          (supabase as any).from("careers").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
-          (supabase as any).from("opportunities").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
-          (supabase as any).from("scholarships").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
-          (supabase as any).from("schools").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
-          (supabase as any).from("profiles").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
-
+          appwrite.listDocuments("platform_settings", [Query.limit(1)]).catch(() => ({ documents: [] })),
           appwrite.listDocuments("books", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
           appwrite.listDocuments("careers", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
           appwrite.listDocuments("opportunities", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
@@ -1379,38 +1365,16 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
         ]);
 
         const prefs = readPrefs();
-        const s = settingsRes.data as any;
+        const s = appwriteSettingsRes.documents[0] as any;
         const isEditingAdmin = window.location.pathname.startsWith("/admin");
         const prev = get();
 
-        const keep = <T,>(res: { data: Row[] | null; error: unknown }, map: (r: Row) => T, fallback: T[]): T[] => {
-          if (res.error || !res.data) return fallback;
-          return res.data.map(map);
-        };
-
-        const sbBooks = keep(booksRes as any, toBook, []);
-        const apBooks = (appwriteBooksRes?.documents ?? []).map(toBook);
-        const mergedBooks = mergeByDocId(apBooks, sbBooks);
-
-        const sbCareers = keep(careersRes as any, toCareer, []);
-        const apCareers = (appwriteCareersRes?.documents ?? []).map(toCareer);
-        const mergedCareers = mergeByDocId(apCareers, sbCareers);
-
-        const sbOpps = (opportunitiesRes as any).error || !(opportunitiesRes as any).data ? [] : (opportunitiesRes as any).data.map(toOpportunity);
-        const apOpps = (appwriteOppsRes?.documents ?? []).map(toOpportunity);
-        const mergedOpps = mergeByDocId(apOpps, sbOpps) as Opportunity[];
-
-        const sbSchols = keep(scholarshipsRes as any, toScholarship, []);
-        const apSchols = (appwriteScholsRes?.documents ?? []).map(toScholarship);
-        const mergedSchols = mergeByDocId(apSchols, sbSchols);
-
-        const sbInsts = keep(schoolsRes as any, toSchool, []);
-        const apInsts = (appwriteInstsRes?.documents ?? []).map(toSchool);
-        const mergedInsts = mergeByDocId(apInsts, sbInsts);
-
-        const sbUsers = (profilesRes as any).error || !(profilesRes as any).data || (profilesRes as any).data.length === 0 ? [] : (profilesRes as any).data.map(toUser);
-        const apUsers = (appwriteProfilesRes?.documents ?? []).map(toUser);
-        const mergedUsersList = mergeUsers(mergeByDocId(apUsers, sbUsers), []);
+        const mergedBooks = (appwriteBooksRes?.documents ?? []).map(toBook);
+        const mergedCareers = (appwriteCareersRes?.documents ?? []).map(toCareer);
+        const mergedOpps = (appwriteOppsRes?.documents ?? []).map(toOpportunity);
+        const mergedSchols = (appwriteScholsRes?.documents ?? []).map(toScholarship);
+        const mergedInsts = (appwriteInstsRes?.documents ?? []).map(toInstitution);
+        const mergedUsersList = (appwriteProfilesRes?.documents ?? []).map(toUser);
 
         const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement);
 

@@ -3,7 +3,7 @@ import { Sparkles, Send, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { supabase } from "@/integrations/supabase/client";
+import { appwrite } from "@/lib/appwrite";
 import type { Book, Lesson } from "@/lib/types";
 import { cleanInline } from "@/lib/contentFormat";
 
@@ -60,15 +60,19 @@ export function AskDipa({ book, lesson, topic, label = "Ask Dipa", className = "
     setMessages(next);
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("dipa-chat", {
-        body: {
+      let data: any = null, error: any = null;
+      try {
+        const res = await appwrite.functions.createExecution("dipa-chat", JSON.stringify({
           messages: next.map((m) => ({ role: m.role, content: m.content })),
           book_id: book?.id ?? null,
           lesson_title: lesson?.title ?? topic ?? null,
           lesson_body: lesson?.body ?? null,
           mode: "study_help",
-        },
-      });
+        },));
+        data = res.responseBody ? JSON.parse(res.responseBody) : {};
+      } catch (err: any) {
+        error = err;
+      }
       const reply = (data as { reply?: string } | null)?.reply;
       setMessages((prev) => [
         ...prev,

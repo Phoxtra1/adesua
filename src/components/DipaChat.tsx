@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { Sparkles, Send, Bot, User as UserIcon, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { supabase } from "@/integrations/supabase/client";
+import { appwrite } from "@/lib/appwrite";
 import { cleanInline } from "@/lib/contentFormat";
 
 interface DipaChatProps {
@@ -32,12 +32,16 @@ export function DipaChat({ bookId, initialPrompt }: DipaChatProps) {
 
     try {
       // Invoke live Dipa Edge Function
-      const { data, error } = await supabase.functions.invoke("dipa-chat", {
-        body: {
+      let data: any = null, error: any = null;
+      try {
+        const res = await appwrite.functions.createExecution("dipa-chat", JSON.stringify({
           messages: newMessages.map((m) => ({ role: m.role, content: m.content })),
           book_id: bookId ?? null,
-        },
-      });
+        },));
+        data = res.responseBody ? JSON.parse(res.responseBody) : {};
+      } catch (err: any) {
+        error = err;
+      }
 
       if (!error && data?.reply) {
         setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);

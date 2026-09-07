@@ -41,7 +41,7 @@ export default function AdminInstitutions() {
   const institutions = useApp((s) => s.institutions);
   const saveInstitution = useApp((s) => s.saveInstitution);
   const deleteInstitution = useApp((s) => s.removeInstitution);
-  const supabase = useApp((s) => s.supabase);
+
 
   // Institution Intel hooks
   const institutionIntelRecords = useApp((s) => s.institutionIntel);
@@ -129,12 +129,12 @@ export default function AdminInstitutions() {
       const ext = file.name.split(".").pop();
       const path = `institutions/${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
 
-      const { error } = await supabase.storage.from("materials").upload(path, file, {
-        upsert: true,
-      });
+      let error = null;
+      let uploadedDoc = null;
+      try { uploadedDoc = await appwrite.uploadFile("materials", file, ID.unique()); } catch (e) { error = e; }
 
       if (error) throw error;
-      const { data: pubData } = supabase.storage.from("materials").getPublicUrl(path);
+      const pubData = { publicUrl: uploadedDoc ? appwrite.getFileViewUrl("materials", uploadedDoc.$id) : "" };
       setCover(pubData?.publicUrl || path);
       setUploadStatus("success");
       toast.success(`Successfully uploaded "${file.name}" as cover image.`);

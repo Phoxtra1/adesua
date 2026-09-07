@@ -1,4 +1,4 @@
-import { supabase } from "@/integrations/supabase/client";
+import { appwrite } from "@/lib/appwrite";
 
 /**
  * Adesua Referral Utility Module
@@ -91,9 +91,13 @@ export function getStoredReferralCode(): string | null {
 export async function callReferralApi(action: string, payload: Record<string, any> = {}) {
   const body = { action, ...payload, origin: window.location.origin };
 
-  const { data, error } = await supabase.functions.invoke("referral-api", {
-    body,
-  });
+  let data: any = null, error: any = null;
+      try {
+        const res = await appwrite.functions.createExecution("referral-api", JSON.stringify(body));
+        data = res.responseBody ? JSON.parse(res.responseBody) : {};
+      } catch (err: any) {
+        error = err;
+      };
 
   if (error) {
     throw new Error(error.message || "Referral server communication failed.");

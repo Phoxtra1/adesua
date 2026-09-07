@@ -17,7 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { supabase } from "@/integrations/supabase/client";
+import { appwrite } from "@/lib/appwrite";
 import { useApp } from "@/lib/store";
 import { getLearningActivityForLesson, type LearningActivity } from "@/lib/learningActivities";
 import type { Book, Lesson } from "@/lib/types";
@@ -90,8 +90,9 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
     setLoading(true);
 
     try {
-      const { data, error } = await supabase.functions.invoke("dipa-chat", {
-        body: {
+      let data: any = null, error: any = null;
+      try {
+        const res = await appwrite.functions.createExecution("dipa-chat", JSON.stringify({
           messages: updatedMsgs.map((m) => ({ role: m.role, content: m.content })),
           book_id: book.id,
           lesson_title: lessonTitle,
@@ -103,8 +104,11 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
           case_incident: activity.caseIncidentName,
           activity_topic: activity.topic,
           activity_type: mode,
-        },
-      });
+        },));
+        data = res.responseBody ? JSON.parse(res.responseBody) : {};
+      } catch (err: any) {
+        error = err;
+      }
 
       if (error || !data?.reply) {
         const fallbackReply =

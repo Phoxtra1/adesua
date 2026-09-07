@@ -24,14 +24,19 @@ import {
   Sliders,
 } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { appwrite, Query } from "@/lib/appwrite";
+import { callAdminFn } from "@/lib/edgeFn";
 
 async function callReferralAdmin(action: string, payload: Record<string, any> = {}) {
   // 1. Attempt Supabase Edge Function call
   try {
-    const { data, error } = await supabase.functions.invoke("referral-admin", {
-      body: { action, ...payload },
-    });
+    let data = null, error = null;
+      try {
+        const res = await appwrite.functions.createExecution("referral-admin", JSON.stringify({ action, ...payload },));
+        data = res.responseBody ? JSON.parse(res.responseBody) : {};
+      } catch (err: any) {
+        error = err;
+      }
     if (!error && data && !data.error) {
       return data;
     }
@@ -45,14 +50,14 @@ async function callReferralAdmin(action: string, payload: Record<string, any> = 
   // 2. Direct Supabase Database Query Fallback
   if (action === "get-admin-referral-data") {
     const [referrersRes, commissionsRes, withdrawalsRes] = await Promise.all([
-      supabase.from("referrers").select("*").order("created_at", { ascending: false }),
-      supabase.from("referral_commissions").select("*").order("created_at", { ascending: false }).limit(200),
-      supabase.from("referral_withdrawals").select("*").order("requested_at", { ascending: false }).limit(200),
+      appwrite.listDocuments("referrers", [Query.orderDesc("created_at")]),
+      appwrite.listDocuments("referral_commissions", [Query.orderDesc("created_at"), Query.limit(200)]),
+      appwrite.listDocuments("referral_withdrawals", [Query.orderDesc("requested_at"), Query.limit(200)]),
     ]);
 
-    const referrers = referrersRes.data || [];
-    const commissions = commissionsRes.data || [];
-    const withdrawals = withdrawalsRes.data || [];
+    const referrers = referrersRes.documents || [];
+    const commissions = commissionsRes.documents || [];
+    const withdrawals = withdrawalsRes.documents || [];
 
     let totalPending = 0;
     let totalAvailable = 0;
@@ -145,57 +150,75 @@ async function callReferralAdmin(action: string, payload: Record<string, any> = 
   if (action === "reject-payout") {
     const withdrawalId = String(payload.withdrawal_id || "");
     const reason = String(payload.reason || "Rejected by administrator.").trim();
-    const { data: wRecord } = await supabase.from("referral_withdrawals").select("*").eq("id", withdrawalId).maybeSingle();
+        let wRecord = null;
+    try {
+      wRecord = await appwrite.getDocument("referral_withdrawals", withdrawalId);
+    } catch (e) {}
     if (wRecord) {
       const withdrawAmount = Number(wRecord.amount || 0);
-      const { data: ref } = await supabase.from("referrers").select("*").eq("id", wRecord.referrer_id).maybeSingle();
+          let ref = null;
+    try {
+      ref = await appwrite.getDocument("referrers", wRecord.referrer_id);
+    } catch (e) {}
       if (ref) {
-        await supabase.from("referrers").update({
+        await appwrite.updateDocument("referrers", ref.$id, {
           available_balance: Number(ref.available_balance || 0) + withdrawAmount,
           reserved_balance: Math.max(0, Number(ref.reserved_balance || 0) - withdrawAmount),
-        }).eq("id", ref.id);
+        });
       }
-      await supabase.from("referral_withdrawals").update({
+      await appwrite.updateDocument("referral_withdrawals", withdrawalId, {
         status: "REJECTED",
         failure_reason: reason,
-      }).eq("id", withdrawalId);
+      });
     }
     return { status: "success", message: "Payout request rejected. Funds returned to referrer balance." };
   }
 
   if (action === "approve-payout") {
     const withdrawalId = String(payload.withdrawal_id || "");
-    const { data: wRecord } = await supabase.from("referral_withdrawals").select("*").eq("id", withdrawalId).maybeSingle();
+        let wRecord = null;
+    try {
+      wRecord = await appwrite.getDocument("referral_withdrawals", withdrawalId);
+    } catch (e) {}
     if (wRecord) {
       const withdrawAmount = Number(wRecord.amount || 0);
-      const { data: ref } = await supabase.from("referrers").select("*").eq("id", wRecord.referrer_id).maybeSingle();
+          let ref = null;
+    try {
+      ref = await appwrite.getDocument("referrers", wRecord.referrer_id);
+    } catch (e) {}
       if (ref) {
-        await supabase.from("referrers").update({
+        await appwrite.updateDocument("referrers", ref.$id, {
           reserved_balance: Math.max(0, Number(ref.reserved_balance || 0) - withdrawAmount),
           total_paid_out: Number(ref.total_paid_out || 0) + withdrawAmount,
-        }).eq("id", ref.id);
+        });
       }
-      await supabase.from("referral_withdrawals").update({
+      await appwrite.updateDocument("referral_withdrawals", withdrawalId, {
         status: "PAID",
         completed_at: new Date().toISOString(),
-      }).eq("id", withdrawalId);
+      });
     }
     return { status: "success", message: "Payout request approved and recorded." };
   }
 
   if (action === "reverse-commission") {
     const commissionId = String(payload.commission_id || "");
-    const { data: comm } = await supabase.from("referral_commissions").select("*").eq("id", commissionId).maybeSingle();
+        let comm = null;
+    try {
+      comm = await appwrite.getDocument("referral_commissions", commissionId);
+    } catch (e) {}
     if (comm) {
       const commAmount = Number(comm.commission_amount || 0);
-      const { data: ref } = await supabase.from("referrers").select("*").eq("id", comm.referrer_id).maybeSingle();
+          let ref = null;
+    try {
+      ref = await appwrite.getDocument("referrers", comm.referrer_id);
+    } catch (e) {}
       if (ref) {
-        await supabase.from("referrers").update({
+        await appwrite.updateDocument("referrers", ref.$id, {
           available_balance: Math.max(0, Number(ref.available_balance || 0) - commAmount),
           total_earned: Math.max(0, Number(ref.total_earned || 0) - commAmount),
-        }).eq("id", ref.id);
+        });
       }
-      await supabase.from("referral_commissions").update({ status: "REVERSED" }).eq("id", commissionId);
+      await appwrite.updateDocument("referral_commissions", commissionId, { status: "REVERSED" });
     }
     return { status: "success", message: "Commission reversed successfully." };
   }

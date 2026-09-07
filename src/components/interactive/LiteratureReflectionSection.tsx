@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { Sparkles, Send, BookOpen, MessageSquare, Lightbulb, HeartHandshake } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { supabase } from "@/integrations/supabase/client";
+import { appwrite } from "@/lib/appwrite";
 import type { Book, Lesson } from "@/lib/types";
 import { cleanInline } from "@/lib/contentFormat";
 
@@ -64,16 +64,20 @@ export function LiteratureReflectionSection({ book, lesson }: LiteratureReflecti
     setLoading(true);
 
     try {
-      const { data, error } = await supabase.functions.invoke("dipa-chat", {
-        body: {
+      let data: any = null, error: any = null;
+      try {
+        const res = await appwrite.functions.createExecution("dipa-chat", JSON.stringify({
           messages: newMsgs.map((m) => ({ role: m.role, content: m.content })),
           book_id: book.id,
           lesson_title: chapterTitle,
           lesson_body: lesson?.body,
           mode: "reflection",
           custom_content: customReflection ?? null,
-        },
-      });
+        },));
+        data = res.responseBody ? JSON.parse(res.responseBody) : {};
+      } catch (err: any) {
+        error = err;
+      }
 
       if (error || !data?.reply) {
         setMessages((prev) => [
