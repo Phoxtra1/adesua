@@ -235,7 +235,7 @@ export default function Index() {
                 asChild
                 className="rounded-full border-slate-200 bg-white/95 hover:bg-white text-slate-800 px-7 py-6 text-base font-semibold shadow-sm hover:shadow-md hover:border-slate-300 transition-all duration-200 active:scale-95 flex items-center gap-2"
               >
-                <a href="https://www.amineva.com/apps/adesua" target="_blank" rel="noopener noreferrer">
+                <a href="https://as.amineva.com/apps/adesua" target="_blank" rel="noopener noreferrer">
                   Explore Adesua <ExternalLink className="h-4 w-4 text-slate-500" />
                 </a>
               </Button>
@@ -421,7 +421,7 @@ export default function Index() {
                 className="rounded-full border-white/20 bg-white/5 hover:bg-white/15 text-white px-7 py-6 text-base font-semibold shadow-sm transition-all duration-200 active:scale-95 hover:border-white/40"
                 asChild
               >
-                <a href="https://www.amineva.com/apps/adesua" target="_blank" rel="noopener noreferrer">
+                <a href="https://as.amineva.com/apps/adesua" target="_blank" rel="noopener noreferrer">
                   Explore Adesua
                 </a>
               </Button>
