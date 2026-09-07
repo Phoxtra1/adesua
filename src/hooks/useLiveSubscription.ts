@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { appwrite, Query } from "@/lib/appwrite";
 import { useApp } from "@/lib/store";
 
@@ -52,6 +51,7 @@ export function useLiveSubscription() {
     try {
       const appwriteRes = await appwrite.listDocuments("subscriptions", [
         Query.equal("user_id", userId),
+        Query.orderDesc("$createdAt")
       ]);
       const doc = appwriteRes.documents[0];
       if (doc) {
@@ -67,16 +67,8 @@ export function useLiveSubscription() {
       }
     } catch {}
 
-    const { data } = await supabase
-      .from("subscriptions")
-      .select("plan, status, provider, period_start, period_end")
-      .eq("user_id", userId)
-      .order("updated_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    setSub((data as LiveSubscription | null) ?? null);
-    setLoading(false);
-  }, [userId]);
+    setSub(null);
+    setLoading(false);  }, [userId]);
 
   useEffect(() => {
     const handlePlanChange = () => {
@@ -87,33 +79,19 @@ export function useLiveSubscription() {
     void load();
     if (!userId) return () => window.removeEventListener("adesua_plan_changed", handlePlanChange);
 
-    const channel = supabase
-      .channel(`subscription-${userId}-${crypto.randomUUID()}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "subscriptions",
-          filter: `user_id=eq.${userId}`,
-        },
-        () => void load(),
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "payments",
-          filter: `user_id=eq.${userId}`,
-        },
-        () => void load(),
-      )
-      .subscribe();
+    const unsubscribe = appwrite.client.subscribe(
+      [
+        `databases.${appwrite.databaseId}.collections.subscriptions.documents`,
+        `databases.${appwrite.databaseId}.collections.payments.documents`
+      ],
+      (response) => {
+        void load();
+      }
+    );
 
     return () => {
       window.removeEventListener("adesua_plan_changed", handlePlanChange);
-      void supabase.removeChannel(channel);
+      unsubscribe();
     };
   }, [load, userId]);
 

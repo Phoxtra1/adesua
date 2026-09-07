@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { appwrite } from "@/lib/appwrite";
+import { callAdminFn } from "@/lib/edgeFn";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { BadgeCheck, CalendarClock, Infinity as InfinityIcon, ShieldAlert, Users } from "lucide-react";
@@ -29,9 +30,11 @@ export function useLicenseState(institutionId?: string, refreshKey = 0) {
     if (!institutionId) return;
     let cancelled = false;
     void (async () => {
-      const { data, error } = await supabase.rpc("institution_license_state", {
-        _institution_id: institutionId,
-      });
+      let data, error = null;
+      try {
+        const res = await callAdminFn("institution-admin", { action: "license_state", institution_id: institutionId });
+        data = res;
+      } catch (e: any) { error = e; }
       if (!cancelled && !error && data) setLicense(data as unknown as LicenseState);
     })();
     return () => {

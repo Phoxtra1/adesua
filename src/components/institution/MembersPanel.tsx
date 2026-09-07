@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { appwrite } from "@/lib/appwrite";
+import { callAdminFn } from "@/lib/edgeFn";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Trash2, Users } from "lucide-react";
@@ -43,15 +44,19 @@ export function MembersPanel({
 
   const update = async (member: MemberRow, patch: Record<string, unknown>) => {
     setBusy(member.id);
-    const { error } = await supabase.rpc("set_institution_member", {
-      _member_id: member.id,
-      _role: null,
-      _campus_id: null,
-      _department_id: null,
-      _cohort_id: null,
-      _status: null,
-      ...patch,
-    } as never);
+    let error = null;
+    try {
+      await callAdminFn("institution-admin", {
+        action: "set_member",
+        member_id: member.id,
+        role: null,
+        campus_id: null,
+        department_id: null,
+        cohort_id: null,
+        status: null,
+        ...patch,
+      });
+    } catch (e: any) { error = e; }
     setBusy(null);
     if (error) return toast.error(error.message);
     toast.success("Member updated.");
@@ -61,7 +66,10 @@ export function MembersPanel({
   const remove = async (member: MemberRow) => {
     if (!confirm(`Remove ${member.profiles?.name ?? "this member"} from the institution?`)) return;
     setBusy(member.id);
-    const { error } = await supabase.rpc("remove_institution_member", { _member_id: member.id });
+    let error = null;
+    try {
+      await callAdminFn("institution-admin", { action: "remove_member", member_id: member.id });
+    } catch (e: any) { error = e; }
     setBusy(null);
     if (error) return toast.error(error.message);
     toast.success("Member removed.");

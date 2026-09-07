@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useApp, uid, now } from "@/lib/store";
-import { supabase } from "@/integrations/supabase/client";
+import { appwrite, ID } from "@/lib/appwrite";
 import { AdminLayout } from "./AdminLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -187,15 +187,15 @@ export default function AdminMaterials() {
       const ext = file.name.split(".").pop();
       const path = `materials/${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
 
-      const { error } = await supabase.storage.from("materials").upload(path, file, {
-        upsert: true,
-      });
+      let error = null;
+      let uploadedDoc = null;
+      try { uploadedDoc = await appwrite.uploadFile("materials", file, ID.unique()); } catch (e) { error = e; }
 
       if (error) {
         console.warn("Storage upload warning, attaching file reference:", error.message);
         setUploadedFilePath(file.name);
       } else {
-        const { data: pubData } = supabase.storage.from("materials").getPublicUrl(path);
+        const pubData = { publicUrl: uploadedDoc ? appwrite.getFileViewUrl("materials", uploadedDoc.$id) : "" };
         setUploadedFilePath(pubData?.publicUrl || path);
       }
 

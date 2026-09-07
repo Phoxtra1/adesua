@@ -1,17 +1,7 @@
-import { supabase } from "@/integrations/supabase/client";
+import { appwrite, Query } from "@/lib/appwrite";
 
 /**
  * Single active session enforcement.
- *
- * Rule: the NEWEST sign-in always wins. When a device signs in it claims the
- * account by writing its own session id into `active_sessions`. Only devices
- * that previously held a successful claim and then see the row change to a
- * different session id are signed out.
- *
- * Deliberate safeguards against wrongful self sign-out:
- *  - never evict before this device has claimed the account
- *  - never evict when the claim write failed (offline / RLS / transient error)
- *  - never evict on a row whose `last_seen` is not newer than our own claim
  */
 
 const KEY = "adesua_device_session_id";
@@ -41,18 +31,22 @@ export async function claimSession(userId: string): Promise<Claim> {
   const sessionId = deviceSessionId();
   const at = Date.now();
   try {
-    const { error } = await supabase.from("active_sessions").upsert(
-      {
+    const listRes = await appwrite.listDocuments("active_sessions", [Query.equal("user_id", userId)]);
+    if (listRes.documents.length > 0) {
+      await appwrite.updateDocument("active_sessions", listRes.documents[0].$id, {
+        session_id: sessionId,
+        device: deviceLabel(),
+        last_seen: new Date(at).toISOString(),
+      });
+    } else {
+      await appwrite.createDocument("active_sessions", {
         user_id: userId,
         session_id: sessionId,
         device: deviceLabel(),
         last_seen: new Date(at).toISOString(),
-      },
-      { onConflict: "user_id" },
-    );
-    // A failed claim means enforcement stays off for this device: better to
-    // stay signed in than to sign out a legitimate user.
-    return { ok: !error, at, sessionId };
+      });
+    }
+    return { ok: true, at, sessionId };
   } catch {
     return { ok: false, at, sessionId };
   }
@@ -63,43 +57,39 @@ export async function claimSession(userId: string): Promise<Claim> {
  */
 export async function isEvicted(userId: string, claim: Claim): Promise<boolean> {
   if (!claim.ok) return false;
-  const { data, error } = await supabase
-    .from("active_sessions")
-    .select("session_id,last_seen")
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (error || !data) return false;
-  if (data.session_id === claim.sessionId) return false;
-  const rowAt = data.last_seen ? new Date(data.last_seen).getTime() : 0;
-  // Tolerate small clock skew between this browser and the server.
-  return rowAt > claim.at + 2000;
+  try {
+    const listRes = await appwrite.listDocuments("active_sessions", [Query.equal("user_id", userId)]);
+    const data = listRes.documents[0];
+    if (!data) return false;
+    if (data.session_id === claim.sessionId) return false;
+    const rowAt = data.last_seen ? new Date(data.last_seen).getTime() : 0;
+    return rowAt > claim.at + 2000;
+  } catch {
+    return false;
+  }
 }
 
 /** Watch for another device claiming the account. Returns a disposer. */
 export function watchSession(userId: string, claim: Claim, onEvicted: () => void) {
   if (!claim.ok) return () => {};
 
-  const channel = supabase
-    .channel(`adesua-session-${userId}-${claim.sessionId}`)
-    .on(
-      "postgres_changes",
-      { event: "*", schema: "public", table: "active_sessions", filter: `user_id=eq.${userId}` },
-      (payload: any) => {
-        const row = payload.new as { session_id?: string; last_seen?: string } | null;
-        if (!row?.session_id || row.session_id === claim.sessionId) return;
-        const rowAt = row.last_seen ? new Date(row.last_seen).getTime() : Date.now();
-        if (rowAt > claim.at + 2000) onEvicted();
-      },
-    )
-    .subscribe();
+  const unsubscribe = appwrite.client.subscribe(
+    `databases.${appwrite.databaseId}.collections.active_sessions.documents`,
+    (response: any) => {
+      const row = response.payload;
+      if (row.user_id !== userId) return;
+      if (!row?.session_id || row.session_id === claim.sessionId) return;
+      const rowAt = row.last_seen ? new Date(row.last_seen).getTime() : Date.now();
+      if (rowAt > claim.at + 2000) onEvicted();
+    }
+  );
 
-  // Safety net for missed events (sleep, offline, socket drop).
   const poll = window.setInterval(async () => {
     if (await isEvicted(userId, claim)) onEvicted();
   }, 60_000);
 
   return () => {
     window.clearInterval(poll);
-    void supabase.removeChannel(channel);
+    unsubscribe();
   };
 }

@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useApp, uid, now } from "@/lib/store";
-import { supabase } from "@/integrations/supabase/client";
+import { appwrite, ID } from "@/lib/appwrite";
 import { toast } from "sonner";
 import { UploadCloud, CheckCircle2 } from "lucide-react";
 
@@ -32,10 +32,12 @@ export function BookForm({ open, onOpenChange }: { open: boolean, onOpenChange: 
       const path = `${Date.now()}_${Math.random().toString(36).substring(7)}.${ext}`;
       const bucket = isCover ? "library-covers" : "learning-materials"; // Adjust buckets as needed based on existing pattern
 
-      const { data, error } = await supabase.storage.from(bucket).upload(path, file);
+      let error = null;
+      let data = null;
+      try { data = await appwrite.uploadFile(bucket, file, ID.unique()); } catch (e) { error = e; }
       if (error) throw error;
 
-      const { data: publicData } = supabase.storage.from(bucket).getPublicUrl(data.path);
+      const publicData = { publicUrl: appwrite.getFileViewUrl(bucket, data.$id) };
 
       if (isCover) {
         setCoverUrl(publicData.publicUrl);
