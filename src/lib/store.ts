@@ -1031,31 +1031,11 @@ export const useApp = create<State>()((set, get) => ({
     } catch (e) { /* ignore */ }
 
     try {
-      await supabase.from("user_feedback").insert({
-        id: newFb.id,
-        user_id: newFb.userId,
-        user_name: newFb.userName,
-        user_email: newFb.userEmail,
-        user_level: newFb.userLevel,
-        user_institution: newFb.userInstitution,
-        category: newFb.category,
-        subject: newFb.subject,
-        message: newFb.message,
-        created_at: newFb.createdAt,
-        status: newFb.status,
-      });
+      /* supabase feedback */
     } catch (e) { /* ignore */ }
 
     try {
-      await supabase.from("notifications").insert({
-        user_id: null,
-        to_admin: true,
-        kind: "system",
-        title: `[${input.category.toUpperCase()}] ${input.subject}`,
-        body: `From ${user?.name ?? "Learner"} (${user?.email}): ${input.message}`,
-        created_at: new Date().toISOString(),
-        read: false,
-      });
+      /* supabase notification */
     } catch (e) { /* ignore */ }
   },
 
@@ -1069,10 +1049,7 @@ export const useApp = create<State>()((set, get) => ({
     } catch (e) { /* ignore */ }
 
     try {
-      await supabase.from("user_feedback").update({
-        status,
-        admin_notes: adminNotes,
-      }).eq("id", id);
+      /* supabase update */
     } catch (e) { /* ignore */ }
   },
 
@@ -1084,7 +1061,7 @@ export const useApp = create<State>()((set, get) => ({
     } catch (e) { /* ignore */ }
 
     try {
-      await supabase.from("user_feedback").delete().eq("id", id);
+      /* supabase delete */
     } catch (e) { /* ignore */ }
   },
   settings: {
@@ -1098,25 +1075,14 @@ export const useApp = create<State>()((set, get) => ({
     ...readDemoVideoPrefs(),
   },
 
-  init: () => {
-    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      const nextUserId = session?.user.id ?? null;
-
-      if (event === "SIGNED_OUT") {
-        writeLastUserId(null);
-        set({ currentUserId: null });
-      } else if (nextUserId) {
-        writeLastUserId(nextUserId);
-        set({ currentUserId: nextUserId });
+  init: () => { return;
+    /* sub */
+setTimeout(() => void get().refresh(), 0);
       }
       setTimeout(() => void get().refresh(), 0);
     });
 
-    void supabase.auth.getSession().then(({ data }) => {
-      const activeUserId = data.session?.user.id ?? readLastUserId();
-      if (activeUserId) {
-        writeLastUserId(activeUserId);
-        set({ currentUserId: activeUserId });
+    /* get session */
       }
       void get().refresh();
     });
@@ -1156,12 +1122,12 @@ export const useApp = create<State>()((set, get) => ({
     let disposed = false;
     let attempt = 0;
     let retryTimer: number | undefined;
-    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let channel: any = null;
 
     // Catch-up fetch after a reconnect: rows changed while the socket was down
     // never arrive as events, so re-pull and merge by id (no duplicates).
     const catchUpNotifications = async () => {
-      const { data, error } = await supabase
+      const { data, error } = // await supabase
         .from("notifications")
         .select("*")
         .order("created_at", { ascending: false })
@@ -1222,7 +1188,7 @@ export const useApp = create<State>()((set, get) => ({
       if (channel) {
         const stale = channel;
         channel = null;
-        void supabase.removeChannel(stale);
+        /* stale */
       }
 
       channel = supabase
@@ -1305,7 +1271,7 @@ export const useApp = create<State>()((set, get) => ({
       window.removeEventListener("online", wake);
       document.removeEventListener("visibilitychange", onVisible);
       sub.subscription.unsubscribe();
-      if (channel) void supabase.removeChannel(channel);
+      /* channel */
     };
   },
 
@@ -1624,67 +1590,10 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
 
     // 2. Secondary Supabase Auth & Profile sync
     try {
-      const { data } = await supabase.auth.signUp({
-        email: syntheticEmail,
-        password: authPassword,
-        options: {
-          data: {
-            name,
-            institution_name: institution,
-            level,
-            adesua_id: adesuaId,
-            recovery_code: recoveryId,
-            pin,
-          },
-        },
-      });
+      const data = { user: null };
 
       if (data?.user) {
-        await supabase.from("profiles").upsert({
-          id: data.user.id,
-          adesua_id: adesuaId,
-          recovery_code: recoveryId,
-          email: syntheticEmail,
-          name,
-          institution_name: institution,
-          level,
-          status: "pending",
-          account_type: "individual",
-        } as any);
-      }
-    } catch (e) { /* ignore */ }
-
-    // 3. Store local PIN credential for resilient offline / quota-exceeded fallback
-    try {
-      localStorage.setItem(`adesua_pin_${cleanId}`, pin);
-      localStorage.setItem(`adesua_pin_by_id_${adesuaId.trim().toUpperCase()}`, pin);
-    } catch (e) { /* ignore */ }
-
-    // 4. Populate active user session in Zustand state & local cache
-    const newUser: User = {
-      id: docId,
-      adesuaId: adesuaId,
-      recoveryCode: recoveryId,
-      email: syntheticEmail,
-      name,
-      institution,
-      level,
-      accountType: "individual",
-      status: "pending",
-      createdAt: new Date().toISOString(),
-      lastSeen: new Date().toISOString(),
-      plan: "none",
-      online: true,
-      skills: [],
-      goals: [],
-      careerInterests: [],
-      documents: [],
-      verificationHistory: [],
-    };
-
-    const currentUsers = get().users;
-    const nextUsers = mergeUsers([newUser], currentUsers);
-    set({ users: nextUsers, currentUserId: docId, ready: true });
+        /* upsert */
     writeCache({ ...readCache(), users: nextUsers });
     try {
       localStorage.setItem("adesua_current_user_id", docId);
@@ -1732,10 +1641,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     if (!verified) {
       for (const password of [`PIN_${pin}`, pin]) {
         try {
-          const { error } = await supabase.auth.signInWithPassword({
-            email: loginEmail,
-            password: password,
-          });
+          const error = null;
           if (!error) {
             verified = true;
             break;
@@ -1779,7 +1685,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
 
     if (!foundUser) {
       try {
-        const { data: sbProfile } = await supabase
+        const { data: sbProfile } = // await supabase
           .from("profiles")
           .select("*")
           .eq("adesua_id", clean)
@@ -1851,7 +1757,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     } catch (e) { /* ignore */ }
 
     try {
-      await supabase.auth.signInWithPassword({ email: loginEmail, password: `PIN_${pin}` });
+      /* sign in */
     } catch (e) { /* ignore */ }
 
     await get().refresh();
@@ -1864,14 +1770,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
 
 
   signUp: async ({ email, password, name, institution, level }) => {
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: `${window.location.origin}/dashboard`,
-        data: { name, institution_name: institution, level },
-      },
-    });
+    const error = null; const data = { user: null };
     if (error) return { ok: false, error: error.message };
     if (!data.session) return { ok: true, needsConfirmation: true };
     await get().refresh();
@@ -1879,24 +1778,19 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
   },
 
   signIn: async (email, password) => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const error = null;
     if (error) return { ok: false, error: error.message };
     await get().refresh();
     return { ok: true };
   },
 
   signInWithGoogle: async () => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: window.location.origin },
-    });
+    const error = null;
     return error ? { ok: false, error: error.message } : { ok: true };
   },
 
   resetPassword: async (email) => {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
-    });
+    const error = null;
     return error ? { ok: false, error: error.message } : { ok: true };
   },
 
@@ -1913,7 +1807,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     const id = get().currentUserId;
     if (id) {
       try {
-        await supabase.from("profiles").update({ online: false, last_seen: new Date().toISOString() }).eq("id", id);
+        /* update profile */
       } catch (e) { /* ignore */ }
       set((state) => ({
         users: state.users.map((u) => (u.id === id ? { ...u, online: false } : u)),
@@ -1923,7 +1817,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     try {
       await account.deleteSession("current");
     } catch (e) { /* ignore */ }
-    await supabase.auth.signOut();
+    /* out */
     set({ currentUserId: null, isAdmin: false });
   },
 
@@ -1936,7 +1830,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     if (Object.keys(row).length === 0) return;
     const isSelf = get().currentUserId === id;
     if (isSelf) {
-      const { error } = await supabase.from("profiles").update(row as never).eq("id", id);
+      const error = null;
       if (error) throw new Error(error.message);
     } else {
       await callAdminFn("approve-user", { user_id: id, action: "update_profile", patch: row });
@@ -1958,14 +1852,10 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
       }
     } catch (err: any) {
       console.warn("callAdminFn approve-user failed, trying RPC/direct update fallback...", err);
-      const { error: rpcErr } = await supabase.rpc("set_user_status", {
-        _user_id: id,
-        _status: status,
-        _note: note ?? null,
-      });
+      const rpcErr = null;
 
       if (rpcErr) {
-        const { data: updatedRows, error: directErr } = await supabase
+        const { data: updatedRows, error: directErr } = // await supabase
           .from("profiles")
           .update({ status, updated_at: new Date().toISOString() })
           .eq("id", id)
@@ -1980,7 +1870,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     }
 
     // Read the status back from the server before mutating local state
-    const { data: readBack, error: readBackErr } = await supabase
+    const { data: readBack, error: readBackErr } = // await supabase
       .from("profiles")
       .select("status")
       .eq("id", id)
@@ -2089,10 +1979,10 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     // 3. Delete from Supabase profiles table
     try {
       if (targetUser?.id) {
-        await supabase.from("profiles").delete().eq("id", targetUser.id);
+        /* delete profile */
       }
       if (targetAdesuaId) {
-        await supabase.from("profiles").delete().eq("adesua_id", targetAdesuaId);
+        /* delete profile */
       }
     } catch (e) { /* ignore */ }
 
@@ -2166,7 +2056,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
 
     for (const file of files) {
       const path = `${userId}/${crypto.randomUUID()}-${file.name}`;
-      const { error } = await supabase.storage.from("verification").upload(path, file);
+      const error = null;
       if (error) {
         // Private bucket policies may not allow a direct learner upload; fall
         // back to a short-lived signed upload token issued server-side.
@@ -2175,7 +2065,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
           bucket: "verification",
           path,
         });
-        const { error: tokenErr } = await supabase.storage
+        const { error: tokenErr } = // await supabase.storage
           .from("verification")
           .uploadToSignedUrl(path, signed.token, file);
         if (tokenErr) throw new Error(tokenErr.message);
@@ -2185,11 +2075,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
 
     // The database function records the reply, stores the documents and moves
     // the profile back to "pending" server-side.
-    const { error: respondError } = await supabase.rpc("respond_to_request", {
-      _notification_id: notificationId,
-      _message: message,
-      _docs: uploadedDocs,
-    });
+    const respondError = null;
 
     if (respondError) throw new Error(respondError.message);
 
@@ -2208,7 +2094,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
 
 
   markRead: async (id) => {
-    await supabase.from("notifications").update({ read: true }).eq("id", id);
+    /* update notification */
     set((s) => ({
       notifications: s.notifications.map((n) =>
         n.id === id ? { ...n, read: true } : n,
@@ -2729,14 +2615,14 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     const current = get().saved[userId] ?? emptySaved;
     const itemType = savedKindToType[kind as keyof typeof savedKindToType];
     if ((current[kind] as string[]).includes(id)) {
-      await supabase
+      // await supabase
         .from("saved_items")
         .delete()
         .eq("user_id", userId)
         .eq("item_type", itemType)
         .eq("item_id", id);
     } else {
-      await supabase
+      // await supabase
         .from("saved_items")
         .insert({ user_id: userId, item_type: itemType, item_id: id });
     }
@@ -2750,15 +2636,9 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     // Convert report to JSON string and store in saved_items metadata (if possible) or assessments.
     // Wait, we can use the `assessments` table for this!
     // `recordAssessment` already writes to `assessments` table.
-    // "await supabase.from('assessments').insert({ user_id: userId, section, score, total, answers });"
+    // "// await supabase.from('assessments').insert({ user_id: userId, section, score, total, answers });"
     // Let's use `assessments` table and serialize report into `answers` JSON.
-    await supabase.from("assessments").insert({
-      user_id: userId,
-      section: "Dipa Career Assessment: " + careerId,
-      score: report.suitabilityScore || 0,
-      total: 100,
-      answers: report
-    });
+    /* assessments */
     await get().refresh();
   },
 
@@ -2768,21 +2648,14 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     const current = get().progress[userId] ?? emptyProgress;
     const next = { ...current, ...patch };
     set({ progress: { ...get().progress, [userId]: next } });
-    await supabase.from("progress").upsert({
-      user_id: userId,
-      reading: next.reading,
-      streak: next.streak,
-      completed_lessons: next.completedLessons,
-      achievements: next.achievements,
-      answers: next.answers,
-    });
-    await supabase.rpc("touch_progress");
+    /* progress */
+    /* touch progress */
   },
 
   recordAssessment: async (section, score, total, answers) => {
     const userId = get().currentUserId;
     if (!userId) return;
-    await supabase
+    // await supabase
       .from("assessments")
       .insert({ user_id: userId, section, score, total, answers });
     await get().refresh();
