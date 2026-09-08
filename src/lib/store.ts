@@ -2584,14 +2584,14 @@ export const useApp = create<State>()((set, get) => ({
     const current = get().saved[userId] ?? emptySaved;
     const itemType = savedKindToType[kind as keyof typeof savedKindToType];
     if ((current[kind] as string[]).includes(id)) {
-      // await supabase
+      await (supabase as any)
         .from("saved_items")
         .delete()
         .eq("user_id", userId)
         .eq("item_type", itemType)
         .eq("item_id", id);
     } else {
-      // await supabase
+      await (supabase as any)
         .from("saved_items")
         .insert({ user_id: userId, item_type: itemType, item_id: id });
     }
@@ -2624,7 +2624,7 @@ export const useApp = create<State>()((set, get) => ({
   recordAssessment: async (section, score, total, answers) => {
     const userId = get().currentUserId;
     if (!userId) return;
-    // await supabase
+    await (supabase as any)
       .from("assessments")
       .insert({ user_id: userId, section, score, total, answers });
     await get().refresh();
