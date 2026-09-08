@@ -43,22 +43,11 @@ export const uid = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
 
 /**
- * Appwrite is the backend of record. A few legacy call sites still reference
- * the old Postgres client; this inert stub keeps them harmless (every call
- * resolves to `{ data: null, error: null }`) instead of throwing.
+ * Lovable Cloud (Postgres) is the authoritative store for everything that was
+ * published before the Appwrite migration. Appwrite is read alongside it and
+ * results are merged, so neither backend going down can hide content.
  */
-const supabase: any = (function makeStub(): any {
-  const target: any = () => makeStub();
-  return new Proxy(target, {
-    get: (_t, prop) => {
-      if (prop === "then") {
-        return (resolve: any) => Promise.resolve({ data: null, error: null }).then(resolve);
-      }
-      return makeStub();
-    },
-    apply: () => makeStub(),
-  });
-})();
+import { supabase } from "@/integrations/supabase/client";
 
 /** Merge lists of records by id; later sources win on conflicting fields. */
 function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | null)[]): T[] {
@@ -1336,17 +1325,64 @@ export const useApp = create<State>()((set, get) => ({
           appwrite.listDocuments("profiles", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
         ]);
 
+        // Lovable Cloud holds everything published before the Appwrite move.
+        const sbTable = (table: string, order = "created_at") =>
+          (supabase as any)
+            .from(table)
+            .select("*")
+            .order(order, { ascending: false })
+            .limit(5000)
+            .then((r: any) => (r?.error ? [] : (r?.data ?? [])))
+            .catch(() => []);
+
+        const [
+          sbSettingsRows,
+          sbBookRows,
+          sbCareerRows,
+          sbOppRows,
+          sbScholRows,
+          sbInstRows,
+          sbProfileRows,
+        ] = await Promise.all([
+          (supabase as any)
+            .from("platform_settings")
+            .select("*")
+            .limit(1)
+            .then((r: any) => (r?.error ? [] : (r?.data ?? [])))
+            .catch(() => []),
+          sbTable("books"),
+          sbTable("careers"),
+          sbTable("opportunities"),
+          sbTable("scholarships"),
+          sbTable("schools"),
+          sbTable("profiles"),
+        ]);
+
         const prefs = readPrefs();
-        const s = appwriteSettingsRes.documents[0] as any;
+        const s = (appwriteSettingsRes.documents[0] as any) ?? sbSettingsRows[0] ?? null;
         const isEditingAdmin = window.location.pathname.startsWith("/admin");
         const prev = get();
 
-        const mergedBooks = (appwriteBooksRes?.documents ?? []).map(toBook);
-        const mergedCareers = (appwriteCareersRes?.documents ?? []).map(toCareer);
-        const mergedOpps = (appwriteOppsRes?.documents ?? []).map(toOpportunity);
-        const mergedSchols = (appwriteScholsRes?.documents ?? []).map(toScholarship);
-        const mergedInsts = (appwriteInstsRes?.documents ?? []).map(toSchool);
-        const mergedUsersList = (appwriteProfilesRes?.documents ?? []).map(toUser);
+        /** Union both backends; never fall back to an empty list. */
+        const union = <T extends { id: string }>(
+          apDocs: any[],
+          sbRows: any[],
+          map: (r: Row) => T,
+          previous: T[],
+        ): T[] => {
+          const merged = mergeByDocId(
+            (sbRows ?? []).map(map),
+            (apDocs ?? []).map(map),
+          );
+          return merged.length ? merged : previous;
+        };
+
+        const mergedBooks = union(appwriteBooksRes?.documents, sbBookRows, toBook, prev.books);
+        const mergedCareers = union(appwriteCareersRes?.documents, sbCareerRows, toCareer, prev.careers);
+        const mergedOpps = union(appwriteOppsRes?.documents, sbOppRows, toOpportunity, prev.opportunities);
+        const mergedSchols = union(appwriteScholsRes?.documents, sbScholRows, toScholarship, prev.scholarships);
+        const mergedInsts = union(appwriteInstsRes?.documents, sbInstRows, toSchool, prev.institutions);
+        const mergedUsersList = union(appwriteProfilesRes?.documents, sbProfileRows, toUser, prev.users);
 
         const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement);
 
@@ -1623,34 +1659,64 @@ export const useApp = create<State>()((set, get) => ({
       console.warn("Appwrite profile lookup notice:", aErr);
     }
 
-    // 2. Verify PIN with Appwrite
-    const loginEmail = appwriteDoc?.email || derivedEmail;
+    // 1b. Look up the Lovable Cloud profile too — accounts created before the
+    // Appwrite move use the "@adesua.internal" address, not "@adesua.app".
+    let cloudProfile: any = null;
+    try {
+      const { data } = await (supabase as any)
+        .from("profiles")
+        .select("*")
+        .eq("adesua_id", clean)
+        .maybeSingle();
+      cloudProfile = data ?? null;
+    } catch { /* ignore */ }
+
+    // 2. Verify the PIN against Appwrite, then Lovable Cloud.
+    const emailCandidates = Array.from(
+      new Set(
+        [
+          appwriteDoc?.email,
+          cloudProfile?.email,
+          `adesua_${cleanId}@adesua.internal`,
+          derivedEmail,
+        ].filter(Boolean) as string[],
+      ),
+    );
+    const passwordCandidates = [`PIN_${pin}`, pin];
     let verified = false;
-    for (const password of [`PIN_${pin}`, pin]) {
-      try {
-        await account.deleteSession("current").catch(() => {});
-        await account.createEmailPasswordSession(loginEmail, password);
-        verified = true;
-        break;
-      } catch (err: any) {
-        // Appwrite auth notice
-      }
-    }
 
-    // 2.5 Fallback Supabase authentication
-    if (!verified) {
-      for (const password of [`PIN_${pin}`, pin]) {
+    for (const loginEmail of emailCandidates) {
+      for (const password of passwordCandidates) {
         try {
-          const error = null;
-          if (!error) {
-            verified = true;
-            break;
-          }
-        } catch (err) { /* ignore */ }
+          await account.deleteSession("current").catch(() => {});
+          await account.createEmailPasswordSession(loginEmail, password);
+          verified = true;
+          break;
+        } catch { /* try the next address */ }
+      }
+      if (verified) break;
+    }
+
+    // 2.5 Lovable Cloud password sign-in (authoritative for legacy accounts).
+    if (!verified) {
+      for (const loginEmail of emailCandidates) {
+        for (const password of passwordCandidates) {
+          try {
+            const { data, error } = await (supabase as any).auth.signInWithPassword({
+              email: loginEmail,
+              password,
+            });
+            if (!error && data?.user) {
+              verified = true;
+              break;
+            }
+          } catch { /* try the next address */ }
+        }
+        if (verified) break;
       }
     }
 
-    // 3. Fallback PIN verification if Appwrite Cloud is unavailable or rate-limited (402)
+    // 3. Offline fallback if both backends are unreachable.
     const storedPin =
       localStorage.getItem(`adesua_pin_${cleanId}`) ||
       localStorage.getItem(`adesua_pin_by_id_${clean}`);
@@ -1659,7 +1725,15 @@ export const useApp = create<State>()((set, get) => ({
       verified = true;
     }
 
+    if (!verified) {
+      return { ok: false, error: "Adesua ID or PIN is incorrect." };
+    }
+
     // 4. Locate user record across Appwrite, Supabase, and local cache
+    if (!appwriteDoc && cloudProfile) {
+      foundUser = toUser(cloudProfile);
+    }
+
     if (appwriteDoc) {
       foundUser = {
         id: appwriteDoc.$id,
