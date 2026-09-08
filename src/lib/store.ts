@@ -1075,17 +1075,8 @@ export const useApp = create<State>()((set, get) => ({
     ...readDemoVideoPrefs(),
   },
 
-  init: () => { return;
-    /* sub */
-setTimeout(() => void get().refresh(), 0);
-      }
-      setTimeout(() => void get().refresh(), 0);
-    });
-
-    /* get session */
-      }
-      void get().refresh();
-    });
+  init: () => {
+    setTimeout(() => void get().refresh(), 0);
 
     // Fetch and sync real user feedback submissions from Supabase
     void (supabase
@@ -1127,7 +1118,7 @@ setTimeout(() => void get().refresh(), 0);
     // Catch-up fetch after a reconnect: rows changed while the socket was down
     // never arrive as events, so re-pull and merge by id (no duplicates).
     const catchUpNotifications = async () => {
-      const { data, error } = // await supabase
+      const { data, error } = await (supabase as any)
         .from("notifications")
         .select("*")
         .order("created_at", { ascending: false })
@@ -1270,7 +1261,7 @@ setTimeout(() => void get().refresh(), 0);
       if (retryTimer) window.clearTimeout(retryTimer);
       window.removeEventListener("online", wake);
       document.removeEventListener("visibilitychange", onVisible);
-      sub.subscription.unsubscribe();
+      
       /* channel */
     };
   },
@@ -1282,22 +1273,6 @@ setTimeout(() => void get().refresh(), 0);
     if (refreshRunning) return;
     // Offline: never wipe or re-render the cached snapshot. The UI keeps the
     // last good data and picks up again on the "online" event.
-function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | null)[]): T[] {
-  const map = new Map<string, T>();
-  for (const list of sources) {
-    if (!list) continue;
-    for (const item of list) {
-      if (!item || !item.id) continue;
-      const existing = map.get(item.id);
-      if (!existing) {
-        map.set(item.id, item);
-      } else {
-        map.set(item.id, { ...existing, ...item });
-      }
-    }
-  }
-  return Array.from(map.values());
-}
 
     if (isOffline()) {
       if (!get().ready) set({ ready: true });
@@ -1345,7 +1320,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
         const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement);
 
         set({
-          settings: settingsRes.error
+          settings: !s
             ? prev.settings
             : stable({
                 platformName: s?.platform_name ?? "Adesua",
@@ -1588,13 +1563,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
       console.warn("Appwrite profile document creation failed:", e?.message || e);
     }
 
-    // 2. Secondary Supabase Auth & Profile sync
-    try {
-      const data = { user: null };
-
-      if (data?.user) {
-        /* upsert */
-    writeCache({ ...readCache(), users: nextUsers });
+    set({ currentUserId: docId });
     try {
       localStorage.setItem("adesua_current_user_id", docId);
     } catch (e) { /* ignore */ }
