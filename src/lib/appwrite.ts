@@ -63,9 +63,9 @@ export const appwrite = {
         databases.listDocuments(APPWRITE_DATABASE_ID, collectionId, queries),
         `Reading ${collectionId}`,
       );
-      return { documents: res.documents ?? [], total: res.total ?? 0 };
+      return { documents: res.documents ?? [], total: res.total ?? 0, error: null };
     } catch (error) {
-      return { documents: [] as any[], total: 0 };
+      return { documents: [] as any[], total: 0, error };
     }
   },
 

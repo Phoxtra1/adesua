@@ -482,7 +482,7 @@ function toBook(r: Row): Book {
     fileName: r.file_path ?? undefined,
     externalUrl: r.external_url ?? undefined,
     lessons: r.lessons ?? parseJsonAttr(r.lessons_json, []),
-    status: r.status,
+    status: r.status ?? (r.published !== false ? "published" : "draft"),
     dipaNotes: r.dipa_notes ?? undefined,
     customApplySolve: r.custom_apply_solve ?? undefined,
     customReflection: r.custom_reflection ?? undefined,
@@ -519,6 +519,7 @@ function fromBook(b: Book): Row {
     custom_leadership_scenario: b.customLeadershipScenario ?? null,
     access: b.access,
     status: b.status,
+    published: b.status === "published",
     versions: b.versions ?? [],
   };
 
@@ -549,7 +550,7 @@ function toCareer(r: Row): Career {
     risks: r.risks ?? "",
     challenges: r.challenges ?? "",
     jurisdictions: r.jurisdictions ?? "",
-    published: !!r.published,
+    published: r.published !== undefined ? !!r.published : true,
     customThinkDeeper: r.custom_think_deeper ?? undefined,
     createdAt: createdAt,
   };
@@ -572,7 +573,7 @@ function fromCareer(c: Career): Row {
     risks: c.risks,
     challenges: c.challenges,
     jurisdictions: c.jurisdictions,
-    published: c.published,
+    published: c.published !== false,
     custom_think_deeper: c.customThinkDeeper ?? null,
   };
 }
@@ -596,7 +597,7 @@ function toOpportunity(r: Row): Opportunity {
     funding: r.funding ?? "",
     duration: r.duration ?? "",
     deadline: r.deadline ?? r.application_deadline ?? "",
-    status: r.status ?? (r.published ? "published" : "draft"),
+    status: r.status ?? (r.published !== false ? "published" : "draft"),
     published: r.published !== undefined ? !!r.published : true,
     officialWebsite: r.official_website ?? r.website ?? "",
     officialApplicationUrl: r.official_application_url ?? r.application_url ?? r.website ?? "",
@@ -626,7 +627,7 @@ function fromOpportunity(o: Opportunity): Row {
     duration: o.duration ?? null,
     deadline: o.deadline ?? null,
     status: o.status,
-    published: o.published,
+    published: o.published !== false,
     official_website: o.officialWebsite ?? null,
     official_application_url: o.officialApplicationUrl,
     contact_email: o.contactEmail ?? null,
@@ -652,7 +653,7 @@ function toScholarship(r: Row): Scholarship {
     description: r.description ?? "",
     duration: r.duration ?? "",
     funding: r.funding,
-    published: !!r.published,
+    published: r.published !== undefined ? !!r.published : true,
     createdAt: createdAt,
     openingAt: r.opening_at ?? undefined,
     closingAt: r.closing_at ?? undefined,
@@ -671,7 +672,7 @@ function fromScholarship(s: Scholarship): Row {
     description: s.description,
     duration: s.duration,
     funding: s.funding,
-    published: s.published,
+    published: s.published !== false,
     opening_at: s.openingAt ?? null,
     closing_at: s.closingAt ?? null,
   };
@@ -691,7 +692,7 @@ function toSchool(r: Row): Institution {
     cover: r.cover_url ?? undefined,
     description: r.description ?? "",
     fees: r.fees ?? "",
-    published: !!r.published,
+    published: r.published !== undefined ? !!r.published : true,
     createdAt: createdAt,
   };
 }
@@ -1305,6 +1306,14 @@ export const useApp = create<State>()((set, get) => ({
       await (async () => {
         const uidNow = get().currentUserId;
 
+        const safeQuery = async (queryBuilder: PromiseLike<any>) => {
+          try {
+            return await queryBuilder;
+          } catch {
+            return { data: null, error: true };
+          }
+        };
+
         const [
           appwriteSettingsRes,
           appwriteBooksRes,
@@ -1359,7 +1368,7 @@ export const useApp = create<State>()((set, get) => ({
         ]);
 
         const prefs = readPrefs();
-        const s = (appwriteSettingsRes.documents[0] as any) ?? sbSettingsRows[0] ?? null;
+        const s = (appwriteSettingsRes?.documents?.[0] as any) ?? sbSettingsRows[0] ?? null;
         const isEditingAdmin = window.location.pathname.startsWith("/admin");
         const prev = get();
 
@@ -1373,6 +1382,7 @@ export const useApp = create<State>()((set, get) => ({
           const merged = mergeByDocId(
             (sbRows ?? []).map(map),
             (apDocs ?? []).map(map),
+            previous,
           );
           return merged.length ? merged : previous;
         };
@@ -1382,9 +1392,14 @@ export const useApp = create<State>()((set, get) => ({
         const mergedOpps = union(appwriteOppsRes?.documents, sbOppRows, toOpportunity, prev.opportunities);
         const mergedSchols = union(appwriteScholsRes?.documents, sbScholRows, toScholarship, prev.scholarships);
         const mergedInsts = union(appwriteInstsRes?.documents, sbInstRows, toSchool, prev.institutions);
-        const mergedUsersList = union(appwriteProfilesRes?.documents, sbProfileRows, toUser, prev.users);
+        const mergedUsersList = mergeUsers(union(appwriteProfilesRes?.documents, sbProfileRows, toUser, prev.users), prev.users);
 
         const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement);
+
+        const resolvedTestMode =
+          s?.test_mode !== undefined && s?.test_mode !== null
+            ? !!s.test_mode
+            : readTestMode();
 
         set({
           settings: !s
@@ -1392,7 +1407,7 @@ export const useApp = create<State>()((set, get) => ({
             : stable({
                 platformName: s?.platform_name ?? "Adesua",
                 supportEmail: s?.support_email ?? "support@amineva.com",
-                testMode: !!s?.test_mode,
+                testMode: resolvedTestMode,
                 dipaEnabled: s?.dipa_enabled ?? true,
                 paymentsEnabled: !!s?.payments_enabled,
                 pwaPrompt: s?.pwa_prompt ?? true,
