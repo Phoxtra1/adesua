@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { LanguageSelector } from "@/components/LanguageSelector";
+import { TestModePill } from "@/components/site/TestModePill";
 
 const nav = [
   { key: "overview", path: "/admin", label: "Overview", icon: LayoutDashboard },
@@ -153,6 +154,7 @@ export function AdminLayout({ children, activeKey }: { children: React.ReactNode
       <div className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b bg-card px-4 md:hidden">
         <Logo size={30} to="/admin" />
         <div className="flex items-center gap-2">
+          <TestModePill />
           <LanguageSelector variant="outline" />
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
@@ -198,6 +200,7 @@ export function AdminLayout({ children, activeKey }: { children: React.ReactNode
           </div>
 
           <div className="flex items-center gap-3">
+            <TestModePill />
             <LanguageSelector variant="outline" />
             <Button
               variant="outline"

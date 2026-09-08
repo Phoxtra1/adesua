@@ -3,6 +3,10 @@ import { useApp } from "@/lib/store";
 import { setSimulatedPlan, getSimulatedPlan } from "@/hooks/useLiveSubscription";
 import { supabase } from "@/integrations/supabase/client";
 
+vi.mock("@/lib/edgeFn", () => ({
+  callAdminFn: vi.fn().mockResolvedValue({ success: true }),
+}));
+
 describe("Published Content Stability & Test Mode Tests", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -12,6 +16,9 @@ describe("Published Content Stability & Test Mode Tests", () => {
       const builder: any = {
         select: vi.fn().mockReturnThis(),
         order: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockReturnThis(),
+        delete: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
         maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
         then: (resolve: any) => Promise.resolve({ data: [], error: null }).then(resolve),
       };
@@ -88,5 +95,53 @@ describe("Published Content Stability & Test Mode Tests", () => {
 
     setSimulatedPlan("free");
     expect(getSimulatedPlan()).toBe("none");
+  });
+
+  it("prevents removed items from reappearing even when remote backend returns them", async () => {
+    const sampleBook = {
+      id: "book-to-delete-101",
+      title: "Temporary Study Module",
+      author: "Test Author",
+      kind: "adesua" as const,
+      category: "Science",
+      level: "SHS" as const,
+      description: "Will be deleted",
+      lessons: [],
+      status: "published" as const,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      versions: [],
+      access: "free" as const,
+    };
+
+    useApp.setState({ books: [sampleBook] });
+
+    // Remove book via store
+    await useApp.getState().removeBook("book-to-delete-101");
+    expect(useApp.getState().books.some((b) => b.id === "book-to-delete-101")).toBe(false);
+
+    // Mock remote backend returning the deleted item as if remote delete failed
+    vi.spyOn(supabase, "from").mockImplementation((table: string) => {
+      const builder: any = {
+        select: vi.fn().mockReturnThis(),
+        order: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockReturnThis(),
+        delete: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+        then: (resolve: any) =>
+          Promise.resolve({
+            data: table === "books" ? [sampleBook] : [],
+            error: null,
+          }).then(resolve),
+      };
+      return builder;
+    });
+
+    // Refresh store
+    await useApp.getState().refresh();
+
+    // Verify deleted book is tombstoned and DOES NOT reappear in store state
+    expect(useApp.getState().books.some((b) => b.id === "book-to-delete-101")).toBe(false);
   });
 });

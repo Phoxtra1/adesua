@@ -335,6 +335,43 @@ function readTestMode(): boolean {
 function writeTestMode(v: boolean) {
   try {
     localStorage.setItem(TEST_MODE_KEY, JSON.stringify(v));
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("adesua_test_mode_updated", { detail: v }));
+    }
+  } catch (e) { /* ignore */ }
+}
+
+const DELETED_IDS_KEY = "adesua_deleted_ids_v1";
+
+export function readDeletedIds(): Set<string> {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const raw = localStorage.getItem(DELETED_IDS_KEY);
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) return new Set(arr);
+    }
+  } catch (e) { /* ignore */ }
+  return new Set();
+}
+
+export function recordDeletedId(id: string): void {
+  if (!id || typeof window === "undefined") return;
+  try {
+    const set = readDeletedIds();
+    set.add(id);
+    localStorage.setItem(DELETED_IDS_KEY, JSON.stringify(Array.from(set)));
+  } catch (e) { /* ignore */ }
+}
+
+export function unrecordDeletedId(id: string): void {
+  if (!id || typeof window === "undefined") return;
+  try {
+    const set = readDeletedIds();
+    if (set.has(id)) {
+      set.delete(id);
+      localStorage.setItem(DELETED_IDS_KEY, JSON.stringify(Array.from(set)));
+    }
   } catch (e) { /* ignore */ }
 }
 
@@ -1394,19 +1431,20 @@ export const useApp = create<State>()((set, get) => ({
         const isEditingAdmin = window.location.pathname.startsWith("/admin");
         const prev = get();
 
-        /** Union both backends; never fall back to an empty list. */
+        /** Union both backends; filter out deleted tombstone IDs so deleted items never reappear. */
         const union = <T extends { id: string }>(
           apDocs: any[],
           sbRows: any[],
           map: (r: Row) => T,
           previous: T[],
         ): T[] => {
+          const deletedIds = readDeletedIds();
           const merged = mergeByDocId(
             (sbRows ?? []).map(map),
             (apDocs ?? []).map(map),
             previous,
-          );
-          return merged.length ? merged : previous;
+          ).filter((item) => item && item.id && !deletedIds.has(item.id));
+          return merged;
         };
 
         const mergedBooks = union(appwriteBooksRes?.documents, sbBookRows, toBook, prev.books);
@@ -1427,21 +1465,19 @@ export const useApp = create<State>()((set, get) => ({
             : false;
 
         set({
-          settings: !s
-            ? prev.settings
-            : stable({
-                platformName: s?.platform_name ?? "Adesua",
-                supportEmail: s?.support_email ?? "support@amineva.com",
-                testMode: resolvedTestMode,
-                dipaEnabled: s?.dipa_enabled ?? true,
-                paymentsEnabled: !!s?.payments_enabled,
-                pwaPrompt: s?.pwa_prompt ?? true,
-                demoVideoUrl: s?.demo_video_url ?? prev.settings.demoVideoUrl ?? readDemoVideoPrefs().demoVideoUrl,
-                demoVideoEnabled: s?.demo_video_enabled ?? (prev.settings.demoVideoEnabled !== undefined ? prev.settings.demoVideoEnabled : readDemoVideoPrefs().demoVideoEnabled),
-                demoVideoProvider: s?.demo_video_provider ?? prev.settings.demoVideoProvider ?? readDemoVideoPrefs().demoVideoProvider,
-                demoVideoTitle: s?.demo_video_title ?? prev.settings.demoVideoTitle ?? readDemoVideoPrefs().demoVideoTitle,
-                ...prefs,
-              }, prev.settings),
+          settings: stable({
+            platformName: s?.platform_name ?? prev.settings.platformName ?? "Adesua",
+            supportEmail: s?.support_email ?? prev.settings.supportEmail ?? "support@amineva.com",
+            testMode: resolvedTestMode,
+            dipaEnabled: s?.dipa_enabled ?? prev.settings.dipaEnabled ?? true,
+            paymentsEnabled: s?.payments_enabled !== undefined ? !!s.payments_enabled : prev.settings.paymentsEnabled,
+            pwaPrompt: s?.pwa_prompt ?? prev.settings.pwaPrompt ?? true,
+            demoVideoUrl: s?.demo_video_url ?? prev.settings.demoVideoUrl ?? readDemoVideoPrefs().demoVideoUrl,
+            demoVideoEnabled: s?.demo_video_enabled ?? (prev.settings.demoVideoEnabled !== undefined ? prev.settings.demoVideoEnabled : readDemoVideoPrefs().demoVideoEnabled),
+            demoVideoProvider: s?.demo_video_provider ?? prev.settings.demoVideoProvider ?? readDemoVideoPrefs().demoVideoProvider,
+            demoVideoTitle: s?.demo_video_title ?? prev.settings.demoVideoTitle ?? readDemoVideoPrefs().demoVideoTitle,
+            ...prefs,
+          }, prev.settings),
           books: stable(mergedBooks, prev.books),
           careers: stable(mergedCareers, prev.careers),
           opportunities: stable(mergedOpps, prev.opportunities),
@@ -2220,6 +2256,7 @@ export const useApp = create<State>()((set, get) => ({
   /* ------------------------------ content -------------------------------- */
 
   saveBook: async (b) => {
+    unrecordDeletedId(b.id);
     const current = get().books;
     const exists = current.some((x) => x.id === b.id);
     const nextBooks = exists
@@ -2230,12 +2267,14 @@ export const useApp = create<State>()((set, get) => ({
     writeCache({ ...readCache(), books: nextBooks });
   },
   removeBook: async (id) => {
+    recordDeletedId(id);
     await purgeRecord("books", "book", id);
     const nextBooks = get().books.filter((x) => x.id !== id);
     set({ books: nextBooks });
     writeCache({ ...readCache(), books: nextBooks });
   },
   saveCareer: async (c) => {
+    unrecordDeletedId(c.id);
     const current = get().careers;
     const exists = current.some((x) => x.id === c.id);
     const nextCareers = exists
@@ -2246,12 +2285,14 @@ export const useApp = create<State>()((set, get) => ({
     writeCache({ ...readCache(), careers: nextCareers });
   },
   removeCareer: async (id) => {
+    recordDeletedId(id);
     await purgeRecord("careers", "career", id);
     const nextCareers = get().careers.filter((x) => x.id !== id);
     set({ careers: nextCareers });
     writeCache({ ...readCache(), careers: nextCareers });
   },
   saveOpportunity: async (o) => {
+    unrecordDeletedId(o.id);
     const opps = get().opportunities;
     const exists = opps.some((item) => item.id === o.id);
     const nextOpps = exists
@@ -2262,6 +2303,7 @@ export const useApp = create<State>()((set, get) => ({
     writeCache({ ...readCache(), opportunities: nextOpps });
   },
   removeOpportunity: async (id) => {
+    recordDeletedId(id);
     await purgeRecord("opportunities", "opportunity", id);
     const nextOpps = get().opportunities.filter((x) => x.id !== id);
     set({ opportunities: nextOpps });
@@ -2280,6 +2322,7 @@ export const useApp = create<State>()((set, get) => ({
     await get().removeOpportunity(id);
   },
   saveScholarship: async (s) => {
+    unrecordDeletedId(s.id);
     const current = get().scholarships;
     const exists = current.some((x) => x.id === s.id);
     const nextSchols = exists
@@ -2290,6 +2333,7 @@ export const useApp = create<State>()((set, get) => ({
     writeCache({ ...readCache(), scholarships: nextSchols });
   },
   removeScholarship: async (id) => {
+    recordDeletedId(id);
     await purgeRecord("scholarships", "scholarship", id);
     const nextSchols = get().scholarships.filter((x) => x.id !== id);
     set({ scholarships: nextSchols });
@@ -2491,6 +2535,7 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   saveInstitution: async (i) => {
+    unrecordDeletedId(i.id);
     const current = get().institutions;
     const exists = current.some((x) => x.id === i.id);
     const nextInsts = exists
@@ -2501,6 +2546,7 @@ export const useApp = create<State>()((set, get) => ({
     writeCache({ ...readCache(), institutions: nextInsts });
   },
   removeInstitution: async (id) => {
+    recordDeletedId(id);
     await purgeRecord("institutions", "school", id);
     const nextInsts = get().institutions.filter((x) => x.id !== id);
     set({ institutions: nextInsts });

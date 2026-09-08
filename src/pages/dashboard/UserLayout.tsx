@@ -30,6 +30,7 @@ import { useState, useEffect, useRef } from "react";
 import { NotificationBell } from "@/components/site/NotificationBell";
 import { FeedbackModal } from "@/components/FeedbackModal";
 import { LanguageSelector } from "@/components/LanguageSelector";
+import { TestModePill } from "@/components/site/TestModePill";
 import { useEntitlement } from "@/hooks/useEntitlement";
 import { ScreenSaver } from "@/components/ScreenSaver";
 import { DipaVoicePlayerBar } from "@/components/voice/DipaVoicePlayerBar";
@@ -264,6 +265,7 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
       <div className="fixed top-0 left-0 right-0 z-40 flex items-center justify-between border-b bg-card px-4 py-3 md:hidden">
         <Logo />
         <div className="flex items-center gap-2">
+          <TestModePill />
           <Button
             variant="ghost"
             size="icon"
@@ -319,6 +321,7 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
           </div>
 
           <div className="flex items-center gap-3">
+            <TestModePill />
             <Button
               variant="outline"
               size="sm"
