@@ -1457,12 +1457,15 @@ export const useApp = create<State>()((set, get) => ({
         const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement);
 
         const localTestModeRaw = readTestModeRaw();
-        const resolvedTestMode =
-          localTestModeRaw !== null
-            ? JSON.parse(localTestModeRaw) === true
-            : s?.test_mode !== undefined && s?.test_mode !== null
-            ? !!s.test_mode
-            : false;
+        let resolvedTestMode = prev.settings.testMode;
+        if (localTestModeRaw !== null) {
+          resolvedTestMode = JSON.parse(localTestModeRaw) === true;
+        } else if (s?.test_mode !== undefined && s?.test_mode !== null) {
+          resolvedTestMode = !!s.test_mode;
+          writeTestMode(resolvedTestMode);
+        } else {
+          writeTestMode(resolvedTestMode);
+        }
 
         set({
           settings: stable({
