@@ -900,7 +900,6 @@ const savedKindToType: Record<keyof SavedState, string> = {
   opportunities: "opportunity",
   institutions: "institution",
   assessments: "assessment",
-  assessments: "assessment",
 };
 
 /** Guards against concurrent refresh() runs (prevents render flicker). */
@@ -1314,7 +1313,7 @@ export const useApp = create<State>()((set, get) => ({
         const mergedCareers = (appwriteCareersRes?.documents ?? []).map(toCareer);
         const mergedOpps = (appwriteOppsRes?.documents ?? []).map(toOpportunity);
         const mergedSchols = (appwriteScholsRes?.documents ?? []).map(toScholarship);
-        const mergedInsts = (appwriteInstsRes?.documents ?? []).map(toInstitution);
+        const mergedInsts = (appwriteInstsRes?.documents ?? []).map(toSchool);
         const mergedUsersList = (appwriteProfilesRes?.documents ?? []).map(toUser);
 
         const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement);
@@ -1739,8 +1738,9 @@ export const useApp = create<State>()((set, get) => ({
 
 
   signUp: async ({ email, password, name, institution, level }) => {
-    const error = null; const data = { user: null };
-    if (error) return { ok: false, error: error.message };
+    const error: { message: string } | null = null;
+    const data: { user: unknown; session?: unknown } = { user: null };
+    if (error) return { ok: false, error: (error as { message: string }).message };
     if (!data.session) return { ok: true, needsConfirmation: true };
     await get().refresh();
     return { ok: true };
