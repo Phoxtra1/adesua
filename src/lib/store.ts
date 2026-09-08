@@ -43,22 +43,11 @@ export const uid = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
 
 /**
- * Appwrite is the backend of record. A few legacy call sites still reference
- * the old Postgres client; this inert stub keeps them harmless (every call
- * resolves to `{ data: null, error: null }`) instead of throwing.
+ * Lovable Cloud (Postgres) is the authoritative store for everything that was
+ * published before the Appwrite migration. Appwrite is read alongside it and
+ * results are merged, so neither backend going down can hide content.
  */
-const supabase: any = (function makeStub(): any {
-  const target: any = () => makeStub();
-  return new Proxy(target, {
-    get: (_t, prop) => {
-      if (prop === "then") {
-        return (resolve: any) => Promise.resolve({ data: null, error: null }).then(resolve);
-      }
-      return makeStub();
-    },
-    apply: () => makeStub(),
-  });
-})();
+import { supabase } from "@/integrations/supabase/client";
 
 /** Merge lists of records by id; later sources win on conflicting fields. */
 function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | null)[]): T[] {
