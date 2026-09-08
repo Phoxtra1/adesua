@@ -60,7 +60,7 @@ export default function ThirdPartyReader() {
     return documentUrl?.toLowerCase().includes(".epub");
   }, [documentUrl]);
 
-  const [viewMode, setViewMode] = useState<"pdf" | "text">("pdf");
+  const [viewMode, setViewMode] = useState<"pdf" | "text">("text");
   const [location, setLocation] = useState<string | number>(0);
 
   // Dipa / practice state
@@ -192,7 +192,6 @@ export default function ThirdPartyReader() {
         <div className="flex items-center gap-3">
           {documentUrl && (
             <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border">
-
               <Button
                 variant={viewMode === "text" ? "default" : "ghost"}
                 size="sm"
@@ -202,6 +201,16 @@ export default function ThirdPartyReader() {
                 }`}
               >
                 <BookOpen className="h-3.5 w-3.5 mr-1" /> Text Reader
+              </Button>
+              <Button
+                variant={viewMode === "pdf" ? "default" : "ghost"}
+                size="sm"
+                onClick={() => setViewMode("pdf")}
+                className={`text-xs h-7 px-2.5 font-bold rounded-lg ${
+                  viewMode === "pdf" ? "bg-[#1E3A8A] text-white" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <FileText className="h-3.5 w-3.5 mr-1" /> PDF Document
               </Button>
             </div>
           )}
@@ -292,7 +301,8 @@ export default function ThirdPartyReader() {
 
         {/* Reading Pane */}
         <div className="lg:col-span-3 space-y-4">
-          {documentUrl ? (<div className="space-y-4">
+          {viewMode === "pdf" && documentUrl ? (
+            <div className="space-y-4">
               <div className="surface p-4 rounded-2xl border bg-card flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h1 className="font-serif text-xl font-bold text-slate-900">{book.title}</h1>
@@ -318,11 +328,28 @@ export default function ThirdPartyReader() {
                   <iframe src={documentUrl} className="w-full h-full border-0 bg-white" title={book.title} />
                 )}
               </div>
-            </div>) : (
-            <article className="surface p-6 sm:p-8 rounded-2xl border bg-card min-h-[60vh]">
-              <div className="flex flex-col items-center justify-center h-full text-center space-y-4">
-                <h2 className="text-xl font-bold text-slate-800">Publication Not Available</h2>
-                <p className="text-sm text-slate-500">The uploaded file for this publication is missing or invalid.</p>
+            </div>
+          ) : (
+            <article className="surface p-6 sm:p-8 rounded-2xl border bg-card min-h-[60vh] space-y-6">
+              <div className="border-b pb-4 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#1E3A8A] bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full">
+                      {unitLabel} {currentChapter + 1} of {totalChapters}
+                    </span>
+                    <span className="text-xs text-muted-foreground">• {book.category}</span>
+                  </div>
+                  <h1 className="font-serif text-2xl font-bold text-slate-900">{currentText?.title || book.title}</h1>
+                  <p className="text-xs text-muted-foreground mt-1">by {book.author || "Adesua Editorial"}</p>
+                </div>
+              </div>
+
+              <div className="prose prose-slate max-w-none text-sm leading-relaxed text-slate-800">
+                {currentText?.body ? (
+                  <RichText content={currentText.body} />
+                ) : (
+                  <p className="text-slate-500 italic">No text content available for this section.</p>
+                )}
               </div>
             </article>
           )}

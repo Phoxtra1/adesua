@@ -12,9 +12,11 @@ export default function LibraryItemRouter() {
     return <BookReader />; // BookReader has its own not-found state
   }
 
-  if (book.kind === "third_party") {
-    return <ThirdPartyReader />;
+  // Standalone books with uploaded PDF/EPUB file use BookReader
+  if ((book.kind === "third_party" || book.kind === "external") && (book.fileName || book.externalUrl)) {
+    return <BookReader />;
   }
 
-  return <BookReader />;
+  // Learning Materials & structured text content use the interactive material reader
+  return <ThirdPartyReader />;
 }
