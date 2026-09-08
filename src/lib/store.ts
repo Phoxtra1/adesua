@@ -1659,34 +1659,64 @@ export const useApp = create<State>()((set, get) => ({
       console.warn("Appwrite profile lookup notice:", aErr);
     }
 
-    // 2. Verify PIN with Appwrite
-    const loginEmail = appwriteDoc?.email || derivedEmail;
+    // 1b. Look up the Lovable Cloud profile too — accounts created before the
+    // Appwrite move use the "@adesua.internal" address, not "@adesua.app".
+    let cloudProfile: any = null;
+    try {
+      const { data } = await (supabase as any)
+        .from("profiles")
+        .select("*")
+        .eq("adesua_id", clean)
+        .maybeSingle();
+      cloudProfile = data ?? null;
+    } catch { /* ignore */ }
+
+    // 2. Verify the PIN against Appwrite, then Lovable Cloud.
+    const emailCandidates = Array.from(
+      new Set(
+        [
+          appwriteDoc?.email,
+          cloudProfile?.email,
+          `adesua_${cleanId}@adesua.internal`,
+          derivedEmail,
+        ].filter(Boolean) as string[],
+      ),
+    );
+    const passwordCandidates = [`PIN_${pin}`, pin];
     let verified = false;
-    for (const password of [`PIN_${pin}`, pin]) {
-      try {
-        await account.deleteSession("current").catch(() => {});
-        await account.createEmailPasswordSession(loginEmail, password);
-        verified = true;
-        break;
-      } catch (err: any) {
-        // Appwrite auth notice
-      }
-    }
 
-    // 2.5 Fallback Supabase authentication
-    if (!verified) {
-      for (const password of [`PIN_${pin}`, pin]) {
+    for (const loginEmail of emailCandidates) {
+      for (const password of passwordCandidates) {
         try {
-          const error = null;
-          if (!error) {
-            verified = true;
-            break;
-          }
-        } catch (err) { /* ignore */ }
+          await account.deleteSession("current").catch(() => {});
+          await account.createEmailPasswordSession(loginEmail, password);
+          verified = true;
+          break;
+        } catch { /* try the next address */ }
+      }
+      if (verified) break;
+    }
+
+    // 2.5 Lovable Cloud password sign-in (authoritative for legacy accounts).
+    if (!verified) {
+      for (const loginEmail of emailCandidates) {
+        for (const password of passwordCandidates) {
+          try {
+            const { data, error } = await (supabase as any).auth.signInWithPassword({
+              email: loginEmail,
+              password,
+            });
+            if (!error && data?.user) {
+              verified = true;
+              break;
+            }
+          } catch { /* try the next address */ }
+        }
+        if (verified) break;
       }
     }
 
-    // 3. Fallback PIN verification if Appwrite Cloud is unavailable or rate-limited (402)
+    // 3. Offline fallback if both backends are unreachable.
     const storedPin =
       localStorage.getItem(`adesua_pin_${cleanId}`) ||
       localStorage.getItem(`adesua_pin_by_id_${clean}`);
