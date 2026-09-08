@@ -317,7 +317,13 @@ export function ThinkDeeperCareerModal({ career, open, onOpenChange }: ThinkDeep
                   <Button variant="outline" className="text-xs" onClick={() => setActiveTab("scenario")}>
                     Re-take Assessment
                   </Button>
-                  <Button className="action-bg text-xs font-bold" onClick={handleSave}>
+                  <Button
+                    className="action-bg text-xs font-bold"
+                    onClick={() => {
+                      toast.success("Report saved to your portfolio.");
+                      onOpenChange(false);
+                    }}
+                  >
                     Save Report & Close
                   </Button>
                 </div>

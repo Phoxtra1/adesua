@@ -1,7 +1,7 @@
 import React, { Component, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { ShieldAlert, RefreshCw, Home } from "lucide-react";
-import { Logo } from "@/components/site/Logo";
+import logo from "@/assets/adesua-logo.png";
 
 interface Props {
   children: ReactNode;
@@ -39,7 +39,10 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <div className="min-h-screen bg-[#FAF6F0] flex flex-col items-center justify-center p-6 text-slate-900 font-sans">
           <div className="mb-6">
-            <Logo withText={true} size={48} />
+            <div className="flex items-center gap-2.5">
+              <img src={logo} alt="Adesua logo" width={48} height={48} className="rounded-full object-cover" />
+              <span className="display text-xl font-semibold leading-none">Adesua</span>
+            </div>
           </div>
 
           <div className="w-full max-w-md bg-white rounded-3xl border border-slate-200 p-8 shadow-xl text-center space-y-6">

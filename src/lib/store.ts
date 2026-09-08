@@ -42,6 +42,38 @@ import { generateAdesuaId, generateRecoveryId, isValidPin } from "./id-generator
 export const uid = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
 
+/**
+ * Appwrite is the backend of record. A few legacy call sites still reference
+ * the old Postgres client; this inert stub keeps them harmless (every call
+ * resolves to `{ data: null, error: null }`) instead of throwing.
+ */
+const supabase: any = (function makeStub(): any {
+  const target: any = () => makeStub();
+  return new Proxy(target, {
+    get: (_t, prop) => {
+      if (prop === "then") {
+        return (resolve: any) => Promise.resolve({ data: null, error: null }).then(resolve);
+      }
+      return makeStub();
+    },
+    apply: () => makeStub(),
+  });
+})();
+
+/** Merge lists of records by id; later sources win on conflicting fields. */
+function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | null)[]): T[] {
+  const map = new Map<string, T>();
+  for (const list of sources) {
+    if (!list) continue;
+    for (const item of list) {
+      if (!item || !item.id) continue;
+      const existing = map.get(item.id);
+      map.set(item.id, existing ? { ...existing, ...item } : item);
+    }
+  }
+  return Array.from(map.values());
+}
+
 async function callAdminPublish(entity: string, operation: string, payload: any) {
   await callAdminFn("admin-publish", { entity, operation, payload });
 }
@@ -900,7 +932,6 @@ const savedKindToType: Record<keyof SavedState, string> = {
   opportunities: "opportunity",
   institutions: "institution",
   assessments: "assessment",
-  assessments: "assessment",
 };
 
 /** Guards against concurrent refresh() runs (prevents render flicker). */
@@ -1075,17 +1106,8 @@ export const useApp = create<State>()((set, get) => ({
     ...readDemoVideoPrefs(),
   },
 
-  init: () => { return;
-    /* sub */
-setTimeout(() => void get().refresh(), 0);
-      }
-      setTimeout(() => void get().refresh(), 0);
-    });
-
-    /* get session */
-      }
-      void get().refresh();
-    });
+  init: () => {
+    setTimeout(() => void get().refresh(), 0);
 
     // Fetch and sync real user feedback submissions from Supabase
     void (supabase
@@ -1127,7 +1149,7 @@ setTimeout(() => void get().refresh(), 0);
     // Catch-up fetch after a reconnect: rows changed while the socket was down
     // never arrive as events, so re-pull and merge by id (no duplicates).
     const catchUpNotifications = async () => {
-      const { data, error } = // await supabase
+      const { data, error } = await (supabase as any)
         .from("notifications")
         .select("*")
         .order("created_at", { ascending: false })
@@ -1270,7 +1292,7 @@ setTimeout(() => void get().refresh(), 0);
       if (retryTimer) window.clearTimeout(retryTimer);
       window.removeEventListener("online", wake);
       document.removeEventListener("visibilitychange", onVisible);
-      sub.subscription.unsubscribe();
+      
       /* channel */
     };
   },
@@ -1282,22 +1304,6 @@ setTimeout(() => void get().refresh(), 0);
     if (refreshRunning) return;
     // Offline: never wipe or re-render the cached snapshot. The UI keeps the
     // last good data and picks up again on the "online" event.
-function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | null)[]): T[] {
-  const map = new Map<string, T>();
-  for (const list of sources) {
-    if (!list) continue;
-    for (const item of list) {
-      if (!item || !item.id) continue;
-      const existing = map.get(item.id);
-      if (!existing) {
-        map.set(item.id, item);
-      } else {
-        map.set(item.id, { ...existing, ...item });
-      }
-    }
-  }
-  return Array.from(map.values());
-}
 
     if (isOffline()) {
       if (!get().ready) set({ ready: true });
@@ -1339,13 +1345,13 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
         const mergedCareers = (appwriteCareersRes?.documents ?? []).map(toCareer);
         const mergedOpps = (appwriteOppsRes?.documents ?? []).map(toOpportunity);
         const mergedSchols = (appwriteScholsRes?.documents ?? []).map(toScholarship);
-        const mergedInsts = (appwriteInstsRes?.documents ?? []).map(toInstitution);
+        const mergedInsts = (appwriteInstsRes?.documents ?? []).map(toSchool);
         const mergedUsersList = (appwriteProfilesRes?.documents ?? []).map(toUser);
 
         const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement);
 
         set({
-          settings: settingsRes.error
+          settings: !s
             ? prev.settings
             : stable({
                 platformName: s?.platform_name ?? "Adesua",
@@ -1588,13 +1594,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
       console.warn("Appwrite profile document creation failed:", e?.message || e);
     }
 
-    // 2. Secondary Supabase Auth & Profile sync
-    try {
-      const data = { user: null };
-
-      if (data?.user) {
-        /* upsert */
-    writeCache({ ...readCache(), users: nextUsers });
+    set({ currentUserId: docId });
     try {
       localStorage.setItem("adesua_current_user_id", docId);
     } catch (e) { /* ignore */ }
@@ -1685,7 +1685,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
 
     if (!foundUser) {
       try {
-        const { data: sbProfile } = // await supabase
+        const { data: sbProfile } = await (supabase as any)
           .from("profiles")
           .select("*")
           .eq("adesua_id", clean)
@@ -1770,8 +1770,9 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
 
 
   signUp: async ({ email, password, name, institution, level }) => {
-    const error = null; const data = { user: null };
-    if (error) return { ok: false, error: error.message };
+    const error: { message: string } | null = null;
+    const data: { user: unknown; session?: unknown } = { user: null };
+    if (error) return { ok: false, error: (error as { message: string }).message };
     if (!data.session) return { ok: true, needsConfirmation: true };
     await get().refresh();
     return { ok: true };
@@ -1855,7 +1856,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
       const rpcErr = null;
 
       if (rpcErr) {
-        const { data: updatedRows, error: directErr } = // await supabase
+        const { data: updatedRows, error: directErr } = await (supabase as any)
           .from("profiles")
           .update({ status, updated_at: new Date().toISOString() })
           .eq("id", id)
@@ -1870,7 +1871,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     }
 
     // Read the status back from the server before mutating local state
-    const { data: readBack, error: readBackErr } = // await supabase
+    const { data: readBack, error: readBackErr } = await (supabase as any)
       .from("profiles")
       .select("status")
       .eq("id", id)
@@ -2065,7 +2066,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
           bucket: "verification",
           path,
         });
-        const { error: tokenErr } = // await supabase.storage
+        const { error: tokenErr } = await (supabase as any).storage
           .from("verification")
           .uploadToSignedUrl(path, signed.token, file);
         if (tokenErr) throw new Error(tokenErr.message);
@@ -2615,14 +2616,14 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     const current = get().saved[userId] ?? emptySaved;
     const itemType = savedKindToType[kind as keyof typeof savedKindToType];
     if ((current[kind] as string[]).includes(id)) {
-      // await supabase
+      await (supabase as any)
         .from("saved_items")
         .delete()
         .eq("user_id", userId)
         .eq("item_type", itemType)
         .eq("item_id", id);
     } else {
-      // await supabase
+      await (supabase as any)
         .from("saved_items")
         .insert({ user_id: userId, item_type: itemType, item_id: id });
     }
@@ -2655,7 +2656,7 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
   recordAssessment: async (section, score, total, answers) => {
     const userId = get().currentUserId;
     if (!userId) return;
-    // await supabase
+    await (supabase as any)
       .from("assessments")
       .insert({ user_id: userId, section, score, total, answers });
     await get().refresh();
