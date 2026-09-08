@@ -1,7 +1,7 @@
 import React, { Component, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { ShieldAlert, RefreshCw, Home } from "lucide-react";
-import { Logo } from "@/components/site/Logo";
+import logo from "@/assets/adesua-logo.png";
 
 interface Props {
   children: ReactNode;
