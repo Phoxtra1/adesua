@@ -35,10 +35,29 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { PortfolioProject, Certificate } from "@/lib/types";
+import type { User, PortfolioProject, Certificate } from "@/lib/types";
+
+const defaultUser: User = {
+  id: "guest-user",
+  adesuaId: "ADS-GUEST",
+  recoveryCode: "",
+  email: "learner@adesua.org",
+  name: "Learner",
+  institution: "Adesua Academy",
+  level: "SHS",
+  accountType: "individual",
+  status: "active",
+  createdAt: new Date().toISOString(),
+  plan: "free",
+  bio: "",
+  skills: [],
+  goals: [],
+  careerInterests: [],
+};
 
 export default function UserPortfolio() {
-  const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId))!;
+  const currentUser = useApp((s) => s.currentUser());
+  const user = currentUser || defaultUser;
   const updateProfile = useApp((s) => s.updateUser);
   const books = useApp((s) => s.books);
   const allCareers = useApp((s) => s.careers);
@@ -46,9 +65,9 @@ export default function UserPortfolio() {
   const progress = useProgress();
 
   const [bio, setBio] = useState(user?.bio || "");
-  const [skills, setSkills] = useState(user?.skills?.join(", ") || "");
-  const [goals, setGoals] = useState(user?.goals?.join(", ") || "");
-  const [careerInterests, setCareerInterests] = useState(user?.careerInterests?.join(", ") || "");
+  const [skills, setSkills] = useState((user?.skills || []).join(", "));
+  const [goals, setGoals] = useState((user?.goals || []).join(", "));
+  const [careerInterests, setCareerInterests] = useState((user?.careerInterests || []).join(", "));
   const [saving, setSaving] = useState(false);
 
   // Modal states for adding project and viewing certificate
@@ -122,7 +141,7 @@ export default function UserPortfolio() {
             issuer: "Adesua Career Assessment Board",
             issuedAt: progress.assessments[0].completedAt,
             category: "Aptitude & Profiling",
-            code: `ADS-EVAL-${user.id.substring(0, 8).toUpperCase()}`,
+            code: `ADS-EVAL-${(user?.id || "GUEST").substring(0, 8).toUpperCase()}`,
           },
         ]
       : []),
@@ -221,7 +240,7 @@ export default function UserPortfolio() {
             </>
           ) : (
             <>
-              Based on your completed assessments, skills in <strong>{user.skills.slice(0, 3).join(", ") || "Computing & Logic"}</strong>, and book progress ({completedBooksList.length} completed), Dipa recommends exploring the <strong>{matchedCareer?.name || "Software Engineering"}</strong> pathway and aiming for your next certificate badge in ICT Masterclass.
+              Based on your completed assessments, skills in <strong>{(user?.skills || []).slice(0, 3).join(", ") || "Computing & Logic"}</strong>, and book progress ({completedBooksList.length} completed), Dipa recommends exploring the <strong>{matchedCareer?.name || "Software Engineering"}</strong> pathway and aiming for your next certificate badge in ICT Masterclass.
             </>
           )}
         </p>
@@ -449,7 +468,7 @@ export default function UserPortfolio() {
               </p>
 
               <div className="flex flex-wrap gap-2 pt-2">
-                {user.skills.length === 0 ? (
+                {(!user?.skills || user.skills.length === 0) ? (
                   <p className="text-xs text-muted-foreground italic">No skills cataloged yet. Add skills in your Overview profile tab.</p>
                 ) : (
                   user.skills.map((s, idx) => (

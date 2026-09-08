@@ -10,7 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { Camera, User as UserIcon, Upload, Check } from "lucide-react";
 
 export default function UserProfile() {
-  const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId))!;
+  const currentUser = useApp((s) => s.currentUser());
+  const user = currentUser || { id: "guest", name: "Learner", institution: "Adesua Academy", bio: "", photo: "", adesuaId: "ADS-GUEST", accountType: "individual", plan: "free", status: "active", recoveryCode: "" };
   const updateProfile = useApp((s) => s.updateUser);
 
   const [name, setName] = useState(user?.name || "");

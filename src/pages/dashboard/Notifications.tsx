@@ -5,9 +5,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 export default function UserNotifications() {
-  const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId))!;
+  const currentUser = useApp((s) => s.currentUser());
+  const user = currentUser;
   const items = useApp((s) =>
-    s.notifications.filter((n) => n.audience === "all" || n.audience === user?.id),
+    s.notifications.filter((n) => n.audience === "all" || (user?.id && n.audience === user.id)),
   );
   const markRead = useApp((s) => s.markRead);
 

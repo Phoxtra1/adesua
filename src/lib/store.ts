@@ -49,7 +49,7 @@ export const now = () => new Date().toISOString();
  */
 import { supabase } from "@/integrations/supabase/client";
 
-/** Merge lists of records by id; later sources win on conflicting fields. */
+/** Merge lists of records by id; later sources win on conflicting fields, preserving non-empty values. */
 function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | null)[]): T[] {
   const map = new Map<string, T>();
   for (const list of sources) {
@@ -57,7 +57,22 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     for (const item of list) {
       if (!item || !item.id) continue;
       const existing = map.get(item.id);
-      map.set(item.id, existing ? { ...existing, ...item } : item);
+      if (!existing) {
+        map.set(item.id, item);
+      } else {
+        const merged = { ...existing };
+        for (const k of Object.keys(item) as (keyof T)[]) {
+          const val = item[k];
+          const prevVal = existing[k];
+          if (val !== undefined && val !== null && val !== "") {
+            if (Array.isArray(val) && val.length === 0 && Array.isArray(prevVal) && prevVal.length > 0) {
+              continue;
+            }
+            merged[k] = val;
+          }
+        }
+        map.set(item.id, merged);
+      }
     }
   }
   return Array.from(map.values());
@@ -303,6 +318,13 @@ function writeDemoVideoPrefs(p: DemoVideoPrefs) {
 }
 
 const TEST_MODE_KEY = "adesua-test-mode";
+function readTestModeRaw(): string | null {
+  try {
+    return localStorage.getItem(TEST_MODE_KEY);
+  } catch (e) {
+    return null;
+  }
+}
 function readTestMode(): boolean {
   try {
     const raw = localStorage.getItem(TEST_MODE_KEY);
@@ -1396,10 +1418,13 @@ export const useApp = create<State>()((set, get) => ({
 
         const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement);
 
+        const localTestModeRaw = readTestModeRaw();
         const resolvedTestMode =
-          s?.test_mode !== undefined && s?.test_mode !== null
+          localTestModeRaw !== null
+            ? JSON.parse(localTestModeRaw) === true
+            : s?.test_mode !== undefined && s?.test_mode !== null
             ? !!s.test_mode
-            : readTestMode();
+            : false;
 
         set({
           settings: !s

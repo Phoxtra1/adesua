@@ -12,7 +12,7 @@ import { LANGUAGE_LABELS, type LangCode } from "@/lib/i18n";
 export default function UserSettings() {
   const settings = useApp((s) => s.settings);
   const setSettings = useApp((s) => s.setSettings);
-  const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId))!;
+  const currentUser = useApp((s) => s.currentUser());
 
   const [currentPin, setCurrentPin] = useState("");
   const [newPin, setNewPin] = useState("");

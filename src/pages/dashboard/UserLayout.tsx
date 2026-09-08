@@ -52,7 +52,8 @@ const nav = [
 
 export function UserLayout({ children, activeKey }: { children: React.ReactNode; activeKey: string }) {
   const navigate = useNavigate();
-  const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId))!;
+  const currentUser = useApp((s) => s.currentUser());
+  const user = currentUser || { id: "guest", name: "Learner", adesuaId: "ADS-GUEST", photo: "" };
   const signOut = useApp((s) => s.signOut);
   const updateUser = useApp((s) => s.updateUser);
   const { hasAccess, ready: planReady } = useEntitlement();

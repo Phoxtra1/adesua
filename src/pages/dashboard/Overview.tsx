@@ -4,15 +4,16 @@ import { UserLayout } from "./UserLayout";
 import { BookOpen, Flame, Trophy, Star } from "lucide-react";
 
 export default function UserOverview() {
-  const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId))!;
+  const currentUser = useApp((s) => s.currentUser());
+  const user = currentUser || { name: "Learner", level: "SHS", institution: "Adesua Academy" };
   const allBooks = useApp((s) => s.books);
   const allCareers = useApp((s) => s.careers);
   const allScholarships = useApp((s) => s.scholarships);
   const allOpportunities = useApp((s) => s.opportunities);
-  const books = useMemo(() => allBooks.filter((b) => b.status === "published"), [allBooks]);
-  const careers = useMemo(() => allCareers.filter((c) => c.published), [allCareers]);
-  const scholarships = useMemo(() => allScholarships.filter((x) => x.published), [allScholarships]);
-  const opportunities = useMemo(() => allOpportunities.filter((x) => x.published), [allOpportunities]);
+  const books = useMemo(() => allBooks.filter((b) => b.status === "published" || (b as any).published !== false), [allBooks]);
+  const careers = useMemo(() => allCareers.filter((c) => c.published !== false), [allCareers]);
+  const scholarships = useMemo(() => allScholarships.filter((x) => x.published !== false), [allScholarships]);
+  const opportunities = useMemo(() => allOpportunities.filter((x) => x.published !== false), [allOpportunities]);
   const progress = useProgress();
 
   const stats = [
