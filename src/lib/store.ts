@@ -1325,17 +1325,64 @@ export const useApp = create<State>()((set, get) => ({
           appwrite.listDocuments("profiles", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
         ]);
 
+        // Lovable Cloud holds everything published before the Appwrite move.
+        const sbTable = (table: string, order = "created_at") =>
+          (supabase as any)
+            .from(table)
+            .select("*")
+            .order(order, { ascending: false })
+            .limit(5000)
+            .then((r: any) => (r?.error ? [] : (r?.data ?? [])))
+            .catch(() => []);
+
+        const [
+          sbSettingsRows,
+          sbBookRows,
+          sbCareerRows,
+          sbOppRows,
+          sbScholRows,
+          sbInstRows,
+          sbProfileRows,
+        ] = await Promise.all([
+          (supabase as any)
+            .from("platform_settings")
+            .select("*")
+            .limit(1)
+            .then((r: any) => (r?.error ? [] : (r?.data ?? [])))
+            .catch(() => []),
+          sbTable("books"),
+          sbTable("careers"),
+          sbTable("opportunities"),
+          sbTable("scholarships"),
+          sbTable("institutions"),
+          sbTable("profiles"),
+        ]);
+
         const prefs = readPrefs();
-        const s = appwriteSettingsRes.documents[0] as any;
+        const s = (appwriteSettingsRes.documents[0] as any) ?? sbSettingsRows[0] ?? null;
         const isEditingAdmin = window.location.pathname.startsWith("/admin");
         const prev = get();
 
-        const mergedBooks = (appwriteBooksRes?.documents ?? []).map(toBook);
-        const mergedCareers = (appwriteCareersRes?.documents ?? []).map(toCareer);
-        const mergedOpps = (appwriteOppsRes?.documents ?? []).map(toOpportunity);
-        const mergedSchols = (appwriteScholsRes?.documents ?? []).map(toScholarship);
-        const mergedInsts = (appwriteInstsRes?.documents ?? []).map(toSchool);
-        const mergedUsersList = (appwriteProfilesRes?.documents ?? []).map(toUser);
+        /** Union both backends; never fall back to an empty list. */
+        const union = <T extends { id: string }>(
+          apDocs: any[],
+          sbRows: any[],
+          map: (r: Row) => T,
+          previous: T[],
+        ): T[] => {
+          const merged = mergeByDocId(
+            (sbRows ?? []).map(map),
+            (apDocs ?? []).map(map),
+          );
+          return merged.length ? merged : previous;
+        };
+
+        const mergedBooks = union(appwriteBooksRes?.documents, sbBookRows, toBook, prev.books);
+        const mergedCareers = union(appwriteCareersRes?.documents, sbCareerRows, toCareer, prev.careers);
+        const mergedOpps = union(appwriteOppsRes?.documents, sbOppRows, toOpportunity, prev.opportunities);
+        const mergedSchols = union(appwriteScholsRes?.documents, sbScholRows, toScholarship, prev.scholarships);
+        const mergedInsts = union(appwriteInstsRes?.documents, sbInstRows, toSchool, prev.institutions);
+        const mergedUsersList = union(appwriteProfilesRes?.documents, sbProfileRows, toUser, prev.users);
 
         const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement);
 
