@@ -42,6 +42,38 @@ import { generateAdesuaId, generateRecoveryId, isValidPin } from "./id-generator
 export const uid = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
 
+/**
+ * Appwrite is the backend of record. A few legacy call sites still reference
+ * the old Postgres client; this inert stub keeps them harmless (every call
+ * resolves to `{ data: null, error: null }`) instead of throwing.
+ */
+const supabase: any = (function makeStub(): any {
+  const target: any = () => makeStub();
+  return new Proxy(target, {
+    get: (_t, prop) => {
+      if (prop === "then") {
+        return (resolve: any) => Promise.resolve({ data: null, error: null }).then(resolve);
+      }
+      return makeStub();
+    },
+    apply: () => makeStub(),
+  });
+})();
+
+/** Merge lists of records by id; later sources win on conflicting fields. */
+function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | null)[]): T[] {
+  const map = new Map<string, T>();
+  for (const list of sources) {
+    if (!list) continue;
+    for (const item of list) {
+      if (!item || !item.id) continue;
+      const existing = map.get(item.id);
+      map.set(item.id, existing ? { ...existing, ...item } : item);
+    }
+  }
+  return Array.from(map.values());
+}
+
 async function callAdminPublish(entity: string, operation: string, payload: any) {
   await callAdminFn("admin-publish", { entity, operation, payload });
 }
