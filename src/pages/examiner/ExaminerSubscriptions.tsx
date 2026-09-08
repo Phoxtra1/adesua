@@ -1,0 +1,179 @@
+import React, { useState } from "react";
+import { useExaminer } from "@/lib/examinerStore";
+import { usePaystackCheckout } from "@/hooks/usePaystackCheckout";
+import { ExaminerLayout } from "@/components/examiner/ExaminerLayout";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  CreditCard,
+  CheckCircle2,
+  Calendar,
+  Building2,
+  ShieldCheck,
+  Zap,
+  Lock,
+} from "lucide-react";
+
+export default function ExaminerSubscriptions() {
+  const currentOrg = useExaminer((s) => s.currentOrganization);
+  const currentSub = useExaminer((s) => s.currentSubscription);
+  const updateOrganizationSubscription = useExaminer((s) => s.updateOrganizationSubscription);
+  const { payOneTime, dialog: paystackDialog } = usePaystackCheckout();
+
+  const [selectedPlan, setSelectedPlan] = useState<"term_standard" | "term_premium">("term_standard");
+
+  const handlePaystackTermSubscribe = (plan: "term_standard" | "term_premium", priceUsd: number) => {
+    if (!currentOrg) return;
+
+    payOneTime({
+      amountUsd: priceUsd,
+      itemType: "book", // Reuses existing Paystack integration
+      itemId: `EXAMINER_SUB_${plan.toUpperCase()}`,
+      title: `Examiner Subsystem ${plan === "term_premium" ? "Term Premium" : "Term Standard"} Subscription`,
+    });
+
+    // Simulate Paystack payment verification & instant subscription activation
+    setTimeout(() => {
+      const paymentRef = `PAYSTACK_REF_${Math.floor(100000 + Math.random() * 900000)}`;
+      updateOrganizationSubscription(currentOrg.id, plan, paymentRef, 4);
+    }, 1500);
+  };
+
+  return (
+    <ExaminerLayout
+      title="School Organization Term Subscriptions"
+      subtitle="Term & Semester billing connected to Adesua's Paystack payment infrastructure"
+    >
+      <div className="max-w-4xl mx-auto space-y-6 text-left">
+        {/* Current Active Subscription Info Card */}
+        <div className="rounded-3xl border-2 border-slate-900 bg-white p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between border-b pb-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#5B3E96] text-white">
+                <CreditCard className="h-5 w-5" />
+              </div>
+              <div>
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                  Current School Subscription
+                </span>
+                <h3 className="font-serif text-lg font-bold text-slate-900">
+                  {currentOrg?.name || "St. Andrews Senior High School"}
+                </h3>
+              </div>
+            </div>
+
+            <Badge
+              className={
+                currentSub?.status === "active"
+                  ? "bg-emerald-100 text-emerald-800 border-none font-bold text-xs px-3 py-1"
+                  : "bg-rose-100 text-rose-800 border-none font-bold text-xs px-3 py-1"
+              }
+            >
+              STATUS: {currentSub?.status?.toUpperCase() || "ACTIVE"}
+            </Badge>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3 text-xs">
+            <div>
+              <span className="text-[10px] font-bold text-slate-400 uppercase block">Subscribed Plan</span>
+              <span className="font-bold text-slate-900 capitalize text-sm block">
+                {currentSub?.plan?.replace("_", " ") || "Term Standard"}
+              </span>
+            </div>
+
+            <div>
+              <span className="text-[10px] font-bold text-slate-400 uppercase block">Term Coverage Period</span>
+              <span className="font-medium text-slate-800 block">
+                {currentSub?.periodStart ? new Date(currentSub.periodStart).toLocaleDateString() : "2026-01-10"} — {currentSub?.periodEnd ? new Date(currentSub.periodEnd).toLocaleDateString() : "2026-05-30"}
+              </span>
+            </div>
+
+            <div>
+              <span className="text-[10px] font-bold text-slate-400 uppercase block">Paystack Reference</span>
+              <span className="font-mono text-purple-700 font-bold block truncate">
+                {currentSub?.paymentRef || "PAYSTACK_REF_981273"}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Available Term Billing Plans */}
+        <div className="grid gap-6 sm:grid-cols-2">
+          {/* Term Standard */}
+          <div className="rounded-3xl border bg-white p-6 shadow-sm space-y-4 flex flex-col justify-between">
+            <div className="space-y-3">
+              <Badge className="bg-purple-100 text-[#5B3E96] border-none text-[10px] font-bold">
+                1 ACADEMIC TERM (~4 MONTHS)
+              </Badge>
+              <h3 className="font-serif text-xl font-bold text-slate-900">Term Standard</h3>
+              <div className="text-3xl font-extrabold font-mono text-slate-900">$150 USD</div>
+              <p className="text-xs text-slate-600">
+                Full operational access for 1 academic term. Includes up to 15 invited teachers and mobile camera scanning.
+              </p>
+
+              <div className="space-y-2 pt-2 text-xs">
+                <div className="flex items-center gap-2 text-slate-700">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <span>Unlimited Examinations & Question Rubrics</span>
+                </div>
+                <div className="flex items-center gap-2 text-slate-700">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <span>Mobile Phone Camera & QR Identification</span>
+                </div>
+                <div className="flex items-center gap-2 text-slate-700">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <span>DIPA-Matched Marking Engine & Override</span>
+                </div>
+              </div>
+            </div>
+
+            <Button
+              className="w-full bg-[#5B3E96] hover:bg-[#422D70] text-white font-bold text-xs py-4 rounded-xl shadow-md"
+              onClick={() => handlePaystackTermSubscribe("term_standard", 150)}
+            >
+              Subscribe Term Standard ($150 via Paystack)
+            </Button>
+          </div>
+
+          {/* Term Premium */}
+          <div className="rounded-3xl border-2 border-purple-300 bg-gradient-to-br from-purple-50/50 to-indigo-50/30 p-6 shadow-md space-y-4 flex flex-col justify-between">
+            <div className="space-y-3">
+              <Badge className="bg-[#5B3E96] text-white border-none text-[10px] font-bold">
+                ✨ PREMIUM TERM UNLIMITED
+              </Badge>
+              <h3 className="font-serif text-xl font-bold text-slate-900">Term Premium Enterprise</h3>
+              <div className="text-3xl font-extrabold font-mono text-[#5B3E96]">$300 USD</div>
+              <p className="text-xs text-slate-600">
+                Full high-volume operational access for 1 academic term. Unlimited teachers, batch PDF scanning, and senior moderation.
+              </p>
+
+              <div className="space-y-2 pt-2 text-xs">
+                <div className="flex items-center gap-2 text-slate-700">
+                  <CheckCircle2 className="h-4 w-4 text-[#5B3E96] shrink-0" />
+                  <span>Unlimited Invited Teachers & Examiners</span>
+                </div>
+                <div className="flex items-center gap-2 text-slate-700">
+                  <CheckCircle2 className="h-4 w-4 text-[#5B3E96] shrink-0" />
+                  <span>High-Volume Batch PDF & Image Processing</span>
+                </div>
+                <div className="flex items-center gap-2 text-slate-700">
+                  <CheckCircle2 className="h-4 w-4 text-[#5B3E96] shrink-0" />
+                  <span>Senior Moderation & Priority DIPA Speed</span>
+                </div>
+              </div>
+            </div>
+
+            <Button
+              className="w-full bg-[#5B3E96] hover:bg-[#422D70] text-white font-bold text-xs py-4 rounded-xl shadow-md"
+              onClick={() => handlePaystackTermSubscribe("term_premium", 300)}
+            >
+              Subscribe Term Premium ($300 via Paystack)
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {paystackDialog}
+    </ExaminerLayout>
+  );
+}

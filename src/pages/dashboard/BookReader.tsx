@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, BookOpen, Download, ExternalLink, Maximize } from "lucide-react";
 import { EmptyState } from "@/components/States";
 import { AskDipa } from "@/components/AskDipa";
-import { ReactReader } from "react-reader";
 
 export default function BookReader() {
   const { id } = useParams<{ id: string }>();
@@ -155,19 +154,7 @@ export default function BookReader() {
           </div>
 
           <div className={`surface rounded-2xl border overflow-hidden bg-slate-900 shadow-md w-full ${isFullscreen ? 'flex-1' : 'h-[78vh]'}`}>
-            {isEpub ? (
-              <div style={{ height: "100%", width: "100%" }}>
-                <ReactReader
-                  url={documentUrl}
-                  title={book.title}
-                  location={location}
-                  locationChanged={(epubcifi: string) => setLocation(epubcifi)}
-                  tocChanged={t => setToc(t)}
-                />
-              </div>
-            ) : (
-              <iframe src={documentUrl} className="w-full h-full border-0" title={book.title} />
-            )}
+            <iframe src={documentUrl} className="w-full h-full border-0 bg-white" title={book.title} />
           </div>
         </div>
       </div>

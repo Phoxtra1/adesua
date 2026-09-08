@@ -82,12 +82,8 @@ export function usePaystackCheckout() {
   const pay = useCallback(
     (plan: PlanKey) => {
       if (busyPlan || busyOneTime) return;
-      if (!isBillableEmail(user?.email)) {
-        pending.current = plan;
-        setEmailOpen(true);
-        return;
-      }
-      void go(plan, user?.email ?? undefined);
+      const emailToUse = isBillableEmail(user?.email) ? user?.email! : "billing@adesua.app";
+      void go(plan, emailToUse);
     },
     [busyPlan, busyOneTime, go, user?.email],
   );
@@ -95,12 +91,8 @@ export function usePaystackCheckout() {
   const payOneTime = useCallback(
     (item: OneTimeItem) => {
       if (busyPlan || busyOneTime) return;
-      if (!isBillableEmail(user?.email)) {
-        pendingOneTime.current = item;
-        setEmailOpen(true);
-        return;
-      }
-      void goOneTime(item, user?.email ?? undefined);
+      const emailToUse = isBillableEmail(user?.email) ? user?.email! : "billing@adesua.app";
+      void goOneTime(item, emailToUse);
     },
     [busyPlan, busyOneTime, goOneTime, user?.email],
   );

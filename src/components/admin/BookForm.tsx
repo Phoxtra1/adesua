@@ -121,7 +121,11 @@ export function BookForm({ open, onOpenChange }: { open: boolean, onOpenChange: 
                 <SelectItem value="Poems">Poems</SelectItem>
                 <SelectItem value="Drama">Drama</SelectItem>
                 <SelectItem value="Stories">Stories</SelectItem>
-                <SelectItem value="General Books">General Books</SelectItem>
+                <SelectItem value="General Book">General Book</SelectItem>
+                <SelectItem value="ICT">ICT</SelectItem>
+                <SelectItem value="Law & Ethics">Law & Ethics</SelectItem>
+                <SelectItem value="L & G">L & G (Leadership & Governance)</SelectItem>
+                <SelectItem value="External Book">External Book</SelectItem>
               </SelectContent>
             </Select>
           </div>

@@ -1,0 +1,282 @@
+import React, { useState } from "react";
+import { Link, useNavigate, useLocation } from "react-router-dom";
+import { useExaminer } from "@/lib/examinerStore";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import logo from "@/assets/adesua-logo.png";
+import {
+  LayoutDashboard,
+  FileSpreadsheet,
+  Camera,
+  UploadCloud,
+  CheckSquare,
+  Sparkles,
+  Award,
+  CreditCard,
+  History,
+  Settings,
+  LogOut,
+  UserCheck,
+  Building2,
+  Sliders,
+  Palette,
+} from "lucide-react";
+
+interface ExaminerLayoutProps {
+  children: React.ReactNode;
+  title: string;
+  subtitle?: string;
+  actions?: React.ReactNode;
+}
+
+export function ExaminerLayout({
+  children,
+  title,
+  subtitle,
+  actions,
+}: ExaminerLayoutProps) {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const currentExaminer = useExaminer((s) => s.currentExaminer);
+  const currentOrg = useExaminer((s) => s.currentOrganization);
+  const currentSub = useExaminer((s) => s.currentSubscription);
+  const logoutExaminer = useExaminer((s) => s.logoutExaminer);
+
+  // School Customization State
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [schoolName, setSchoolName] = useState(currentOrg?.name || "St. Andrews Senior High School");
+  const [schoolMotto, setSchoolMotto] = useState("Excellence & Knowledge");
+  const [themeColor, setThemeColor] = useState("#5B3E96");
+
+  const roleLabels: Record<string, string> = {
+    platform_manager: "Platform Manager",
+    chief_examiner: "Chief Examiner",
+    examiner: "Subject Examiner",
+    scanner_operator: "Scanner Operator",
+    moderator: "Senior Moderator",
+    results_officer: "Results Officer",
+  };
+
+  const navItems = [
+    { label: "Dashboard", path: "/examiner/workspace", icon: LayoutDashboard, roles: [] },
+    { label: "Examinations", path: "/examiner/exams", icon: FileSpreadsheet, roles: ["chief_examiner", "platform_manager", "results_officer"] },
+    { label: "Script Scanner", path: "/examiner/scanner", icon: Camera, roles: ["scanner_operator", "chief_examiner", "examiner", "platform_manager"] },
+    { label: "Batch Upload", path: "/examiner/batch-upload", icon: UploadCloud, roles: ["scanner_operator", "chief_examiner", "platform_manager"] },
+    { label: "Marking Engine", path: "/examiner/marking", icon: CheckSquare, roles: ["examiner", "chief_examiner", "platform_manager"] },
+    { label: "Moderation", path: "/examiner/moderation", icon: Sparkles, roles: ["moderator", "chief_examiner", "platform_manager"] },
+    { label: "Results Release", path: "/examiner/results", icon: Award, roles: ["results_officer", "chief_examiner", "platform_manager"] },
+    { label: "Subscriptions", path: "/examiner/subscriptions", icon: CreditCard, roles: ["chief_examiner", "platform_manager"] },
+    { label: "Audit History", path: "/examiner/audit", icon: History, roles: ["chief_examiner", "platform_manager", "moderator"] },
+    { label: "Platform Console", path: "/examiner/admin", icon: Settings, roles: ["platform_manager"] },
+  ];
+
+  const handleLogout = () => {
+    logoutExaminer();
+    navigate("/examiner/auth");
+  };
+
+  return (
+    <div className="min-h-screen bg-[#FAF6F0] flex text-slate-900 font-sans antialiased">
+      {/* Sidebar Navigation */}
+      <aside className="w-64 bg-[#0F172A] text-slate-100 flex flex-col justify-between p-4 shadow-xl shrink-0">
+        <div className="space-y-6">
+          {/* Logo & Brand Header */}
+          <div className="p-3 bg-slate-900/80 rounded-2xl border border-slate-800 space-y-2">
+            <div className="flex items-center gap-2.5">
+              <img
+                src={logo}
+                alt="Adesua logo"
+                className="h-9 w-9 rounded-full object-cover shadow-sm border border-purple-400/30 shrink-0"
+              />
+              <div className="text-left">
+                <span className="font-serif text-base font-extrabold text-white block leading-tight">
+                  Adesua
+                </span>
+                <span className="text-[11px] text-purple-300 font-sans tracking-wide lowercase block">
+                  examiner system
+                </span>
+              </div>
+            </div>
+
+            {/* School / Institution Account Card (Primary Owner) */}
+            {currentOrg && (
+              <div className="pt-2 border-t border-slate-800 text-left space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">
+                    School Account Owner
+                  </span>
+                  <button
+                    onClick={() => setCustomizeOpen(true)}
+                    className="text-[9px] font-bold text-purple-300 hover:text-white flex items-center gap-1"
+                  >
+                    <Sliders className="h-3 w-3" /> Customize
+                  </button>
+                </div>
+                <div className="flex items-center gap-1.5 text-xs text-white font-bold">
+                  <Building2 className="h-3.5 w-3.5 text-purple-400 shrink-0" />
+                  <span className="truncate">{schoolName}</span>
+                </div>
+                <div className="flex items-center justify-between text-[10px] text-slate-400">
+                  <span>Term Status:</span>
+                  <Badge className={currentSub?.status === "active" ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[9px]" : "bg-rose-500/20 text-rose-300 border-rose-500/40 text-[9px]"}>
+                    {currentSub?.status === "active" ? "ACTIVE" : "EXPIRED"}
+                  </Badge>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Navigation Links */}
+          <nav className="space-y-1 text-left">
+            {navItems.map((item) => {
+              const active = location.pathname === item.path;
+              const hasRole = item.roles.length === 0 || (currentExaminer && item.roles.includes(currentExaminer.role));
+              if (!hasRole) return null;
+
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                    active
+                      ? "bg-[#5B3E96] text-white shadow-sm"
+                      : "text-slate-400 hover:bg-slate-800/80 hover:text-white"
+                  }`}
+                >
+                  <item.icon className={`h-4 w-4 ${active ? "text-white" : "text-slate-400"}`} />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* User Operator Card & Logout */}
+        <div className="pt-4 border-t border-slate-800 text-left space-y-3">
+          {currentExaminer && (
+            <div className="p-3 bg-slate-900 rounded-xl border border-slate-800 space-y-1">
+              <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">
+                Authorized Staff Operator
+              </div>
+              <div className="flex items-center gap-2">
+                <UserCheck className="h-4 w-4 text-purple-400 shrink-0" />
+                <span className="font-bold text-xs text-white truncate">{currentExaminer.name}</span>
+              </div>
+              <div className="flex items-center justify-between text-[10px] text-slate-400">
+                <span className="font-mono text-purple-300">{currentExaminer.examinerId}</span>
+                <span className="capitalize text-slate-300 font-semibold">
+                  {roleLabels[currentExaminer.role] || currentExaminer.role}
+                </span>
+              </div>
+            </div>
+          )}
+
+          <Button
+            variant="ghost"
+            onClick={handleLogout}
+            className="w-full text-slate-400 hover:text-rose-400 hover:bg-slate-900 text-xs font-bold flex items-center justify-start gap-2 py-2.5 rounded-xl"
+          >
+            <LogOut className="h-4 w-4" />
+            <span>Sign Out</span>
+          </Button>
+        </div>
+      </aside>
+
+      {/* Main Content Workspace */}
+      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+        {/* Top bar */}
+        <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 px-6 py-4 flex items-center justify-between shadow-xs">
+          <div className="text-left">
+            <h1 className="text-xl font-bold font-serif text-slate-900 tracking-tight">{title}</h1>
+            {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+          </div>
+
+          <div className="flex items-center gap-3">
+            {actions}
+          </div>
+        </header>
+
+        {/* Page Content */}
+        <main className="p-6 md:p-8 flex-1 space-y-6">{children}</main>
+
+        {/* Footer */}
+        <footer className="border-t border-slate-200 bg-white py-4 px-6 text-xs text-slate-500 text-left flex justify-between items-center">
+          <span>© 2026 Adesua Examiner System. Confidential Examination Subsystem.</span>
+          <span>School Code: {currentOrg?.code || "ST-ANDREWS"}</span>
+        </footer>
+      </div>
+
+      {/* SCHOOL BRANDING CUSTOMIZATION DIALOG */}
+      <Dialog open={customizeOpen} onOpenChange={setCustomizeOpen}>
+        <DialogContent className="sm:max-w-md bg-white p-6 rounded-3xl text-left">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-lg font-bold flex items-center gap-2">
+              <Palette className="h-5 w-5 text-purple-600" /> Customize School Profile & Branding
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Personalize your school profile, colors, and examination report themes.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2">
+            <div className="space-y-1">
+              <Label className="text-xs font-bold text-slate-800">School / Institution Name</Label>
+              <Input
+                value={schoolName}
+                onChange={(e) => setSchoolName(e.target.value)}
+                className="text-xs font-bold"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs font-bold text-slate-800">School Motto</Label>
+              <Input
+                value={schoolMotto}
+                onChange={(e) => setSchoolMotto(e.target.value)}
+                className="text-xs"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs font-bold text-slate-800">Primary Brand Theme Color</Label>
+              <div className="flex items-center gap-3 pt-1">
+                {["#5B3E96", "#1E3A8A", "#065F46", "#831843", "#9A3412"].map((c) => (
+                  <button
+                    key={c}
+                    onClick={() => setThemeColor(c)}
+                    style={{ backgroundColor: c }}
+                    className={`h-8 w-8 rounded-full border-2 transition-all ${
+                      themeColor === c ? "border-slate-900 scale-110 shadow-md" : "border-transparent"
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <Button
+              onClick={() => {
+                setCustomizeOpen(false);
+                alert("School profile & custom theme applied successfully!");
+              }}
+              className="w-full bg-[#5B3E96] text-white font-bold text-xs py-3 rounded-xl shadow-md mt-2"
+            >
+              Save School Profile Settings
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+export default ExaminerLayout;

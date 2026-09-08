@@ -56,6 +56,21 @@ import AdminSettings from "./pages/admin/Settings";
 import AdminFeedback from "./pages/admin/Feedback";
 import AdminDemoVideo from "./pages/admin/DemoVideo";
 
+// Examiner Subsystem pages & guards
+import { ExaminerGuard } from "./components/examiner/ExaminerGuard";
+import ExaminerAuth from "./pages/examiner/ExaminerAuth";
+import ExaminerLayout from "./components/examiner/ExaminerLayout";
+import ExaminerDashboard from "./pages/examiner/ExaminerDashboard";
+import ExamManagement from "./pages/examiner/ExamManagement";
+import PhoneScanner from "./pages/examiner/PhoneScanner";
+import BatchUploader from "./pages/examiner/BatchUploader";
+import MarkingEngine from "./pages/examiner/MarkingEngine";
+import ModerationWorkspace from "./pages/examiner/ModerationWorkspace";
+import ResultsManagement from "./pages/examiner/ResultsManagement";
+import ExaminerSubscriptions from "./pages/examiner/ExaminerSubscriptions";
+import ExaminerAuditTrail from "./pages/examiner/ExaminerAuditTrail";
+import ExaminerAdminConsole from "./pages/examiner/ExaminerAdminConsole";
+
 const queryClient = new QueryClient();
 
 function ThemeSync() {
@@ -263,6 +278,23 @@ const App = () => (
           <Route path="/admin/settings/preferences" element={<RequireAdmin><AdminSettings /></RequireAdmin>} />
           <Route path="/admin/settings/account" element={<RequireAdmin><AdminSettings /></RequireAdmin>} />
           <Route path="/admin/settings/audit-logs" element={<RequireAdmin><AdminSettings /></RequireAdmin>} />
+
+          {/* ADESUA EXAMINER SUBSYSTEM ROUTES */}
+          {/* Public / Landing or Auth */}
+          <Route path="/examiner" element={<ExaminerGuard allowUnauthenticated={true}><ExaminerAuth /></ExaminerGuard>} />
+          <Route path="/examiner/auth" element={<ExaminerGuard allowUnauthenticated={true}><ExaminerAuth /></ExaminerGuard>} />
+          
+          {/* Authenticated Examiner Workspace */}
+          <Route path="/examiner/workspace" element={<ExaminerGuard><ExaminerDashboard /></ExaminerGuard>} />
+          <Route path="/examiner/exams" element={<ExaminerGuard allowedRoles={['chief_examiner', 'senior_examiner', 'platform_admin']}><ExamManagement /></ExaminerGuard>} />
+          <Route path="/examiner/scanner" element={<ExaminerGuard><PhoneScanner /></ExaminerGuard>} />
+          <Route path="/examiner/batch-upload" element={<ExaminerGuard><BatchUploader /></ExaminerGuard>} />
+          <Route path="/examiner/marking" element={<ExaminerGuard><MarkingEngine /></ExaminerGuard>} />
+          <Route path="/examiner/moderation" element={<ExaminerGuard allowedRoles={['chief_examiner', 'senior_examiner', 'platform_admin']}><ModerationWorkspace /></ExaminerGuard>} />
+          <Route path="/examiner/results" element={<ExaminerGuard allowedRoles={['chief_examiner', 'senior_examiner', 'platform_admin']}><ResultsManagement /></ExaminerGuard>} />
+          <Route path="/examiner/subscriptions" element={<ExaminerGuard allowedRoles={['chief_examiner', 'school_admin', 'platform_admin']}><ExaminerSubscriptions /></ExaminerGuard>} />
+          <Route path="/examiner/audit" element={<ExaminerGuard allowedRoles={['chief_examiner', 'senior_examiner', 'platform_admin']}><ExaminerAuditTrail /></ExaminerGuard>} />
+          <Route path="/examiner/admin" element={<ExaminerGuard allowedRoles={['platform_admin']}><ExaminerAdminConsole /></ExaminerGuard>} />
 
           {/* Catch-all Not Found Route */}
           <Route path="*" element={<NotFound />} />

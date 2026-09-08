@@ -594,7 +594,7 @@ export default function AdminMaterials() {
                   className="w-full h-10 px-3 border rounded-md bg-background text-xs font-medium"
                 >
                   <option value="">Select a category…</option>
-                  {LIBRARY_CATEGORIES.filter(c => !["novels", "poems", "drama", "stories", "general"].includes(c.key)).map((c) => (
+                  {LIBRARY_CATEGORIES.map((c) => (
                     <option key={c.key} value={c.value}>{c.label}</option>
                   ))}
                 </select>

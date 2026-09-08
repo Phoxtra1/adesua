@@ -526,3 +526,183 @@ export interface UserFeedback {
   adminNotes?: string;
 }
 
+/* ==========================================================================
+ * ADESUA EXAMINER SYSTEM DATA TYPES
+ * ========================================================================== */
+
+export type ExaminerRole =
+  | "platform_manager"
+  | "chief_examiner"
+  | "examiner"
+  | "scanner_operator"
+  | "moderator"
+  | "results_officer";
+
+export interface ExaminerUser {
+  id: string;
+  examinerId: string; // e.g. EX-892341
+  name: string;
+  email?: string;
+  pin: string; // 6-digit PIN
+  recoveryCode: string;
+  organizationId: string; // School/Org ID
+  organizationName?: string;
+  role: ExaminerRole;
+  status: "active" | "suspended" | "pending";
+  createdAt: string;
+  lastLogin?: string;
+}
+
+export interface ExaminerOrganization {
+  id: string;
+  name: string;
+  code: string;
+  country: string;
+  address?: string;
+  chiefExaminerId: string;
+  subscriptionPlan: "none" | "term_standard" | "term_premium" | "annual_enterprise";
+  subscriptionStatus: "active" | "expired" | "pending";
+  subscriptionStart?: string;
+  subscriptionEnd?: string;
+  createdAt: string;
+}
+
+export interface ExaminerSubscription {
+  id: string;
+  organizationId: string;
+  plan: string;
+  amountUsd: number;
+  status: "active" | "expired" | "pending";
+  paymentRef?: string;
+  periodStart: string;
+  periodEnd: string;
+  createdAt: string;
+}
+
+export type ExaminationStatus =
+  | "draft"
+  | "ready"
+  | "processing"
+  | "marking"
+  | "moderation"
+  | "completed"
+  | "results_ready"
+  | "released";
+
+export type ExamType =
+  | "mid_term"
+  | "final_term"
+  | "mock"
+  | "standardized"
+  | "continuous_assessment";
+
+export interface ExamQuestion {
+  id: string;
+  examId: string;
+  questionNumber: number;
+  title: string;
+  maxMarks: number;
+  markingScheme: string;
+  rubrics?: string[];
+  assignedExaminerId?: string;
+}
+
+export interface ExamCandidate {
+  id: string;
+  examId: string;
+  candidateId: string; // e.g. AD26-0047
+  name: string;
+  classLevel: string;
+  seatNumber?: string;
+  qrCodeData: string;
+}
+
+export interface ScriptPage {
+  id: string;
+  scriptId: string;
+  pageNumber: number;
+  imageUrl: string;
+  qrDetected: boolean;
+  detectedCandidateId?: string;
+  detectedQuestionId?: string;
+  status: "valid" | "flagged" | "missing" | "unclear";
+}
+
+export interface ExamScript {
+  id: string; // e.g. SCR-8F72K91
+  examId: string;
+  candidateId: string;
+  subject: string;
+  status: "scanned" | "processing" | "marking" | "moderated" | "completed";
+  pages: ScriptPage[];
+  pagesCount: number;
+  qrData: string;
+  flagged: boolean;
+  flagReason?: string;
+  scannedAt: string;
+  scannedBy?: string;
+}
+
+export interface MarkingItem {
+  id: string;
+  examId: string;
+  scriptId: string;
+  questionId: string;
+  candidateId: string;
+  questionTitle: string;
+  maxMarks: number;
+  studentAnswerText?: string;
+  studentAnswerImage?: string;
+  dipaSuggestedMark?: number;
+  dipaConfidence?: number; // 0 - 100
+  dipaReasoning?: string;
+  dipaSatisfiedCriteria?: string[];
+  examinerMark?: number;
+  examinerComments?: string;
+  status: "pending" | "dipa_evaluated" | "examiner_marked" | "moderated" | "unclear_handwriting";
+  claimedBy?: string;
+  claimedAt?: string;
+  markedAt?: string;
+}
+
+export interface ModerationRecord {
+  id: string;
+  examId: string;
+  scriptId: string;
+  questionId: string;
+  originalMark: number;
+  moderatedMark: number;
+  moderatorId: string;
+  moderatorName: string;
+  comments: string;
+  status: "pending" | "approved" | "rejected";
+  createdAt: string;
+}
+
+export interface ExamResult {
+  id: string;
+  examId: string;
+  candidateId: string;
+  candidateName: string;
+  subject: string;
+  totalMarks: number;
+  maxTotalMarks: number;
+  percentage: number;
+  grade: string; // e.g. A1, B2, C3
+  status: "draft" | "verified" | "approved" | "released";
+  approvedBy?: string;
+  approvedAt?: string;
+}
+
+export interface ExaminerAuditLog {
+  id: string;
+  examId?: string;
+  organizationId?: string;
+  actorId: string;
+  actorName: string;
+  actorRole: ExaminerRole;
+  action: string;
+  details: string;
+  timestamp: string;
+}
+

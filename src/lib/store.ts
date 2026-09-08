@@ -2205,11 +2205,10 @@ export const useApp = create<State>()((set, get) => ({
     writeCache({ ...readCache(), books: nextBooks });
   },
   removeBook: async (id) => {
-    const current = get().books;
-    const existing = current.find((x) => x.id === id);
-    if (!existing) return;
-    const updated = { ...existing, status: "draft" as const };
-    await get().saveBook(updated);
+    await purgeRecord("books", "book", id);
+    const nextBooks = get().books.filter((x) => x.id !== id);
+    set({ books: nextBooks });
+    writeCache({ ...readCache(), books: nextBooks });
   },
   saveCareer: async (c) => {
     const current = get().careers;
@@ -2222,11 +2221,10 @@ export const useApp = create<State>()((set, get) => ({
     writeCache({ ...readCache(), careers: nextCareers });
   },
   removeCareer: async (id) => {
-    const current = get().careers;
-    const existing = current.find((x) => x.id === id);
-    if (!existing) return;
-    const updated = { ...existing, published: false };
-    await get().saveCareer(updated);
+    await purgeRecord("careers", "career", id);
+    const nextCareers = get().careers.filter((x) => x.id !== id);
+    set({ careers: nextCareers });
+    writeCache({ ...readCache(), careers: nextCareers });
   },
   saveOpportunity: async (o) => {
     const opps = get().opportunities;
@@ -2239,11 +2237,10 @@ export const useApp = create<State>()((set, get) => ({
     writeCache({ ...readCache(), opportunities: nextOpps });
   },
   removeOpportunity: async (id) => {
-    const current = get().opportunities;
-    const existing = current.find((x) => x.id === id);
-    if (!existing) return;
-    const updated = { ...existing, published: false, status: "draft" };
-    await get().saveOpportunity(updated as any);
+    await purgeRecord("opportunities", "opportunity", id);
+    const nextOpps = get().opportunities.filter((x) => x.id !== id);
+    set({ opportunities: nextOpps });
+    writeCache({ ...readCache(), opportunities: nextOpps });
   },
   addOpportunity: async (o) => {
     await get().saveOpportunity(o);
@@ -2268,11 +2265,10 @@ export const useApp = create<State>()((set, get) => ({
     writeCache({ ...readCache(), scholarships: nextSchols });
   },
   removeScholarship: async (id) => {
-    const current = get().scholarships;
-    const existing = current.find((x) => x.id === id);
-    if (!existing) return;
-    const updated = { ...existing, published: false, status: "draft" };
-    await get().saveScholarship(updated as any);
+    await purgeRecord("scholarships", "scholarship", id);
+    const nextSchols = get().scholarships.filter((x) => x.id !== id);
+    set({ scholarships: nextSchols });
+    writeCache({ ...readCache(), scholarships: nextSchols });
   },
 
   /* ------------------------ Scholarship Intel ------------------------ */
@@ -2480,11 +2476,10 @@ export const useApp = create<State>()((set, get) => ({
     writeCache({ ...readCache(), institutions: nextInsts });
   },
   removeInstitution: async (id) => {
-    const current = get().institutions;
-    const existing = current.find((x) => x.id === id);
-    if (!existing) return;
-    const updated = { ...existing, published: false, status: "draft" };
-    await get().saveInstitution(updated as any);
+    await purgeRecord("institutions", "school", id);
+    const nextInsts = get().institutions.filter((x) => x.id !== id);
+    set({ institutions: nextInsts });
+    writeCache({ ...readCache(), institutions: nextInsts });
   },
 
   /* ------------------------ Institution Intel ------------------------ */

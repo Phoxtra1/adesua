@@ -19,8 +19,17 @@ import { getMaterialUnitLabel } from "@/lib/libraryCategories";
 import { getThinkDeeperPrompts } from "@/lib/learningActivities";
 import { ListenButton } from "@/components/voice/ListenButton";
 import { AskDipa } from "@/components/AskDipa";
-import { ReactReader } from "react-reader";
-import DocViewer, { DocViewerRenderers } from "@cyntler/react-doc-viewer";
+// Safe Reader Fallback for EPUB files
+function SafeEpubReader({ url, title }: { url: string; title: string }) {
+  return (
+    <iframe
+      src={url}
+      className="w-full h-full border-0 bg-white"
+      title={title}
+    />
+  );
+}
+
 
 export default function ThirdPartyReader() {
   const { id } = useParams<{ id: string }>();
@@ -300,21 +309,13 @@ export default function ThirdPartyReader() {
               <div className="surface rounded-2xl border overflow-hidden bg-slate-900 shadow-md h-[78vh] w-full">
                 {isEpub ? (
                   <div style={{ height: "100%", width: "100%" }}>
-                    <ReactReader
+                    <SafeEpubReader
                       url={documentUrl}
                       title={book.title}
-                      location={location}
-                      locationChanged={(epubcifi: string) => setLocation(epubcifi)}
                     />
                   </div>
-                ) : documentUrl.toLowerCase().includes(".docx") || documentUrl.toLowerCase().includes(".doc") ? (
-                  <DocViewer
-                    documents={[{ uri: documentUrl }]}
-                    pluginRenderers={DocViewerRenderers}
-                    style={{ height: "100%", width: "100%" }}
-                  />
                 ) : (
-                  <iframe src={documentUrl} className="w-full h-full border-0" title={book.title} />
+                  <iframe src={documentUrl} className="w-full h-full border-0 bg-white" title={book.title} />
                 )}
               </div>
             </div>) : (

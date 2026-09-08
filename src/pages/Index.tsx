@@ -168,6 +168,14 @@ export default function Index() {
               <span>Referral</span>
               <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-[#E87A24] transition-all duration-300 group-hover:w-full" />
             </Link>
+            <Link
+              to="/examiner"
+              className="relative text-sm font-bold text-[#5B3E96] hover:text-[#0F172A] transition-colors duration-200 py-1.5 group font-sans flex items-center gap-1.5"
+            >
+              <ShieldCheck className="h-4 w-4 text-[#5B3E96]" />
+              <span>Examiner</span>
+              <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-[#5B3E96] transition-all duration-300 group-hover:w-full" />
+            </Link>
             <Button
               className="rounded-full bg-[#E87A24] hover:bg-[#0F172A] text-white px-6 py-2.5 text-sm font-bold shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 active:scale-95"
               onClick={() => open("signup")}
