@@ -118,15 +118,15 @@ export default function BookReader() {
             </div>
           )}
 
-          {/* Ask Dipa */}
+          {/* Ask Dipa Assistant */}
           <div className="border-t pt-4 space-y-2">
             <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-              Assistant
+              Literature Assistant
             </p>
             <AskDipa
               book={book}
-              topic={`${book.title} - Book Reading`}
-              label="Ask Dipa AI ✨"
+              topic={`${book.title} — Literary Terms, Stanzas & Analysis`}
+              label="Ask Dipa Assistant ✨"
               className="w-full justify-start text-xs bg-[#5B3E96] hover:bg-[#473076]"
             />
           </div>

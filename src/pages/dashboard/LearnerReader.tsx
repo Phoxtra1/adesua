@@ -7,11 +7,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import { DipaChat } from "@/components/DipaChat";
-import { ArrowLeft, ArrowRight, Sparkles, CheckCircle, Brain, BookOpen, Lightbulb, Save, Wrench, FileText, ExternalLink } from "lucide-react";
+import { ArrowLeft, ArrowRight, Sparkles, CheckCircle, Brain, BookOpen, Lightbulb, Save, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
-import { LiteratureReflectionSection } from "@/components/interactive/LiteratureReflectionSection";
 import { ApplySolveSection } from "@/components/interactive/ApplySolveSection";
 import { RichText } from "@/components/RichText";
 import { splitIntoLessons, cleanChapterTitle } from "@/lib/contentFormat";
@@ -19,19 +19,8 @@ import { getMaterialUnitLabel } from "@/lib/libraryCategories";
 import { getThinkDeeperPrompts } from "@/lib/learningActivities";
 import { ListenButton } from "@/components/voice/ListenButton";
 import { AskDipa } from "@/components/AskDipa";
-// Safe Reader Fallback for EPUB files
-function SafeEpubReader({ url, title }: { url: string; title: string }) {
-  return (
-    <iframe
-      src={url}
-      className="w-full h-full border-0 bg-white"
-      title={title}
-    />
-  );
-}
 
-
-export default function ThirdPartyReader() {
+export default function LearnerReader() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -46,23 +35,6 @@ export default function ThirdPartyReader() {
   const userLevel = currentUser?.level || book?.level || "JHS";
   const [currentChapter, setCurrentChapter] = useState(0);
 
-  const documentUrl = useMemo(() => {
-    if (!book) return null;
-    const candidate = book.externalUrl || book.fileName;
-    if (!candidate) return null;
-    if (candidate) {
-      return candidate;
-    }
-    return null;
-  }, [book]);
-
-  const isEpub = useMemo(() => {
-    return documentUrl?.toLowerCase().includes(".epub");
-  }, [documentUrl]);
-
-  const [viewMode, setViewMode] = useState<"pdf" | "text">("text");
-  const [location, setLocation] = useState<string | number>(0);
-
   // Dipa / practice state
   const [thinkDeeperOpen, setThinkDeeperOpen] = useState(false);
   const [practiceOpen, setPracticeOpen] = useState(false);
@@ -71,8 +43,8 @@ export default function ThirdPartyReader() {
   const [reflections, setReflections] = useState<Record<string, string>>({});
 
   /**
-   * Chapters/sections always come from the full authored material. Structured lessons
-   * are used when present; otherwise the raw content is split (never trimmed).
+   * Lessons/sections are parsed from authored content. Structured lessons
+   * are used when present; otherwise raw text is split dynamically into lessons.
    */
   const chapters = useMemo(() => {
     if (!book) return [];
@@ -84,7 +56,7 @@ export default function ThirdPartyReader() {
           name?: string;
           heading?: string;
         };
-        const rawTitle = String(legacy.title ?? legacy.name ?? legacy.heading ?? `Chapter ${index + 1}`).trim();
+        const rawTitle = String(legacy.title ?? legacy.name ?? legacy.heading ?? `Lesson ${index + 1}`).trim();
         return {
           title: cleanChapterTitle(rawTitle),
           body: String(legacy.body ?? legacy.content ?? legacy.text ?? "").trim(),
@@ -105,11 +77,11 @@ export default function ThirdPartyReader() {
     return [{ title: "Main Content", body: book.description ?? "" }];
   }, [book]);
 
-  const unitLabel = book ? getMaterialUnitLabel(book.category, book.title) : "Section";
+  const unitLabel = book ? getMaterialUnitLabel(book.category, book.title) : "Lesson";
   const totalChapters = chapters.length;
   const currentText = chapters[Math.min(currentChapter, Math.max(totalChapters - 1, 0))];
 
-  /** Dynamic Dipa prompts tailored to subject, level & active chapter */
+  /** Dynamic Dipa prompts tailored to subject, level & active lesson */
   const thinkDeeperPrompts = useMemo(() => {
     if (!book) return [];
     return getThinkDeeperPrompts(book, currentText, userLevel);
@@ -135,18 +107,10 @@ export default function ThirdPartyReader() {
   if (!book) {
     return (
       <UserLayout activeKey="library">
-        <EmptyState title="Book not found" description="The study material you requested could not be located." />
+        <EmptyState title="Learning Material Not Found" description="The study material you requested could not be located." />
       </UserLayout>
     );
   }
-
-  const isThirdPartyLiterature =
-    book.kind === "third_party" ||
-    ["novel", "novels", "poem", "poems", "drama", "storybook", "storybooks", "literature"].some(
-      (k) =>
-        book.category?.toLowerCase().includes(k) ||
-        book.title?.toLowerCase().includes(k)
-    );
 
   const goTo = (idx: number) => {
     const target = Math.min(Math.max(idx, 0), Math.max(totalChapters - 1, 0));
@@ -190,30 +154,6 @@ export default function ThirdPartyReader() {
           <ArrowLeft className="h-4 w-4 mr-2" /> Back to Library
         </Button>
         <div className="flex items-center gap-3">
-          {documentUrl && (
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border">
-              <Button
-                variant={viewMode === "text" ? "default" : "ghost"}
-                size="sm"
-                onClick={() => setViewMode("text")}
-                className={`text-xs h-7 px-2.5 font-bold rounded-lg ${
-                  viewMode === "text" ? "bg-[#1E3A8A] text-white" : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <BookOpen className="h-3.5 w-3.5 mr-1" /> Text Reader
-              </Button>
-              <Button
-                variant={viewMode === "pdf" ? "default" : "ghost"}
-                size="sm"
-                onClick={() => setViewMode("pdf")}
-                className={`text-xs h-7 px-2.5 font-bold rounded-lg ${
-                  viewMode === "pdf" ? "bg-[#1E3A8A] text-white" : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <FileText className="h-3.5 w-3.5 mr-1" /> PDF Document
-              </Button>
-            </div>
-          )}
           <ListenButton
             contentId={`${book.id}_ch${currentChapter}`}
             title={currentText?.title || book.title}
@@ -232,29 +172,26 @@ export default function ThirdPartyReader() {
       <div className="grid gap-6 lg:grid-cols-4 items-start">
         {/* Table of Contents / Sidebar */}
         <aside className="surface p-5 rounded-2xl border bg-card lg:sticky lg:top-4 space-y-4">
-          {/* Book Cover Banner */}
+          {/* Cover Banner */}
           {book.cover ? (
             <div className="overflow-hidden rounded-xl border bg-slate-100 shadow-xs">
               <img src={book.cover} alt={book.title} className="h-44 w-full object-cover" />
             </div>
-          ) : isThirdPartyLiterature && (
+          ) : (
             <div className="rounded-xl border border-purple-200 bg-gradient-to-br from-[#5B3E96] to-[#3B2568] p-4 text-white shadow-xs text-center">
               <BookOpen className="h-7 w-7 mx-auto mb-1.5 text-purple-200" />
               <p className="font-serif font-bold text-xs line-clamp-2">{book.title}</p>
-              <p className="text-[10px] text-purple-200 mt-0.5">{book.author || "Third-Party Publication"}</p>
+              <p className="text-[10px] text-purple-200 mt-0.5">{book.author || "Adesua Editorial"}</p>
             </div>
           )}
 
           <div>
-            <h2 className="font-bold text-sm tracking-wide uppercase text-slate-800 mb-3">Table of Contents</h2>
+            <h2 className="font-bold text-sm tracking-wide uppercase text-slate-800 mb-3">Course Curriculum</h2>
             <div className="space-y-1 max-h-[45vh] overflow-y-auto pr-1">
               {chapters.map((ch, idx) => (
                 <button
                   key={idx}
-                  onClick={() => {
-                    goTo(idx);
-
-                  }}
+                  onClick={() => goTo(idx)}
                   className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
                     idx === currentChapter
                       ? "bg-[#1E3A8A]/10 text-[#1E3A8A] font-bold border-l-2 border-[#1E3A8A]"
@@ -270,7 +207,7 @@ export default function ThirdPartyReader() {
           {/* Companion activities */}
           <div className="border-t pt-4 space-y-2">
             <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-              Interactive Companions
+              Learning Companions
             </p>
             <AskDipa
               book={book}
@@ -285,7 +222,7 @@ export default function ThirdPartyReader() {
               className="w-full text-xs gap-1.5 justify-start text-[#1E3A8A] border-[#1E3A8A]/30 hover:bg-[#1E3A8A] hover:text-white hover:border-[#1E3A8A] transition-all"
               onClick={() => setThinkDeeperOpen(true)}
             >
-              <Brain className="h-3.5 w-3.5" /> Dipa
+              <Brain className="h-3.5 w-3.5" /> Dipa Socratic Reflection
             </Button>
             <Button
               variant="outline"
@@ -293,66 +230,35 @@ export default function ThirdPartyReader() {
               className="w-full text-xs gap-1.5 justify-start text-slate-700 hover:bg-[#1E3A8A] hover:text-white hover:border-[#1E3A8A] transition-all"
               onClick={() => setPracticeOpen(true)}
             >
-              <Wrench className="h-3.5 w-3.5 text-amber-500" />
-              {isThirdPartyLiterature ? "Reflection & Discussion" : "Apply It & Challenge"}
+              <Wrench className="h-3.5 w-3.5 text-amber-500" /> Apply It & Challenge
             </Button>
           </div>
         </aside>
 
         {/* Reading Pane */}
         <div className="lg:col-span-3 space-y-4">
-          {viewMode === "pdf" && documentUrl ? (
-            <div className="space-y-4">
-              <div className="surface p-4 rounded-2xl border bg-card flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h1 className="font-serif text-xl font-bold text-slate-900">{book.title}</h1>
-                  <p className="text-xs text-muted-foreground mt-0.5">{isThirdPartyLiterature ? "Third-Party Publication" : "Original Author PDF Document"} · {book.category}</p>
+          <article className="surface p-6 sm:p-8 rounded-2xl border bg-card min-h-[60vh] space-y-6">
+            <div className="border-b pb-4 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2 mb-1.5">
+                  <Badge variant="outline" className="text-[10px] font-bold uppercase tracking-wider text-[#1E3A8A] bg-blue-50 border-blue-200">
+                    {unitLabel} {currentChapter + 1} of {totalChapters}
+                  </Badge>
+                  <span className="text-xs text-muted-foreground">• {book.category}</span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <a href={documentUrl} target="_blank" rel="noopener noreferrer">
-                    <Button variant="outline" size="sm" className="text-xs gap-1.5 font-bold">
-                      <ExternalLink className="h-3.5 w-3.5" /> Fullscreen / Download
-                    </Button>
-                  </a>
-                </div>
-              </div>
-              <div className="surface rounded-2xl border overflow-hidden bg-slate-900 shadow-md h-[78vh] w-full">
-                {isEpub ? (
-                  <div style={{ height: "100%", width: "100%" }}>
-                    <SafeEpubReader
-                      url={documentUrl}
-                      title={book.title}
-                    />
-                  </div>
-                ) : (
-                  <iframe src={documentUrl} className="w-full h-full border-0 bg-white" title={book.title} />
-                )}
+                <h1 className="font-serif text-2xl font-bold text-slate-900">{currentText?.title || book.title}</h1>
+                <p className="text-xs text-muted-foreground mt-1">by {book.author || "Adesua Editorial"}</p>
               </div>
             </div>
-          ) : (
-            <article className="surface p-6 sm:p-8 rounded-2xl border bg-card min-h-[60vh] space-y-6">
-              <div className="border-b pb-4 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#1E3A8A] bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full">
-                      {unitLabel} {currentChapter + 1} of {totalChapters}
-                    </span>
-                    <span className="text-xs text-muted-foreground">• {book.category}</span>
-                  </div>
-                  <h1 className="font-serif text-2xl font-bold text-slate-900">{currentText?.title || book.title}</h1>
-                  <p className="text-xs text-muted-foreground mt-1">by {book.author || "Adesua Editorial"}</p>
-                </div>
-              </div>
 
-              <div className="prose prose-slate max-w-none text-sm leading-relaxed text-slate-800">
-                {currentText?.body ? (
-                  <RichText content={currentText.body} />
-                ) : (
-                  <p className="text-slate-500 italic">No text content available for this section.</p>
-                )}
-              </div>
-            </article>
-          )}
+            <div className="prose prose-slate max-w-none text-sm leading-relaxed text-slate-800">
+              {currentText?.body ? (
+                <RichText content={currentText.body} />
+              ) : (
+                <p className="text-slate-500 italic">No text content available for this lesson section.</p>
+              )}
+            </div>
+          </article>
 
           {/* Bottom Lesson Navigation */}
           <div className="surface p-4 rounded-2xl border bg-card flex items-center justify-between">
@@ -374,27 +280,22 @@ export default function ThirdPartyReader() {
         </div>
       </div>
 
-      {/* Apply It / Challenge / Reflection dialog */}
+      {/* Apply It & Challenge Dialog */}
       <Dialog open={practiceOpen} onOpenChange={setPracticeOpen}>
         <DialogContent className="sm:max-w-3xl max-h-[88vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="display flex items-center gap-2 text-lg font-bold text-[#1E3A8A]">
-              <Wrench className="h-5 w-5 text-amber-500" />
-              {isThirdPartyLiterature ? "Reflection & Discussion" : "Apply It & Challenge"}
+              <Wrench className="h-5 w-5 text-amber-500" /> Apply It & Challenge
             </DialogTitle>
             <DialogDescription className="text-xs">
               Interactive practice tuned for “{currentText?.title}”.
             </DialogDescription>
           </DialogHeader>
-          {isThirdPartyLiterature ? (
-            <LiteratureReflectionSection book={book} lesson={currentText} />
-          ) : (
-            <ApplySolveSection book={book} lesson={currentText} />
-          )}
+          <ApplySolveSection book={book} lesson={currentText} />
         </DialogContent>
       </Dialog>
 
-      {/* Dipa Dialog */}
+      {/* Dipa Socratic Dialog */}
       <Dialog open={thinkDeeperOpen} onOpenChange={setThinkDeeperOpen}>
         <DialogContent className="sm:max-w-2xl max-h-[88vh] overflow-y-auto">
           <DialogHeader>
@@ -418,7 +319,7 @@ export default function ThirdPartyReader() {
                 value="dipa"
                 className="text-xs font-bold gap-1 rounded-lg transition-all hover:bg-[#1E3A8A] hover:text-white data-[state=active]:bg-[#1E3A8A] data-[state=active]:text-white"
               >
-                <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Ask Dipa AI
+                <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Ask Dipa
               </TabsTrigger>
               <TabsTrigger
                 value="notes"
@@ -467,15 +368,15 @@ export default function ThirdPartyReader() {
               </Button>
             </TabsContent>
 
-            {/* Ask Dipa AI Tutor Tab */}
+            {/* Ask Dipa Tab */}
             <TabsContent value="dipa">
               <DipaChat
                 bookId={book.id}
-                initialPrompt={`Hi! I am Dipa. We are looking at Chapter ${currentChapter + 1}: "${currentText?.title}" (${thinkDeeperPrompts[0]?.levelLabel || userLevel}). What concept or real-world problem would you like me to explain further?`}
+                initialPrompt={`Hi! I am Dipa. We are looking at Lesson ${currentChapter + 1}: "${currentText?.title}" (${thinkDeeperPrompts[0]?.levelLabel || userLevel}). What concept or real-world problem would you like me to explain further?`}
               />
             </TabsContent>
 
-            {/* My Chapter Notes Tab */}
+            {/* My Lesson Notes Tab */}
             <TabsContent value="notes" className="space-y-3">
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold">Personal Takeaways for "{currentText?.title}"</Label>
