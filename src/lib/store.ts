@@ -1654,7 +1654,7 @@ export const useApp = create<State>()((set, get) => ({
 
     if (!foundUser) {
       try {
-        const { data: sbProfile } = // await supabase
+        const { data: sbProfile } = await (supabase as any)
           .from("profiles")
           .select("*")
           .eq("adesua_id", clean)
@@ -1824,7 +1824,7 @@ export const useApp = create<State>()((set, get) => ({
       const rpcErr = null;
 
       if (rpcErr) {
-        const { data: updatedRows, error: directErr } = // await supabase
+        const { data: updatedRows, error: directErr } = await (supabase as any)
           .from("profiles")
           .update({ status, updated_at: new Date().toISOString() })
           .eq("id", id)
@@ -1839,7 +1839,7 @@ export const useApp = create<State>()((set, get) => ({
     }
 
     // Read the status back from the server before mutating local state
-    const { data: readBack, error: readBackErr } = // await supabase
+    const { data: readBack, error: readBackErr } = await (supabase as any)
       .from("profiles")
       .select("status")
       .eq("id", id)
@@ -2034,7 +2034,7 @@ export const useApp = create<State>()((set, get) => ({
           bucket: "verification",
           path,
         });
-        const { error: tokenErr } = // await supabase.storage
+        const { error: tokenErr } = await (supabase as any).storage
           .from("verification")
           .uploadToSignedUrl(path, signed.token, file);
         if (tokenErr) throw new Error(tokenErr.message);
