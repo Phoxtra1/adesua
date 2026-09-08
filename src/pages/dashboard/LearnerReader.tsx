@@ -43,38 +43,102 @@ export default function LearnerReader() {
   const [reflections, setReflections] = useState<Record<string, string>>({});
 
   /**
-   * Lessons/sections are parsed from authored content. Structured lessons
-   * are used when present; otherwise raw text is split dynamically into lessons.
+   * Lessons/sections are parsed from authored content. Inspects lessons, sourceSections,
+   * raw text, and description in sequence to ensure all published materials display their main content.
    */
   const chapters = useMemo(() => {
     if (!book) return [];
-    const structured = (book.lessons ?? [])
-      .map((lesson, index) => {
-        const legacy = lesson as typeof lesson & {
-          content?: string;
-          text?: string;
-          name?: string;
-          heading?: string;
-        };
-        const rawTitle = String(legacy.title ?? legacy.name ?? legacy.heading ?? `Lesson ${index + 1}`).trim();
-        return {
-          title: cleanChapterTitle(rawTitle),
-          body: String(legacy.body ?? legacy.content ?? legacy.text ?? "").trim(),
-        };
-      })
-      .filter((lesson) => lesson.body.length || lesson.title.length);
-    const rawText = (book.raw ?? "").trim();
 
-    const withBody = structured.filter((l) => (l.body ?? "").trim().length > 40);
-    const structuredLength = structured.reduce((n, l) => n + (l.body?.length ?? 0), 0);
+    const extractBody = (item: any): string => {
+      if (!item) return "";
+      const candidates = [
+        item.body,
+        item.content,
+        item.text,
+        item.sourceContent,
+        item.raw,
+        item.description,
+      ];
+      for (const c of candidates) {
+        if (typeof c === "string" && c.trim().length > 0) {
+          return c.trim();
+        }
+      }
+      return "";
+    };
 
-    const coversLessons = structured.length > 0 && withBody.length >= Math.max(1, Math.ceil(structured.length * 0.7));
-    const coversText = !rawText || structuredLength >= rawText.length * 0.6;
+    const extractTitle = (item: any, fallbackIndex: number): string => {
+      if (!item) return `Lesson ${fallbackIndex + 1}`;
+      const candidates = [item.title, item.name, item.heading, item.label];
+      for (const c of candidates) {
+        if (typeof c === "string" && c.trim().length > 0) {
+          return cleanChapterTitle(c.trim());
+        }
+      }
+      const body = extractBody(item);
+      if (body) {
+        const firstLine = body.split("\n")[0].replace(/^#+\s*/, "").trim();
+        if (firstLine && firstLine.length < 80) {
+          return cleanChapterTitle(firstLine);
+        }
+      }
+      return `Lesson ${fallbackIndex + 1}`;
+    };
 
-    if (coversLessons && coversText) return structured;
-    if (rawText) return splitIntoLessons(rawText, book.title || "Introduction", book.category);
-    if (structured.length) return structured;
-    return [{ title: "Main Content", body: book.description ?? "" }];
+    // 1. Check book.lessons array
+    if (Array.isArray(book.lessons) && book.lessons.length > 0) {
+      const parsedLessons = book.lessons
+        .map((lesson, idx) => ({
+          title: extractTitle(lesson, idx),
+          body: extractBody(lesson),
+        }))
+        .filter((l) => l.body.length > 0 || l.title.length > 0);
+
+      if (parsedLessons.some((l) => l.body.length > 0)) {
+        return parsedLessons;
+      }
+    }
+
+    // 2. Check book.sourceSections array
+    if (Array.isArray(book.sourceSections) && book.sourceSections.length > 0) {
+      const parsedSections = book.sourceSections
+        .map((sec, idx) => {
+          const linkedLesson = (book.lessons || []).find(
+            (l) => l.sourceSectionId === sec.id || (sec.generatedLessonId && l.id === sec.generatedLessonId)
+          );
+          const title = extractTitle(linkedLesson || sec, idx);
+          const body = extractBody(linkedLesson) || extractBody(sec);
+          return {
+            title,
+            body,
+          };
+        })
+        .filter((s) => s.body.length > 0 || s.title.length > 0);
+
+      if (parsedSections.some((s) => s.body.length > 0)) {
+        return parsedSections;
+      }
+    }
+
+    // 3. Check book.raw text or book.lessonSource
+    const rawText = (book.raw ?? book.lessonSource?.sourceContent ?? "").trim();
+    if (rawText) {
+      const splitLessons = splitIntoLessons(rawText, book.title || "Introduction", book.category);
+      if (splitLessons.length > 0) {
+        return splitLessons.map((l, idx) => ({
+          title: cleanChapterTitle(l.title || `Lesson ${idx + 1}`),
+          body: (l.body || "").trim(),
+        }));
+      }
+    }
+
+    // 4. Fallback to description & objectives
+    const fallbackText = [book.description, book.objectives].filter(Boolean).join("\n\n").trim();
+    if (fallbackText) {
+      return [{ title: book.title || "Overview", body: fallbackText }];
+    }
+
+    return [{ title: book.title || "Lesson 1", body: "Learning content for this material is being loaded..." }];
   }, [book]);
 
   const unitLabel = book ? getMaterialUnitLabel(book.category, book.title) : "Lesson";
