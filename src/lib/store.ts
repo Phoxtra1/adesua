@@ -1725,7 +1725,15 @@ export const useApp = create<State>()((set, get) => ({
       verified = true;
     }
 
+    if (!verified) {
+      return { ok: false, error: "Adesua ID or PIN is incorrect." };
+    }
+
     // 4. Locate user record across Appwrite, Supabase, and local cache
+    if (!appwriteDoc && cloudProfile) {
+      foundUser = toUser(cloudProfile);
+    }
+
     if (appwriteDoc) {
       foundUser = {
         id: appwriteDoc.$id,
