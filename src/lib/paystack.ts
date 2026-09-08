@@ -54,13 +54,13 @@ export async function detectBillingCountry(): Promise<string> {
       }
     }
 
-    country = country || "GH";
+    country = country || "US";
     try {
       sessionStorage.setItem(COUNTRY_CACHE_KEY, country);
     } catch { /* ignore */ }
     return country;
   } catch {
-    return "GH";
+    return "US";
   }
 }
 

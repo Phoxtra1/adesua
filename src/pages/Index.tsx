@@ -100,7 +100,18 @@ const landingFeatures = [
 ];
 
 export default function Index() {
-  const settings = useApp((s) => s.settings);
+  const storeSettings = useApp((s) => s.settings);
+  const settings = storeSettings || {
+    platformName: "Adesua",
+    supportEmail: "support@amineva.com",
+    testMode: false,
+    dipaEnabled: true,
+    paymentsEnabled: false,
+    pwaPrompt: true,
+    demoVideoUrl: "",
+    demoVideoEnabled: true,
+    demoVideoTitle: "Adesua Interactive Demo",
+  };
   const storeReady = useApp((s) => s.ready);
   const [authOpen, setAuthOpen] = useState(false);
   const [tab, setTab] = useState<"signin" | "signup">("signup");
@@ -322,7 +333,7 @@ export default function Index() {
               <div className="absolute bottom-0 inset-x-0 p-6 sm:p-8 flex flex-col justify-end z-10">
                 <div className="min-h-[50px] flex items-end">
                   <h2 className="text-lg sm:text-2xl font-serif text-white font-medium drop-shadow-sm mb-4 leading-snug tracking-tight transition-all duration-500">
-                    {carouselSlides[slide].headline}
+                    {carouselSlides[slide]?.headline || carouselSlides[0]?.headline || "Learn Smarter. Grow Confidently."}
                   </h2>
                 </div>
 
