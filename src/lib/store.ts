@@ -1354,7 +1354,7 @@ export const useApp = create<State>()((set, get) => ({
           sbTable("careers"),
           sbTable("opportunities"),
           sbTable("scholarships"),
-          sbTable("institutions"),
+          sbTable("schools"),
           sbTable("profiles"),
         ]);
 
