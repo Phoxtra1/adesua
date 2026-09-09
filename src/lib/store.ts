@@ -1062,6 +1062,8 @@ function readStoredFeedback(): UserFeedback[] {
 }
 
 const cachedBoot = readCache();
+/** Loosely-typed view of the boot cache for optional intel snapshots. */
+const cachedBootAny: Record<string, any> = cachedBoot;
 
 export const useApp = create<State>()((set, get) => ({
   ready: false,
@@ -1076,10 +1078,10 @@ export const useApp = create<State>()((set, get) => ({
   opportunities: cachedBoot.opportunities ?? [],
   scholarships: cachedBoot.scholarships ?? [],
   institutions: cachedBoot.institutions ?? [],
-  scholarshipIntel: (cachedBoot as any).scholarshipIntel ?? INITIAL_SCHOLARSHIP_INTEL,
-  careerIntel: (cachedBoot as any).careerIntel ?? INITIAL_CAREER_INTEL,
-  opportunityIntel: (cachedBoot as any).opportunityIntel ?? INITIAL_OPPORTUNITY_INTEL,
-  institutionIntel: (cachedBoot as any).institutionIntel ?? INITIAL_INSTITUTION_INTEL,
+  scholarshipIntel: cachedBootAny.scholarshipIntel ?? INITIAL_SCHOLARSHIP_INTEL,
+  careerIntel: cachedBootAny.careerIntel ?? INITIAL_CAREER_INTEL,
+  opportunityIntel: cachedBootAny.opportunityIntel ?? INITIAL_OPPORTUNITY_INTEL,
+  institutionIntel: cachedBootAny.institutionIntel ?? INITIAL_INSTITUTION_INTEL,
   announcements: cachedBoot.announcements ?? [],
   audit: [],
   metrics: cachedBoot.metrics ?? null,
