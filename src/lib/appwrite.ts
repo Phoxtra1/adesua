@@ -23,7 +23,7 @@ export const BUCKET_COVERS = 'covers';
 export const BUCKET_MATERIALS = 'materials';
 export const BUCKET_VERIFICATION = 'verification';
 
-const READ_TIMEOUT_MS = 4000;
+const READ_TIMEOUT_MS = 3000;
 
 function withTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -57,7 +57,10 @@ export const appwrite = {
     }
     const currentDb = getActiveDatabases();
     try {
-      const res: any = await currentDb.listDocuments(APPWRITE_DATABASE_ID, collectionId, queries);
+      const res: any = await withTimeout(
+        currentDb.listDocuments(APPWRITE_DATABASE_ID, collectionId, queries),
+        `Listing ${collectionId}`
+      );
       return { documents: res.documents ?? [], total: res.total ?? 0, error: null };
     } catch (error: any) {
       console.warn(`Appwrite listDocuments error for ${collectionId}:`, error?.message || error);
@@ -82,24 +85,33 @@ export const appwrite = {
 
   async createDocument(collectionId: string, data: Record<string, any>, documentId: string = ID.unique()) {
     const currentDb = getActiveDatabases();
-    return await currentDb.createDocument(APPWRITE_DATABASE_ID, collectionId, documentId, data);
+    return await withTimeout(
+      currentDb.createDocument(APPWRITE_DATABASE_ID, collectionId, documentId, data),
+      `Creating ${collectionId}`
+    );
   },
 
   async updateDocument(collectionId: string, documentId: string, data: Record<string, any>) {
     const currentDb = getActiveDatabases();
-    return await currentDb.updateDocument(APPWRITE_DATABASE_ID, collectionId, documentId, data);
+    return await withTimeout(
+      currentDb.updateDocument(APPWRITE_DATABASE_ID, collectionId, documentId, data),
+      `Updating ${collectionId}`
+    );
   },
 
   async deleteDocument(collectionId: string, documentId: string) {
     const currentDb = getActiveDatabases();
-    return await currentDb.deleteDocument(APPWRITE_DATABASE_ID, collectionId, documentId);
+    return await withTimeout(
+      currentDb.deleteDocument(APPWRITE_DATABASE_ID, collectionId, documentId),
+      `Deleting ${collectionId}`
+    );
   },
 
   // Auth Helpers
   async getCurrentUser() {
     const currentAccount = getActiveAccount();
     try {
-      return await currentAccount.get();
+      return await withTimeout(currentAccount.get(), "Getting user");
     } catch {
       return null;
     }
@@ -108,7 +120,7 @@ export const appwrite = {
   async logout() {
     const currentAccount = getActiveAccount();
     try {
-      return await currentAccount.deleteSession('current');
+      return await withTimeout(currentAccount.deleteSession('current'), "Logout");
     } catch {
       return null;
     }

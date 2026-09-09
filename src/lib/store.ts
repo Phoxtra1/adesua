@@ -1132,6 +1132,7 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   init: () => {
+    set({ ready: true });
     setTimeout(() => void get().refresh(), 0);
 
     // Fetch and sync real user feedback submissions from Supabase
@@ -1461,72 +1462,16 @@ export const useApp = create<State>()((set, get) => ({
           return;
         }
 
-        const [
-          rolesRes,
-          notifRes,
-          annRes,
-          progressRes,
-          assessRes,
-          savedRes,
-          projectsRes,
-        ] = await Promise.all([
-          (supabase as any).from("user_roles").select("role").eq("user_id", uidNow).catch(() => ({ data: null, error: true })),
-          (supabase as any).from("notifications").select("*").eq("user_id", uidNow).order("created_at", { ascending: false }).limit(200).catch(() => ({ data: null, error: true })),
-          (supabase as any).from("announcements").select("*").order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
-          (supabase as any).from("progress").select("*").eq("user_id", uidNow).maybeSingle().catch(() => ({ data: null, error: true })),
-          (supabase as any).from("assessments").select("*").eq("user_id", uidNow).order("completed_at", { ascending: false }).catch(() => ({ data: null, error: true })),
-          (supabase as any).from("saved_items").select("*").eq("user_id", uidNow).catch(() => ({ data: null, error: true })),
-          (supabase as any).from("portfolio_items").select("*").eq("user_id", uidNow).order("created_at", { ascending: false }).catch(() => ({ data: null, error: true })),
-        ]);
+        const currentUserObj = prev.users.find((u) => u.id === uidNow);
+        const isAdmin = isEditingAdmin || currentUserObj?.accountType === "admin";
+        const mergedAnns = mergeByDocId(apAnns, prev.announcements);
 
-        const isAdmin = isEditingAdmin || ((rolesRes as any).data ?? []).some((r: Row) => r.role === "admin");
-
-        const savedState: SavedState = { ...emptySaved };
-        ((savedRes as any).data ?? []).forEach((r: Row) => {
-          const key = (Object.keys(savedKindToType) as (keyof SavedState)[]).find(
-            (k) => savedKindToType[k] === r.item_type,
-          );
-          if (key) savedState[key] = [...savedState[key], r.item_id];
-        });
-
-        const sbAnns = (annRes as any).error || !(annRes as any).data ? [] : (annRes as any).data.map(toAnnouncement);
-        const mergedAnns = mergeByDocId(apAnns, sbAnns, prev.announcements);
-
-        const p = (progressRes as any).data;
         set({
           ready: true,
           isAdmin,
-          notifications: stable(
-            (notifRes as any).error
-              ? get().notifications
-              : ((notifRes as any).data ?? []).map(toNotification),
-            get().notifications,
-          ),
           announcements: stable(mergedAnns, prev.announcements),
-          progress: {
-            [uidNow]: {
-              reading: (p?.reading as Record<string, number>) ?? {},
-              streak: p?.streak ?? 0,
-              completedLessons: p?.completed_lessons ?? 0,
-              achievements: p?.achievements ?? [],
-              answers: (p?.answers as Record<string, number>) ?? {},
-              assessments: ((assessRes as any).data ?? []).map((a: Row) => ({
-                section: a.section,
-                score: a.score,
-                total: a.total,
-                completedAt: a.completed_at,
-              })),
-              projects: ((projectsRes as any).data ?? []).map((pj: Row) => ({
-                id: pj.id,
-                title: pj.title,
-                description: pj.description ?? "",
-                kind: (pj.kind as any) ?? "other",
-                link: pj.link ?? undefined,
-                createdAt: pj.created_at,
-              })),
-            },
-          },
-          saved: { [uidNow]: savedState },
+          progress: prev.progress,
+          saved: prev.saved,
         });
 
         if (isAdmin) await get().refreshAdmin().catch(() => {});
