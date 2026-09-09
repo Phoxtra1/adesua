@@ -59,6 +59,17 @@ export class ErrorBoundary extends Component<Props, State> {
               </p>
             </div>
 
+            {this.state.error?.message && (
+              <details className="text-left bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] font-mono text-slate-700 space-y-1">
+                <summary className="cursor-pointer font-bold text-slate-800 hover:text-[#E87A24]">
+                  Technical Error Diagnostics
+                </summary>
+                <div className="mt-2 text-rose-600 break-words font-sans text-xs">
+                  {this.state.error.message}
+                </div>
+              </details>
+            )}
+
             <div className="flex flex-col gap-2.5 pt-2">
               <Button
                 onClick={this.handleReload}

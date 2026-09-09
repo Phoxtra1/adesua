@@ -121,7 +121,7 @@ export default function UserPortfolio() {
   };
 
   // Completed books computation
-  const completedBooksList = books.filter((b) => (progress.reading[b.id] || 0) >= 100);
+  const completedBooksList = books.filter((b) => ((progress?.reading || {})[b.id] || 0) >= 100);
 
   // Certificates generated based on completions & assessments
   const generatedCertificates: Certificate[] = [
@@ -130,16 +130,16 @@ export default function UserPortfolio() {
       title: `Certificate of Completion: ${b.title}`,
       issuer: "Adesua Learning Platform",
       issuedAt: new Date().toISOString(),
-      category: b.category,
+      category: b.category || "General",
       code: `ADS-BOOK-${b.id.substring(0, 8).toUpperCase()}`,
     }))),
-    ...(progress.assessments.length > 0
+    ...((progress?.assessments || []).length > 0
       ? [
           {
             id: "cert-assessment-mastery",
             title: "Career & Aptitude Mastery Certificate",
             issuer: "Adesua Career Assessment Board",
-            issuedAt: progress.assessments[0].completedAt,
+            issuedAt: progress.assessments[0].completedAt || new Date().toISOString(),
             category: "Aptitude & Profiling",
             code: `ADS-EVAL-${(user?.id || "GUEST").substring(0, 8).toUpperCase()}`,
           },
@@ -161,35 +161,35 @@ export default function UserPortfolio() {
       title: "Profiling Master",
       description: "Completed comprehensive multi-stage career aptitude assessment",
       icon: "🎯",
-      unlocked: progress.assessments.length > 0,
+      unlocked: (progress?.assessments || []).length > 0,
     },
     {
       id: "b3",
       title: "Consistent Learner",
       description: "Maintained active daily learning streak of 3+ days",
       icon: "🔥",
-      unlocked: progress.streak >= 3,
+      unlocked: (progress?.streak || 0) >= 3,
     },
     {
       id: "b4",
       title: "ICT Specialist",
       description: "Completed technical digital skills or ICT coursework modules",
       icon: "💻",
-      unlocked: completedBooksList.some((b) => b.category.toLowerCase().includes("ict") || b.category.toLowerCase().includes("tech")),
+      unlocked: completedBooksList.some((b) => (b.category || "").toLowerCase().includes("ict") || (b.category || "").toLowerCase().includes("tech")),
     },
     {
       id: "b5",
       title: "Ethical Leader",
       description: "Engaged in leadership scenarios and critical thinking reflections",
       icon: "👑",
-      unlocked: progress.achievements.some((a) => a.toLowerCase().includes("leadership") || a.toLowerCase().includes("completion")),
+      unlocked: (progress?.achievements || []).some((a) => (a || "").toLowerCase().includes("leadership") || (a || "").toLowerCase().includes("completion")),
     },
     {
       id: "b6",
       title: "Project Creator",
       description: "Added a custom project or TVET creation to portfolio showcase",
       icon: "🚀",
-      unlocked: projectsList.length > 0,
+      unlocked: (projectsList || []).length > 0,
     },
   ];
 

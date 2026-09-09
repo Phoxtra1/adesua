@@ -156,7 +156,8 @@ function chunkByParagraph(text: string, fallbackTitle: string, category = ""): L
 
 function previewTitle(paragraph: string) {
   const clean = cleanInline(paragraph).replace(/\s+/g, " ").trim();
-  const sentence = clean.split(/(?<=[.!?])\s/)[0] ?? clean;
+  const match = clean.match(/^[^.!?]+[.!?]/);
+  const sentence = match ? match[0] : clean;
   return sentence.length > 64 ? `${sentence.slice(0, 61)}…` : sentence;
 }
 
