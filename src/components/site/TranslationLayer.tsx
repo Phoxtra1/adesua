@@ -83,7 +83,7 @@ export function TranslationLayer() {
   const language = useApp((s) => s.settings.language);
 
   useEffect(() => {
-    if (typeof document === "undefined") return;
+    if (typeof document === "undefined" || !language || language === "en") return;
     document.documentElement.lang = language;
 
     let frame = 0;
