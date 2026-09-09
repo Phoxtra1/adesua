@@ -58,8 +58,10 @@ import type { Opportunity, OpportunityIntelRecord, OpportunityStatus } from "@/l
 import { OPPORTUNITY_CATEGORIES, LOCATION_MODES, COUNTRY_OPTIONS } from "@/lib/opportunityCategories";
 
 export default function AdminOpportunities() {
-  const opportunities = useApp((s) => s.opportunities);
-  const opportunityIntel = useApp((s) => s.opportunityIntel || []);
+  const rawOpps = useApp((s) => s.opportunities);
+  const opportunities = Array.isArray(rawOpps) ? rawOpps : [];
+  const rawIntel = useApp((s) => s.opportunityIntel);
+  const opportunityIntel = Array.isArray(rawIntel) ? rawIntel : [];
   const addOpportunity = useApp((s) => s.addOpportunity);
   const updateOpportunity = useApp((s) => s.updateOpportunity);
   const deleteOpportunity = useApp((s) => s.deleteOpportunity);

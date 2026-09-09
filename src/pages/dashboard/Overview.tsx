@@ -10,17 +10,17 @@ export default function UserOverview() {
   const allCareers = useApp((s) => s.careers);
   const allScholarships = useApp((s) => s.scholarships);
   const allOpportunities = useApp((s) => s.opportunities);
-  const books = useMemo(() => allBooks.filter((b) => b.status === "published" || (b as any).published !== false), [allBooks]);
-  const careers = useMemo(() => allCareers.filter((c) => c.published !== false), [allCareers]);
-  const scholarships = useMemo(() => allScholarships.filter((x) => x.published !== false), [allScholarships]);
-  const opportunities = useMemo(() => allOpportunities.filter((x) => x.published !== false), [allOpportunities]);
+  const books = useMemo(() => (Array.isArray(allBooks) ? allBooks : []).filter((b) => b.status === "published" || (b as any).published !== false), [allBooks]);
+  const careers = useMemo(() => (Array.isArray(allCareers) ? allCareers : []).filter((c) => c.published !== false), [allCareers]);
+  const scholarships = useMemo(() => (Array.isArray(allScholarships) ? allScholarships : []).filter((x) => x.published !== false), [allScholarships]);
+  const opportunities = useMemo(() => (Array.isArray(allOpportunities) ? allOpportunities : []).filter((x) => x.published !== false), [allOpportunities]);
   const progress = useProgress();
 
   const stats = [
-    { label: "Lessons completed", value: progress.completedLessons, icon: BookOpen },
-    { label: "Day streak", value: progress.streak, icon: Flame },
-    { label: "Achievements", value: progress.achievements.length, icon: Trophy },
-    { label: "Assessments", value: progress.assessments.length, icon: Star },
+    { label: "Lessons completed", value: progress?.completedLessons ?? 0, icon: BookOpen },
+    { label: "Day streak", value: progress?.streak ?? 0, icon: Flame },
+    { label: "Achievements", value: progress?.achievements?.length ?? 0, icon: Trophy },
+    { label: "Assessments", value: progress?.assessments?.length ?? 0, icon: Star },
   ];
 
   return (

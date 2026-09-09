@@ -43,7 +43,7 @@ const CATEGORY_ICONS: Record<string, any> = {
 
 export default function UserInstitutions() {
   const allInstitutions = useApp((s) => s.institutions);
-  const institutions = useMemo(() => allInstitutions.filter((i) => i.published !== false), [allInstitutions]);
+  const institutions = useMemo(() => (Array.isArray(allInstitutions) ? allInstitutions : []).filter((i) => i.published !== false), [allInstitutions]);
   const saved = useSaved();
   const toggleSaved = useApp((s) => s.toggleSaved);
 

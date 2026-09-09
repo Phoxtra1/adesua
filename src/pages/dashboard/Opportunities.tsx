@@ -97,7 +97,7 @@ export default function LearnerOpportunities() {
 
   // Filter only published opportunities
   const publishedOpportunities = useMemo(() => {
-    return opportunities.filter(
+    return (Array.isArray(opportunities) ? opportunities : []).filter(
       (opp) =>
         (opp.published || opp.status === "published") &&
         opp.status !== "draft" &&

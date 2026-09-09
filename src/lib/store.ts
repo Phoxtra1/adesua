@@ -1057,7 +1057,7 @@ const cachedBoot = readCache();
 const cachedBootAny: Record<string, any> = cachedBoot;
 
 export const useApp = create<State>()((set, get) => ({
-  ready: false,
+  ready: true,
   isAdmin: false,
   // Hydrated from the offline snapshot so the dashboards render real content
   // immediately - with or without a network connection.

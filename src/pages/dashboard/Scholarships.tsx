@@ -14,7 +14,7 @@ import { getScholarshipStatus } from "@/lib/scholarshipUtils";
 export default function UserScholarships() {
   const navigate = useNavigate();
   const allScholarships = useApp((s) => s.scholarships);
-  const scholarships = useMemo(() => allScholarships.filter((sc) => sc.published), [allScholarships]);
+  const scholarships = useMemo(() => (Array.isArray(allScholarships) ? allScholarships : []).filter((sc) => sc.published), [allScholarships]);
   const saved = useSaved();
   const toggleSaved = useApp((s) => s.toggleSaved);
   const { hasAccess, ready: planReady } = useEntitlement();

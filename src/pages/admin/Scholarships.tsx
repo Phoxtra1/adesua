@@ -45,12 +45,14 @@ import { getScholarshipStatus, formatUniversalDate, formatIntelRecordToCopyableT
 import type { ScholarshipIntelRecord, DetectionType, IntelStatus, Scholarship } from "@/lib/types";
 
 export default function AdminScholarships() {
-  const scholarships = useApp((s) => s.scholarships);
+  const rawSchol = useApp((s) => s.scholarships);
+  const scholarships = Array.isArray(rawSchol) ? rawSchol : [];
   const saveSchol = useApp((s) => s.saveScholarship);
   const deleteSchol = useApp((s) => s.removeScholarship);
 
   // Intel store hooks
-  const intelRecords = useApp((s) => s.scholarshipIntel);
+  const rawIntel = useApp((s) => s.scholarshipIntel);
+  const intelRecords = Array.isArray(rawIntel) ? rawIntel : [];
   const runDipaScan = useApp((s) => s.runDipaIntelScan);
   const updateIntelStatus = useApp((s) => s.updateScholarshipIntelStatus);
   const removeIntelRecord = useApp((s) => s.removeScholarshipIntel);

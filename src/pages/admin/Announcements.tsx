@@ -10,7 +10,8 @@ import { Trash } from "lucide-react";
 import { toast } from "sonner";
 
 export default function AdminAnnouncements() {
-  const announcements = useApp((s) => s.announcements);
+  const rawAnn = useApp((s) => s.announcements);
+  const announcements = Array.isArray(rawAnn) ? rawAnn : [];
   const saveAnn = useApp((s) => s.saveAnnouncement);
   const deleteAnn = useApp((s) => s.removeAnnouncement);
 

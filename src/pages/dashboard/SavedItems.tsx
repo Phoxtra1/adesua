@@ -6,17 +6,21 @@ import { Bookmark, Star, Landmark, GraduationCap, Sparkles } from "lucide-react"
 
 export default function UserSavedItems() {
   const saved = useSaved();
-  const books = useApp((s) => s.books);
-  const careers = useApp((s) => s.careers);
-  const opportunities = useApp((s) => s.opportunities);
-  const scholarships = useApp((s) => s.scholarships);
+  const rawBooks = useApp((s) => s.books);
+  const books = Array.isArray(rawBooks) ? rawBooks : [];
+  const rawCareers = useApp((s) => s.careers);
+  const careers = Array.isArray(rawCareers) ? rawCareers : [];
+  const rawOpps = useApp((s) => s.opportunities);
+  const opportunities = Array.isArray(rawOpps) ? rawOpps : [];
+  const rawSchols = useApp((s) => s.scholarships);
+  const scholarships = Array.isArray(rawSchols) ? rawSchols : [];
 
-  const savedBooks = saved.books.map((id) => books.find((b) => b.id === id)).filter(Boolean);
-  const savedCareers = saved.careers.map((id) => careers.find((c) => c.id === id)).filter(Boolean);
-  const savedOpportunities = (saved.opportunities || []).map((id) => opportunities.find((opp) => opp.id === id)).filter(Boolean);
-  const savedSchols = saved.scholarships.map((id) => scholarships.find((sch) => sch.id === id)).filter(Boolean);
+  const savedBooks = (Array.isArray(saved?.books) ? saved.books : []).map((id) => books.find((b) => b?.id === id)).filter(Boolean);
+  const savedCareers = (Array.isArray(saved?.careers) ? saved.careers : []).map((id) => careers.find((c) => c?.id === id)).filter(Boolean);
+  const savedOpportunities = (Array.isArray(saved?.opportunities) ? saved.opportunities : []).map((id) => opportunities.find((opp) => opp?.id === id)).filter(Boolean);
+  const savedSchols = (Array.isArray(saved?.scholarships) ? saved.scholarships : []).map((id) => scholarships.find((sch) => sch?.id === id)).filter(Boolean);
   const progress = useApp((s) => s.progress[s.currentUserId ?? ""] || { assessments: [] });
-  const savedAssessments = (progress.assessments || []).filter((a: any) => a.section?.startsWith("Dipa Career Assessment: "));
+  const savedAssessments = (Array.isArray(progress?.assessments) ? progress.assessments : []).filter((a: any) => a?.section?.startsWith("Dipa Career Assessment: "));
 
   return (
     <UserLayout activeKey="saved">

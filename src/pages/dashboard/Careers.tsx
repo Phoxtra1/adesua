@@ -54,7 +54,7 @@ const CATEGORY_ICONS: Record<string, any> = {
 export default function UserCareers() {
   const navigate = useNavigate();
   const allCareers = useApp((s) => s.careers);
-  const careers = useMemo(() => allCareers.filter((c) => c.published), [allCareers]);
+  const careers = useMemo(() => (Array.isArray(allCareers) ? allCareers : []).filter((c) => c.published), [allCareers]);
   const saved = useSaved();
   const toggleSaved = useApp((s) => s.toggleSaved);
   const { hasAccess, ready: planReady } = useEntitlement();

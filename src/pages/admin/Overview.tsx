@@ -10,8 +10,10 @@ import { isUserOnline } from "@/lib/types";
 
 export default function AdminOverview() {
   const navigate = useNavigate();
-  const users = useApp((s) => s.users);
-  const books = useApp((s) => s.books);
+  const rawUsers = useApp((s) => s.users);
+  const users = Array.isArray(rawUsers) ? rawUsers : [];
+  const rawBooks = useApp((s) => s.books);
+  const books = Array.isArray(rawBooks) ? rawBooks : [];
   const adminMetrics = useApp((s) => s.metrics);
 
   const learners = users.filter((u) => u.accountType !== "admin");

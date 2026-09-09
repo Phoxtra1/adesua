@@ -49,13 +49,14 @@ import { DipaQuotaBanner } from "@/components/admin/DipaQuotaBanner";
 import type { InstitutionIntelRecord, DetectionType, IntelStatus, Institution } from "@/lib/types";
 
 export default function AdminInstitutions() {
-  const institutions = useApp((s) => s.institutions);
+  const rawInstitutions = useApp((s) => s.institutions);
+  const institutions = Array.isArray(rawInstitutions) ? rawInstitutions : [];
   const saveInstitution = useApp((s) => s.saveInstitution);
   const deleteInstitution = useApp((s) => s.removeInstitution);
 
-
   // Institution Intel hooks
-  const institutionIntelRecords = useApp((s) => s.institutionIntel);
+  const rawIntel = useApp((s) => s.institutionIntel);
+  const institutionIntelRecords = Array.isArray(rawIntel) ? rawIntel : [];
   const runDipaScan = useApp((s) => s.runDipaInstitutionScan);
   const updateIntelStatus = useApp((s) => s.updateInstitutionIntelStatus);
   const removeIntelRecord = useApp((s) => s.removeInstitutionIntel);
