@@ -399,7 +399,7 @@ function toUser(r: Row): User {
     createdAt: createdAt,
     lastSeen: r.last_seen || createdAt,
     plan: r.plan || "free",
-    photo: r.photo_url ?? undefined,
+    photo: r.photo_url ?? r.photo ?? r.avatar_url ?? r.avatar ?? undefined,
     bio: r.bio ?? undefined,
     skills: r.skills ?? [],
     goals: r.goals ?? [],
@@ -469,6 +469,7 @@ function mergeUsers(incoming: User[], existing: User[]): User[] {
         email: old.email || u.email,
         status: finalStatus as UserStatus,
         accountType: u.accountType || old.accountType,
+        photo: u.photo || old.photo,
         documents: u.documents?.length ? u.documents : old.documents ?? [],
         notes: u.notes ?? old.notes,
         rejectionReason: u.rejectionReason ?? old.rejectionReason,
@@ -732,15 +733,15 @@ function toSchool(r: Row): Institution {
   const createdAt = r.$createdAt || r.created_at || new Date().toISOString();
   return {
     id: docId,
-    name: r.name,
-    location: r.location ?? "",
-    category: r.category ?? "",
-    requirements: r.requirements ?? "",
-    programs: r.programs ?? "",
-    website: r.website ?? "",
-    cover: r.cover_url ?? undefined,
-    description: r.description ?? "",
-    fees: r.fees ?? "",
+    name: r.name ?? r.institution_name ?? r.title ?? "Educational Institution",
+    location: r.location ?? r.city ?? r.country ?? "",
+    category: r.category ?? r.institution_type ?? "General",
+    requirements: r.requirements ?? r.admission_requirements ?? "",
+    programs: r.programs ?? r.programs_offered ?? "",
+    website: r.website ?? r.official_website ?? "",
+    cover: r.cover_url ?? r.cover ?? undefined,
+    description: r.description ?? r.overview ?? "",
+    fees: r.fees ?? r.tuition_fees ?? "",
     published: r.published !== undefined ? !!r.published : true,
     createdAt: createdAt,
   };
@@ -1833,15 +1834,17 @@ export const useApp = create<State>()((set, get) => ({
 
   updateUser: async (id, patch) => {
     const row = fromUser(patch);
-    if (Object.keys(row).length === 0) return;
-    const isSelf = get().currentUserId === id;
-    if (isSelf) {
-      const error = null;
-      if (error) throw new Error(error.message);
-    } else {
-      await callAdminFn("approve-user", { user_id: id, action: "update_profile", patch: row });
+    set((s) => ({
+      users: s.users.map((u) => (u.id === id ? { ...u, ...patch } : u)),
+    }));
+    writeCache({ ...readCache(), users: get().users });
+    if (Object.keys(row).length > 0) {
+      try {
+        await appwrite.updateDocument("profiles", id, toAppwriteDoc(row)).catch(() => {});
+      } catch (e) {
+        console.warn("Appwrite user profile update notice:", e);
+      }
     }
-    await get().refresh();
   },
 
   setUserStatus: async (id, status, note) => {
