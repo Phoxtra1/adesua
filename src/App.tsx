@@ -1,4 +1,5 @@
-import { useEffect, type ReactElement } from "react";
+import { Component, useEffect, type ReactElement, type ReactNode } from "react";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -8,7 +9,7 @@ import { useApp } from "@/lib/store";
 import { PlatformLoader } from "@/components/ui/platform-loader";
 import { LanguagePrompt } from "@/components/site/LanguagePrompt";
 import { TranslationLayer } from "@/components/site/TranslationLayer";
-import { IdleScreenSaver } from "@/components/site/IdleScreenSaver";
+
 import { SessionGuard } from "@/components/site/SessionGuard";
 
 // Public pages
@@ -88,12 +89,35 @@ function ThemeSync() {
  */
 function StoreBootstrap() {
   useEffect(() => {
-    const dispose = useApp.getState().init();
+    let dispose: unknown;
+    try {
+      dispose = useApp.getState().init();
+    } catch (err) {
+      // Never let a boot failure blank the whole application.
+      console.error("[Adesua] store init failed", err);
+    }
     return () => {
-      if (typeof dispose === "function") dispose();
+      if (typeof dispose === "function") (dispose as () => void)();
     };
   }, []);
   return null;
+}
+
+/**
+ * Isolates a global side-effect widget so a crash inside it cannot take the
+ * router (and therefore the whole page) down with it.
+ */
+class SafeMount extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.error("[Adesua] non-critical widget crashed", error);
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
 }
 
 
@@ -154,8 +178,6 @@ function RequireAdmin({ children }: { children: ReactElement }) {
   return children;
 }
 
-import { ErrorBoundary } from "@/components/ErrorBoundary";
-
 const App = () => (
   <ErrorBoundary>
     <QueryClientProvider client={queryClient}>
@@ -163,11 +185,11 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
-          <ThemeSync />
-          <TranslationLayer />
-          <StoreBootstrap />
-          <SessionGuard />
-          <LanguagePrompt />
+          <SafeMount><ThemeSync /></SafeMount>
+          <SafeMount><TranslationLayer /></SafeMount>
+          <SafeMount><StoreBootstrap /></SafeMount>
+          <SafeMount><SessionGuard /></SafeMount>
+          <SafeMount><LanguagePrompt /></SafeMount>
         <Routes>
           {/* Public Entrance */}
           <Route path="/" element={<Index />} />
