@@ -1615,7 +1615,7 @@ export const useApp = create<State>()((set, get) => ({
       localStorage.setItem("adesua_current_user_id", docId);
     } catch (e) { /* ignore */ }
 
-    await get().refresh();
+    setTimeout(() => void get().refresh(), 0);
     return { ok: true, adesuaId, recoveryId };
   },
 
@@ -1640,28 +1640,26 @@ export const useApp = create<State>()((set, get) => ({
     }
 
     // 2. Verify PIN exclusively against Appwrite Auth
-    const emailCandidates = Array.from(
-      new Set(
-        [
-          appwriteDoc?.email,
-          `adesua_${cleanId}@adesua.internal`,
-          derivedEmail,
-        ].filter(Boolean) as string[],
-      ),
-    );
-    const passwordCandidates = [`PIN_${pin}`, pin];
+    await account.deleteSession("current").catch(() => {});
+
+    const primaryEmail = appwriteDoc?.email || derivedEmail;
+    const candidates: { email: string; pass: string }[] = [
+      { email: primaryEmail, pass: `PIN_${pin}` },
+      { email: primaryEmail, pass: pin },
+    ];
+    if (appwriteDoc?.email && appwriteDoc.email !== derivedEmail) {
+      candidates.push({ email: derivedEmail, pass: `PIN_${pin}` });
+    }
+    candidates.push({ email: `adesua_${cleanId}@adesua.internal`, pass: `PIN_${pin}` });
+
     let verified = false;
 
-    for (const loginEmail of emailCandidates) {
-      for (const password of passwordCandidates) {
-        try {
-          await account.deleteSession("current").catch(() => {});
-          await account.createEmailPasswordSession(loginEmail, password);
-          verified = true;
-          break;
-        } catch { /* try next address/password */ }
-      }
-      if (verified) break;
+    for (const cand of candidates) {
+      try {
+        await account.createEmailPasswordSession(cand.email, cand.pass);
+        verified = true;
+        break;
+      } catch { /* try next candidate */ }
     }
 
     // 3. Offline fallback
@@ -1767,7 +1765,7 @@ export const useApp = create<State>()((set, get) => ({
       /* sign in */
     } catch (e) { /* ignore */ }
 
-    await get().refresh();
+    setTimeout(() => void get().refresh(), 0);
     return { ok: true };
   },
 
