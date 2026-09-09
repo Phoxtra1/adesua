@@ -532,7 +532,10 @@ export interface UserFeedback {
 
 export type ExaminerRole =
   | "platform_manager"
+  | "platform_admin"
   | "chief_examiner"
+  | "senior_examiner"
+  | "school_admin"
   | "examiner"
   | "scanner_operator"
   | "moderator"
