@@ -57,25 +57,10 @@ export const appwrite = {
     }
     const currentDb = getActiveDatabases();
     try {
-      const res: any = await withTimeout(
-        currentDb.listDocuments(APPWRITE_DATABASE_ID, collectionId, queries),
-        `Reading ${collectionId}`,
-      );
+      const res: any = await currentDb.listDocuments(APPWRITE_DATABASE_ID, collectionId, queries);
       return { documents: res.documents ?? [], total: res.total ?? 0, error: null };
     } catch (error: any) {
-      if (import.meta.env.VITE_APPWRITE_HOST_MODE === 'auto') {
-        switchToBackupHost(error?.message || 'Primary listDocuments failed');
-        try {
-          const backupDb = getActiveDatabases();
-          const res: any = await withTimeout(
-            backupDb.listDocuments(APPWRITE_DATABASE_ID, collectionId, queries),
-            `Backup Reading ${collectionId}`,
-          );
-          return { documents: res.documents ?? [], total: res.total ?? 0, error: null };
-        } catch (backupError) {
-          return { documents: [] as any[], total: 0, error: backupError };
-        }
-      }
+      console.warn(`Appwrite listDocuments error for ${collectionId}:`, error?.message || error);
       return { documents: [] as any[], total: 0, error };
     }
   },

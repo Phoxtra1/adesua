@@ -1,8 +1,7 @@
 import { appwrite } from "@/lib/appwrite";
-import { supabase } from "@/integrations/supabase/client";
 
 /**
- * Direct transport to edge functions using Supabase Functions & Appwrite.
+ * Direct transport to edge functions using self-hosted Appwrite.
  */
 export async function callAdminFn<T = any>(
   name: string,
@@ -12,25 +11,7 @@ export async function callAdminFn<T = any>(
   let lastMessage = `Request to ${name} failed`;
 
   for (let attempt = 1; attempt <= attempts; attempt++) {
-    // 1. Try Supabase Edge Function first
-    try {
-      const { data, error } = await supabase.functions.invoke(name, {
-        body: body ?? {},
-      });
-
-      if (!error && data && data.error === undefined) {
-        return data as T;
-      }
-      if (data && data.error) {
-        lastMessage = String(data.error);
-      } else if (error) {
-        lastMessage = error.message || lastMessage;
-      }
-    } catch (e: any) {
-      lastMessage = e?.message || lastMessage;
-    }
-
-    // 2. Try Appwrite Function execution
+    // Execute Appwrite Function directly
     try {
       const res = await appwrite.functions.createExecution(name, JSON.stringify(body ?? {}));
 
