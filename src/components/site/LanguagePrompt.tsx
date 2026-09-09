@@ -12,30 +12,7 @@ const DISMISS_KEY = "adesua.translate.prompt";
  * other supported language, mirroring how a browser prompts to translate a page.
  */
 export function LanguagePrompt() {
-  const language = useApp((s) => s.settings.language);
-  const setSettings = useApp((s) => s.setSettings);
-  const [visible, setVisible] = useState(false);
-  const [detected, setDetected] = useState<LangCode>("en");
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (localStorage.getItem(DISMISS_KEY)) return;
-    const d = detectLanguage();
-    setDetected(d);
-    setVisible(true);
-  }, []);
-
-  const dismiss = () => {
-    localStorage.setItem(DISMISS_KEY, "1");
-    setVisible(false);
-  };
-
-  const apply = (code: LangCode) => {
-    void setSettings({ language: code });
-    dismiss();
-  };
-
-  if (!visible) return null;
+  return null;
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-[60] px-3 pb-3 sm:bottom-4 sm:left-4 sm:right-auto sm:px-0 sm:pb-0">

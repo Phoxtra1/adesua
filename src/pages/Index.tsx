@@ -263,46 +263,6 @@ export default function Index() {
 
           {/* Right Hero Carousel with Interactive Floating Cards & Smooth Scale Animation */}
           <div className="lg:col-span-6 relative flex items-center justify-center animate-in fade-in zoom-in-95 delay-300 duration-1000 ease-out fill-mode-both">
-            {/*
-              Floating Card 1: Dipa
-              Positioned upper-left to stand out elegantly without covering faces.
-            */}
-            <div className="absolute -left-4 sm:left-4 top-4 z-20 bg-white/95 backdrop-blur-md rounded-2xl p-4 shadow-[0_10px_30px_rgba(0,0,0,0.06)] border border-slate-100 max-w-[190px] animate-in fade-in slide-in-from-left-6 delay-1000 duration-1000 fill-mode-both motion-safe:animate-[float_6s_ease-in-out_infinite]">
-              <div className="flex items-center gap-1.5 mb-1">
-                <span className="text-sm">✨</span>
-                <span className="font-bold text-xs text-[#5B3E96] tracking-wide uppercase">Dipa</span>
-              </div>
-              <p className="text-[11px] text-slate-500 font-sans leading-relaxed mb-2">
-                Your intelligent learning companion
-              </p>
-              <button
-                onClick={() => open("signup")}
-                className="text-[11px] font-bold text-[#5B3E96] hover:text-[#422D70] inline-flex items-center gap-1 transition-colors"
-              >
-                Ask Dipa <ArrowRight className="h-3 w-3" />
-              </button>
-            </div>
-
-            {/*
-              Floating Card 2: Career Pathway
-              Positioned lower-right as requested.
-            */}
-            <div className="absolute -right-4 sm:right-4 bottom-14 sm:bottom-16 z-20 bg-white/95 backdrop-blur-md rounded-2xl p-4 shadow-[0_10px_30px_rgba(0,0,0,0.06)] border border-slate-100 max-w-[200px] animate-in fade-in slide-in-from-right-6 delay-1000 duration-1000 fill-mode-both motion-safe:animate-[float-delayed_6s_ease-in-out_infinite]">
-              <div className="flex items-center gap-1.5 mb-1">
-                <span className="text-sm">🎓</span>
-                <span className="font-bold text-xs text-[#E87A24] tracking-wide uppercase">Career Pathway</span>
-              </div>
-              <p className="text-[11px] text-slate-500 font-sans leading-relaxed mb-2">
-                Discover where your skills can take you
-              </p>
-              <button
-                onClick={() => open("signup")}
-                className="text-[11px] font-bold text-[#E87A24] hover:text-[#C56417] inline-flex items-center gap-1 transition-colors"
-              >
-                Explore <ArrowRight className="h-3 w-3" />
-              </button>
-            </div>
-
             {/* Carousel Container */}
             <div
               className="relative w-full aspect-[4/3] sm:aspect-[4/3.2] overflow-hidden rounded-[2.2rem] border border-slate-200/50 shadow-2xl bg-slate-900 group"

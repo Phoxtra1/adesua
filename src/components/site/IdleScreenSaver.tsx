@@ -14,37 +14,7 @@ const ACTIVITY_EVENTS = ["mousemove", "mousedown", "keydown", "touchstart", "scr
  * their 6-digit PIN only; a failed PIN drops them back to the main login page.
  */
 export function IdleScreenSaver() {
-  const navigate = useNavigate();
-  const currentUserId = useApp((s) => s.currentUserId);
-  const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId));
-
-  const [locked, setLocked] = useState(false);
-  const [pin, setPin] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const timer = useRef<number>();
-
-  const reset = useCallback(() => {
-    window.clearTimeout(timer.current);
-    if (!currentUserId || locked) return;
-    timer.current = window.setTimeout(() => setLocked(true), IDLE_MS);
-  }, [currentUserId, locked]);
-
-  useEffect(() => {
-    if (!currentUserId) {
-      setLocked(false);
-      window.clearTimeout(timer.current);
-      return;
-    }
-    reset();
-    ACTIVITY_EVENTS.forEach((e) => window.addEventListener(e, reset, { passive: true }));
-    return () => {
-      window.clearTimeout(timer.current);
-      ACTIVITY_EVENTS.forEach((e) => window.removeEventListener(e, reset));
-    };
-  }, [currentUserId, reset]);
-
-  if (!locked || !currentUserId) return null;
+  return null;
 
   const bailToLogin = async () => {
     await useApp.getState().signOut();
