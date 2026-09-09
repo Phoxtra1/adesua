@@ -20,6 +20,16 @@ import {
   DialogFooter,
   DialogDescription,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
@@ -62,7 +72,23 @@ export default function AdminOpportunities() {
   const [selectedCountry, setSelectedCountry] = useState("all");
   const [scanning, setScanning] = useState(false);
 
-  // Edit / Add Modal state
+  // Deletion state
+  const [pendingDeleteOpp, setPendingDeleteOpp] = useState<Opportunity | null>(null);
+  const [deletingOpp, setDeletingOpp] = useState(false);
+
+  const handleConfirmDeleteOpp = async () => {
+    if (!pendingDeleteOpp) return;
+    setDeletingOpp(true);
+    try {
+      await deleteOpportunity(pendingDeleteOpp.id);
+      toast.success(`"${pendingDeleteOpp.name}" permanently removed.`);
+      setPendingDeleteOpp(null);
+    } catch (err: any) {
+      toast.error(err?.message || "Could not delete opportunity.");
+    } finally {
+      setDeletingOpp(false);
+    }
+  };
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editingOpp, setEditingOpp] = useState<Partial<Opportunity> | null>(null);
 
@@ -418,12 +444,7 @@ export default function AdminOpportunities() {
                       <Button
                         size="icon"
                         variant="ghost"
-                        onClick={() => {
-                          if (confirm(`Delete opportunity "${opp.name}"?`)) {
-                            deleteOpportunity(opp.id);
-                            toast.success("Opportunity removed.");
-                          }
-                        }}
+                        onClick={() => setPendingDeleteOpp(opp)}
                         className="h-7 w-7 text-destructive hover:bg-destructive/10"
                       >
                         <Trash2 className="h-3 w-3" />
@@ -755,6 +776,35 @@ export default function AdminOpportunities() {
           )}
         </DialogContent>
       </Dialog>
+      {/* Confirmation Modal for Permanent Deletion */}
+      <AlertDialog open={!!pendingDeleteOpp} onOpenChange={(open) => !open && setPendingDeleteOpp(null)}>
+        <AlertDialogContent className="max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-serif text-lg font-bold text-slate-900">
+              Remove "{pendingDeleteOpp?.name}"?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-slate-600 leading-relaxed">
+              This action will permanently delete this opportunity from the catalog, purge it from Appwrite and Supabase databases, and un-link any associated discovery items.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="pt-2">
+            <AlertDialogCancel disabled={deletingOpp} className="text-xs font-semibold">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deletingOpp}
+              onClick={(e) => {
+                e.preventDefault();
+                handleConfirmDeleteOpp();
+              }}
+              className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs gap-1.5"
+            >
+              {deletingOpp ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+              {deletingOpp ? "Deleting Opportunity..." : "Permanently Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
     </AdminLayout>
   );

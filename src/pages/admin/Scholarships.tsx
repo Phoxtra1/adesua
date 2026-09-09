@@ -5,8 +5,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Trash2,
   Edit,
@@ -199,13 +208,43 @@ export default function AdminScholarships() {
     }
   };
 
-  const handleRemoveIntel = async (recordId: string) => {
+  // Deletion modal state
+  const [pendingDeleteSchol, setPendingDeleteSchol] = useState<Scholarship | null>(null);
+  const [deletingSchol, setDeletingSchol] = useState(false);
+
+  const handleConfirmDeleteSchol = async () => {
+    if (!pendingDeleteSchol) return;
+    setDeletingSchol(true);
     try {
-      await removeIntelRecord(recordId);
-      toast.success("Intelligence record removed from list.");
+      await deleteSchol(pendingDeleteSchol.id);
+      const matchingIntel = intelRecords.find(
+        (rec) => rec.existingScholarshipId === pendingDeleteSchol.id || rec.scholarshipTitle.toLowerCase() === pendingDeleteSchol.name.toLowerCase()
+      );
+      if (matchingIntel) {
+        await removeIntelRecord(matchingIntel.id);
+      }
+      toast.success(`"${pendingDeleteSchol.name}" permanently removed from published catalog.`);
+      setPendingDeleteSchol(null);
+    } catch (err: any) {
+      toast.error(err?.message || "Could not remove scholarship.");
+    } finally {
+      setDeletingSchol(false);
+    }
+  };
+
+  const handleRemoveIntel = async (record: ScholarshipIntelRecord) => {
+    try {
+      await removeIntelRecord(record.id);
+      const matchingSchol = scholarships.find(
+        (s) => s.id === record.existingScholarshipId || s.name.toLowerCase() === record.scholarshipTitle.toLowerCase()
+      );
+      if (matchingSchol) {
+        await deleteSchol(matchingSchol.id);
+      }
+      toast.success(`Removed "${record.scholarshipTitle}" from discovery queue and catalog.`);
       setReviewModalOpen(false);
-    } catch (err) {
-      toast.error("Could not remove record.");
+    } catch (err: any) {
+      toast.error(err?.message || "Could not remove record.");
     }
   };
 
@@ -435,12 +474,7 @@ export default function AdminScholarships() {
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8 text-rose-600 hover:text-rose-950"
-                            onClick={() => {
-                              if (confirm(`Delete "${s.name}"?`)) {
-                                deleteSchol(s.id);
-                                toast.success("Scholarship removed.");
-                              }
-                            }}
+                            onClick={() => setPendingDeleteSchol(s)}
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -654,17 +688,17 @@ export default function AdminScholarships() {
                             >
                               Reject
                             </Button>
-
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => handleRemoveIntel(record.id)}
-                              className="text-xs text-slate-500 hover:text-rose-700"
-                            >
-                              <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove
-                            </Button>
                           </>
                         )}
+
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleRemoveIntel(record)}
+                          className="text-xs text-slate-500 hover:text-rose-700"
+                        >
+                          <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove
+                        </Button>
                       </div>
                     </div>
                   </div>
@@ -882,6 +916,15 @@ export default function AdminScholarships() {
                   Save for Later
                 </Button>
 
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => handleRemoveIntel(activeIntel)}
+                  className="text-xs text-slate-500 hover:text-rose-700"
+                >
+                  <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove Discovery
+                </Button>
+
                 {activeIntel.detectionType === "NEW" && (
                   <Button
                     size="sm"
@@ -906,6 +949,36 @@ export default function AdminScholarships() {
           </DialogContent>
         </Dialog>
       )}
+
+      {/* Confirmation Modal for Permanent Catalog Deletion */}
+      <AlertDialog open={!!pendingDeleteSchol} onOpenChange={(open) => !open && setPendingDeleteSchol(null)}>
+        <AlertDialogContent className="max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-serif text-lg font-bold text-slate-900">
+              Remove "{pendingDeleteSchol?.name}"?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-slate-600 leading-relaxed">
+              This action will permanently delete this scholarship grant from the published catalog, purge it from Appwrite and Supabase databases, and un-link any associated discovery queue items.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="pt-2">
+            <AlertDialogCancel disabled={deletingSchol} className="text-xs font-semibold">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deletingSchol}
+              onClick={(e) => {
+                e.preventDefault();
+                handleConfirmDeleteSchol();
+              }}
+              className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs gap-1.5"
+            >
+              {deletingSchol ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+              {deletingSchol ? "Deleting Grant..." : "Permanently Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AdminLayout>
   );
 }

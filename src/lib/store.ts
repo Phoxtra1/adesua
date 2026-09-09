@@ -161,6 +161,11 @@ async function purgeRecord(collection: string, entity: string, id: string) {
     problems.push(e?.message || String(e));
   }
   try {
+    await databases.deleteDocument(collection, id);
+  } catch (e: any) {
+    /* ignore fallback error */
+  }
+  try {
     const tableMap: Record<string, string> = {
       books: "books",
       careers: "careers",

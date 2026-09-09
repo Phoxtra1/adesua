@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { useApp, uid } from "@/lib/store";
 import { appwrite, ID } from "@/lib/appwrite";
 import { AdminLayout } from "./AdminLayout";
@@ -8,6 +8,16 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Trash2,
   Edit,
@@ -264,15 +274,45 @@ ${rec.entryRequirements}`;
     }
   };
 
-  const handleRemoveIntel = async (recordId: string) => {
-    if (actionProcessingId) return;
-    setActionProcessingId(recordId);
+  // Deletion modal state
+  const [pendingDeleteInst, setPendingDeleteInst] = useState<Institution | null>(null);
+  const [deletingInst, setDeletingInst] = useState(false);
+
+  const handleConfirmDeleteInst = async () => {
+    if (!pendingDeleteInst) return;
+    setDeletingInst(true);
     try {
-      await removeIntelRecord(recordId);
-      toast.success("Institution intelligence record removed from discovery queue.");
+      await deleteInstitution(pendingDeleteInst.id);
+      const matchingIntel = institutionIntelRecords.find(
+        (rec) => rec.existingInstitutionId === pendingDeleteInst.id || rec.institutionName.toLowerCase() === pendingDeleteInst.name.toLowerCase()
+      );
+      if (matchingIntel) {
+        await removeIntelRecord(matchingIntel.id);
+      }
+      toast.success(`"${pendingDeleteInst.name}" permanently deleted.`);
+      setPendingDeleteInst(null);
+    } catch (err: any) {
+      toast.error(err?.message || "Could not delete institution.");
+    } finally {
+      setDeletingInst(false);
+    }
+  };
+
+  const handleRemoveIntel = async (record: InstitutionIntelRecord) => {
+    if (actionProcessingId) return;
+    setActionProcessingId(record.id);
+    try {
+      await removeIntelRecord(record.id);
+      const matchingInst = institutions.find(
+        (i) => i.id === record.existingInstitutionId || i.name.toLowerCase() === record.institutionName.toLowerCase()
+      );
+      if (matchingInst) {
+        await deleteInstitution(matchingInst.id);
+      }
+      toast.success(`Removed "${record.institutionName}" from discovery queue and catalog.`);
       setReviewModalOpen(false);
-    } catch (err) {
-      toast.error("Could not remove record.");
+    } catch (err: any) {
+      toast.error(err?.message || "Could not remove record.");
     } finally {
       setActionProcessingId(null);
     }
@@ -507,12 +547,7 @@ ${rec.entryRequirements}`;
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8 text-rose-600 hover:text-rose-950"
-                          onClick={() => {
-                            if (confirm(`Delete "${inst.name}"?`)) {
-                              deleteInstitution(inst.id);
-                              toast.success("Institution deleted.");
-                            }
-                          }}
+                          onClick={() => setPendingDeleteInst(inst)}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -710,22 +745,22 @@ ${rec.entryRequirements}`;
                               variant="outline"
                               disabled={isProcessing}
                               onClick={() => handleUpdateStatus(record.id, "REJECTED")}
-                              className="text-xs text-rose-700 disabled:opacity-50"
+                              className="text-[#be123c] disabled:opacity-50"
                             >
                               Reject
                             </Button>
-
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              disabled={isProcessing}
-                              onClick={() => handleRemoveIntel(record.id)}
-                              className="text-xs text-slate-500 hover:text-rose-700 disabled:opacity-50"
-                            >
-                              <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove
-                            </Button>
                           </>
                         )}
+
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={isProcessing}
+                          onClick={() => handleRemoveIntel(record)}
+                          className="text-xs text-rose-600 hover:bg-rose-50 border border-rose-200 font-medium disabled:opacity-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove
+                        </Button>
                       </div>
                     </div>
                   </div>
@@ -904,6 +939,15 @@ ${rec.entryRequirements}`;
                   variant="outline"
                   size="sm"
                   disabled={actionProcessingId === activeIntel.id}
+                  onClick={() => handleRemoveIntel(activeIntel)}
+                  className="text-xs text-rose-600 hover:bg-rose-50 border-rose-200 font-semibold disabled:opacity-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove Discovery
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={actionProcessingId === activeIntel.id}
                   onClick={() => handleUpdateStatus(activeIntel.id, "REJECTED")}
                   className="text-xs text-rose-700 disabled:opacity-50"
                 >
@@ -945,6 +989,40 @@ ${rec.entryRequirements}`;
           </DialogContent>
         </Dialog>
       )}
+
+      {/* Confirmation Dialog for Institution Deletion */}
+      <AlertDialog open={!!pendingDeleteInst} onOpenChange={(open) => !open && setPendingDeleteInst(null)}>
+        <AlertDialogContent className="max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-rose-600 font-bold">
+              <Trash2 className="h-5 w-5" /> Confirm Permanent Deletion
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-slate-600">
+              Are you sure you want to permanently delete <strong className="text-slate-900">{pendingDeleteInst?.name}</strong>?
+              This will purge the record from the catalog and any linked intel discovery queue items across database servers.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingInst} className="text-xs">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deletingInst}
+              onClick={(e) => {
+                e.preventDefault();
+                handleConfirmDeleteInst();
+              }}
+              className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs"
+            >
+              {deletingInst ? (
+                <>
+                  <RefreshCw className="h-3.5 w-3.5 mr-1.5 animate-spin" /> Deleting...
+                </>
+              ) : (
+                "Delete Institution"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AdminLayout>
   );
 }
