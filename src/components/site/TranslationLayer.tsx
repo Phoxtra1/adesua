@@ -89,7 +89,9 @@ export function TranslationLayer() {
     let frame = 0;
     const run = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => walk(document.body, language));
+      if (document.body) {
+        frame = requestAnimationFrame(() => walk(document.body, language));
+      }
     };
 
     run();
@@ -104,11 +106,13 @@ export function TranslationLayer() {
       }
     });
 
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-    });
+    if (document.body) {
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    }
 
     return () => {
       cancelAnimationFrame(frame);
