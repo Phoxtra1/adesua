@@ -191,7 +191,7 @@ export default function Index() {
               className="rounded-full bg-[#E87A24] hover:bg-[#0F172A] text-white px-6 py-2.5 text-sm font-bold shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 active:scale-95"
               onClick={() => open("signup")}
             >
-              Get Started
+              Career Pathway
             </Button>
           </nav>
         </div>
