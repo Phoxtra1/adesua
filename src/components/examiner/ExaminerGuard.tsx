@@ -9,12 +9,15 @@ interface ExaminerGuardProps {
   children: React.ReactNode;
   allowedRoles?: ExaminerRole[];
   bypassActivationCheck?: boolean;
+  /** Auth/landing routes render for signed-out visitors. */
+  allowUnauthenticated?: boolean;
 }
 
 export function ExaminerGuard({
   children,
   allowedRoles,
   bypassActivationCheck = false,
+  allowUnauthenticated = false,
 }: ExaminerGuardProps) {
   const location = useLocation();
   const systemEnabled = useExaminer((s) => s.systemEnabled);
