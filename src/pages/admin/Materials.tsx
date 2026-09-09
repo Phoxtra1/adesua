@@ -331,7 +331,9 @@ export default function AdminMaterials() {
       customApplySolve: kind === "third_party" || kind === "external" ? "" : customApplySolve,
       customReflection: kind === "third_party" || kind === "external" ? "" : customReflection,
       customLeadershipScenario: kind === "third_party" || kind === "external" ? "" : customLeadershipScenario,
-      fileName: uploadedFileName || uploadedFilePath || undefined,
+      // Store the resolvable storage URL when we have one; the bare picked
+      // filename is only a last-resort label and cannot be opened by a reader.
+      fileName: (/^(https?:|blob:|data:|\/)/i.test(uploadedFilePath || "") ? uploadedFilePath : uploadedFileName || uploadedFilePath) || undefined,
       lessons,
       status: activeBook ? activeBook.status : "published",
       createdAt: activeBook ? activeBook.createdAt : now(),
