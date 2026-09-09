@@ -53,7 +53,26 @@ const nav = [
 export function UserLayout({ children, activeKey }: { children: React.ReactNode; activeKey: string }) {
   const navigate = useNavigate();
   const currentUser = useApp((s) => s.currentUser());
-  const user = currentUser || { id: "guest", name: "Learner", adesuaId: "ADS-GUEST", photo: "" };
+  const user = currentUser || {
+    id: "guest",
+    adesuaId: "ADS-GUEST",
+    email: "guest@adesua.app",
+    name: "Learner",
+    institution: "General Learner",
+    level: "SHS" as const,
+    accountType: "individual" as const,
+    status: "approved" as const,
+    createdAt: new Date().toISOString(),
+    lastSeen: new Date().toISOString(),
+    plan: "free" as const,
+    photo: "",
+    bio: "",
+    skills: [],
+    goals: [],
+    careerInterests: [],
+    documents: [],
+    online: true,
+  };
   const signOut = useApp((s) => s.signOut);
   const updateUser = useApp((s) => s.updateUser);
   const { hasAccess, ready: planReady } = useEntitlement();

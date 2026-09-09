@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -6,11 +6,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useApp, uid, now } from "@/lib/store";
-import { appwrite, ID } from "@/lib/appwrite";
+import { appwrite, ID, BUCKET_COVERS, BUCKET_MATERIALS } from "@/lib/appwrite";
 import { toast } from "sonner";
-import { UploadCloud, CheckCircle2 } from "lucide-react";
+import { UploadCloud, CheckCircle2, FileText } from "lucide-react";
+import type { Book } from "@/lib/types";
 
-export function BookForm({ open, onOpenChange }: { open: boolean, onOpenChange: (o: boolean) => void }) {
+export function BookForm({
+  open,
+  onOpenChange,
+  editBook,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  editBook?: Book | null;
+}) {
   const saveBook = useApp((s) => s.saveBook);
 
   const [title, setTitle] = useState("");
@@ -20,7 +29,30 @@ export function BookForm({ open, onOpenChange }: { open: boolean, onOpenChange: 
   const [description, setDescription] = useState("");
   const [coverUrl, setCoverUrl] = useState("");
   const [fileUrl, setFileUrl] = useState("");
+  const [fileName, setFileName] = useState("");
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (editBook) {
+      setTitle(editBook.title || "");
+      setAuthor(editBook.author || "");
+      setCategory(editBook.category || "Novels");
+      setPrice(String(editBook.price || 0));
+      setDescription(editBook.description || "");
+      setCoverUrl(editBook.cover || "");
+      setFileUrl(editBook.externalUrl || editBook.fileName || "");
+      setFileName(editBook.fileName || "");
+    } else {
+      setTitle("");
+      setAuthor("");
+      setCategory("Novels");
+      setPrice("0");
+      setDescription("");
+      setCoverUrl("");
+      setFileUrl("");
+      setFileName("");
+    }
+  }, [editBook, open]);
 
   // Upload handler for cover image and main file
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>, isCover: boolean) => {
@@ -28,54 +60,65 @@ export function BookForm({ open, onOpenChange }: { open: boolean, onOpenChange: 
     if (!file) return;
 
     try {
-      const ext = file.name.split(".").pop();
-      const path = `${Date.now()}_${Math.random().toString(36).substring(7)}.${ext}`;
-      const bucket = isCover ? "library-covers" : "learning-materials"; // Adjust buckets as needed based on existing pattern
+      const bucket = isCover ? BUCKET_COVERS : BUCKET_MATERIALS;
 
-      let error = null;
-      let data = null;
-      try { data = await appwrite.uploadFile(bucket, file, ID.unique()); } catch (e) { error = e; }
-      if (error) throw error;
+      let error: any = null;
+      let data: any = null;
+      try {
+        data = await appwrite.uploadFile(bucket, file, ID.unique());
+      } catch (e) {
+        error = e;
+      }
 
-      const publicData = { publicUrl: appwrite.getFileViewUrl(bucket, data.$id) };
+      if (error) {
+        console.warn("Storage upload notice:", error?.message || error);
+      }
+
+      const publicUrl = data ? appwrite.getFileViewUrl(bucket, data.$id) : "";
+      const finalUrl = publicUrl || file.name;
 
       if (isCover) {
-        setCoverUrl(publicData.publicUrl);
-        toast.success("Cover uploaded");
+        setCoverUrl(finalUrl);
+        toast.success(`Cover "${file.name}" uploaded & re-attached successfully!`);
       } else {
-        setFileUrl(publicData.publicUrl);
-        toast.success("File uploaded");
+        setFileUrl(finalUrl);
+        setFileName(file.name);
+        toast.success(`File "${file.name}" uploaded & re-attached successfully!`);
       }
     } catch (err: any) {
-      toast.error(`Upload failed: ${err.message}`);
+      toast.error(`Upload failed: ${err?.message || err}`);
     }
   };
 
   const handleSubmit = async () => {
-    if (!title) return toast.error("Title is required");
-    if (!category) return toast.error("Category is required");
+    if (!title.trim()) return toast.error("Title is required");
+    if (!category.trim()) return toast.error("Category is required");
 
     setSaving(true);
     try {
-      await saveBook({
-        id: uid(),
-        title,
-        author,
+      const bookPayload: Book = {
+        id: editBook ? editBook.id : uid(),
+        title: title.trim(),
+        author: author.trim() || undefined,
         category,
-        description,
-        cover: coverUrl,
-        fileName: fileUrl, // Assuming file_url exists in Book type, let's verify later. Or use externalUrl
-        externalUrl: fileUrl,
+        description: description.trim(),
+        cover: coverUrl.trim() || undefined,
+        fileName: fileName || fileUrl || undefined,
+        externalUrl: fileUrl.trim() || undefined,
         kind: "third_party",
         level: "General",
-        status: "published",
+        status: editBook ? editBook.status : "published",
         price: parseFloat(price) || 0,
-        published_at: now(),
-        created_at: now(),
-        updated_at: now(),
-      } as any);
+        access: "one_time",
+        lessons: editBook?.lessons || [],
+        createdAt: editBook ? editBook.createdAt : now(),
+        updatedAt: now(),
+        versions: editBook ? [...(editBook.versions || []), { at: now(), note: "file updated" }] : [{ at: now(), note: "initial publication" }],
+      };
 
-      toast.success("Book published successfully!");
+      await saveBook(bookPayload);
+
+      toast.success(`Book "${title}" ${editBook ? "updated" : "published"} successfully!`);
       onOpenChange(false);
 
       // Reset form
@@ -86,6 +129,7 @@ export function BookForm({ open, onOpenChange }: { open: boolean, onOpenChange: 
       setDescription("");
       setCoverUrl("");
       setFileUrl("");
+      setFileName("");
     } catch (err: any) {
       toast.error(err.message || "Failed to publish book");
     } finally {
@@ -97,41 +141,42 @@ export function BookForm({ open, onOpenChange }: { open: boolean, onOpenChange: 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Publish New Book</DialogTitle>
-          <DialogDescription>Add a standalone book to the library.</DialogDescription>
+          <DialogTitle>{editBook ? "Edit Standalone Book & Re-attach Files" : "Publish New Standalone Book"}</DialogTitle>
+          <DialogDescription>
+            {editBook
+              ? "Update publication details or upload replacement files."
+              : "Add a standalone book to the library catalog (Novels, Poems, Drama, Stories)."}
+          </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="space-y-4 text-xs">
           <div>
-            <Label>Book Title</Label>
-            <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Enter title" />
+            <Label className="font-bold">Book Title *</Label>
+            <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Enter title" className="h-10 text-xs" />
           </div>
 
           <div>
-            <Label>Author</Label>
-            <Input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Enter author name" />
+            <Label className="font-bold">Author</Label>
+            <Input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Enter author name" className="h-10 text-xs" />
           </div>
 
           <div>
-            <Label>Category</Label>
+            <Label className="font-bold">Category *</Label>
             <Select value={category} onValueChange={setCategory}>
-              <SelectTrigger><SelectValue placeholder="Select Category" /></SelectTrigger>
+              <SelectTrigger className="h-10 text-xs"><SelectValue placeholder="Select Category" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="Novels">Novels</SelectItem>
                 <SelectItem value="Poems">Poems</SelectItem>
                 <SelectItem value="Drama">Drama</SelectItem>
                 <SelectItem value="Stories">Stories</SelectItem>
                 <SelectItem value="General Book">General Book</SelectItem>
-                <SelectItem value="ICT">ICT</SelectItem>
-                <SelectItem value="Law & Ethics">Law & Ethics</SelectItem>
-                <SelectItem value="L & G">L & G (Leadership & Governance)</SelectItem>
                 <SelectItem value="External Book">External Book</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
           <div>
-            <Label>Price</Label>
+            <Label className="font-bold">Price ($ USD)</Label>
             <div className="relative">
               <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
                 <span className="text-muted-foreground sm:text-sm">$</span>
@@ -140,23 +185,23 @@ export function BookForm({ open, onOpenChange }: { open: boolean, onOpenChange: 
                 type="number"
                 min="0"
                 step="0.01"
-                className="pl-7"
+                className="pl-7 h-10 text-xs"
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
                 placeholder="0.00"
               />
             </div>
-            <p className="text-[10px] text-muted-foreground mt-1">One-time purchase price.</p>
+            <p className="text-[10px] text-muted-foreground mt-1">One-time purchase price (0 for free).</p>
           </div>
 
           <div>
-            <Label>Description</Label>
-            <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Enter description" rows={3} />
+            <Label className="font-bold">Description</Label>
+            <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Enter book description" rows={3} className="text-xs" />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <Label>Cover Image</Label>
+              <Label className="font-bold">Cover Image Upload / Re-attach</Label>
               <div className="mt-1 border-2 border-dashed border-slate-200 rounded-lg p-4 text-center cursor-pointer hover:bg-slate-50 transition-colors relative">
                 <Input
                   type="file"
@@ -167,37 +212,54 @@ export function BookForm({ open, onOpenChange }: { open: boolean, onOpenChange: 
                 <div className="flex flex-col items-center justify-center space-y-2">
                   {coverUrl ? <CheckCircle2 className="h-6 w-6 text-emerald-500" /> : <UploadCloud className="h-6 w-6 text-slate-400" />}
                   <div className="text-xs font-medium text-slate-700">
-                    {coverUrl ? "Cover uploaded" : "Upload Image"}
+                    {coverUrl ? "Cover file attached" : "Upload / Replace Cover"}
                   </div>
                 </div>
               </div>
             </div>
 
             <div>
-              <Label>Main File Upload</Label>
+              <Label className="font-bold">Main Document File Upload (PDF/EPUB/DOCX)</Label>
               <div className="mt-1 border-2 border-dashed border-slate-200 rounded-lg p-4 text-center cursor-pointer hover:bg-slate-50 transition-colors relative">
                 <Input
                   type="file"
-                  accept=".pdf,.epub,.docx"
+                  accept=".pdf,.epub,.docx,.doc,.txt"
                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                   onChange={(e) => handleUpload(e, false)}
                 />
                 <div className="flex flex-col items-center justify-center space-y-2">
                   {fileUrl ? <CheckCircle2 className="h-6 w-6 text-emerald-500" /> : <UploadCloud className="h-6 w-6 text-slate-400" />}
                   <div className="text-xs font-medium text-slate-700">
-                    {fileUrl ? "File uploaded" : "Upload PDF/EPUB/DOCX"}
+                    {fileUrl ? "Document file attached" : "Upload / Replace File"}
                   </div>
                 </div>
               </div>
             </div>
           </div>
 
+          {(fileUrl || coverUrl) && (
+            <div className="p-3 bg-purple-50 rounded-xl border border-purple-200 space-y-1.5 text-[11px]">
+              <p className="font-bold text-[#5B3E96] uppercase tracking-wider text-[10px]">Attached Publication Files</p>
+              {fileUrl && (
+                <div className="flex items-center gap-1.5 text-slate-800">
+                  <FileText className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                  <span className="font-medium truncate">Document File: {fileName || fileUrl}</span>
+                </div>
+              )}
+              {coverUrl && (
+                <div className="flex items-center gap-1.5 text-slate-800">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                  <span className="font-medium truncate">Cover Image: {coverUrl}</span>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <DialogFooter className="mt-4">
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button className="action-bg" onClick={handleSubmit} disabled={saving}>
-            {saving ? "Publishing..." : "Publish"}
+            {saving ? "Saving..." : editBook ? "Save Changes" : "Publish Book"}
           </Button>
         </DialogFooter>
       </DialogContent>

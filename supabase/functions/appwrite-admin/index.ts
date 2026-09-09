@@ -10,7 +10,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
  * server-side.
  */
 
-const ENDPOINT = Deno.env.get("APPWRITE_ENDPOINT") ?? "https://fra.cloud.appwrite.io/v1";
+const ENDPOINT = Deno.env.get("APPWRITE_ENDPOINT") ?? "https://cloud.phoxtra.com/v1";
 const PROJECT = Deno.env.get("APPWRITE_PROJECT_ID") ?? "adesua";
 const DATABASE = Deno.env.get("APPWRITE_DATABASE_ID") ?? "adesua-db";
 const API_KEY = Deno.env.get("APPWRITE_API_KEY") ?? "";

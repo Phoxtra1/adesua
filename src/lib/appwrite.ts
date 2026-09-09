@@ -1,32 +1,29 @@
 import { Client, Account, Databases, Storage, Functions, ID, Query } from 'appwrite';
+import {
+  primaryClient,
+  getActiveClient,
+  getActiveDatabases,
+  getActiveAccount,
+  getActiveStorage,
+  getActiveFunctions,
+  switchToBackupHost,
+  getActiveHostInfo,
+} from './appwriteAdapter';
 
-const APPWRITE_ENDPOINT = import.meta.env.VITE_APPWRITE_ENDPOINT || 'https://fra.cloud.appwrite.io/v1';
-const APPWRITE_PROJECT_ID = import.meta.env.VITE_APPWRITE_PROJECT_ID || 'adesua';
 export const APPWRITE_DATABASE_ID = import.meta.env.VITE_APPWRITE_DATABASE_ID || 'adesua-db';
 
-export const appwriteClient = new Client()
-  .setEndpoint(APPWRITE_ENDPOINT)
-  .setProject(APPWRITE_PROJECT_ID);
-
-export const account = new Account(appwriteClient);
-export const databases = new Databases(appwriteClient);
-export const storage = new Storage(appwriteClient);
-export const functions = new Functions(appwriteClient);
+export const appwriteClient: Client = primaryClient;
+export const account: Account = new Account(appwriteClient);
+export const databases: Databases = new Databases(appwriteClient);
+export const storage: Storage = new Storage(appwriteClient);
+export const functions: Functions = new Functions(appwriteClient);
 
 // Standard Bucket IDs
 export const BUCKET_COVERS = 'covers';
 export const BUCKET_MATERIALS = 'materials';
 export const BUCKET_VERIFICATION = 'verification';
 
-/**
- * A slow or failed catalogue read must NEVER look like "there is no content".
- * The previous implementation raced every list against a 1s timer and resolved
- * with an empty array, which is exactly why published institutions and
- * materials appeared and then disappeared: the caller could not tell an empty
- * collection from a slow network. Reads now fail loudly so the store can keep
- * the last good snapshot instead of wiping it.
- */
-const READ_TIMEOUT_MS = 3000;
+const READ_TIMEOUT_MS = 4000;
 
 function withTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -44,7 +41,7 @@ function withTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
   });
 }
 
-// Appwrite Collection Helper Wrapper
+// Unified Dual-Host Appwrite Helper Wrapper
 export const appwrite = {
   client: appwriteClient,
   account,
@@ -52,19 +49,33 @@ export const appwrite = {
   storage,
   functions,
   databaseId: APPWRITE_DATABASE_ID,
+  getHostInfo: getActiveHostInfo,
 
-  /** Non-blocking execution — fails gracefully on slow connections. */
   async listDocuments(collectionId: string, queries: string[] = []) {
     if (import.meta.env.MODE === 'test') {
       return { documents: [] as any[], total: 0 };
     }
+    const currentDb = getActiveDatabases();
     try {
       const res: any = await withTimeout(
-        databases.listDocuments(APPWRITE_DATABASE_ID, collectionId, queries),
+        currentDb.listDocuments(APPWRITE_DATABASE_ID, collectionId, queries),
         `Reading ${collectionId}`,
       );
       return { documents: res.documents ?? [], total: res.total ?? 0, error: null };
-    } catch (error) {
+    } catch (error: any) {
+      if (import.meta.env.VITE_APPWRITE_HOST_MODE === 'auto') {
+        switchToBackupHost(error?.message || 'Primary listDocuments failed');
+        try {
+          const backupDb = getActiveDatabases();
+          const res: any = await withTimeout(
+            backupDb.listDocuments(APPWRITE_DATABASE_ID, collectionId, queries),
+            `Backup Reading ${collectionId}`,
+          );
+          return { documents: res.documents ?? [], total: res.total ?? 0, error: null };
+        } catch (backupError) {
+          return { documents: [] as any[], total: 0, error: backupError };
+        }
+      }
       return { documents: [] as any[], total: 0, error };
     }
   },
@@ -73,9 +84,10 @@ export const appwrite = {
     if (import.meta.env.MODE === 'test') {
       return null;
     }
+    const currentDb = getActiveDatabases();
     try {
       return await withTimeout(
-        databases.getDocument(APPWRITE_DATABASE_ID, collectionId, documentId),
+        currentDb.getDocument(APPWRITE_DATABASE_ID, collectionId, documentId),
         `Reading ${collectionId}/${documentId}`,
       );
     } catch {
@@ -84,29 +96,34 @@ export const appwrite = {
   },
 
   async createDocument(collectionId: string, data: Record<string, any>, documentId: string = ID.unique()) {
-    return await databases.createDocument(APPWRITE_DATABASE_ID, collectionId, documentId, data);
+    const currentDb = getActiveDatabases();
+    return await currentDb.createDocument(APPWRITE_DATABASE_ID, collectionId, documentId, data);
   },
 
   async updateDocument(collectionId: string, documentId: string, data: Record<string, any>) {
-    return await databases.updateDocument(APPWRITE_DATABASE_ID, collectionId, documentId, data);
+    const currentDb = getActiveDatabases();
+    return await currentDb.updateDocument(APPWRITE_DATABASE_ID, collectionId, documentId, data);
   },
 
   async deleteDocument(collectionId: string, documentId: string) {
-    return await databases.deleteDocument(APPWRITE_DATABASE_ID, collectionId, documentId);
+    const currentDb = getActiveDatabases();
+    return await currentDb.deleteDocument(APPWRITE_DATABASE_ID, collectionId, documentId);
   },
 
   // Auth Helpers
   async getCurrentUser() {
+    const currentAccount = getActiveAccount();
     try {
-      return await account.get();
+      return await currentAccount.get();
     } catch {
       return null;
     }
   },
 
   async logout() {
+    const currentAccount = getActiveAccount();
     try {
-      return await account.deleteSession('current');
+      return await currentAccount.deleteSession('current');
     } catch {
       return null;
     }
@@ -114,15 +131,17 @@ export const appwrite = {
 
   // Storage Helpers
   getFileViewUrl(bucketId: string, fileId: string) {
+    const currentStorage = getActiveStorage();
     try {
-      return String(storage.getFileView(bucketId, fileId));
+      return String(currentStorage.getFileView(bucketId, fileId));
     } catch {
       return '';
     }
   },
 
   async uploadFile(bucketId: string, file: File, fileId: string = ID.unique()) {
-    return await storage.createFile(bucketId, fileId, file);
+    const currentStorage = getActiveStorage();
+    return await currentStorage.createFile(bucketId, fileId, file);
   }
 };
 

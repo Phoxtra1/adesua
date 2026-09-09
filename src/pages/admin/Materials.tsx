@@ -121,6 +121,11 @@ export default function AdminMaterials() {
   };
 
   const handleOpenForm = (b: Book | null = null) => {
+    if (b && b.kind === "third_party") {
+      setActiveBook(b);
+      setBookFormOpen(true);
+      return;
+    }
     if (b) {
       const normalized = ensureSourceSectionsForBook(b);
       setActiveBook(normalized);
@@ -998,7 +1003,14 @@ export default function AdminMaterials() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <BookForm open={bookFormOpen} onOpenChange={setBookFormOpen} />
+      <BookForm
+        open={bookFormOpen}
+        onOpenChange={(o) => {
+          setBookFormOpen(o);
+          if (!o) setActiveBook(null);
+        }}
+        editBook={activeBook?.kind === "third_party" ? activeBook : null}
+      />
     </AdminLayout>
   );
 }

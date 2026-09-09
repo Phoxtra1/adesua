@@ -12,11 +12,22 @@ export default function LibraryItemRouter() {
     return <BookReader />;
   }
 
+  // 1. Explicit Content Kind checks:
+  // Items published via Book Form (kind: "third_party" or "external") use BookReader.
+  if (book.kind === "third_party" || book.kind === "external") {
+    return <BookReader />;
+  }
+
+  // Items published via Materials Form (kind: "adesua") use LearnerReader.
+  if (book.kind === "adesua") {
+    return <LearnerReader />;
+  }
+
   const cat = (book.category || "").toLowerCase();
   const title = (book.title || "").toLowerCase();
 
+  // 2. Fallback category/title inspections
   const isPureLearningMaterial =
-    book.kind === "adesua" ||
     cat.includes("ict") ||
     cat.includes("law") ||
     cat.includes("ethics") ||
@@ -25,7 +36,11 @@ export default function LibraryItemRouter() {
     cat.includes("l & g") ||
     cat.includes("masterclass") ||
     title.includes("ict") ||
-    (Boolean(book.raw?.trim()) && !cat.includes("novel") && !cat.includes("poem") && !cat.includes("drama") && !cat.includes("story"));
+    (Boolean(book.raw?.trim()) &&
+      !cat.includes("novel") &&
+      !cat.includes("poem") &&
+      !cat.includes("drama") &&
+      !cat.includes("story"));
 
   if (isPureLearningMaterial) {
     return <LearnerReader />;

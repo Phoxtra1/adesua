@@ -1,9 +1,46 @@
+const fs = require('fs');
+const path = require('path');
 const { Client, Databases, Storage, Permission, Role } = require('node-appwrite');
 
-const ENDPOINT = 'https://fra.cloud.appwrite.io/v1';
-const PROJECT_ID = 'adesua';
-const API_KEY = 'standard_42de924ccdc315f6d2e44bc3d0db5d976df0a2d85b661c2591c0641723d242c3f39ea5686c42eb59e2d5f01fb8cb2e2fb330f06bbcd09d2f524b73cb606ec56308ce94c85337d3ce80f2fba4e0dd61ed0432b3e1a53a73dd16ff7b34953a08cfa8eea0ba71fe869103942004bd9c00efdcc51870b3834c71b026dc8e7769f8d0';
-const DB_ID = 'adesua-db';
+function loadEnv() {
+  const envPath = path.resolve(__dirname, '../.env');
+  if (fs.existsSync(envPath)) {
+    const content = fs.readFileSync(envPath, 'utf8');
+    for (const line of content.split('\n')) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const eqIdx = trimmed.indexOf('=');
+      if (eqIdx !== -1) {
+        const key = trimmed.slice(0, eqIdx).trim();
+        let val = trimmed.slice(eqIdx + 1).trim();
+        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+          val = val.slice(1, -1);
+        }
+        if (!process.env[key]) process.env[key] = val;
+      }
+    }
+  }
+}
+loadEnv();
+
+const isBackup = process.argv.includes('--target=backup');
+const ENDPOINT = isBackup
+  ? (process.env.VITE_APPWRITE_BACKUP_ENDPOINT || 'https://fra.cloud.appwrite.io/v1')
+  : (process.env.VITE_APPWRITE_ENDPOINT || 'https://cloud.phoxtra.com/v1');
+const PROJECT_ID = isBackup
+  ? (process.env.VITE_APPWRITE_BACKUP_PROJECT_ID || 'adesua')
+  : (process.env.VITE_APPWRITE_PROJECT_ID || 'adesua');
+const API_KEY = isBackup
+  ? (process.env.VITE_APPWRITE_BACKUP_API_KEY || '')
+  : (process.env.VITE_APPWRITE_API_KEY || '');
+const DB_ID = isBackup
+  ? (process.env.VITE_APPWRITE_BACKUP_DATABASE_ID || 'adesua-db')
+  : (process.env.VITE_APPWRITE_DATABASE_ID || 'adesua-db');
+
+console.log(`[Provisioning] Target: ${isBackup ? 'Appwrite Cloud (Backup)' : 'Appwrite Self-Hosted (Primary)'}`);
+console.log(`[Provisioning] Endpoint: ${ENDPOINT}`);
+console.log(`[Provisioning] Project ID: ${PROJECT_ID}`);
+console.log(`[Provisioning] Database ID: ${DB_ID}`);
 
 const client = new Client()
   .setEndpoint(ENDPOINT)

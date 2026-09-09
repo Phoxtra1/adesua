@@ -2090,10 +2090,12 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   deleteUser: async (id) => {
+    recordDeletedId(id);
     const targetUser = get().users.find(
       (u) => u.id === id || (u.adesuaId && u.adesuaId === id)
     );
     const targetAdesuaId = targetUser?.adesuaId || id;
+    if (targetAdesuaId) recordDeletedId(targetAdesuaId);
     const targetEmail = targetUser?.email;
     // A removal must be confirmed by at least one server before the row leaves
     // the list, otherwise the next refresh brings the learner straight back.

@@ -26,7 +26,7 @@ export default function UserSavedItems() {
       </div>
 
       <Tabs defaultValue="books" className="w-full">
-        <TabsList className="grid w-full grid-cols-4 h-11 rounded-xl bg-slate-100 p-1 mb-6">
+        <TabsList className="grid w-full grid-cols-5 h-11 rounded-xl bg-slate-100 p-1 mb-6">
           <TabsTrigger value="books" className="text-xs font-semibold rounded-lg">Study Materials</TabsTrigger>
           <TabsTrigger value="careers" className="text-xs font-semibold rounded-lg">Careers</TabsTrigger>
           <TabsTrigger value="opportunities" className="text-xs font-semibold rounded-lg">Opportunities</TabsTrigger>
