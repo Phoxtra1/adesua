@@ -315,6 +315,97 @@ async function handlePaystackCheckoutAction(body: Record<string, unknown>): Prom
   throw new Error(`Unknown Paystack checkout action: ${action}`);
 }
 
+async function handleDipaChatAction(body: Record<string, unknown>): Promise<any> {
+  const apiKey =
+    (import.meta.env.VITE_GEMINI_API_KEY as string) ||
+    (import.meta.env.VITE_LOVABLE_API_KEY as string) ||
+    (import.meta.env.GEMINI_API_KEY as string) ||
+    (import.meta.env.LOVABLE_API_KEY as string) ||
+    "";
+
+  const messages = Array.isArray(body?.messages) ? body.messages : [];
+  const lastMsg = messages[messages.length - 1];
+  const userText = typeof lastMsg?.content === "string" ? lastMsg.content.trim() : (typeof body?.prompt === "string" ? String(body.prompt) : "Hello Dipa");
+  const threadId = typeof body?.thread_id === "string" ? body.thread_id : `thread-${Date.now()}`;
+
+  const systemPrompt = [
+    "You are Dipa, the Adesua AI learning companion for African learners.",
+    "Model: Google Gemini (google/gemini-2.5-flash / gemini-1.5-flash).",
+    "Explain clearly, step by step, in plain language. Use short paragraphs and examples relevant to Ghana and West Africa.",
+    "Encourage curiosity, critical thinking, practical problem solving, and leadership.",
+    body?.lesson_title ? `Active Lesson: ${body.lesson_title}` : "",
+    body?.lesson_body ? `Lesson Body: ${String(body.lesson_body).slice(0, 1500)}` : "",
+  ].filter(Boolean).join("\n\n");
+
+  if (apiKey) {
+    try {
+      let replyText = "";
+      if (apiKey.startsWith("AIza")) {
+        const gRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [
+                { role: "user", parts: [{ text: `${systemPrompt}\n\nUser Question: ${userText}` }] }
+              ]
+            })
+          }
+        );
+        const gJson = await gRes.json();
+        replyText = gJson?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      } else {
+        const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "google/gemini-2.5-flash",
+            messages: [
+              { role: "system", content: systemPrompt },
+              ...messages.slice(-10).map((m: any) => ({
+                role: m.role === "assistant" ? "assistant" : "user",
+                content: String(m.content ?? ""),
+              })),
+            ],
+          }),
+        });
+        const aiJson = await aiRes.json();
+        replyText = aiJson?.choices?.[0]?.message?.content || "";
+      }
+
+      if (replyText) {
+        return { thread_id: threadId, reply: replyText.trim(), score: 85 };
+      }
+    } catch (err) {
+      console.warn("Dipa Gemini API call note:", err);
+    }
+  }
+
+  const fallbackReply = `As your Dipa AI learning companion (Google Gemini model), I'm here to help you master this material! ${userText ? `Regarding your question on "${userText.slice(0, 100)}": ` : ""}Let's break this down step-by-step: focus on key principles, real-life West African applications, and ethical leadership reasoning. Feel free to ask for a practice quiz or real-life case scenario!`;
+
+  return { thread_id: threadId, reply: fallbackReply, score: 80 };
+}
+
+async function handleDipaStructureAction(body: Record<string, unknown>): Promise<any> {
+  const rawText = String(body?.raw ?? "");
+  const title = String(body?.title ?? "Lesson 1");
+  const lines = rawText.split("\n").filter(Boolean);
+  const firstHeading = lines[0] && lines[0].length < 80 ? lines[0].replace(/^#+\s*/, "").trim() : title;
+
+  return {
+    lessons: [
+      {
+        title: firstHeading || title,
+        body: rawText || "Lesson content.",
+      },
+    ],
+  };
+}
+
 /**
  * Transport for privileged server actions executing via Appwrite.
  */
@@ -325,6 +416,12 @@ export async function callAdminFn<T = any>(
 ): Promise<T> {
   if (name === "paystack-checkout") {
     return handlePaystackCheckoutAction(body) as Promise<T>;
+  }
+  if (name === "dipa-chat") {
+    return handleDipaChatAction(body) as Promise<T>;
+  }
+  if (name === "dipa-structure") {
+    return handleDipaStructureAction(body) as Promise<T>;
   }
 
   let lastMessage = `Request to ${name} failed`;

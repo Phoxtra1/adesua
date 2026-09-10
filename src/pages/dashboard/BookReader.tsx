@@ -2,9 +2,10 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useApp } from "@/lib/store";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, BookOpen, Download, ExternalLink, Maximize } from "lucide-react";
+import { ArrowLeft, BookOpen, Download, Maximize } from "lucide-react";
 import { EmptyState } from "@/components/States";
 import { AskDipa } from "@/components/AskDipa";
+import LearnerReader from "./LearnerReader";
 
 export default function BookReader() {
   const { id } = useParams<{ id: string }>();
@@ -16,8 +17,6 @@ export default function BookReader() {
   // Authoritative document URL
   const documentUrl = useMemo(() => {
     if (!book) return null;
-    // According to the prompt: The uploaded file is the authoritative source.
-    // It's either externalUrl or fileName
     return book.externalUrl || book.fileName || null;
   }, [book]);
 
@@ -59,16 +58,7 @@ export default function BookReader() {
   }
 
   if (!documentUrl) {
-    return (
-      <div className="min-h-screen bg-[#FAF6F0] p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
-        <div className="mb-6">
-          <Button variant="ghost" size="sm" onClick={() => navigate("/library")}>
-            <ArrowLeft className="h-4 w-4 mr-2" /> Back to Library
-          </Button>
-        </div>
-        <EmptyState title="Error loading book" description="This book has no uploaded document file." />
-      </div>
-    );
+    return <LearnerReader />;
   }
 
   const isThirdPartyLiterature = book.kind === "third_party";

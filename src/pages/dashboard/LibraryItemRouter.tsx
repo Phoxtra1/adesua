@@ -12,40 +12,16 @@ export default function LibraryItemRouter() {
     return <BookReader />;
   }
 
-  // 1. Explicit Content Kind checks:
-  // Items published via Book Form (kind: "third_party" or "external") use BookReader.
-  if (book.kind === "third_party" || book.kind === "external") {
+  const hasDocFile = Boolean(
+    (book.externalUrl && book.externalUrl.trim().length > 0) ||
+      (book.fileName && book.fileName.trim().length > 0),
+  );
+
+  // If a PDF/EPUB document URL is attached, open in BookReader viewer
+  if (hasDocFile) {
     return <BookReader />;
   }
 
-  // Items published via Materials Form (kind: "adesua") use LearnerReader.
-  if (book.kind === "adesua") {
-    return <LearnerReader />;
-  }
-
-  const cat = (book.category || "").toLowerCase();
-  const title = (book.title || "").toLowerCase();
-
-  // 2. Fallback category/title inspections
-  const isPureLearningMaterial =
-    cat.includes("ict") ||
-    cat.includes("law") ||
-    cat.includes("ethics") ||
-    cat.includes("leadership") ||
-    cat.includes("governance") ||
-    cat.includes("l & g") ||
-    cat.includes("masterclass") ||
-    title.includes("ict") ||
-    (Boolean(book.raw?.trim()) &&
-      !cat.includes("novel") &&
-      !cat.includes("poem") &&
-      !cat.includes("drama") &&
-      !cat.includes("story"));
-
-  if (isPureLearningMaterial) {
-    return <LearnerReader />;
-  }
-
-  // Standalone literature books (Novels, Poems, Drama, Stories, General Books) use BookReader
-  return <BookReader />;
+  // Text, lesson, and chapter-based published books open in LearnerReader
+  return <LearnerReader />;
 }
