@@ -1,5 +1,5 @@
-// Adesua PWA Service Worker - Full Offline App Shell & Static Caching
-const CACHE_NAME = "adesua-offline-v1";
+// Adesua PWA Service Worker - Full Offline App Shell & Network-First Caching Strategy
+const CACHE_NAME = "adesua-offline-v2";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
@@ -43,7 +43,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // HTML navigation / page reloads serve app shell index.html when offline
+  // Network-First for HTML navigation / app shell
   if (event.request.mode === "navigate") {
     event.respondWith(
       fetch(event.request)
@@ -59,33 +59,24 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static bundle JS, CSS, images, and fonts
+  // Network-First for JS, CSS, images & fonts so installed PWA displays live updated dashboard code
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        fetch(event.request)
-          .then((networkResponse) => {
-            if (networkResponse && networkResponse.status === 200) {
-              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, networkResponse));
-            }
-          })
-          .catch(() => {});
-        return cachedResponse;
-      }
-
-      return fetch(event.request)
-        .then((response) => {
-          if (response && response.status === 200 && response.type === "basic") {
-            const resClone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, resClone));
-          }
-          return response;
-        })
-        .catch(() => {
+    fetch(event.request)
+      .then((networkResponse) => {
+        if (networkResponse && networkResponse.status === 200 && (networkResponse.type === "basic" || networkResponse.type === "cors")) {
+          const resClone = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, resClone));
+        }
+        return networkResponse;
+      })
+      .catch(() => {
+        // Offline fallback to cache
+        return caches.match(event.request).then((cachedResponse) => {
+          if (cachedResponse) return cachedResponse;
           if (event.request.headers.get("accept")?.includes("image")) {
             return caches.match("/favicon.png");
           }
         });
-    })
+      })
   );
 });
