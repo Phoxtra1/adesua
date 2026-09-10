@@ -127,50 +127,55 @@ def upsert_appwrite_doc(collection_id, doc_id, data, allowed_attrs):
         },
         method="PATCH"
     )
-    try:
-        with urllib.request.urlopen(req, context=ctx) as resp:
-            print(f"  [Appwrite Doc] Updated '{collection_id}/{doc_id}'")
-            return True
-    except urllib.error.HTTPError as e:
-        if e.code in [404, 400]:
-            # Create document
-            create_url = f"{appwrite_url}/databases/{database_id}/collections/{collection_id}/documents"
-            create_payload = json.dumps({
-                "documentId": doc_id,
-                "data": payload_data,
-                "permissions": ["read(\"any\")", "write(\"any\")"]
-            }).encode("utf-8")
-            
-            c_req = urllib.request.Request(
-                create_url,
-                data=create_payload,
-                headers={
-                    "Content-Type": "application/json",
-                    "X-Appwrite-Project": project_id,
-                    "X-Appwrite-Key": api_key
-                },
-                method="POST"
-            )
-            try:
-                with urllib.request.urlopen(c_req, context=ctx) as c_resp:
-                    print(f"  [Appwrite Doc] Created '{collection_id}/{doc_id}'")
-                    return True
-            except urllib.error.HTTPError as c_e:
-                err_text = c_e.read().decode()
-                if "already_exists" in err_text:
-                    print(f"  [Appwrite Doc] '{collection_id}/{doc_id}' already exists.")
-                    return True
-                print(f"  [Appwrite Doc] Failed to create '{collection_id}/{doc_id}': {err_text}")
+    for attempt in range(1, 4):
+        try:
+            with urllib.request.urlopen(req, context=ctx) as resp:
+                print(f"  [Appwrite Doc] Updated '{collection_id}/{doc_id}'")
+                return True
+        except urllib.error.HTTPError as e:
+            if e.code in [404, 400]:
+                create_url = f"{appwrite_url}/databases/{database_id}/collections/{collection_id}/documents"
+                create_payload = json.dumps({
+                    "documentId": doc_id,
+                    "data": payload_data,
+                    "permissions": ["read(\"any\")", "write(\"any\")"]
+                }).encode("utf-8")
+                
+                c_req = urllib.request.Request(
+                    create_url,
+                    data=create_payload,
+                    headers={
+                        "Content-Type": "application/json",
+                        "X-Appwrite-Project": project_id,
+                        "X-Appwrite-Key": api_key
+                    },
+                    method="POST"
+                )
+                try:
+                    with urllib.request.urlopen(c_req, context=ctx) as c_resp:
+                        print(f"  [Appwrite Doc] Created '{collection_id}/{doc_id}'")
+                        return True
+                except urllib.error.HTTPError as c_e:
+                    err_text = c_e.read().decode()
+                    if "already_exists" in err_text:
+                        print(f"  [Appwrite Doc] '{collection_id}/{doc_id}' already exists.")
+                        return True
+                    print(f"  [Appwrite Doc] Failed to create '{collection_id}/{doc_id}': {err_text}")
+                    return False
+                except Exception as c_err:
+                    if attempt < 3:
+                        continue
+                    print(f"  [Appwrite Doc] Error creating '{collection_id}/{doc_id}': {c_err}")
+                    return False
+            else:
+                print(f"  [Appwrite Doc] Error updating '{collection_id}/{doc_id}': {e.read().decode()}")
                 return False
-            except Exception as c_err:
-                print(f"  [Appwrite Doc] Error creating '{collection_id}/{doc_id}': {c_err}")
-                return False
-        else:
-            print(f"  [Appwrite Doc] Error updating '{collection_id}/{doc_id}': {e.read().decode()}")
+        except Exception as e:
+            if attempt < 3:
+                continue
+            print(f"  [Appwrite Doc] General error on '{collection_id}/{doc_id}': {e}")
             return False
-    except Exception as e:
-        print(f"  [Appwrite Doc] General error on '{collection_id}/{doc_id}': {e}")
-        return False
+    return False
 
 def migrate_all():
     print("=== Starting Supabase to Self-Hosted Appwrite Data Migration ===")
