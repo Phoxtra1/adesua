@@ -496,12 +496,26 @@ ${rec.entryRequirements}`;
                   {institutions.map((inst) => (
                     <tr key={inst.id} className="border-b hover:bg-slate-50/50 transition-colors">
                       <td className="p-4">
-                        <p className="font-bold text-slate-800">{inst.name}</p>
-                        {inst.website && (
-                          <a href={inst.website} target="_blank" rel="noreferrer" className="text-[11px] text-blue-600 hover:underline flex items-center gap-1 mt-0.5">
-                            {inst.website} <ExternalLink className="h-3 w-3" />
-                          </a>
-                        )}
+                        <div className="flex items-center gap-3">
+                          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-slate-100 border border-slate-200">
+                            <img
+                              src={inst.cover && inst.cover.trim() !== "" ? inst.cover : "https://images.unsplash.com/photo-1562774053-701939374585?w=800&auto=format&fit=crop&q=60"}
+                              alt={inst.name}
+                              className="h-full w-full object-cover"
+                              onError={(e) => {
+                                (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1562774053-701939374585?w=800&auto=format&fit=crop&q=60";
+                              }}
+                            />
+                          </div>
+                          <div>
+                            <p className="font-bold text-slate-800">{inst.name}</p>
+                            {inst.website && (
+                              <a href={inst.website} target="_blank" rel="noreferrer" className="text-[11px] text-blue-600 hover:underline flex items-center gap-1 mt-0.5">
+                                {inst.website} <ExternalLink className="h-3 w-3" />
+                              </a>
+                            )}
+                          </div>
+                        </div>
                       </td>
                       <td className="p-4">
                         <Badge variant="outline" className="text-[10px] font-bold uppercase text-[#5B3E96] border-purple-200 bg-purple-50">

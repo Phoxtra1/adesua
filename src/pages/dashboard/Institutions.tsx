@@ -32,6 +32,8 @@ import {
   type InstitutionCategoryKey,
 } from "@/lib/institutionCategories";
 
+const DEFAULT_INSTITUTION_COVER = "https://images.unsplash.com/photo-1562774053-701939374585?w=800&auto=format&fit=crop&q=60";
+
 const CATEGORY_ICONS: Record<string, any> = {
   GraduationCap,
   Building2,
@@ -89,11 +91,16 @@ export default function UserInstitutions() {
           className="group flex flex-col justify-between overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md cursor-pointer"
         >
           <div>
-            {i.cover && (
-              <div className="mb-3 h-32 w-full overflow-hidden rounded-xl bg-slate-100">
-                <img src={i.cover} alt={i.name} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300" />
-              </div>
-            )}
+            <div className="mb-3 h-36 w-full overflow-hidden rounded-xl bg-slate-100 border border-slate-200/60">
+              <img
+                src={i.cover && i.cover.trim() !== "" ? i.cover : DEFAULT_INSTITUTION_COVER}
+                alt={i.name}
+                className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = DEFAULT_INSTITUTION_COVER;
+                }}
+              />
+            </div>
             <div className="flex items-start justify-between gap-2">
               <h3 className="font-bold font-serif text-[#0F172A] group-hover:text-[#5B3E96] line-clamp-1">
                 {i.name}
@@ -164,34 +171,6 @@ export default function UserInstitutions() {
           <p className="text-sm text-muted-foreground mt-1">
             SHS, TVET Centers, Technical Universities, Universities, Apprenticeships, and Training Programs
           </p>
-        </div>
-
-        {/* Institutional Onboarding Quick Access (Locked) */}
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            onClick={() =>
-              toast.info("Institutional Application Locked", {
-                description: "Institutional registration and onboarding forms are currently locked pending scheduled updates.",
-              })
-            }
-            className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs gap-1.5 shadow-xs"
-          >
-            <Lock className="h-4 w-4" /> Register Institution (Locked)
-          </Button>
-
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() =>
-              toast.info("Institutional Portal Locked", {
-                description: "Access to the institutional console is currently locked pending scheduled updates.",
-              })
-            }
-            className="border-slate-300 text-slate-700 hover:bg-slate-100 font-bold text-xs gap-1.5"
-          >
-            <Lock className="h-4 w-4 text-amber-600" /> Institution Portal (Locked)
-          </Button>
         </div>
       </div>
 
@@ -286,11 +265,16 @@ export default function UserInstitutions() {
           </DialogHeader>
 
           <div className="space-y-5 text-sm leading-relaxed text-slate-700">
-            {active?.cover && (
-              <div className="h-48 w-full overflow-hidden rounded-xl bg-slate-100">
-                <img src={active.cover} alt={active.name} className="h-full w-full object-cover" />
-              </div>
-            )}
+            <div className="h-48 w-full overflow-hidden rounded-xl bg-slate-100 border border-slate-200/60">
+              <img
+                src={active?.cover && active.cover.trim() !== "" ? active.cover : DEFAULT_INSTITUTION_COVER}
+                alt={active?.name || "Institution"}
+                className="h-full w-full object-cover"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = DEFAULT_INSTITUTION_COVER;
+                }}
+              />
+            </div>
             <div>
               <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">About Institution</h4>
               <p>{active?.description || "High-performing accredited educational institution offering career pathways, academic excellence, and skill training programs."}</p>

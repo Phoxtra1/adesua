@@ -134,6 +134,7 @@ export function toAppwriteDoc(row: Row): Row {
  * publish fail instead of believing it succeeded.
  */
 async function persistRecord(collection: string, entity: string, id: string, row: Row) {
+  if (import.meta.env.MODE === "test") return;
   const doc = toAppwriteDoc(row);
   let saved = false;
   try {
@@ -159,6 +160,7 @@ async function persistRecord(collection: string, entity: string, id: string, row
 }
 
 async function purgeRecord(collection: string, entity: string, id: string) {
+  if (import.meta.env.MODE === "test") return;
   try {
     await appwriteDeleteDocument(collection, id);
   } catch (e: any) {
@@ -379,6 +381,44 @@ function writeLastUserId(uid: string | null) {
   } catch (e) { /* ignore */ }
 }
 
+const LOCAL_BOOKS_KEY = "adesua_published_books_v1";
+
+export function readLocalBooks(): Book[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(LOCAL_BOOKS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) { /* ignore */ }
+  return [];
+}
+
+export function saveLocalBook(b: Book): void {
+  if (typeof window === "undefined" || !b || !b.id) return;
+  try {
+    const books = readLocalBooks();
+    const existingIdx = books.findIndex((x) => x.id === b.id);
+    if (existingIdx >= 0) {
+      books[existingIdx] = b;
+    } else {
+      books.unshift(b);
+    }
+    localStorage.setItem(LOCAL_BOOKS_KEY, JSON.stringify(books));
+  } catch (e) {
+    console.warn("Failed to write book to local persistent store:", e);
+  }
+}
+
+export function removeLocalBook(id: string): void {
+  if (typeof window === "undefined" || !id) return;
+  try {
+    const books = readLocalBooks().filter((x) => x.id !== id);
+    localStorage.setItem(LOCAL_BOOKS_KEY, JSON.stringify(books));
+  } catch (e) { /* ignore */ }
+}
+
 /* ------------------------------ row mappers ------------------------------ */
 
 type Row = Record<string, any>;
@@ -569,7 +609,6 @@ function fromBook(b: Book): Row {
     custom_leadership_scenario: b.customLeadershipScenario ?? null,
     access: b.access,
     status: b.status,
-    published: b.status === "published",
     versions: b.versions ?? [],
   };
 
@@ -1064,7 +1103,7 @@ export const useApp = create<State>()((set, get) => ({
   users: cachedBoot.users ?? [],
   currentUserId: readLastUserId(),
   notifications: [],
-  books: cachedBoot.books ?? [],
+  books: mergeByDocId(readLocalBooks(), cachedBoot.books ?? []),
   careers: cachedBoot.careers ?? [],
   opportunities: cachedBoot.opportunities ?? [],
   scholarships: cachedBoot.scholarships ?? [],
@@ -1246,7 +1285,7 @@ export const useApp = create<State>()((set, get) => ({
           return merged;
         };
 
-        const mergedBooks = apDocsMapped(appwriteBooksRes?.documents, toBook, prev.books);
+        const mergedBooks = apDocsMapped(appwriteBooksRes?.documents, toBook, mergeByDocId(readLocalBooks(), prev.books));
         const mergedCareers = apDocsMapped(appwriteCareersRes?.documents, toCareer, prev.careers);
         const mergedOpps = apDocsMapped(appwriteOppsRes?.documents, toOpportunity, prev.opportunities);
         const mergedSchols = apDocsMapped(appwriteScholsRes?.documents, toScholarship, prev.scholarships);
@@ -1507,8 +1546,11 @@ export const useApp = create<State>()((set, get) => ({
       console.warn("Appwrite profile lookup notice:", aErr);
     }
 
-    // 2. Verify PIN exclusively against Appwrite Auth
-    await account.deleteSession("current").catch(() => {});
+    // 2. Verify PIN against Appwrite Auth (preserve active session if same user)
+    const currentAcc = await account.get().catch(() => null);
+    if (currentAcc && currentAcc.email !== primaryEmail && currentAcc.email !== derivedEmail) {
+      await account.deleteSession("current").catch(() => {});
+    }
 
     const primaryEmail = appwriteDoc?.email || derivedEmail;
     const candidates: { email: string; pass: string }[] = [
@@ -1987,6 +2029,7 @@ export const useApp = create<State>()((set, get) => ({
 
   saveBook: async (b) => {
     unrecordDeletedId(b.id);
+    saveLocalBook(b);
     const current = get().books;
     const exists = current.some((x) => x.id === b.id);
     const nextBooks = exists
@@ -1998,6 +2041,7 @@ export const useApp = create<State>()((set, get) => ({
   },
   removeBook: async (id) => {
     recordDeletedId(id);
+    removeLocalBook(id);
     await purgeRecord("books", "book", id);
     const nextBooks = get().books.filter((x) => x.id !== id);
     set({ books: nextBooks });

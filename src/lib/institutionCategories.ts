@@ -22,21 +22,21 @@ export const INSTITUTION_CATEGORIES: InstitutionCategory[] = [
     label: "SHS",
     blurb: "Senior high & secondary education institutions across regions",
     iconName: "School",
-    aliases: ["shs", "senior high", "secondary"],
+    aliases: ["shs", "senior high", "secondary", "high school"],
   },
   {
     key: "TVET",
     label: "TVET",
     blurb: "Technical and Vocational Education & Training centers",
     iconName: "Wrench",
-    aliases: ["tvet", "vocational", "technical institute"],
+    aliases: ["tvet", "vocational", "technical institute", "technical & vocational"],
   },
   {
     key: "Technical University",
     label: "Technical Universities",
     blurb: "Applied science, engineering & polytechnic higher education",
     iconName: "Building2",
-    aliases: ["technical university", "polytechnic", "tech uni"],
+    aliases: ["technical university", "technical universities", "polytechnic", "polytechnics", "tech uni"],
   },
   {
     key: "University",
@@ -50,14 +50,14 @@ export const INSTITUTION_CATEGORIES: InstitutionCategory[] = [
     label: "Apprenticeship",
     blurb: "Practical hands-on industry & master artisan placements",
     iconName: "Award",
-    aliases: ["apprenticeship", "artisan", "workshop"],
+    aliases: ["apprenticeship", "apprenticeships", "artisan", "workshop"],
   },
   {
     key: "Training Programs",
     label: "Training Programs",
     blurb: "Specialized professional development & career bootcamps",
     iconName: "Sparkles",
-    aliases: ["training programs", "bootcamp", "training"],
+    aliases: ["training programs", "training program", "bootcamp", "training", "professional development"],
   },
 ];
 

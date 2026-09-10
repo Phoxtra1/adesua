@@ -1,18 +1,12 @@
 import { useDipaVoice } from "@/lib/useDipaVoice";
 import { Button } from "@/components/ui/button";
-import { Slider } from "@/components/ui/slider";
 import {
   Play,
   Pause,
-  Square,
   RotateCcw,
   RotateCw,
   Sparkles,
   X,
-  Brain,
-  BookOpen,
-  Feather,
-  Briefcase,
 } from "lucide-react";
 
 const SPEED_OPTIONS = [0.75, 1.0, 1.25, 1.5, 2.0];
@@ -31,7 +25,6 @@ export function DipaVoicePlayerBar() {
     stop,
     seekForward,
     seekBackward,
-    seekToChunk,
     setRate,
   } = useDipaVoice();
 
@@ -40,174 +33,106 @@ export function DipaVoicePlayerBar() {
   const currentChunk = chunks[currentIndex];
   const progressPct = Math.round(((currentIndex + 1) / chunks.length) * 100);
 
-  const getModeBadge = () => {
-    switch (activeContent.mode) {
-      case "educational":
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-[10px] font-bold uppercase tracking-wider">
-            <Brain className="h-3 w-3 text-blue-600" /> Educational Mode
-          </span>
-        );
-      case "narrative":
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-50 border border-purple-200 text-purple-800 text-[10px] font-bold uppercase tracking-wider">
-            <BookOpen className="h-3 w-3 text-purple-600" /> Narrative Mode
-          </span>
-        );
-      case "poetry":
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-800 text-[10px] font-bold uppercase tracking-wider">
-            <Feather className="h-3 w-3 text-rose-600" /> Poetry Mode
-          </span>
-        );
-      case "career":
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold uppercase tracking-wider">
-            <Briefcase className="h-3 w-3 text-amber-600" /> Career Guidance Mode
-          </span>
-        );
-    }
+  const cycleSpeed = () => {
+    const idx = SPEED_OPTIONS.indexOf(rate);
+    const nextRate = SPEED_OPTIONS[(idx + 1) % SPEED_OPTIONS.length];
+    setRate(nextRate);
+  };
+
+  const handlePlayPause = () => {
+    if (isPlaying) pause();
+    else if (isPaused) resume();
+    else play();
   };
 
   return (
-    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[95%] max-w-3xl bg-white/95 backdrop-blur-md border border-amber-200/90 shadow-2xl rounded-2xl p-3 sm:p-4 text-slate-900 animate-in slide-in-from-bottom-6 duration-300">
-      <div className="flex flex-col gap-2">
-        {/* Top Info & Close Row */}
-        <div className="flex items-center justify-between gap-3 border-b pb-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-[#E87A24] text-white flex items-center justify-center font-bold shrink-0 shadow-xs">
-              <Sparkles className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h4 className="font-bold font-serif text-xs text-slate-900 truncate">
-                  {activeContent.title}
-                </h4>
-                {getModeBadge()}
-              </div>
-              <p className="text-[11px] text-muted-foreground truncate">
-                {activeContent.subtitle || activeContent.category || "Listening Session"}
-              </p>
-            </div>
+    <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 animate-in slide-in-from-bottom-4 duration-300">
+      <div className="relative flex items-center gap-2.5 bg-slate-900/95 backdrop-blur-md text-white border border-slate-700/80 shadow-2xl rounded-full px-3.5 py-2 min-w-[280px] max-w-[92vw] sm:max-w-lg">
+        {/* Progress Line Bar at Bottom of Pill */}
+        <div className="absolute bottom-0 left-4 right-4 h-[2px] bg-slate-800 rounded-full overflow-hidden">
+          <div
+            className="h-full bg-[#E87A24] transition-all duration-300"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+
+        {/* Icon & Title */}
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <div className="w-7 h-7 rounded-full bg-[#E87A24] text-white flex items-center justify-center shrink-0 shadow-xs">
+            <Sparkles className="h-3.5 w-3.5" />
           </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {/* Speed Selector */}
-            <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg text-[10px] font-bold">
-              {SPEED_OPTIONS.map((s) => (
-                <button
-                  key={s}
-                  onClick={() => setRate(s)}
-                  className={`px-1.5 py-0.5 rounded ${
-                    rate === s ? "bg-[#5B3E96] text-white" : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  {s}x
-                </button>
-              ))}
-            </div>
-
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 text-slate-400 hover:text-slate-900"
-              onClick={stop}
-              title="Close Dipa Voice"
-            >
-              <X className="h-4 w-4" />
-            </Button>
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-slate-100 truncate max-w-[120px] sm:max-w-[180px]">
+              {activeContent.title}
+            </p>
+            <p className="text-[10px] text-slate-400 truncate max-w-[140px] sm:max-w-[200px] italic">
+              {currentChunk?.text || activeContent.subtitle || "Dipa Voice"}
+            </p>
           </div>
         </div>
 
-        {/* Live Sentence Ticker */}
-        {currentChunk && (
-          <div className="bg-amber-50/60 border border-amber-100 rounded-lg px-3 py-1.5 text-xs text-slate-800 font-medium leading-normal line-clamp-1 italic">
-            "{currentChunk.text}"
-          </div>
-        )}
+        {/* Transport Controls */}
+        <div className="flex items-center gap-1 shrink-0 border-l border-slate-700/70 pl-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-slate-300 hover:text-white hover:bg-slate-800 rounded-full"
+            onClick={seekBackward}
+            title="Previous sentence"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+          </Button>
 
-        {/* Controls & Progress Row */}
-        <div className="flex items-center justify-between gap-4 pt-1">
-          {/* Main Transport Buttons */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-slate-600 hover:text-slate-900"
-              onClick={seekBackward}
-              title="Seek Previous Sentence"
-            >
-              <RotateCcw className="h-4 w-4" />
-            </Button>
-
+          <Button
+            size="icon"
+            className="h-8 w-8 rounded-full bg-[#E87A24] hover:bg-[#d46d1c] text-white shadow-xs shrink-0"
+            onClick={handlePlayPause}
+            title={isPlaying ? "Pause" : "Play"}
+          >
             {isPlaying ? (
-              <Button
-                size="icon"
-                className="h-9 w-9 rounded-full bg-[#E87A24] hover:bg-[#d46d1c] text-white shadow-sm"
-                onClick={pause}
-                title="Pause"
-              >
-                <Pause className="h-4 w-4" />
-              </Button>
-            ) : isPaused ? (
-              <Button
-                size="icon"
-                className="h-9 w-9 rounded-full bg-[#E87A24] hover:bg-[#d46d1c] text-white shadow-sm"
-                onClick={resume}
-                title="Resume"
-              >
-                <Play className="h-4 w-4 fill-white ml-0.5" />
-              </Button>
+              <Pause className="h-4 w-4" />
             ) : (
-              <Button
-                size="icon"
-                className="h-9 w-9 rounded-full bg-[#E87A24] hover:bg-[#d46d1c] text-white shadow-sm"
-                onClick={play}
-                title="Play"
-              >
-                <Play className="h-4 w-4 fill-white ml-0.5" />
-              </Button>
+              <Play className="h-4 w-4 fill-white ml-0.5" />
             )}
+          </Button>
 
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-slate-600 hover:text-slate-900"
-              onClick={seekForward}
-              title="Seek Next Sentence"
-            >
-              <RotateCw className="h-4 w-4" />
-            </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-slate-300 hover:text-white hover:bg-slate-800 rounded-full"
+            onClick={seekForward}
+            title="Next sentence"
+          >
+            <RotateCw className="h-3.5 w-3.5" />
+          </Button>
 
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-slate-400 hover:text-rose-600"
-              onClick={stop}
-              title="Stop Narration"
-            >
-              <Square className="h-3.5 w-3.5 fill-current" />
-            </Button>
-          </div>
+          {/* Speed Toggle Pill */}
+          <button
+            onClick={cycleSpeed}
+            className="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded bg-slate-800 hover:bg-slate-700 text-amber-400 transition-colors"
+            title="Click to cycle playback speed"
+          >
+            {rate}x
+          </button>
 
-          {/* Progress Bar */}
-          <div className="flex-1 flex items-center gap-3">
-            <span className="text-[10px] font-mono text-slate-500 min-w-[45px] text-right">
-              {currentIndex + 1}/{chunks.length}
-            </span>
-            <Slider
-              value={[currentIndex]}
-              max={Math.max(0, chunks.length - 1)}
-              step={1}
-              onValueChange={([val]) => seekToChunk(val)}
-              className="flex-1"
-            />
-            <span className="text-[10px] font-bold text-[#E87A24] min-w-[32px]">
-              {progressPct}%
-            </span>
-          </div>
+          {/* Counter / Progress % */}
+          <span className="text-[10px] font-mono text-slate-400 min-w-[28px] text-center hidden sm:inline-block">
+            {progressPct}%
+          </span>
+
+          {/* Close Button */}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-slate-400 hover:text-white hover:bg-slate-800 rounded-full ml-1"
+            onClick={stop}
+            title="Close audio player"
+          >
+            <X className="h-3.5 w-3.5" />
+          </Button>
         </div>
       </div>
     </div>
   );
 }
+

@@ -140,7 +140,7 @@ async function handlePaystackCheckoutAction(body: Record<string, unknown>): Prom
         const psRes = await fetch("https://api.paystack.co/transaction/initialize", {
           method: "POST",
           headers: {
-            Authorization: `Bearer ${PAYSTACK_SECRET_KEY}`,
+            Authorization: `Bearer ${(PAYSTACK_SECRET_KEY || "").trim()}`,
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
