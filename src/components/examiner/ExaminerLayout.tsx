@@ -47,6 +47,7 @@ export function ExaminerLayout({
   const navigate = useNavigate();
   const location = useLocation();
 
+  const testMode = useApp((s) => s.settings.testMode);
   const currentExaminer = useExaminer((s) => s.currentExaminer);
   const currentOrg = useExaminer((s) => s.currentOrganization);
   const currentSub = useExaminer((s) => s.currentSubscription);
@@ -128,8 +129,8 @@ export function ExaminerLayout({
                 </div>
                 <div className="flex items-center justify-between text-[10px] text-slate-400">
                   <span>Term Status:</span>
-                  <Badge className={currentSub?.status === "active" ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[9px]" : "bg-rose-500/20 text-rose-300 border-rose-500/40 text-[9px]"}>
-                    {currentSub?.status === "active" ? "ACTIVE" : "EXPIRED"}
+                  <Badge className={(currentSub?.status === "active" || testMode) ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[9px]" : "bg-rose-500/20 text-rose-300 border-rose-500/40 text-[9px]"}>
+                    {(currentSub?.status === "active" || testMode) ? (testMode ? "ACTIVE (TEST MODE)" : "ACTIVE") : "EXPIRED"}
                   </Badge>
                 </div>
               </div>

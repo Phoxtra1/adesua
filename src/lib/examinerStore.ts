@@ -128,6 +128,16 @@ function writeEnabled(val: boolean) {
   } catch {}
 }
 
+export function isPlatformTestMode(): boolean {
+  try {
+    if (typeof localStorage !== "undefined") {
+      const raw = localStorage.getItem("adesua-test-mode");
+      if (raw !== null) return JSON.parse(raw) === true;
+    }
+  } catch {}
+  return false;
+}
+
 /* ---------------- Sample Seed Data for Subsystem ---------------- */
 
 const INITIAL_ORG: ExaminerOrganization = {
@@ -431,7 +441,20 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       return { success: false, error: "Account suspended. Contact Platform Administrator." };
     }
     const org = get().organizations.find((o) => o.id === user.organizationId) ?? null;
-    const sub = get().subscriptions.find((s) => s.organizationId === user.organizationId && s.status === "active") ?? null;
+    let sub = get().subscriptions.find((s) => s.organizationId === user.organizationId && s.status === "active") ?? null;
+    if (!sub && isPlatformTestMode()) {
+      sub = {
+        id: `SUB-TEST-${user.organizationId}`,
+        organizationId: user.organizationId,
+        plan: "term_premium",
+        amountUsd: 0,
+        status: "active",
+        paymentRef: "TEST_MODE_BYPASS",
+        periodStart: new Date().toISOString(),
+        periodEnd: "2099-12-31T23:59:59Z",
+        createdAt: new Date().toISOString(),
+      };
+    }
 
     set({ currentExaminer: user, currentOrganization: org, currentSubscription: sub });
     get().logAudit("LOGIN", `Examiner ${user.name} logged into system.`);

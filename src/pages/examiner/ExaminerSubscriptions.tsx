@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useApp } from "@/lib/store";
 import { useExaminer } from "@/lib/examinerStore";
 import { usePaystackCheckout } from "@/hooks/usePaystackCheckout";
 import { ExaminerLayout } from "@/components/examiner/ExaminerLayout";
@@ -12,9 +13,11 @@ import {
   ShieldCheck,
   Zap,
   Lock,
+  Sparkles,
 } from "lucide-react";
 
 export default function ExaminerSubscriptions() {
+  const testMode = useApp((s) => s.settings.testMode);
   const currentOrg = useExaminer((s) => s.currentOrganization);
   const currentSub = useExaminer((s) => s.currentSubscription);
   const updateOrganizationSubscription = useExaminer((s) => s.updateOrganizationSubscription);
@@ -45,6 +48,18 @@ export default function ExaminerSubscriptions() {
       subtitle="Term & Semester billing connected to Adesua's Paystack payment infrastructure"
     >
       <div className="max-w-4xl mx-auto space-y-6 text-left">
+        {testMode && (
+          <div className="p-4 rounded-2xl bg-purple-100 border border-purple-300 text-purple-900 flex items-center gap-3 text-left shadow-sm">
+            <Sparkles className="h-5 w-5 text-[#5B3E96] shrink-0" />
+            <div>
+              <h4 className="font-bold text-xs">🧪 Test Mode Enabled Platform-Wide</h4>
+              <p className="text-[11px] text-purple-800">
+                All term subscriptions, scanning queues, and marking tools are fully unlocked for evaluation without requiring Paystack billing.
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Current Active Subscription Info Card */}
         <div className="rounded-3xl border-2 border-slate-900 bg-white p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b pb-3">

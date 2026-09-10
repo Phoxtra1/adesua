@@ -33,5 +33,5 @@ export function useEntitlement() {
     [activePlan, ready, testMode],
   );
 
-  return { ready, loading: testMode ? false : loading, plan: activePlan, renewsAt, hasAccess, testMode };
+  return { ready, loading: testMode ? false : loading, plan: testMode ? "pro" : activePlan, renewsAt, hasAccess, testMode };
 }

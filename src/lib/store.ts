@@ -1307,14 +1307,12 @@ export const useApp = create<State>()((set, get) => ({
 
         const localTestModeRaw = readTestModeRaw();
         let resolvedTestMode = prev.settings.testMode;
-        if (localTestModeRaw !== null) {
+        if (s?.test_mode !== undefined && s?.test_mode !== null) {
+          resolvedTestMode = !!s.test_mode || (localTestModeRaw !== null && JSON.parse(localTestModeRaw) === true);
+        } else if (localTestModeRaw !== null) {
           resolvedTestMode = JSON.parse(localTestModeRaw) === true;
-        } else if (s?.test_mode !== undefined && s?.test_mode !== null) {
-          resolvedTestMode = !!s.test_mode;
-          writeTestMode(resolvedTestMode);
-        } else {
-          writeTestMode(resolvedTestMode);
         }
+        writeTestMode(resolvedTestMode);
 
         set({
           settings: stable({

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { useApp } from "@/lib/store";
+import { appwrite } from "@/lib/appwrite";
 import { setSimulatedPlan, getSimulatedPlan } from "@/hooks/useLiveSubscription";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -143,5 +144,33 @@ describe("Published Content Stability & Test Mode Tests", () => {
 
     // Verify deleted book is tombstoned and DOES NOT reappear in store state
     expect(useApp.getState().books.some((b) => b.id === "book-to-delete-101")).toBe(false);
+  });
+
+  it("ensures remote test_mode=true overrides stale local false in PWA mode", async () => {
+    // Pre-populate stale local storage as false (e.g. initial PWA state)
+    localStorage.setItem("adesua-test-mode", "false");
+
+    // Mock appwrite platform_settings return test_mode = true
+    vi.spyOn(appwrite, "listDocuments").mockImplementation(async (collection: string) => {
+      if (collection === "platform_settings") {
+        return { documents: [{ test_mode: true }] } as any;
+      }
+      return { documents: [] } as any;
+    });
+
+    await useApp.getState().refresh();
+
+    // Verify testMode resolves to true and writes back to localStorage
+    expect(useApp.getState().settings.testMode).toBe(true);
+    expect(localStorage.getItem("adesua-test-mode")).toBe("true");
+  });
+
+  it("verifies hasAccess grants full access when testMode is true", () => {
+    useApp.setState({ settings: { ...useApp.getState().settings, testMode: true } });
+
+    expect(useApp.getState().hasAccess("free")).toBe(true);
+    expect(useApp.getState().hasAccess("basic")).toBe(true);
+    expect(useApp.getState().hasAccess("growth")).toBe(true);
+    expect(useApp.getState().hasAccess("pro")).toBe(true);
   });
 });

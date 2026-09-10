@@ -1,5 +1,6 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
+import { useApp } from "@/lib/store";
 import { useExaminer } from "@/lib/examinerStore";
 import { ExaminerLayout } from "@/components/examiner/ExaminerLayout";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ import {
 
 export default function ExaminerDashboard() {
   const navigate = useNavigate();
+  const testMode = useApp((s) => s.settings.testMode);
   const currentExaminer = useExaminer((s) => s.currentExaminer);
   const currentOrg = useExaminer((s) => s.currentOrganization);
   const currentSub = useExaminer((s) => s.currentSubscription);
@@ -60,7 +62,7 @@ export default function ExaminerDashboard() {
       }
     >
       {/* Subscription Status Banner if Pending/Expired */}
-      {currentSub?.status === "expired" && (
+      {currentSub?.status === "expired" && !testMode && (
         <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 flex items-center justify-between gap-4 text-left">
           <div className="flex items-center gap-3">
             <AlertTriangle className="h-5 w-5 text-amber-700 shrink-0" />
@@ -78,6 +80,23 @@ export default function ExaminerDashboard() {
           >
             Renew Term Subscription
           </Button>
+        </div>
+      )}
+
+      {testMode && (
+        <div className="p-3.5 rounded-2xl bg-purple-50 border border-purple-200 text-purple-900 flex items-center justify-between gap-4 text-left mb-2">
+          <div className="flex items-center gap-2.5">
+            <Sparkles className="h-4 w-4 text-[#5B3E96] shrink-0" />
+            <div>
+              <h4 className="font-bold text-xs">Test Mode Active — Examiner Paywall Bypassed</h4>
+              <p className="text-[11px] text-purple-700">
+                All school organization subscriptions, scanning, marking, and results management tools are fully unlocked.
+              </p>
+            </div>
+          </div>
+          <Badge className="bg-[#5B3E96] text-white font-bold text-[10px] uppercase shrink-0">
+            Unlocked
+          </Badge>
         </div>
       )}
 
