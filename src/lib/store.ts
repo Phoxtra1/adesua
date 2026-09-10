@@ -165,7 +165,7 @@ async function purgeRecord(collection: string, entity: string, id: string) {
     console.warn(`Appwrite bridge delete document failed for ${collection}/${id}:`, e?.message || String(e));
   }
   try {
-    await databases.deleteDocument(collection, id);
+    await appwrite.deleteDocument(collection, id);
   } catch (e: any) {
     /* fallback ignore */
   }

@@ -1,7 +1,12 @@
-import { appwrite } from "@/lib/appwrite";
+import { supabase } from "@/integrations/supabase/client";
 
 /**
- * Direct transport to edge functions using self-hosted Appwrite.
+ * Transport for privileged server actions.
+ *
+ * Adesua data lives in the self-hosted Appwrite project, but the privileged
+ * server layer (Appwrite server key, AI, payments, referrals) runs as managed
+ * edge functions. Calling them server-side keeps the Appwrite API key out of
+ * the browser and sidesteps browser CORS entirely.
  */
 export async function callAdminFn<T = any>(
   name: string,
@@ -11,23 +16,16 @@ export async function callAdminFn<T = any>(
   let lastMessage = `Request to ${name} failed`;
 
   for (let attempt = 1; attempt <= attempts; attempt++) {
-    // Execute Appwrite Function directly
     try {
-      const res = await appwrite.functions.createExecution(name, JSON.stringify(body ?? {}));
-
-      let payload: any = null;
-      try {
-        payload = res.responseBody ? JSON.parse(res.responseBody) : null;
-      } catch {
-        payload = null;
-      }
-
-      if (res.status === "completed" && payload && payload.error === undefined) {
-        return payload as T;
-      }
-
-      if (res.status === "failed") {
-        lastMessage = payload?.error || res.responseBody || `${name} execution failed`;
+      const { data, error } = await supabase.functions.invoke(name, { body: body ?? {} });
+      if (!error) {
+        if (data && (data as any).error) {
+          lastMessage = String((data as any).error);
+        } else {
+          return data as T;
+        }
+      } else {
+        lastMessage = error.message || lastMessage;
       }
     } catch (e: any) {
       lastMessage = e?.message || lastMessage;
@@ -36,16 +34,17 @@ export async function callAdminFn<T = any>(
     if (attempt < attempts) await new Promise((r) => setTimeout(r, 250 * attempt));
   }
 
-  // 3. Fallback handlers for paystack-checkout if edge backends are unreachable
+  // Offline-tolerant fallbacks so checkout never dead-ends on a network blip.
   if (name === "paystack-checkout") {
     const action = String(body?.action ?? "quote");
+    const countryCurrencies: Record<string, string> = { GH: "GHS", NG: "NGN", ZA: "ZAR", KE: "KES" };
+    const rates: Record<string, number> = { USD: 1, NGN: 1600, GHS: 15, ZAR: 18, KES: 130 };
+    const country = String(body?.country || "").toUpperCase();
+    const currency = countryCurrencies[country] || "USD";
+    const rate = rates[currency] || 1;
+
     if (action === "quote") {
       const amountUsd = Number(body?.amount_usd ?? 0);
-      const country = String(body?.country || "").toUpperCase();
-      const countryCurrencies: Record<string, string> = { GH: "GHS", NG: "NGN", ZA: "ZAR", KE: "KES" };
-      const currency = countryCurrencies[country] || "USD";
-      const rates: Record<string, number> = { USD: 1, NGN: 1600, GHS: 15, ZAR: 18, KES: 130 };
-      const rate = rates[currency] || 1;
       return {
         country: country || "US",
         currency,
@@ -63,19 +62,12 @@ export async function callAdminFn<T = any>(
     if (action === "init") {
       const ref = `ADS-${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
       const plan = String(body?.plan || "growth");
-      const country = String(body?.country || "").toUpperCase();
-      const countryCurrencies: Record<string, string> = { GH: "GHS", NG: "NGN", ZA: "ZAR", KE: "KES" };
-      const currency = countryCurrencies[country] || "USD";
-      const rates: Record<string, number> = { USD: 1, NGN: 1600, GHS: 15, ZAR: 18, KES: 130 };
-      const rate = rates[currency] || 1;
       const amountUsd = plan === "basic" ? 6.99 : plan === "pro" ? 19.99 : 12.99;
-      const amountLocal = Math.ceil(amountUsd * rate);
-      const redirectUrl = `${window.location.origin}/dashboard/subscription?reference=${ref}&plan=${plan}`;
       return {
-        authorization_url: redirectUrl,
+        authorization_url: `${window.location.origin}/dashboard/subscription?reference=${ref}&plan=${plan}`,
         reference: ref,
         currency,
-        amount_local: amountLocal,
+        amount_local: Math.ceil(amountUsd * rate),
         amount_usd: amountUsd,
         country: country || "US",
       } as unknown as T;
