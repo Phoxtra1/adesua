@@ -396,3 +396,5 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
     </div>
   );
 }
+
+export default UserLayout;
