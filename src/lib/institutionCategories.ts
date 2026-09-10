@@ -64,11 +64,20 @@ export const INSTITUTION_CATEGORIES: InstitutionCategory[] = [
 const norm = (v?: string) => (v ?? "").trim().toLowerCase();
 
 export function resolveInstitutionCategory(i: Pick<Institution, "category" | "name" | "description">): InstitutionCategoryKey {
-  const cat = i.category;
-  if (cat && INSTITUTION_CATEGORIES.some((ic) => ic.key === cat)) {
-    return cat as InstitutionCategoryKey;
+  const c = norm(i.category);
+  const name = norm(i.name);
+  const desc = norm(i.description);
+
+  for (const cat of INSTITUTION_CATEGORIES) {
+    if (c === norm(cat.key) || c === norm(cat.label)) return cat.key;
   }
-  return (cat as InstitutionCategoryKey) || "University";
+  for (const cat of INSTITUTION_CATEGORIES) {
+    if (cat.aliases.some((a) => c === a || c.includes(a))) return cat.key;
+  }
+  for (const cat of INSTITUTION_CATEGORIES) {
+    if (cat.aliases.some((a) => name.includes(a) || desc.includes(a))) return cat.key;
+  }
+  return "University";
 }
 
 export function institutionCategoryByKey(key: InstitutionCategoryKey): InstitutionCategory {

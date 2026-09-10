@@ -560,31 +560,19 @@ export default function AdminMaterials() {
                   onChange={(e: any) => {
                     const nextKind = e.target.value;
                     setKind(nextKind);
-                    if (nextKind === "third_party") {
-                      setAccess("one_time");
-                      setLevel("General");
-                      setObjectives("");
-                      setCustomApplySolve("");
-                      setCustomReflection("");
-                      setCustomLeadershipScenario("");
-                    } else if (nextKind === "external") {
+                    if (nextKind === "external") {
                       setAccess("free");
                       setLevel("General");
                       setObjectives("");
                       setCustomApplySolve("");
                       setCustomReflection("");
                       setCustomLeadershipScenario("");
-                    }
-                    if (nextKind === "external") {
                       setCategory("External Book");
-                    } else if (nextKind === "third_party" && (!category || category === "External Book" || category === "ICT")) {
-                      setCategory("Novels");
                     }
                   }}
                   className="w-full h-10 px-3 border rounded-md bg-background text-xs font-medium"
                 >
                   <option value="adesua">Adesua Original</option>
-                  <option value="third_party">Third-Party Publication</option>
                   <option value="external">External Source</option>
                 </select>
               </div>
@@ -601,7 +589,7 @@ export default function AdminMaterials() {
                   className="w-full h-10 px-3 border rounded-md bg-background text-xs font-medium"
                 >
                   <option value="">Select a category…</option>
-                  {LIBRARY_CATEGORIES.map((c) => (
+                  {LIBRARY_CATEGORIES.filter((c) => !["novels", "poems", "drama", "stories", "general"].includes(c.key)).map((c) => (
                     <option key={c.key} value={c.value}>{c.label}</option>
                   ))}
                 </select>
@@ -663,40 +651,7 @@ export default function AdminMaterials() {
               </div>
             )}
 
-            {kind !== "external" && (
-              <div className="space-y-2">
-                <Label className="font-bold">Book File Upload (PDF, EPUB, DOCX)</Label>
-                <div className="border border-dashed rounded-xl p-4 bg-slate-50 text-center relative cursor-pointer hover:bg-slate-100/55 transition-colors">
-                  <Input type="file" accept=".pdf,.epub,.docx,.doc,.txt" onChange={handleFileUpload} className="absolute inset-0 opacity-0 cursor-pointer" />
-                  <UploadCloud className="h-6 w-6 text-slate-400 mx-auto mb-2" />
-                  <p className="font-semibold text-slate-600 text-xs">Drag PDF, EPUB, or DOCX files here or click to browse</p>
-                  <p className="text-[10px] text-muted-foreground mt-0.5">Supports PDF, EPUB, DOCX up to 25MB</p>
-                  {uploadedFileName && (
-                    <div className="mt-3 inline-flex items-center gap-1.5 bg-white border px-3 py-1.5 rounded-full text-[10px] text-slate-700 font-medium">
-                      <FileText className="h-3.5 w-3.5 text-blue-500" />
-                      <span>{uploadedFileName}</span>
-                      <span className="text-[9px] uppercase font-bold text-emerald-600">({uploadStatus})</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
 
-            {kind === "third_party" && (
-              <div className="space-y-1 border-t pt-3">
-                <Label htmlFor="m-cover" className="font-bold text-xs">Optional Fallback Cover Image URL</Label>
-                <Input
-                  id="m-cover"
-                  value={coverUrl}
-                  onChange={(e) => setCoverUrl(e.target.value)}
-                  placeholder="https://... Optional fallback cover image if file has no embedded cover"
-                  className="h-9 text-xs"
-                />
-                <p className="text-[10px] text-muted-foreground">
-                  By default, the reader automatically extracts the cover/first page from the uploaded file.
-                </p>
-              </div>
-            )}
 
             {/* Dipa Source Section Processing & Coverage Panel */}
             {kind === "adesua" && (
