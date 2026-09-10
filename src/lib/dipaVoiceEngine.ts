@@ -106,44 +106,78 @@ export function getModeVoiceConfig(mode: VoiceCategory, customRate: number = 1.0
 }
 
 /**
+ * Strips markdown symbols, headers, syntax markers, code blocks, URLs, and formatting noise
+ * so speech synthesis speaks clean, natural human sentences instead of reading "hashtag hashtag" or "asterisk".
+ */
+export function cleanTextForSpeech(rawText: string): string {
+  if (!rawText) return "";
+
+  return rawText
+    // Remove fenced code blocks
+    .replace(/```[\s\S]*?```/g, " Code block omitted for listening clarity. ")
+    // Remove inline code ticks
+    .replace(/`([^`]+)`/g, "$1")
+    // Remove markdown images: ![alt](url)
+    .replace(/!\[.*?\]\(.*?\)/g, " ")
+    // Remove markdown links: [text](url) -> text
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    // Remove raw URLs
+    .replace(/https?:\/\/\S+/gi, " ")
+    // Remove HTML tags
+    .replace(/<[^>]+>/g, " ")
+    // Remove heading hashes (# ## ### #### ##### ######)
+    .replace(/(^|\n)\s*#{1,6}\s*/g, "$1")
+    .replace(/#{1,6}\s*/g, " ")
+    // Remove blockquote markers: >
+    .replace(/(^|\n)\s*>\s*/g, "$1")
+    // Remove bullet points / list markers: - * + or 1. 2. at line start
+    .replace(/(^|\n)[\s]*[-*+]\s+/g, "$1")
+    .replace(/(^|\n)[\s]*\d+[\.\)]\s+/g, "$1")
+    // Remove horizontal rules: --- *** ___
+    .replace(/[-*_]{3,}/g, " ")
+    // Remove bold / italic / strikethrough formatting markers: ** * __ _ ~~
+    .replace(/(\*\*|__|\*|_|~~)/g, "")
+    // Remove table pipes: |
+    .replace(/\|/g, " ")
+    // Remove leftover raw symbols: # * _ ~ ` ^ < > { } | \
+    .replace(/[#*_~`^<>{}|\\]/g, " ")
+    // Normalize spaces
+    .replace(/[ \t]+/g, " ")
+    .trim();
+}
+
+/**
  * Splits raw content into speech-optimized chunks based on Voice Mode
  */
 export function parseContentIntoChunks(rawText: string, mode: VoiceCategory): SpeechChunk[] {
   if (!rawText || !rawText.trim()) return [];
 
-  // Strip markdown image links / heavy formatting tags but preserve structure
-  const clean = rawText
-    .replace(/!\[.*?\]\(.*?\)/g, "")
-    .replace(/\[(.*?)\]\(.*?\)/g, "$1")
-    .replace(/```[\s\S]*?```/g, "Code block omitted for listening clarity.")
-    .replace(/`([^`]+)`/g, "$1")
-    .replace(/\*+/g, "");
-
-  const lines = clean.split("\n");
+  const lines = rawText.split("\n");
   const chunks: SpeechChunk[] = [];
   let chunkId = 0;
 
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (!line) {
+    const rawLine = lines[i].trim();
+    if (!rawLine) {
       if (mode === "poetry" && chunks.length > 0) {
         chunks[chunks.length - 1].isStanzaBreak = true;
       }
       continue;
     }
 
-    const isHeading = /^#{1,4}\s+|^(Chapter|Lesson|Section|Module|Part|Overview|Requirements|Opportunities|Benefits|Risks)\b/i.test(line);
+    const isHeading = /^#{1,4}\s+|^(Chapter|Lesson|Section|Module|Part|Overview|Requirements|Opportunities|Benefits|Risks)\b/i.test(rawLine);
+    const line = cleanTextForSpeech(rawLine);
+    if (!line) continue;
 
     if (mode === "poetry") {
       // Respect line breaks in poetry explicitly
-      const cleanLine = line.replace(/^#+\s*/, "");
       chunks.push({
         id: chunkId++,
-        text: cleanLine,
+        text: line,
         isHeading,
         isDialogue: false,
         isStanzaBreak: false,
-        estimatedDurationMs: Math.max(1200, cleanLine.length * 70),
+        estimatedDurationMs: Math.max(1200, line.length * 70),
       });
       continue;
     }
@@ -153,7 +187,7 @@ export function parseContentIntoChunks(rawText: string, mode: VoiceCategory): Sp
     const matches = line.match(sentenceRegex) || [line];
 
     for (const match of matches) {
-      const sentence = match.trim();
+      const sentence = cleanTextForSpeech(match);
       if (!sentence) continue;
 
       const isDialogue = /^["“'].*["”']$/.test(sentence) || (sentence.includes(":") && mode === "narrative");
