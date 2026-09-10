@@ -1,10 +1,26 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { ReactReader } from "react-reader";
 import { useApp } from "@/lib/store";
 import { appwrite } from "@/lib/appwrite";
+import UserLayout from "@/pages/dashboard/UserLayout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, BookOpen, Download, Maximize, FileText, Globe, ExternalLink, Layers, Sparkles } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
+import {
+  ArrowLeft,
+  BookOpen,
+  Download,
+  Maximize,
+  FileText,
+  ChevronLeft,
+  ChevronRight,
+  Layers,
+  Sparkles,
+  Sun,
+  Moon,
+  Type,
+} from "lucide-react";
 import { EmptyState } from "@/components/States";
 import { AskDipa } from "@/components/AskDipa";
 
@@ -12,6 +28,7 @@ export default function BookReader() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const books = useApp((s) => s.books);
+  const recordReadingProgress = useApp((s) => (s as any).recordReadingProgress);
 
   const book = books.find((b) => b.id === id);
 
@@ -21,7 +38,6 @@ export default function BookReader() {
     const rawUrl = book.externalUrl || book.fileName || null;
     if (!rawUrl) return null;
 
-    // Direct absolute HTTP/HTTPS/Blob/Data URL
     if (
       rawUrl.startsWith("http://") ||
       rawUrl.startsWith("https://") ||
@@ -31,7 +47,6 @@ export default function BookReader() {
       return rawUrl;
     }
 
-    // Resolve Appwrite storage file ID if stored without host
     if (rawUrl.length > 5 && !rawUrl.includes(" ") && !rawUrl.includes("/")) {
       const appwriteUrl = appwrite.getFileViewUrl("materials", rawUrl);
       if (appwriteUrl) return appwriteUrl;
@@ -51,23 +66,35 @@ export default function BookReader() {
   }, [documentUrl]);
 
   const isEpub = useMemo(() => {
-    return documentUrl?.toLowerCase().endsWith(".epub");
+    return !!documentUrl?.toLowerCase().endsWith(".epub") || !!documentUrl?.toLowerCase().includes(".epub?");
   }, [documentUrl]);
 
-  // Viewer modes: native iframe, Google Docs cloud viewer, or Text/Chapter reading mode
-  const [viewMode, setViewMode] = useState<"native" | "google" | "text" | "workspace">("native");
+  // EPUB Reader State
+  const [location, setLocation] = useState<string | number>(0);
+  const [toc, setToc] = useState<any[]>([]);
+  const [readerProgressPct, setReaderProgressPct] = useState(0);
+  const renditionRef = useRef<any>(null);
+
+  // Typography & Theme Controls
+  const [fontSize, setFontSize] = useState(100); // 100%
+  const [themeMode, setThemeMode] = useState<"light" | "sepia" | "dark">("light");
+
+  // Viewer modes: epub, native iframe, google cloud viewer, text reader, or workspace
+  const [viewMode, setViewMode] = useState<"epub" | "native" | "google" | "text" | "workspace">("native");
   const [coverError, setCoverError] = useState(false);
   const [activeChapterIdx, setActiveChapterIdx] = useState(0);
 
   useEffect(() => {
-    if (!isValidHttpUrl && (book?.lessons?.length || book?.raw)) {
+    if (isEpub) {
+      setViewMode("epub");
+    } else if (!isValidHttpUrl && (book?.lessons?.length || book?.raw)) {
       setViewMode("text");
     } else if (!isValidHttpUrl) {
       setViewMode("workspace");
     } else {
       setViewMode("native");
     }
-  }, [isValidHttpUrl, book]);
+  }, [isEpub, isValidHttpUrl, book]);
 
   // Fullscreen support
   const containerRef = useRef<HTMLDivElement>(null);
@@ -84,18 +111,66 @@ export default function BookReader() {
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
       containerRef.current?.requestFullscreen().catch((err) => {
-        console.error(`Error attempting to enable fullscreen: ${err.message}`);
+        console.error(`Error enabling fullscreen: ${err.message}`);
       });
     } else {
       document.exitFullscreen();
     }
   };
 
+  // EPUB Location Changed & Progress Tracker
+  const handleLocationChanged = (epubLocation: string | number) => {
+    setLocation(epubLocation);
+    if (renditionRef.current && renditionRef.current.location) {
+      const loc = renditionRef.current.location;
+      if (loc.start && loc.start.percentage) {
+        const pct = Math.round(loc.start.percentage * 100);
+        setReaderProgressPct(pct);
+        if (recordReadingProgress && book) {
+          recordReadingProgress(book.id, pct);
+        }
+      }
+    }
+  };
+
+  // Font Size Handler for EPUB
+  const changeFontSize = (delta: number) => {
+    const newSize = Math.max(80, Math.min(160, fontSize + delta));
+    setFontSize(newSize);
+    if (renditionRef.current) {
+      renditionRef.current.themes.fontSize(`${newSize}%`);
+    }
+  };
+
+  // Theme Handler for EPUB
+  const applyTheme = (mode: "light" | "sepia" | "dark") => {
+    setThemeMode(mode);
+    if (!renditionRef.current) return;
+    const rendition = renditionRef.current;
+    if (mode === "dark") {
+      rendition.themes.register("dark", {
+        body: { background: "#0F172A !important", color: "#F1F5F9 !important" },
+        p: { color: "#F1F5F9 !important" },
+      });
+      rendition.themes.select("dark");
+    } else if (mode === "sepia") {
+      rendition.themes.register("sepia", {
+        body: { background: "#FBF0D9 !important", color: "#4A3B32 !important" },
+        p: { color: "#4A3B32 !important" },
+      });
+      rendition.themes.select("sepia");
+    } else {
+      rendition.themes.select("default");
+    }
+  };
+
   if (!book) {
     return (
-      <div className="min-h-screen bg-[#FAF6F0] p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto flex items-center justify-center">
-        <EmptyState title="Book not found" description="The book you requested could not be located." />
-      </div>
+      <UserLayout activeKey="library">
+        <div className="min-h-[60vh] flex items-center justify-center">
+          <EmptyState title="Book not found" description="The requested book could not be located in the library catalog." />
+        </div>
+      </UserLayout>
     );
   }
 
@@ -103,20 +178,123 @@ export default function BookReader() {
   const lessonsList = book.lessons || [];
   const currentLesson = lessonsList[activeChapterIdx];
 
-  return (
-    <div ref={containerRef} className={`min-h-screen bg-[#FAF6F0] p-4 sm:p-6 lg:p-8 ${isFullscreen ? 'w-full max-w-none p-0' : 'max-w-7xl mx-auto'}`}>
-      {!isFullscreen && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <Button variant="ghost" size="sm" onClick={() => navigate("/library")}>
-            <ArrowLeft className="h-4 w-4 mr-2" /> Back to Library
+  // Render Reader Content
+  const readerContent = (
+    <div ref={containerRef} className={`space-y-4 ${isFullscreen ? 'fixed inset-0 z-50 bg-[#FAF6F0] p-6 overflow-y-auto' : ''}`}>
+      {/* Top Header Controls Bar */}
+      <div className="surface p-4 rounded-2xl border bg-card flex flex-wrap items-center justify-between gap-3 shrink-0 shadow-xs">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="sm" onClick={() => navigate("/library")} className="h-8 px-2 text-xs">
+            <ArrowLeft className="h-4 w-4 mr-1.5" /> Back to Library
           </Button>
+          <div>
+            <h1 className="font-serif text-lg font-bold text-slate-900 line-clamp-1">{book.title}</h1>
+            <p className="text-[11px] text-muted-foreground">
+              {book.author || "Institution Publication"} · <span className="capitalize">{book.category}</span>
+            </p>
+          </div>
         </div>
-      )}
 
-      <div className={`grid gap-6 ${isFullscreen ? 'h-screen grid-cols-1 lg:grid-cols-5' : 'lg:grid-cols-4'} items-start`}>
-        {/* Table of Contents / Sidebar */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Format / Viewer Selector Controls */}
+          {isValidHttpUrl && (
+            <div className="flex bg-slate-100 p-1 rounded-xl gap-1 text-xs">
+              {isEpub && (
+                <button
+                  onClick={() => setViewMode("epub")}
+                  className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all ${
+                    viewMode === "epub" ? "bg-white shadow-xs text-[#5B3E96]" : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  EPUB Reader 📖
+                </button>
+              )}
+              <button
+                onClick={() => setViewMode("native")}
+                className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all ${
+                  viewMode === "native" ? "bg-white shadow-xs text-[#5B3E96]" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Native Document
+              </button>
+              <button
+                onClick={() => setViewMode("google")}
+                className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all ${
+                  viewMode === "google" ? "bg-white shadow-xs text-[#5B3E96]" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Cloud Viewer
+              </button>
+              {(book.raw || lessonsList.length > 0) && (
+                <button
+                  onClick={() => setViewMode("text")}
+                  className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all ${
+                    viewMode === "text" ? "bg-white shadow-xs text-[#5B3E96]" : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Reader View
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Typography Controls for EPUB & Text Reader */}
+          {(viewMode === "epub" || viewMode === "text") && (
+            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+              <button
+                onClick={() => changeFontSize(-10)}
+                className="px-2 py-0.5 text-xs font-bold text-slate-700 hover:bg-white rounded"
+                title="Decrease font size"
+              >
+                A-
+              </button>
+              <span className="text-[10px] font-mono text-slate-500">{fontSize}%</span>
+              <button
+                onClick={() => changeFontSize(10)}
+                className="px-2 py-0.5 text-xs font-bold text-slate-700 hover:bg-white rounded"
+                title="Increase font size"
+              >
+                A+
+              </button>
+
+              <div className="h-4 w-[1px] bg-slate-300 mx-1" />
+
+              <button
+                onClick={() => applyTheme("light")}
+                className={`p-1 rounded ${themeMode === "light" ? "bg-white text-amber-600 shadow-xs" : "text-slate-600"}`}
+                title="Light mode"
+              >
+                <Sun className="h-3.5 w-3.5" />
+              </button>
+              <button
+                onClick={() => applyTheme("dark")}
+                className={`p-1 rounded ${themeMode === "dark" ? "bg-slate-900 text-white shadow-xs" : "text-slate-600"}`}
+                title="Dark mode"
+              >
+                <Moon className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
+          <Button variant="outline" size="sm" onClick={toggleFullscreen} className="text-xs gap-1.5 font-bold">
+            <Maximize className="h-3.5 w-3.5" /> Fullscreen
+          </Button>
+
+          {documentUrl && (
+            <a href={documentUrl} target="_blank" rel="noopener noreferrer" download>
+              <Button variant="outline" size="sm" className="text-xs gap-1.5 font-bold">
+                <Download className="h-3.5 w-3.5" /> Download
+              </Button>
+            </a>
+          )}
+        </div>
+      </div>
+
+      {/* Main Reader Grid */}
+      <div className={`grid gap-6 ${isFullscreen ? 'h-[calc(100vh-90px)] grid-cols-1 lg:grid-cols-5' : 'lg:grid-cols-4'} items-start`}>
+        {/* Left Sidebar: Book Cover, TOC & Dipa Assistant */}
         <aside className={`surface p-5 rounded-2xl border bg-card ${isFullscreen ? 'h-full overflow-y-auto lg:col-span-1' : 'lg:sticky lg:top-4'} space-y-4`}>
-          {/* Book Cover Banner with Error Fallback */}
+          {/* Cover Image Banner */}
           {!isFullscreen && (
             book.cover && !coverError ? (
               <div className="overflow-hidden rounded-xl border bg-slate-100 shadow-xs">
@@ -141,8 +319,39 @@ export default function BookReader() {
             )
           )}
 
-          {/* Chapter / Lessons Navigation */}
-          {lessonsList.length > 0 && (
+          {/* Reading Progress Indicator */}
+          {readerProgressPct > 0 && (
+            <div className="space-y-1 border-t pt-3">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700">
+                <span>Reading Progress</span>
+                <span className="font-mono text-[#5B3E96] font-bold">{readerProgressPct}%</span>
+              </div>
+              <Progress value={readerProgressPct} className="h-1.5 bg-slate-100" />
+            </div>
+          )}
+
+          {/* EPUB Table of Contents (TOC) */}
+          {viewMode === "epub" && toc.length > 0 && (
+            <div>
+              <h2 className="font-bold text-xs tracking-wide uppercase text-slate-500 mb-2 flex items-center gap-1.5">
+                <Layers className="h-3.5 w-3.5 text-[#5B3E96]" /> Table of Contents ({toc.length})
+              </h2>
+              <div className="space-y-1 max-h-[35vh] overflow-y-auto pr-1">
+                {toc.map((item, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => setLocation(item.href)}
+                    className="w-full text-left px-3 py-2 rounded-xl text-xs font-medium transition-all text-slate-700 hover:bg-purple-50 hover:text-[#5B3E96] truncate"
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Chapter / Lessons Navigation for Text Mode */}
+          {viewMode === "text" && lessonsList.length > 0 && (
             <div>
               <h2 className="font-bold text-xs tracking-wide uppercase text-slate-500 mb-2 flex items-center gap-1.5">
                 <Layers className="h-3.5 w-3.5 text-[#5B3E96]" /> Chapters & Modules ({lessonsList.length})
@@ -151,12 +360,9 @@ export default function BookReader() {
                 {lessonsList.map((item, idx) => (
                   <button
                     key={idx}
-                    onClick={() => {
-                      setActiveChapterIdx(idx);
-                      setViewMode("text");
-                    }}
-                    className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
-                      activeChapterIdx === idx && viewMode === "text"
+                    onClick={() => setActiveChapterIdx(idx)}
+                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-medium transition-all ${
+                      activeChapterIdx === idx
                         ? "bg-[#5B3E96] text-white font-bold shadow-xs"
                         : "text-slate-700 hover:bg-purple-50 hover:text-[#5B3E96]"
                     }`}
@@ -168,7 +374,7 @@ export default function BookReader() {
             </div>
           )}
 
-          {/* Ask Dipa Assistant */}
+          {/* Ask Dipa Literature Assistant */}
           <div className="border-t pt-4 space-y-2">
             <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
               Literature Assistant
@@ -182,100 +388,96 @@ export default function BookReader() {
           </div>
         </aside>
 
-        {/* Reading Pane */}
+        {/* Reading Canvas Container */}
         <div className={`${isFullscreen ? 'h-full lg:col-span-4' : 'lg:col-span-3'} space-y-4 flex flex-col`}>
-          <div className="surface p-4 rounded-2xl border bg-card flex flex-wrap items-center justify-between gap-3 shrink-0">
-            <div>
-              <h1 className="font-serif text-xl font-bold text-slate-900">{book.title}</h1>
-              <p className="text-xs text-muted-foreground mt-0.5">{isThirdPartyLiterature ? "Third-Party Publication" : "Author / Institution Document"} · {book.category}</p>
-            </div>
+          <div className={`surface rounded-2xl border overflow-hidden shadow-md w-full relative ${
+            themeMode === "dark" ? "bg-slate-900 text-white" : themeMode === "sepia" ? "bg-[#FBF0D9] text-[#4A3B32]" : "bg-white text-slate-900"
+          } ${isFullscreen ? 'flex-1' : 'h-[78vh]'}`}>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Viewer Mode Toggles */}
-              {isValidHttpUrl && (
-                <div className="flex bg-slate-100 p-1 rounded-xl gap-1 text-xs">
-                  <button
-                    onClick={() => setViewMode("native")}
-                    className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all ${viewMode === "native" ? "bg-white shadow-xs text-[#5B3E96]" : "text-slate-600 hover:text-slate-900"}`}
-                  >
-                    Native Viewer
-                  </button>
-                  <button
-                    onClick={() => setViewMode("google")}
-                    className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all ${viewMode === "google" ? "bg-white shadow-xs text-[#5B3E96]" : "text-slate-600 hover:text-slate-900"}`}
-                  >
-                    Google Cloud Viewer
-                  </button>
-                  {(book.raw || lessonsList.length > 0) && (
-                    <button
-                      onClick={() => setViewMode("text")}
-                      className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all ${viewMode === "text" ? "bg-white shadow-xs text-[#5B3E96]" : "text-slate-600 hover:text-slate-900"}`}
-                    >
-                      Reader View
-                    </button>
-                  )}
-                </div>
-              )}
-
-              <Button variant="outline" size="sm" onClick={toggleFullscreen} className="text-xs gap-1.5 font-bold">
-                <Maximize className="h-3.5 w-3.5" /> Fullscreen
-              </Button>
-
-              {documentUrl && (
-                <a href={documentUrl} target="_blank" rel="noopener noreferrer" download>
-                  <Button variant="outline" size="sm" className="text-xs gap-1.5 font-bold">
-                    <Download className="h-3.5 w-3.5" /> Download
-                  </Button>
-                </a>
-              )}
-            </div>
-          </div>
-
-          <div className={`surface rounded-2xl border overflow-hidden bg-slate-900 shadow-md w-full ${isFullscreen ? 'flex-1' : 'h-[78vh]'}`}>
-            {/* View Mode 1: Text / Chapter Reader View */}
-            {viewMode === "text" || (!isValidHttpUrl && (lessonsList.length > 0 || book.raw)) ? (
-              <div className="h-full w-full bg-white p-6 sm:p-10 overflow-y-auto text-left space-y-6">
+            {/* Mode A: EPUB Reflowable Reader (react-reader + epubjs) */}
+            {viewMode === "epub" && isValidHttpUrl ? (
+              <div className="h-full w-full relative">
+                <ReactReader
+                  url={documentUrl}
+                  location={location}
+                  locationChanged={handleLocationChanged}
+                  tocChanged={(tocItems) => setToc(tocItems)}
+                  getRendition={(rendition) => {
+                    renditionRef.current = rendition;
+                    rendition.themes.fontSize(`${fontSize}%`);
+                  }}
+                />
+              </div>
+            ) : viewMode === "text" || (!isValidHttpUrl && (lessonsList.length > 0 || book.raw)) ? (
+              /* Mode B: Reflowable Text / Chapter Reader View */
+              <div className="h-full w-full p-6 sm:p-10 overflow-y-auto text-left space-y-6">
                 {currentLesson ? (
                   <article className="max-w-3xl mx-auto space-y-4">
-                    <div className="border-b pb-4">
+                    <div className="border-b pb-4 flex items-center justify-between">
                       <span className="text-[10px] font-bold text-[#5B3E96] uppercase tracking-wider">
                         Chapter {activeChapterIdx + 1} of {lessonsList.length}
                       </span>
-                      <h2 className="font-serif text-2xl font-bold text-slate-900 mt-1">
-                        {currentLesson.title}
-                      </h2>
+                      <div className="flex gap-2">
+                        <Button
+                          disabled={activeChapterIdx === 0}
+                          onClick={() => setActiveChapterIdx((i) => Math.max(0, i - 1))}
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs gap-1"
+                        >
+                          <ChevronLeft className="h-3 w-3" /> Prev
+                        </Button>
+                        <Button
+                          disabled={activeChapterIdx === lessonsList.length - 1}
+                          onClick={() => setActiveChapterIdx((i) => Math.min(lessonsList.length - 1, i + 1))}
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs gap-1"
+                        >
+                          Next <ChevronRight className="h-3 w-3" />
+                        </Button>
+                      </div>
                     </div>
-                    <div className="prose prose-slate max-w-none text-slate-800 leading-relaxed text-sm whitespace-pre-wrap font-sans">
+                    <h2 className="font-serif text-2xl font-bold mt-1" style={{ fontSize: `${fontSize * 0.25}px` }}>
+                      {currentLesson.title}
+                    </h2>
+                    <div
+                      className="prose prose-slate max-w-none leading-relaxed whitespace-pre-wrap font-sans"
+                      style={{ fontSize: `${fontSize * 0.15}px` }}
+                    >
                       {currentLesson.body}
                     </div>
                   </article>
                 ) : (
                   <article className="max-w-3xl mx-auto space-y-4">
-                    <h2 className="font-serif text-2xl font-bold text-slate-900 border-b pb-3">
-                      {book.title} — Published Material
+                    <h2 className="font-serif text-2xl font-bold border-b pb-3" style={{ fontSize: `${fontSize * 0.25}px` }}>
+                      {book.title} — Published Content
                     </h2>
-                    <div className="prose prose-slate max-w-none text-slate-800 leading-relaxed text-sm whitespace-pre-wrap font-sans">
+                    <div
+                      className="prose prose-slate max-w-none leading-relaxed whitespace-pre-wrap font-sans"
+                      style={{ fontSize: `${fontSize * 0.15}px` }}
+                    >
                       {book.raw || book.description}
                     </div>
                   </article>
                 )}
               </div>
             ) : viewMode === "google" && isValidHttpUrl ? (
-              /* View Mode 2: Google Docs Embedded Viewer */
+              /* Mode C: Google Docs Cloud Embedded Viewer */
               <iframe
                 src={`https://docs.google.com/gview?url=${encodeURIComponent(documentUrl)}&embedded=true`}
                 className="w-full h-full border-0 bg-white"
                 title={book.title}
               />
             ) : viewMode === "native" && isValidHttpUrl ? (
-              /* View Mode 3: Native iFrame Browser Viewer */
+              /* Mode D: Native iFrame Browser Viewer (PDF/DOC) */
               <iframe
                 src={documentUrl}
                 className="w-full h-full border-0 bg-white"
                 title={book.title}
               />
             ) : (
-              /* View Mode 4: Document Workspace & Download Panel (when file URL is relative/unsupported) */
+              /* Mode E: Interactive Document Workspace Fallback */
               <div className="h-full w-full bg-white p-8 overflow-y-auto flex flex-col items-center justify-center text-center space-y-5">
                 <div className="h-20 w-20 rounded-3xl bg-purple-50 text-[#5B3E96] flex items-center justify-center border border-purple-100 shadow-sm">
                   <FileText className="h-10 w-10" />
@@ -283,10 +485,10 @@ export default function BookReader() {
                 <div className="max-w-md space-y-2">
                   <h3 className="font-serif text-xl font-bold text-slate-900">{book.title}</h3>
                   <p className="text-xs text-slate-600">
-                    Published document attached: <strong className="font-mono text-purple-700">{book.fileName || book.title}</strong>
+                    Published document: <strong className="font-mono text-purple-700">{book.fileName || book.title}</strong>
                   </p>
                   <p className="text-xs text-slate-500">
-                    Click below to open or download the published file directly, or use Dipa Assistant to study the key chapters and terms.
+                    Click below to open or download the published file, or use Dipa Assistant to analyze key chapters and terms.
                   </p>
                 </div>
                 {documentUrl && (
@@ -303,4 +505,6 @@ export default function BookReader() {
       </div>
     </div>
   );
+
+  return <UserLayout activeKey="library">{readerContent}</UserLayout>;
 }
