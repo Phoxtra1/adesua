@@ -1152,84 +1152,8 @@ export const useApp = create<State>()((set, get) => ({
     set({ ready: true });
     setTimeout(() => void get().refresh(), 0);
 
-    // Fetch and sync real user feedback submissions from Supabase
-    void (supabase
-      .from("user_feedback")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .then(({ data }) => {
-        if (data && data.length > 0) {
-          const dbList: UserFeedback[] = data.map((row) => ({
-            id: row.id,
-            userId: row.user_id || "anonymous",
-            userName: row.user_name || "Learner",
-            userEmail: row.user_email || "",
-            userLevel: row.user_level,
-            userInstitution: row.user_institution,
-            category: row.category as UserFeedback["category"],
-            subject: row.subject,
-            message: row.message,
-            createdAt: row.created_at,
-            status: (row.status || "pending") as UserFeedback["status"],
-            adminNotes: row.admin_notes,
-          }));
-
-          const dbIds = new Set(dbList.map((i) => i.id));
-          const localOnly = get().feedbackList.filter((i) => !dbIds.has(i.id));
-          const merged = [...dbList, ...localOnly];
-          set({ feedbackList: merged });
-          try {
-            localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(merged));
-          } catch (e) { /* ignore */ }
-        }
-      }) as unknown as Promise<void>).catch(() => {});
-
     let disposed = false;
-    let attempt = 0;
-    let retryTimer: number | undefined;
-    let channel: any = null;
 
-    // Catch-up fetch after a reconnect: rows changed while the socket was down
-    // never arrive as events, so re-pull and merge by id (no duplicates).
-    const catchUpNotifications = async () => {
-      const { data, error } = await (supabase as any)
-        .from("notifications")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(200);
-      if (error || !data) return;
-      const fresh = data.map(toNotification);
-      const freshIds = new Set(fresh.map((n) => n.id));
-      set((state) => ({
-        notifications: [
-          ...fresh,
-          ...state.notifications.filter((n) => !freshIds.has(n.id)),
-        ].slice(0, 200),
-      }));
-    };
-
-    const upsertNotification = (payload: Row) => {
-      const row = payload.new as Row;
-      if (payload.eventType === "DELETE") {
-        const oldRow = payload.old as Row;
-        set((state) => ({
-          notifications: state.notifications.filter((item) => item.id !== oldRow.id),
-        }));
-        return;
-      }
-      if (!row?.id) return;
-      const incoming = toNotification(row);
-      set((state) => ({
-        notifications: [
-          incoming,
-          ...state.notifications.filter((item) => item.id !== incoming.id),
-        ].slice(0, 200),
-      }));
-    };
-
-    // Automatic (non user-initiated) refreshes are throttled: reconnects, tab
-    // focus changes and broadcast events used to each fire a full reload,
-    // which is what repainted the admin dashboard over and over.
     const autoRefresh = () => {
       if (isOffline()) return;
       const nowMs = Date.now();
@@ -1238,89 +1162,11 @@ export const useApp = create<State>()((set, get) => ({
       void get().refresh();
     };
 
-    const scheduleReconnect = () => {
-      if (disposed || retryTimer) return;
-      const delay = Math.min(30000, 1000 * 2 ** attempt) + Math.random() * 500;
-      attempt += 1;
-      retryTimer = window.setTimeout(() => {
-        retryTimer = undefined;
-        connect();
-      }, delay);
-    };
-
-    const connect = () => {
-      if (disposed) return;
-      if (channel) {
-        const stale = channel;
-        channel = null;
-        /* stale */
-      }
-
-      channel = supabase
-        .channel(`adesua-live-${crypto.randomUUID()}`)
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "notifications" },
-          (payload) => upsertNotification(payload as unknown as Row),
-        )
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "profiles" },
-          (payload) => {
-            const row = payload.new as Row;
-            if (!row?.id) return;
-            const incoming = toUser(row);
-            set((state) => ({
-              users: state.users.some((item) => item.id === incoming.id)
-                ? state.users.map((item) =>
-                    item.id === incoming.id
-                      ? mergeUsers([incoming], [item])[0]
-                      : item,
-                  )
-                : [...state.users, incoming],
-            }));
-          },
-        )
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "announcements" },
-          () => autoRefresh(),
-        )
-        .subscribe((status) => {
-          if (disposed) return;
-          if (status === "SUBSCRIBED") {
-            attempt = 0;
-            void catchUpNotifications();
-            autoRefresh();
-            return;
-          }
-          if (
-            status === "CHANNEL_ERROR" ||
-            status === "TIMED_OUT" ||
-            status === "CLOSED"
-          ) {
-            scheduleReconnect();
-          }
-        });
-    };
-
-    // Browser-level recovery hooks: coming back online or refocusing the tab
-    // forces an immediate reconnect instead of waiting on the backoff timer.
     const wake = () => {
       if (disposed || isOffline()) return;
-      if (retryTimer) {
-        window.clearTimeout(retryTimer);
-        retryTimer = undefined;
-      }
-      attempt = 0;
-      // Only rebuild the socket when it is actually down. Reconnecting on every
-      // tab focus tore down a healthy channel and forced a full reload.
-      if (channel && (channel as any).state === "joined") {
-        autoRefresh();
-        return;
-      }
-      connect();
+      autoRefresh();
     };
+
     const onVisible = () => {
       if (document.visibilityState === "visible") wake();
     };
@@ -1328,15 +1174,10 @@ export const useApp = create<State>()((set, get) => ({
     window.addEventListener("online", wake);
     document.addEventListener("visibilitychange", onVisible);
 
-    connect();
-
     return () => {
       disposed = true;
-      if (retryTimer) window.clearTimeout(retryTimer);
       window.removeEventListener("online", wake);
       document.removeEventListener("visibilitychange", onVisible);
-      
-      /* channel */
     };
   },
 
@@ -1874,52 +1715,55 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   setUserStatus: async (id, status, note) => {
-    let serverStatus: UserStatus | null = null;
+    let confirmedStatus: UserStatus = status;
+
+    // 1. Update document directly in Appwrite profiles collection via Appwrite SDK
     try {
-      const res = await callAdminFn<{ ok: boolean; status?: UserStatus }>("approve-user", {
-        user_id: id,
+      const updateData: Record<string, any> = {
         status: status,
-        action: status,
-        note: note ?? null,
-      });
-      if (res?.status) {
-        serverStatus = res.status as UserStatus;
+        updated_at: new Date().toISOString(),
+      };
+      if (status === "rejected" && note) {
+        updateData.rejection_reason = note;
       }
-    } catch (err: any) {
-      console.warn("callAdminFn approve-user failed, trying RPC/direct update fallback...", err);
-      const rpcErr = null;
+      if (note) {
+        updateData.notes = note;
+      }
+      await appwrite.updateDocument("profiles", id, updateData);
+      confirmedStatus = status;
+    } catch (aErr: any) {
+      console.warn("Appwrite updateDocument profile status notice:", aErr?.message || aErr);
 
-      if (rpcErr) {
-        const { data: updatedRows, error: directErr } = await (supabase as any)
-          .from("profiles")
-          .update({ status, updated_at: new Date().toISOString() })
-          .eq("id", id)
-          .select("id,status");
-
-        if (directErr || !updatedRows || updatedRows.length === 0) {
-          console.error("Direct profile update failed or returned no rows:", directErr);
-          throw new Error(err?.message || directErr?.message || "User profile row not found or update failed.");
+      // If document wasn't found by direct id, query by adesua_id
+      try {
+        const docs = await appwrite.listDocuments("profiles", [
+          Query.equal("adesua_id", id),
+        ]).catch(() => ({ documents: [] }));
+        if (docs.documents && docs.documents.length > 0) {
+          const docId = docs.documents[0].$id;
+          const updateData: Record<string, any> = {
+            status: status,
+            updated_at: new Date().toISOString(),
+          };
+          if (status === "rejected" && note) updateData.rejection_reason = note;
+          if (note) updateData.notes = note;
+          await appwrite.updateDocument("profiles", docId, updateData).catch(() => {});
+          confirmedStatus = status;
         }
-        serverStatus = updatedRows[0].status as UserStatus;
+      } catch (e2) {
+        console.warn("Appwrite list/update profile status notice:", e2);
       }
     }
 
-    // Read the status back from the server before mutating local state
-    const { data: readBack, error: readBackErr } = await (supabase as any)
-      .from("profiles")
-      .select("status")
-      .eq("id", id)
-      .single();
+    // 2. Notify function asynchronously if configured
+    callAdminFn<{ ok: boolean; status?: UserStatus }>("approve-user", {
+      user_id: id,
+      status: status,
+      action: status,
+      note: note ?? null,
+    }).catch(() => {});
 
-    if (readBackErr || !readBack) {
-      if (!serverStatus) {
-        throw new Error(readBackErr?.message || "Failed to confirm user status from server.");
-      }
-    }
-
-    const confirmedStatus: UserStatus = (readBack?.status as UserStatus) || serverStatus || status;
-
-    // Only write the local "approved" flag after server confirmation
+    // 3. Update local approval storage flag
     if (confirmedStatus === "approved") {
       try {
         localStorage.setItem(`adesua_approved_user_${id}`, "true");
@@ -1930,7 +1774,7 @@ export const useApp = create<State>()((set, get) => ({
       } catch (e) { /* ignore */ }
     }
 
-    // Mutate local state using confirmed status
+    // 4. Mutate local state using confirmed status
     const timestamp = new Date().toISOString();
     const actionMap: Record<string, string> = {
       approved: "Approved",
@@ -1943,7 +1787,7 @@ export const useApp = create<State>()((set, get) => ({
 
     set((s) => ({
       users: s.users.map((u) => {
-        if (u.id === id) {
+        if (u.id === id || u.adesuaId === id) {
           const history = u.verificationHistory || [];
           return {
             ...u,

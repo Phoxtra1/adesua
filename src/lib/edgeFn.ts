@@ -1,12 +1,7 @@
-import { supabase } from "@/integrations/supabase/client";
+import { appwrite } from "@/lib/appwrite";
 
 /**
- * Transport for privileged server actions.
- *
- * Adesua data lives in the self-hosted Appwrite project, but the privileged
- * server layer (Appwrite server key, AI, payments, referrals) runs as managed
- * edge functions. Calling them server-side keeps the Appwrite API key out of
- * the browser and sidesteps browser CORS entirely.
+ * Transport for privileged server actions executing via Appwrite.
  */
 export async function callAdminFn<T = any>(
   name: string,
@@ -17,15 +12,18 @@ export async function callAdminFn<T = any>(
 
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
-      const { data, error } = await supabase.functions.invoke(name, { body: body ?? {} });
-      if (!error) {
-        if (data && (data as any).error) {
-          lastMessage = String((data as any).error);
-        } else {
-          return data as T;
-        }
-      } else {
-        lastMessage = error.message || lastMessage;
+      const res = await appwrite.functions.createExecution(name, JSON.stringify(body ?? {}));
+      let payload: any = null;
+      try {
+        payload = res.responseBody ? JSON.parse(res.responseBody) : null;
+      } catch {
+        payload = null;
+      }
+      if (res.status === "completed" && payload && payload.error === undefined) {
+        return payload as T;
+      }
+      if (res.status === "failed") {
+        lastMessage = payload?.error || res.responseBody || `${name} execution failed`;
       }
     } catch (e: any) {
       lastMessage = e?.message || lastMessage;
