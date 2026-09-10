@@ -11,6 +11,7 @@ import { LanguagePrompt } from "@/components/site/LanguagePrompt";
 import { TranslationLayer } from "@/components/site/TranslationLayer";
 
 import { SessionGuard } from "@/components/site/SessionGuard";
+import { PwaInstallPrompt } from "@/components/site/PwaInstallPrompt";
 
 // Public pages
 import Index from "./pages/Index";
@@ -190,6 +191,7 @@ const App = () => (
           <SafeMount><StoreBootstrap /></SafeMount>
           <SafeMount><SessionGuard /></SafeMount>
           <SafeMount><LanguagePrompt /></SafeMount>
+          <SafeMount><PwaInstallPrompt /></SafeMount>
         <Routes>
           {/* Public Entrance */}
           <Route path="/" element={<Index />} />

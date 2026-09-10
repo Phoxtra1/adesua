@@ -1210,13 +1210,24 @@ export const useApp = create<State>()((set, get) => ({
       if (document.visibilityState === "visible") wake();
     };
 
+    const syncTestMode = () => {
+      const currentTestMode = readTestMode();
+      if (get().settings.testMode !== currentTestMode) {
+        set((s) => ({ settings: { ...s.settings, testMode: currentTestMode } }));
+      }
+    };
+
     window.addEventListener("online", wake);
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("storage", syncTestMode);
+    window.addEventListener("adesua_test_mode_updated", syncTestMode);
 
     return () => {
       disposed = true;
       window.removeEventListener("online", wake);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("storage", syncTestMode);
+      window.removeEventListener("adesua_test_mode_updated", syncTestMode);
     };
   },
 

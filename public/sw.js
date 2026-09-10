@@ -38,6 +38,11 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(event.request.url);
 
+  // Bypass dev server modules and HMR requests
+  if (url.pathname.startsWith("/@") || url.pathname.includes("node_modules") || url.search.includes("t=")) {
+    return;
+  }
+
   // HTML navigation / page reloads serve app shell index.html when offline
   if (event.request.mode === "navigate") {
     event.respondWith(

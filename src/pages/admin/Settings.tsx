@@ -78,6 +78,17 @@ export default function AdminSettings() {
                 />
               </div>
 
+              <div className="flex items-center justify-between py-1 border-t pt-4">
+                <div className="space-y-0.5">
+                  <Label className="text-xs font-semibold">PWA App Installation Prompt</Label>
+                  <p className="text-[10px] text-muted-foreground">Show 1-click PWA app installation banner to learners</p>
+                </div>
+                <Switch
+                  checked={settings.pwaPrompt}
+                  onCheckedChange={(v) => setSettings({ pwaPrompt: v })}
+                />
+              </div>
+
               <Button type="submit" disabled={updating} className="action-bg text-xs font-bold w-full py-2.5">
                 {updating ? "Saving Parameters..." : "Save Settings"}
               </Button>
