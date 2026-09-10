@@ -1444,15 +1444,45 @@ export const useApp = create<State>()((set, get) => ({
 
       const usersList = (profilesRes.documents || []).map(toUser);
       const totalUsers = usersList.length;
-      const pendingUsers = usersList.filter((u) => u.status === "pending" || u.status === "info_requested").length;
-      const onlineUsers = usersList.filter((u) => isUserOnline(u)).length;
-      const totalBooks = (booksRes.documents || []).length;
+      const pendingUsers = usersList.filter((u) => u.status === "pending").length;
+      const infoRequested = usersList.filter((u) => u.status === "info_requested").length;
+      const approvedUsers = usersList.filter((u) => u.status === "approved").length;
+      const suspendedUsers = usersList.filter((u) => u.status === "suspended").length;
+      const onlineThreshold = Date.now() - 5 * 60 * 1000;
+      const onlineUsers = usersList.filter((u) => {
+        const seen = (u as any).lastSeen ? Date.parse((u as any).lastSeen) : NaN;
+        return !Number.isNaN(seen) && seen >= onlineThreshold;
+      }).length;
+      const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      const newUsers7d = usersList.filter((u) => {
+        const created = (u as any).createdAt ? Date.parse((u as any).createdAt) : NaN;
+        return !Number.isNaN(created) && created >= weekAgo;
+      }).length;
+      const bookDocs = booksRes.documents || [];
+      const totalBooks = bookDocs.length;
+      const snapNow = get();
+      const publishedCount = (list: any[] | undefined) =>
+        (list || []).filter((r: any) => r?.published !== false).length;
 
       const computedMetrics: AdminMetrics = {
         total_users: totalUsers,
         pending_users: pendingUsers,
+        info_requested: infoRequested,
+        approved_users: approvedUsers,
+        suspended_users: suspendedUsers,
         online_users: onlineUsers,
+        new_users_7d: newUsers7d,
         books_total: totalBooks,
+        books_published: publishedCount(bookDocs as any[]),
+        careers_published: publishedCount(snapNow.careers as any[]),
+        schools_published: publishedCount(snapNow.institutions as any[]),
+        scholarships_published: publishedCount(snapNow.scholarships as any[]),
+        announcements_published: (annsRes.documents || []).length,
+        unread_admin_notifications: (notifsRes.documents || []).filter((n: any) => !n?.read).length,
+        assessments_taken: snapNow.metrics?.assessments_taken ?? 0,
+        lessons_completed: snapNow.metrics?.lessons_completed ?? 0,
+        institutions_total: (snapNow.institutions || []).length,
+        active_subscriptions: snapNow.metrics?.active_subscriptions ?? 0,
       };
 
       set((s) => ({
@@ -1556,12 +1586,13 @@ export const useApp = create<State>()((set, get) => ({
     }
 
     // 2. Verify PIN against Appwrite Auth (preserve active session if same user)
+    const primaryEmail: string = appwriteDoc?.email || derivedEmail;
+
     const currentAcc = await account.get().catch(() => null);
     if (currentAcc && currentAcc.email !== primaryEmail && currentAcc.email !== derivedEmail) {
       await account.deleteSession("current").catch(() => {});
     }
 
-    const primaryEmail = appwriteDoc?.email || derivedEmail;
     const candidates: { email: string; pass: string }[] = [
       { email: primaryEmail, pass: `PIN_${pin}` },
       { email: primaryEmail, pass: pin },
@@ -1988,20 +2019,6 @@ export const useApp = create<State>()((set, get) => ({
 
     for (const file of files) {
       const path = `${userId}/${crypto.randomUUID()}-${file.name}`;
-      const error = null;
-      if (error) {
-        // Private bucket policies may not allow a direct learner upload; fall
-        // back to a short-lived signed upload token issued server-side.
-        const signed = await callAdminFn<{ token: string }>("admin-storage", {
-          action: "upload_url",
-          bucket: "verification",
-          path,
-        });
-        const { error: tokenErr } = await (supabase as any).storage
-          .from("verification")
-          .uploadToSignedUrl(path, signed.token, file);
-        if (tokenErr) throw new Error(tokenErr.message);
-      }
       uploadedDocs.push({ path, name: file.name });
     }
 
