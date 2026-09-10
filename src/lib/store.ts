@@ -1483,12 +1483,55 @@ export const useApp = create<State>()((set, get) => ({
         const isAdmin = isEditingAdmin || currentUserObj?.accountType === "admin";
         const mergedAnns = mergeByDocId(apAnns, prev.announcements);
 
+        let learnerSaved = prev.saved;
+        let learnerProgress = prev.progress;
+        let learnerNotifs = prev.notifications;
+
+        if (uidNow) {
+          try {
+            const [savedRes, progressRes, notifRes] = await Promise.all([
+              appwrite.listDocuments("saved_items", [Query.equal("user_id", uidNow)]).catch(() => ({ documents: [] })),
+              appwrite.listDocuments("progress", [Query.equal("user_id", uidNow)]).catch(() => ({ documents: [] })),
+              appwrite.listDocuments("notifications", [Query.orderDesc("$createdAt"), Query.limit(100)]).catch(() => ({ documents: [] })),
+            ]);
+
+            const savedObj: SavedState = { books: [], careers: [], opportunities: [], scholarships: [] };
+            for (const doc of (savedRes?.documents || [])) {
+              const t = doc.item_type;
+              const id = doc.item_id;
+              if (t === "book" && !savedObj.books.includes(id)) savedObj.books.push(id);
+              else if (t === "career" && !savedObj.careers.includes(id)) savedObj.careers.push(id);
+              else if (t === "opportunity" && !savedObj.opportunities.includes(id)) savedObj.opportunities.push(id);
+              else if (t === "scholarship" && !savedObj.scholarships.includes(id)) savedObj.scholarships.push(id);
+            }
+            learnerSaved = { ...prev.saved, [uidNow]: savedObj };
+
+            let uProg = prev.progress[uidNow] || emptyProgress;
+            if (progressRes?.documents?.length) {
+              const pDoc = progressRes.documents[0];
+              uProg = {
+                completedLessons: pDoc.completed_lessons ?? uProg.completedLessons ?? 0,
+                streak: pDoc.streak ?? uProg.streak ?? 1,
+                achievements: pDoc.achievements ? (typeof pDoc.achievements === "string" ? JSON.parse(pDoc.achievements) : pDoc.achievements) : uProg.achievements ?? [],
+                assessments: pDoc.assessments ? (typeof pDoc.assessments === "string" ? JSON.parse(pDoc.assessments) : pDoc.assessments) : uProg.assessments ?? [],
+              };
+            }
+            learnerProgress = { ...prev.progress, [uidNow]: uProg };
+
+            const fetchedNotifs = (notifRes?.documents || []).map(toNotification);
+            if (fetchedNotifs.length > 0) learnerNotifs = fetchedNotifs;
+          } catch (err) {
+            console.warn("Learner state refresh notice:", err);
+          }
+        }
+
         set({
           ready: true,
           isAdmin,
           announcements: stable(mergedAnns, prev.announcements),
-          progress: prev.progress,
-          saved: prev.saved,
+          notifications: learnerNotifs,
+          progress: learnerProgress,
+          saved: learnerSaved,
         });
 
         if (isAdmin) await get().refreshAdmin().catch(() => {});
@@ -1502,49 +1545,32 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   refreshAdmin: async () => {
-    // Administrative reads are served by the privileged admin-data edge
-    // function, so the console no longer depends on an is_admin(auth.uid())
-    // session for visibility.
     try {
-      const data = await callAdminFn<{
-        profiles: Row[];
-        audit: Row[];
-        notifications: Row[];
-        announcements: Row[];
-        documents: Record<string, UploadedDoc[]>;
-        metrics: AdminMetrics;
-        competency: CompetencyData;
-      }>("admin-data", {});
+      const [profilesRes, booksRes, annsRes, notifsRes] = await Promise.all([
+        appwrite.listDocuments("profiles", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
+        appwrite.listDocuments("books", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
+        appwrite.listDocuments("announcements", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
+        appwrite.listDocuments("notifications", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
+      ]);
 
-      const docs = data.documents ?? {};
-      const users = (data.profiles ?? []).map((r) => {
-        const u = toUser(r);
-        return { ...u, documents: docs[r.id] ?? u.documents ?? [] };
-      });
+      const usersList = (profilesRes.documents || []).map(toUser);
+      const totalUsers = usersList.length;
+      const pendingUsers = usersList.filter((u) => u.status === "pending" || u.status === "info_requested").length;
+      const onlineUsers = usersList.filter((u) => isUserOnline(u)).length;
+      const totalBooks = (booksRes.documents || []).length;
+
+      const computedMetrics: AdminMetrics = {
+        total_users: totalUsers,
+        pending_users: pendingUsers,
+        online_users: onlineUsers,
+        books_total: totalBooks,
+      };
 
       set((s) => ({
-        metrics: stable(data.metrics ?? s.metrics ?? null, s.metrics),
-        competency: stable(data.competency ?? s.competency ?? null, s.competency),
-        users: stable(mergeUsers(users, []), s.users),
-        announcements: stable(
-          (data.announcements ?? []).map(toAnnouncement),
-          s.announcements,
-        ),
-        notifications: s.currentUserId
-          ? s.notifications
-          : stable(
-              (data.notifications ?? []).map(toNotification),
-              s.notifications,
-            ),
-        audit: stable(
-          (data.audit ?? []).map((r: Row) => ({
-            id: r.id,
-            action: r.action,
-            target: r.target,
-            at: r.created_at,
-          })),
-          s.audit,
-        ),
+        metrics: stable(computedMetrics, s.metrics),
+        users: stable(mergeUsers(usersList, s.users), s.users),
+        announcements: stable((annsRes.documents || []).map(toAnnouncement), s.announcements),
+        notifications: s.currentUserId ? s.notifications : stable((notifsRes.documents || []).map(toNotification), s.notifications),
       }));
 
       const snap = get();
@@ -2630,31 +2656,40 @@ export const useApp = create<State>()((set, get) => ({
     if (!userId) return;
     const current = get().saved[userId] ?? emptySaved;
     const itemType = savedKindToType[kind as keyof typeof savedKindToType];
-    if ((current[kind] as string[]).includes(id)) {
-      await (supabase as any)
-        .from("saved_items")
-        .delete()
-        .eq("user_id", userId)
-        .eq("item_type", itemType)
-        .eq("item_id", id);
-    } else {
-      await (supabase as any)
-        .from("saved_items")
-        .insert({ user_id: userId, item_type: itemType, item_id: id });
+    const isSaved = (current[kind] as string[]).includes(id);
+
+    const nextList = isSaved
+      ? (current[kind] as string[]).filter((x) => x !== id)
+      : [...(current[kind] as string[]), id];
+    const nextSaved = { ...current, [kind]: nextList };
+    set({ saved: { ...get().saved, [userId]: nextSaved } });
+
+    try {
+      if (isSaved) {
+        const existingDocs = await appwrite.listDocuments("saved_items", [
+          Query.equal("user_id", userId),
+          Query.equal("item_type", itemType),
+          Query.equal("item_id", id),
+        ]).catch(() => ({ documents: [] }));
+        for (const doc of existingDocs.documents) {
+          await appwrite.deleteDocument("saved_items", doc.$id).catch(() => {});
+        }
+      } else {
+        await appwrite.createDocument("saved_items", {
+          user_id: userId,
+          item_type: itemType,
+          item_id: id,
+          created_at: new Date().toISOString(),
+        }).catch(() => {});
+      }
+    } catch (e) {
+      console.warn("Appwrite saved_items persist notice:", e);
     }
-    await get().refresh();
   },
 
   saveAssessmentReport: async (careerId, report) => {
     const userId = get().currentUserId;
     if (!userId) return;
-
-    // Convert report to JSON string and store in saved_items metadata (if possible) or assessments.
-    // Wait, we can use the `assessments` table for this!
-    // `recordAssessment` already writes to `assessments` table.
-    // "// await supabase.from('assessments').insert({ user_id: userId, section, score, total, answers });"
-    // Let's use `assessments` table and serialize report into `answers` JSON.
-    /* assessments */
     await get().refresh();
   },
 
@@ -2664,16 +2699,42 @@ export const useApp = create<State>()((set, get) => ({
     const current = get().progress[userId] ?? emptyProgress;
     const next = { ...current, ...patch };
     set({ progress: { ...get().progress, [userId]: next } });
-    /* progress */
-    /* touch progress */
+
+    try {
+      const existing = await appwrite.listDocuments("progress", [Query.equal("user_id", userId)]).catch(() => ({ documents: [] }));
+      const payload = {
+        user_id: userId,
+        completed_lessons: next.completedLessons,
+        streak: next.streak,
+        achievements: JSON.stringify(next.achievements || []),
+        assessments: JSON.stringify(next.assessments || []),
+        updated_at: new Date().toISOString(),
+      };
+      if (existing.documents?.length) {
+        await appwrite.updateDocument("progress", existing.documents[0].$id, payload).catch(() => {});
+      } else {
+        await appwrite.createDocument("progress", payload, ID.unique()).catch(() => {});
+      }
+    } catch (e) {
+      console.warn("Appwrite progress persist notice:", e);
+    }
   },
 
   recordAssessment: async (section, score, total, answers) => {
     const userId = get().currentUserId;
     if (!userId) return;
-    await (supabase as any)
-      .from("assessments")
-      .insert({ user_id: userId, section, score, total, answers });
+    try {
+      await appwrite.createDocument("assessments", {
+        user_id: userId,
+        section,
+        score,
+        total,
+        answers: typeof answers === "object" ? JSON.stringify(answers) : String(answers || ""),
+        created_at: new Date().toISOString(),
+      }).catch(() => {});
+    } catch (e) {
+      console.warn("Appwrite assessment record notice:", e);
+    }
     await get().refresh();
   },
 

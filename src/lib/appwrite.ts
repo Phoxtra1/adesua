@@ -23,7 +23,7 @@ export const BUCKET_COVERS = 'covers';
 export const BUCKET_MATERIALS = 'materials';
 export const BUCKET_VERIFICATION = 'verification';
 
-const READ_TIMEOUT_MS = 3000;
+const READ_TIMEOUT_MS = 15000;
 
 function withTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
