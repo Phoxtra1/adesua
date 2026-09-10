@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, BookOpen, Download, Maximize } from "lucide-react";
 import { EmptyState } from "@/components/States";
 import { AskDipa } from "@/components/AskDipa";
-import LearnerReader from "./LearnerReader";
 
 export default function BookReader() {
   const { id } = useParams<{ id: string }>();
@@ -58,7 +57,16 @@ export default function BookReader() {
   }
 
   if (!documentUrl) {
-    return <LearnerReader />;
+    return (
+      <div className="min-h-screen bg-[#FAF6F0] p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+        <div className="mb-6">
+          <Button variant="ghost" size="sm" onClick={() => navigate("/library")}>
+            <ArrowLeft className="h-4 w-4 mr-2" /> Back to Library
+          </Button>
+        </div>
+        <EmptyState title="Document file missing" description="This published book does not have an attached PDF, EPUB, or document file URL." />
+      </div>
+    );
   }
 
   const isThirdPartyLiterature = book.kind === "third_party";

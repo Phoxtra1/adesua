@@ -12,16 +12,36 @@ export default function LibraryItemRouter() {
     return <BookReader />;
   }
 
-  const hasDocFile = Boolean(
-    (book.externalUrl && book.externalUrl.trim().length > 0) ||
-      (book.fileName && book.fileName.trim().length > 0),
-  );
+  // 1. EXTERNAL SOURCE: Redirect directly to supplied external URL
+  if (book.kind === "external") {
+    const externalTarget = book.externalUrl || book.fileName;
+    if (externalTarget && externalTarget.startsWith("http")) {
+      window.location.href = externalTarget;
+      return null;
+    }
+  }
 
-  // If a PDF/EPUB document URL is attached, open in BookReader viewer
-  if (hasDocFile) {
+  // 2. BOOK (kind: "third_party"): Always opens in BookReader
+  if (book.kind === "third_party") {
     return <BookReader />;
   }
 
-  // Text, lesson, and chapter-based published books open in LearnerReader
+  // 3. ADESUA ORIGINAL (kind: "adesua"): Always opens in LearnerReader
+  if (book.kind === "adesua") {
+    return <LearnerReader />;
+  }
+
+  // Fallback category check for legacy items
+  const cat = (book.category || "").toLowerCase();
+  if (
+    cat.includes("novel") ||
+    cat.includes("poem") ||
+    cat.includes("drama") ||
+    cat.includes("story") ||
+    cat.includes("general")
+  ) {
+    return <BookReader />;
+  }
+
   return <LearnerReader />;
 }
