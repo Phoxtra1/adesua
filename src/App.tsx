@@ -230,6 +230,9 @@ const App = () => (
           <Route path="/scholarships/:id" element={<RequireUser><UserScholarships /></RequireUser>} />
           <Route path="/progress" element={<RequireUser><UserProgress /></RequireUser>} />
           <Route path="/saved-items" element={<RequireUser><UserSavedItems /></RequireUser>} />
+          <Route path="/saved" element={<RequireUser><UserSavedItems /></RequireUser>} />
+          <Route path="/dashboard/saved" element={<RequireUser><UserSavedItems /></RequireUser>} />
+          <Route path="/dashboard/saved-items" element={<RequireUser><UserSavedItems /></RequireUser>} />
           <Route path="/portfolio" element={<RequireUser><UserPortfolio /></RequireUser>} />
           <Route path="/profile" element={<RequireUser><UserProfile /></RequireUser>} />
           <Route path="/settings" element={<RequireUser><UserSettings /></RequireUser>} />

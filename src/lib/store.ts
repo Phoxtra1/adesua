@@ -2665,9 +2665,9 @@ export const useApp = create<State>()((set, get) => ({
 }));
 
 export function useProgress() {
-  return useApp((s) => s.progress[s.currentUserId ?? ""] ?? emptyProgress);
+  return useApp((s) => s.progress?.[s.currentUserId ?? ""] ?? emptyProgress);
 }
 export function useSaved() {
-  return useApp((s) => s.saved[s.currentUserId ?? ""] ?? emptySaved);
+  return useApp((s) => s.saved?.[s.currentUserId ?? ""] ?? emptySaved);
 }
 export { emptyProgress, emptySaved };
