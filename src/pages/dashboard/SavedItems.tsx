@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useApp, useSaved } from "@/lib/store";
+import { useState, useMemo } from "react";
+import { useApp, useSaved, useProgress } from "@/lib/store";
 import { UserLayout } from "./UserLayout";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Bookmark, Star, Landmark, GraduationCap, Sparkles } from "lucide-react";
@@ -7,20 +7,71 @@ import { Bookmark, Star, Landmark, GraduationCap, Sparkles } from "lucide-react"
 export default function UserSavedItems() {
   const saved = useSaved();
   const rawBooks = useApp((s) => s.books);
-  const books = Array.isArray(rawBooks) ? rawBooks : [];
+  const books = useMemo(() => (Array.isArray(rawBooks) ? rawBooks : []), [rawBooks]);
   const rawCareers = useApp((s) => s.careers);
-  const careers = Array.isArray(rawCareers) ? rawCareers : [];
+  const careers = useMemo(() => (Array.isArray(rawCareers) ? rawCareers : []), [rawCareers]);
   const rawOpps = useApp((s) => s.opportunities);
-  const opportunities = Array.isArray(rawOpps) ? rawOpps : [];
+  const opportunities = useMemo(() => (Array.isArray(rawOpps) ? rawOpps : []), [rawOpps]);
   const rawSchols = useApp((s) => s.scholarships);
-  const scholarships = Array.isArray(rawSchols) ? rawSchols : [];
+  const scholarships = useMemo(() => (Array.isArray(rawSchols) ? rawSchols : []), [rawSchols]);
 
-  const savedBooks = (Array.isArray(saved?.books) ? saved.books : []).map((id) => books.find((b) => b?.id === id)).filter(Boolean);
-  const savedCareers = (Array.isArray(saved?.careers) ? saved.careers : []).map((id) => careers.find((c) => c?.id === id)).filter(Boolean);
-  const savedOpportunities = (Array.isArray(saved?.opportunities) ? saved.opportunities : []).map((id) => opportunities.find((opp) => opp?.id === id)).filter(Boolean);
-  const savedSchols = (Array.isArray(saved?.scholarships) ? saved.scholarships : []).map((id) => scholarships.find((sch) => sch?.id === id)).filter(Boolean);
-  const progress = useApp((s) => s.progress[s.currentUserId ?? ""] || { assessments: [] });
-  const savedAssessments = (Array.isArray(progress?.assessments) ? progress.assessments : []).filter((a: any) => a?.section?.startsWith("Dipa Career Assessment: "));
+  const booksMap = useMemo(() => {
+    const map = new Map<string, any>();
+    for (const b of books) {
+      if (b?.id) map.set(b.id, b);
+    }
+    return map;
+  }, [books]);
+
+  const careersMap = useMemo(() => {
+    const map = new Map<string, any>();
+    for (const c of careers) {
+      if (c?.id) map.set(c.id, c);
+    }
+    return map;
+  }, [careers]);
+
+  const oppsMap = useMemo(() => {
+    const map = new Map<string, any>();
+    for (const o of opportunities) {
+      if (o?.id) map.set(o.id, o);
+    }
+    return map;
+  }, [opportunities]);
+
+  const scholsMap = useMemo(() => {
+    const map = new Map<string, any>();
+    for (const s of scholarships) {
+      if (s?.id) map.set(s.id, s);
+    }
+    return map;
+  }, [scholarships]);
+
+  const savedBooks = useMemo(
+    () => (Array.isArray(saved?.books) ? saved.books : []).map((id) => booksMap.get(id)).filter(Boolean),
+    [saved?.books, booksMap]
+  );
+
+  const savedCareers = useMemo(
+    () => (Array.isArray(saved?.careers) ? saved.careers : []).map((id) => careersMap.get(id)).filter(Boolean),
+    [saved?.careers, careersMap]
+  );
+
+  const savedOpportunities = useMemo(
+    () => (Array.isArray(saved?.opportunities) ? saved.opportunities : []).map((id) => oppsMap.get(id)).filter(Boolean),
+    [saved?.opportunities, oppsMap]
+  );
+
+  const savedSchols = useMemo(
+    () => (Array.isArray(saved?.scholarships) ? saved.scholarships : []).map((id) => scholsMap.get(id)).filter(Boolean),
+    [saved?.scholarships, scholsMap]
+  );
+
+  const progress = useProgress();
+  const savedAssessments = useMemo(
+    () => (Array.isArray(progress?.assessments) ? progress.assessments : []).filter((a: any) => a?.section?.startsWith("Dipa Career Assessment: ")),
+    [progress?.assessments]
+  );
 
   return (
     <UserLayout activeKey="saved">
@@ -125,10 +176,10 @@ export default function UserSavedItems() {
               <div className="grid gap-3 sm:grid-cols-2">
                 {savedAssessments.map((a: any, idx: number) => {
                   const cId = a.section.replace("Dipa Career Assessment: ", "");
-                  const c = careers.find(x => x.id === cId);
+                  const c = careersMap.get(cId);
                   const r = a.answers || {};
                   return (
-                  <div key={idx} className="p-4 border bg-purple-50/50 rounded-xl space-y-3 relative group">
+                  <div key={a.id || `${a.section}-${idx}`} className="p-4 border bg-purple-50/50 rounded-xl space-y-3 relative group">
                     <div>
                       <div className="text-[10px] font-bold uppercase tracking-wider text-purple-700 mb-1">Dipa Career Evaluation</div>
                       <div className="font-bold text-slate-900 text-sm">{c?.name || "Career Pathway"}</div>
