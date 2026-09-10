@@ -128,12 +128,14 @@ export const appwrite = {
 
   // Storage Helpers
   getFileViewUrl(bucketId: string, fileId: string) {
-    const currentStorage = getActiveStorage();
+    if (!fileId) return '';
     try {
-      return String(currentStorage.getFileView(bucketId, fileId));
-    } catch {
-      return '';
-    }
+      const currentStorage = getActiveStorage();
+      const res = currentStorage.getFileView(bucketId, fileId);
+      if (res) return String(res);
+    } catch {}
+    const host = getActiveHostInfo();
+    return `${host.endpoint}/storage/buckets/${bucketId}/files/${fileId}/view?project=${host.projectId}`;
   },
 
   async uploadFile(bucketId: string, file: File, fileId: string = ID.unique()) {
