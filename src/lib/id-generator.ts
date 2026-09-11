@@ -95,3 +95,36 @@ export function generateAuditLogId(): string {
 export function isValidPin(pin: string): boolean {
   return /^\d{6}$/.test(pin);
 }
+
+/**
+ * Normalizes an Adesua ID or Examiner ID input for space and hyphen insensitive matching.
+ * e.g. "AS - VTSHES", "AS-VTSHES", "AS VTSHES", "as-vtshes", "asvtshes" all format to "AS-VTSHES".
+ */
+export function normalizeAdesuaId(id: string): string {
+  if (!id) return "";
+  const raw = id.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+  if (raw.startsWith("AS") && raw.length === 8) {
+    return `AS-${raw.slice(2)}`;
+  }
+  if (raw.length === 6) {
+    return `AS-${raw}`;
+  }
+  return id.replace(/\s+/g, "").toUpperCase();
+}
+
+/**
+ * Normalizes a Recovery ID or Code input for space and hyphen insensitive matching.
+ * e.g. "REC - 8K3M - 9P2X", "REC-8K3M-9P2X", "rec 8k3m 9p2x" all format to "REC-8K3M-9P2X".
+ * e.g. "RC - 123 - 4567" formats to "RC-123-4567".
+ */
+export function normalizeRecoveryCode(code: string): string {
+  if (!code) return "";
+  const raw = code.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+  if (raw.startsWith("REC") && raw.length === 11) {
+    return `REC-${raw.slice(3, 7)}-${raw.slice(7)}`;
+  }
+  if (raw.startsWith("RC") && raw.length === 10) {
+    return `RC-${raw.slice(2, 5)}-${raw.slice(5)}`;
+  }
+  return code.replace(/\s+/g, "").toUpperCase();
+}

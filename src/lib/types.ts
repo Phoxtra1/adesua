@@ -582,6 +582,17 @@ export interface ExaminerSubscription {
   createdAt: string;
 }
 
+export interface ExaminerFeedback {
+  id: string;
+  examinerId: string;
+  examinerName: string;
+  organizationName?: string;
+  category: "bug" | "feature" | "system_issue" | "general";
+  message: string;
+  status: "open" | "investigating" | "resolved";
+  createdAt: string;
+}
+
 export type ExaminationStatus =
   | "draft"
   | "ready"

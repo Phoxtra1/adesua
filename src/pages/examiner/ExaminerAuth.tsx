@@ -58,7 +58,7 @@ export default function ExaminerAuth() {
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError(null);
-    const res = loginExaminer(loginId, loginPin);
+    const res = loginExaminer(loginId.trim(), loginPin.trim());
     if (res.success) {
       navigate("/examiner/workspace");
     } else {
@@ -232,6 +232,7 @@ export default function ExaminerAuth() {
                   <Button
                     onClick={() => {
                       setLoginId(registeredCredentials.id);
+                      setLoginPin(regPin);
                       setActiveTab("login");
                     }}
                     className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs py-2 rounded-xl"

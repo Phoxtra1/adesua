@@ -4,6 +4,7 @@ import type {
   ExaminerRole,
   ExaminerOrganization,
   ExaminerSubscription,
+  ExaminerFeedback,
   ExaminationStatus,
   ExamType,
   ExamQuestion,
@@ -73,6 +74,7 @@ interface ExaminerState {
   moderations: ModerationRecord[];
   results: ExamResult[];
   auditLogs: ExaminerAuditLog[];
+  feedbacks: ExaminerFeedback[];
 
   // Auth Actions
   loginExaminer: (examinerId: string, pin: string) => { success: boolean; error?: string };
@@ -121,6 +123,12 @@ interface ExaminerState {
 
   // Platform Admin Actions
   toggleOrganizationSuspension: (orgId: string) => void;
+  suspendExaminerAccount: (userId: string) => void;
+  reactivateExaminerAccount: (userId: string) => void;
+  deleteExaminerAccount: (userId: string) => void;
+  sendAccountNotice: (userId: string, subject: string, message: string) => void;
+  submitExaminerFeedback: (input: { examinerId: string; examinerName: string; organizationName?: string; category: "bug" | "feature" | "system_issue" | "general"; message: string }) => void;
+  updateFeedbackStatus: (id: string, status: "open" | "investigating" | "resolved") => void;
   logAudit: (action: string, details: string, examId?: string) => void;
 }
 
@@ -149,6 +157,65 @@ export function isPlatformTestMode(): boolean {
     }
   } catch {}
   return false;
+}
+
+/**
+ * Normalizes Examiner IDs for space and hyphen insensitive matching.
+ * e.g. "AS - VTSHES", "AS-VTSHES", "AS VTSHES", "as-vtshes" all normalize to "ASVTSHES".
+ */
+export function normalizeExaminerId(id: string): string {
+  if (!id) return "";
+  return id.replace(/[\s-]/g, "").toUpperCase();
+}
+
+/**
+ * Normalizes alphanumeric codes (Recovery codes, Org codes, etc.) for insensitive matching.
+ */
+export function normalizeCode(code: string): string {
+  if (!code) return "";
+  return code.replace(/[\s-]/g, "").toUpperCase();
+}
+
+/* ---------------- LocalStorage Persistence Helpers ---------------- */
+
+const STORAGE_USERS_KEY = "adesua_examiner_users";
+const STORAGE_ORGS_KEY = "adesua_examiner_orgs";
+const STORAGE_SUBS_KEY = "adesua_examiner_subs";
+const STORAGE_EXAMS_KEY = "adesua_examiner_exams";
+const STORAGE_SCRIPTS_KEY = "adesua_examiner_scripts";
+const STORAGE_MARKING_KEY = "adesua_examiner_marking";
+const STORAGE_AUDIT_KEY = "adesua_examiner_audit";
+const STORAGE_FEEDBACK_KEY = "adesua_examiner_feedback";
+const STORAGE_SESSION_EXAMINER_KEY = "adesua_examiner_current_user";
+
+function loadStorageItem<T>(key: string, fallback: T): T {
+  try {
+    if (typeof localStorage === "undefined") return fallback;
+    const raw = localStorage.getItem(key);
+    if (raw !== null) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(fallback)) {
+        if (!Array.isArray(parsed)) return fallback;
+        const storedMap = new Map<string, any>(parsed.map((item: any) => [item.id, item]));
+        for (const item of fallback as any[]) {
+          if (!storedMap.has(item.id)) {
+            storedMap.set(item.id, item);
+          }
+        }
+        return Array.from(storedMap.values()) as unknown as T;
+      }
+      return parsed as T;
+    }
+  } catch {}
+  return fallback;
+}
+
+function saveStorageItem(key: string, val: any) {
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(key, JSON.stringify(val));
+    }
+  } catch {}
 }
 
 /* ---------------- Sample Seed Data for Subsystem ---------------- */
@@ -400,6 +467,29 @@ const INITIAL_AUDIT: ExaminerAuditLog[] = [
   },
 ];
 
+const INITIAL_FEEDBACK: ExaminerFeedback[] = [
+  {
+    id: "EFB-001",
+    examinerId: "AS-9001X",
+    examinerName: "Dr. Kwesi Appiah (Chief Examiner)",
+    organizationName: "St. Andrews Senior High School",
+    category: "system_issue",
+    message: "Requesting mobile scanning quota verification for Term 2 SHS Mock cycle.",
+    status: "open",
+    createdAt: "2026-03-10T14:30:00Z",
+  },
+  {
+    id: "EFB-002",
+    examinerId: "AS-9002M",
+    examinerName: "Mrs. Abena Osei",
+    organizationName: "St. Andrews Senior High School",
+    category: "feature",
+    message: "DIPA marking scheme criteria evaluation verified step calculation accurately.",
+    status: "resolved",
+    createdAt: "2026-03-12T09:15:00Z",
+  },
+];
+
 export const useExaminer = create<ExaminerState>()((set, get) => ({
   systemEnabled: readInitialEnabled(),
   setSystemEnabled: (enabled) => {
@@ -407,7 +497,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     set({ systemEnabled: enabled });
   },
 
-  currentExaminer: null,
+  currentExaminer: loadStorageItem<ExaminerUser | null>(STORAGE_SESSION_EXAMINER_KEY, null),
   currentOrganization: INITIAL_ORG,
   currentSubscription: {
     id: "SUB-ST-ANDREWS-2026",
@@ -421,9 +511,9 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     createdAt: "2026-01-10T08:00:00Z",
   },
 
-  users: INITIAL_USERS,
-  organizations: [INITIAL_ORG],
-  subscriptions: [
+  users: loadStorageItem<ExaminerUser[]>(STORAGE_USERS_KEY, INITIAL_USERS),
+  organizations: loadStorageItem<ExaminerOrganization[]>(STORAGE_ORGS_KEY, [INITIAL_ORG]),
+  subscriptions: loadStorageItem<ExaminerSubscription[]>(STORAGE_SUBS_KEY, [
     {
       id: "SUB-ST-ANDREWS-2026",
       organizationId: "ORG-ST-ANDREWS-01",
@@ -435,19 +525,23 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       periodEnd: "2026-05-30T23:59:59Z",
       createdAt: "2026-01-10T08:00:00Z",
     },
-  ],
-  examinations: [INITIAL_EXAM],
-  scripts: INITIAL_SCRIPTS,
-  markingItems: INITIAL_MARKING,
+  ]),
+  examinations: loadStorageItem<Examination[]>(STORAGE_EXAMS_KEY, [INITIAL_EXAM]),
+  scripts: loadStorageItem<ExamScript[]>(STORAGE_SCRIPTS_KEY, INITIAL_SCRIPTS),
+  markingItems: loadStorageItem<MarkingItem[]>(STORAGE_MARKING_KEY, INITIAL_MARKING),
   moderations: [],
   results: [],
-  auditLogs: INITIAL_AUDIT,
+  auditLogs: loadStorageItem<ExaminerAuditLog[]>(STORAGE_AUDIT_KEY, INITIAL_AUDIT),
+  feedbacks: loadStorageItem<ExaminerFeedback[]>(STORAGE_FEEDBACK_KEY, INITIAL_FEEDBACK),
 
   // Auth Actions
   loginExaminer: (examinerId, pin) => {
-    const cleanId = examinerId.trim().toUpperCase();
+    const normInput = normalizeExaminerId(examinerId);
+    const cleanPin = pin.trim();
     const user = get().users.find(
-      (u) => (u.examinerId?.toUpperCase() === cleanId || u.id.toUpperCase() === cleanId) && u.pin === pin
+      (u) =>
+        (normalizeExaminerId(u.examinerId || "") === normInput || normalizeExaminerId(u.id || "") === normInput) &&
+        u.pin.trim() === cleanPin
     );
     if (!user) {
       return { success: false, error: "Invalid Examiner ID or PIN." };
@@ -472,6 +566,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     }
 
     set({ currentExaminer: user, currentOrganization: org, currentSubscription: sub });
+    saveStorageItem(STORAGE_SESSION_EXAMINER_KEY, user);
     get().logAudit("LOGIN", `Examiner ${user.name} logged into system.`);
     return { success: true };
   },
@@ -482,10 +577,12 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       get().logAudit("LOGOUT", `Examiner ${user.name} logged out.`);
     }
     set({ currentExaminer: null, currentOrganization: null, currentSubscription: null });
+    saveStorageItem(STORAGE_SESSION_EXAMINER_KEY, null);
   },
 
   registerExaminer: ({ name, email, pin, organizationName, isSchoolSetup }) => {
-    if (!/^\d{6}$/.test(pin)) {
+    const cleanPin = pin.trim();
+    if (!/^\d{6}$/.test(cleanPin)) {
       return { success: false, error: "PIN must be exactly 6 numeric digits." };
     }
 
@@ -494,6 +591,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
     let orgId = "ORG-DEFAULT";
     let role: ExaminerRole = "examiner";
+    let updatedOrgs = get().organizations;
 
     if (isSchoolSetup && organizationName) {
       orgId = generateOrgId();
@@ -501,8 +599,8 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
       const newOrg: ExaminerOrganization = {
         id: orgId,
-        name: organizationName,
-        code: organizationName.substring(0, 8).toUpperCase().replace(/\s+/g, "-"),
+        name: organizationName.trim(),
+        code: organizationName.trim().substring(0, 8).toUpperCase().replace(/\s+/g, "-"),
         country: "Ghana",
         chiefExaminerId: newExaminerId,
         subscriptionPlan: "none",
@@ -510,27 +608,33 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         createdAt: new Date().toISOString(),
       };
 
-      set((prev) => ({ organizations: [newOrg, ...prev.organizations] }));
+      updatedOrgs = [newOrg, ...get().organizations];
+      saveStorageItem(STORAGE_ORGS_KEY, updatedOrgs);
     }
 
     const newUser: ExaminerUser = {
       id: generateUserId("usr-ex"),
       examinerId: newExaminerId,
-      name,
-      email,
-      pin,
+      name: name.trim(),
+      email: email?.trim(),
+      pin: cleanPin,
       recoveryCode,
       organizationId: orgId,
-      organizationName: organizationName || "Default School Organization",
+      organizationName: organizationName?.trim() || "Default School Organization",
       role,
       status: "active",
       createdAt: new Date().toISOString(),
     };
 
+    const updatedUsers = [newUser, ...get().users];
+    saveStorageItem(STORAGE_USERS_KEY, updatedUsers);
+    saveStorageItem(STORAGE_SESSION_EXAMINER_KEY, newUser);
+
     set((prev) => ({
-      users: [newUser, ...prev.users],
+      users: updatedUsers,
+      organizations: updatedOrgs,
       currentExaminer: newUser,
-      currentOrganization: prev.organizations.find((o) => o.id === orgId) ?? prev.currentOrganization,
+      currentOrganization: updatedOrgs.find((o) => o.id === orgId) ?? prev.currentOrganization,
     }));
 
     get().logAudit("REGISTER", `Self-service registration completed for ${name} (${newExaminerId}) as ${role}.`);
@@ -538,19 +642,26 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
   },
 
   resetPinWithRecovery: (examinerId, recoveryCode, newPin) => {
-    if (!/^\d{6}$/.test(newPin)) {
+    const cleanPin = newPin.trim();
+    if (!/^\d{6}$/.test(cleanPin)) {
       return { success: false, error: "New PIN must be 6 numeric digits." };
     }
 
+    const normInputId = normalizeExaminerId(examinerId);
+    const normInputRec = normalizeCode(recoveryCode);
+
     const user = get().users.find(
-      (u) => u.examinerId.toUpperCase() === examinerId.trim().toUpperCase() && u.recoveryCode === recoveryCode.trim()
+      (u) =>
+        normalizeExaminerId(u.examinerId || "") === normInputId &&
+        normalizeCode(u.recoveryCode || "") === normInputRec
     );
 
     if (!user) {
       return { success: false, error: "Invalid Examiner ID or Recovery Code." };
     }
 
-    const updatedUsers = get().users.map((u) => (u.id === user.id ? { ...u, pin: newPin } : u));
+    const updatedUsers = get().users.map((u) => (u.id === user.id ? { ...u, pin: cleanPin } : u));
+    saveStorageItem(STORAGE_USERS_KEY, updatedUsers);
     set({ users: updatedUsers });
     get().logAudit("PIN_RESET", `PIN successfully reset via recovery code for ${user.name}.`);
     return { success: true };
@@ -567,8 +678,8 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     const newUser: ExaminerUser = {
       id: generateUserId("usr-ex"),
       examinerId: newExaminerId,
-      name,
-      email,
+      name: name.trim(),
+      email: email?.trim(),
       pin: "123456", // Default PIN
       recoveryCode,
       organizationId: org.id,
@@ -578,7 +689,9 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       createdAt: new Date().toISOString(),
     };
 
-    set((prev) => ({ users: [newUser, ...prev.users] }));
+    const updatedUsers = [newUser, ...get().users];
+    saveStorageItem(STORAGE_USERS_KEY, updatedUsers);
+    set({ users: updatedUsers });
     get().logAudit("STAFF_INVITED", `Chief Examiner invited ${name} (${newExaminerId}) with role ${role}.`);
     return { success: true, user: newUser };
   },
@@ -978,8 +1091,69 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     const updatedOrgs = get().organizations.map((o) =>
       o.id === orgId ? { ...o, subscriptionStatus: o.subscriptionStatus === "active" ? ("expired" as const) : ("active" as const) } : o
     );
+    saveStorageItem(STORAGE_ORGS_KEY, updatedOrgs);
     set({ organizations: updatedOrgs });
     get().logAudit("ORG_STATUS_CHANGE", `Platform Manager toggled subscription status for Org ${orgId}`);
+  },
+
+  suspendExaminerAccount: (userId) => {
+    const target = get().users.find((u) => u.id === userId || u.examinerId === userId);
+    if (!target) return;
+    const updatedUsers = get().users.map((u) => (u.id === target.id ? { ...u, status: "suspended" as const } : u));
+    saveStorageItem(STORAGE_USERS_KEY, updatedUsers);
+    set({ users: updatedUsers });
+    get().logAudit("ACCOUNT_SUSPENDED", `Platform Manager suspended subscriber account ${target.name} (${target.examinerId}).`);
+  },
+
+  reactivateExaminerAccount: (userId) => {
+    const target = get().users.find((u) => u.id === userId || u.examinerId === userId);
+    if (!target) return;
+    const updatedUsers = get().users.map((u) => (u.id === target.id ? { ...u, status: "active" as const } : u));
+    saveStorageItem(STORAGE_USERS_KEY, updatedUsers);
+    set({ users: updatedUsers });
+    get().logAudit("ACCOUNT_RESTORED", `Platform Manager restored subscriber account ${target.name} (${target.examinerId}).`);
+  },
+
+  deleteExaminerAccount: (userId) => {
+    const target = get().users.find((u) => u.id === userId || u.examinerId === userId);
+    if (!target) return;
+    const updatedUsers = get().users.filter((u) => u.id !== target.id);
+    saveStorageItem(STORAGE_USERS_KEY, updatedUsers);
+    set({ users: updatedUsers });
+    get().logAudit("ACCOUNT_REMOVED", `Platform Manager removed subscriber account ${target.name} (${target.examinerId}).`);
+  },
+
+  sendAccountNotice: (userId, subject, message) => {
+    const target = get().users.find((u) => u.id === userId || u.examinerId === userId);
+    if (!target) return;
+    get().logAudit(
+      "ADMIN_NOTICE_SENT",
+      `Platform Manager sent official notice to Subscriber ${target.name} (${target.examinerId}) [Subject: ${subject}]: ${message}`
+    );
+  },
+
+  submitExaminerFeedback: ({ examinerId, examinerName, organizationName, category, message }) => {
+    const newFeedback: ExaminerFeedback = {
+      id: `EFB-${generateAlphanumeric(6)}`,
+      examinerId,
+      examinerName,
+      organizationName,
+      category: category as any,
+      message,
+      status: "open",
+      createdAt: new Date().toISOString(),
+    };
+    const updated = [newFeedback, ...get().feedbacks];
+    saveStorageItem(STORAGE_FEEDBACK_KEY, updated);
+    set({ feedbacks: updated });
+    get().logAudit("FEEDBACK_SUBMITTED", `Examiner ${examinerName} submitted ${category} feedback.`);
+  },
+
+  updateFeedbackStatus: (id, status) => {
+    const updated = get().feedbacks.map((f) => (f.id === id ? { ...f, status } : f));
+    saveStorageItem(STORAGE_FEEDBACK_KEY, updated);
+    set({ feedbacks: updated });
+    get().logAudit("FEEDBACK_STATUS_UPDATE", `Platform Manager updated feedback ${id} status to ${status}.`);
   },
 
   logAudit: (action, details, examId) => {
@@ -1002,6 +1176,8 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       timestamp: new Date().toISOString(),
     };
 
-    set((prev) => ({ auditLogs: [newLog, ...prev.auditLogs] }));
+    const updatedAudit = [newLog, ...get().auditLogs];
+    saveStorageItem(STORAGE_AUDIT_KEY, updatedAudit);
+    set({ auditLogs: updatedAudit });
   },
 }));

@@ -65,10 +65,53 @@ describe("Examiner Subsystem & Admin Management Tests", () => {
     expect(reg.user?.recoveryCode).toMatch(/^REC-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
     expect(reg.user?.organizationId).toMatch(/^ORG-[A-Z0-9]{6}$/);
 
-    // Login with new examiner
-    const login = useExaminer.getState().loginExaminer(reg.user!.examinerId, "123456");
-    expect(login.success).toBe(true);
+    // Login with new examiner using exact ID
+    const loginExact = useExaminer.getState().loginExaminer(reg.user!.examinerId, "123456");
+    expect(loginExact.success).toBe(true);
     expect(useExaminer.getState().currentExaminer?.id).toBe(reg.user!.id);
+  });
+
+  it("authenticates correctly with space, hyphen, and casing variations in Examiner ID", () => {
+    const reg = useExaminer.getState().registerExaminer({
+      name: "Kwame Nkrumah",
+      email: "kwame@school.edu.gh",
+      pin: "654321",
+      organizationName: "Flagstaff House",
+      isSchoolSetup: true,
+    });
+
+    expect(reg.success).toBe(true);
+    const rawId = reg.user!.examinerId; // e.g. AS-X9K3M8
+    const idParts = rawId.split("-");
+
+    // Test with spaces around hyphen (e.g. "AS - X9K3M8")
+    const loginSpaced = useExaminer.getState().loginExaminer(`${idParts[0]} - ${idParts[1]}`, "654321");
+    expect(loginSpaced.success).toBe(true);
+
+    // Test lowercase without hyphen (e.g. "asx9k3m8")
+    const loginLowerNoHyphen = useExaminer.getState().loginExaminer(rawId.toLowerCase().replace("-", ""), "654321");
+    expect(loginLowerNoHyphen.success).toBe(true);
+
+    // Test with extra leading and trailing whitespace
+    const loginExtraWhitespace = useExaminer.getState().loginExaminer(`   ${idParts[0]}   -   ${idParts[1]}   `, "654321");
+    expect(loginExtraWhitespace.success).toBe(true);
+  });
+
+  it("persists registered accounts and login sessions to localStorage", () => {
+    const reg = useExaminer.getState().registerExaminer({
+      name: "Esi Mansa",
+      email: "esi@school.edu.gh",
+      pin: "112233",
+      organizationName: "Holy Child School",
+      isSchoolSetup: true,
+    });
+    expect(reg.success).toBe(true);
+
+    // Verify localStorage has stored users
+    const storedUsersRaw = localStorage.getItem("adesua_examiner_users");
+    expect(storedUsersRaw).not.toBeNull();
+    const storedUsers = JSON.parse(storedUsersRaw!);
+    expect(storedUsers.some((u: any) => u.examinerId === reg.user!.examinerId)).toBe(true);
   });
 
   it("suspends and restores examiner account access", () => {

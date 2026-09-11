@@ -1,4 +1,5 @@
 import { callAdminFn } from "./store";
+import { normalizeAdesuaId, normalizeRecoveryCode } from "./id-generator";
 
 /**
  * Privileged Appwrite operations. The Appwrite server API key is NEVER shipped
@@ -15,7 +16,7 @@ export async function deleteAppwriteUserAccount(
     await callAdminFn("appwrite-admin", {
       action: "delete_user",
       user_id: userId,
-      adesua_id: adesuaId ?? null,
+      adesua_id: adesuaId ? normalizeAdesuaId(adesuaId) : null,
     });
     return true;
   } catch (err) {
@@ -30,7 +31,7 @@ export async function resetPinWithRecoveryCodeServer(
   newPin: string,
   adesuaId?: string,
 ): Promise<{ ok: boolean; error?: string }> {
-  const cleanRec = recoveryCode.trim().toUpperCase();
+  const cleanRec = normalizeRecoveryCode(recoveryCode);
   if (!cleanRec) return { ok: false, error: "Please enter your Recovery ID." };
   if (!/^\d{6}$/.test(newPin)) return { ok: false, error: "New PIN must be 6 numeric digits." };
 
@@ -38,7 +39,7 @@ export async function resetPinWithRecoveryCodeServer(
     await callAdminFn("appwrite-admin", {
       action: "reset_pin",
       recovery_code: cleanRec,
-      adesua_id: adesuaId ?? null,
+      adesua_id: adesuaId ? normalizeAdesuaId(adesuaId) : null,
       new_pin: newPin,
     });
     return { ok: true };

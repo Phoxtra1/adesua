@@ -37,7 +37,7 @@ import { dipaOpportunityIntelService, INITIAL_OPPORTUNITY_INTEL } from "@/servic
 import { dipaInstitutionIntelService, INITIAL_INSTITUTION_INTEL } from "@/services/dipaInstitutionIntelService";
 import { computeRemainingWeeklyQuota, recordDipaLedgerAction, getSuppressedSignatures } from "@/services/dipaQuotaService";
 import { detectLanguage, type LangCode } from "./i18n";
-import { generateAdesuaId, generateRecoveryId, isValidPin } from "./id-generator";
+import { generateAdesuaId, generateRecoveryId, isValidPin, normalizeAdesuaId, normalizeRecoveryCode } from "./id-generator";
 
 export const uid = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
@@ -1568,20 +1568,25 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   signInWithAdesuaId: async (adesuaIdInput, pin) => {
-    const clean = adesuaIdInput.trim().toUpperCase();
-    if (!clean) return { ok: false, error: "Please enter your Adesua ID." };
+    const rawInput = adesuaIdInput ? adesuaIdInput.trim() : "";
+    if (!rawInput) return { ok: false, error: "Please enter your Adesua ID." };
     if (!isValidPin(pin)) return { ok: false, error: "PIN must be 6 numeric digits." };
 
-    let foundUser: User | null = null;
+    const clean = normalizeAdesuaId(rawInput);
     const cleanId = clean.toLowerCase().replace(/[^a-z0-9]/g, "");
     const derivedEmail = `adesua_${cleanId}@adesua.app`;
 
-    // 1. Check Appwrite profile document first
+    // 1. Check Appwrite profile document first (try normalized ID, then raw input as fallback)
     let appwriteDoc: any = null;
     try {
-      const appwriteRes = await appwrite.listDocuments("profiles", [
+      let appwriteRes = await appwrite.listDocuments("profiles", [
         Query.equal("adesua_id", clean),
       ]);
+      if (!appwriteRes.documents.length && clean !== rawInput.toUpperCase()) {
+        appwriteRes = await appwrite.listDocuments("profiles", [
+          Query.equal("adesua_id", rawInput.toUpperCase()),
+        ]);
+      }
       appwriteDoc = appwriteRes.documents[0] ?? null;
     } catch (aErr) {
       console.warn("Appwrite profile lookup notice:", aErr);
@@ -1617,7 +1622,8 @@ export const useApp = create<State>()((set, get) => ({
     // 3. Offline fallback
     const storedPin =
       localStorage.getItem(`adesua_pin_${cleanId}`) ||
-      localStorage.getItem(`adesua_pin_by_id_${clean}`);
+      localStorage.getItem(`adesua_pin_by_id_${clean}`) ||
+      localStorage.getItem(`adesua_pin_by_id_${rawInput.toUpperCase()}`);
 
     if (!verified && storedPin && storedPin === pin) {
       verified = true;
@@ -1653,7 +1659,7 @@ export const useApp = create<State>()((set, get) => ({
 
     if (!foundUser) {
       const localMatch = get().users.find(
-        (u) => u.adesuaId && u.adesuaId.trim().toUpperCase() === clean,
+        (u) => u.adesuaId && (normalizeAdesuaId(u.adesuaId) === clean || u.adesuaId.trim().toUpperCase() === rawInput.toUpperCase()),
       );
       if (localMatch) foundUser = localMatch;
     }
