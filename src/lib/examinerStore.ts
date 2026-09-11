@@ -119,7 +119,7 @@ function readInitialEnabled(): boolean {
     const raw = localStorage.getItem(STORAGE_ENABLED_KEY);
     if (raw !== null) return JSON.parse(raw) === true;
   } catch {}
-  return false; // Dormant state (Coming Soon public state) as requested
+  return true; // Default to ACTIVATED state so public access to /examiner is LIVE out of the box
 }
 
 function writeEnabled(val: boolean) {
