@@ -35,8 +35,8 @@ export default function ExaminerAuth() {
   const [activeTab, setActiveTab] = useState<"login" | "register" | "recovery">("login");
 
   // Login Form
-  const [loginId, setLoginId] = useState("AS-9001");
-  const [loginPin, setLoginPin] = useState("123456");
+  const [loginId, setLoginId] = useState("");
+  const [loginPin, setLoginPin] = useState("");
   const [loginError, setLoginError] = useState<string | null>(null);
 
   // Register Form
@@ -112,15 +112,6 @@ export default function ExaminerAuth() {
       setLoginPin(newPin);
     } else {
       setRecError(res.error || "PIN reset failed.");
-    }
-  };
-
-  const quickDemoLogin = (id: string, pin: string) => {
-    setLoginId(id);
-    setLoginPin(pin);
-    const res = loginExaminer(id, pin);
-    if (res.success) {
-      navigate("/examiner/workspace");
     }
   };
 
@@ -221,50 +212,6 @@ export default function ExaminerAuth() {
                   Enter Examiner Workspace <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               </form>
-
-              {/* Quick Persona Selector for Testing */}
-              <div className="pt-4 border-t border-slate-100 text-left space-y-2">
-                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
-                  ⚡ Quick Test Personas (Instant Access)
-                </span>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => quickDemoLogin("AS-9001X", "123456")}
-                    className="p-2 rounded-xl border bg-slate-50 hover:bg-purple-50 hover:border-purple-200 text-left transition-all"
-                  >
-                    <span className="font-bold text-[11px] text-slate-900 block">Chief Examiner</span>
-                    <span className="text-[10px] font-mono text-purple-700">AS-9001X (Dr. Appiah)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => quickDemoLogin("AS-9002M", "123456")}
-                    className="p-2 rounded-xl border bg-slate-50 hover:bg-purple-50 hover:border-purple-200 text-left transition-all"
-                  >
-                    <span className="font-bold text-[11px] text-slate-900 block">Subject Examiner</span>
-                    <span className="text-[10px] font-mono text-purple-700">AS-9002M (Math Teacher)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => quickDemoLogin("AS-9003S", "123456")}
-                    className="p-2 rounded-xl border bg-slate-50 hover:bg-purple-50 hover:border-purple-200 text-left transition-all"
-                  >
-                    <span className="font-bold text-[11px] text-slate-900 block">Scanner Operator</span>
-                    <span className="text-[10px] font-mono text-purple-700">AS-9003S (Phone Scanner)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => quickDemoLogin("AS-1000A", "999999")}
-                    className="p-2 rounded-xl border bg-slate-50 hover:bg-amber-50 hover:border-amber-200 text-left transition-all"
-                  >
-                    <span className="font-bold text-[11px] text-slate-900 block">Platform Manager</span>
-                    <span className="text-[10px] font-mono text-amber-800">AS-1000A (System Admin)</span>
-                  </button>
-                </div>
-              </div>
             </TabsContent>
 
             {/* TAB 2: REGISTER */}
