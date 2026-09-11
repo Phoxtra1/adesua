@@ -29,6 +29,7 @@ export interface SikasemCheckoutProps {
   amountLocal: number;
   currency: string;
   amountUsd?: number;
+  periodUnit?: string;
   busy?: boolean;
   verifying?: boolean;
   error?: string | null;
@@ -43,6 +44,7 @@ export function SikasemCheckoutModal({
   subtitle,
   amountLocal,
   currency,
+  periodUnit = "/ month",
   busy = false,
   verifying = false,
   error = null,
@@ -104,7 +106,7 @@ export function SikasemCheckoutModal({
                 <span className="text-xl font-extrabold text-[#1D68F2]">
                   {formattedPrice}
                 </span>
-                <span className="text-xs text-slate-500 block">/ month</span>
+                <span className="text-xs text-slate-500 block">{periodUnit}</span>
               </div>
             </div>
           </div>

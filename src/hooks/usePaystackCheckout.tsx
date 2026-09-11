@@ -22,6 +22,11 @@ export interface SikasemCheckoutTarget {
   currency: string;
   itemType?: string;
   itemId?: string;
+  periodUnit?: string;
+}
+
+export interface UsePaystackCheckoutOptions {
+  onSuccess?: (reference: string, target?: SikasemCheckoutTarget | null) => void;
 }
 
 async function ensurePaystackInlineLoaded(): Promise<boolean> {
@@ -44,7 +49,7 @@ async function ensurePaystackInlineLoaded(): Promise<boolean> {
  * modal and processes payment in-app using Paystack API / Paystack Pop JS,
  * verifying transactions server-side upon completion.
  */
-export function usePaystackCheckout() {
+export function usePaystackCheckout(options?: UsePaystackCheckoutOptions) {
   const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId));
   const refresh = useApp((s) => s.refresh);
 
@@ -99,6 +104,7 @@ export function usePaystackCheckout() {
                     );
                     setSikasemOpen(false);
                     await refresh();
+                    options?.onSuccess?.(ref, target);
                   } else {
                     toast.error(vRes.message || "Payment verification failed.");
                   }
@@ -196,6 +202,7 @@ export function usePaystackCheckout() {
           toast.success(
             res.plan ? `Payment confirmed — ${res.plan} plan is now active.` : "Payment confirmed.",
           );
+          options?.onSuccess?.(reference, null);
         } else {
           toast.error(res.message ?? "Payment was not completed.");
         }
@@ -227,6 +234,7 @@ export function usePaystackCheckout() {
           amountLocal={sikasemTarget.amountLocal}
           currency={sikasemTarget.currency}
           amountUsd={sikasemTarget.amountUsd}
+          periodUnit={sikasemTarget.periodUnit}
           busy={!!busyPlan || !!busyOneTime}
           verifying={verifying}
           error={checkoutError}

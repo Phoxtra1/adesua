@@ -1,7 +1,9 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
 import { useExaminer } from "@/lib/examinerStore";
 import { usePaystackCheckout } from "@/hooks/usePaystackCheckout";
+import { getQuote, Quote } from "@/lib/paystack";
+import { formatMoney } from "@/lib/pricing";
 import { ExaminerLayout } from "@/components/examiner/ExaminerLayout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +16,7 @@ import {
   Zap,
   Lock,
   Sparkles,
+  Loader2,
 } from "lucide-react";
 
 export default function ExaminerSubscriptions() {
@@ -21,25 +24,72 @@ export default function ExaminerSubscriptions() {
   const currentOrg = useExaminer((s) => s.currentOrganization);
   const currentSub = useExaminer((s) => s.currentSubscription);
   const updateOrganizationSubscription = useExaminer((s) => s.updateOrganizationSubscription);
-  const { payOneTime, dialog: paystackDialog } = usePaystackCheckout();
 
-  const [selectedPlan, setSelectedPlan] = useState<"term_standard" | "term_premium">("term_standard");
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [loadingQuote, setLoadingQuote] = useState(true);
 
-  const handlePaystackTermSubscribe = (plan: "term_standard" | "term_premium", priceUsd: number) => {
+  useEffect(() => {
+    let mounted = true;
+    void (async () => {
+      try {
+        const q = await getQuote(0);
+        if (mounted) setQuote(q);
+      } catch (err) {
+        console.error("Failed to load FX quote for Examiner:", err);
+      } finally {
+        if (mounted) setLoadingQuote(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const { initiateSikasem, dialog: paystackDialog } = usePaystackCheckout({
+    onSuccess: (ref, target) => {
+      if (currentOrg && target?.itemId?.startsWith("EXAMINER_SUB_")) {
+        const plan = target.itemId.includes("PREMIUM") ? "term_premium" : "term_standard";
+        updateOrganizationSubscription(currentOrg.id, plan, ref, 4);
+      }
+    },
+  });
+
+  const currency = quote?.currency ?? "GHS";
+  const rate = quote?.rate ?? (currency === "GHS" ? 15 : 1);
+
+  // Base canonical backend USD prices
+  const STANDARD_USD = 150;
+  const PREMIUM_USD = 300;
+
+  // Dynamic local currency conversion using existing Adesua rate engine
+  const standardLocal = quote?.rate
+    ? currency === "NGN" || currency === "KES"
+      ? Math.ceil(STANDARD_USD * rate)
+      : Math.ceil(STANDARD_USD * rate * 100) / 100
+    : Math.ceil(STANDARD_USD * (currency === "GHS" ? 15 : 1));
+
+  const premiumLocal = quote?.rate
+    ? currency === "NGN" || currency === "KES"
+      ? Math.ceil(PREMIUM_USD * rate)
+      : Math.ceil(PREMIUM_USD * rate * 100) / 100
+    : Math.ceil(PREMIUM_USD * (currency === "GHS" ? 15 : 1));
+
+  const standardFormatted = formatMoney(standardLocal, currency);
+  const premiumFormatted = formatMoney(premiumLocal, currency);
+
+  const handleSubscribePlan = (plan: "term_standard" | "term_premium", priceUsd: number, localAmount: number) => {
     if (!currentOrg) return;
 
-    payOneTime({
+    initiateSikasem({
       amountUsd: priceUsd,
-      itemType: "book", // Reuses existing Paystack integration
+      amountLocal: localAmount,
+      currency,
+      itemType: "examiner_sub",
       itemId: `EXAMINER_SUB_${plan.toUpperCase()}`,
-      title: `Examiner Subsystem ${plan === "term_premium" ? "Term Premium" : "Term Standard"} Subscription`,
+      title: `Examiner ${plan === "term_premium" ? "Term Premium" : "Term Standard"} Subscription`,
+      subtitle: "1 Academic Term Subscription",
+      periodUnit: "/ term",
     });
-
-    // Simulate Paystack payment verification & instant subscription activation
-    setTimeout(() => {
-      const paymentRef = `PAYSTACK_REF_${Math.floor(100000 + Math.random() * 900000)}`;
-      updateOrganizationSubscription(currentOrg.id, plan, paymentRef, 4);
-    }, 1500);
   };
 
   return (
@@ -121,7 +171,16 @@ export default function ExaminerSubscriptions() {
                 1 ACADEMIC TERM (~4 MONTHS)
               </Badge>
               <h3 className="font-serif text-xl font-bold text-slate-900">Term Standard</h3>
-              <div className="text-3xl font-extrabold font-mono text-slate-900">$150 USD</div>
+              <div className="text-3xl font-extrabold font-mono text-slate-900 flex items-baseline gap-1">
+                {loadingQuote ? (
+                  <span className="text-xl font-bold text-slate-300 animate-pulse">Calculated rate...</span>
+                ) : (
+                  <>
+                    <span>{standardFormatted}</span>
+                    <span className="text-xs font-normal text-slate-500">/ term</span>
+                  </>
+                )}
+              </div>
               <p className="text-xs text-slate-600">
                 Full operational access for 1 academic term. Includes up to 15 invited teachers and mobile camera scanning.
               </p>
@@ -143,10 +202,15 @@ export default function ExaminerSubscriptions() {
             </div>
 
             <Button
+              disabled={loadingQuote}
               className="w-full bg-[#5B3E96] hover:bg-[#422D70] text-white font-bold text-xs py-4 rounded-xl shadow-md"
-              onClick={() => handlePaystackTermSubscribe("term_standard", 150)}
+              onClick={() => handleSubscribePlan("term_standard", STANDARD_USD, standardLocal)}
             >
-              Subscribe Term Standard ($150 via Paystack)
+              {loadingQuote ? (
+                <Loader2 className="h-4 w-4 animate-spin mx-auto" />
+              ) : (
+                `Subscribe Term Standard (${standardFormatted})`
+              )}
             </Button>
           </div>
 
@@ -157,7 +221,16 @@ export default function ExaminerSubscriptions() {
                 ✨ PREMIUM TERM UNLIMITED
               </Badge>
               <h3 className="font-serif text-xl font-bold text-slate-900">Term Premium Enterprise</h3>
-              <div className="text-3xl font-extrabold font-mono text-[#5B3E96]">$300 USD</div>
+              <div className="text-3xl font-extrabold font-mono text-[#5B3E96] flex items-baseline gap-1">
+                {loadingQuote ? (
+                  <span className="text-xl font-bold text-slate-300 animate-pulse">Calculated rate...</span>
+                ) : (
+                  <>
+                    <span>{premiumFormatted}</span>
+                    <span className="text-xs font-normal text-slate-500">/ term</span>
+                  </>
+                )}
+              </div>
               <p className="text-xs text-slate-600">
                 Full high-volume operational access for 1 academic term. Unlimited teachers, batch PDF scanning, and senior moderation.
               </p>
@@ -179,10 +252,15 @@ export default function ExaminerSubscriptions() {
             </div>
 
             <Button
+              disabled={loadingQuote}
               className="w-full bg-[#5B3E96] hover:bg-[#422D70] text-white font-bold text-xs py-4 rounded-xl shadow-md"
-              onClick={() => handlePaystackTermSubscribe("term_premium", 300)}
+              onClick={() => handleSubscribePlan("term_premium", PREMIUM_USD, premiumLocal)}
             >
-              Subscribe Term Premium ($300 via Paystack)
+              {loadingQuote ? (
+                <Loader2 className="h-4 w-4 animate-spin mx-auto" />
+              ) : (
+                `Subscribe Term Premium (${premiumFormatted})`
+              )}
             </Button>
           </div>
         </div>

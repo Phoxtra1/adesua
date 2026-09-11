@@ -107,4 +107,41 @@ describe("Sikasɛm Checkout Layer & Localized Pricing Engine", () => {
     expect(formatMoney(104.85, "GHS")).toContain("104.85");
     expect(formatMoney(10500, "NGN")).toContain("10,500");
   });
+
+  it("initiates Examiner term subscription checkout through Sikasɛm with local currency", async () => {
+    const mockExaminerCheckout = {
+      authorization_url: "https://checkout.paystack.com/examiner-sub-001",
+      reference: "ADS-EXAM-SUB-001",
+      currency: "GHS",
+      amount_local: 2250,
+      amount_usd: 150,
+      country: "GH",
+    };
+
+    (edgeFn.callAdminFn as any).mockResolvedValueOnce(mockExaminerCheckout);
+
+    const result = await startCheckout({
+      amountUsd: 150,
+      itemType: "examiner_sub",
+      itemId: "EXAMINER_SUB_TERM_STANDARD",
+      itemTitle: "Examiner Term Standard Subscription",
+      email: "chief.examiner@school.edu.gh",
+      paymentMethod: "mobile_money",
+    });
+
+    expect(edgeFn.callAdminFn).toHaveBeenCalledWith(
+      "paystack-checkout",
+      expect.objectContaining({
+        action: "init",
+        amount_usd: 150,
+        item_type: "examiner_sub",
+        item_id: "EXAMINER_SUB_TERM_STANDARD",
+        email: "chief.examiner@school.edu.gh",
+        payment_method: "mobile_money",
+      }),
+    );
+
+    expect(result.reference).toBe("ADS-EXAM-SUB-001");
+    expect(result.amount_usd).toBe(150);
+  });
 });
