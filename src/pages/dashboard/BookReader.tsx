@@ -35,24 +35,31 @@ export default function BookReader() {
   // Authoritative document URL resolution
   const documentUrl = useMemo(() => {
     if (!book) return null;
-    const rawUrl = book.externalUrl || book.fileName || null;
-    if (!rawUrl) return null;
+    const candidates = [
+      book.externalUrl,
+      (book as any).filePath,
+      book.fileName,
+    ].filter(Boolean) as string[];
 
-    if (
-      rawUrl.startsWith("http://") ||
-      rawUrl.startsWith("https://") ||
-      rawUrl.startsWith("blob:") ||
-      rawUrl.startsWith("data:")
-    ) {
-      return rawUrl;
+    for (const rawUrl of candidates) {
+      if (
+        rawUrl.startsWith("http://") ||
+        rawUrl.startsWith("https://") ||
+        rawUrl.startsWith("blob:") ||
+        rawUrl.startsWith("data:")
+      ) {
+        return rawUrl;
+      }
     }
 
-    if (rawUrl.length > 5 && !rawUrl.includes(" ") && !rawUrl.includes("/")) {
-      const appwriteUrl = appwrite.getFileViewUrl("materials", rawUrl);
+    const firstRaw = candidates[0];
+    if (firstRaw) {
+      const appwriteUrl = appwrite.getFileViewUrl("materials", firstRaw);
       if (appwriteUrl) return appwriteUrl;
+      return firstRaw;
     }
 
-    return rawUrl;
+    return null;
   }, [book]);
 
   const isValidHttpUrl = useMemo(() => {
@@ -71,7 +78,7 @@ export default function BookReader() {
    * the URL alone made every EPUB fall back to the download card.
    */
   const fileKind = useMemo(() => {
-    const candidates = [book?.fileName, book?.externalUrl, documentUrl].filter(Boolean) as string[];
+    const candidates = [book?.fileName, (book as any)?.filePath, book?.externalUrl, documentUrl].filter(Boolean) as string[];
     for (const c of candidates) {
       const m = c.toLowerCase().match(/\.(epub|pdf|docx?|txt|pptx?|xlsx?)(?:$|[?#])/);
       if (m) return m[1];
@@ -103,18 +110,20 @@ export default function BookReader() {
   const [activeChapterIdx, setActiveChapterIdx] = useState(0);
 
   useEffect(() => {
-    if (isEpub && isValidHttpUrl) {
+    if (isEpub) {
       setViewMode("epub");
     } else if (isOfficeDoc && isValidHttpUrl) {
       setViewMode("google");
-    } else if (!isValidHttpUrl && (book?.lessons?.length || book?.raw)) {
-      setViewMode("text");
-    } else if (!isValidHttpUrl) {
-      setViewMode("workspace");
-    } else {
+    } else if (isPdf && isValidHttpUrl) {
       setViewMode("native");
+    } else if (book?.lessons?.length || book?.raw) {
+      setViewMode("text");
+    } else if (isValidHttpUrl) {
+      setViewMode("native");
+    } else {
+      setViewMode("workspace");
     }
-  }, [isEpub, isOfficeDoc, isValidHttpUrl, book]);
+  }, [isEpub, isPdf, isOfficeDoc, isValidHttpUrl, book]);
 
   /**
    * EPUB files are fetched as raw data. Passing the storage link straight to
@@ -123,9 +132,15 @@ export default function BookReader() {
    */
   useEffect(() => {
     let cancelled = false;
-    if (!isEpub || !isValidHttpUrl || !documentUrl) {
+    if (!isEpub || !documentUrl) {
       setEpubData(null);
       setEpubError(null);
+      return;
+    }
+    if (!isValidHttpUrl) {
+      setEpubData(null);
+      setEpubLoading(false);
+      setEpubError("No valid storage URL configured for this EPUB book.");
       return;
     }
     setEpubLoading(true);

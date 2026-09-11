@@ -21,6 +21,15 @@ describe("Book Reader EPUB & Document URL Resolution Tests", () => {
     expect(viewUrl).toContain("project=");
   });
 
+  it("encodes filenames with spaces into valid Appwrite storage view URLs", () => {
+    const fileName = "The African Brain.epub";
+    const viewUrl = appwrite.getFileViewUrl("materials", fileName);
+
+    expect(viewUrl).toContain("The%20African%20Brain.epub");
+    expect(viewUrl).toContain("storage/buckets/materials/files/");
+    expect(viewUrl.startsWith("https://")).toBe(true);
+  });
+
   it("handles missing or empty file ID gracefully", () => {
     const viewUrl = appwrite.getFileViewUrl("materials", "");
     expect(viewUrl).toBe("");

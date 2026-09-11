@@ -135,7 +135,8 @@ export const appwrite = {
       if (res) return String(res);
     } catch {}
     const host = getActiveHostInfo();
-    return `${host.endpoint}/storage/buckets/${bucketId}/files/${fileId}/view?project=${host.projectId}`;
+    const encodedId = encodeURIComponent(fileId);
+    return `${host.endpoint}/storage/buckets/${bucketId}/files/${encodedId}/view?project=${host.projectId}`;
   },
 
   async uploadFile(bucketId: string, file: File, fileId: string = ID.unique()) {
