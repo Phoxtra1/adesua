@@ -1384,7 +1384,7 @@ export const useApp = create<State>()((set, get) => ({
               appwrite.listDocuments("notifications", [Query.orderDesc("$createdAt"), Query.limit(100)]).catch(() => ({ documents: [] })),
             ]);
 
-            const savedObj: SavedState = { books: [], careers: [], opportunities: [], scholarships: [] };
+            const savedObj: SavedState = { books: [], careers: [], opportunities: [], scholarships: [], institutions: [], assessments: [] };
             for (const doc of (savedRes?.documents || [])) {
               const t = doc.item_type;
               const id = doc.item_id;
@@ -1399,6 +1399,8 @@ export const useApp = create<State>()((set, get) => ({
             if (progressRes?.documents?.length) {
               const pDoc = progressRes.documents[0];
               uProg = {
+                ...uProg,
+
                 completedLessons: pDoc.completed_lessons ?? uProg.completedLessons ?? 0,
                 streak: pDoc.streak ?? uProg.streak ?? 1,
                 achievements: pDoc.achievements ? (typeof pDoc.achievements === "string" ? JSON.parse(pDoc.achievements) : pDoc.achievements) : uProg.achievements ?? [],

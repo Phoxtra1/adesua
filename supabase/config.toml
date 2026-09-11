@@ -40,3 +40,6 @@ verify_jwt = false
 
 [functions.subscription-manage]
 verify_jwt = false
+
+[functions.paystack-health]
+verify_jwt = false

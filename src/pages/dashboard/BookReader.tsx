@@ -65,15 +65,33 @@ export default function BookReader() {
     );
   }, [documentUrl]);
 
-  const isEpub = useMemo(() => {
-    return !!documentUrl?.toLowerCase().endsWith(".epub") || !!documentUrl?.toLowerCase().includes(".epub?");
-  }, [documentUrl]);
+  /**
+   * Format is derived from the ORIGINAL uploaded file name first (e.g.
+   * "The African Brain.epub"). Storage links carry no extension, so relying on
+   * the URL alone made every EPUB fall back to the download card.
+   */
+  const fileKind = useMemo(() => {
+    const candidates = [book?.fileName, book?.externalUrl, documentUrl].filter(Boolean) as string[];
+    for (const c of candidates) {
+      const m = c.toLowerCase().match(/\.(epub|pdf|docx?|txt|pptx?|xlsx?)(?:$|[?#])/);
+      if (m) return m[1];
+    }
+    return "";
+  }, [book, documentUrl]);
+
+  const isEpub = fileKind === "epub";
+  const isPdf = fileKind === "pdf";
+  const isOfficeDoc = ["doc", "docx", "ppt", "pptx", "xls", "xlsx"].includes(fileKind);
+
 
   // EPUB Reader State
   const [location, setLocation] = useState<string | number>(0);
   const [toc, setToc] = useState<any[]>([]);
   const [readerProgressPct, setReaderProgressPct] = useState(0);
   const renditionRef = useRef<any>(null);
+  const [epubData, setEpubData] = useState<ArrayBuffer | null>(null);
+  const [epubError, setEpubError] = useState<string | null>(null);
+  const [epubLoading, setEpubLoading] = useState(false);
 
   // Typography & Theme Controls
   const [fontSize, setFontSize] = useState(100); // 100%
@@ -85,8 +103,10 @@ export default function BookReader() {
   const [activeChapterIdx, setActiveChapterIdx] = useState(0);
 
   useEffect(() => {
-    if (isEpub) {
+    if (isEpub && isValidHttpUrl) {
       setViewMode("epub");
+    } else if (isOfficeDoc && isValidHttpUrl) {
+      setViewMode("google");
     } else if (!isValidHttpUrl && (book?.lessons?.length || book?.raw)) {
       setViewMode("text");
     } else if (!isValidHttpUrl) {
@@ -94,7 +114,43 @@ export default function BookReader() {
     } else {
       setViewMode("native");
     }
-  }, [isEpub, isValidHttpUrl, book]);
+  }, [isEpub, isOfficeDoc, isValidHttpUrl, book]);
+
+  /**
+   * EPUB files are fetched as raw data. Passing the storage link straight to
+   * epub.js fails whenever the file is served without an .epub extension, so we
+   * download it once and hand the reader the bytes.
+   */
+  useEffect(() => {
+    let cancelled = false;
+    if (!isEpub || !isValidHttpUrl || !documentUrl) {
+      setEpubData(null);
+      setEpubError(null);
+      return;
+    }
+    setEpubLoading(true);
+    setEpubError(null);
+    fetch(documentUrl, { mode: "cors" })
+      .then((res) => {
+        if (!res.ok) throw new Error(`Server responded ${res.status}`);
+        return res.arrayBuffer();
+      })
+      .then((buf) => {
+        if (cancelled) return;
+        setEpubData(buf);
+        setEpubLoading(false);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setEpubData(null);
+        setEpubLoading(false);
+        setEpubError(err?.message || "Could not download this book file.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isEpub, isValidHttpUrl, documentUrl]);
+
 
   // Fullscreen support
   const containerRef = useRef<HTMLDivElement>(null);
@@ -397,17 +453,34 @@ export default function BookReader() {
             {/* Mode A: EPUB Reflowable Reader (react-reader + epubjs) */}
             {viewMode === "epub" && isValidHttpUrl ? (
               <div className="h-full w-full relative">
-                <ReactReader
-                  url={documentUrl}
-                  location={location}
-                  locationChanged={handleLocationChanged}
-                  tocChanged={(tocItems) => setToc(tocItems)}
-                  getRendition={(rendition) => {
-                    renditionRef.current = rendition;
-                    rendition.themes.fontSize(`${fontSize}%`);
-                  }}
-                />
+                {epubLoading && !epubData ? (
+                  <div className="h-full w-full flex items-center justify-center text-xs text-slate-500">
+                    Opening book…
+                  </div>
+                ) : epubError && !epubData ? (
+                  <div className="h-full w-full flex flex-col items-center justify-center gap-3 p-8 text-center">
+                    <p className="text-sm font-semibold text-slate-800">This book file could not be opened</p>
+                    <p className="text-xs text-slate-500 max-w-sm">{epubError}</p>
+                    {documentUrl && (
+                      <a href={documentUrl} target="_blank" rel="noopener noreferrer">
+                        <Button size="sm" variant="outline" className="text-xs">Open file directly</Button>
+                      </a>
+                    )}
+                  </div>
+                ) : (
+                  <ReactReader
+                    url={(epubData as any) ?? documentUrl!}
+                    location={location}
+                    locationChanged={handleLocationChanged}
+                    tocChanged={(tocItems) => setToc(tocItems)}
+                    getRendition={(rendition) => {
+                      renditionRef.current = rendition;
+                      rendition.themes.fontSize(`${fontSize}%`);
+                    }}
+                  />
+                )}
               </div>
+
             ) : viewMode === "text" || (!isValidHttpUrl && (lessonsList.length > 0 || book.raw)) ? (
               /* Mode B: Reflowable Text / Chapter Reader View */
               <div className="h-full w-full p-6 sm:p-10 overflow-y-auto text-left space-y-6">
