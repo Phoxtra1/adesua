@@ -433,7 +433,9 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
   // Auth Actions
   loginExaminer: (examinerId, pin) => {
     const cleanId = examinerId.trim().toUpperCase();
-    const user = get().users.find((u) => u.examinerId.toUpperCase() === cleanId && u.pin === pin);
+    const user = get().users.find(
+      (u) => (u.examinerId?.toUpperCase() === cleanId || u.id.toUpperCase() === cleanId) && u.pin === pin
+    );
     if (!user) {
       return { success: false, error: "Invalid Examiner ID or PIN." };
     }

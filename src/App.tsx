@@ -57,6 +57,7 @@ import AdminAnnouncements from "./pages/admin/Announcements";
 import AdminSettings from "./pages/admin/Settings";
 import AdminFeedback from "./pages/admin/Feedback";
 import AdminDemoVideo from "./pages/admin/DemoVideo";
+import AdminExaminers from "./pages/admin/AdminExaminers";
 
 // Examiner Subsystem pages & guards
 import { ExaminerGuard } from "./components/examiner/ExaminerGuard";
@@ -293,6 +294,10 @@ const App = () => (
           <Route path="/admin/users/:id/activity" element={<RequireAdmin><AdminUsers /></RequireAdmin>} />
           <Route path="/admin/users/:id/approval" element={<RequireAdmin><AdminUsers /></RequireAdmin>} />
           <Route path="/admin/users/:id/request-info" element={<RequireAdmin><AdminUsers /></RequireAdmin>} />
+
+          <Route path="/admin/examiners" element={<RequireAdmin><AdminExaminers /></RequireAdmin>} />
+          <Route path="/admin/examiner" element={<RequireAdmin><AdminExaminers /></RequireAdmin>} />
+          <Route path="/admin/examiners/:id" element={<RequireAdmin><AdminExaminers /></RequireAdmin>} />
 
           <Route path="/admin/referrals" element={<RequireAdmin><AdminReferrals /></RequireAdmin>} />
 

@@ -31,6 +31,7 @@ const nav = [
   { key: "overview", path: "/admin", label: "Overview", icon: LayoutDashboard },
   { key: "analytics", path: "/admin/analytics", label: "Analytics", icon: LineChart },
   { key: "users", path: "/admin/users", label: "Users & Approvals", icon: Users },
+  { key: "examiners", path: "/admin/examiners", label: "Examiner System", icon: ShieldCheck },
   { key: "referrals", path: "/admin/referrals", label: "Referral & Finance", icon: Share2 },
   { key: "feedback", path: "/admin/feedback", label: "User Feedback", icon: MessageSquare },
   { key: "demo-video", path: "/admin/demo-video", label: "Demo Video", icon: Video },

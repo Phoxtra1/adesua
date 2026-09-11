@@ -752,6 +752,79 @@ async function main() {
         { type: 'str', key: 'device', size: 255 },
         { type: 'str', key: 'last_seen', size: 255 }
       ]
+    },
+    {
+      id: 'examiner_profiles',
+      name: 'Examiner Profiles',
+      attrs: [
+        { type: 'str', key: 'examiner_id', size: 255 },
+        { type: 'str', key: 'name', size: 255 },
+        { type: 'str', key: 'email', size: 255 },
+        { type: 'str', key: 'phone', size: 100 },
+        { type: 'str', key: 'role', size: 100 },
+        { type: 'str', key: 'status', size: 100 },
+        { type: 'str', key: 'pin_hash', size: 255 },
+        { type: 'str', key: 'recovery_code', size: 255 },
+        { type: 'str', key: 'organization_id', size: 255 },
+        { type: 'str', key: 'created_at', size: 255 },
+        { type: 'str', key: 'updated_at', size: 255 }
+      ]
+    },
+    {
+      id: 'examiner_organizations',
+      name: 'Examiner Organizations',
+      attrs: [
+        { type: 'str', key: 'name', size: 255 },
+        { type: 'str', key: 'code', size: 100 },
+        { type: 'str', key: 'status', size: 100 },
+        { type: 'str', key: 'plan', size: 100 },
+        { type: 'int', key: 'license_seats', defaultVal: 10 },
+        { type: 'str', key: 'period_end', size: 255 },
+        { type: 'str', key: 'created_at', size: 255 },
+        { type: 'str', key: 'updated_at', size: 255 }
+      ]
+    },
+    {
+      id: 'examiner_examinations',
+      name: 'Examiner Examinations',
+      attrs: [
+        { type: 'str', key: 'name', size: 255 },
+        { type: 'str', key: 'code', size: 100 },
+        { type: 'str', key: 'organization_id', size: 255 },
+        { type: 'str', key: 'academic_year', size: 100 },
+        { type: 'str', key: 'subject', size: 255 },
+        { type: 'str', key: 'status', size: 100 },
+        { type: 'text', key: 'questions_json' },
+        { type: 'text', key: 'candidates_json' },
+        { type: 'str', key: 'created_at', size: 255 },
+        { type: 'str', key: 'updated_at', size: 255 }
+      ]
+    },
+    {
+      id: 'examiner_submissions',
+      name: 'Examiner Submissions',
+      attrs: [
+        { type: 'str', key: 'exam_id', size: 255 },
+        { type: 'str', key: 'candidate_id', size: 255 },
+        { type: 'text', key: 'pages_json' },
+        { type: 'float', key: 'total_score', defaultVal: 0 },
+        { type: 'str', key: 'status', size: 100 },
+        { type: 'str', key: 'marked_by', size: 255 },
+        { type: 'str', key: 'created_at', size: 255 }
+      ]
+    },
+    {
+      id: 'examiner_subscriptions',
+      name: 'Examiner Subscriptions',
+      attrs: [
+        { type: 'str', key: 'organization_id', size: 255 },
+        { type: 'str', key: 'plan', size: 100 },
+        { type: 'str', key: 'status', size: 100 },
+        { type: 'str', key: 'payment_ref', size: 255 },
+        { type: 'str', key: 'period_start', size: 255 },
+        { type: 'str', key: 'period_end', size: 255 },
+        { type: 'str', key: 'created_at', size: 255 }
+      ]
     }
   ];
 
