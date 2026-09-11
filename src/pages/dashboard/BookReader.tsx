@@ -65,9 +65,24 @@ export default function BookReader() {
     );
   }, [documentUrl]);
 
-  const isEpub = useMemo(() => {
-    return !!documentUrl?.toLowerCase().endsWith(".epub") || !!documentUrl?.toLowerCase().includes(".epub?");
-  }, [documentUrl]);
+  /**
+   * Format is derived from the ORIGINAL uploaded file name first (e.g.
+   * "The African Brain.epub"). Storage links carry no extension, so relying on
+   * the URL alone made every EPUB fall back to the download card.
+   */
+  const fileKind = useMemo(() => {
+    const candidates = [book?.fileName, book?.externalUrl, documentUrl].filter(Boolean) as string[];
+    for (const c of candidates) {
+      const m = c.toLowerCase().match(/\.(epub|pdf|docx?|txt|pptx?|xlsx?)(?:$|[?#])/);
+      if (m) return m[1];
+    }
+    return "";
+  }, [book, documentUrl]);
+
+  const isEpub = fileKind === "epub";
+  const isPdf = fileKind === "pdf";
+  const isOfficeDoc = ["doc", "docx", "ppt", "pptx", "xls", "xlsx"].includes(fileKind);
+
 
   // EPUB Reader State
   const [location, setLocation] = useState<string | number>(0);
