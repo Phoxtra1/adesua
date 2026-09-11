@@ -1399,6 +1399,8 @@ export const useApp = create<State>()((set, get) => ({
             if (progressRes?.documents?.length) {
               const pDoc = progressRes.documents[0];
               uProg = {
+                ...uProg,
+
                 completedLessons: pDoc.completed_lessons ?? uProg.completedLessons ?? 0,
                 streak: pDoc.streak ?? uProg.streak ?? 1,
                 achievements: pDoc.achievements ? (typeof pDoc.achievements === "string" ? JSON.parse(pDoc.achievements) : pDoc.achievements) : uProg.achievements ?? [],
