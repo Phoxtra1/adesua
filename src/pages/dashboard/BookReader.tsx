@@ -89,6 +89,9 @@ export default function BookReader() {
   const [toc, setToc] = useState<any[]>([]);
   const [readerProgressPct, setReaderProgressPct] = useState(0);
   const renditionRef = useRef<any>(null);
+  const [epubData, setEpubData] = useState<ArrayBuffer | null>(null);
+  const [epubError, setEpubError] = useState<string | null>(null);
+  const [epubLoading, setEpubLoading] = useState(false);
 
   // Typography & Theme Controls
   const [fontSize, setFontSize] = useState(100); // 100%
@@ -100,8 +103,10 @@ export default function BookReader() {
   const [activeChapterIdx, setActiveChapterIdx] = useState(0);
 
   useEffect(() => {
-    if (isEpub) {
+    if (isEpub && isValidHttpUrl) {
       setViewMode("epub");
+    } else if (isOfficeDoc && isValidHttpUrl) {
+      setViewMode("google");
     } else if (!isValidHttpUrl && (book?.lessons?.length || book?.raw)) {
       setViewMode("text");
     } else if (!isValidHttpUrl) {
@@ -109,7 +114,43 @@ export default function BookReader() {
     } else {
       setViewMode("native");
     }
-  }, [isEpub, isValidHttpUrl, book]);
+  }, [isEpub, isOfficeDoc, isValidHttpUrl, book]);
+
+  /**
+   * EPUB files are fetched as raw data. Passing the storage link straight to
+   * epub.js fails whenever the file is served without an .epub extension, so we
+   * download it once and hand the reader the bytes.
+   */
+  useEffect(() => {
+    let cancelled = false;
+    if (!isEpub || !isValidHttpUrl || !documentUrl) {
+      setEpubData(null);
+      setEpubError(null);
+      return;
+    }
+    setEpubLoading(true);
+    setEpubError(null);
+    fetch(documentUrl, { mode: "cors" })
+      .then((res) => {
+        if (!res.ok) throw new Error(`Server responded ${res.status}`);
+        return res.arrayBuffer();
+      })
+      .then((buf) => {
+        if (cancelled) return;
+        setEpubData(buf);
+        setEpubLoading(false);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setEpubData(null);
+        setEpubLoading(false);
+        setEpubError(err?.message || "Could not download this book file.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isEpub, isValidHttpUrl, documentUrl]);
+
 
   // Fullscreen support
   const containerRef = useRef<HTMLDivElement>(null);
