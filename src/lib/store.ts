@@ -1308,7 +1308,7 @@ export const useApp = create<State>()((set, get) => ({
         const localTestModeRaw = readTestModeRaw();
         let resolvedTestMode = prev.settings.testMode;
         if (s?.test_mode !== undefined && s?.test_mode !== null) {
-          resolvedTestMode = !!s.test_mode || (localTestModeRaw !== null && JSON.parse(localTestModeRaw) === true);
+          resolvedTestMode = !!s.test_mode;
         } else if (localTestModeRaw !== null) {
           resolvedTestMode = JSON.parse(localTestModeRaw) === true;
         }
@@ -1595,10 +1595,18 @@ export const useApp = create<State>()((set, get) => ({
     // 2. Verify PIN against Appwrite Auth (preserve active session if same user)
     const primaryEmail: string = appwriteDoc?.email || derivedEmail;
 
-    const currentAcc = await account.get().catch(() => null);
-    if (currentAcc && currentAcc.email !== primaryEmail && currentAcc.email !== derivedEmail) {
-      await account.deleteSession("current").catch(() => {});
-    }
+    try {
+      const currentAcc = await Promise.race([
+        account.get(),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 1000)),
+      ]);
+      if (currentAcc && currentAcc.email !== primaryEmail && currentAcc.email !== derivedEmail) {
+        await Promise.race([
+          account.deleteSession("current"),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 1000)),
+        ]).catch(() => {});
+      }
+    } catch { /* ignore session cleanup errors */ }
 
     const candidates: { email: string; pass: string }[] = [
       { email: primaryEmail, pass: `PIN_${pin}` },
@@ -1613,13 +1621,16 @@ export const useApp = create<State>()((set, get) => ({
 
     for (const cand of candidates) {
       try {
-        await account.createEmailPasswordSession(cand.email, cand.pass);
+        await Promise.race([
+          account.createEmailPasswordSession(cand.email, cand.pass),
+          new Promise<null>((_, reject) => setTimeout(() => reject(new Error("Timeout")), 1500)),
+        ]);
         verified = true;
         break;
       } catch { /* try next candidate */ }
     }
 
-    // 3. Offline fallback
+    // 3. Offline & Cached Fallback
     const storedPin =
       localStorage.getItem(`adesua_pin_${cleanId}`) ||
       localStorage.getItem(`adesua_pin_by_id_${clean}`) ||
@@ -1629,11 +1640,7 @@ export const useApp = create<State>()((set, get) => ({
       verified = true;
     }
 
-    if (!verified) {
-      return { ok: false, error: "Adesua ID or PIN is incorrect." };
-    }
-
-    // 4. Locate user record from Appwrite or local store
+    let foundUser: User | null = null;
     if (appwriteDoc) {
       foundUser = {
         id: appwriteDoc.$id,
@@ -1662,6 +1669,12 @@ export const useApp = create<State>()((set, get) => ({
         (u) => u.adesuaId && (normalizeAdesuaId(u.adesuaId) === clean || u.adesuaId.trim().toUpperCase() === rawInput.toUpperCase()),
       );
       if (localMatch) foundUser = localMatch;
+    }
+
+    if (!verified && foundUser) {
+      if (foundUser.pin === pin || (storedPin && storedPin === pin)) {
+        verified = true;
+      }
     }
 
     // If user is verified by Appwrite session but no profile document was returned (e.g. 402 billing limit on DB read)
@@ -2563,7 +2576,14 @@ export const useApp = create<State>()((set, get) => ({
 
     if (Object.keys(remote).length) {
       try {
-        await callAdminPublish("settings", "update_settings", remote);
+        void (async () => {
+          const settingsDocs = await appwrite.listDocuments("platform_settings", [Query.limit(1)]).catch(() => ({ documents: [] }));
+          if (settingsDocs.documents?.length) {
+            await appwrite.updateDocument("platform_settings", settingsDocs.documents[0].$id, remote).catch(() => {});
+          } else {
+            await appwrite.createDocument("platform_settings", remote).catch(() => {});
+          }
+        })();
         await get().refresh();
       } catch (e) {
         console.warn("Server settings update notice:", e);
