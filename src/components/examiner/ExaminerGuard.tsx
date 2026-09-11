@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useExaminer } from "@/lib/examinerStore";
 import { useApp } from "@/lib/store";
@@ -25,6 +25,10 @@ export function ExaminerGuard({
   const currentOrg = useExaminer((s) => s.currentOrganization);
   const currentSub = useExaminer((s) => s.currentSubscription);
   const testMode = useApp((s) => s.settings.testMode);
+
+  useEffect(() => {
+    void useExaminer.getState().initAppwriteSync();
+  }, []);
 
   // 1. Dormant System Activation Check
   if (!bypassActivationCheck && !systemEnabled) {
@@ -84,23 +88,7 @@ export function ExaminerGuard({
     currentSub?.status === "active" || currentOrg?.subscriptionStatus === "active";
 
   if (!testMode && isPremiumFeatureRoute && !hasActiveSubscription) {
-    if (currentExaminer.role === "chief_examiner" || currentExaminer.role === "school_admin" || currentExaminer.role === "platform_manager") {
-      return <Navigate to="/examiner/subscriptions" replace />;
-    }
-    return (
-      <div className="min-h-screen bg-[#FAF6F0] flex flex-col items-center justify-center p-6 text-center">
-        <div className="max-w-md w-full rounded-3xl border border-amber-200 bg-white p-8 shadow-md space-y-4">
-          <div className="h-12 w-12 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center mx-auto text-xl font-bold">
-            💳
-          </div>
-          <h2 className="text-xl font-serif font-bold text-slate-900">Subscription Required</h2>
-          <p className="text-xs text-slate-600">
-            Your school organization (<strong>{currentOrg?.name || "School"}</strong>) does not have an active term subscription.
-            Contact your school's Chief Examiner to subscribe via Paystack to unlock operational tools.
-          </p>
-        </div>
-      </div>
-    );
+    return <Navigate to="/examiner/subscriptions" replace />;
   }
 
   return <>{children}</>;

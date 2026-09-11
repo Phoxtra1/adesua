@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { appwrite, appwriteClient, APPWRITE_DATABASE_ID } from "./appwrite";
 import type {
   ExaminerUser,
   ExaminerRole,
@@ -63,6 +64,7 @@ interface ExaminerState {
   currentExaminer: ExaminerUser | null;
   currentOrganization: ExaminerOrganization | null;
   currentSubscription: ExaminerSubscription | null;
+  initAppwriteSync: () => Promise<void>;
 
   // Repositories
   users: ExaminerUser[];
@@ -229,6 +231,125 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
   currentOrganization: null,
   currentSubscription: null,
 
+  initAppwriteSync: async () => {
+    try {
+      const appwriteUser = await appwrite.getCurrentUser();
+
+      const [usersRes, orgsRes, subsRes] = await Promise.all([
+        appwrite.listDocuments("examiner_users"),
+        appwrite.listDocuments("examiner_organizations"),
+        appwrite.listDocuments("examiner_subscriptions"),
+      ]);
+
+      const liveUsers: ExaminerUser[] = (usersRes.documents as any[]).map((doc) => ({
+        id: doc.$id || doc.id,
+        examinerId: doc.examinerId || doc.id,
+        name: doc.name,
+        email: doc.email,
+        pin: doc.pin,
+        recoveryCode: doc.recoveryCode,
+        organizationId: doc.organizationId,
+        organizationName: doc.organizationName,
+        role: doc.role,
+        status: doc.status || "active",
+        createdAt: doc.createdAt || doc.$createdAt,
+      }));
+
+      const liveOrgs: ExaminerOrganization[] = (orgsRes.documents as any[]).map((doc) => ({
+        id: doc.$id || doc.id,
+        name: doc.name,
+        code: doc.code,
+        country: doc.country || "Ghana",
+        chiefExaminerId: doc.chiefExaminerId,
+        chiefExaminerName: doc.chiefExaminerName,
+        subscriptionPlan: doc.subscriptionPlan || "none",
+        subscriptionStatus: doc.subscriptionStatus || "pending",
+        createdAt: doc.createdAt || doc.$createdAt,
+      }));
+
+      const liveSubs: ExaminerSubscription[] = (subsRes.documents as any[]).map((doc) => ({
+        id: doc.$id || doc.id,
+        organizationId: doc.organizationId,
+        plan: doc.plan,
+        amountUsd: doc.amountUsd,
+        status: doc.status,
+        paymentRef: doc.paymentRef,
+        periodStart: doc.periodStart,
+        periodEnd: doc.periodEnd,
+        createdAt: doc.createdAt || doc.$createdAt,
+      }));
+
+      const updates: Partial<ExaminerState> = {};
+      if (liveUsers.length > 0) updates.users = liveUsers;
+      if (liveOrgs.length > 0) updates.organizations = liveOrgs;
+      if (liveSubs.length > 0) updates.subscriptions = liveSubs;
+
+      const current = get().currentExaminer;
+      const activeUserId = appwriteUser?.$id || current?.id || current?.examinerId;
+      if (activeUserId) {
+        const pool = liveUsers.length > 0 ? liveUsers : get().users;
+        const matchingUser = pool.find(
+          (u) =>
+            u.id === activeUserId ||
+            u.examinerId === activeUserId ||
+            (appwriteUser?.email && u.email === appwriteUser.email)
+        );
+        if (matchingUser) {
+          updates.currentExaminer = matchingUser;
+          const orgPool = liveOrgs.length > 0 ? liveOrgs : get().organizations;
+          const matchingOrg = orgPool.find((o) => o.id === matchingUser.organizationId);
+          if (matchingOrg) updates.currentOrganization = matchingOrg;
+
+          const subPool = liveSubs.length > 0 ? liveSubs : get().subscriptions;
+          const matchingSub = subPool.find(
+            (s) => s.organizationId === matchingUser.organizationId && s.status === "active"
+          );
+          if (matchingSub) updates.currentSubscription = matchingSub;
+        }
+      }
+
+      set(updates);
+
+      // Appwrite Realtime Event Listener
+      try {
+        appwriteClient.subscribe(
+          [
+            `databases.${APPWRITE_DATABASE_ID}.collections.examiner_users.documents`,
+            `databases.${APPWRITE_DATABASE_ID}.collections.examiner_organizations.documents`,
+            `databases.${APPWRITE_DATABASE_ID}.collections.examiner_subscriptions.documents`,
+          ],
+          (response) => {
+            if (response.payload) {
+              const payload = response.payload as any;
+              if (response.channels.some((c) => c.includes("examiner_users"))) {
+                const updatedUser: ExaminerUser = {
+                  id: payload.$id || payload.id,
+                  examinerId: payload.examinerId || payload.id,
+                  name: payload.name,
+                  email: payload.email,
+                  pin: payload.pin,
+                  recoveryCode: payload.recoveryCode,
+                  organizationId: payload.organizationId,
+                  organizationName: payload.organizationName,
+                  role: payload.role,
+                  status: payload.status || "active",
+                  createdAt: payload.createdAt || payload.$createdAt,
+                };
+                const existing = get().users.filter((u) => u.id !== updatedUser.id);
+                set({ users: [updatedUser, ...existing] });
+                if (get().currentExaminer?.id === updatedUser.id) {
+                  set({ currentExaminer: updatedUser });
+                }
+              }
+            }
+          }
+        );
+      } catch {}
+    } catch (err) {
+      console.warn("[Examiner Store] Appwrite live sync notice:", err);
+    }
+  },
+
   users: loadStorageItem<ExaminerUser[]>(STORAGE_USERS_KEY, []),
   organizations: loadStorageItem<ExaminerOrganization[]>(STORAGE_ORGS_KEY, []),
   subscriptions: loadStorageItem<ExaminerSubscription[]>(STORAGE_SUBS_KEY, []),
@@ -346,6 +467,10 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     });
 
     saveStorageItem(STORAGE_SESSION_EXAMINER_KEY, newUser);
+    void appwrite.createDocument("examiner_users", newUser, newUser.id).catch(() => {});
+    if (newOrg) {
+      void appwrite.createDocument("examiner_organizations", newOrg, newOrg.id).catch(() => {});
+    }
     get().logAction("REGISTER", `Registered new ${role} ${newUser.name} (${newExaminerId})`, newExaminerId, newUser.name);
 
     return { success: true, user: newUser };
@@ -448,6 +573,9 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     const updatedSubs = [newSub, ...get().subscriptions.filter((s) => s.organizationId !== orgId)];
     saveStorageItem(STORAGE_SUBS_KEY, updatedSubs);
     set({ subscriptions: updatedSubs });
+
+    void appwrite.createDocument("examiner_subscriptions", newSub, newSub.id).catch(() => {});
+    void appwrite.updateDocument("examiner_organizations", orgId, { subscriptionPlan: plan, subscriptionStatus: "active" }).catch(() => {});
 
     if (get().currentOrganization?.id === orgId) {
       set({ currentSubscription: newSub, currentOrganization: { ...get().currentOrganization!, subscriptionPlan: plan, subscriptionStatus: "active" } });

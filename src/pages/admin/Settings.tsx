@@ -44,11 +44,11 @@ export default function AdminSettings() {
     const careerLedger = getDipaLedger() || [];
     const careerMapped = careerLedger.map((c) => ({
       id: c.id,
-      action: `${c.action_type}_${c.domain.toUpperCase()}`,
-      details: `Career Development Site: ${c.action_type} item "${c.item_title}"`,
+      action: `${c.action || "ACTION"}_${(c.category || "DIPA").toUpperCase()}`,
+      details: `Career Development Site: ${c.action || "ACTION"} item "${c.signature || "Entity"}"`,
       actor: "DIPA AI Engine",
-      domain: c.domain === "careers" ? "Career Site" : c.domain === "scholarships" ? "Scholarships" : "Opportunities",
-      timestamp: new Date(c.created_at).getTime(),
+      domain: c.category === "careers" ? "Career Site" : c.category === "scholarships" ? "Scholarships" : "Opportunities",
+      timestamp: new Date(c.timestamp || Date.now()).getTime(),
     }));
 
     return [...generalMapped, ...examinerMapped, ...careerMapped].sort((a, b) => b.timestamp - a.timestamp);
