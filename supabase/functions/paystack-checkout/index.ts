@@ -243,6 +243,16 @@ Deno.serve(async (req) => {
       }
 
 
+      const selectedPaymentMethod = typeof body.payment_method === "string" ? body.payment_method.trim() : null;
+      let paystackChannels: string[] | undefined = undefined;
+      if (selectedPaymentMethod === "mobile_money") {
+        paystackChannels = ["mobile_money"];
+      } else if (selectedPaymentMethod === "card") {
+        paystackChannels = ["card"];
+      } else if (selectedPaymentMethod === "bank_transfer") {
+        paystackChannels = ["bank_transfer", "bank"];
+      }
+
       const callbackUrl =
         typeof body.callback_url === "string" && body.callback_url.startsWith("http")
           ? body.callback_url
@@ -257,6 +267,7 @@ Deno.serve(async (req) => {
         item_id: body.item_id ?? null,
         item_title: body.item_title ?? null,
         amount_usd: amountUsd,
+        payment_method: selectedPaymentMethod,
       };
 
       // Build prioritized list of candidate currencies to try against Paystack
@@ -291,6 +302,9 @@ Deno.serve(async (req) => {
           metadata,
           currency: cand,
         };
+        if (paystackChannels && paystackChannels.length > 0) {
+          payload.channels = paystackChannels;
+        }
 
         const res = await fetch("https://api.paystack.co/transaction/initialize", {
           method: "POST",
@@ -339,6 +353,9 @@ Deno.serve(async (req) => {
           callback_url: callbackUrl,
           metadata,
         };
+        if (paystackChannels && paystackChannels.length > 0) {
+          payload.channels = paystackChannels;
+        }
 
         const res = await fetch("https://api.paystack.co/transaction/initialize", {
           method: "POST",
@@ -379,6 +396,7 @@ Deno.serve(async (req) => {
         currency: targetCurrency,
         fx_rate: targetRate,
         country,
+        payment_method: selectedPaymentMethod,
         status: "pending",
       });
 
@@ -390,6 +408,7 @@ Deno.serve(async (req) => {
         amount_local: targetAmountLocal,
         amount_usd: amountUsd,
         country,
+        key: Deno.env.get("PAYSTACK_PUBLIC_KEY") || null,
       });
     }
 

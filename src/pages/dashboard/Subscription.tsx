@@ -1,13 +1,35 @@
+import { useEffect, useState } from "react";
 import { UserLayout } from "./UserLayout";
 import { Button } from "@/components/ui/button";
-import { Check, CheckCircle2, CreditCard, Loader2 } from "lucide-react";
-import { PLANS } from "@/lib/pricing";
+import { Check, CheckCircle2, ShieldCheck, Loader2 } from "lucide-react";
+import { PLANS, formatMoney } from "@/lib/pricing";
 import { usePaystackCheckout } from "@/hooks/usePaystackCheckout";
 import { useLiveSubscription } from "@/hooks/useLiveSubscription";
+import { getQuote, Quote } from "@/lib/paystack";
+import sikasemLogo from "@/assets/sikasem-logo.png";
 
 export default function UserSubscription() {
   const { pay, busyPlan, verifying, dialog } = usePaystackCheckout();
   const { activePlan, loading } = useLiveSubscription();
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [loadingQuote, setLoadingQuote] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+    void (async () => {
+      try {
+        const q = await getQuote(0);
+        if (mounted) setQuote(q);
+      } catch (err) {
+        console.error("Failed to load FX quote:", err);
+      } finally {
+        if (mounted) setLoadingQuote(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const getPlanChipText = () => {
     if (loading || verifying) return "Verifying plan status...";
@@ -18,12 +40,20 @@ export default function UserSubscription() {
     return `${name} — active subscription`;
   };
 
+  const currency = quote?.currency ?? "GHS";
+
   return (
     <UserLayout activeKey="subscription">
       <div className="mb-6 space-y-1">
-        <h1 className="font-serif text-3xl font-bold text-[#0F172A]">Adesua Subscriptions</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="font-serif text-3xl font-bold text-[#0F172A]">Adesua Subscriptions</h1>
+          <div className="flex items-center gap-1.5 rounded-full bg-[#1D68F2]/10 border border-[#1D68F2]/20 px-3 py-1 text-xs font-bold text-[#1D68F2]">
+            <img src={sikasemLogo} alt="Sikasɛm" className="h-4 w-4 rounded object-contain" />
+            Powered by Sikasɛm
+          </div>
+        </div>
         <p className="text-sm text-slate-500 max-w-3xl">
-          Choose the plan that fits your learning journey. Secure payment processing and localized payment options are configured seamlessly at checkout.
+          Choose the plan that fits your learning journey. Localized prices and flexible payment options (Mobile Money, Card, Bank Transfer) are applied automatically through Sikasɛm.
         </p>
       </div>
 
@@ -40,25 +70,38 @@ export default function UserSubscription() {
         {PLANS.map((p) => {
           const isCurrent = activePlan === p.key;
           const busy = busyPlan === p.key;
+          const localAmount = quote?.plan_quotes?.[p.key] ?? Math.ceil(p.priceUsd * (currency === "GHS" ? 15 : 1));
+          const formattedLocalPrice = formatMoney(localAmount, currency);
+
           return (
             <div
               key={p.key}
               className={`relative flex flex-col justify-between rounded-2xl border bg-white p-6 shadow-sm transition-all hover:shadow-md ${
-                isCurrent ? "border-[#5B3E96] ring-2 ring-[#5B3E96]" : "border-slate-200/80"
+                isCurrent ? "border-[#1D68F2] ring-2 ring-[#1D68F2]" : "border-slate-200/80"
               }`}
             >
               <div>
                 <h3 className="font-serif text-2xl font-bold text-slate-900">{p.name}</h3>
                 <div className="mt-3 flex items-baseline gap-1">
-                  <span className="text-4xl font-extrabold text-slate-900">${p.priceUsd.toFixed(2)}</span>
-                  <span className="text-sm font-normal text-slate-500">/mo</span>
+                  {loadingQuote ? (
+                    <span className="text-2xl font-bold text-slate-300 animate-pulse">
+                      Calculated rate...
+                    </span>
+                  ) : (
+                    <>
+                      <span className="text-3xl font-extrabold text-slate-900">
+                        {formattedLocalPrice}
+                      </span>
+                      <span className="text-xs font-normal text-slate-500">/mo</span>
+                    </>
+                  )}
                 </div>
                 <p className="mt-1.5 text-xs text-slate-500">{p.tagline}</p>
 
                 <ul className="mt-6 space-y-3 text-xs text-slate-600">
                   {p.features.map((f) => (
                     <li key={f} className="flex items-start gap-2.5">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#E87A24]" />
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#1D68F2]" />
                       <span className="leading-snug">{f}</span>
                     </li>
                   ))}
@@ -67,25 +110,25 @@ export default function UserSubscription() {
 
               <div className="mt-8">
                 <Button
-                  className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-xs transition-all ${
+                  className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-xs transition-all ${
                     isCurrent
                       ? "bg-slate-100 text-slate-500 cursor-default hover:bg-slate-100"
-                      : "bg-[#092C4C] hover:bg-[#00C3F7] hover:text-[#092C4C] text-white shadow-sm"
+                      : "bg-[#1D68F2] hover:bg-[#1853C3] text-white shadow-sm"
                   }`}
-                  disabled={isCurrent || !!busyPlan}
-                  onClick={() => pay(p.key)}
+                  disabled={isCurrent || !!busyPlan || loadingQuote}
+                  onClick={() => pay(p.key, localAmount, currency, p.name)}
                 >
                   {busy ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Opening checkout…
+                      Opening Sikasɛm…
                     </>
                   ) : isCurrent ? (
                     "Active Plan"
                   ) : (
                     <>
-                      <CreditCard className="h-4 w-4" />
-                      Proceed to Checkout
+                      <img src={sikasemLogo} alt="" className="h-4 w-4 rounded object-contain" />
+                      Proceed with Sikasɛm
                     </>
                   )}
                 </Button>
@@ -97,9 +140,9 @@ export default function UserSubscription() {
 
       {/* Secure Payment Footer Note */}
       <div className="mt-8 flex items-center justify-center gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-4 text-xs text-slate-500 shadow-sm">
-        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+        <ShieldCheck className="h-4 w-4 text-[#1D68F2] shrink-0" />
         <span>
-          Payments are processed on our payment partner's secure checkout. Your local currency and available payment methods are applied automatically.
+          Payments are secured by Sikasɛm & Paystack. Localized prices, Mobile Money, Cards, and Bank Transfer options are presented dynamically for your country.
         </span>
       </div>
 
@@ -107,4 +150,3 @@ export default function UserSubscription() {
     </UserLayout>
   );
 }
-

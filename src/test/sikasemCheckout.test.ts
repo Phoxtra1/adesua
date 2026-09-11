@@ -1,0 +1,110 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { startCheckout, verifyPayment, getQuote, detectBillingCountry, isBillableEmail } from "@/lib/paystack";
+import { PLANS, formatMoney } from "@/lib/pricing";
+import * as edgeFn from "@/lib/edgeFn";
+
+vi.mock("@/lib/edgeFn", () => ({
+  callAdminFn: vi.fn(),
+}));
+
+describe("Sikasɛm Checkout Layer & Localized Pricing Engine", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+  });
+
+  it("maintains canonical USD base prices for subscription plans", () => {
+    const basic = PLANS.find((p) => p.key === "basic");
+    const growth = PLANS.find((p) => p.key === "growth");
+    const pro = PLANS.find((p) => p.key === "pro");
+
+    expect(basic?.priceUsd).toBe(6.99);
+    expect(growth?.priceUsd).toBe(12.99);
+    expect(pro?.priceUsd).toBe(19.99);
+  });
+
+  it("retrieves dynamic quote for customer country and calculates local prices", async () => {
+    const mockQuote = {
+      country: "GH",
+      currency: "GHS",
+      rate: 15.0,
+      amount_usd: 6.99,
+      amount_local: 104.85,
+      plan_quotes: {
+        basic: 104.85,
+        growth: 194.85,
+        pro: 299.85,
+      },
+    };
+
+    (edgeFn.callAdminFn as any).mockResolvedValueOnce(mockQuote);
+
+    const quote = await getQuote();
+
+    expect(edgeFn.callAdminFn).toHaveBeenCalledWith("paystack-checkout", {
+      action: "quote",
+      amount_usd: 0,
+      country: expect.any(String),
+    });
+
+    expect(quote.currency).toBe("GHS");
+    expect(quote.plan_quotes.basic).toBe(104.85);
+  });
+
+  it("initiates Sikasɛm checkout with selected payment method and snapshot data", async () => {
+    const mockCheckoutRes = {
+      authorization_url: "https://checkout.paystack.com/sikasem-ref-001",
+      reference: "ADS-SIKASEM-001",
+      currency: "GHS",
+      amount_local: 104.85,
+      amount_usd: 6.99,
+      country: "GH",
+    };
+
+    (edgeFn.callAdminFn as any).mockResolvedValueOnce(mockCheckoutRes);
+
+    const result = await startCheckout({
+      plan: "basic",
+      email: "learner@amineva.com",
+      paymentMethod: "mobile_money",
+    });
+
+    expect(edgeFn.callAdminFn).toHaveBeenCalledWith(
+      "paystack-checkout",
+      expect.objectContaining({
+        action: "init",
+        plan: "basic",
+        email: "learner@amineva.com",
+        payment_method: "mobile_money",
+      }),
+    );
+
+    expect(result.authorization_url).toBe("https://checkout.paystack.com/sikasem-ref-001");
+    expect(result.reference).toBe("ADS-SIKASEM-001");
+  });
+
+  it("verifies completed payment reference server-side before activating entitlement", async () => {
+    const mockVerifyRes = {
+      status: "success",
+      plan: "basic",
+      message: "Payment confirmed",
+    };
+
+    (edgeFn.callAdminFn as any).mockResolvedValueOnce(mockVerifyRes);
+
+    const result = await verifyPayment("ADS-SIKASEM-001");
+
+    expect(edgeFn.callAdminFn).toHaveBeenCalledWith("paystack-checkout", {
+      action: "verify",
+      reference: "ADS-SIKASEM-001",
+    });
+
+    expect(result.status).toBe("success");
+    expect(result.plan).toBe("basic");
+  });
+
+  it("formats local currency correctly without breaking on supported currencies", () => {
+    expect(formatMoney(104.85, "GHS")).toContain("104.85");
+    expect(formatMoney(10500, "NGN")).toContain("10,500");
+  });
+});

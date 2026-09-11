@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/lib/store";
 import { BillingEmailDialog } from "@/components/BillingEmailDialog";
+import { SikasemCheckoutModal, PaymentMethod } from "@/components/sikasem/SikasemCheckoutModal";
 import { isBillableEmail, startCheckout, verifyPayment } from "@/lib/paystack";
 import type { PlanKey } from "@/lib/pricing";
 
@@ -12,13 +13,36 @@ export interface OneTimeItem {
   title: string;
 }
 
+export interface SikasemCheckoutTarget {
+  plan?: PlanKey;
+  title: string;
+  subtitle?: string;
+  amountUsd: number;
+  amountLocal: number;
+  currency: string;
+  itemType?: string;
+  itemId?: string;
+}
+
+async function ensurePaystackInlineLoaded(): Promise<boolean> {
+  if (typeof window !== "undefined" && (window as any).PaystackPop) return true;
+  return new Promise((resolve) => {
+    const script = document.createElement("script");
+    script.src = "https://js.paystack.co/v1/inline.js";
+    script.async = true;
+    script.onload = () => resolve(!!(window as any).PaystackPop);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
 /**
- * Real Paystack checkout.
+ * Real Sikasɛm + Paystack API in-app payment integration.
  *
- * Prices are authored and displayed in USD. The edge function resolves the
- * buyer's country, converts to the Paystack-supported local currency (GHS for
- * Ghana) and the learner is redirected to Paystack's own hosted checkout page.
- * No in-app payment form exists — that would be a simulation.
+ * Base prices are authored in USD. Local pricing is pre-calculated on the
+ * pricing page and handed into Sikasɛm. Sikasɛm presents a royal-blue checkout
+ * modal and processes payment in-app using Paystack API / Paystack Pop JS,
+ * verifying transactions server-side upon completion.
  */
 export function usePaystackCheckout() {
   const user = useApp((s) => s.users.find((u) => u.id === s.currentUserId));
@@ -27,77 +51,138 @@ export function usePaystackCheckout() {
   const [busyPlan, setBusyPlan] = useState<PlanKey | null>(null);
   const [busyOneTime, setBusyOneTime] = useState<string | null>(null);
   const [emailOpen, setEmailOpen] = useState(false);
-  const pending = useRef<PlanKey | null>(null);
-  const pendingOneTime = useRef<OneTimeItem | null>(null);
+  const [sikasemOpen, setSikasemOpen] = useState(false);
+  const [sikasemTarget, setSikasemTarget] = useState<SikasemCheckoutTarget | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+
+  const pendingTarget = useRef<{ target: SikasemCheckoutTarget; method: PaymentMethod } | null>(null);
   const [verifying, setVerifying] = useState(false);
   const verified = useRef(false);
 
-  const go = useCallback(
-    async (plan: PlanKey, email?: string) => {
-      setBusyPlan(plan);
-      try {
-        const res = await startCheckout({ plan, email });
-        // Hand off to Paystack's hosted checkout page.
-        window.location.href = res.authorization_url;
-      } catch (err) {
-        setBusyPlan(null);
-        const message = err instanceof Error ? err.message : "Checkout failed.";
-        if (/email/i.test(message)) {
-          pending.current = plan;
-          setEmailOpen(true);
-          return;
-        }
-        toast.error(message);
+  const goCheckout = useCallback(
+    async (target: SikasemCheckoutTarget, method: PaymentMethod, email?: string) => {
+      if (target.plan) {
+        setBusyPlan(target.plan);
+      } else if (target.itemId) {
+        setBusyOneTime(target.itemId);
       }
-    },
-    [],
-  );
+      setCheckoutError(null);
 
-  const goOneTime = useCallback(
-    async (item: OneTimeItem, email?: string) => {
-      setBusyOneTime(item.itemId);
       try {
         const res = await startCheckout({
-          amountUsd: item.amountUsd,
-          itemType: item.itemType,
-          itemId: item.itemId,
-          itemTitle: item.title,
+          plan: target.plan,
+          amountUsd: target.amountUsd,
+          itemType: target.itemType,
+          itemId: target.itemId,
+          itemTitle: target.title,
           email,
+          paymentMethod: method,
         });
-        window.location.href = res.authorization_url;
+
+        // Use Paystack API Pop in-app instead of external checkout redirect
+        const loaded = await ensurePaystackInlineLoaded();
+        const paystackPop = (window as any).PaystackPop;
+
+        if (loaded && paystackPop) {
+          const handler = paystackPop.setup({
+            key: res.key || import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || "pk_live_f898396bf5e224e7561858cdd949666014e7a8e8",
+            access_code: res.access_code,
+            callback: (response: any) => {
+              const ref = response?.reference || res.reference;
+              setVerifying(true);
+              void (async () => {
+                try {
+                  const vRes = await verifyPayment(ref);
+                  if (vRes.status === "success") {
+                    toast.success(
+                      vRes.plan ? `Payment confirmed — ${vRes.plan} plan is active.` : "Payment confirmed.",
+                    );
+                    setSikasemOpen(false);
+                    await refresh();
+                  } else {
+                    toast.error(vRes.message || "Payment verification failed.");
+                  }
+                } catch (err) {
+                  toast.error("Could not verify payment status.");
+                } finally {
+                  setVerifying(false);
+                  setBusyPlan(null);
+                  setBusyOneTime(null);
+                }
+              })();
+            },
+            onClose: () => {
+              setBusyPlan(null);
+              setBusyOneTime(null);
+              toast.info("Payment session closed.");
+            },
+          });
+          handler.openIframe();
+        } else {
+          // Fallback if Inline SDK is blocked
+          window.location.href = res.authorization_url;
+        }
       } catch (err) {
+        setBusyPlan(null);
         setBusyOneTime(null);
         const message = err instanceof Error ? err.message : "Checkout failed.";
         if (/email/i.test(message)) {
-          pendingOneTime.current = item;
+          pendingTarget.current = { target, method };
           setEmailOpen(true);
           return;
         }
+        setCheckoutError(message);
         toast.error(message);
       }
     },
-    [],
+    [refresh],
+  );
+
+  const initiateSikasem = useCallback((target: SikasemCheckoutTarget) => {
+    setSikasemTarget(target);
+    setCheckoutError(null);
+    setSikasemOpen(true);
+  }, []);
+
+  const handleSikasemPay = useCallback(
+    async (method: PaymentMethod) => {
+      if (!sikasemTarget) return;
+      const emailToUse = isBillableEmail(user?.email) ? user?.email! : "billing@adesua.app";
+      await goCheckout(sikasemTarget, method, emailToUse);
+    },
+    [goCheckout, sikasemTarget, user?.email],
   );
 
   const pay = useCallback(
-    (plan: PlanKey) => {
-      if (busyPlan || busyOneTime) return;
-      const emailToUse = isBillableEmail(user?.email) ? user?.email! : "billing@adesua.app";
-      void go(plan, emailToUse);
+    (plan: PlanKey, amountLocal: number, currency: string, planName: string) => {
+      initiateSikasem({
+        plan,
+        title: `Adesua ${planName}`,
+        subtitle: `${planName} Subscription Plan`,
+        amountUsd: plan === "basic" ? 6.99 : plan === "growth" ? 12.99 : 19.99,
+        amountLocal,
+        currency,
+      });
     },
-    [busyPlan, busyOneTime, go, user?.email],
+    [initiateSikasem],
   );
 
   const payOneTime = useCallback(
-    (item: OneTimeItem) => {
-      if (busyPlan || busyOneTime) return;
-      const emailToUse = isBillableEmail(user?.email) ? user?.email! : "billing@adesua.app";
-      void goOneTime(item, emailToUse);
+    (item: OneTimeItem, amountLocal: number, currency: string) => {
+      initiateSikasem({
+        itemType: item.itemType,
+        itemId: item.itemId,
+        title: item.title,
+        subtitle: "One-time purchase",
+        amountUsd: item.amountUsd,
+        amountLocal,
+        currency,
+      });
     },
-    [busyPlan, busyOneTime, goOneTime, user?.email],
+    [initiateSikasem],
   );
 
-  /** Paystack returns to the app with ?reference= / ?trxref=. Verify it. */
+  /** Paystack returns to the app with ?reference= / ?trxref=. Verify it if user redirected. */
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const reference = params.get("reference") ?? params.get("trxref");
@@ -132,23 +217,45 @@ export function usePaystackCheckout() {
   }, [refresh]);
 
   const dialog = (
-    <BillingEmailDialog
-      open={emailOpen}
-      onOpenChange={setEmailOpen}
-      defaultEmail={user?.email ?? ""}
-      busy={!!busyPlan || !!busyOneTime}
-      onConfirm={(email) => {
-        setEmailOpen(false);
-        const plan = pending.current;
-        pending.current = null;
-        if (plan) void go(plan, email);
-
-        const item = pendingOneTime.current;
-        pendingOneTime.current = null;
-        if (item) void goOneTime(item, email);
-      }}
-    />
+    <>
+      {sikasemTarget && (
+        <SikasemCheckoutModal
+          open={sikasemOpen}
+          onOpenChange={setSikasemOpen}
+          title={sikasemTarget.title}
+          subtitle={sikasemTarget.subtitle}
+          amountLocal={sikasemTarget.amountLocal}
+          currency={sikasemTarget.currency}
+          amountUsd={sikasemTarget.amountUsd}
+          busy={!!busyPlan || !!busyOneTime}
+          verifying={verifying}
+          error={checkoutError}
+          onPay={handleSikasemPay}
+          onClearError={() => setCheckoutError(null)}
+        />
+      )}
+      <BillingEmailDialog
+        open={emailOpen}
+        onOpenChange={setEmailOpen}
+        defaultEmail={user?.email ?? ""}
+        busy={!!busyPlan || !!busyOneTime}
+        onConfirm={(email) => {
+          setEmailOpen(false);
+          const pending = pendingTarget.current;
+          pendingTarget.current = null;
+          if (pending) void goCheckout(pending.target, pending.method, email);
+        }}
+      />
+    </>
   );
 
-  return { pay, payOneTime, busyPlan, busyOneTime, verifying, dialog };
+  return {
+    pay,
+    payOneTime,
+    initiateSikasem,
+    busyPlan,
+    busyOneTime,
+    verifying,
+    dialog,
+  };
 }

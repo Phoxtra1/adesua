@@ -11,6 +11,8 @@ export interface Quote {
 
 export interface CheckoutInit {
   authorization_url: string;
+  access_code?: string;
+  key?: string;
   reference: string;
   currency: string;
   amount_local: number;
@@ -91,6 +93,7 @@ export async function startCheckout(input: {
   itemId?: string;
   itemTitle?: string;
   email?: string;
+  paymentMethod?: string;
 }): Promise<CheckoutInit> {
   const country = await detectBillingCountry();
   return callAdminFn<CheckoutInit>("paystack-checkout", {
@@ -101,6 +104,7 @@ export async function startCheckout(input: {
     item_id: input.itemId,
     item_title: input.itemTitle,
     email: input.email,
+    payment_method: input.paymentMethod,
     country,
     callback_url: `${window.location.origin}/dashboard/subscription`,
   });
