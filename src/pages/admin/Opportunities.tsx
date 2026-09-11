@@ -89,7 +89,7 @@ export default function AdminOpportunities() {
       setPendingDeleteOpp(null);
     } catch (err: any) {
       toast.error(err?.message || "Could not delete opportunity.");
-    } fiNally {
+    } finally {
       setDeletingOpp(false);
     }
   };
