@@ -691,6 +691,12 @@ export const dipaScholarshipIntelService = {
     const enriched = this.enrichScholarshipIntelData(intel);
     const updated = { ...existing };
 
+    if (intel.scholarshipTitle) {
+      updated.name = intel.provider ? `${intel.provider} - ${intel.scholarshipTitle}` : intel.scholarshipTitle;
+    }
+    if (intel.country) updated.location = intel.country;
+    if (intel.degreeLevel) updated.category = intel.degreeLevel;
+    if (intel.coverImage) updated.cover = intel.coverImage;
     if (intel.applicationDeadline) updated.closingAt = intel.applicationDeadline;
     if (intel.openingDate) updated.openingAt = intel.openingDate;
     if (intel.eligibilityRequirements) updated.eligibility = enriched.eligibility;

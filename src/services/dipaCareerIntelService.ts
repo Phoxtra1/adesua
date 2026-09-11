@@ -703,6 +703,7 @@ export const dipaCareerIntelService = {
   applyIntelUpdateToCareer(intel: CareerIntelRecord, existing: Career): Career {
     const enriched = this.enrichCareerIntelData(intel);
     const updated = { ...existing };
+    if (intel.careerTitle) updated.name = intel.careerTitle;
     if (intel.category) updated.category = intel.category;
     if (intel.focusPrograms) updated.focusPrograms = intel.focusPrograms;
     if (intel.description) updated.description = intel.description;

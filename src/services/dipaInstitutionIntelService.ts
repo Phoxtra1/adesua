@@ -1,4 +1,4 @@
-﻿import type { Institution, InstitutionIntelRecord, DetectionType, ChangeDetail } from "@/lib/types";
+import type { Institution, InstitutionIntelRecord, DetectionType, ChangeDetail } from "@/lib/types";
 import { normalizeEntityName, normalizeUrl, isEntityDuplicate } from "./dipaDeduplicationUtils";
 
 /**
@@ -519,6 +519,7 @@ export const dipaInstitutionIntelService = {
   applyIntelUpdateToInstitution(intel: InstitutionIntelRecord, existing: Institution): Institution {
     const enriched = this.enrichInstitutionIntelData(intel);
     const updated = { ...existing };
+    if (intel.institutionName) updated.name = intel.institutionName;
     if (intel.location) updated.location = intel.location;
     if (intel.category) updated.category = intel.category;
     if (intel.entryRequirements) updated.requirements = enriched.requirements;

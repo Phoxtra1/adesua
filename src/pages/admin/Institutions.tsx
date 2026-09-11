@@ -59,9 +59,11 @@ export default function AdminInstitutions() {
   const institutionIntelRecords = Array.isArray(rawIntel) ? rawIntel : [];
   const runDipaScan = useApp((s) => s.runDipaInstitutionScan);
   const updateIntelStatus = useApp((s) => s.updateInstitutionIntelStatus);
+  const updateIntelRecord = useApp((s) => s.updateInstitutionIntelRecord);
   const removeIntelRecord = useApp((s) => s.removeInstitutionIntel);
   const createFromIntel = useApp((s) => s.createInstitutionFromIntel);
   const applyUpdateFromIntel = useApp((s) => s.applyIntelUpdateToInstitution);
+  const uploadCover = useApp((s) => s.uploadCover);
 
   // Workspace Mode: Catalog vs Dipa Intel
   const [activeTab, setActiveTab] = useState<"catalog" | "intel">("catalog");
@@ -94,10 +96,20 @@ export default function AdminInstitutions() {
   // Idempotence & Processing Lock
   const [actionProcessingId, setActionProcessingId] = useState<string | null>(null);
 
-  // Intel Review Modal State
+  // Intel Review Modal State & Editable Fields
   const [activeIntel, setActiveIntel] = useState<InstitutionIntelRecord | null>(null);
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [adminNotes, setAdminNotes] = useState("");
+  const [intelName, setIntelName] = useState("");
+  const [intelLocation, setIntelLocation] = useState("");
+  const [intelCategory, setIntelCategory] = useState("University");
+  const [intelCost, setIntelCost] = useState("");
+  const [intelWebsite, setIntelWebsite] = useState("");
+  const [intelCover, setIntelCover] = useState("");
+  const [intelDescription, setIntelDescription] = useState("");
+  const [intelPrograms, setIntelPrograms] = useState("");
+  const [intelRequirements, setIntelRequirements] = useState("");
+  const [savingIntel, setSavingIntel] = useState(false);
 
   const handleOpenForm = (inst: any = null) => {
     if (inst) {
@@ -258,14 +270,59 @@ ${rec.entryRequirements}`;
   const handleOpenReview = (record: InstitutionIntelRecord) => {
     setActiveIntel(record);
     setAdminNotes(record.reviewNotes || "");
+    setIntelName(record.institutionName || "");
+    setIntelLocation(record.location || "");
+    setIntelCategory(record.category || "University");
+    setIntelCost(record.estimatedCost || "");
+    setIntelWebsite(record.officialWebsiteUrl || "");
+    setIntelCover(record.coverImage || "");
+    setIntelDescription(record.campusDescription || "");
+    setIntelPrograms(record.availablePrograms || "");
+    setIntelRequirements(record.entryRequirements || "");
     setReviewModalOpen(true);
+  };
+
+  const handleSaveIntelEdits = async () => {
+    if (!activeIntel) return;
+    setSavingIntel(true);
+    try {
+      await updateIntelRecord(activeIntel.id, {
+        institutionName: intelName,
+        location: intelLocation,
+        category: intelCategory,
+        estimatedCost: intelCost,
+        officialWebsiteUrl: intelWebsite,
+        coverImage: intelCover,
+        campusDescription: intelDescription,
+        availablePrograms: intelPrograms,
+        entryRequirements: intelRequirements,
+        reviewNotes: adminNotes,
+      });
+      toast.success("Intelligence record edits saved in real-time!");
+    } catch (err) {
+      toast.error("Could not save intelligence edits.");
+    } finally {
+      setSavingIntel(false);
+    }
   };
 
   const handleUpdateStatus = async (recordId: string, status: IntelStatus) => {
     if (actionProcessingId) return;
     setActionProcessingId(recordId);
     try {
-      await updateIntelStatus(recordId, status, adminNotes);
+      await updateIntelRecord(recordId, {
+        institutionName: intelName,
+        location: intelLocation,
+        category: intelCategory,
+        estimatedCost: intelCost,
+        officialWebsiteUrl: intelWebsite,
+        coverImage: intelCover,
+        campusDescription: intelDescription,
+        availablePrograms: intelPrograms,
+        entryRequirements: intelRequirements,
+        reviewNotes: adminNotes,
+        status,
+      });
       toast.success(`Institution intelligence status updated to ${status.replace("_", " ")}`);
       setReviewModalOpen(false);
     } catch (err) {
@@ -323,6 +380,18 @@ ${rec.entryRequirements}`;
     if (actionProcessingId) return;
     setActionProcessingId(record.id);
     try {
+      await updateIntelRecord(record.id, {
+        institutionName: intelName,
+        location: intelLocation,
+        category: intelCategory,
+        estimatedCost: intelCost,
+        officialWebsiteUrl: intelWebsite,
+        coverImage: intelCover,
+        campusDescription: intelDescription,
+        availablePrograms: intelPrograms,
+        entryRequirements: intelRequirements,
+        reviewNotes: adminNotes,
+      });
       const newInst = await createFromIntel(record.id);
       if (newInst) {
         toast.success(`Approved & Published! "${newInst.name}" is now live on the learner Institution catalog.`);
@@ -339,6 +408,18 @@ ${rec.entryRequirements}`;
     if (actionProcessingId) return;
     setActionProcessingId(record.id);
     try {
+      await updateIntelRecord(record.id, {
+        institutionName: intelName,
+        location: intelLocation,
+        category: intelCategory,
+        estimatedCost: intelCost,
+        officialWebsiteUrl: intelWebsite,
+        coverImage: intelCover,
+        campusDescription: intelDescription,
+        availablePrograms: intelPrograms,
+        entryRequirements: intelRequirements,
+        reviewNotes: adminNotes,
+      });
       const updated = await applyUpdateFromIntel(record.id);
       if (updated) {
         toast.success(`Updated existing institution "${updated.name}" with verified intelligence!`);
@@ -886,15 +967,16 @@ ${rec.entryRequirements}`;
                 {getIntelStatusBadge(activeIntel.status)}
               </div>
               <DialogTitle className="font-serif text-lg font-bold text-slate-900">
-                {activeIntel.institutionName}
+                Review & Edit Dipa Institution Discovery
               </DialogTitle>
               <DialogDescription className="text-xs">
-                Location: {activeIntel.location} | Category: {activeIntel.category}
+                Edit discovered details live before saving or publishing to the catalog.
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-4 text-xs">
-              <div className="flex justify-end">
+              <div className="flex justify-between items-center bg-slate-100 p-3 rounded-lg border">
+                <span className="font-bold text-slate-700">Intel Record ID: {activeIntel.id}</span>
                 <Button
                   size="sm"
                   onClick={() => handleCopyDetails(activeIntel)}
@@ -904,101 +986,164 @@ ${rec.entryRequirements}`;
                 </Button>
               </div>
 
-              <div className="bg-slate-50 p-4 rounded-xl border space-y-2">
-                <span className="font-bold text-slate-800">Substantive Campus Description:</span>
-                <p className="text-slate-700 leading-relaxed">{activeIntel.campusDescription}</p>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2 bg-slate-50 p-4 rounded-xl border">
-                <div>
-                  <span className="font-bold text-slate-700">Estimated Cost / Fees:</span>
-                  <p className="text-emerald-700 font-bold">{activeIntel.estimatedCost}</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Institution Name *</Label>
+                  <Input value={intelName} onChange={(e) => setIntelName(e.target.value)} className="h-9 text-xs" />
                 </div>
-                <div>
-                  <span className="font-bold text-slate-700">Official Website URL:</span>
-                  {activeIntel.officialWebsiteUrl ? (
-                    <a href={activeIntel.officialWebsiteUrl} target="_blank" rel="noreferrer" className="text-blue-600 font-bold hover:underline flex items-center gap-1 mt-0.5">
-                      {activeIntel.officialWebsiteUrl} <ExternalLink className="h-3 w-3" />
-                    </a>
-                  ) : (
-                    <p className="text-slate-500 font-semibold">Not specified</p>
-                  )}
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Location / City *</Label>
+                  <Input value={intelLocation} onChange={(e) => setIntelLocation(e.target.value)} className="h-9 text-xs" />
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <span className="font-bold text-slate-800">Available Programs & Modules:</span>
-                <p className="bg-slate-50 p-3 rounded-lg border text-slate-700">{activeIntel.availablePrograms}</p>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Category</Label>
+                  <select
+                    value={intelCategory}
+                    onChange={(e) => setIntelCategory(e.target.value)}
+                    className="w-full h-9 text-xs border rounded-md px-2 bg-white"
+                  >
+                    {INSTITUTION_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Estimated Cost / Fees</Label>
+                  <Input value={intelCost} onChange={(e) => setIntelCost(e.target.value)} className="h-9 text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Official Website URL</Label>
+                  <Input value={intelWebsite} onChange={(e) => setIntelWebsite(e.target.value)} className="h-9 text-xs" />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="font-bold text-slate-800">Cover Image URL</Label>
+                <div className="flex gap-2 items-center">
+                  <Input value={intelCover} onChange={(e) => setIntelCover(e.target.value)} placeholder="https://..." className="h-9 text-xs flex-1" />
+                  <label className="cursor-pointer bg-slate-200 hover:bg-slate-300 px-3 py-2 rounded-md text-xs font-semibold flex items-center gap-1">
+                    <UploadCloud className="h-3.5 w-3.5" /> Upload File
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          try {
+                            const url = await uploadCover(file);
+                            if (url) {
+                              setIntelCover(url);
+                              toast.success("Cover image uploaded!");
+                            }
+                          } catch (err) {
+                            toast.error("Upload failed.");
+                          }
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+                {intelCover && (
+                  <div className="mt-1 relative h-24 w-full rounded-lg overflow-hidden border">
+                    <img src={intelCover} alt="Cover preview" className="w-full h-full object-cover" />
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1">
-                <span className="font-bold text-slate-800">Entry Admission Requirements:</span>
-                <p className="bg-slate-50 p-3 rounded-lg border text-slate-700">{activeIntel.entryRequirements}</p>
+                <Label className="font-bold text-slate-800">Substantive Campus Description</Label>
+                <Textarea value={intelDescription} onChange={(e) => setIntelDescription(e.target.value)} className="min-h-[70px] text-xs" />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="font-bold text-slate-800">Available Programs & Modules</Label>
+                <Textarea value={intelPrograms} onChange={(e) => setIntelPrograms(e.target.value)} className="min-h-[60px] text-xs" />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="font-bold text-slate-800">Entry Admission Requirements</Label>
+                <Textarea value={intelRequirements} onChange={(e) => setIntelRequirements(e.target.value)} className="min-h-[60px] text-xs" />
               </div>
 
               <div className="space-y-1.5 pt-2 border-t">
-                <label htmlFor="admin-notes-inst" className="font-bold text-slate-800">
+                <Label htmlFor="admin-notes-inst" className="font-bold text-slate-800">
                   Administrator Notes
-                </label>
+                </Label>
                 <Textarea
                   id="admin-notes-inst"
                   value={adminNotes}
                   onChange={(e) => setAdminNotes(e.target.value)}
-                  placeholder="Record internal notes..."
-                  className="min-h-[60px] text-xs"
+                  placeholder="Record internal review notes..."
+                  className="min-h-[50px] text-xs"
                 />
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t">
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={actionProcessingId === activeIntel.id}
-                  onClick={() => handleRemoveIntel(activeIntel)}
-                  className="text-xs text-rose-600 hover:bg-rose-50 border-rose-200 font-semibold disabled:opacity-50"
+                  disabled={savingIntel || actionProcessingId === activeIntel.id}
+                  onClick={handleSaveIntelEdits}
+                  className="text-xs font-bold border-blue-300 text-blue-700 hover:bg-blue-50"
                 >
-                  <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove Discovery
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={actionProcessingId === activeIntel.id}
-                  onClick={() => handleUpdateStatus(activeIntel.id, "REJECTED")}
-                  className="text-xs text-rose-700 disabled:opacity-50"
-                >
-                  Reject
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={actionProcessingId === activeIntel.id}
-                  onClick={() => handleUpdateStatus(activeIntel.id, "REVIEW_LATER")}
-                  className="text-xs text-indigo-700 disabled:opacity-50"
-                >
-                  Save for Later
+                  {savingIntel ? "Saving Edits..." : "Save Intel Changes"}
                 </Button>
 
-                {activeIntel.detectionType === "NEW" && (
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
+                    variant="outline"
                     size="sm"
                     disabled={actionProcessingId === activeIntel.id}
-                    onClick={() => handleApproveAndPublish(activeIntel)}
-                    className="text-xs font-bold bg-emerald-600 text-white disabled:opacity-50"
+                    onClick={() => handleRemoveIntel(activeIntel)}
+                    className="text-xs text-rose-600 hover:bg-rose-50 border-rose-200 font-semibold disabled:opacity-50"
                   >
-                    {actionProcessingId === activeIntel.id ? "Publishing..." : "Approve & Publish to Catalog"}
+                    <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove Discovery
                   </Button>
-                )}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={actionProcessingId === activeIntel.id}
+                    onClick={() => handleUpdateStatus(activeIntel.id, "REJECTED")}
+                    className="text-xs text-rose-700 disabled:opacity-50"
+                  >
+                    Reject
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={actionProcessingId === activeIntel.id}
+                    onClick={() => handleUpdateStatus(activeIntel.id, "REVIEW_LATER")}
+                    className="text-xs text-indigo-700 disabled:opacity-50"
+                  >
+                    Save for Later
+                  </Button>
 
-                {activeIntel.detectionType === "UPDATE" && (
-                  <Button
-                    size="sm"
-                    disabled={actionProcessingId === activeIntel.id}
-                    onClick={() => handleApplyUpdate(activeIntel)}
-                    className="text-xs font-bold bg-amber-600 text-white disabled:opacity-50"
-                  >
-                    {actionProcessingId === activeIntel.id ? "Updating..." : "Enhance Existing Catalog Entry"}
-                  </Button>
-                )}
+                  {activeIntel.detectionType === "NEW" && (
+                    <Button
+                      size="sm"
+                      disabled={actionProcessingId === activeIntel.id}
+                      onClick={() => handleApproveAndPublish(activeIntel)}
+                      className="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
+                    >
+                      {actionProcessingId === activeIntel.id ? "Publishing..." : "Approve & Publish to Catalog"}
+                    </Button>
+                  )}
+
+                  {activeIntel.detectionType === "UPDATE" && (
+                    <Button
+                      size="sm"
+                      disabled={actionProcessingId === activeIntel.id}
+                      onClick={() => handleApplyUpdate(activeIntel)}
+                      className="text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white disabled:opacity-50"
+                    >
+                      {actionProcessingId === activeIntel.id ? "Updating..." : "Enhance Existing Catalog Entry"}
+                    </Button>
+                  )}
+                </div>
               </div>
             </div>
           </DialogContent>

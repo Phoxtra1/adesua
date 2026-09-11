@@ -651,6 +651,7 @@ function fromCareer(c: Career): Row {
     category: c.category ?? null,
     focus_programs: c.focusPrograms,
     cover_url: c.cover ?? null,
+    cover: c.cover ?? null,
     description: c.description,
     income: c.income,
     training: c.training,
@@ -706,6 +707,8 @@ function fromOpportunity(o: Opportunity): Row {
     category: o.category,
     country: o.country,
     location: o.location,
+    cover_url: o.cover ?? null,
+    cover: o.cover ?? null,
     location_mode: o.locationMode ?? "Remote",
     description: o.description,
     eligibility: o.eligibility,
@@ -738,7 +741,7 @@ function toScholarship(r: Row): Scholarship {
     eligibility: r.eligibility ?? "",
     programsCovered: r.programs_covered ?? "",
     website: r.website ?? "",
-    cover: r.cover_url ?? undefined,
+    cover: r.cover_url ?? r.cover ?? undefined,
     description: r.description ?? "",
     duration: r.duration ?? "",
     funding: r.funding,
@@ -758,6 +761,7 @@ function fromScholarship(s: Scholarship): Row {
     programs_covered: s.programsCovered,
     website: s.website,
     cover_url: s.cover ?? null,
+    cover: s.cover ?? null,
     description: s.description,
     duration: s.duration,
     funding: s.funding,
@@ -790,11 +794,13 @@ function fromSchool(i: Institution): Row {
     id: i.id,
     name: i.name,
     location: i.location,
+    city: i.location ?? null,
     category: i.category,
     requirements: i.requirements,
     programs: i.programs,
     website: i.website,
     cover_url: i.cover ?? null,
+    cover: i.cover ?? null,
     description: i.description,
     fees: i.fees,
     published: i.published,
@@ -891,18 +897,21 @@ interface State {
 
   runDipaIntelScan: () => Promise<{ addedCount: number; totalScanned: number; quotaReached?: boolean; noNewItems?: boolean }>;
   updateScholarshipIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
+  updateScholarshipIntelRecord: (id: string, patch: Partial<ScholarshipIntelRecord>) => Promise<void>;
   removeScholarshipIntel: (id: string) => Promise<void>;
   createScholarshipFromIntel: (intelId: string) => Promise<Scholarship | null>;
   applyIntelUpdateToScholarship: (intelId: string) => Promise<Scholarship | null>;
 
   runDipaCareerIntelScan: () => Promise<{ addedCount: number; totalScanned: number; quotaReached?: boolean; noNewItems?: boolean }>;
   updateCareerIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
+  updateCareerIntelRecord: (id: string, patch: Partial<CareerIntelRecord>) => Promise<void>;
   removeCareerIntel: (id: string) => Promise<void>;
   createCareerFromIntel: (intelId: string) => Promise<Career | null>;
   applyIntelUpdateToCareer: (intelId: string) => Promise<Career | null>;
 
   runDipaOpportunityScan: () => Promise<{ added: OpportunityIntelRecord[]; totalScanned: number; quotaReached?: boolean; noNewItems?: boolean }>;
   updateOpportunityIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
+  updateOpportunityIntelRecord: (id: string, patch: Partial<OpportunityIntelRecord>) => Promise<void>;
   removeOpportunityIntel: (id: string) => Promise<void>;
   publishOpportunityIntel: (intelId: string) => Promise<Opportunity | null>;
   createOpportunityFromIntel: (intelId: string) => Promise<Opportunity | null>;
@@ -913,6 +922,7 @@ interface State {
 
   runDipaInstitutionScan: () => Promise<{ addedCount: number; totalScanned: number; quotaReached?: boolean; noNewItems?: boolean }>;
   updateInstitutionIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
+  updateInstitutionIntelRecord: (id: string, patch: Partial<InstitutionIntelRecord>) => Promise<void>;
   removeInstitutionIntel: (id: string) => Promise<void>;
   createInstitutionFromIntel: (intelId: string) => Promise<Institution | null>;
   applyIntelUpdateToInstitution: (intelId: string) => Promise<Institution | null>;
@@ -2203,6 +2213,21 @@ export const useApp = create<State>()((set, get) => ({
     writeCache({ ...readCache(), scholarshipIntel: nextIntel });
   },
 
+  updateScholarshipIntelRecord: async (id, patch) => {
+    const nextIntel = get().scholarshipIntel.map((item) => {
+      if (item.id === id) {
+        return {
+          ...item,
+          ...patch,
+          lastVerifiedDate: new Date().toISOString(),
+        };
+      }
+      return item;
+    });
+    set({ scholarshipIntel: nextIntel });
+    writeCache({ ...readCache(), scholarshipIntel: nextIntel });
+  },
+
   removeScholarshipIntel: async (id) => {
     const nextIntel = get().scholarshipIntel.filter((item) => item.id !== id);
     set({ scholarshipIntel: nextIntel });
@@ -2270,6 +2295,21 @@ export const useApp = create<State>()((set, get) => ({
           ...item,
           status,
           reviewNotes: reviewNotes !== undefined ? reviewNotes : item.reviewNotes,
+          lastVerifiedDate: new Date().toISOString(),
+        };
+      }
+      return item;
+    });
+    set({ careerIntel: nextIntel });
+    writeCache({ ...readCache(), careerIntel: nextIntel });
+  },
+
+  updateCareerIntelRecord: async (id, patch) => {
+    const nextIntel = get().careerIntel.map((item) => {
+      if (item.id === id) {
+        return {
+          ...item,
+          ...patch,
           lastVerifiedDate: new Date().toISOString(),
         };
       }
@@ -2416,6 +2456,21 @@ export const useApp = create<State>()((set, get) => ({
     writeCache({ ...readCache(), institutionIntel: nextIntel });
   },
 
+  updateInstitutionIntelRecord: async (id, patch) => {
+    const nextIntel = get().institutionIntel.map((item) => {
+      if (item.id === id) {
+        return {
+          ...item,
+          ...patch,
+          lastVerifiedDate: new Date().toISOString(),
+        };
+      }
+      return item;
+    });
+    set({ institutionIntel: nextIntel });
+    writeCache({ ...readCache(), institutionIntel: nextIntel });
+  },
+
   removeInstitutionIntel: async (id) => {
     const nextIntel = get().institutionIntel.filter((item) => item.id !== id);
     set({ institutionIntel: nextIntel });
@@ -2457,6 +2512,21 @@ export const useApp = create<State>()((set, get) => ({
           ...item,
           status,
           reviewNotes: reviewNotes !== undefined ? reviewNotes : item.reviewNotes,
+          lastVerifiedDate: new Date().toISOString(),
+        };
+      }
+      return item;
+    });
+    set({ opportunityIntel: nextIntel });
+    writeCache({ ...readCache(), opportunityIntel: nextIntel });
+  },
+
+  updateOpportunityIntelRecord: async (id, patch) => {
+    const nextIntel = get().opportunityIntel.map((item) => {
+      if (item.id === id) {
+        return {
+          ...item,
+          ...patch,
           lastVerifiedDate: new Date().toISOString(),
         };
       }

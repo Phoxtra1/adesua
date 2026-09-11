@@ -66,7 +66,9 @@ export default function AdminOpportunities() {
   const updateOpportunity = useApp((s) => s.updateOpportunity);
   const deleteOpportunity = useApp((s) => s.deleteOpportunity);
   const publishOpportunityIntel = useApp((s) => s.publishOpportunityIntel);
+  const updateIntelRecord = useApp((s) => s.updateOpportunityIntelRecord);
   const runDipaOpportunityScan = useApp((s) => s.runDipaOpportunityScan);
+  const uploadCover = useApp((s) => s.uploadCover);
 
   const [activeTab, setActiveTab] = useState<string>("published");
   const [searchQuery, setSearchQuery] = useState("");
@@ -87,16 +89,36 @@ export default function AdminOpportunities() {
       setPendingDeleteOpp(null);
     } catch (err: any) {
       toast.error(err?.message || "Could not delete opportunity.");
-    } finally {
+    } fiNally {
       setDeletingOpp(false);
     }
   };
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editingOpp, setEditingOpp] = useState<Partial<Opportunity> | null>(null);
 
-  // Review Intel Modal state
+  // Review Intel Modal state & Editable Fields
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [selectedIntel, setSelectedIntel] = useState<OpportunityIntelRecord | null>(null);
+  const [intelName, setIntelName] = useState("");
+  const [intelProvider, setIntelProvider] = useState("");
+  const [intelCategory, setIntelCategory] = useState("Internship");
+  const [intelCountry, setIntelCountry] = useState("Ghana");
+  const [intelLocation, setIntelLocation] = useState("");
+  const [intelLocationMode, setIntelLocationMode] = useState("Remote");
+  const [intelDescription, setIntelDescription] = useState("");
+  const [intelEligibility, setIntelEligibility] = useState("");
+  const [intelRequirements, setIntelRequirements] = useState("");
+  const [intelSkills, setIntelSkills] = useState("");
+  const [intelRelevance, setIntelRelevance] = useState("");
+  const [intelFunding, setIntelFunding] = useState("");
+  const [intelDuration, setIntelDuration] = useState("");
+  const [intelDeadline, setIntelDeadline] = useState("");
+  const [intelAppUrl, setIntelAppUrl] = useState("");
+  const [intelWebsite, setIntelWebsite] = useState("");
+  const [intelEmail, setIntelEmail] = useState("");
+  const [intelContactPage, setIntelContactPage] = useState("");
+  const [intelCover, setIntelCover] = useState("");
+  const [savingIntel, setSavingIntel] = useState(false);
 
   // Discovery filter controls
   const [discoveryCategory, setDiscoveryCategory] = useState("all");
@@ -210,11 +232,89 @@ export default function AdminOpportunities() {
     }
   };
 
+  const handleOpenReviewIntel = (rec: OpportunityIntelRecord) => {
+    setSelectedIntel(rec);
+    setIntelName(rec.opportunityName || "");
+    setIntelProvider(rec.provider || "");
+    setIntelCategory(rec.category || "Internship");
+    setIntelCountry(rec.country || "Ghana");
+    setIntelLocation(rec.location || "");
+    setIntelLocationMode(rec.locationMode || "Remote");
+    setIntelDescription(rec.description || "");
+    setIntelEligibility(rec.eligibility || "");
+    setIntelRequirements(rec.requirements || "");
+    setIntelSkills(rec.requiredSkills || "");
+    setIntelRelevance(rec.careerRelevance || "");
+    setIntelFunding(rec.funding || "");
+    setIntelDuration(rec.duration || "");
+    setIntelDeadline(rec.applicationDeadline || "");
+    setIntelAppUrl(rec.officialApplicationUrl || rec.sourceUrl || "");
+    setIntelWebsite(rec.officialWebsiteUrl || "");
+    setIntelEmail(rec.contactEmail || "");
+    setIntelContactPage(rec.contactPage || "");
+    setIntelCover(rec.coverImage || "");
+    setReviewModalOpen(true);
+  };
+
+  const handleSaveIntelEdits = async () => {
+    if (!selectedIntel) return;
+    setSavingIntel(true);
+    try {
+      await updateIntelRecord(selectedIntel.id, {
+        opportunityName: intelName,
+        provider: intelProvider,
+        category: intelCategory,
+        country: intelCountry,
+        location: intelLocation,
+        locationMode: intelLocationMode,
+        description: intelDescription,
+        eligibility: intelEligibility,
+        requirements: intelRequirements,
+        requiredSkills: intelSkills,
+        careerRelevance: intelRelevance,
+        funding: intelFunding,
+        duration: intelDuration,
+        applicationDeadline: intelDeadline,
+        officialApplicationUrl: intelAppUrl,
+        officialWebsiteUrl: intelWebsite,
+        contactEmail: intelEmail,
+        contactPage: intelContactPage,
+        coverImage: intelCover,
+      });
+      toast.success("Opportunity intelligence edits saved in real-time!");
+    } catch (err) {
+      toast.error("Could not save intelligence edits.");
+    } finally {
+      setSavingIntel(false);
+    }
+  };
+
   // Publish discovered intel
   const handlePublishIntel = async (intel: OpportunityIntelRecord) => {
     try {
+      await updateIntelRecord(intel.id, {
+        opportunityName: intelName || intel.opportunityName,
+        provider: intelProvider || intel.provider,
+        category: intelCategory || intel.category,
+        country: intelCountry || intel.country,
+        location: intelLocation || intel.location,
+        locationMode: intelLocationMode || intel.locationMode,
+        description: intelDescription || intel.description,
+        eligibility: intelEligibility || intel.eligibility,
+        requirements: intelRequirements || intel.requirements,
+        requiredSkills: intelSkills || intel.requiredSkills,
+        careerRelevance: intelRelevance || intel.careerRelevance,
+        funding: intelFunding || intel.funding,
+        duration: intelDuration || intel.duration,
+        applicationDeadline: intelDeadline || intel.applicationDeadline,
+        officialApplicationUrl: intelAppUrl || intel.officialApplicationUrl,
+        officialWebsiteUrl: intelWebsite || intel.officialWebsiteUrl,
+        contactEmail: intelEmail || intel.contactEmail,
+        contactPage: intelContactPage || intel.contactPage,
+        coverImage: intelCover || intel.coverImage,
+      });
       await publishOpportunityIntel(intel.id);
-      toast.success(`Published "${intel.opportunityName}" to learner portal!`);
+      toast.success(`Published "${intelName || intel.opportunityName}" to learner portal!`);
       setReviewModalOpen(false);
       setSelectedIntel(null);
     } catch (err: any) {
@@ -503,10 +603,7 @@ export default function AdminOpportunities() {
                     </Button>
                     <Button
                       variant="outline"
-                      onClick={() => {
-                        setSelectedIntel(rec);
-                        setReviewModalOpen(true);
-                      }}
+                      onClick={() => handleOpenReviewIntel(rec)}
                       className="h-7 px-1.5 text-[10px] font-semibold border-slate-300 text-slate-700 hover:bg-slate-50"
                     >
                       <Eye className="h-3 w-3" />
@@ -728,51 +825,173 @@ export default function AdminOpportunities() {
 
       {/* Review Intel Modal */}
       <Dialog open={reviewModalOpen} onOpenChange={setReviewModalOpen}>
-        <DialogContent className="sm:max-w-xl bg-white p-6 rounded-3xl">
+        <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-serif text-lg font-bold text-slate-900">
-              Review Discovered Opportunity Record
+              Review & Edit Dipa Opportunity Discovery
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-500">
-              Dipa Discovery fetched this record online. Review provider info and publish.
+              Edit opportunity intelligence live before saving or publishing to the learner portal.
             </DialogDescription>
           </DialogHeader>
 
           {selectedIntel && (
             <div className="space-y-4 pt-2 text-xs">
-              <div className="bg-slate-50 p-4 rounded-2xl space-y-2 border border-slate-200">
-                <p className="font-bold text-sm text-slate-900">{selectedIntel.opportunityName}</p>
-                <p className="font-semibold text-purple-900">{selectedIntel.provider}</p>
-                <p className="text-slate-600">{selectedIntel.category} • {selectedIntel.country} ({selectedIntel.locationMode})</p>
-                <p className="text-slate-700 leading-relaxed pt-1 border-t border-slate-200/80">{selectedIntel.description}</p>
+              <div className="flex justify-between items-center bg-slate-100 p-3 rounded-lg border">
+                <span className="font-bold text-slate-700">Intel Record ID: {selectedIntel.id}</span>
+                <Badge className="bg-amber-100 text-amber-900 border-amber-300 text-xs font-bold">
+                  {selectedIntel.confidence}% Confidence
+                </Badge>
               </div>
 
-              <div className="space-y-1 bg-amber-50/80 p-3 rounded-xl border border-amber-200/60 text-amber-900">
-                <p className="font-bold">Official Application Link:</p>
-                <a
-                  href={selectedIntel.officialApplicationUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-amber-800 underline break-all font-mono"
-                >
-                  {selectedIntel.officialApplicationUrl}
-                </a>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Opportunity Name *</Label>
+                  <Input value={intelName} onChange={(e) => setIntelName(e.target.value)} className="h-9 text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Provider / Organization *</Label>
+                  <Input value={intelProvider} onChange={(e) => setIntelProvider(e.target.value)} className="h-9 text-xs" />
+                </div>
               </div>
 
-              <DialogFooter className="pt-3 gap-2">
+              <div className="grid gap-3 sm:grid-cols-4">
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Category</Label>
+                  <Select value={intelCategory} onValueChange={setIntelCategory}>
+                    <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {OPPORTUNITY_CATEGORIES.map((c) => (
+                        <SelectItem key={c} value={c} className="text-xs">{c}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Country</Label>
+                  <Input value={intelCountry} onChange={(e) => setIntelCountry(e.target.value)} className="h-9 text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Location / City</Label>
+                  <Input value={intelLocation} onChange={(e) => setIntelLocation(e.target.value)} className="h-9 text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Location Mode</Label>
+                  <Select value={intelLocationMode} onValueChange={setIntelLocationMode}>
+                    <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {LOCATION_MODES.map((m) => (
+                        <SelectItem key={m} value={m} className="text-xs">{m}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="font-bold text-slate-800">Cover Image URL</Label>
+                <div className="flex gap-2 items-center">
+                  <Input value={intelCover} onChange={(e) => setIntelCover(e.target.value)} placeholder="https://..." className="h-9 text-xs flex-1" />
+                  <label className="cursor-pointer bg-slate-200 hover:bg-slate-300 px-3 py-2 rounded-md text-xs font-semibold flex items-center gap-1">
+                    <UploadCloud className="h-3.5 w-3.5" /> Upload File
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          try {
+                            const url = await uploadCover(file);
+                            if (url) {
+                              setIntelCover(url);
+                              toast.success("Cover image uploaded!");
+                            }
+                          } catch (err) {
+                            toast.error("Upload failed.");
+                          }
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+                {intelCover && (
+                  <div className="mt-1 relative h-24 w-full rounded-lg overflow-hidden border">
+                    <img src={intelCover} alt="Cover preview" className="w-full h-full object-cover" />
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <Label className="font-bold text-slate-800">Opportunity Overview Description</Label>
+                <Textarea value={intelDescription} onChange={(e) => setIntelDescription(e.target.value)} className="min-h-[70px] text-xs" />
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Eligibility Criteria</Label>
+                  <Textarea value={intelEligibility} onChange={(e) => setIntelEligibility(e.target.value)} className="min-h-[50px] text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Application Requirements</Label>
+                  <Textarea value={intelRequirements} onChange={(e) => setIntelRequirements(e.target.value)} className="min-h-[50px] text-xs" />
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Funding / Stipend</Label>
+                  <Input value={intelFunding} onChange={(e) => setIntelFunding(e.target.value)} className="h-9 text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Duration</Label>
+                  <Input value={intelDuration} onChange={(e) => setIntelDuration(e.target.value)} className="h-9 text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Application Deadline</Label>
+                  <Input value={intelDeadline} onChange={(e) => setIntelDeadline(e.target.value)} placeholder="YYYY-MM-DD" className="h-9 text-xs" />
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Official Application URL *</Label>
+                  <Input value={intelAppUrl} onChange={(e) => setIntelAppUrl(e.target.value)} className="h-9 text-xs font-mono" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Official Provider Website</Label>
+                  <Input value={intelWebsite} onChange={(e) => setIntelWebsite(e.target.value)} className="h-9 text-xs font-mono" />
+                </div>
+              </div>
+
+              <DialogFooter className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                 <Button
+                  type="button"
                   variant="outline"
-                  onClick={() => setReviewModalOpen(false)}
-                  className="h-9 text-xs"
+                  disabled={savingIntel}
+                  onClick={handleSaveIntelEdits}
+                  className="h-9 text-xs font-bold border-blue-300 text-blue-700 hover:bg-blue-50"
                 >
-                  Close
+                  {savingIntel ? "Saving Edits..." : "Save Intel Changes"}
                 </Button>
-                <Button
-                  onClick={() => handlePublishIntel(selectedIntel)}
-                  className="h-9 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1"
-                >
-                  <CheckCircle2 className="h-4 w-4" /> Publish to Learner View
-                </Button>
+
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setReviewModalOpen(false)}
+                    className="h-9 text-xs font-semibold"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => handlePublishIntel(selectedIntel)}
+                    className="h-9 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1"
+                  >
+                    <CheckCircle2 className="h-4 w-4" /> Publish to Learner View
+                  </Button>
+                </div>
               </DialogFooter>
             </div>
           )}

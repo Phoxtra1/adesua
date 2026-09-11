@@ -41,9 +41,11 @@ export default function AdminScholarshipsIntel() {
   const scholarships = useApp((s) => s.scholarships);
   const runDipaScan = useApp((s) => s.runDipaIntelScan);
   const updateIntelStatus = useApp((s) => s.updateScholarshipIntelStatus);
+  const updateIntelRecord = useApp((s) => s.updateScholarshipIntelRecord);
   const removeIntelRecord = useApp((s) => s.removeScholarshipIntel);
   const createFromIntel = useApp((s) => s.createScholarshipFromIntel);
   const applyUpdateFromIntel = useApp((s) => s.applyIntelUpdateToScholarship);
+  const uploadCover = useApp((s) => s.uploadCover);
 
   const [scanning, setScanning] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -56,10 +58,24 @@ export default function AdminScholarshipsIntel() {
   // Idempotence & Processing Lock
   const [actionProcessingId, setActionProcessingId] = useState<string | null>(null);
 
-  // Review Modal State
+  // Review Modal State & Editable Fields
   const [activeIntel, setActiveIntel] = useState<ScholarshipIntelRecord | null>(null);
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [adminNotes, setAdminNotes] = useState("");
+  const [intelTitle, setIntelTitle] = useState("");
+  const [intelProvider, setIntelProvider] = useState("");
+  const [intelInstitution, setIntelInstitution] = useState("");
+  const [intelCountry, setIntelCountry] = useState("Ghana");
+  const [intelDegreeLevel, setIntelDegreeLevel] = useState("");
+  const [intelProgrammes, setIntelProgrammes] = useState("");
+  const [intelDescription, setIntelDescription] = useState("");
+  const [intelFunding, setIntelFunding] = useState("");
+  const [intelEligibility, setIntelEligibility] = useState("");
+  const [intelOpeningDate, setIntelOpeningDate] = useState("");
+  const [intelDeadline, setIntelDeadline] = useState("");
+  const [intelWebsite, setIntelWebsite] = useState("");
+  const [intelCover, setIntelCover] = useState("");
+  const [savingIntel, setSavingIntel] = useState(false);
 
   const handleRunScan = async () => {
     setScanning(true);
@@ -94,14 +110,71 @@ export default function AdminScholarshipsIntel() {
   const handleOpenReview = (record: ScholarshipIntelRecord) => {
     setActiveIntel(record);
     setAdminNotes(record.reviewNotes || "");
+    setIntelTitle(record.scholarshipTitle || "");
+    setIntelProvider(record.provider || "");
+    setIntelInstitution(record.institution || "");
+    setIntelCountry(record.country || "Ghana");
+    setIntelDegreeLevel(record.degreeLevel || "");
+    setIntelProgrammes(record.academicProgrammes || "");
+    setIntelDescription(record.description || "");
+    setIntelFunding(record.fundingCoverage || "");
+    setIntelEligibility(record.eligibilityRequirements || "");
+    setIntelOpeningDate(record.openingDate || "");
+    setIntelDeadline(record.applicationDeadline || "");
+    setIntelWebsite(record.officialApplicationUrl || record.sourceUrl || "");
+    setIntelCover(record.coverImage || "");
     setReviewModalOpen(true);
+  };
+
+  const handleSaveIntelEdits = async () => {
+    if (!activeIntel) return;
+    setSavingIntel(true);
+    try {
+      await updateIntelRecord(activeIntel.id, {
+        scholarshipTitle: intelTitle,
+        provider: intelProvider,
+        institution: intelInstitution,
+        country: intelCountry,
+        degreeLevel: intelDegreeLevel,
+        academicProgrammes: intelProgrammes,
+        description: intelDescription,
+        fundingCoverage: intelFunding,
+        eligibilityRequirements: intelEligibility,
+        openingDate: intelOpeningDate,
+        applicationDeadline: intelDeadline,
+        officialApplicationUrl: intelWebsite,
+        coverImage: intelCover,
+        reviewNotes: adminNotes,
+      });
+      toast.success("Scholarship intelligence edits saved in real-time!");
+    } catch (err) {
+      toast.error("Could not save intelligence edits.");
+    } finally {
+      setSavingIntel(false);
+    }
   };
 
   const handleUpdateStatus = async (recordId: string, status: IntelStatus) => {
     if (actionProcessingId) return;
     setActionProcessingId(recordId);
     try {
-      await updateIntelStatus(recordId, status, adminNotes);
+      await updateIntelRecord(recordId, {
+        scholarshipTitle: intelTitle,
+        provider: intelProvider,
+        institution: intelInstitution,
+        country: intelCountry,
+        degreeLevel: intelDegreeLevel,
+        academicProgrammes: intelProgrammes,
+        description: intelDescription,
+        fundingCoverage: intelFunding,
+        eligibilityRequirements: intelEligibility,
+        openingDate: intelOpeningDate,
+        applicationDeadline: intelDeadline,
+        officialApplicationUrl: intelWebsite,
+        coverImage: intelCover,
+        reviewNotes: adminNotes,
+        status,
+      });
       toast.success(`Intelligence record status updated to ${status.replace("_", " ")}`);
       setReviewModalOpen(false);
     } catch (err) {
@@ -129,6 +202,22 @@ export default function AdminScholarshipsIntel() {
     if (actionProcessingId) return;
     setActionProcessingId(record.id);
     try {
+      await updateIntelRecord(record.id, {
+        scholarshipTitle: intelTitle,
+        provider: intelProvider,
+        institution: intelInstitution,
+        country: intelCountry,
+        degreeLevel: intelDegreeLevel,
+        academicProgrammes: intelProgrammes,
+        description: intelDescription,
+        fundingCoverage: intelFunding,
+        eligibilityRequirements: intelEligibility,
+        openingDate: intelOpeningDate,
+        applicationDeadline: intelDeadline,
+        officialApplicationUrl: intelWebsite,
+        coverImage: intelCover,
+        reviewNotes: adminNotes,
+      });
       const newSchol = await createFromIntel(record.id);
       if (newSchol) {
         toast.success(`Scholarship approved & published! Live on Scholarship Catalog.`);
@@ -145,6 +234,22 @@ export default function AdminScholarshipsIntel() {
     if (actionProcessingId) return;
     setActionProcessingId(record.id);
     try {
+      await updateIntelRecord(record.id, {
+        scholarshipTitle: intelTitle,
+        provider: intelProvider,
+        institution: intelInstitution,
+        country: intelCountry,
+        degreeLevel: intelDegreeLevel,
+        academicProgrammes: intelProgrammes,
+        description: intelDescription,
+        fundingCoverage: intelFunding,
+        eligibilityRequirements: intelEligibility,
+        openingDate: intelOpeningDate,
+        applicationDeadline: intelDeadline,
+        officialApplicationUrl: intelWebsite,
+        coverImage: intelCover,
+        reviewNotes: adminNotes,
+      });
       const updated = await applyUpdateFromIntel(record.id);
       if (updated) {
         toast.success(`Updated existing scholarship "${updated.name}" with verified intelligence data!`);
@@ -577,15 +682,16 @@ export default function AdminScholarshipsIntel() {
                 {getStatusBadge(activeIntel.status)}
               </div>
               <DialogTitle className="font-serif text-lg font-bold text-slate-900">
-                {activeIntel.scholarshipTitle}
+                Review & Edit Dipa Scholarship Discovery
               </DialogTitle>
               <DialogDescription className="text-xs">
-                {activeIntel.provider} • {activeIntel.institution} ({activeIntel.country})
+                Edit scholarship intelligence live before saving or publishing to the catalog.
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-4 text-xs">
-              <div className="flex justify-end">
+              <div className="flex justify-between items-center bg-slate-100 p-3 rounded-lg border">
+                <span className="font-bold text-slate-700">Intel Record ID: {activeIntel.id}</span>
                 <Button
                   size="sm"
                   onClick={() => handleCopyDetails(activeIntel)}
@@ -595,108 +701,168 @@ export default function AdminScholarshipsIntel() {
                 </Button>
               </div>
 
-              <div className="bg-slate-50 p-4 rounded-xl border space-y-2">
-                <span className="font-bold text-slate-800">Scholarship Description:</span>
-                <p className="text-slate-700 leading-relaxed">{activeIntel.description}</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Scholarship Title *</Label>
+                  <Input value={intelTitle} onChange={(e) => setIntelTitle(e.target.value)} className="h-9 text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Provider / Organization *</Label>
+                  <Input value={intelProvider} onChange={(e) => setIntelProvider(e.target.value)} className="h-9 text-xs" />
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Institution</Label>
+                  <Input value={intelInstitution} onChange={(e) => setIntelInstitution(e.target.value)} className="h-9 text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Country / Location</Label>
+                  <Input value={intelCountry} onChange={(e) => setIntelCountry(e.target.value)} className="h-9 text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Degree Level</Label>
+                  <Input value={intelDegreeLevel} onChange={(e) => setIntelDegreeLevel(e.target.value)} className="h-9 text-xs" />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="font-bold text-slate-800">Cover Image URL</Label>
+                <div className="flex gap-2 items-center">
+                  <Input value={intelCover} onChange={(e) => setIntelCover(e.target.value)} placeholder="https://..." className="h-9 text-xs flex-1" />
+                  <label className="cursor-pointer bg-slate-200 hover:bg-slate-300 px-3 py-2 rounded-md text-xs font-semibold flex items-center gap-1">
+                    <UploadCloud className="h-3.5 w-3.5" /> Upload File
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          try {
+                            const url = await uploadCover(file);
+                            if (url) {
+                              setIntelCover(url);
+                              toast.success("Cover image uploaded!");
+                            }
+                          } catch (err) {
+                            toast.error("Upload failed.");
+                          }
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+                {intelCover && (
+                  <div className="mt-1 relative h-24 w-full rounded-lg overflow-hidden border">
+                    <img src={intelCover} alt="Cover preview" className="w-full h-full object-cover" />
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1">
-                <span className="font-bold text-slate-800">Requirements & Eligibility:</span>
-                <p className="bg-slate-50 p-3 rounded-lg border text-slate-700">{activeIntel.eligibilityRequirements}</p>
+                <Label className="font-bold text-slate-800">Scholarship Description</Label>
+                <Textarea value={intelDescription} onChange={(e) => setIntelDescription(e.target.value)} className="min-h-[70px] text-xs" />
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2 bg-slate-50 p-4 rounded-xl border">
-                <div>
-                  <span className="font-bold text-slate-700">Funding & Benefits:</span>
-                  <p className="text-emerald-700 font-bold">{activeIntel.fundingCoverage}</p>
-                </div>
-                <div>
-                  <span className="font-bold text-slate-700">Covered Academic Programmes:</span>
-                  <p className="text-slate-900 font-semibold">{activeIntel.academicProgrammes}</p>
-                </div>
+              <div className="space-y-1">
+                <Label className="font-bold text-slate-800">Requirements & Eligibility</Label>
+                <Textarea value={intelEligibility} onChange={(e) => setIntelEligibility(e.target.value)} className="min-h-[60px] text-xs" />
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2 bg-slate-50 p-4 rounded-xl border">
-                <div>
-                  <span className="font-bold text-slate-700">Opening Date:</span>
-                  <p className="text-slate-900">{formatDate(activeIntel.openingDate)}</p>
-                </div>
-                <div>
-                  <span className="font-bold text-slate-700">Closing Deadline:</span>
-                  <p className="text-slate-900">{formatDate(activeIntel.applicationDeadline)}</p>
-                </div>
-              </div>
-
-              {activeIntel.languageProficiencyRequirement && (
+              <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <span className="font-bold text-slate-800">Language & Proficiency Requirements:</span>
-                  <p className="bg-slate-50 p-3 rounded-lg border text-slate-700">{activeIntel.languageProficiencyRequirement}</p>
+                  <Label className="font-bold text-slate-800">Funding Coverage</Label>
+                  <Input value={intelFunding} onChange={(e) => setIntelFunding(e.target.value)} className="h-9 text-xs" />
                 </div>
-              )}
-
-              {activeIntel.officialApplicationUrl && (
                 <div className="space-y-1">
-                  <span className="font-bold text-slate-800">Official Portal Link:</span>
-                  <a href={activeIntel.officialApplicationUrl} target="_blank" rel="noreferrer" className="text-blue-600 font-bold hover:underline flex items-center gap-1 mt-0.5">
-                    {activeIntel.officialApplicationUrl} <ExternalLink className="h-3 w-3" />
-                  </a>
+                  <Label className="font-bold text-slate-800">Covered Academic Programmes</Label>
+                  <Input value={intelProgrammes} onChange={(e) => setIntelProgrammes(e.target.value)} className="h-9 text-xs" />
                 </div>
-              )}
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Opening Date</Label>
+                  <Input value={intelOpeningDate} onChange={(e) => setIntelOpeningDate(e.target.value)} placeholder="YYYY-MM-DD" className="h-9 text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Closing Deadline</Label>
+                  <Input value={intelDeadline} onChange={(e) => setIntelDeadline(e.target.value)} placeholder="YYYY-MM-DD" className="h-9 text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Official Portal Link</Label>
+                  <Input value={intelWebsite} onChange={(e) => setIntelWebsite(e.target.value)} placeholder="https://..." className="h-9 text-xs" />
+                </div>
+              </div>
 
               <div className="space-y-1.5 pt-2 border-t">
-                <label htmlFor="admin-notes-dialog" className="font-bold text-slate-800">
+                <Label htmlFor="admin-notes-dialog" className="font-bold text-slate-800">
                   Administrator Notes
-                </label>
+                </Label>
                 <Textarea
                   id="admin-notes-dialog"
                   value={adminNotes}
                   onChange={(e) => setAdminNotes(e.target.value)}
-                  placeholder="Record internal notes..."
-                  className="min-h-[60px] text-xs"
+                  placeholder="Record internal review notes..."
+                  className="min-h-[50px] text-xs"
                 />
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t">
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={actionProcessingId === activeIntel.id}
-                  onClick={() => handleUpdateStatus(activeIntel.id, "REJECTED")}
-                  className="text-xs font-semibold text-rose-700 disabled:opacity-50"
+                  disabled={savingIntel || actionProcessingId === activeIntel.id}
+                  onClick={handleSaveIntelEdits}
+                  className="text-xs font-bold border-blue-300 text-blue-700 hover:bg-blue-50"
                 >
-                  Reject
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={actionProcessingId === activeIntel.id}
-                  onClick={() => handleUpdateStatus(activeIntel.id, "REVIEW_LATER")}
-                  className="text-xs font-semibold text-indigo-700 disabled:opacity-50"
-                >
-                  Save for Later
+                  {savingIntel ? "Saving Edits..." : "Save Intel Changes"}
                 </Button>
 
-                {activeIntel.detectionType === "NEW" && (
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
+                    variant="outline"
                     size="sm"
                     disabled={actionProcessingId === activeIntel.id}
-                    onClick={() => handleCreateScholarship(activeIntel)}
-                    className="text-xs font-bold bg-emerald-600 text-white disabled:opacity-50"
+                    onClick={() => handleUpdateStatus(activeIntel.id, "REJECTED")}
+                    className="text-xs font-semibold text-rose-700 disabled:opacity-50"
                   >
-                    {actionProcessingId === activeIntel.id ? "Publishing..." : "Approve & Publish to Catalog"}
+                    Reject
                   </Button>
-                )}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={actionProcessingId === activeIntel.id}
+                    onClick={() => handleUpdateStatus(activeIntel.id, "REVIEW_LATER")}
+                    className="text-xs font-semibold text-indigo-700 disabled:opacity-50"
+                  >
+                    Save for Later
+                  </Button>
 
-                {activeIntel.detectionType === "UPDATE" && activeIntel.existingScholarshipId && (
-                  <Button
-                    size="sm"
-                    disabled={actionProcessingId === activeIntel.id}
-                    onClick={() => handleApplyUpdate(activeIntel)}
-                    className="text-xs font-bold bg-amber-600 text-white disabled:opacity-50"
-                  >
-                    {actionProcessingId === activeIntel.id ? "Updating..." : "Apply Update to Catalog Entry"}
-                  </Button>
-                )}
+                  {activeIntel.detectionType === "NEW" && (
+                    <Button
+                      size="sm"
+                      disabled={actionProcessingId === activeIntel.id}
+                      onClick={() => handleCreateScholarship(activeIntel)}
+                      className="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
+                    >
+                      {actionProcessingId === activeIntel.id ? "Publishing..." : "Approve & Publish to Catalog"}
+                    </Button>
+                  )}
+
+                  {activeIntel.detectionType === "UPDATE" && activeIntel.existingScholarshipId && (
+                    <Button
+                      size="sm"
+                      disabled={actionProcessingId === activeIntel.id}
+                      onClick={() => handleApplyUpdate(activeIntel)}
+                      className="text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white disabled:opacity-50"
+                    >
+                      {actionProcessingId === activeIntel.id ? "Updating..." : "Apply Update to Catalog Entry"}
+                    </Button>
+                  )}
+                </div>
               </div>
             </div>
           </DialogContent>

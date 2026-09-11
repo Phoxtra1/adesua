@@ -423,6 +423,7 @@ export const dipaOpportunityIntelService = {
       category: intel.category,
       country: intel.country,
       location: intel.location,
+      cover: intel.coverImage || undefined,
       locationMode: intel.locationMode || "Remote",
       description: enriched.description,
       eligibility: enriched.eligibility,
@@ -453,6 +454,7 @@ export const dipaOpportunityIntelService = {
     if (intel.category) updated.category = intel.category;
     if (intel.country) updated.country = intel.country;
     if (intel.location) updated.location = intel.location;
+    if (intel.coverImage) updated.cover = intel.coverImage;
     if (intel.locationMode) updated.locationMode = intel.locationMode;
     if (intel.description) updated.description = enriched.description;
     if (intel.eligibility) updated.eligibility = enriched.eligibility;
