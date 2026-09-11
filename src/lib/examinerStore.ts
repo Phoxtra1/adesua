@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { appwrite, appwriteClient, APPWRITE_DATABASE_ID } from "./appwrite";
+import { appwrite, appwriteClient, account, APPWRITE_DATABASE_ID } from "./appwrite";
 import type {
   ExaminerUser,
   ExaminerRole,
@@ -394,6 +394,12 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
     set({ currentExaminer: user, currentOrganization: org, currentSubscription: sub });
     saveStorageItem(STORAGE_SESSION_EXAMINER_KEY, user);
+    
+    // Connect Appwrite Auth session for persistent login across browser restarts
+    const userEmail = user.email || `${user.examinerId.toLowerCase()}@adesua.internal`;
+    const userPassword = user.pin.trim().length === 6 ? `Adesua#${user.pin.trim()}!Ex` : user.pin.trim();
+    void account.createEmailPasswordSession(userEmail, userPassword).catch(() => {});
+
     get().logAction("LOGIN", `Examiner ${user.name} logged into system.`, user.examinerId, user.name);
     return { success: true };
   },
@@ -405,6 +411,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     }
     set({ currentExaminer: null, currentOrganization: null, currentSubscription: null });
     saveStorageItem(STORAGE_SESSION_EXAMINER_KEY, null);
+    void appwrite.logout().catch(() => {});
   },
 
   registerExaminer: ({ name, email, pin, organizationName, isSchoolSetup }) => {
@@ -467,10 +474,19 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     });
 
     saveStorageItem(STORAGE_SESSION_EXAMINER_KEY, newUser);
+
+    // Save live document to Appwrite Self-Host Database & Appwrite Auth
     void appwrite.createDocument("examiner_users", newUser, newUser.id).catch(() => {});
     if (newOrg) {
       void appwrite.createDocument("examiner_organizations", newOrg, newOrg.id).catch(() => {});
     }
+
+    const appwriteEmail = email?.trim() || `${newExaminerId.toLowerCase()}@adesua.internal`;
+    const appwritePassword = cleanPin.length === 6 ? `Adesua#${cleanPin}!Ex` : cleanPin;
+    void account.create(newUser.id, appwriteEmail, appwritePassword, newUser.name)
+      .then(() => account.createEmailPasswordSession(appwriteEmail, appwritePassword))
+      .catch(() => {});
+
     get().logAction("REGISTER", `Registered new ${role} ${newUser.name} (${newExaminerId})`, newExaminerId, newUser.name);
 
     return { success: true, user: newUser };
