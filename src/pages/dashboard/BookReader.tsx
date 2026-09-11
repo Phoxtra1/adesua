@@ -32,52 +32,38 @@ export default function BookReader() {
 
   const book = books.find((b) => b.id === id);
 
-  // Helper to check if a string is a full HTTP/HTTPS/blob URL
-  const isHttpUrl = (str?: string | null): boolean => {
-    if (!str) return false;
-    return (
-      str.startsWith("http://") ||
-      str.startsWith("https://") ||
-      str.startsWith("blob:") ||
-      str.startsWith("data:")
-    );
-  };
-
-  // Helper to check if a string looks like a valid Appwrite storage file ID (e.g. "65e8a90123...")
-  const isAppwriteFileId = (str?: string | null): boolean => {
-    if (!str) return false;
-    const s = str.trim();
-    if (s.length < 5 || s.length > 36 || s.includes(" ") || s.includes("/")) return false;
-    if (/\.(epub|pdf|docx?|pptx?|xlsx?|txt|zip)$/i.test(s)) return false;
-    return /^[a-zA-Z0-9._-]+$/.test(s);
-  };
-
   // Authoritative document URL resolution
   const documentUrl = useMemo(() => {
     if (!book) return null;
-    const candidates = [
-      book.externalUrl,
-      (book as any).filePath,
-      book.fileName,
-    ].filter(Boolean) as string[];
+    const rawUrl = book.externalUrl || book.fileName || null;
+    if (!rawUrl) return null;
 
-    // 1. Check if any field is already a full HTTP URL
-    for (const rawUrl of candidates) {
-      if (isHttpUrl(rawUrl)) return rawUrl;
+    if (
+      rawUrl.startsWith("http://") ||
+      rawUrl.startsWith("https://") ||
+      rawUrl.startsWith("blob:") ||
+      rawUrl.startsWith("data:")
+    ) {
+      return rawUrl;
     }
 
-    // 2. Check if any candidate is a raw Appwrite storage file ID
-    for (const rawUrl of candidates) {
-      if (isAppwriteFileId(rawUrl)) {
-        const appwriteUrl = appwrite.getFileViewUrl("materials", rawUrl);
-        if (appwriteUrl) return appwriteUrl;
-      }
+    if (rawUrl.length > 3 && !rawUrl.includes("/")) {
+      const appwriteUrl = appwrite.getFileViewUrl("materials", rawUrl);
+      if (appwriteUrl) return appwriteUrl;
     }
 
-    return null;
+    return rawUrl;
   }, [book]);
 
-  const isValidHttpUrl = useMemo(() => isHttpUrl(documentUrl), [documentUrl]);
+  const isValidHttpUrl = useMemo(() => {
+    if (!documentUrl) return false;
+    return (
+      documentUrl.startsWith("http://") ||
+      documentUrl.startsWith("https://") ||
+      documentUrl.startsWith("blob:") ||
+      documentUrl.startsWith("data:")
+    );
+  }, [documentUrl]);
 
   /**
    * Format is derived from the ORIGINAL uploaded file name first (e.g.
@@ -85,7 +71,7 @@ export default function BookReader() {
    * the URL alone made every EPUB fall back to the download card.
    */
   const fileKind = useMemo(() => {
-    const candidates = [book?.fileName, (book as any)?.filePath, book?.externalUrl, documentUrl].filter(Boolean) as string[];
+    const candidates = [book?.fileName, book?.externalUrl, documentUrl].filter(Boolean) as string[];
     for (const c of candidates) {
       const m = c.toLowerCase().match(/\.(epub|pdf|docx?|txt|pptx?|xlsx?)(?:$|[?#])/);
       if (m) return m[1];
@@ -117,20 +103,18 @@ export default function BookReader() {
   const [activeChapterIdx, setActiveChapterIdx] = useState(0);
 
   useEffect(() => {
-    if (isEpub) {
+    if (isEpub && isValidHttpUrl) {
       setViewMode("epub");
     } else if (isOfficeDoc && isValidHttpUrl) {
       setViewMode("google");
-    } else if (isPdf && isValidHttpUrl) {
-      setViewMode("native");
-    } else if (book?.lessons?.length || book?.raw) {
+    } else if (!isValidHttpUrl && (book?.lessons?.length || book?.raw)) {
       setViewMode("text");
-    } else if (isValidHttpUrl) {
-      setViewMode("native");
-    } else {
+    } else if (!isValidHttpUrl) {
       setViewMode("workspace");
+    } else {
+      setViewMode("native");
     }
-  }, [isEpub, isPdf, isOfficeDoc, isValidHttpUrl, book]);
+  }, [isEpub, isOfficeDoc, isValidHttpUrl, book]);
 
   /**
    * EPUB files are fetched as raw data. Passing the storage link straight to
@@ -139,27 +123,14 @@ export default function BookReader() {
    */
   useEffect(() => {
     let cancelled = false;
-    if (!isEpub || !documentUrl) {
+    if (!isEpub || !isValidHttpUrl || !documentUrl) {
       setEpubData(null);
       setEpubError(null);
       return;
     }
-    if (!isValidHttpUrl) {
-      setEpubData(null);
-      setEpubLoading(false);
-      setEpubError("No storage file URL attached to this EPUB entry.");
-      return;
-    }
     setEpubLoading(true);
     setEpubError(null);
-
-    const headers: Record<string, string> = {};
-    const host = appwrite.getHostInfo();
-    if (documentUrl.includes(host.endpoint) || documentUrl.includes("appwrite") || documentUrl.includes("phoxtra.com")) {
-      headers["X-Appwrite-Project"] = host.projectId;
-    }
-
-    fetch(documentUrl, { headers, mode: "cors" })
+    fetch(documentUrl, { mode: "cors" })
       .then((res) => {
         if (!res.ok) throw new Error(`Server responded ${res.status}`);
         return res.arrayBuffer();
@@ -487,27 +458,14 @@ export default function BookReader() {
                     Opening book…
                   </div>
                 ) : epubError && !epubData ? (
-                  <div className="h-full w-full flex flex-col items-center justify-center gap-3 p-8 text-center bg-slate-50/80">
-                    <p className="text-sm font-bold text-slate-800">This book file could not be opened</p>
-                    <p className="text-xs text-slate-500 max-w-md leading-relaxed">{epubError}</p>
-                    <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-                      {(book.lessons?.length || book.raw) && (
-                        <Button
-                          size="sm"
-                          className="action-bg text-xs font-bold"
-                          onClick={() => setViewMode("text")}
-                        >
-                          Switch to Reader Text View 📖
-                        </Button>
-                      )}
-                      {documentUrl && (
-                        <a href={documentUrl} target="_blank" rel="noopener noreferrer">
-                          <Button size="sm" variant="outline" className="text-xs font-semibold">
-                            Open file directly
-                          </Button>
-                        </a>
-                      )}
-                    </div>
+                  <div className="h-full w-full flex flex-col items-center justify-center gap-3 p-8 text-center">
+                    <p className="text-sm font-semibold text-slate-800">This book file could not be opened</p>
+                    <p className="text-xs text-slate-500 max-w-sm">{epubError}</p>
+                    {documentUrl && (
+                      <a href={documentUrl} target="_blank" rel="noopener noreferrer">
+                        <Button size="sm" variant="outline" className="text-xs">Open file directly</Button>
+                      </a>
+                    )}
                   </div>
                 ) : (
                   <ReactReader
