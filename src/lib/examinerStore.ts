@@ -194,15 +194,8 @@ function loadStorageItem<T>(key: string, fallback: T): T {
     const raw = localStorage.getItem(key);
     if (raw !== null) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(fallback)) {
-        if (!Array.isArray(parsed)) return fallback;
-        const storedMap = new Map<string, any>(parsed.map((item: any) => [item.id, item]));
-        for (const item of fallback as any[]) {
-          if (!storedMap.has(item.id)) {
-            storedMap.set(item.id, item);
-          }
-        }
-        return Array.from(storedMap.values()) as unknown as T;
+      if (Array.isArray(parsed)) {
+        return parsed as unknown as T;
       }
       return parsed as T;
     }
@@ -234,60 +227,7 @@ const INITIAL_ORG: ExaminerOrganization = {
   createdAt: "2026-01-10T08:00:00Z",
 };
 
-const INITIAL_USERS: ExaminerUser[] = [
-  {
-    id: "usr-ex-101",
-    examinerId: "AS-9001X",
-    name: "Dr. Kwesi Appiah (Chief Examiner)",
-    email: "kwesi.appiah@standrews.edu.gh",
-    pin: "123456",
-    recoveryCode: "REC-9001-XYZ",
-    organizationId: "ORG-ST-ANDREWS-01",
-    organizationName: "St. Andrews Senior High School",
-    role: "chief_examiner",
-    status: "active",
-    createdAt: "2026-01-10T08:00:00Z",
-  },
-  {
-    id: "usr-ex-102",
-    examinerId: "AS-9002M",
-    name: "Mrs. Abena Osei (Mathematics Examiner)",
-    email: "abena.osei@standrews.edu.gh",
-    pin: "123456",
-    recoveryCode: "REC-9002-XYZ",
-    organizationId: "ORG-ST-ANDREWS-01",
-    organizationName: "St. Andrews Senior High School",
-    role: "examiner",
-    status: "active",
-    createdAt: "2026-01-12T09:30:00Z",
-  },
-  {
-    id: "usr-ex-103",
-    examinerId: "AS-9003S",
-    name: "Mr. Emmanuel Mensah (Scanner Operator)",
-    email: "emmanuel.m@standrews.edu.gh",
-    pin: "123456",
-    recoveryCode: "REC-9003-XYZ",
-    organizationId: "ORG-ST-ANDREWS-01",
-    organizationName: "St. Andrews Senior High School",
-    role: "scanner_operator",
-    status: "active",
-    createdAt: "2026-01-15T11:00:00Z",
-  },
-  {
-    id: "usr-ex-100",
-    examinerId: "AS-1000A",
-    name: "System Admin (Platform Manager)",
-    email: "examiner.admin@adesua.app",
-    pin: "999999",
-    recoveryCode: "REC-ADMIN-GLOBAL",
-    organizationId: "ORG-PLATFORM-GLOBAL",
-    organizationName: "Adesua Examiner Operations",
-    role: "platform_manager",
-    status: "active",
-    createdAt: "2026-01-01T00:00:00Z",
-  },
-];
+const INITIAL_USERS: ExaminerUser[] = [];
 
 const INITIAL_EXAM: Examination = {
   id: "EXAM-2026-MATH1",

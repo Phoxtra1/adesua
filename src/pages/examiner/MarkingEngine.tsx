@@ -30,7 +30,13 @@ export default function MarkingEngine() {
   const [selectedItemId, setSelectedItemId] = useState<string>(markingItems[0]?.id || "");
 
   const activeExam = examinations.find((e) => e.id === selectedExamId) || examinations[0];
-  const examItems = markingItems.filter((m) => m.examId === activeExam?.id);
+  const examItems = markingItems.filter((m) => {
+    if (m.examId !== activeExam?.id) return false;
+    if (currentExaminer?.role === "examiner") {
+      return !m.examinerId || m.examinerId === currentExaminer.examinerId || m.examinerId === currentExaminer.id;
+    }
+    return true;
+  });
   const activeItem = examItems.find((m) => m.id === selectedItemId) || examItems[0];
   const activeScript = scripts.find((s) => s.id === activeItem?.scriptId);
   const activeQuestion = activeExam?.questions.find((q) => q.id === activeItem?.questionId);

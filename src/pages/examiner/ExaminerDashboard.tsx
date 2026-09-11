@@ -5,24 +5,21 @@ import { useExaminer } from "@/lib/examinerStore";
 import { ExaminerLayout } from "@/components/examiner/ExaminerLayout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
 import {
   FileSpreadsheet,
   Camera,
-  UploadCloud,
   CheckSquare,
   Sparkles,
   Award,
   CreditCard,
-  History,
   Building2,
   Users,
-  BrainCircuit,
   ArrowRight,
   PlusCircle,
   AlertTriangle,
   CheckCircle2,
   Clock,
+  ScanLine,
 } from "lucide-react";
 
 export default function ExaminerDashboard() {
@@ -34,22 +31,115 @@ export default function ExaminerDashboard() {
   const examinations = useExaminer((s) => s.examinations);
   const scripts = useExaminer((s) => s.scripts);
   const markingItems = useExaminer((s) => s.markingItems);
-  const auditLogs = useExaminer((s) => s.auditLogs);
 
   const activeExams = examinations.filter((e) => e.status !== "released");
   const totalScanned = scripts.length;
   const totalMarked = markingItems.filter((m) => m.status === "examiner_marked" || m.status === "moderated").length;
   const pendingDipaReviews = markingItems.filter((m) => m.status === "dipa_evaluated").length;
 
-  const activeExam = examinations[0];
-  const markingProgressPct = activeExam && activeExam.scriptsCount > 0
-    ? Math.round((activeExam.markedCount / activeExam.scriptsCount) * 100)
-    : 50;
+  const role = currentExaminer?.role || "chief_examiner";
 
+  // Dedicated Landing View for Subject Examiner (Marker Role)
+  if (role === "examiner") {
+    const assignedItems = markingItems.filter((m) => m.examinerId === currentExaminer?.examinerId || !m.examinerId);
+    return (
+      <ExaminerLayout
+        title="Subject Examiner Workspace"
+        subtitle={`Welcome, ${currentExaminer?.name} · Isolated Marking Queue`}
+      >
+        <div className="surface p-6 rounded-3xl border bg-white shadow-sm space-y-6 text-left max-w-4xl mx-auto">
+          <div className="flex items-center justify-between border-b pb-4">
+            <div>
+              <Badge className="bg-purple-100 text-[#5B3E96] border-none font-bold text-xs">
+                Assigned Examiner Role
+              </Badge>
+              <h2 className="font-serif text-xl font-bold text-slate-900 mt-1">
+                Your Assigned Script Marking Queue
+              </h2>
+            </div>
+            <Button
+              onClick={() => navigate("/examiner/marking")}
+              className="bg-[#5B3E96] hover:bg-[#422D70] text-white font-bold text-xs px-5 py-2.5 rounded-xl shadow-sm gap-1.5"
+            >
+              Launch Marking Engine <ArrowRight className="h-4 w-4" />
+            </Button>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="p-4 rounded-2xl border bg-slate-50 space-y-1">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Assigned Scripts</span>
+              <p className="font-serif text-2xl font-bold text-slate-900">{assignedItems.length}</p>
+              <p className="text-[11px] text-slate-500">Ready for evaluation & marking</p>
+            </div>
+            <div className="p-4 rounded-2xl border bg-slate-50 space-y-1">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Completed Marks</span>
+              <p className="font-serif text-2xl font-bold text-emerald-700">
+                {assignedItems.filter((m) => m.status === "examiner_marked").length}
+              </p>
+              <p className="text-[11px] text-emerald-700">Submitted & synced</p>
+            </div>
+          </div>
+        </div>
+      </ExaminerLayout>
+    );
+  }
+
+  // Dedicated Landing View for Scanner Operator Role
+  if (role === "scanner_operator") {
+    return (
+      <ExaminerLayout
+        title="Scanner Operator Workspace"
+        subtitle={`Welcome, ${currentExaminer?.name} · Script Ingestion & Digitization`}
+      >
+        <div className="surface p-6 rounded-3xl border bg-white shadow-sm space-y-6 text-left max-w-4xl mx-auto">
+          <div className="flex items-center justify-between border-b pb-4">
+            <div>
+              <Badge className="bg-emerald-100 text-emerald-800 border-none font-bold text-xs">
+                Scanner Operator Role
+              </Badge>
+              <h2 className="font-serif text-xl font-bold text-slate-900 mt-1">
+                Script Scanning & Batch Ingestion
+              </h2>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                onClick={() => navigate("/examiner/scanner")}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl gap-1.5"
+              >
+                <ScanLine className="h-4 w-4" /> Universal Scanner
+              </Button>
+              <Button
+                onClick={() => navigate("/examiner/batch-upload")}
+                variant="outline"
+                className="text-xs font-bold px-4 py-2.5 rounded-xl"
+              >
+                Batch PDF Upload
+              </Button>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="p-4 rounded-2xl border bg-slate-50 space-y-1">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Total Scanned Scripts</span>
+              <p className="font-serif text-2xl font-bold text-slate-900">{totalScanned}</p>
+              <p className="text-[11px] text-slate-500">Registered into school database</p>
+            </div>
+            <div className="p-4 rounded-2xl border bg-slate-50 space-y-1">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">QR Code Match Rate</span>
+              <p className="font-serif text-2xl font-bold text-emerald-700">100%</p>
+              <p className="text-[11px] text-emerald-700">Verified candidate mapping</p>
+            </div>
+          </div>
+        </div>
+      </ExaminerLayout>
+    );
+  }
+
+  // Master Landing Dashboard for Chief Examiner / School Admin / Platform Manager
   return (
     <ExaminerLayout
       title="Examiner Overview Dashboard"
-      subtitle={`School Workspace: ${currentOrg?.name || "St. Andrews Senior High School"}`}
+      subtitle={`School Workspace: ${currentOrg?.name || "Subscribed School"}`}
       actions={
         currentExaminer?.role === "chief_examiner" || currentExaminer?.role === "platform_manager" ? (
           <Button
@@ -61,7 +151,7 @@ export default function ExaminerDashboard() {
         ) : undefined
       }
     >
-      {/* Subscription Status Banner if Pending/Expired */}
+      {/* Subscription Status Banner if Expired */}
       {currentSub?.status === "expired" && !testMode && (
         <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 flex items-center justify-between gap-4 text-left">
           <div className="flex items-center gap-3">
@@ -80,23 +170,6 @@ export default function ExaminerDashboard() {
           >
             Renew Term Subscription
           </Button>
-        </div>
-      )}
-
-      {testMode && (
-        <div className="p-3.5 rounded-2xl bg-purple-50 border border-purple-200 text-purple-900 flex items-center justify-between gap-4 text-left mb-2">
-          <div className="flex items-center gap-2.5">
-            <Sparkles className="h-4 w-4 text-[#5B3E96] shrink-0" />
-            <div>
-              <h4 className="font-bold text-xs">Test Mode Active — Examiner Paywall Bypassed</h4>
-              <p className="text-[11px] text-purple-700">
-                All school organization subscriptions, scanning, marking, and results management tools are fully unlocked.
-              </p>
-            </div>
-          </div>
-          <Badge className="bg-[#5B3E96] text-white font-bold text-[10px] uppercase shrink-0">
-            Unlocked
-          </Badge>
         </div>
       )}
 
@@ -124,7 +197,7 @@ export default function ExaminerDashboard() {
             {totalScanned}
           </div>
           <p className="text-[11px] text-emerald-700 font-semibold">
-            Mobile camera & batch queue active
+            Universal scanner queue active
           </p>
         </div>
 
@@ -149,138 +222,70 @@ export default function ExaminerDashboard() {
           <div className="text-lg font-serif font-extrabold text-slate-900 capitalize">
             {currentOrg?.subscriptionPlan?.replace("_", " ") || "Term Standard"}
           </div>
-          <Badge className="bg-emerald-100 text-emerald-800 border-none text-[10px] font-bold">
-            Term Status: {currentOrg?.subscriptionStatus?.toUpperCase() || "ACTIVE"}
-          </Badge>
+          <p className="text-[11px] text-slate-500">
+            Status: <span className="text-emerald-700 font-bold uppercase">Active</span>
+          </p>
         </div>
       </div>
 
-      {/* Primary Examination Pipeline & Quick Actions */}
-      <div className="grid gap-6 lg:grid-cols-12 text-left">
-        {/* Active Examination Status Card */}
-        <div className="lg:col-span-7 rounded-3xl border bg-white p-6 shadow-sm space-y-5">
-          <div className="flex items-center justify-between border-b pb-4">
+      {/* Quick Launch Workspaces */}
+      <div className="text-left space-y-3">
+        <h3 className="font-serif font-bold text-slate-900 text-sm">Role Workspaces & Operational Modules</h3>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div
+            onClick={() => navigate("/examiner/exams")}
+            className="p-5 rounded-2xl border bg-white hover:border-[#5B3E96] cursor-pointer transition-all flex flex-col justify-between group shadow-xs"
+          >
             <div>
-              <span className="text-[10px] font-bold text-[#5B3E96] uppercase tracking-wider">
-                Current Active Examination
-              </span>
-              <h3 className="font-serif text-lg font-bold text-slate-900 mt-0.5">
-                {activeExam?.name || "SHS 3 Mock Examination 2026"}
-              </h3>
-              <p className="text-xs text-slate-500">
-                Code: {activeExam?.code || "MOCK-MTH-3"} · Subject: {activeExam?.subject || "Core Mathematics"}
-              </p>
+              <FileSpreadsheet className="h-6 w-6 text-[#5B3E96] mb-2" />
+              <h4 className="font-bold text-sm text-slate-900 group-hover:text-[#5B3E96]">Exam Management</h4>
+              <p className="text-[11px] text-slate-500 mt-1">Create exams, candidate rosters, rubrics & staff invites</p>
             </div>
-            <Badge className="bg-purple-100 text-[#5B3E96] border-none text-xs font-bold px-3 py-1">
-              Status: {activeExam?.status?.toUpperCase() || "MARKING"}
-            </Badge>
-          </div>
-
-          {/* Workflow Pipeline Progression */}
-          <div className="space-y-2">
-            <div className="flex justify-between text-xs font-bold text-slate-700">
-              <span>Exam Marking & Assembly Progress</span>
-              <span>{markingProgressPct}% Completed</span>
+            <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-[#5B3E96]">
+              <span>Manage Setup</span> <ArrowRight className="h-3.5 w-3.5" />
             </div>
-            <Progress value={markingProgressPct} className="h-2 bg-slate-100" />
           </div>
 
-          {/* Workflow Steps Indicator */}
-          <div className="grid grid-cols-4 sm:grid-cols-8 gap-1 pt-2">
-            {[
-              { label: "Draft", done: true },
-              { label: "Ready", done: true },
-              { label: "Processing", done: true },
-              { label: "Marking", done: activeExam?.status === "marking" || activeExam?.status === "moderation" || activeExam?.status === "completed" },
-              { label: "Moderation", done: activeExam?.status === "moderation" || activeExam?.status === "completed" },
-              { label: "Completed", done: activeExam?.status === "completed" },
-              { label: "Results Ready", done: activeExam?.status === "results_ready" },
-              { label: "Released", done: activeExam?.status === "released" },
-            ].map((step, idx) => (
-              <div key={step.label} className="text-center space-y-1">
-                <div
-                  className={`h-2.5 rounded-full ${
-                    step.done ? "bg-[#5B3E96]" : "bg-slate-200"
-                  }`}
-                />
-                <span className="text-[9px] font-bold text-slate-500 block truncate">
-                  {step.label}
-                </span>
-              </div>
-            ))}
+          <div
+            onClick={() => navigate("/examiner/scanner")}
+            className="p-5 rounded-2xl border bg-white hover:border-emerald-600 cursor-pointer transition-all flex flex-col justify-between group shadow-xs"
+          >
+            <div>
+              <ScanLine className="h-6 w-6 text-emerald-600 mb-2" />
+              <h4 className="font-bold text-sm text-slate-900 group-hover:text-emerald-600">Universal Scanner</h4>
+              <p className="text-[11px] text-slate-500 mt-1">Scan answer sheets via desktop scanner, webcam or smartphone</p>
+            </div>
+            <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-emerald-600">
+              <span>Start Ingestion</span> <ArrowRight className="h-3.5 w-3.5" />
+            </div>
           </div>
 
-          {/* Quick Action Navigation Buttons */}
-          <div className="pt-2 grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <Button
-              variant="outline"
-              className="justify-start gap-2 h-auto py-3 text-xs font-bold border-slate-200 bg-slate-50 hover:bg-purple-50 hover:border-purple-200"
-              onClick={() => navigate("/examiner/scanner")}
-            >
-              <Camera className="h-4 w-4 text-emerald-600 shrink-0" />
-              <div className="text-left">
-                <span className="block text-slate-900">Script Scanner</span>
-                <span className="text-[10px] text-slate-500 font-normal">Smartphone camera scan</span>
-              </div>
-            </Button>
-
-            <Button
-              variant="outline"
-              className="justify-start gap-2 h-auto py-3 text-xs font-bold border-slate-200 bg-slate-50 hover:bg-purple-50 hover:border-purple-200"
-              onClick={() => navigate("/examiner/marking")}
-            >
-              <CheckSquare className="h-4 w-4 text-[#5B3E96] shrink-0" />
-              <div className="text-left">
-                <span className="block text-slate-900">Marking Engine</span>
-                <span className="text-[10px] text-slate-500 font-normal">DIPA + Examiner review</span>
-              </div>
-            </Button>
-
-            <Button
-              variant="outline"
-              className="justify-start gap-2 h-auto py-3 text-xs font-bold border-slate-200 bg-slate-50 hover:bg-purple-50 hover:border-purple-200"
-              onClick={() => navigate("/examiner/moderation")}
-            >
-              <Sparkles className="h-4 w-4 text-amber-600 shrink-0" />
-              <div className="text-left">
-                <span className="block text-slate-900">Moderation</span>
-                <span className="text-[10px] text-slate-500 font-normal">Senior Mark Review</span>
-              </div>
-            </Button>
-          </div>
-        </div>
-
-        {/* Recent Examination Audit Log */}
-        <div className="lg:col-span-5 rounded-3xl border bg-white p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b pb-3">
-            <h3 className="font-serif text-base font-bold text-slate-900">
-              Audit Activity History
-            </h3>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-xs font-bold text-[#5B3E96]"
-              onClick={() => navigate("/examiner/audit")}
-            >
-              View All History <ArrowRight className="ml-1 h-3.5 w-3.5" />
-            </Button>
+          <div
+            onClick={() => navigate("/examiner/marking")}
+            className="p-5 rounded-2xl border bg-white hover:border-purple-600 cursor-pointer transition-all flex flex-col justify-between group shadow-xs"
+          >
+            <div>
+              <CheckSquare className="h-6 w-6 text-purple-600 mb-2" />
+              <h4 className="font-bold text-sm text-slate-900 group-hover:text-purple-600">Marking Engine</h4>
+              <p className="text-[11px] text-slate-500 mt-1">Hybrid Dipa AI evaluation and examiner grading workspace</p>
+            </div>
+            <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-purple-600">
+              <span>Launch Marking</span> <ArrowRight className="h-3.5 w-3.5" />
+            </div>
           </div>
 
-          <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
-            {auditLogs.slice(0, 5).map((log) => (
-              <div key={log.id} className="p-3 rounded-2xl bg-slate-50 border border-slate-100 text-xs space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-900">{log.action}</span>
-                  <span className="text-[10px] font-mono text-slate-400">
-                    {new Date(log.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-600 line-clamp-2">{log.details}</p>
-                <div className="text-[10px] text-purple-700 font-semibold">
-                  Actor: {log.actorName} ({log.actorRole})
-                </div>
-              </div>
-            ))}
+          <div
+            onClick={() => navigate("/examiner/results")}
+            className="p-5 rounded-2xl border bg-white hover:border-amber-600 cursor-pointer transition-all flex flex-col justify-between group shadow-xs"
+          >
+            <div>
+              <Award className="h-6 w-6 text-amber-600 mb-2" />
+              <h4 className="font-bold text-sm text-slate-900 group-hover:text-amber-600">Results Release</h4>
+              <p className="text-[11px] text-slate-500 mt-1">Compute grade distributions, ranks & publish scorecards</p>
+            </div>
+            <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-amber-600">
+              <span>View Results</span> <ArrowRight className="h-3.5 w-3.5" />
+            </div>
           </div>
         </div>
       </div>

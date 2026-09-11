@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useExaminer } from "@/lib/examinerStore";
 import { useApp } from "@/lib/store";
@@ -55,11 +55,25 @@ export function ExaminerLayout({
   const currentSub = useExaminer((s) => s.currentSubscription);
   const logoutExaminer = useExaminer((s) => s.logoutExaminer);
 
-  // School Customization State
+  // School Customization State with LocalStorage Persistence
   const [customizeOpen, setCustomizeOpen] = useState(false);
-  const [schoolName, setSchoolName] = useState(currentOrg?.name || "St. Andrews Senior High School");
-  const [schoolMotto, setSchoolMotto] = useState("Excellence & Knowledge");
-  const [themeColor, setThemeColor] = useState("#5B3E96");
+  const [schoolName, setSchoolName] = useState(
+    currentOrg?.name || localStorage.getItem("adesua_examiner_school_name") || "St. Andrews Senior High School"
+  );
+  const [schoolMotto, setSchoolMotto] = useState(
+    localStorage.getItem("adesua_examiner_school_motto") || "Excellence & Knowledge"
+  );
+  const [themeColor, setThemeColor] = useState(
+    localStorage.getItem("adesua_examiner_theme_color") || "#5B3E96"
+  );
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("adesua_examiner_school_name", schoolName);
+      localStorage.setItem("adesua_examiner_school_motto", schoolMotto);
+      localStorage.setItem("adesua_examiner_theme_color", themeColor);
+    } catch {}
+  }, [schoolName, schoolMotto, themeColor]);
 
   const roleLabels: Record<string, string> = {
     platform_manager: "Platform Manager",
@@ -90,6 +104,25 @@ export function ExaminerLayout({
 
   return (
     <div className="min-h-screen bg-[#FAF6F0] flex text-slate-900 font-sans antialiased">
+      {/* Dynamic Theme Injector for Examiner Subsystem */}
+      <style>{`
+        :root {
+          --examiner-primary: ${themeColor};
+        }
+        .examiner-active-nav {
+          background-color: ${themeColor} !important;
+        }
+        .examiner-theme-bg {
+          background-color: ${themeColor} !important;
+        }
+        .examiner-theme-text {
+          color: ${themeColor} !important;
+        }
+        .examiner-theme-border {
+          border-color: ${themeColor} !important;
+        }
+      `}</style>
+
       {/* Sidebar Navigation */}
       <aside className="w-64 bg-[#0F172A] text-slate-100 flex flex-col justify-between p-4 shadow-xl shrink-0">
         <div className="space-y-6">
@@ -111,22 +144,24 @@ export function ExaminerLayout({
               </div>
             </div>
 
-            {/* School / Institution Account Card (Primary Owner) */}
-            {currentOrg && (
+            {/* School / Institution Account Card */}
+            {(currentOrg || schoolName) && (
               <div className="pt-2 border-t border-slate-800 text-left space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">
-                    School Account Owner
+                    Subscribed School
                   </span>
-                  <button
-                    onClick={() => setCustomizeOpen(true)}
-                    className="text-[9px] font-bold text-purple-300 hover:text-white flex items-center gap-1"
-                  >
-                    <Sliders className="h-3 w-3" /> Customize
-                  </button>
+                  {(currentExaminer?.role === "chief_examiner" || currentExaminer?.role === "platform_manager") && (
+                    <button
+                      onClick={() => setCustomizeOpen(true)}
+                      className="text-[9px] font-bold text-purple-300 hover:text-white flex items-center gap-1"
+                    >
+                      <Sliders className="h-3 w-3" /> Theme
+                    </button>
+                  )}
                 </div>
                 <div className="flex items-center gap-1.5 text-xs text-white font-bold">
-                  <Building2 className="h-3.5 w-3.5 text-purple-400 shrink-0" />
+                  <Building2 className="h-3.5 w-3.5 text-purple-400 shrink-0" style={{ color: themeColor }} />
                   <span className="truncate">{schoolName}</span>
                 </div>
                 <div className="flex items-center justify-between text-[10px] text-slate-400">
@@ -139,7 +174,7 @@ export function ExaminerLayout({
             )}
           </div>
 
-          {/* Navigation Links */}
+          {/* Navigation Links (Filtered by Role) */}
           <nav className="space-y-1 text-left">
             {navItems.map((item) => {
               const active = location.pathname === item.path;
@@ -150,9 +185,10 @@ export function ExaminerLayout({
                 <Link
                   key={item.path}
                   to={item.path}
+                  style={active ? { backgroundColor: themeColor } : undefined}
                   className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                     active
-                      ? "bg-[#5B3E96] text-white shadow-sm"
+                      ? "text-white shadow-sm"
                       : "text-slate-400 hover:bg-slate-800/80 hover:text-white"
                   }`}
                 >
@@ -172,11 +208,11 @@ export function ExaminerLayout({
                 Authorized Staff Operator
               </div>
               <div className="flex items-center gap-2">
-                <UserCheck className="h-4 w-4 text-purple-400 shrink-0" />
+                <UserCheck className="h-4 w-4 text-purple-400 shrink-0" style={{ color: themeColor }} />
                 <span className="font-bold text-xs text-white truncate">{currentExaminer.name}</span>
               </div>
               <div className="flex items-center justify-between text-[10px] text-slate-400">
-                <span className="font-mono text-purple-300">{currentExaminer.examinerId}</span>
+                <span className="font-mono text-purple-300" style={{ color: themeColor }}>{currentExaminer.examinerId}</span>
                 <span className="capitalize text-slate-300 font-semibold">
                   {roleLabels[currentExaminer.role] || currentExaminer.role}
                 </span>
@@ -219,15 +255,15 @@ export function ExaminerLayout({
         </footer>
       </div>
 
-      {/* SCHOOL BRANDING CUSTOMIZATION DIALOG */}
+      {/* SCHOOL BRANDING & THEME CUSTOMIZATION DIALOG */}
       <Dialog open={customizeOpen} onOpenChange={setCustomizeOpen}>
         <DialogContent className="sm:max-w-md bg-white p-6 rounded-3xl text-left">
           <DialogHeader>
             <DialogTitle className="font-serif text-lg font-bold flex items-center gap-2">
-              <Palette className="h-5 w-5 text-purple-600" /> Customize School Profile & Branding
+              <Palette className="h-5 w-5 text-purple-600" style={{ color: themeColor }} /> Customize School Workspace Theme
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-500">
-              Personalize your school profile, colors, and examination report themes.
+              Personalize your school workspace theme color and institutional profile.
             </DialogDescription>
           </DialogHeader>
 
@@ -269,11 +305,11 @@ export function ExaminerLayout({
             <Button
               onClick={() => {
                 setCustomizeOpen(false);
-                alert("School profile & custom theme applied successfully!");
               }}
-              className="w-full bg-[#5B3E96] text-white font-bold text-xs py-3 rounded-xl shadow-md mt-2"
+              style={{ backgroundColor: themeColor }}
+              className="w-full text-white font-bold text-xs py-3 rounded-xl shadow-md mt-2"
             >
-              Save School Profile Settings
+              Apply Theme & School Settings
             </Button>
           </div>
         </DialogContent>

@@ -529,9 +529,25 @@ export default function ExamManagement() {
           {inviteSuccessMsg ? (
             <div className="p-4 rounded-2xl bg-emerald-50 text-emerald-900 text-xs space-y-3">
               <p className="font-bold">{inviteSuccessMsg}</p>
+              <div className="p-2.5 bg-white border border-emerald-200 rounded-xl text-[11px] font-mono space-y-1">
+                <p className="text-slate-500 font-sans font-bold text-[10px] uppercase">Staff Access Link:</p>
+                <p className="truncate text-emerald-800 font-bold">{window.location.origin}/examiner/auth?examinerId={users[users.length - 1]?.examinerId}</p>
+              </div>
+              <Button
+                onClick={() => {
+                  const lastUser = users[users.length - 1];
+                  const textToCopy = `Examiner Workspace Invitation\nName: ${lastUser?.name}\nExaminer ID: ${lastUser?.examinerId}\nPIN: ${lastUser?.pin}\nLink: ${window.location.origin}/examiner/auth?examinerId=${lastUser?.examinerId}`;
+                  navigator.clipboard?.writeText(textToCopy);
+                  alert("Invitation link & credentials copied to clipboard!");
+                }}
+                variant="outline"
+                className="w-full text-xs font-bold py-2 border-emerald-300 text-emerald-800 hover:bg-emerald-100"
+              >
+                Copy Invitation Link & Credentials
+              </Button>
               <Button
                 onClick={() => setInviteSuccessMsg(null)}
-                className="w-full bg-emerald-800 text-white font-bold text-xs py-2 rounded-xl"
+                className="w-full bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs py-2 rounded-xl"
               >
                 Invite Another Teacher
               </Button>

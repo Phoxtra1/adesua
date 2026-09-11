@@ -324,6 +324,7 @@ const App = () => (
           <Route path="/examiner/workspace" element={<ExaminerGuard><ExaminerDashboard /></ExaminerGuard>} />
           <Route path="/examiner/exams" element={<ExaminerGuard allowedRoles={['chief_examiner', 'senior_examiner', 'platform_admin']}><ExamManagement /></ExaminerGuard>} />
           <Route path="/examiner/scanner" element={<ExaminerGuard><PhoneScanner /></ExaminerGuard>} />
+          <Route path="/examiner/document-scanner" element={<ExaminerGuard><PhoneScanner /></ExaminerGuard>} />
           <Route path="/examiner/batch-upload" element={<ExaminerGuard><BatchUploader /></ExaminerGuard>} />
           <Route path="/examiner/marking" element={<ExaminerGuard><MarkingEngine /></ExaminerGuard>} />
           <Route path="/examiner/moderation" element={<ExaminerGuard allowedRoles={['chief_examiner', 'senior_examiner', 'platform_admin']}><ModerationWorkspace /></ExaminerGuard>} />
