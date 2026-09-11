@@ -1384,7 +1384,7 @@ export const useApp = create<State>()((set, get) => ({
               appwrite.listDocuments("notifications", [Query.orderDesc("$createdAt"), Query.limit(100)]).catch(() => ({ documents: [] })),
             ]);
 
-            const savedObj: SavedState = { books: [], careers: [], opportunities: [], scholarships: [] };
+            const savedObj: SavedState = { books: [], careers: [], opportunities: [], scholarships: [], institutions: [], assessments: [] };
             for (const doc of (savedRes?.documents || [])) {
               const t = doc.item_type;
               const id = doc.item_id;
