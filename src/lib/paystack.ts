@@ -76,6 +76,34 @@ export async function getQuote(amountUsd = 0): Promise<Quote> {
   });
 }
 
+/** Fetch supported banks list from Paystack API / Edge function. */
+export async function getBanks(country?: string): Promise<Array<{ name: string; code: string }>> {
+  try {
+    const targetCountry = country || (await detectBillingCountry());
+    const res = await callAdminFn<{ banks: Array<{ name: string; code: string }> }>("paystack-checkout", {
+      action: "banks",
+      country: targetCountry,
+    });
+    return res?.banks || [];
+  } catch {
+    return [
+      { name: "Guaranty Trust Bank Ghana (GTBank)", code: "023" },
+      { name: "GCB Bank Limited", code: "004" },
+      { name: "Ecobank Ghana", code: "013" },
+      { name: "Stanbic Bank Ghana", code: "019" },
+      { name: "Absa Bank Ghana", code: "003" },
+      { name: "Fidelity Bank Ghana", code: "024" },
+      { name: "Zenith Bank Ghana", code: "012" },
+      { name: "CalBank Ghana", code: "014" },
+      { name: "Access Bank Ghana", code: "028" },
+      { name: "First National Bank Ghana", code: "033" },
+      { name: "Consolidated Bank Ghana (CBG)", code: "034" },
+      { name: "Prudential Bank Ghana", code: "018" },
+      { name: "United Bank for Africa Ghana (UBA)", code: "021" },
+    ];
+  }
+}
+
 /** True when an email can actually receive a Paystack receipt. */
 export function isBillableEmail(value?: string | null): boolean {
   const v = (value ?? "").trim();

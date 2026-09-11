@@ -141,6 +141,63 @@ Deno.serve(async (req) => {
       });
     }
 
+    if (action === "banks") {
+      const targetCountry = String(body.country || "ghana").toLowerCase();
+      let banks: Array<{ name: string; code: string }> = [];
+
+      if (paystackKey) {
+        try {
+          const res = await fetch(`https://api.paystack.co/bank?country=${encodeURIComponent(targetCountry)}`, {
+            headers: { Authorization: `Bearer ${paystackKey}` },
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data?.data)) {
+              banks = data.data.map((b: any) => ({ name: String(b.name), code: String(b.code) }));
+            }
+          }
+        } catch {
+          /* fall back to static list */
+        }
+      }
+
+      if (!banks || banks.length === 0) {
+        if (targetCountry.includes("ng") || targetCountry.includes("nigeria")) {
+          banks = [
+            { name: "Guaranty Trust Bank (GTBank)", code: "058" },
+            { name: "Access Bank", code: "044" },
+            { name: "Zenith Bank", code: "057" },
+            { name: "First Bank of Nigeria", code: "011" },
+            { name: "United Bank for Africa (UBA)", code: "033" },
+            { name: "Kuda Bank", code: "50211" },
+            { name: "OPay", code: "999992" },
+            { name: "Palmpay", code: "999991" },
+          ];
+        } else {
+          banks = [
+            { name: "Guaranty Trust Bank Ghana (GTBank)", code: "023" },
+            { name: "GCB Bank Limited", code: "004" },
+            { name: "Ecobank Ghana", code: "013" },
+            { name: "Stanbic Bank Ghana", code: "019" },
+            { name: "Absa Bank Ghana", code: "003" },
+            { name: "Fidelity Bank Ghana", code: "024" },
+            { name: "Zenith Bank Ghana", code: "012" },
+            { name: "CalBank Ghana", code: "014" },
+            { name: "Access Bank Ghana", code: "028" },
+            { name: "First National Bank Ghana", code: "033" },
+            { name: "Consolidated Bank Ghana (CBG)", code: "034" },
+            { name: "Prudential Bank Ghana", code: "018" },
+            { name: "United Bank for Africa Ghana (UBA)", code: "021" },
+            { name: "National Investment Bank (NIB)", code: "005" },
+            { name: "Societe Generale Ghana", code: "008" },
+            { name: "Bank of Africa Ghana", code: "017" },
+          ];
+        }
+      }
+
+      return json({ country: targetCountry, banks });
+    }
+
     // ---- everything below requires a signed-in learner ----
     // The platform signs learners in through Appwrite, so a Supabase JWT may be
     // absent. In that case we verify the caller against Appwrite instead.
