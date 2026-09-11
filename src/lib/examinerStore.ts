@@ -15,6 +15,19 @@ import type {
   ExamResult,
   ExaminerAuditLog,
 } from "./types";
+import {
+  generateExaminerId,
+  generateRecoveryCode,
+  generateOrgId,
+  generateUserId,
+  generateExamId,
+  generateScriptId,
+  generateCandidateId,
+  generateMarkingItemId,
+  generateSubscriptionId,
+  generateAuditLogId,
+  generateAlphanumeric,
+} from "./id-generator";
 
 export interface Examination {
   id: string; // e.g. EXAM-2026-01
@@ -476,16 +489,14 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       return { success: false, error: "PIN must be exactly 6 numeric digits." };
     }
 
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-    const randomAlpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[Math.floor(Math.random() * 26)];
-    const newExaminerId = `AS-${randomSuffix}${randomAlpha}`;
-    const recoveryCode = `REC-${randomSuffix}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
+    const newExaminerId = generateExaminerId();
+    const recoveryCode = generateRecoveryCode();
 
     let orgId = "ORG-DEFAULT";
     let role: ExaminerRole = "examiner";
 
     if (isSchoolSetup && organizationName) {
-      orgId = `ORG-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+      orgId = generateOrgId();
       role = "chief_examiner";
 
       const newOrg: ExaminerOrganization = {
@@ -503,7 +514,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     }
 
     const newUser: ExaminerUser = {
-      id: `usr-ex-${Date.now()}`,
+      id: generateUserId("usr-ex"),
       examinerId: newExaminerId,
       name,
       email,
@@ -550,13 +561,11 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     const org = get().currentOrganization;
     if (!org) return { success: false, error: "No active organization context found." };
 
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-    const randomAlpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[Math.floor(Math.random() * 26)];
-    const newExaminerId = `AS-${randomSuffix}${randomAlpha}`;
-    const recoveryCode = `REC-${randomSuffix}-INV`;
+    const newExaminerId = generateExaminerId();
+    const recoveryCode = generateRecoveryCode();
 
     const newUser: ExaminerUser = {
-      id: `usr-ex-${Date.now()}`,
+      id: generateUserId("usr-ex"),
       examinerId: newExaminerId,
       name,
       email,
@@ -582,7 +591,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     const amountUsd = plan === "term_premium" ? 300 : 150;
 
     const newSub: ExaminerSubscription = {
-      id: `SUB-${Date.now()}`,
+      id: generateSubscriptionId(),
       organizationId: orgId,
       plan,
       amountUsd,
@@ -619,7 +628,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
   // Exam Management Actions
   createExamination: (examData) => {
-    const examId = `EXAM-${Date.now()}`;
+    const examId = generateExamId();
     const newExam: Examination = {
       ...examData,
       id: examId,
@@ -647,10 +656,10 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     const exam = get().examinations.find((e) => e.id === examId);
     if (!exam) return;
 
-    const newCandidates: ExamCandidate[] = candidatesList.map((c, i) => {
-      const candidateId = `AD26-${String(exam.candidates.length + i + 1).padStart(4, "0")}`;
+    const newCandidates: ExamCandidate[] = candidatesList.map((c) => {
+      const candidateId = generateCandidateId();
       return {
-        id: `CAND-${Date.now()}-${i}`,
+        id: `CAND-${generateAlphanumeric(8)}`,
         examId,
         candidateId,
         name: c.name,
@@ -692,10 +701,10 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
   // Script Scanning Actions
   submitScannedScript: ({ examId, candidateId, subject, pages, scannedBy }) => {
-    const scriptId = `SCR-${Math.random().toString(36).substring(2, 9).toUpperCase()}`;
+    const scriptId = generateScriptId();
 
     const scriptPages: ScriptPage[] = pages.map((p) => ({
-      id: `PG-${Date.now()}-${p.pageNumber}`,
+      id: `PG-${generateAlphanumeric(6)}-P${p.pageNumber}`,
       scriptId,
       pageNumber: p.pageNumber,
       imageUrl: p.imageUrl,
@@ -722,7 +731,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     // Auto generate marking items for questions
     const exam = get().examinations.find((e) => e.id === examId);
     const newMarkingItems: MarkingItem[] = (exam?.questions || []).map((q) => ({
-      id: `MARK-${Date.now()}-${q.id}`,
+      id: generateMarkingItemId(),
       examId,
       scriptId,
       questionId: q.id,
@@ -982,7 +991,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     };
 
     const newLog: ExaminerAuditLog = {
-      id: `AUD-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      id: generateAuditLogId(),
       examId,
       organizationId: actor.organizationId,
       actorId: actor.examinerId,

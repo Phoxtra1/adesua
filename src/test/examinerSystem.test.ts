@@ -60,6 +60,11 @@ describe("Examiner Subsystem & Admin Management Tests", () => {
     expect(reg.user).toBeDefined();
     expect(reg.user?.role).toBe("chief_examiner");
 
+    // Verify alphanumeric format for Examiner ID, Recovery Code, and Org ID
+    expect(reg.user?.examinerId).toMatch(/^AS-[A-Z0-9]{6}$/);
+    expect(reg.user?.recoveryCode).toMatch(/^REC-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+    expect(reg.user?.organizationId).toMatch(/^ORG-[A-Z0-9]{6}$/);
+
     // Login with new examiner
     const login = useExaminer.getState().loginExaminer(reg.user!.examinerId, "123456");
     expect(login.success).toBe(true);
