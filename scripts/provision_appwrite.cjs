@@ -778,6 +778,33 @@ async function main() {
     }
   }
 
+  // Attempt Web Platform Provisioning (as.amineva.com)
+  try {
+    const res = await fetch(`${ENDPOINT}/projects/${PROJECT_ID}/platforms`, {
+      method: 'POST',
+      headers: {
+        'X-Appwrite-Project': PROJECT_ID,
+        'X-Appwrite-Key': API_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        type: 'web',
+        name: 'Adesua Web (as.amineva.com)',
+        key: 'as.amineva.com',
+      }),
+    });
+    const pData = await res.json().catch(() => null);
+    if (res.ok) {
+      console.log(`[Platform] Successfully registered Web Platform 'as.amineva.com'`);
+    } else if (pData?.code === 409) {
+      console.log(`[Platform] Web Platform 'as.amineva.com' already configured.`);
+    } else {
+      console.log(`[Platform Info] Appwrite platform registration status ${res.status}:`, pData?.message || 'Note: Add as.amineva.com via Appwrite Console Settings -> Platforms.');
+    }
+  } catch (pErr) {
+    console.log(`[Platform Info] Web platform setup note:`, pErr.message);
+  }
+
   console.log('=== Provisioning Complete! ===');
 }
 
