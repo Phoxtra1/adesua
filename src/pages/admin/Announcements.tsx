@@ -77,7 +77,10 @@ export default function AdminAnnouncements() {
               <div className="space-y-1">
                 <Label htmlFor="ann-aud" className="font-bold">Target Audience</Label>
                 <select id="ann-aud" value={audience} onChange={(e) => setAudience(e.target.value)} className="w-full h-10 px-3 border rounded-md bg-background">
-                  <option value="all">All Registered Learners</option>
+                  <option value="all">All Platform Users</option>
+                  <option value="learners">Learners Only</option>
+                  <option value="examiners">Examiners & Subscribed Institutions</option>
+                  <option value="referrers">Referrers & Affiliates</option>
                   <option value="JHS">JHS Cohorts</option>
                   <option value="SHS">SHS Cohorts</option>
                   <option value="Tertiary">Tertiary Cohorts</option>

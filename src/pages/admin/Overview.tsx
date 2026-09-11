@@ -1,8 +1,9 @@
 import { useApp } from "@/lib/store";
+import { useExaminer } from "@/lib/examinerStore";
 import { AdminLayout } from "./AdminLayout";
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
-import { Users, BookOpen, ArrowRight } from "lucide-react";
+import { Users, BookOpen, ArrowRight, Building2, Share2, ShieldCheck, CreditCard } from "lucide-react";
 
 import { PhaseActivationPanel } from "@/components/admin/PhaseActivationPanel";
 
@@ -16,6 +17,9 @@ export default function AdminOverview() {
   const books = Array.isArray(rawBooks) ? rawBooks : [];
   const adminMetrics = useApp((s) => s.metrics);
 
+  const organizations = useExaminer((s) => s.organizations || []);
+  const examinerSubs = useExaminer((s) => s.subscriptions || []);
+
   const learners = users.filter((u) => u.accountType !== "admin");
   const pendingCount = learners.filter((u) => u.status === "pending" || u.status === "info_requested").length;
   const onlineCount = learners.filter((u) => isUserOnline(u)).length;
@@ -25,11 +29,20 @@ export default function AdminOverview() {
   const learnersOnline = learners.length > 0 ? onlineCount : (adminMetrics?.online_users ?? 0);
   const totalBooks = books.length > 0 ? books.length : (adminMetrics?.books_total ?? 0);
 
+  const totalInstitutions = organizations.length > 0 ? organizations.length : users.filter((u) => u.accountType === "institution").length;
+  const totalReferrers = users.filter((u) => u.referralCode || u.isReferrer).length;
+  const institutionSubscribers = examinerSubs.filter((s) => s.status === "active").length || organizations.filter((o) => o.subscriptionStatus === "active").length;
+  const learnerSubscribers = learners.filter((u) => u.subscriptionStatus === "active" || u.isPro).length;
+
   const metrics = [
     { label: "Total Learners", value: totalLearners, icon: Users, color: "text-[#5B3E96] bg-purple-50" },
     { label: "Pending Approvals", value: pendingApprovals, icon: Users, color: "text-amber-600 bg-amber-50" },
     { label: "Learners Online", value: learnersOnline, icon: Users, color: "text-emerald-600 bg-emerald-50" },
     { label: "Learning Materials", value: totalBooks, icon: BookOpen, color: "text-blue-600 bg-blue-50" },
+    { label: "Total Institutions", value: totalInstitutions, icon: Building2, color: "text-indigo-600 bg-indigo-50" },
+    { label: "Total Referrers", value: totalReferrers, icon: Share2, color: "text-teal-600 bg-teal-50" },
+    { label: "Institution Subscribers", value: institutionSubscribers, icon: ShieldCheck, color: "text-violet-600 bg-violet-50" },
+    { label: "Learner Subscribers", value: learnerSubscribers, icon: CreditCard, color: "text-rose-600 bg-rose-50" },
   ];
 
   const quickActions = [

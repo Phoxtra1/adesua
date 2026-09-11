@@ -251,6 +251,7 @@ const App = () => (
           <Route path="/admin/overview" element={<RequireAdmin><AdminOverview /></RequireAdmin>} />
           <Route path="/admin/analytics" element={<RequireAdmin><AdminAnalytics /></RequireAdmin>} />
           <Route path="/admin/billing" element={<RequireAdmin><AdminBilling /></RequireAdmin>} />
+          <Route path="/admin/subscriptions" element={<RequireAdmin><AdminBilling /></RequireAdmin>} />
           <Route path="/admin/feedback" element={<RequireAdmin><AdminFeedback /></RequireAdmin>} />
           <Route path="/admin/demo-video" element={<RequireAdmin><AdminDemoVideo /></RequireAdmin>} />
 

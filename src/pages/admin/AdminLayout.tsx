@@ -23,6 +23,7 @@ import {
   ShieldCheck,
   Video,
   Share2,
+  CreditCard,
 } from "lucide-react";
 import { useState } from "react";
 import { LanguageSelector } from "@/components/LanguageSelector";
@@ -30,6 +31,7 @@ import { LanguageSelector } from "@/components/LanguageSelector";
 const nav = [
   { key: "overview", path: "/admin", label: "Overview", icon: LayoutDashboard },
   { key: "analytics", path: "/admin/analytics", label: "Analytics", icon: LineChart },
+  { key: "billing", path: "/admin/subscriptions", label: "Managed Subscriptions", icon: CreditCard },
   { key: "users", path: "/admin/users", label: "Users & Approvals", icon: Users },
   { key: "examiners", path: "/admin/examiners", label: "Examiner System", icon: ShieldCheck },
   { key: "referrals", path: "/admin/referrals", label: "Referral & Finance", icon: Share2 },
