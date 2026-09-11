@@ -25,9 +25,10 @@ export default function AdminExaminers() {
   const systemEnabled = useExaminer((s) => s.systemEnabled);
   const setSystemEnabled = useExaminer((s) => s.setSystemEnabled);
 
-  const users = useExaminer((s) => s.users);
-  const organizations = useExaminer((s) => s.organizations);
-  const subscriptions = useExaminer((s) => s.subscriptions);
+  const appUsers = useApp((s) => s.users || []);
+  const users = useExaminer((s) => s.users || []);
+  const organizations = useExaminer((s) => s.organizations || []);
+  const subscriptions = useExaminer((s) => s.subscriptions || []);
 
   const suspendExaminerAccount = useExaminer((s) => s.suspendExaminerAccount);
   const reactivateExaminerAccount = useExaminer((s) => s.reactivateExaminerAccount);
@@ -44,10 +45,31 @@ export default function AdminExaminers() {
   const [noticeSubject, setNoticeSubject] = useState("");
   const [noticeMessage, setNoticeMessage] = useState("");
 
-  // STRICT RULE: Display ONLY Subscribed Institutional Accounts / Chief Examiner registered accounts.
-  // ALL supportive staff (scanner operators, markers, moderators, results reviewers) are strictly EXCLUDED.
   const subscriberAccounts = useMemo(() => {
-    return (users || []).filter((u) => {
+    const list: ExaminerUser[] = [...users];
+
+    for (const au of appUsers) {
+      if (au.accountType === "institution" || au.institutionName) {
+        const exists = list.some((u) => u.email === au.email || u.id === au.id);
+        if (!exists) {
+          list.push({
+            id: au.id,
+            examinerId: au.examinerId || `EX-${au.id.slice(0, 6).toUpperCase()}`,
+            name: au.name,
+            email: au.email,
+            pin: "123456",
+            recoveryCode: "REC-VERIFIED",
+            organizationId: au.organizationId || `ORG-${au.id}`,
+            organizationName: au.institutionName || au.organizationName || au.name,
+            role: "chief_examiner",
+            status: au.status === "suspended" ? "suspended" : "active",
+            createdAt: au.createdAt || new Date().toISOString(),
+          });
+        }
+      }
+    }
+
+    return list.filter((u) => {
       // Exclude supportive staff invited by Chief Examiner
       const isSupportiveStaff =
         u.role === "scanner_operator" ||
@@ -71,7 +93,7 @@ export default function AdminExaminers() {
       if (statusFilter !== "all" && u.status !== statusFilter) return false;
       return true;
     });
-  }, [users, organizations, q, statusFilter]);
+  }, [users, appUsers, organizations, q, statusFilter]);
 
   const handleToggleSystem = async (enabled: boolean) => {
     setSystemEnabled(enabled);

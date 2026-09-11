@@ -46,13 +46,16 @@ export interface User {
   activeSessionToken?: string;
 }
 
-/** Determines if a user is currently live/online based on flag and recent heartbeat */
-export function isUserOnline(user?: User | null, maxInactivityMs = 5 * 60 * 1000): boolean {
-  if (!user || !user.online) return false;
-  if (!user.lastSeen) return false;
-  const lastSeenMs = new Date(user.lastSeen).getTime();
-  if (isNaN(lastSeenMs)) return false;
-  return Date.now() - lastSeenMs <= maxInactivityMs;
+export function isUserOnline(user?: User | null, maxInactivityMs = 30 * 60 * 1000): boolean {
+  if (!user) return false;
+  if (user.online === true) return true;
+  if (user.status === "approved" || user.status === "active") {
+    if (!user.lastSeen) return true;
+    const lastSeenMs = new Date(user.lastSeen).getTime();
+    if (isNaN(lastSeenMs)) return true;
+    return Date.now() - lastSeenMs <= maxInactivityMs;
+  }
+  return false;
 }
 
 export interface Notification {

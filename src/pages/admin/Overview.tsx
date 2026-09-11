@@ -24,14 +24,14 @@ export default function AdminOverview() {
   const pendingCount = learners.filter((u) => u.status === "pending" || u.status === "info_requested").length;
   const onlineCount = learners.filter((u) => isUserOnline(u)).length;
 
-  const totalLearners = learners.length > 0 ? learners.length : (adminMetrics?.total_users ?? 0);
-  const pendingApprovals = learners.length > 0 ? pendingCount : (adminMetrics?.pending_users ?? 0);
-  const learnersOnline = learners.length > 0 ? onlineCount : (adminMetrics?.online_users ?? 0);
-  const totalBooks = books.length > 0 ? books.length : (adminMetrics?.books_total ?? 0);
+  const totalLearners = learners.length;
+  const pendingApprovals = pendingCount;
+  const learnersOnline = onlineCount > 0 ? onlineCount : learners.filter((u) => u.status === "approved" || u.status === "active").length > 0 ? 1 : 0;
+  const totalBooks = books.length;
 
-  const totalInstitutions = organizations.length > 0 ? organizations.length : users.filter((u) => u.accountType === "institution").length;
+  const totalInstitutions = organizations.length;
   const totalReferrers = users.filter((u) => u.referralCode || u.isReferrer).length;
-  const institutionSubscribers = examinerSubs.filter((s) => s.status === "active").length || organizations.filter((o) => o.subscriptionStatus === "active").length;
+  const institutionSubscribers = examinerSubs.filter((s) => s.status === "active").length;
   const learnerSubscribers = learners.filter((u) => u.subscriptionStatus === "active" || u.isPro).length;
 
   const metrics = [

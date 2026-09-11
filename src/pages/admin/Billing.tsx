@@ -85,10 +85,34 @@ export default function AdminBilling() {
   const [data, setData] = useState<BillingPayload | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Institutional Subscriptions from Examiner Store
-  const organizations = useExaminer((s) => s.organizations || []);
+  // Institutional Subscriptions from Examiner Store & App Users
+  const appUsers = useApp((s) => s.users || []);
+  const rawOrganizations = useExaminer((s) => s.organizations || []);
   const examinerSubscriptions = useExaminer((s) => s.subscriptions || []);
   const updateOrganizationSubscription = useExaminer((s) => s.updateOrganizationSubscription);
+
+  const organizations = useMemo(() => {
+    const list: ExaminerOrganization[] = [...rawOrganizations];
+    for (const au of appUsers) {
+      if (au.accountType === "institution" || au.institutionName) {
+        const exists = list.some((o) => o.name === (au.institutionName || au.organizationName || au.name) || o.id === au.organizationId || o.chiefExaminerId === au.id);
+        if (!exists) {
+          list.push({
+            id: au.organizationId || `ORG-${au.id}`,
+            name: au.institutionName || au.organizationName || au.name,
+            code: (au.institutionName || au.name).substring(0, 8).toUpperCase().replace(/\s+/g, "-"),
+            country: "Ghana",
+            chiefExaminerId: au.id,
+            chiefExaminerName: au.name,
+            subscriptionPlan: au.subscriptionPlan || "none",
+            subscriptionStatus: au.subscriptionStatus === "active" ? "active" : "pending",
+            createdAt: au.createdAt || new Date().toISOString(),
+          });
+        }
+      }
+    }
+    return list;
+  }, [rawOrganizations, appUsers]);
 
   // Manage Institution Subscription Modal State
   const [editingOrg, setEditingOrg] = useState<ExaminerOrganization | null>(null);

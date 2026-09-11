@@ -72,7 +72,7 @@ export default function ExaminerSubscriptions() {
                   Current School Subscription
                 </span>
                 <h3 className="font-serif text-lg font-bold text-slate-900">
-                  {currentOrg?.name || "St. Andrews Senior High School"}
+                  {currentOrg?.name || "School Organization"}
                 </h3>
               </div>
             </div>

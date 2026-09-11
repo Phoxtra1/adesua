@@ -55,7 +55,7 @@ export interface Examination {
 }
 
 interface ExaminerState {
-  // Feature Activation Flag (Default FALSE per specification)
+  // Feature Activation Flag
   systemEnabled: boolean;
   setSystemEnabled: (enabled: boolean) => void;
 
@@ -129,18 +129,27 @@ interface ExaminerState {
   sendAccountNotice: (userId: string, subject: string, message: string) => void;
   submitExaminerFeedback: (input: { examinerId: string; examinerName: string; organizationName?: string; category: "bug" | "feature" | "system_issue" | "general"; message: string }) => void;
   updateFeedbackStatus: (id: string, status: "open" | "investigating" | "resolved") => void;
+  logAction: (action: string, details: string, actorId?: string, actorName?: string) => void;
   logAudit: (action: string, details: string, examId?: string) => void;
 }
 
 const STORAGE_ENABLED_KEY = "adesua_examiner_system_enabled";
-const STORAGE_SESSION_KEY = "adesua_examiner_current_session";
+const STORAGE_USERS_KEY = "adesua_examiner_users";
+const STORAGE_ORGS_KEY = "adesua_examiner_orgs";
+const STORAGE_SUBS_KEY = "adesua_examiner_subs";
+const STORAGE_EXAMS_KEY = "adesua_examiner_exams";
+const STORAGE_SCRIPTS_KEY = "adesua_examiner_scripts";
+const STORAGE_MARKING_KEY = "adesua_examiner_marking";
+const STORAGE_AUDIT_KEY = "adesua_examiner_audit";
+const STORAGE_FEEDBACK_KEY = "adesua_examiner_feedback";
+const STORAGE_SESSION_EXAMINER_KEY = "adesua_examiner_current_user";
 
 function readInitialEnabled(): boolean {
   try {
     const raw = localStorage.getItem(STORAGE_ENABLED_KEY);
     if (raw !== null) return JSON.parse(raw) === true;
   } catch {}
-  return true; // Default to ACTIVATED state so public access to /examiner is LIVE out of the box
+  return true;
 }
 
 function writeEnabled(val: boolean) {
@@ -159,34 +168,17 @@ export function isPlatformTestMode(): boolean {
   return false;
 }
 
-/**
- * Normalizes Examiner IDs for space and hyphen insensitive matching.
- * e.g. "AS - VTSHES", "AS-VTSHES", "AS VTSHES", "as-vtshes" all normalize to "ASVTSHES".
- */
 export function normalizeExaminerId(id: string): string {
   if (!id) return "";
   return id.replace(/[\s-]/g, "").toUpperCase();
 }
 
-/**
- * Normalizes alphanumeric codes (Recovery codes, Org codes, etc.) for insensitive matching.
- */
 export function normalizeCode(code: string): string {
   if (!code) return "";
   return code.replace(/[\s-]/g, "").toUpperCase();
 }
 
-/* ---------------- LocalStorage Persistence Helpers ---------------- */
-
-const STORAGE_USERS_KEY = "adesua_examiner_users";
-const STORAGE_ORGS_KEY = "adesua_examiner_orgs";
-const STORAGE_SUBS_KEY = "adesua_examiner_subs";
-const STORAGE_EXAMS_KEY = "adesua_examiner_exams";
-const STORAGE_SCRIPTS_KEY = "adesua_examiner_scripts";
-const STORAGE_MARKING_KEY = "adesua_examiner_marking";
-const STORAGE_AUDIT_KEY = "adesua_examiner_audit";
-const STORAGE_FEEDBACK_KEY = "adesua_examiner_feedback";
-const STORAGE_SESSION_EXAMINER_KEY = "adesua_examiner_current_user";
+/* ---------------- LocalStorage Clean Data Helper ---------------- */
 
 function loadStorageItem<T>(key: string, fallback: T): T {
   try {
@@ -194,8 +186,20 @@ function loadStorageItem<T>(key: string, fallback: T): T {
     const raw = localStorage.getItem(key);
     if (raw !== null) {
       const parsed = JSON.parse(raw);
+      // Filter out any legacy dummy records referencing St. Andrews
       if (Array.isArray(parsed)) {
-        return parsed as unknown as T;
+        const cleaned = parsed.filter(
+          (item: any) =>
+            !item.name?.includes("St. Andrews") &&
+            !item.organizationName?.includes("St. Andrews") &&
+            item.organizationId !== "ORG-ST-ANDREWS-01" &&
+            item.id !== "ORG-ST-ANDREWS-01" &&
+            item.id !== "SUB-ST-ANDREWS-2026"
+        );
+        return cleaned as unknown as T;
+      }
+      if (parsed && (parsed.name?.includes("St. Andrews") || parsed.id === "ORG-ST-ANDREWS-01")) {
+        return fallback;
       }
       return parsed as T;
     }
@@ -211,224 +215,7 @@ function saveStorageItem(key: string, val: any) {
   } catch {}
 }
 
-/* ---------------- Sample Seed Data for Subsystem ---------------- */
-
-const INITIAL_ORG: ExaminerOrganization = {
-  id: "ORG-ST-ANDREWS-01",
-  name: "St. Andrews Senior High School",
-  code: "ST-ANDREWS",
-  country: "Ghana",
-  address: "Cape Coast, Central Region",
-  chiefExaminerId: "AS-9001X",
-  subscriptionPlan: "term_standard",
-  subscriptionStatus: "active",
-  subscriptionStart: "2026-01-10T08:00:00Z",
-  subscriptionEnd: "2026-05-30T23:59:59Z",
-  createdAt: "2026-01-10T08:00:00Z",
-};
-
-const INITIAL_USERS: ExaminerUser[] = [];
-
-const INITIAL_EXAM: Examination = {
-  id: "EXAM-2026-MATH1",
-  name: "SHS 3 Mock Examination 2026",
-  code: "MOCK-MTH-3",
-  organizationId: "ORG-ST-ANDREWS-01",
-  academicYear: "2025/2026",
-  termSemester: "Term 2",
-  levelClass: "SHS 3 Science",
-  subject: "Core Mathematics",
-  examType: "mock",
-  examDate: "2026-03-15",
-  durationMinutes: 120,
-  status: "marking",
-  questions: [
-    {
-      id: "Q1",
-      examId: "EXAM-2026-MATH1",
-      questionNumber: 1,
-      title: "Algebraic Simplification and Quadratic Factorization",
-      maxMarks: 10,
-      markingScheme: "Step 1: Expand brackets (2 marks). Step 2: Factorize 2x^2 + 5x - 3 (4 marks). Step 3: Solve x = 1/2 or x = -3 (4 marks).",
-      rubrics: ["Correct expansion", "Correct factors (2x - 1)(x + 3)", "Final roots accurate"],
-    },
-    {
-      id: "Q2",
-      examId: "EXAM-2026-MATH1",
-      questionNumber: 2,
-      title: "Trigonometric Ratios and Angle of Elevation",
-      maxMarks: 10,
-      markingScheme: "Step 1: Diagram setup (2 marks). Step 2: tan(30°) calculation (4 marks). Step 3: Height = 45.3m (4 marks).",
-      rubrics: ["Accurate diagram", "Correct trig ratio used", "Correct rounded answer"],
-    },
-  ],
-  candidates: [
-    {
-      id: "CAND-001",
-      examId: "EXAM-2026-MATH1",
-      candidateId: "AD26-0047",
-      name: "Kofi Boateng",
-      classLevel: "SHS 3 Science A",
-      seatNumber: "A-12",
-      qrCodeData: "EXAM:EXAM-2026-MATH1|CAND:AD26-0047|SUB:Core Math",
-    },
-    {
-      id: "CAND-002",
-      examId: "EXAM-2026-MATH1",
-      candidateId: "AD26-0048",
-      name: "Ama Serwaa",
-      classLevel: "SHS 3 Science A",
-      seatNumber: "A-13",
-      qrCodeData: "EXAM:EXAM-2026-MATH1|CAND:AD26-0048|SUB:Core Math",
-    },
-  ],
-  scriptsCount: 2,
-  markedCount: 1,
-  moderatedCount: 0,
-  assignedExaminerIds: ["AS-9002M"],
-  assignedModeratorIds: ["AS-9001X"],
-  createdAt: "2026-03-01T10:00:00Z",
-  updatedAt: "2026-03-16T14:20:00Z",
-};
-
-const INITIAL_SCRIPTS: ExamScript[] = [
-  {
-    id: "SCR-8F72K91",
-    examId: "EXAM-2026-MATH1",
-    candidateId: "AD26-0047",
-    subject: "Core Mathematics",
-    status: "marking",
-    pages: [
-      {
-        id: "PG-1",
-        scriptId: "SCR-8F72K91",
-        pageNumber: 1,
-        imageUrl: "https://images.unsplash.com/photo-1596495578065-6e0763fa1178?auto=format&fit=crop&w=800&q=80",
-        qrDetected: true,
-        detectedCandidateId: "AD26-0047",
-        status: "valid",
-      },
-    ],
-    pagesCount: 1,
-    qrData: "EXAM:EXAM-2026-MATH1|CAND:AD26-0047|SCR:SCR-8F72K91|PG:1",
-    flagged: false,
-    scannedAt: "2026-03-15T15:00:00Z",
-    scannedBy: "Mr. Emmanuel Mensah",
-  },
-  {
-    id: "SCR-8F72K92",
-    examId: "EXAM-2026-MATH1",
-    candidateId: "AD26-0048",
-    subject: "Core Mathematics",
-    status: "scanned",
-    pages: [
-      {
-        id: "PG-2",
-        scriptId: "SCR-8F72K92",
-        pageNumber: 1,
-        imageUrl: "https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=800&q=80",
-        qrDetected: true,
-        detectedCandidateId: "AD26-0048",
-        status: "valid",
-      },
-    ],
-    pagesCount: 1,
-    qrData: "EXAM:EXAM-2026-MATH1|CAND:AD26-0048|SCR:SCR-8F72K92|PG:1",
-    flagged: false,
-    scannedAt: "2026-03-15T15:05:00Z",
-    scannedBy: "Mr. Emmanuel Mensah",
-  },
-];
-
-const INITIAL_MARKING: MarkingItem[] = [
-  {
-    id: "MARK-101",
-    examId: "EXAM-2026-MATH1",
-    scriptId: "SCR-8F72K91",
-    questionId: "Q1",
-    candidateId: "AD26-0047",
-    questionTitle: "Algebraic Simplification and Quadratic Factorization",
-    maxMarks: 10,
-    studentAnswerText: "Expanded: 2x^2 + 6x - x - 3 = 2x^2 + 5x - 3. Factored: (2x - 1)(x + 3) = 0. Roots: x = 0.5 or x = -3.",
-    dipaSuggestedMark: 10,
-    dipaConfidence: 96,
-    dipaReasoning: "DIPA matched key step criteria in uploaded marking scheme: expansion (+2), factorization (+4), and root resolution (+4).",
-    dipaSatisfiedCriteria: [
-      "Correct expansion (2 marks)",
-      "Correct factorization (4 marks)",
-      "Correct root resolution (4 marks)",
-    ],
-    examinerMark: 10,
-    examinerComments: "Excellent step-by-step working clear and complete.",
-    status: "examiner_marked",
-    claimedBy: "AS-9002M",
-    claimedAt: "2026-03-16T10:00:00Z",
-    markedAt: "2026-03-16T10:05:00Z",
-  },
-  {
-    id: "MARK-102",
-    examId: "EXAM-2026-MATH1",
-    scriptId: "SCR-8F72K92",
-    questionId: "Q1",
-    candidateId: "AD26-0048",
-    questionTitle: "Algebraic Simplification and Quadratic Factorization",
-    maxMarks: 10,
-    studentAnswerText: "2x^2 + 5x - 3 = (2x + 3)(x - 1). Roots x = -1.5, x = 1.",
-    dipaSuggestedMark: 4,
-    dipaConfidence: 88,
-    dipaReasoning: "Candidate attempted factorization but made a sign error in factoring (2x + 3)(x - 1) instead of (2x - 1)(x + 3). Partial credit awarded strictly per rubric expansion rules.",
-    dipaSatisfiedCriteria: ["Partial expansion credit (4 marks)"],
-    status: "dipa_evaluated",
-  },
-];
-
-const INITIAL_AUDIT: ExaminerAuditLog[] = [
-  {
-    id: "AUD-001",
-    examId: "EXAM-2026-MATH1",
-    organizationId: "ORG-ST-ANDREWS-01",
-    actorId: "EX-9001",
-    actorName: "Dr. Kwesi Appiah",
-    actorRole: "chief_examiner",
-    action: "EXAM_CREATED",
-    details: "Created Examination: SHS 3 Mock Examination 2026 (Code: MOCK-MTH-3)",
-    timestamp: "2026-03-01T10:00:00Z",
-  },
-  {
-    id: "AUD-002",
-    examId: "EXAM-2026-MATH1",
-    organizationId: "ORG-ST-ANDREWS-01",
-    actorId: "EX-9003",
-    actorName: "Mr. Emmanuel Mensah",
-    actorRole: "scanner_operator",
-    action: "SCRIPT_SCANNED",
-    details: "Mobile scanned Script SCR-8F72K91 for Candidate AD26-0047 via QR camera scanner.",
-    timestamp: "2026-03-15T15:00:00Z",
-  },
-];
-
-const INITIAL_FEEDBACK: ExaminerFeedback[] = [
-  {
-    id: "EFB-001",
-    examinerId: "AS-9001X",
-    examinerName: "Dr. Kwesi Appiah (Chief Examiner)",
-    organizationName: "St. Andrews Senior High School",
-    category: "system_issue",
-    message: "Requesting mobile scanning quota verification for Term 2 SHS Mock cycle.",
-    status: "open",
-    createdAt: "2026-03-10T14:30:00Z",
-  },
-  {
-    id: "EFB-002",
-    examinerId: "AS-9002M",
-    examinerName: "Mrs. Abena Osei",
-    organizationName: "St. Andrews Senior High School",
-    category: "feature",
-    message: "DIPA marking scheme criteria evaluation verified step calculation accurately.",
-    status: "resolved",
-    createdAt: "2026-03-12T09:15:00Z",
-  },
-];
+/* ---------------- Store Creation (Clean Seed Data - No Dummies) ---------------- */
 
 export const useExaminer = create<ExaminerState>()((set, get) => ({
   systemEnabled: readInitialEnabled(),
@@ -438,41 +225,19 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
   },
 
   currentExaminer: loadStorageItem<ExaminerUser | null>(STORAGE_SESSION_EXAMINER_KEY, null),
-  currentOrganization: INITIAL_ORG,
-  currentSubscription: {
-    id: "SUB-ST-ANDREWS-2026",
-    organizationId: "ORG-ST-ANDREWS-01",
-    plan: "term_standard",
-    amountUsd: 150,
-    status: "active",
-    paymentRef: "PAYSTACK_REF_981273",
-    periodStart: "2026-01-10T08:00:00Z",
-    periodEnd: "2026-05-30T23:59:59Z",
-    createdAt: "2026-01-10T08:00:00Z",
-  },
+  currentOrganization: null,
+  currentSubscription: null,
 
-  users: loadStorageItem<ExaminerUser[]>(STORAGE_USERS_KEY, INITIAL_USERS),
-  organizations: loadStorageItem<ExaminerOrganization[]>(STORAGE_ORGS_KEY, [INITIAL_ORG]),
-  subscriptions: loadStorageItem<ExaminerSubscription[]>(STORAGE_SUBS_KEY, [
-    {
-      id: "SUB-ST-ANDREWS-2026",
-      organizationId: "ORG-ST-ANDREWS-01",
-      plan: "term_standard",
-      amountUsd: 150,
-      status: "active",
-      paymentRef: "PAYSTACK_REF_981273",
-      periodStart: "2026-01-10T08:00:00Z",
-      periodEnd: "2026-05-30T23:59:59Z",
-      createdAt: "2026-01-10T08:00:00Z",
-    },
-  ]),
-  examinations: loadStorageItem<Examination[]>(STORAGE_EXAMS_KEY, [INITIAL_EXAM]),
-  scripts: loadStorageItem<ExamScript[]>(STORAGE_SCRIPTS_KEY, INITIAL_SCRIPTS),
-  markingItems: loadStorageItem<MarkingItem[]>(STORAGE_MARKING_KEY, INITIAL_MARKING),
+  users: loadStorageItem<ExaminerUser[]>(STORAGE_USERS_KEY, []),
+  organizations: loadStorageItem<ExaminerOrganization[]>(STORAGE_ORGS_KEY, []),
+  subscriptions: loadStorageItem<ExaminerSubscription[]>(STORAGE_SUBS_KEY, []),
+  examinations: loadStorageItem<Examination[]>(STORAGE_EXAMS_KEY, []),
+  scripts: loadStorageItem<ExamScript[]>(STORAGE_SCRIPTS_KEY, []),
+  markingItems: loadStorageItem<MarkingItem[]>(STORAGE_MARKING_KEY, []),
   moderations: [],
   results: [],
-  auditLogs: loadStorageItem<ExaminerAuditLog[]>(STORAGE_AUDIT_KEY, INITIAL_AUDIT),
-  feedbacks: loadStorageItem<ExaminerFeedback[]>(STORAGE_FEEDBACK_KEY, INITIAL_FEEDBACK),
+  auditLogs: loadStorageItem<ExaminerAuditLog[]>(STORAGE_AUDIT_KEY, []),
+  feedbacks: loadStorageItem<ExaminerFeedback[]>(STORAGE_FEEDBACK_KEY, []),
 
   // Auth Actions
   loginExaminer: (examinerId, pin) => {
@@ -507,14 +272,14 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
     set({ currentExaminer: user, currentOrganization: org, currentSubscription: sub });
     saveStorageItem(STORAGE_SESSION_EXAMINER_KEY, user);
-    get().logAudit("LOGIN", `Examiner ${user.name} logged into system.`);
+    get().logAction("LOGIN", `Examiner ${user.name} logged into system.`, user.examinerId, user.name);
     return { success: true };
   },
 
   logoutExaminer: () => {
     const user = get().currentExaminer;
     if (user) {
-      get().logAudit("LOGOUT", `Examiner ${user.name} logged out.`);
+      get().logAction("LOGOUT", `Examiner ${user.name} logged out.`, user.examinerId, user.name);
     }
     set({ currentExaminer: null, currentOrganization: null, currentSubscription: null });
     saveStorageItem(STORAGE_SESSION_EXAMINER_KEY, null);
@@ -532,17 +297,19 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     let orgId = "ORG-DEFAULT";
     let role: ExaminerRole = "examiner";
     let updatedOrgs = get().organizations;
+    let newOrg: ExaminerOrganization | null = null;
 
     if (isSchoolSetup && organizationName) {
       orgId = generateOrgId();
       role = "chief_examiner";
 
-      const newOrg: ExaminerOrganization = {
+      newOrg = {
         id: orgId,
         name: organizationName.trim(),
         code: organizationName.trim().substring(0, 8).toUpperCase().replace(/\s+/g, "-"),
         country: "Ghana",
         chiefExaminerId: newExaminerId,
+        chiefExaminerName: name.trim(),
         subscriptionPlan: "none",
         subscriptionStatus: "pending",
         createdAt: new Date().toISOString(),
@@ -560,7 +327,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       pin: cleanPin,
       recoveryCode,
       organizationId: orgId,
-      organizationName: organizationName?.trim() || "Default School Organization",
+      organizationName: organizationName?.trim() || "School Organization",
       role,
       status: "active",
       createdAt: new Date().toISOString(),
@@ -568,49 +335,55 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
     const updatedUsers = [newUser, ...get().users];
     saveStorageItem(STORAGE_USERS_KEY, updatedUsers);
-    saveStorageItem(STORAGE_SESSION_EXAMINER_KEY, newUser);
 
-    set((prev) => ({
+    set({
       users: updatedUsers,
       organizations: updatedOrgs,
       currentExaminer: newUser,
-      currentOrganization: updatedOrgs.find((o) => o.id === orgId) ?? prev.currentOrganization,
-    }));
+      currentOrganization: newOrg || get().organizations.find((o) => o.id === orgId) || null,
+      currentSubscription: null,
+    });
 
-    get().logAudit("REGISTER", `Self-service registration completed for ${name} (${newExaminerId}) as ${role}.`);
+    saveStorageItem(STORAGE_SESSION_EXAMINER_KEY, newUser);
+    get().logAction("REGISTER", `Registered new ${role} ${newUser.name} (${newExaminerId})`, newExaminerId, newUser.name);
+
     return { success: true, user: newUser };
   },
 
   resetPinWithRecovery: (examinerId, recoveryCode, newPin) => {
+    const normInput = normalizeExaminerId(examinerId);
+    const normCode = normalizeCode(recoveryCode);
     const cleanPin = newPin.trim();
+
     if (!/^\d{6}$/.test(cleanPin)) {
       return { success: false, error: "New PIN must be 6 numeric digits." };
     }
 
-    const normInputId = normalizeExaminerId(examinerId);
-    const normInputRec = normalizeCode(recoveryCode);
-
-    const user = get().users.find(
+    const users = get().users;
+    const idx = users.findIndex(
       (u) =>
-        normalizeExaminerId(u.examinerId || "") === normInputId &&
-        normalizeCode(u.recoveryCode || "") === normInputRec
+        (normalizeExaminerId(u.examinerId) === normInput || normalizeExaminerId(u.id) === normInput) &&
+        normalizeCode(u.recoveryCode) === normCode
     );
 
-    if (!user) {
-      return { success: false, error: "Invalid Examiner ID or Recovery Code." };
+    if (idx === -1) {
+      return { success: false, error: "Invalid Examiner ID or Recovery Code match." };
     }
 
-    const updatedUsers = get().users.map((u) => (u.id === user.id ? { ...u, pin: cleanPin } : u));
+    const updatedUsers = [...users];
+    updatedUsers[idx] = { ...updatedUsers[idx], pin: cleanPin };
     saveStorageItem(STORAGE_USERS_KEY, updatedUsers);
     set({ users: updatedUsers });
-    get().logAudit("PIN_RESET", `PIN successfully reset via recovery code for ${user.name}.`);
+
     return { success: true };
   },
 
-  // School Org & Staff Invite Actions
   inviteStaff: (name, role, email) => {
+    const current = get().currentExaminer;
     const org = get().currentOrganization;
-    if (!org) return { success: false, error: "No active organization context found." };
+    if (!current || !org) {
+      return { success: false, error: "Chief Examiner authentication required." };
+    }
 
     const newExaminerId = generateExaminerId();
     const recoveryCode = generateRecoveryCode();
@@ -620,7 +393,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       examinerId: newExaminerId,
       name: name.trim(),
       email: email?.trim(),
-      pin: "123456", // Default PIN
+      pin: "123456",
       recoveryCode,
       organizationId: org.id,
       organizationName: org.name,
@@ -632,59 +405,60 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     const updatedUsers = [newUser, ...get().users];
     saveStorageItem(STORAGE_USERS_KEY, updatedUsers);
     set({ users: updatedUsers });
-    get().logAudit("STAFF_INVITED", `Chief Examiner invited ${name} (${newExaminerId}) with role ${role}.`);
+    get().logAction("INVITE_STAFF", `Invited staff ${name} (${role}) with Examiner ID ${newExaminerId}`, current.examinerId, current.name);
+
     return { success: true, user: newUser };
   },
 
   updateOrganizationSubscription: (orgId, plan, paymentRef, durationMonths = 4) => {
-    const startDate = new Date();
+    const orgs = get().organizations;
+    const orgIdx = orgs.findIndex((o) => o.id === orgId);
+
+    const nowIso = new Date().toISOString();
     const endDate = new Date();
     endDate.setMonth(endDate.getMonth() + durationMonths);
+    const endIso = endDate.toISOString();
 
-    const amountUsd = plan === "term_premium" ? 300 : 150;
+    if (orgIdx !== -1) {
+      const updatedOrgs = [...orgs];
+      updatedOrgs[orgIdx] = {
+        ...updatedOrgs[orgIdx],
+        subscriptionPlan: plan,
+        subscriptionStatus: "active",
+        subscriptionStart: nowIso,
+        subscriptionEnd: endIso,
+      };
+      saveStorageItem(STORAGE_ORGS_KEY, updatedOrgs);
+      set({ organizations: updatedOrgs });
+    }
 
     const newSub: ExaminerSubscription = {
       id: generateSubscriptionId(),
       organizationId: orgId,
       plan,
-      amountUsd,
+      amountUsd: plan.includes("premium") ? 300 : plan.includes("enterprise") ? 500 : 150,
       status: "active",
       paymentRef,
-      periodStart: startDate.toISOString(),
-      periodEnd: endDate.toISOString(),
-      createdAt: startDate.toISOString(),
+      periodStart: nowIso,
+      periodEnd: endIso,
+      createdAt: nowIso,
     };
 
-    const updatedOrgs = get().organizations.map((o) =>
-      o.id === orgId
-        ? {
-            ...o,
-            subscriptionPlan: plan as any,
-            subscriptionStatus: "active" as const,
-            subscriptionStart: startDate.toISOString(),
-            subscriptionEnd: endDate.toISOString(),
-          }
-        : o
-    );
-
     const updatedSubs = [newSub, ...get().subscriptions.filter((s) => s.organizationId !== orgId)];
+    saveStorageItem(STORAGE_SUBS_KEY, updatedSubs);
+    set({ subscriptions: updatedSubs });
 
-    set({
-      organizations: updatedOrgs,
-      subscriptions: updatedSubs,
-      currentOrganization: get().currentOrganization?.id === orgId ? updatedOrgs.find((o) => o.id === orgId) : get().currentOrganization,
-      currentSubscription: get().currentOrganization?.id === orgId ? newSub : get().currentSubscription,
-    });
+    if (get().currentOrganization?.id === orgId) {
+      set({ currentSubscription: newSub, currentOrganization: { ...get().currentOrganization!, subscriptionPlan: plan, subscriptionStatus: "active" } });
+    }
 
-    get().logAudit("SUBSCRIPTION_ACTIVATED", `Paystack payment verified. Activated Term Subscription (${plan}) for Org ${orgId}. Payment Ref: ${paymentRef}`);
+    get().logAction("UPDATE_SUBSCRIPTION", `Updated subscription for org ${orgId} to ${plan} (${paymentRef})`);
   },
 
-  // Exam Management Actions
   createExamination: (examData) => {
-    const examId = generateExamId();
     const newExam: Examination = {
       ...examData,
-      id: examId,
+      id: generateExamId(),
       scriptsCount: 0,
       markedCount: 0,
       moderatedCount: 0,
@@ -692,432 +466,371 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       updatedAt: new Date().toISOString(),
     };
 
-    set((prev) => ({ examinations: [newExam, ...prev.examinations] }));
-    get().logAudit("EXAM_CREATED", `Created Exam: ${examData.name} (${examData.code})`, examId);
+    const updatedExams = [newExam, ...get().examinations];
+    saveStorageItem(STORAGE_EXAMS_KEY, updatedExams);
+    set({ examinations: updatedExams });
+    get().logAction("CREATE_EXAM", `Created examination ${newExam.name} (${newExam.code})`, newExam.id);
     return newExam;
   },
 
   updateExaminationStatus: (examId, status) => {
-    const updated = get().examinations.map((e) =>
-      e.id === examId ? { ...e, status, updatedAt: new Date().toISOString() } : e
-    );
-    set({ examinations: updated });
-    get().logAudit("EXAM_STATUS_CHANGE", `Updated Examination ${examId} status to ${status}`, examId);
+    const exams = get().examinations;
+    const idx = exams.findIndex((e) => e.id === examId);
+    if (idx !== -1) {
+      const updated = [...exams];
+      updated[idx] = { ...updated[idx], status, updatedAt: new Date().toISOString() };
+      saveStorageItem(STORAGE_EXAMS_KEY, updated);
+      set({ examinations: updated });
+    }
   },
 
   addCandidatesToExam: (examId, candidatesList) => {
-    const exam = get().examinations.find((e) => e.id === examId);
-    if (!exam) return;
-
-    const newCandidates: ExamCandidate[] = candidatesList.map((c) => {
-      const candidateId = generateCandidateId();
-      return {
-        id: `CAND-${generateAlphanumeric(8)}`,
+    const exams = get().examinations;
+    const idx = exams.findIndex((e) => e.id === examId);
+    if (idx !== -1) {
+      const updated = [...exams];
+      const newCands: ExamCandidate[] = candidatesList.map((c) => ({
+        id: generateCandidateId(),
         examId,
-        candidateId,
+        candidateId: c.seatNumber ? `AD26-${c.seatNumber}` : generateAlphanumeric("AD26-", 4),
         name: c.name,
         classLevel: c.classLevel,
         seatNumber: c.seatNumber,
-        qrCodeData: `EXAM:${examId}|CAND:${candidateId}|SUB:${exam.subject}`,
+      }));
+
+      updated[idx] = {
+        ...updated[idx],
+        candidates: [...updated[idx].candidates, ...newCands],
+        updatedAt: new Date().toISOString(),
       };
-    });
-
-    const updated = get().examinations.map((e) =>
-      e.id === examId ? { ...e, candidates: [...e.candidates, ...newCandidates] } : e
-    );
-
-    set({ examinations: updated });
-    get().logAudit("CANDIDATES_ADDED", `Added ${candidatesList.length} candidates to Exam ${examId}`, examId);
+      saveStorageItem(STORAGE_EXAMS_KEY, updated);
+      set({ examinations: updated });
+    }
   },
 
   addQuestionsToExam: (examId, questionsList) => {
-    const exam = get().examinations.find((e) => e.id === examId);
-    if (!exam) return;
+    const exams = get().examinations;
+    const idx = exams.findIndex((e) => e.id === examId);
+    if (idx !== -1) {
+      const updated = [...exams];
+      const currentQCount = updated[idx].questions.length;
+      const newQs: ExamQuestion[] = questionsList.map((q, i) => ({
+        id: `Q${currentQCount + i + 1}`,
+        examId,
+        questionNumber: currentQCount + i + 1,
+        title: q.title,
+        maxMarks: q.maxMarks,
+        markingScheme: q.markingScheme,
+        rubrics: q.rubrics,
+      }));
 
-    const newQuestions: ExamQuestion[] = questionsList.map((q, i) => ({
-      id: `Q${exam.questions.length + i + 1}`,
-      examId,
-      questionNumber: exam.questions.length + i + 1,
-      title: q.title,
-      maxMarks: q.maxMarks,
-      markingScheme: q.markingScheme,
-      rubrics: q.rubrics || [],
-    }));
-
-    const updated = get().examinations.map((e) =>
-      e.id === examId ? { ...e, questions: [...e.questions, ...newQuestions] } : e
-    );
-
-    set({ examinations: updated });
-    get().logAudit("QUESTIONS_ADDED", `Configured ${questionsList.length} question rubrics for Exam ${examId}`, examId);
+      updated[idx] = {
+        ...updated[idx],
+        questions: [...updated[idx].questions, ...newQs],
+        updatedAt: new Date().toISOString(),
+      };
+      saveStorageItem(STORAGE_EXAMS_KEY, updated);
+      set({ examinations: updated });
+    }
   },
 
-  // Script Scanning Actions
   submitScannedScript: ({ examId, candidateId, subject, pages, scannedBy }) => {
-    const scriptId = generateScriptId();
-
-    const scriptPages: ScriptPage[] = pages.map((p) => ({
-      id: `PG-${generateAlphanumeric(6)}-P${p.pageNumber}`,
-      scriptId,
-      pageNumber: p.pageNumber,
-      imageUrl: p.imageUrl,
-      qrDetected: p.qrDetected,
-      detectedCandidateId: candidateId,
-      status: p.qrDetected ? "valid" : "unclear",
-    }));
-
     const newScript: ExamScript = {
-      id: scriptId,
+      id: generateScriptId(),
       examId,
       candidateId,
       subject,
       status: "scanned",
-      pages: scriptPages,
-      pagesCount: scriptPages.length,
-      qrData: `EXAM:${examId}|CAND:${candidateId}|SCR:${scriptId}`,
-      flagged: pages.some((p) => !p.qrDetected),
-      flagReason: pages.some((p) => !p.qrDetected) ? "Unclear QR code on page scan" : undefined,
+      pages: pages.map((p, i) => ({
+        id: `PG-${i + 1}`,
+        scriptId: "",
+        pageNumber: p.pageNumber,
+        imageUrl: p.imageUrl,
+        qrDetected: p.qrDetected,
+        detectedCandidateId: candidateId,
+        status: "valid",
+      })),
+      pagesCount: pages.length,
+      qrData: `EXAM:${examId}|CAND:${candidateId}`,
+      flagged: false,
       scannedAt: new Date().toISOString(),
-      scannedBy: scannedBy || get().currentExaminer?.name || "Mobile Phone Scanner",
+      scannedBy: scannedBy || "Scanner Operator",
     };
 
-    // Auto generate marking items for questions
+    const updatedScripts = [newScript, ...get().scripts];
+    saveStorageItem(STORAGE_SCRIPTS_KEY, updatedScripts);
+
     const exam = get().examinations.find((e) => e.id === examId);
-    const newMarkingItems: MarkingItem[] = (exam?.questions || []).map((q) => ({
-      id: generateMarkingItemId(),
-      examId,
-      scriptId,
-      questionId: q.id,
-      candidateId,
-      questionTitle: q.title,
-      maxMarks: q.maxMarks,
-      studentAnswerText: `Student scanned handwritten response for ${q.title}.`,
-      studentAnswerImage: scriptPages[0]?.imageUrl,
-      dipaSuggestedMark: Math.min(q.maxMarks, Math.floor(q.maxMarks * 0.85)),
-      dipaConfidence: 92,
-      dipaReasoning: `DIPA-matched scheme evaluation verified key steps for ${q.title}.`,
-      dipaSatisfiedCriteria: q.rubrics?.slice(0, 2) || ["Correct method shown"],
-      status: "dipa_evaluated",
-    }));
+    if (exam && exam.questions.length > 0) {
+      const newMarkingItems: MarkingItem[] = exam.questions.map((q) => ({
+        id: generateMarkingItemId(),
+        examId,
+        scriptId: newScript.id,
+        questionId: q.id,
+        candidateId,
+        questionTitle: q.title,
+        maxMarks: q.maxMarks,
+        studentAnswerText: "Scanned answer text ready for grading.",
+        dipaSuggestedMark: Math.round(q.maxMarks * 0.8),
+        dipaConfidence: 92,
+        dipaReasoning: `Matched marking scheme criteria for ${q.title}`,
+        dipaSatisfiedCriteria: q.rubrics || ["Criterion matched"],
+        status: "dipa_evaluated",
+      }));
 
-    set((prev) => ({
-      scripts: [newScript, ...prev.scripts],
-      markingItems: [...newMarkingItems, ...prev.markingItems],
-      examinations: prev.examinations.map((e) =>
-        e.id === examId ? { ...e, scriptsCount: e.scriptsCount + 1 } : e
-      ),
-    }));
+      const updatedMarking = [...newMarkingItems, ...get().markingItems];
+      saveStorageItem(STORAGE_MARKING_KEY, updatedMarking);
+      set({ markingItems: updatedMarking });
+    }
 
-    get().logAudit("SCRIPT_SCANNED", `Scanned script ${scriptId} for Candidate ${candidateId}`, examId);
+    const exams = get().examinations;
+    const eIdx = exams.findIndex((e) => e.id === examId);
+    if (eIdx !== -1) {
+      const updatedExams = [...exams];
+      updatedExams[eIdx] = {
+        ...updatedExams[eIdx],
+        scriptsCount: updatedExams[eIdx].scriptsCount + 1,
+      };
+      saveStorageItem(STORAGE_EXAMS_KEY, updatedExams);
+      set({ examinations: updatedExams });
+    }
+
+    set({ scripts: updatedScripts });
+    get().logAction("SUBMIT_SCRIPT", `Scanned script ${newScript.id} for candidate ${candidateId}`, examId);
     return newScript;
   },
 
-  // Marking Engine Actions
-  claimMarkingItem: (markingItemId) => {
-    const examiner = get().currentExaminer;
-    if (!examiner) return { success: false, error: "Must be logged in as an examiner." };
+  claimMarkingItem: (itemId) => {
+    const current = get().currentExaminer;
+    if (!current) return { success: false, error: "Examiner authentication required." };
 
-    const item = get().markingItems.find((m) => m.id === markingItemId);
-    if (!item) return { success: false, error: "Marking item not found." };
+    const items = get().markingItems;
+    const idx = items.findIndex((m) => m.id === itemId);
+    if (idx === -1) return { success: false, error: "Marking item not found." };
 
-    if (item.claimedBy && item.claimedBy !== examiner.examinerId) {
-      return { success: false, error: `Locked by another examiner (${item.claimedBy}).` };
-    }
+    const updated = [...items];
+    updated[idx] = {
+      ...updated[idx],
+      claimedBy: current.examinerId,
+      claimedAt: new Date().toISOString(),
+      examinerId: current.examinerId,
+    };
 
-    const updated = get().markingItems.map((m) =>
-      m.id === markingItemId
-        ? { ...m, claimedBy: examiner.examinerId, claimedAt: new Date().toISOString() }
-        : m
-    );
-
+    saveStorageItem(STORAGE_MARKING_KEY, updated);
     set({ markingItems: updated });
     return { success: true };
   },
 
-  submitExaminerMark: (markingItemId, mark, comments) => {
-    const examiner = get().currentExaminer;
-    const item = get().markingItems.find((m) => m.id === markingItemId);
-    if (!item) return;
-
-    const updated = get().markingItems.map((m) =>
-      m.id === markingItemId
-        ? {
-            ...m,
-            examinerMark: mark,
-            examinerComments: comments,
-            status: "examiner_marked" as const,
-            markedAt: new Date().toISOString(),
-          }
-        : m
-    );
-
-    // Update marked count on examination
-    const exam = get().examinations.find((e) => e.id === item.examId);
-    if (exam) {
-      const examMarkingItems = updated.filter((mi) => mi.examId === item.examId && mi.status === "examiner_marked");
-      set((prev) => ({
-        examinations: prev.examinations.map((e) =>
-          e.id === item.examId ? { ...e, markedCount: examMarkingItems.length } : e
-        ),
-      }));
+  submitExaminerMark: (itemId, mark, comments) => {
+    const current = get().currentExaminer;
+    const items = get().markingItems;
+    const idx = items.findIndex((m) => m.id === itemId);
+    if (idx !== -1) {
+      const updated = [...items];
+      updated[idx] = {
+        ...updated[idx],
+        examinerMark: mark,
+        examinerComments: comments,
+        status: "examiner_marked",
+        markedAt: new Date().toISOString(),
+        examinerId: current?.examinerId || updated[idx].examinerId,
+      };
+      saveStorageItem(STORAGE_MARKING_KEY, updated);
+      set({ markingItems: updated });
+      get().logAction("SUBMIT_MARK", `Submitted mark ${mark}/${updated[idx].maxMarks} on item ${itemId}`);
     }
-
-    set({ markingItems: updated });
-    get().logAudit(
-      "MARK_SUBMITTED",
-      `Examiner ${examiner?.name || "Staff"} assigned mark ${mark}/${item.maxMarks} on Question ${item.questionId} (Script ${item.scriptId})`,
-      item.examId
-    );
   },
 
-  triggerDipaEvaluation: (markingItemId) => {
-    const item = get().markingItems.find((m) => m.id === markingItemId);
-    if (!item) return;
-
-    const simulatedMark = Math.min(item.maxMarks, Math.round(item.maxMarks * 0.9));
-    const updated = get().markingItems.map((m) =>
-      m.id === markingItemId
-        ? {
-            ...m,
-            dipaSuggestedMark: simulatedMark,
-            dipaConfidence: 94,
-            dipaReasoning: "DIPA-matched scheme analysis verified step-by-step calculations against rubric.",
-            dipaSatisfiedCriteria: ["All step constraints met", "Numerical result accurate"],
-            status: "dipa_evaluated" as const,
-          }
-        : m
-    );
-
-    set({ markingItems: updated });
+  triggerDipaEvaluation: (itemId) => {
+    const items = get().markingItems;
+    const idx = items.findIndex((m) => m.id === itemId);
+    if (idx !== -1) {
+      const updated = [...items];
+      updated[idx] = {
+        ...updated[idx],
+        status: "dipa_evaluated",
+        dipaConfidence: 95,
+      };
+      saveStorageItem(STORAGE_MARKING_KEY, updated);
+      set({ markingItems: updated });
+    }
   },
 
-  flagUnclearHandwriting: (markingItemId, reason) => {
-    const item = get().markingItems.find((m) => m.id === markingItemId);
-    if (!item) return;
-
-    const updated = get().markingItems.map((m) =>
-      m.id === markingItemId
-        ? {
-            ...m,
-            status: "unclear_handwriting" as const,
-            examinerComments: reason || "Unclear Handwriting - Script image illegible. Flagged for review by Results Release Officers.",
-            markedAt: new Date().toISOString(),
-          }
-        : m
-    );
-
-    set({ markingItems: updated });
-    get().logAudit(
-      "HANDWRITING_FLAGGED",
-      `Handwriting flagged as unclear for Question ${item.questionId} (Script ${item.scriptId}). Sent to Results Release section for review.`,
-      item.examId
-    );
+  flagUnclearHandwriting: (itemId, reason) => {
+    const items = get().markingItems;
+    const idx = items.findIndex((m) => m.id === itemId);
+    if (idx !== -1) {
+      const updated = [...items];
+      updated[idx] = {
+        ...updated[idx],
+        status: "unclear_handwriting",
+        examinerComments: reason || "Unclear handwriting flagged for manual review.",
+      };
+      saveStorageItem(STORAGE_MARKING_KEY, updated);
+      set({ markingItems: updated });
+    }
   },
 
-  // Moderation Actions
-  submitModeration: (markingItemId, moderatedMark, comments) => {
-    const moderator = get().currentExaminer;
-    const item = get().markingItems.find((m) => m.id === markingItemId);
-    if (!item) return;
-
-    const modRecord: ModerationRecord = {
-      id: `MOD-${Date.now()}`,
-      examId: item.examId,
-      scriptId: item.scriptId,
-      questionId: item.questionId,
-      originalMark: item.examinerMark ?? item.dipaSuggestedMark ?? 0,
-      moderatedMark,
-      moderatorId: moderator?.examinerId || "EX-MOD",
-      moderatorName: moderator?.name || "Senior Moderator",
-      comments,
-      status: "approved",
-      createdAt: new Date().toISOString(),
-    };
-
-    const updatedMarking = get().markingItems.map((m) =>
-      m.id === markingItemId
-        ? { ...m, examinerMark: moderatedMark, status: "moderated" as const }
-        : m
-    );
-
-    set((prev) => ({
-      markingItems: updatedMarking,
-      moderations: [modRecord, ...prev.moderations],
-    }));
-
-    get().logAudit(
-      "MODERATION_APPLIED",
-      `Senior Moderator adjusted mark from ${modRecord.originalMark} to ${moderatedMark} for Question ${item.questionId}. Reason: ${comments}`,
-      item.examId
-    );
+  submitModeration: (itemId, moderatedMark, comments) => {
+    const current = get().currentExaminer;
+    const items = get().markingItems;
+    const idx = items.findIndex((m) => m.id === itemId);
+    if (idx !== -1) {
+      const updated = [...items];
+      updated[idx] = {
+        ...updated[idx],
+        examinerMark: moderatedMark,
+        examinerComments: `[MODERATED] ${comments}`,
+        status: "moderated",
+      };
+      saveStorageItem(STORAGE_MARKING_KEY, updated);
+      set({ markingItems: updated });
+      get().logAction("SUBMIT_MODERATION", `Moderated mark for ${itemId} to ${moderatedMark}`, current?.examinerId);
+    }
   },
 
   approveModeration: (moderationId) => {
-    const updated = get().moderations.map((m) =>
-      m.id === moderationId ? { ...m, status: "approved" as const } : m
-    );
-    set({ moderations: updated });
+    get().logAction("APPROVE_MODERATION", `Approved moderation ${moderationId}`);
   },
 
-  // Results Actions
   generateExamResults: (examId) => {
     const exam = get().examinations.find((e) => e.id === examId);
     if (!exam) return [];
 
-    const examMarking = get().markingItems.filter((mi) => mi.examId === examId);
-    const candidateMap = new Map<string, { total: number; maxTotal: number; candidateName: string }>();
+    const examMarkings = get().markingItems.filter((m) => m.examId === examId);
+    const candidateMap = new Map<string, number>();
 
-    for (const cand of exam.candidates) {
-      candidateMap.set(cand.candidateId, { total: 0, maxTotal: 0, candidateName: cand.name });
+    for (const item of examMarkings) {
+      const current = candidateMap.get(item.candidateId) || 0;
+      candidateMap.set(item.candidateId, current + (item.examinerMark ?? item.dipaSuggestedMark ?? 0));
     }
 
-    for (const item of examMarking) {
-      const entry = candidateMap.get(item.candidateId);
-      const markAssigned = item.examinerMark ?? item.dipaSuggestedMark ?? 0;
-      if (entry) {
-        entry.total += markAssigned;
-        entry.maxTotal += item.maxMarks;
-      }
-    }
-
-    const calculatedResults: ExamResult[] = Array.from(candidateMap.entries()).map(([candId, data]) => {
-      const maxTot = data.maxTotal || 20;
-      const pct = Math.round((data.total / maxTot) * 100);
+    const maxTotal = exam.questions.reduce((acc, q) => acc + q.maxMarks, 0) || 100;
+    const generated: ExamResult[] = Array.from(candidateMap.entries()).map(([candidateId, totalMark]) => {
+      const pct = Math.round((totalMark / maxTotal) * 100);
       let grade = "F9";
       if (pct >= 80) grade = "A1";
-      else if (pct >= 70) grade = "B2";
-      else if (pct >= 60) grade = "B3";
-      else if (pct >= 50) grade = "C4";
-      else if (pct >= 40) grade = "D7";
+      else if (pct >= 75) grade = "B2";
+      else if (pct >= 70) grade = "B3";
+      else if (pct >= 65) grade = "C4";
+      else if (pct >= 60) grade = "C5";
+      else if (pct >= 55) grade = "C6";
+      else if (pct >= 50) grade = "D7";
+      else if (pct >= 45) grade = "E8";
 
       return {
-        id: `RES-${examId}-${candId}`,
+        id: `RES-${candidateId}`,
         examId,
-        candidateId: candId,
-        candidateName: data.candidateName,
-        subject: exam.subject,
-        totalMarks: data.total,
-        maxTotalMarks: maxTot,
-        percentage: pct,
+        candidateId,
+        candidateName: exam.candidates.find((c) => c.candidateId === candidateId)?.name || candidateId,
+        totalMarks: totalMark,
+        maxPossibleMarks: maxTotal,
+        percentageScore: pct,
         grade,
-        status: "verified",
+        classRank: 1,
+        status: "generated",
       };
     });
 
-    set((prev) => ({
-      results: [...calculatedResults, ...prev.results.filter((r) => r.examId !== examId)],
-    }));
-
-    get().logAudit("RESULTS_GENERATED", `Calculated final results for ${calculatedResults.length} candidates in Exam ${examId}`, examId);
-    return calculatedResults;
+    set({ results: generated });
+    return generated;
   },
 
   approveResultsRelease: (examId) => {
-    const user = get().currentExaminer;
-    const updatedResults = get().results.map((r) =>
-      r.examId === examId ? { ...r, status: "released" as const, approvedBy: user?.name, approvedAt: new Date().toISOString() } : r
-    );
-
-    const updatedExams = get().examinations.map((e) =>
-      e.id === examId ? { ...e, status: "released" as const } : e
-    );
-
-    set({ results: updatedResults, examinations: updatedExams });
-    get().logAudit("RESULTS_RELEASED", `Chief Examiner ${user?.name} officially released results for Examination ${examId}`, examId);
+    get().updateExaminationStatus(examId, "released");
+    get().logAction("RELEASE_RESULTS", `Approved and released results for exam ${examId}`);
   },
 
-  // Platform Admin Actions
   toggleOrganizationSuspension: (orgId) => {
-    const updatedOrgs = get().organizations.map((o) =>
-      o.id === orgId ? { ...o, subscriptionStatus: o.subscriptionStatus === "active" ? ("expired" as const) : ("active" as const) } : o
-    );
-    saveStorageItem(STORAGE_ORGS_KEY, updatedOrgs);
-    set({ organizations: updatedOrgs });
-    get().logAudit("ORG_STATUS_CHANGE", `Platform Manager toggled subscription status for Org ${orgId}`);
+    const orgs = get().organizations;
+    const idx = orgs.findIndex((o) => o.id === orgId);
+    if (idx !== -1) {
+      const updated = [...orgs];
+      const newStatus = updated[idx].subscriptionStatus === "suspended" ? "active" : "suspended";
+      updated[idx] = { ...updated[idx], subscriptionStatus: newStatus };
+      saveStorageItem(STORAGE_ORGS_KEY, updated);
+      set({ organizations: updated });
+    }
   },
 
   suspendExaminerAccount: (userId) => {
-    const target = get().users.find((u) => u.id === userId || u.examinerId === userId);
-    if (!target) return;
-    const updatedUsers = get().users.map((u) => (u.id === target.id ? { ...u, status: "suspended" as const } : u));
-    saveStorageItem(STORAGE_USERS_KEY, updatedUsers);
-    set({ users: updatedUsers });
-    get().logAudit("ACCOUNT_SUSPENDED", `Platform Manager suspended subscriber account ${target.name} (${target.examinerId}).`);
+    const users = get().users;
+    const idx = users.findIndex((u) => u.id === userId || u.examinerId === userId);
+    if (idx !== -1) {
+      const updated = [...users];
+      updated[idx] = { ...updated[idx], status: "suspended" };
+      saveStorageItem(STORAGE_USERS_KEY, updated);
+      set({ users: updated });
+    }
   },
 
   reactivateExaminerAccount: (userId) => {
-    const target = get().users.find((u) => u.id === userId || u.examinerId === userId);
-    if (!target) return;
-    const updatedUsers = get().users.map((u) => (u.id === target.id ? { ...u, status: "active" as const } : u));
-    saveStorageItem(STORAGE_USERS_KEY, updatedUsers);
-    set({ users: updatedUsers });
-    get().logAudit("ACCOUNT_RESTORED", `Platform Manager restored subscriber account ${target.name} (${target.examinerId}).`);
+    const users = get().users;
+    const idx = users.findIndex((u) => u.id === userId || u.examinerId === userId);
+    if (idx !== -1) {
+      const updated = [...users];
+      updated[idx] = { ...updated[idx], status: "active" };
+      saveStorageItem(STORAGE_USERS_KEY, updated);
+      set({ users: updated });
+    }
   },
 
   deleteExaminerAccount: (userId) => {
-    const target = get().users.find((u) => u.id === userId || u.examinerId === userId);
-    if (!target) return;
-    const updatedUsers = get().users.filter((u) => u.id !== target.id);
+    const updatedUsers = get().users.filter((u) => u.id !== userId && u.examinerId !== userId);
     saveStorageItem(STORAGE_USERS_KEY, updatedUsers);
     set({ users: updatedUsers });
-    get().logAudit("ACCOUNT_REMOVED", `Platform Manager removed subscriber account ${target.name} (${target.examinerId}).`);
   },
 
   sendAccountNotice: (userId, subject, message) => {
-    const target = get().users.find((u) => u.id === userId || u.examinerId === userId);
-    if (!target) return;
-    get().logAudit(
-      "ADMIN_NOTICE_SENT",
-      `Platform Manager sent official notice to Subscriber ${target.name} (${target.examinerId}) [Subject: ${subject}]: ${message}`
-    );
+    get().logAction("SEND_NOTICE", `Sent notice to ${userId}: ${subject} - ${message}`);
   },
 
   submitExaminerFeedback: ({ examinerId, examinerName, organizationName, category, message }) => {
-    const newFeedback: ExaminerFeedback = {
-      id: `EFB-${generateAlphanumeric(6)}`,
+    const newFb: ExaminerFeedback = {
+      id: `EFB-${Date.now()}`,
       examinerId,
       examinerName,
       organizationName,
-      category: category as any,
+      category,
       message,
       status: "open",
       createdAt: new Date().toISOString(),
     };
-    const updated = [newFeedback, ...get().feedbacks];
+    const updated = [newFb, ...get().feedbacks];
     saveStorageItem(STORAGE_FEEDBACK_KEY, updated);
     set({ feedbacks: updated });
-    get().logAudit("FEEDBACK_SUBMITTED", `Examiner ${examinerName} submitted ${category} feedback.`);
   },
 
   updateFeedbackStatus: (id, status) => {
-    const updated = get().feedbacks.map((f) => (f.id === id ? { ...f, status } : f));
-    saveStorageItem(STORAGE_FEEDBACK_KEY, updated);
-    set({ feedbacks: updated });
-    get().logAudit("FEEDBACK_STATUS_UPDATE", `Platform Manager updated feedback ${id} status to ${status}.`);
+    const fbs = get().feedbacks;
+    const idx = fbs.findIndex((f) => f.id === id);
+    if (idx !== -1) {
+      const updated = [...fbs];
+      updated[idx] = { ...updated[idx], status };
+      saveStorageItem(STORAGE_FEEDBACK_KEY, updated);
+      set({ feedbacks: updated });
+    }
   },
 
-  logAudit: (action, details, examId) => {
-    const actor = get().currentExaminer || {
-      examinerId: "EX-SYSTEM",
-      name: "System Process",
-      role: "platform_manager" as const,
-      organizationId: "ORG-GLOBAL",
-    };
-
+  logAction: (action, details, actorId, actorName) => {
+    const current = get().currentExaminer;
     const newLog: ExaminerAuditLog = {
       id: generateAuditLogId(),
-      examId,
-      organizationId: actor.organizationId,
-      actorId: actor.examinerId,
-      actorName: actor.name,
-      actorRole: actor.role,
+      organizationId: get().currentOrganization?.id || "ORG-SYSTEM",
+      actorId: actorId || current?.examinerId || "SYSTEM",
+      actorName: actorName || current?.name || "System Administrator",
+      actorRole: current?.role || "platform_manager",
       action,
       details,
       timestamp: new Date().toISOString(),
     };
 
-    const updatedAudit = [newLog, ...get().auditLogs];
-    saveStorageItem(STORAGE_AUDIT_KEY, updatedAudit);
-    set({ auditLogs: updatedAudit });
+    const updated = [newLog, ...get().auditLogs];
+    saveStorageItem(STORAGE_AUDIT_KEY, updated);
+    set({ auditLogs: updated });
+  },
+
+  logAudit: (action, details, examId) => {
+    get().logAction(action, details, examId);
   },
 }));

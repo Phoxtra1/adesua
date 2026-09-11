@@ -58,7 +58,7 @@ export function ExaminerLayout({
   // School Customization State with LocalStorage Persistence
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [schoolName, setSchoolName] = useState(
-    currentOrg?.name || localStorage.getItem("adesua_examiner_school_name") || "St. Andrews Senior High School"
+    currentOrg?.name || localStorage.getItem("adesua_examiner_school_name") || "School Organization"
   );
   const [schoolMotto, setSchoolMotto] = useState(
     localStorage.getItem("adesua_examiner_school_motto") || "Excellence & Knowledge"
