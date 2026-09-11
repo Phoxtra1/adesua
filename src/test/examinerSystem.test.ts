@@ -143,4 +143,27 @@ describe("Examiner Subsystem & Admin Management Tests", () => {
     expect(updated?.plan).toBe("enterprise");
     expect(updated?.licenseSeats).toBe(150);
   });
+
+  it("distinguishes Subscribed Institutional Accounts from invited supportive staff", () => {
+    const users = useExaminer.getState().users;
+    const orgs = useExaminer.getState().organizations;
+
+    // Filter institutional accounts (Chief Examiners / Account Holders)
+    const subscriberAccounts = users.filter((u) => {
+      const isSupportiveStaff =
+        u.role === "scanner_operator" ||
+        u.role === "moderator" ||
+        u.role === "marker" ||
+        u.role === "results_officer" ||
+        u.role === "senior_examiner" ||
+        (u.role === "examiner" && !orgs.some((o) => o.chiefExaminerId === u.examinerId || o.chiefExaminerId === u.id));
+      return !isSupportiveStaff;
+    });
+
+    // Scanner operators and markers must be excluded
+    expect(subscriberAccounts.some((u) => u.role === "scanner_operator")).toBe(false);
+    expect(subscriberAccounts.some((u) => u.role === "examiner" && u.id === "usr-ex-102")).toBe(false);
+    // Chief Examiners must be included
+    expect(subscriberAccounts.some((u) => u.role === "chief_examiner")).toBe(true);
+  });
 });

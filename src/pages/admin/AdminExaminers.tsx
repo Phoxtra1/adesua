@@ -25,7 +25,7 @@ import {
   MessageSquare,
   CheckCircle2,
 } from "lucide-react";
-import type { ExaminerUser, ExaminerOrganization, ExaminerFeedback } from "@/lib/types";
+import type { ExaminerUser, ExaminerOrganization } from "@/lib/types";
 
 export default function AdminExaminers() {
   const systemEnabled = useExaminer((s) => s.systemEnabled);
@@ -44,6 +44,7 @@ export default function AdminExaminers() {
   const deleteExaminerAccount = useExaminer((s) => s.deleteExaminerAccount);
   const sendAccountNotice = useExaminer((s) => s.sendAccountNotice);
   const updateOrganizationSubscription = useExaminer((s) => s.updateOrganizationSubscription);
+  const toggleOrganizationSuspension = useExaminer((s) => s.toggleOrganizationSuspension);
   const updateFeedbackStatus = useExaminer((s) => s.updateFeedbackStatus);
 
   const [q, setQ] = useState("");
@@ -60,9 +61,21 @@ export default function AdminExaminers() {
   const [noticeSubject, setNoticeSubject] = useState("");
   const [noticeMessage, setNoticeMessage] = useState("");
 
-  // Only display Subscriber Accounts (Chief Examiners / Primary Account Holders), ignoring invited staff/workers
+  // STRICT RULE: Only display Subscribed Institutional Accounts (Chief Examiners / Account Holders who registered the institution).
+  // ALL supportive staff (scanner operators, markers, moderators, results reviewers) are strictly EXCLUDED.
   const subscriberAccounts = useMemo(() => {
     return (users || []).filter((u) => {
+      // Exclude supportive staff invited by Chief Examiner
+      const isSupportiveStaff =
+        u.role === "scanner_operator" ||
+        u.role === "moderator" ||
+        u.role === "marker" ||
+        u.role === "results_officer" ||
+        u.role === "senior_examiner" ||
+        (u.role === "examiner" && !organizations.some((o) => o.chiefExaminerId === u.examinerId || o.chiefExaminerId === u.id));
+
+      if (isSupportiveStaff) return false;
+
       // Filter by search query
       if (q.trim()) {
         const query = q.toLowerCase();
@@ -75,7 +88,7 @@ export default function AdminExaminers() {
       if (statusFilter !== "all" && u.status !== statusFilter) return false;
       return true;
     });
-  }, [users, q, statusFilter]);
+  }, [users, organizations, q, statusFilter]);
 
   const handleToggleSystem = async (enabled: boolean) => {
     setSystemEnabled(enabled);
@@ -91,21 +104,27 @@ export default function AdminExaminers() {
   };
 
   const handleSuspendAccount = (u: ExaminerUser) => {
-    if (confirm(`Suspend subscriber account for "${u.name}" (${u.organizationName || "Subscriber"})?`)) {
+    if (confirm(`Suspend institutional account for "${u.organizationName || u.name}"?`)) {
       suspendExaminerAccount(u.id);
-      toast.success(`Subscriber account "${u.name}" suspended.`);
+      if (u.organizationId) {
+        toggleOrganizationSuspension(u.organizationId);
+      }
+      toast.success(`Institutional account for "${u.organizationName || u.name}" suspended.`);
     }
   };
 
   const handleRestoreAccount = (u: ExaminerUser) => {
     reactivateExaminerAccount(u.id);
-    toast.success(`Subscriber account access for "${u.name}" restored.`);
+    if (u.organizationId) {
+      toggleOrganizationSuspension(u.organizationId);
+    }
+    toast.success(`Institutional account access for "${u.organizationName || u.name}" restored.`);
   };
 
   const handleDeleteAccount = (u: ExaminerUser) => {
-    if (confirm(`Are you sure you want to remove subscriber account "${u.name}"? This action cannot be undone.`)) {
+    if (confirm(`Are you sure you want to remove institutional account "${u.organizationName || u.name}"? This action cannot be undone.`)) {
       deleteExaminerAccount(u.id);
-      toast.success(`Subscriber account "${u.name}" removed.`);
+      toast.success(`Institutional account "${u.organizationName || u.name}" removed.`);
     }
   };
 
@@ -134,10 +153,10 @@ export default function AdminExaminers() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="display text-2xl font-semibold text-[#0F172A] flex items-center gap-2">
-            <ShieldCheck className="h-7 w-7 text-[#5B3E96]" /> Examiner Platform Operations
+            <ShieldCheck className="h-7 w-7 text-[#5B3E96]" /> Institutional Subscriber Accounts
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Oversee subscriber accounts, verify term subscriptions, manage platform security, and review system feedback
+            Oversee subscribed institutions, manage term plans, platform security, and review system feedback
           </p>
         </div>
 
@@ -161,21 +180,21 @@ export default function AdminExaminers() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
         <div className="surface p-5 rounded-2xl border bg-card shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Subscriber Accounts</p>
+            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Subscribed Institutions</p>
             <p className="font-serif text-2xl font-bold text-slate-900 mt-1">{subscriberAccounts.length}</p>
           </div>
           <div className="h-10 w-10 rounded-xl bg-purple-100 text-[#5B3E96] flex items-center justify-center font-bold">
-            <ShieldCheck className="h-5 w-5" />
+            <Building2 className="h-5 w-5" />
           </div>
         </div>
 
         <div className="surface p-5 rounded-2xl border bg-card shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Subscribed Institutions</p>
-            <p className="font-serif text-2xl font-bold text-slate-900 mt-1">{organizations.length}</p>
+            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Account Representatives</p>
+            <p className="font-serif text-2xl font-bold text-slate-900 mt-1">{subscriberAccounts.length}</p>
           </div>
           <div className="h-10 w-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
-            <Building2 className="h-5 w-5" />
+            <ShieldCheck className="h-5 w-5" />
           </div>
         </div>
 
@@ -206,7 +225,7 @@ export default function AdminExaminers() {
       <Tabs defaultValue="subscribers" className="space-y-6">
         <TabsList className="bg-card border p-1 rounded-xl">
           <TabsTrigger value="subscribers" className="text-xs font-semibold">
-            Subscriber Accounts ({subscriberAccounts.length})
+            Subscribed Institutions ({subscriberAccounts.length})
           </TabsTrigger>
           <TabsTrigger value="feedback" className="text-xs font-semibold">
             System Feedback & Issue Reports ({feedbacks.length})
@@ -223,7 +242,7 @@ export default function AdminExaminers() {
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 className="pl-9 bg-card text-xs"
-                placeholder="Search subscriber accounts by name, Examiner ID, email, or institution..."
+                placeholder="Search by institution name, code, representative, or Examiner ID..."
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />
@@ -247,7 +266,7 @@ export default function AdminExaminers() {
                 <thead className="bg-slate-50 border-b font-bold text-slate-700 uppercase tracking-wider text-[10px]">
                   <tr>
                     <th className="px-4 py-3">Subscribed Institution (Billed Entity)</th>
-                    <th className="px-4 py-3">Designated Representative</th>
+                    <th className="px-4 py-3">Account Representative</th>
                     <th className="px-4 py-3">Examiner ID</th>
                     <th className="px-4 py-3">Plan Tier & Billing</th>
                     <th className="px-4 py-3">Subscription Validity</th>
@@ -259,7 +278,7 @@ export default function AdminExaminers() {
                   {subscriberAccounts.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
-                        No subscriber accounts found matching your filter.
+                        No subscribed institutions found matching your filter.
                       </td>
                     </tr>
                   ) : (
@@ -272,7 +291,7 @@ export default function AdminExaminers() {
                           <td className="px-4 py-3">
                             <div className="font-extrabold text-slate-900 text-sm flex items-center gap-1.5">
                               <Building2 className="h-4 w-4 text-[#5B3E96] shrink-0" />
-                              {org?.name || u.organizationName || "Independent School Subscriber"}
+                              {org?.name || u.organizationName || "Independent Subscribed Institution"}
                             </div>
                             <div className="text-[10px] font-mono text-slate-500 pl-5.5">
                               Org Code: {org?.code || "ORG-DEFAULT"}
