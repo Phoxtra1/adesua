@@ -453,17 +453,34 @@ export default function BookReader() {
             {/* Mode A: EPUB Reflowable Reader (react-reader + epubjs) */}
             {viewMode === "epub" && isValidHttpUrl ? (
               <div className="h-full w-full relative">
-                <ReactReader
-                  url={documentUrl}
-                  location={location}
-                  locationChanged={handleLocationChanged}
-                  tocChanged={(tocItems) => setToc(tocItems)}
-                  getRendition={(rendition) => {
-                    renditionRef.current = rendition;
-                    rendition.themes.fontSize(`${fontSize}%`);
-                  }}
-                />
+                {epubLoading && !epubData ? (
+                  <div className="h-full w-full flex items-center justify-center text-xs text-slate-500">
+                    Opening book…
+                  </div>
+                ) : epubError && !epubData ? (
+                  <div className="h-full w-full flex flex-col items-center justify-center gap-3 p-8 text-center">
+                    <p className="text-sm font-semibold text-slate-800">This book file could not be opened</p>
+                    <p className="text-xs text-slate-500 max-w-sm">{epubError}</p>
+                    {documentUrl && (
+                      <a href={documentUrl} target="_blank" rel="noopener noreferrer">
+                        <Button size="sm" variant="outline" className="text-xs">Open file directly</Button>
+                      </a>
+                    )}
+                  </div>
+                ) : (
+                  <ReactReader
+                    url={(epubData as any) ?? documentUrl!}
+                    location={location}
+                    locationChanged={handleLocationChanged}
+                    tocChanged={(tocItems) => setToc(tocItems)}
+                    getRendition={(rendition) => {
+                      renditionRef.current = rendition;
+                      rendition.themes.fontSize(`${fontSize}%`);
+                    }}
+                  />
+                )}
               </div>
+
             ) : viewMode === "text" || (!isValidHttpUrl && (lessonsList.length > 0 || book.raw)) ? (
               /* Mode B: Reflowable Text / Chapter Reader View */
               <div className="h-full w-full p-6 sm:p-10 overflow-y-auto text-left space-y-6">
