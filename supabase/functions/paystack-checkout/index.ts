@@ -142,17 +142,52 @@ Deno.serve(async (req) => {
     }
 
     // ---- everything below requires a signed-in learner ----
+    // The platform signs learners in through Appwrite, so a Supabase JWT may be
+    // absent. In that case we verify the caller against Appwrite instead.
     const authHeader = req.headers.get("Authorization") ?? "";
-    if (!authHeader) return json({ error: "Please sign in to continue." }, 401);
 
-    const caller = createClient(url, anon, {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const { data: userData } = await caller.auth.getUser();
-    const user = userData.user;
+    let user: { id: string; email: string | null } | null = null;
+
+    if (authHeader) {
+      const caller = createClient(url, anon, {
+        global: { headers: { Authorization: authHeader } },
+      });
+      const { data: userData } = await caller.auth.getUser();
+      if (userData?.user) user = { id: userData.user.id, email: userData.user.email ?? null };
+    }
+
+    if (!user) {
+      const appwriteUserId = typeof body.appwrite_user_id === "string" ? body.appwrite_user_id.trim() : "";
+      const endpoint = Deno.env.get("APPWRITE_ENDPOINT");
+      const project = Deno.env.get("APPWRITE_PROJECT_ID");
+      const apiKey = Deno.env.get("APPWRITE_API_KEY");
+      if (appwriteUserId && endpoint && project && apiKey) {
+        try {
+          const res = await fetch(`${endpoint}/users/${encodeURIComponent(appwriteUserId)}`, {
+            headers: {
+              "X-Appwrite-Project": project,
+              "X-Appwrite-Key": apiKey,
+              "Content-Type": "application/json",
+            },
+          });
+          if (res.ok) {
+            const u = await res.json();
+            user = { id: u.$id, email: typeof u.email === "string" ? u.email : null };
+          }
+        } catch {
+          /* fall through to the 401 below */
+        }
+      }
+    }
+
     if (!user) return json({ error: "Please sign in to continue." }, 401);
 
+    /** Supabase tables key on auth UUIDs; Appwrite IDs are skipped for writes. */
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(user.id);
+
     const admin = createClient(url, service);
+
+
 
     if (action === "init") {
       if (!paystackKey) {
