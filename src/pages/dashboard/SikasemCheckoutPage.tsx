@@ -115,7 +115,7 @@ export default function SikasemCheckoutPage() {
 
     const interval = setInterval(async () => {
       try {
-        setPollingStatusText("Checking status with Paystack...");
+        setPollingStatusText("Verifying payment status...");
         const vRes = await verifyPayment(activeReference);
         if (vRes.status === "success") {
           setPaymentState("success");
@@ -143,7 +143,7 @@ export default function SikasemCheckoutPage() {
         setActiveReference(null);
         await refreshStore();
       } else {
-        setError(vRes.message || "Payment is still pending verification with Paystack.");
+        setError(vRes.message || "Payment is still pending verification.");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Verification check failed.");
@@ -211,7 +211,7 @@ export default function SikasemCheckoutPage() {
         return;
       }
       if (msg.toLowerCase().includes("invalid key")) {
-        setError("Paystack API Key Error: The backend secret key is invalid or unconfigured. Please ensure a valid Paystack Secret Key (sk_live_... or sk_test_...) is set in backend settings.");
+        setError("Payment gateway configuration error. Secret API Key is unconfigured or invalid. Please check backend settings.");
       } else {
         setError(msg);
       }
@@ -252,7 +252,7 @@ export default function SikasemCheckoutPage() {
               </div>
             </div>
             <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold tracking-wide text-white border border-white/20">
-              Paystack API Engine
+              Secure Checkout
             </span>
           </div>
         </div>
@@ -422,7 +422,7 @@ export default function SikasemCheckoutPage() {
               </div>
             </div>
           ) : paymentState === "verifying" && authorizationUrl ? (
-            /* SECURE PAYSTACK EMBEDDED FRAME / 3DS OTP */
+            /* SECURE AUTHORIZATION FRAME */
             <div className="space-y-3">
               <div className="flex items-center justify-between text-xs text-slate-600 font-medium">
                 <span>Secure Card Verification</span>
@@ -436,7 +436,7 @@ export default function SikasemCheckoutPage() {
               <div className="rounded-2xl overflow-hidden border border-slate-200 shadow-inner h-[420px] bg-slate-50">
                 <iframe
                   src={authorizationUrl}
-                  title="Paystack Secure Authorization"
+                  title="Secure Payment Verification"
                   className="w-full h-full border-none"
                 />
               </div>
@@ -726,7 +726,7 @@ export default function SikasemCheckoutPage() {
                   {busy ? (
                     <>
                       <Loader2 className="h-5 w-5 animate-spin" />
-                      Processing via Sikasɛm Paystack Engine...
+                      Processing Sikasɛm Payment...
                     </>
                   ) : (
                     <>
@@ -742,7 +742,7 @@ export default function SikasemCheckoutPage() {
           {/* Secure Payment Footer */}
           <div className="flex items-center justify-center gap-2 pt-2 text-[11px] text-slate-400 font-medium">
             <ShieldCheck className="h-4 w-4 text-emerald-600" />
-            <span>Encrypted & Secured by Sikasɛm & Paystack API</span>
+            <span>Encrypted & Secured by Sikasɛm</span>
           </div>
         </div>
       </div>
