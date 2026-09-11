@@ -432,8 +432,18 @@ Deno.serve(async (req) => {
       }
 
       if (!initRes || !initRes.ok || !initRes.data?.status) {
+        const rawMsg = String(initRes?.data?.message || "");
+        if (rawMsg.toLowerCase().includes("invalid key")) {
+          return json(
+            {
+              error:
+                "Paystack API Key Error: The backend secret key (PAYSTACK_SECRET_KEY) is missing or invalid. Please configure a valid live or test Paystack Secret Key (sk_live_... or sk_test_...) in your Supabase environment settings.",
+            },
+            400,
+          );
+        }
         return json(
-          { error: initRes.data?.message ?? `Paystack rejected the checkout (${initRes.status}).` },
+          { error: rawMsg || `Paystack rejected the checkout (${initRes?.status ?? 400}).` },
           400,
         );
       }

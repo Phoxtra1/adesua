@@ -14,7 +14,9 @@ import {
   Lock,
   Building2,
   PhoneCall,
-  RefreshCw,
+  User,
+  MapPin,
+  Globe,
 } from "lucide-react";
 import sikasemLogo from "@/assets/sikasem-logo.png";
 import { formatMoney } from "@/lib/pricing";
@@ -61,8 +63,11 @@ export default function SikasemCheckoutPage() {
 
   // Bank Form Fields
   const [banksList, setBanksList] = useState<Array<{ name: string; code: string }>>([]);
-  const [selectedBankCode, setSelectedBankCode] = useState<string>("");
+  const [bankNameInput, setBankNameInput] = useState<string>("");
+  const [bankAccountName, setBankAccountName] = useState<string>("");
   const [bankAccountNumber, setBankAccountNumber] = useState<string>("");
+  const [bankBillingAddress, setBankBillingAddress] = useState<string>("");
+  const [bankSwiftCode, setBankSwiftCode] = useState<string>("");
 
   // Payment Active / Verification State
   const [activeReference, setActiveReference] = useState<string | null>(null);
@@ -79,7 +84,9 @@ export default function SikasemCheckoutPage() {
       const bList = await getBanks(currency === "NGN" ? "nigeria" : "ghana");
       if (mounted) {
         setBanksList(bList);
-        if (bList.length > 0) setSelectedBankCode(bList[0].code);
+        if (bList.length > 0 && !bankNameInput) {
+          setBankNameInput(bList[0].name);
+        }
       }
     })();
     return () => { mounted = false; };
@@ -136,7 +143,7 @@ export default function SikasemCheckoutPage() {
         setActiveReference(null);
         await refreshStore();
       } else {
-        setError(vRes.message || "Payment is still pending. Please complete the prompt on your phone or bank transfer.");
+        setError(vRes.message || "Payment is still pending verification with Paystack.");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Verification check failed.");
@@ -158,13 +165,13 @@ export default function SikasemCheckoutPage() {
 
     if (selectedMethod === "card" && (cardNumber.replace(/\s/g, "").length < 15 || !cardExpiry || !cardCvv)) {
       setBusy(false);
-      setError("Please fill in valid Card details (Number, Expiry MM/YY, and CVV).");
+      setError("Please fill in valid Card details (Cardholder Name, Number, Expiry MM/YY, and CVV).");
       return;
     }
 
-    if (selectedMethod === "bank_transfer" && !selectedBankCode) {
+    if (selectedMethod === "bank_transfer" && (!bankNameInput.trim() || !bankAccountNumber.trim())) {
       setBusy(false);
-      setError("Please select your bank from the list.");
+      setError("Please type or select your Bank Name and enter your Account Number / IBAN.");
       return;
     }
 
@@ -194,12 +201,7 @@ export default function SikasemCheckoutPage() {
         setPaymentState("awaiting_bank");
       } else {
         // Card mode
-        if (res.authorization_url) {
-          // Open 3DS Authorization Modal Frame
-          setPaymentState("verifying");
-        } else {
-          setPaymentState("verifying");
-        }
+        setPaymentState("verifying");
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Checkout failed.";
@@ -208,13 +210,15 @@ export default function SikasemCheckoutPage() {
         setEmailOpen(true);
         return;
       }
-      setError(msg);
+      if (msg.toLowerCase().includes("invalid key")) {
+        setError("Paystack API Key Error: The backend secret key is invalid or unconfigured. Please ensure a valid Paystack Secret Key (sk_live_... or sk_test_...) is set in backend settings.");
+      } else {
+        setError(msg);
+      }
     } finally {
       setBusy(false);
     }
   };
-
-  const selectedBankName = banksList.find((b) => b.code === selectedBankCode)?.name || "Guaranty Trust Bank (GTBank)";
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-slate-900 flex flex-col justify-center items-center p-4 sm:p-6 font-sans">
@@ -280,10 +284,10 @@ export default function SikasemCheckoutPage() {
             <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800 flex items-start gap-3">
               <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
               <div className="flex-1">
-                <p className="font-bold">{error}</p>
+                <p className="font-bold leading-snug">{error}</p>
                 <button
                   onClick={() => setError(null)}
-                  className="text-[11px] font-semibold text-rose-700 underline mt-1 block hover:text-rose-900"
+                  className="text-[11px] font-semibold text-rose-700 underline mt-1.5 block hover:text-rose-900"
                 >
                   Dismiss
                 </button>
@@ -367,18 +371,28 @@ export default function SikasemCheckoutPage() {
                 <Landmark className="h-6 w-6 shrink-0" />
                 <div>
                   <h4 className="font-bold text-sm text-slate-900">
-                    Bank Payment Instructions
+                    Bank Payment Details Saved
                   </h4>
                   <p className="text-xs text-slate-600">
-                    Complete your payment using the bank transfer details below.
+                    Complete your payment using the details below.
                   </p>
                 </div>
               </div>
 
               <div className="bg-white p-4 rounded-xl border border-indigo-100 text-xs text-slate-800 space-y-2 font-mono">
                 <div className="flex justify-between">
-                  <span className="text-slate-500 font-sans">Bank:</span>
-                  <span className="font-bold">{selectedBankName}</span>
+                  <span className="text-slate-500 font-sans">Bank Name:</span>
+                  <span className="font-bold">{bankNameInput || "Guaranty Trust Bank"}</span>
+                </div>
+                {bankAccountName && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-500 font-sans">Account Name:</span>
+                    <span className="font-bold">{bankAccountName}</span>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <span className="text-slate-500 font-sans">Account / IBAN:</span>
+                  <span className="font-bold">{bankAccountNumber || "XXXXXX"}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500 font-sans">Amount:</span>
@@ -396,19 +410,19 @@ export default function SikasemCheckoutPage() {
                   disabled={busy}
                   className="flex-1 bg-[#1D68F2] hover:bg-[#1853C3] text-white font-bold text-xs py-3 rounded-xl shadow-sm"
                 >
-                  {busy ? <Loader2 className="h-4 w-4 animate-spin mx-auto" /> : "Verify Bank Transfer"}
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin mx-auto" /> : "Verify Bank Payment"}
                 </Button>
                 <Button
                   variant="outline"
                   onClick={() => setPaymentState("idle")}
                   className="text-xs font-semibold text-slate-600"
                 >
-                  Change Method
+                  Change Details
                 </Button>
               </div>
             </div>
           ) : paymentState === "verifying" && authorizationUrl ? (
-            /* SECURE PAYSTACK EMBEDDED FRAME / OTP MODAL */
+            /* SECURE PAYSTACK EMBEDDED FRAME / 3DS OTP */
             <div className="space-y-3">
               <div className="flex items-center justify-between text-xs text-slate-600 font-medium">
                 <span>Secure Card Verification</span>
@@ -546,13 +560,16 @@ export default function SikasemCheckoutPage() {
                     <label className="text-xs font-semibold text-slate-700 block">
                       Cardholder Name
                     </label>
-                    <Input
-                      type="text"
-                      placeholder="e.g. Kwame Mensah"
-                      value={cardName}
-                      onChange={(e) => setCardName(e.target.value)}
-                      className="h-11 text-sm rounded-xl border-slate-200 bg-white"
-                    />
+                    <div className="relative">
+                      <User className="h-4 w-4 text-slate-400 absolute left-3.5 top-3.5" />
+                      <Input
+                        type="text"
+                        placeholder="e.g. Kwame Mensah"
+                        value={cardName}
+                        onChange={(e) => setCardName(e.target.value)}
+                        className="pl-10 h-11 text-sm rounded-xl border-slate-200 bg-white"
+                      />
+                    </div>
                   </div>
 
                   <div className="space-y-1.5">
@@ -605,38 +622,96 @@ export default function SikasemCheckoutPage() {
               )}
 
               {selectedMethod === "bank_transfer" && (
-                <div className="space-y-4 rounded-2xl bg-slate-50 p-4 border border-slate-200/70">
+                <div className="space-y-3.5 rounded-2xl bg-slate-50 p-4 border border-slate-200/70">
+                  {/* Bank Name (Typeable Input + Datalist) */}
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-slate-700 block">
-                      Select Your Bank
+                      Bank Name / Financial Institution
                     </label>
                     <div className="relative">
                       <Building2 className="h-4 w-4 text-slate-400 absolute left-3.5 top-3.5 pointer-events-none" />
-                      <select
-                        value={selectedBankCode}
-                        onChange={(e) => setSelectedBankCode(e.target.value)}
-                        className="w-full h-11 pl-10 pr-4 text-sm rounded-xl border border-slate-200 bg-white font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1D68F2]"
-                      >
+                      <Input
+                        list="global-bank-list"
+                        type="text"
+                        placeholder="e.g. Guaranty Trust Bank (GTBank), Barclays, Chase, Ecobank..."
+                        value={bankNameInput}
+                        onChange={(e) => setBankNameInput(e.target.value)}
+                        className="pl-10 h-11 text-sm rounded-xl border-slate-200 bg-white font-medium"
+                      />
+                      <datalist id="global-bank-list">
                         {banksList.map((b) => (
-                          <option key={b.code} value={b.code}>
-                            {b.name}
-                          </option>
+                          <option key={b.code} value={b.name} />
                         ))}
-                      </select>
+                      </datalist>
                     </div>
                   </div>
 
+                  {/* Account Name */}
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-slate-700 block">
-                      Bank Account / Phone Number
+                      Account Name / Account Holder
                     </label>
-                    <Input
-                      type="text"
-                      placeholder="e.g. 20110293847"
-                      value={bankAccountNumber}
-                      onChange={(e) => setBankAccountNumber(e.target.value)}
-                      className="h-11 text-sm rounded-xl border-slate-200 bg-white font-mono"
-                    />
+                    <div className="relative">
+                      <User className="h-4 w-4 text-slate-400 absolute left-3.5 top-3.5" />
+                      <Input
+                        type="text"
+                        placeholder="e.g. Kwame Mensah / Company Ltd"
+                        value={bankAccountName}
+                        onChange={(e) => setBankAccountName(e.target.value)}
+                        className="pl-10 h-11 text-sm rounded-xl border-slate-200 bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Account Number / IBAN */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-slate-700 block">
+                      Account Number / IBAN
+                    </label>
+                    <div className="relative">
+                      <Landmark className="h-4 w-4 text-slate-400 absolute left-3.5 top-3.5" />
+                      <Input
+                        type="text"
+                        placeholder="e.g. 20110293847 or GB82 WEST 1234 5698 7654 32"
+                        value={bankAccountNumber}
+                        onChange={(e) => setBankAccountNumber(e.target.value)}
+                        className="pl-10 h-11 text-sm rounded-xl border-slate-200 bg-white font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Billing Address & Country */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-slate-700 block">
+                        Billing Address
+                      </label>
+                      <div className="relative">
+                        <MapPin className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-3.5" />
+                        <Input
+                          type="text"
+                          placeholder="e.g. 12 Independence Ave"
+                          value={bankBillingAddress}
+                          onChange={(e) => setBankBillingAddress(e.target.value)}
+                          className="pl-9 h-11 text-xs rounded-xl border-slate-200 bg-white"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-slate-700 block">
+                        SWIFT / Routing Code (Optional)
+                      </label>
+                      <div className="relative">
+                        <Globe className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-3.5" />
+                        <Input
+                          type="text"
+                          placeholder="e.g. GTBGHAC"
+                          value={bankSwiftCode}
+                          onChange={(e) => setBankSwiftCode(e.target.value)}
+                          className="pl-9 h-11 text-xs rounded-xl border-slate-200 bg-white font-mono"
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
               )}
