@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useExaminer } from "@/lib/examinerStore";
 import { ExaminerLayout } from "@/components/examiner/ExaminerLayout";
 import { Button } from "@/components/ui/button";
@@ -15,9 +16,12 @@ import {
   Eye,
   AlertTriangle,
   FileCheck2,
+  ScanLine,
+  PlusCircle,
 } from "lucide-react";
 
 export default function MarkingEngine() {
+  const navigate = useNavigate();
   const currentExaminer = useExaminer((s) => s.currentExaminer);
   const examinations = useExaminer((s) => s.examinations);
   const markingItems = useExaminer((s) => s.markingItems);
@@ -25,6 +29,7 @@ export default function MarkingEngine() {
   const claimMarkingItem = useExaminer((s) => s.claimMarkingItem);
   const submitExaminerMark = useExaminer((s) => s.submitExaminerMark);
   const flagUnclearHandwriting = useExaminer((s) => s.flagUnclearHandwriting);
+  const seedDemoMarkingQueue = useExaminer((s) => s.seedDemoMarkingQueue);
 
   const [selectedExamId, setSelectedExamId] = useState<string>(examinations[0]?.id || "");
   const [selectedItemId, setSelectedItemId] = useState<string>(markingItems[0]?.id || "");
@@ -128,65 +133,107 @@ export default function MarkingEngine() {
           </div>
 
           <div className="space-y-2 max-h-[550px] overflow-y-auto pr-1">
-            {examItems.map((item) => {
-              const isSelected = item.id === activeItem?.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    setSelectedItemId(item.id);
-                    setOverrideMark(
-                      item.examinerMark !== undefined
-                        ? String(item.examinerMark)
-                        : String(item.dipaSuggestedMark ?? 8)
-                    );
-                    setComments(item.examinerComments || "");
-                  }}
-                  className={`w-full p-3.5 rounded-2xl border text-left transition-all space-y-1.5 ${
-                    isSelected
-                      ? "border-[#5B3E96] bg-purple-50/70 shadow-sm"
-                      : "border-slate-200 bg-slate-50/50 hover:bg-slate-100"
-                  }`}
+            {examItems.length === 0 ? (
+              <div className="p-6 text-center border-2 border-dashed border-slate-200 rounded-2xl space-y-3">
+                <FileText className="h-8 w-8 text-slate-300 mx-auto" />
+                <p className="text-xs font-bold text-slate-700">No Scripts in Queue</p>
+                <p className="text-[11px] text-slate-500">Scan candidate booklets or load demo test scripts to populate this queue.</p>
+                <Button
+                  size="sm"
+                  onClick={() => seedDemoMarkingQueue()}
+                  className="bg-purple-700 text-white font-bold text-xs hover:bg-purple-800 w-full"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-xs text-slate-900 truncate">
-                      Q: {item.questionTitle}
-                    </span>
-                    <Badge
-                      className={
-                        item.status === "examiner_marked"
-                          ? "bg-emerald-100 text-emerald-800 text-[9px] border-none font-bold"
+                  <PlusCircle className="h-3.5 w-3.5 mr-1" /> Load Demo Test Scripts
+                </Button>
+              </div>
+            ) : (
+              examItems.map((item) => {
+                const isSelected = item.id === activeItem?.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => {
+                      setSelectedItemId(item.id);
+                      setOverrideMark(
+                        item.examinerMark !== undefined
+                          ? String(item.examinerMark)
+                          : String(item.dipaSuggestedMark ?? 8)
+                      );
+                      setComments(item.examinerComments || "");
+                    }}
+                    className={`w-full p-3.5 rounded-2xl border text-left transition-all space-y-1.5 ${
+                      isSelected
+                        ? "border-[#5B3E96] bg-purple-50/70 shadow-sm"
+                        : "border-slate-200 bg-slate-50/50 hover:bg-slate-100"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-xs text-slate-900 truncate">
+                        Q: {item.questionTitle}
+                      </span>
+                      <Badge
+                        className={
+                          item.status === "examiner_marked"
+                            ? "bg-emerald-100 text-emerald-800 text-[9px] border-none font-bold"
+                            : item.status === "unclear_handwriting"
+                            ? "bg-rose-100 text-rose-800 text-[9px] border-none font-bold"
+                            : "bg-purple-100 text-purple-800 text-[9px] border-none font-bold"
+                        }
+                      >
+                        {item.status === "examiner_marked"
+                          ? "MARKED"
                           : item.status === "unclear_handwriting"
-                          ? "bg-rose-100 text-rose-800 text-[9px] border-none font-bold"
-                          : "bg-purple-100 text-purple-800 text-[9px] border-none font-bold"
-                      }
-                    >
-                      {item.status === "examiner_marked"
-                        ? "MARKED"
-                        : item.status === "unclear_handwriting"
-                        ? "UNCLEAR HANDWRITING"
-                        : "DIPA EVALUATED"}
-                    </Badge>
-                  </div>
-
-                  <div className="flex items-center justify-between text-[11px] text-slate-500 font-mono">
-                    <span>Candidate: {item.candidateId}</span>
-                    <span>Max: {item.maxMarks} Marks</span>
-                  </div>
-
-                  {item.claimedBy && (
-                    <div className="flex items-center gap-1 text-[10px] text-purple-700 font-bold">
-                      <Lock className="h-3 w-3" /> Locked by {item.claimedBy}
+                          ? "UNCLEAR HANDWRITING"
+                          : "DIPA EVALUATED"}
+                      </Badge>
                     </div>
-                  )}
-                </button>
-              );
-            })}
+
+                    <div className="flex items-center justify-between text-[11px] text-slate-500 font-mono">
+                      <span>Candidate: {item.candidateId}</span>
+                      <span>Max: {item.maxMarks} Marks</span>
+                    </div>
+
+                    {item.claimedBy && (
+                      <div className="flex items-center gap-1 text-[10px] text-purple-700 font-bold">
+                        <Lock className="h-3 w-3" /> Locked by {item.claimedBy}
+                      </div>
+                    )}
+                  </button>
+                );
+              })
+            )}
           </div>
         </div>
 
         {/* Right Column: Split Screen Script Viewer & Marking Workspace */}
-        {activeItem && (
+        {!activeItem ? (
+          <div className="lg:col-span-8 rounded-3xl border bg-white p-8 shadow-sm flex flex-col items-center justify-center text-center min-h-[400px] space-y-4">
+            <div className="h-16 w-16 rounded-full bg-purple-50 text-purple-700 flex items-center justify-center">
+              <FileCheck2 className="h-8 w-8" />
+            </div>
+            <div className="space-y-1 max-w-md">
+              <h3 className="font-serif text-lg font-bold text-slate-900">Marking Engine Workspace Ready</h3>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                When examination booklets are scanned, DIPA AI automatically matches handwritten candidate responses against your uploaded marking scheme. Select an item from the queue or click below to populate test scripts.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Button
+                onClick={() => seedDemoMarkingQueue()}
+                className="bg-[#5B3E96] text-white font-bold text-xs"
+              >
+                <PlusCircle className="h-4 w-4 mr-1.5" /> Populate Demo Test Scripts
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => navigate("/examiner/document-scanner")}
+                className="font-bold text-xs"
+              >
+                <ScanLine className="h-4 w-4 mr-1.5" /> Go to Document Scanner
+              </Button>
+            </div>
+          </div>
+        ) : (
           <div className="lg:col-span-8 space-y-6">
             <div className="grid gap-6 md:grid-cols-2">
               {/* Original Student Script Viewer & Uploaded Scheme */}

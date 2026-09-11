@@ -251,7 +251,7 @@ export function ExaminerLayout({
         {/* Footer */}
         <footer className="border-t border-slate-200 bg-white py-4 px-6 text-xs text-slate-500 text-left flex justify-between items-center">
           <span>© 2026 Adesua Examiner System. Confidential Examination Subsystem.</span>
-          <span>School Code: {currentOrg?.code || "ST-ANDREWS"}</span>
+          <span>School Code: {currentOrg?.code || "INSTITUTION-ORG"}</span>
         </footer>
       </div>
 

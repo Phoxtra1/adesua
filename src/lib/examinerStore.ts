@@ -112,6 +112,7 @@ interface ExaminerState {
   submitExaminerMark: (markingItemId: string, mark: number, comments?: string) => void;
   triggerDipaEvaluation: (markingItemId: string) => void;
   flagUnclearHandwriting: (markingItemId: string, reason?: string) => void;
+  seedDemoMarkingQueue: () => void;
 
   // Moderation Actions
   submitModeration: (markingItemId: string, moderatedMark: number, comments: string) => void;
@@ -664,11 +665,112 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       updated[idx] = {
         ...updated[idx],
         status: "unclear_handwriting",
-        examinerComments: reason || "Unclear handwriting flagged for manual review.",
+        examinerComments: reason ? `[UNCLEAR HANDWRITING]: ${reason}` : "[UNCLEAR HANDWRITING]: Script unreadable",
       };
       saveStorageItem(STORAGE_MARKING_KEY, updated);
       set({ markingItems: updated });
     }
+  },
+
+  seedDemoMarkingQueue: () => {
+    const org = get().currentOrganization || get().organizations[0];
+    const orgId = org?.id || "ORG-DEFAULT";
+    const examId = `EXAM-DEMO-${Date.now()}`;
+    const demoExam: Examination = {
+      id: examId,
+      code: "MATH-2026-MOCK",
+      name: "WASSCE 2026 Core Mathematics Mock Examination",
+      subject: "Core Mathematics",
+      level: "SHS 3",
+      totalMarks: 100,
+      passingMarks: 50,
+      questionsCount: 2,
+      scriptsCount: 1,
+      status: "marking_in_progress",
+      createdAt: new Date().toISOString(),
+      organizationId: orgId,
+      createdBy: get().currentExaminer?.examinerId || "EX-CHIEF",
+      questions: [
+        {
+          id: `Q1-${examId}`,
+          title: "Algebraic Expansion & Quadratic Equations (Q1)",
+          maxMarks: 10,
+          rubrics: ["Formula expansion (+2m)", "Intermediate steps (+4m)", "Final answer (+4m)"],
+          markingScheme: "Step 1: Formula expansion (+2m). Step 2: Intermediate steps (+4m). Step 3: Final answer (+4m).",
+        },
+        {
+          id: `Q2-${examId}`,
+          title: "Trigonometric Ratios & Height Calculations (Q2)",
+          maxMarks: 15,
+          rubrics: ["Diagram sketch (+3m)", "Sin/Cos ratio selection (+4m)", "Final calculation (+8m)"],
+          markingScheme: "Step 1: Draw diagram (+3m). Step 2: Tan 60° formula (+4m). Step 3: Height calculation (+8m).",
+        },
+      ],
+    };
+
+    const scriptId = `SCR-DEMO-${Date.now()}`;
+    const candidateId = "CAND-2026-001";
+    const demoScript: ExamScript = {
+      id: scriptId,
+      examId,
+      candidateId,
+      subject: "Core Mathematics",
+      pages: [
+        { pageNumber: 1, imageUrl: "https://images.unsplash.com/photo-1596495578065-6e0763fa1178?auto=format&fit=crop&w=800&q=80", qrDetected: true },
+      ],
+      pagesCount: 1,
+      qrData: `EXAM:${examId}|CAND:${candidateId}`,
+      flagged: false,
+      scannedAt: new Date().toISOString(),
+      scannedBy: get().currentExaminer?.name || "Scanner Operator",
+    };
+
+    const demoItems: MarkingItem[] = [
+      {
+        id: `MITEM-1-${Date.now()}`,
+        examId,
+        scriptId,
+        questionId: demoExam.questions[0].id,
+        candidateId,
+        questionTitle: demoExam.questions[0].title,
+        maxMarks: 10,
+        studentAnswerText: "x^2 + 5x + 6 = 0, so (x+2)(x+3) = 0. Therefore x = -2 or x = -3.",
+        dipaSuggestedMark: 9,
+        dipaConfidence: 95,
+        dipaReasoning: "Candidate correctly factored quadratic equation and gave accurate roots.",
+        dipaSatisfiedCriteria: ["Formula expansion matched (+2m)", "Correct factorization (+4m)", "Correct roots (+3m)"],
+        status: "dipa_evaluated",
+      },
+      {
+        id: `MITEM-2-${Date.now()}`,
+        examId,
+        scriptId,
+        questionId: demoExam.questions[1].id,
+        candidateId,
+        questionTitle: demoExam.questions[1].title,
+        maxMarks: 15,
+        studentAnswerText: "Height = 50 * tan(60°) = 50 * 1.732 = 86.6 meters.",
+        dipaSuggestedMark: 14,
+        dipaConfidence: 91,
+        dipaReasoning: "Candidate used correct trigonometric ratio and computed height accurately.",
+        dipaSatisfiedCriteria: ["Diagram sketch (+3m)", "Tan formula (+4m)", "Final value accurate (+7m)"],
+        status: "dipa_evaluated",
+      },
+    ];
+
+    const updatedExams = [demoExam, ...get().examinations];
+    const updatedScripts = [demoScript, ...get().scripts];
+    const updatedMarking = [...demoItems, ...get().markingItems];
+
+    saveStorageItem(STORAGE_EXAMS_KEY, updatedExams);
+    saveStorageItem(STORAGE_SCRIPTS_KEY, updatedScripts);
+    saveStorageItem(STORAGE_MARKING_KEY, updatedMarking);
+
+    set({
+      examinations: updatedExams,
+      scripts: updatedScripts,
+      markingItems: updatedMarking,
+    });
   },
 
   submitModeration: (itemId, moderatedMark, comments) => {

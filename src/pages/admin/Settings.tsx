@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 
+import { getDipaLedger } from "@/services/dipaQuotaService";
+
 export default function AdminSettings() {
   const settings = useApp((s) => s.settings);
   const setSettings = useApp((s) => s.setSettings);
@@ -39,7 +41,17 @@ export default function AdminSettings() {
       timestamp: new Date(e.timestamp).getTime(),
     }));
 
-    return [...generalMapped, ...examinerMapped].sort((a, b) => b.timestamp - a.timestamp);
+    const careerLedger = getDipaLedger() || [];
+    const careerMapped = careerLedger.map((c) => ({
+      id: c.id,
+      action: `${c.action_type}_${c.domain.toUpperCase()}`,
+      details: `Career Development Site: ${c.action_type} item "${c.item_title}"`,
+      actor: "DIPA AI Engine",
+      domain: c.domain === "careers" ? "Career Site" : c.domain === "scholarships" ? "Scholarships" : "Opportunities",
+      timestamp: new Date(c.created_at).getTime(),
+    }));
+
+    return [...generalMapped, ...examinerMapped, ...careerMapped].sort((a, b) => b.timestamp - a.timestamp);
   }, [generalAuditLogs, examinerAuditLogs]);
 
   const handleSave = async (e: React.FormEvent) => {
