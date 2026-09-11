@@ -2,11 +2,10 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { UserLayout } from "./UserLayout";
 import { Button } from "@/components/ui/button";
-import { Check, ShieldCheck } from "lucide-react";
+import { Check, CheckCircle2, ArrowRight } from "lucide-react";
 import { PLANS, formatMoney } from "@/lib/pricing";
 import { useLiveSubscription } from "@/hooks/useLiveSubscription";
 import { getQuote, Quote } from "@/lib/paystack";
-import sikasemLogo from "@/assets/sikasem-logo.png";
 
 export default function UserSubscription() {
   const navigate = useNavigate();
@@ -56,15 +55,9 @@ export default function UserSubscription() {
   return (
     <UserLayout activeKey="subscription">
       <div className="mb-6 space-y-1">
-        <div className="flex items-center gap-3">
-          <h1 className="font-serif text-3xl font-bold text-[#0F172A]">Adesua Subscriptions</h1>
-          <div className="flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 px-3 py-1 text-xs font-semibold text-[#1D68F2]">
-            <img src={sikasemLogo} alt="Sikasɛm" className="h-3.5 w-3.5 rounded object-contain" />
-            Powered by Sikasɛm
-          </div>
-        </div>
+        <h1 className="font-serif text-3xl font-bold text-[#0F172A]">Adesua Subscriptions</h1>
         <p className="text-sm text-slate-500 max-w-3xl">
-          Choose the plan that fits your learning journey. Localized prices and flexible payment options (Mobile Money, Card, Bank Transfer) are applied automatically through Sikasɛm.
+          Choose the plan that fits your learning journey. Secure payment processing and localized payment options are configured seamlessly at checkout.
         </p>
       </div>
 
@@ -87,7 +80,7 @@ export default function UserSubscription() {
             <div
               key={p.key}
               className={`relative flex flex-col justify-between rounded-2xl border bg-white p-6 shadow-sm transition-all hover:shadow-md ${
-                isCurrent ? "border-[#1D68F2] ring-2 ring-[#1D68F2]" : "border-slate-200/80"
+                isCurrent ? "border-[#5B3E96] ring-2 ring-[#5B3E96]" : "border-slate-200/80"
               }`}
             >
               <div>
@@ -111,7 +104,7 @@ export default function UserSubscription() {
                 <ul className="mt-6 space-y-3 text-xs text-slate-600">
                   {p.features.map((f) => (
                     <li key={f} className="flex items-start gap-2.5">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#1E56E3]" />
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#E87A24]" />
                       <span className="leading-snug">{f}</span>
                     </li>
                   ))}
@@ -120,10 +113,10 @@ export default function UserSubscription() {
 
               <div className="mt-8">
                 <Button
-                  className={`w-full flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold text-xs transition-all ${
+                  className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-xs transition-all ${
                     isCurrent
                       ? "bg-slate-100 text-slate-500 cursor-default hover:bg-slate-100"
-                      : "bg-[#1D68F2] hover:bg-[#1853C3] text-white shadow-sm"
+                      : "bg-[#092C4C] hover:bg-[#00C3F7] hover:text-[#092C4C] text-white shadow-sm"
                   }`}
                   disabled={isCurrent || loadingQuote}
                   onClick={() => handleProceedToCheckout(p.key, localAmount, p.priceUsd, p.name)}
@@ -132,8 +125,8 @@ export default function UserSubscription() {
                     "Active Plan"
                   ) : (
                     <>
-                      <img src={sikasemLogo} alt="" className="h-4 w-4 rounded object-contain" />
-                      Proceed with Sikasɛm
+                      Proceed to Sikasɛm
+                      <ArrowRight className="h-4 w-4" />
                     </>
                   )}
                 </Button>
@@ -145,9 +138,9 @@ export default function UserSubscription() {
 
       {/* Secure Payment Footer Note */}
       <div className="mt-8 flex items-center justify-center gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-4 text-xs text-slate-500 shadow-sm">
-        <ShieldCheck className="h-4 w-4 text-[#1D68F2] shrink-0" />
+        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
         <span>
-          Payments are secured by Sikasɛm & Paystack. Localized prices, Mobile Money, Cards, and Bank Transfer options are presented dynamically for your country.
+          Payments are processed on our payment partner's secure checkout. Your local currency and available payment methods are applied automatically.
         </span>
       </div>
     </UserLayout>
