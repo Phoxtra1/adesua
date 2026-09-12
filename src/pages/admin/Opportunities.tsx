@@ -53,8 +53,9 @@ import {
   Mail,
   FileText,
   Filter,
+  UploadCloud,
 } from "lucide-react";
-import type { Opportunity, OpportunityIntelRecord, OpportunityStatus } from "@/lib/types";
+import type { Opportunity, OpportunityIntelRecord, OpportunityStatus, OpportunityLocationMode } from "@/lib/types";
 import { OPPORTUNITY_CATEGORIES, LOCATION_MODES, COUNTRY_OPTIONS } from "@/lib/opportunityCategories";
 
 export default function AdminOpportunities() {
@@ -266,7 +267,7 @@ export default function AdminOpportunities() {
         category: intelCategory,
         country: intelCountry,
         location: intelLocation,
-        locationMode: intelLocationMode,
+        locationMode: intelLocationMode as OpportunityLocationMode,
         description: intelDescription,
         eligibility: intelEligibility,
         requirements: intelRequirements,
@@ -298,7 +299,7 @@ export default function AdminOpportunities() {
         category: intelCategory || intel.category,
         country: intelCountry || intel.country,
         location: intelLocation || intel.location,
-        locationMode: intelLocationMode || intel.locationMode,
+        locationMode: (intelLocationMode || intel.locationMode) as OpportunityLocationMode,
         description: intelDescription || intel.description,
         eligibility: intelEligibility || intel.eligibility,
         requirements: intelRequirements || intel.requirements,

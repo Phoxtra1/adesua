@@ -36,23 +36,28 @@ export interface Examination {
   name: string;
   code: string;
   organizationId: string;
-  academicYear: string;
-  termSemester: string;
-  levelClass: string;
+  academicYear?: string;
+  termSemester?: string;
+  levelClass?: string;
+  level?: string;
   subject: string;
-  examType: ExamType;
-  examDate: string;
-  durationMinutes: number;
+  examType?: ExamType;
+  examDate?: string;
+  durationMinutes?: number;
+  totalMarks?: number;
+  passingMarks?: number;
+  questionsCount?: number;
+  createdBy?: string;
   status: ExaminationStatus;
   questions: ExamQuestion[];
-  candidates: ExamCandidate[];
-  scriptsCount: number;
-  markedCount: number;
-  moderatedCount: number;
-  assignedExaminerIds: string[];
-  assignedModeratorIds: string[];
+  candidates?: ExamCandidate[];
+  scriptsCount?: number;
+  markedCount?: number;
+  moderatedCount?: number;
+  assignedExaminerIds?: string[];
+  assignedModeratorIds?: string[];
   createdAt: string;
-  updatedAt: string;
+  updatedAt?: string;
 }
 
 interface ExaminerState {
@@ -565,7 +570,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       const updatedOrgs = [...orgs];
       updatedOrgs[orgIdx] = {
         ...updatedOrgs[orgIdx],
-        subscriptionPlan: plan,
+        subscriptionPlan: plan as ExaminerOrganization["subscriptionPlan"],
         subscriptionStatus: "active",
         subscriptionStart: nowIso,
         subscriptionEnd: endIso,
@@ -594,7 +599,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     void appwrite.updateDocument("examiner_organizations", orgId, { subscriptionPlan: plan, subscriptionStatus: "active" }).catch(() => {});
 
     if (get().currentOrganization?.id === orgId) {
-      set({ currentSubscription: newSub, currentOrganization: { ...get().currentOrganization!, subscriptionPlan: plan, subscriptionStatus: "active" } });
+      set({ currentSubscription: newSub, currentOrganization: { ...get().currentOrganization!, subscriptionPlan: plan as ExaminerOrganization["subscriptionPlan"], subscriptionStatus: "active" } });
     }
 
     get().logAction("UPDATE_SUBSCRIPTION", `Updated subscription for org ${orgId} to ${plan} (${paymentRef})`);
@@ -637,7 +642,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       const newCands: ExamCandidate[] = candidatesList.map((c) => ({
         id: generateCandidateId(),
         examId,
-        candidateId: c.seatNumber ? `AD26-${c.seatNumber}` : generateAlphanumeric("AD26-", 4),
+        candidateId: c.seatNumber ? `AD26-${c.seatNumber}` : `AD26-${generateAlphanumeric(4)}`,
         name: c.name,
         classLevel: c.classLevel,
         seatNumber: c.seatNumber,
@@ -858,6 +863,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       id: scriptId,
       examId,
       candidateId,
+      status: "marking",
       subject: "Core Mathematics",
       pages: [
         { pageNumber: 1, imageUrl: "https://images.unsplash.com/photo-1596495578065-6e0763fa1178?auto=format&fit=crop&w=800&q=80", qrDetected: true },

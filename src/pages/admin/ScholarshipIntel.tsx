@@ -28,11 +28,13 @@ import {
   Check,
   RotateCcw,
   Copy,
-  Trash2
+  Trash2,
+  UploadCloud,
 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
 import { DipaQuotaBanner } from "@/components/admin/DipaQuotaBanner";
+import { Label } from "@/components/ui/label";
 import type { ScholarshipIntelRecord, DetectionType, IntelStatus } from "@/lib/types";
 import { getScholarshipStatus, formatIntelRecordToCopyableText } from "@/lib/scholarshipUtils";
 

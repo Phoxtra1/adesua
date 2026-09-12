@@ -1006,7 +1006,7 @@ ${rec.entryRequirements}`;
                     className="w-full h-9 text-xs border rounded-md px-2 bg-white"
                   >
                     {INSTITUTION_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>{cat}</option>
+                      <option key={cat.key} value={cat.key}>{cat.label}</option>
                     ))}
                   </select>
                 </div>
