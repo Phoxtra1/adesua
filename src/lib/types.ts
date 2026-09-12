@@ -45,6 +45,18 @@ export interface User {
   verificationHistory?: { at: string; action: string; note?: string }[];
   requiredDocuments?: string[];
   activeSessionToken?: string;
+  /** Optional profile facets used by referral, billing and examiner views. */
+  institutionName?: string;
+  referralCode?: string;
+  isReferrer?: boolean;
+  referredBy?: string;
+  referralEarnings?: number;
+  subscriptionPlan?: string;
+  subscriptionStatus?: string;
+  isPro?: boolean;
+  examinerId?: string;
+  organizationId?: string;
+  organizationName?: string;
 }
 
 export function isUserOnline(user?: User | null, maxInactivityMs = 30 * 60 * 1000): boolean {
