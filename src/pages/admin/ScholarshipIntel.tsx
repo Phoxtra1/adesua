@@ -28,7 +28,7 @@ import {
   Check,
   RotateCcw,
   Copy,
-  Trash2
+  Trash2,
   UploadCloud,
 } from "lucide-react";
 import { toast } from "sonner";
