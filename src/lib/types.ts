@@ -4,6 +4,7 @@ export type UserStatus =
   | "pending"
   | "info_requested"
   | "approved"
+  | "active"
   | "rejected"
   | "suspended";
 export type Plan = "none" | "basic" | "growth" | "pro";
