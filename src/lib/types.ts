@@ -296,6 +296,7 @@ export interface ScholarshipIntelRecord {
   changeDetails?: ChangeDetail[];
   reviewNotes?: string;
   isGhanaianOpportunity?: boolean;
+  coverImage?: string;
 }
 
 export interface CareerIntelRecord {
@@ -383,6 +384,7 @@ export interface Opportunity {
   lastVerifiedDate: string;
   createdAt: string;
   updatedAt?: string;
+  cover?: string;
 }
 
 export interface OpportunityIntelRecord {
@@ -415,6 +417,7 @@ export interface OpportunityIntelRecord {
   changeDetails?: ChangeDetail[];
   reviewNotes?: string;
   isGhanaianOpportunity?: boolean;
+  coverImage?: string;
 }
 
 export interface Announcement {
@@ -554,6 +557,7 @@ export type ExaminerRole =
   | "school_admin"
   | "examiner"
   | "scanner_operator"
+  | "marker"
   | "moderator"
   | "results_officer";
 
@@ -563,6 +567,7 @@ export interface ExaminerUser {
   name: string;
   email?: string;
   pin: string; // 6-digit PIN
+  pinHash?: string;
   recoveryCode: string;
   organizationId: string; // School/Org ID
   organizationName?: string;
@@ -579,8 +584,13 @@ export interface ExaminerOrganization {
   country: string;
   address?: string;
   chiefExaminerId: string;
+  chiefExaminerName?: string;
+  allocatedSeats?: number;
+  licenseSeats?: number;
+  plan?: string;
+  status?: "active" | "suspended" | "pending";
   subscriptionPlan: "none" | "term_standard" | "term_premium" | "annual_enterprise";
-  subscriptionStatus: "active" | "expired" | "pending";
+  subscriptionStatus: "active" | "expired" | "pending" | "suspended";
   subscriptionStart?: string;
   subscriptionEnd?: string;
   createdAt: string;
@@ -614,6 +624,7 @@ export type ExaminationStatus =
   | "ready"
   | "processing"
   | "marking"
+  | "marking_in_progress"
   | "moderation"
   | "completed"
   | "results_ready"
@@ -628,8 +639,8 @@ export type ExamType =
 
 export interface ExamQuestion {
   id: string;
-  examId: string;
-  questionNumber: number;
+  examId?: string;
+  questionNumber?: number;
   title: string;
   maxMarks: number;
   markingScheme: string;
@@ -644,18 +655,18 @@ export interface ExamCandidate {
   name: string;
   classLevel: string;
   seatNumber?: string;
-  qrCodeData: string;
+  qrCodeData?: string;
 }
 
 export interface ScriptPage {
-  id: string;
-  scriptId: string;
+  id?: string;
+  scriptId?: string;
   pageNumber: number;
   imageUrl: string;
   qrDetected: boolean;
   detectedCandidateId?: string;
   detectedQuestionId?: string;
-  status: "valid" | "flagged" | "missing" | "unclear";
+  status?: "valid" | "flagged" | "missing" | "unclear";
 }
 
 export interface ExamScript {
@@ -687,6 +698,7 @@ export interface MarkingItem {
   dipaConfidence?: number; // 0 - 100
   dipaReasoning?: string;
   dipaSatisfiedCriteria?: string[];
+  examinerId?: string;
   examinerMark?: number;
   examinerComments?: string;
   status: "pending" | "dipa_evaluated" | "examiner_marked" | "moderated" | "unclear_handwriting";
@@ -714,12 +726,15 @@ export interface ExamResult {
   examId: string;
   candidateId: string;
   candidateName: string;
-  subject: string;
+  subject?: string;
   totalMarks: number;
-  maxTotalMarks: number;
-  percentage: number;
+  maxTotalMarks?: number;
+  maxPossibleMarks?: number;
+  percentage?: number;
+  percentageScore?: number;
+  classRank?: number;
   grade: string; // e.g. A1, B2, C3
-  status: "draft" | "verified" | "approved" | "released";
+  status: "draft" | "verified" | "approved" | "released" | "generated";
   approvedBy?: string;
   approvedAt?: string;
 }
