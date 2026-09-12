@@ -104,7 +104,7 @@ export default function AdminBilling() {
             country: "Ghana",
             chiefExaminerId: au.id,
             chiefExaminerName: au.name,
-            subscriptionPlan: au.subscriptionPlan || "none",
+            subscriptionPlan: (au.subscriptionPlan || "none") as ExaminerOrganization["subscriptionPlan"],
             subscriptionStatus: au.subscriptionStatus === "active" ? "active" : "pending",
             createdAt: au.createdAt || new Date().toISOString(),
           });
