@@ -9,6 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { Bookmark, Search, ExternalLink, ArrowLeft, ChevronRight, Library as LibraryIcon, Code2 } from "lucide-react";
 import { EmptyState } from "@/components/States";
 import { useEntitlement } from "@/hooks/useEntitlement";
+import { getQuote } from "@/lib/paystack";
 import { usePaystackCheckout } from "@/hooks/usePaystackCheckout";
 import { AskDipa } from "@/components/AskDipa";
 import { ListenButton } from "@/components/voice/ListenButton";
@@ -67,7 +68,7 @@ export default function UserLibrary() {
     return inCategory;
   }, [books, grouped, category, ictLevel, q, searching]);
 
-  const openBook = (b: any) => {
+  const openBook = async (b: any) => {
     // When Test Mode is active, bypass paywalls so books and materials open directly
     if (testMode) {
       if (b.kind === "external" && b.externalUrl) {
@@ -80,12 +81,18 @@ export default function UserLibrary() {
 
     // Priced single-purchase titles trigger Paystack checkout direct
     if (Number(b.price) > 0) {
-      payOneTime({
+      const item = {
         amountUsd: Number(b.price),
         itemType: "book",
         itemId: String(b.id),
         title: b.title,
-      });
+      };
+      try {
+        const quote = await getQuote(Number(b.price));
+        payOneTime(item, quote.amount_local, quote.currency);
+      } catch {
+        payOneTime(item, Number(b.price), "USD");
+      }
       return;
     }
 
