@@ -103,10 +103,10 @@ async function safeCreateCollection(collectionId, name, permissions = []) {
   }
 }
 
-// Attribute creation helper
+// Attribute creation helpers
 async function safeCreateStringAttr(collectionId, key, size = 255, required = false, defaultVal = null, array = false) {
   try {
-    await databases.createStringAttribute(DB_ID, collectionId, key, size, required, defaultVal, array);
+    await databases.createStringAttribute(DB_ID, collectionId, key, size, required, defaultVal || undefined, array);
     console.log(`  + String attr '${key}' added to '${collectionId}'`);
     await delay(200);
   } catch (err) {
@@ -117,13 +117,12 @@ async function safeCreateStringAttr(collectionId, key, size = 255, required = fa
 }
 
 async function safeCreateTextAttr(collectionId, key, required = false, defaultVal = null, array = false) {
-  // Size > 1000 or full text in Appwrite uses string with larger size e.g. 100000
   return safeCreateStringAttr(collectionId, key, 100000, required, defaultVal, array);
 }
 
 async function safeCreateBoolAttr(collectionId, key, required = false, defaultVal = null, array = false) {
   try {
-    await databases.createBooleanAttribute(DB_ID, collectionId, key, required, defaultVal, array);
+    await databases.createBooleanAttribute(DB_ID, collectionId, key, required, defaultVal !== null ? defaultVal : undefined, array);
     console.log(`  + Bool attr '${key}' added to '${collectionId}'`);
     await delay(200);
   } catch (err) {
@@ -135,7 +134,7 @@ async function safeCreateBoolAttr(collectionId, key, required = false, defaultVa
 
 async function safeCreateFloatAttr(collectionId, key, required = false, defaultVal = null, array = false) {
   try {
-    await databases.createFloatAttribute(DB_ID, collectionId, key, required, null, null, defaultVal, array);
+    await databases.createFloatAttribute(DB_ID, collectionId, key, required, undefined, undefined, defaultVal !== null ? defaultVal : undefined, array);
     console.log(`  + Float attr '${key}' added to '${collectionId}'`);
     await delay(200);
   } catch (err) {
@@ -147,12 +146,24 @@ async function safeCreateFloatAttr(collectionId, key, required = false, defaultV
 
 async function safeCreateIntAttr(collectionId, key, required = false, defaultVal = null, array = false) {
   try {
-    await databases.createIntegerAttribute(DB_ID, collectionId, key, required, null, null, defaultVal, array);
+    await databases.createIntegerAttribute(DB_ID, collectionId, key, required, undefined, undefined, defaultVal !== null ? defaultVal : undefined, array);
     console.log(`  + Int attr '${key}' added to '${collectionId}'`);
     await delay(200);
   } catch (err) {
     if (err.code !== 409) {
       console.error(`  - Failed int attr '${key}' in '${collectionId}':`, err.message);
+    }
+  }
+}
+
+async function safeCreateIndex(collectionId, key, type, attributes, orders = ['ASC']) {
+  try {
+    await databases.createIndex(DB_ID, collectionId, key, type, attributes, orders);
+    console.log(`  + Index '${key}' added to '${collectionId}'`);
+    await delay(200);
+  } catch (err) {
+    if (err.code !== 409) {
+      console.warn(`  - Note on index '${key}' in '${collectionId}':`, err.message);
     }
   }
 }
@@ -168,6 +179,25 @@ async function main() {
 
   // Collections schema definition
   const collections = [
+    {
+      id: 'admin_credentials',
+      name: 'Admin Credentials',
+      attrs: [
+        { type: 'str', key: 'user_id', size: 255 },
+        { type: 'str', key: 'adesua_id', size: 255 },
+        { type: 'str', key: 'email', size: 255 },
+        { type: 'str', key: 'pin_hash', size: 255 },
+        { type: 'str', key: 'role', size: 100, defaultVal: 'admin' },
+        { type: 'str', key: 'status', size: 100, defaultVal: 'active' },
+        { type: 'str', key: 'created_at', size: 255 },
+        { type: 'str', key: 'updated_at', size: 255 }
+      ],
+      indexes: [
+        { key: 'idx_adesua_id', type: 'key', attributes: ['adesua_id'] },
+        { key: 'idx_user_id', type: 'key', attributes: ['user_id'] },
+        { key: 'idx_email', type: 'key', attributes: ['email'] }
+      ]
+    },
     {
       id: 'profiles',
       name: 'User Profiles',
@@ -191,6 +221,11 @@ async function main() {
         { type: 'text', key: 'skills_json' },
         { type: 'text', key: 'goals_json' },
         { type: 'text', key: 'career_interests_json' }
+      ],
+      indexes: [
+        { key: 'idx_adesua_id', type: 'key', attributes: ['adesua_id'] },
+        { key: 'idx_email', type: 'key', attributes: ['email'] },
+        { key: 'idx_recovery_code', type: 'key', attributes: ['recovery_code'] }
       ]
     },
     {
@@ -200,6 +235,9 @@ async function main() {
         { type: 'str', key: 'user_id', size: 255 },
         { type: 'str', key: 'role', size: 100 },
         { type: 'str', key: 'created_at', size: 255 }
+      ],
+      indexes: [
+        { key: 'idx_user_id', type: 'key', attributes: ['user_id'] }
       ]
     },
     {
@@ -473,6 +511,9 @@ async function main() {
         { type: 'bool', key: 'needs_response', defaultVal: false },
         { type: 'text', key: 'response_json' },
         { type: 'str', key: 'created_at', size: 255 }
+      ],
+      indexes: [
+        { key: 'idx_user_id', type: 'key', attributes: ['user_id'] }
       ]
     },
     {
@@ -487,6 +528,9 @@ async function main() {
         { type: 'text', key: 'achievements_json' },
         { type: 'str', key: 'last_active_date', size: 255 },
         { type: 'str', key: 'updated_at', size: 255 }
+      ],
+      indexes: [
+        { key: 'idx_user_id', type: 'key', attributes: ['user_id'] }
       ]
     },
     {
@@ -499,6 +543,9 @@ async function main() {
         { type: 'float', key: 'total', defaultVal: 0 },
         { type: 'text', key: 'answers_json' },
         { type: 'str', key: 'completed_at', size: 255 }
+      ],
+      indexes: [
+        { key: 'idx_user_id', type: 'key', attributes: ['user_id'] }
       ]
     },
     {
@@ -509,6 +556,9 @@ async function main() {
         { type: 'str', key: 'item_type', size: 100 },
         { type: 'str', key: 'item_id', size: 255 },
         { type: 'str', key: 'created_at', size: 255 }
+      ],
+      indexes: [
+        { key: 'idx_user_id', type: 'key', attributes: ['user_id'] }
       ]
     },
     {
@@ -537,6 +587,9 @@ async function main() {
         { type: 'str', key: 'period_end', size: 255 },
         { type: 'str', key: 'created_at', size: 255 },
         { type: 'str', key: 'updated_at', size: 255 }
+      ],
+      indexes: [
+        { key: 'idx_user_id', type: 'key', attributes: ['user_id'] }
       ]
     },
     {
@@ -560,6 +613,10 @@ async function main() {
         { type: 'text', key: 'raw_json' },
         { type: 'str', key: 'created_at', size: 255 },
         { type: 'str', key: 'updated_at', size: 255 }
+      ],
+      indexes: [
+        { key: 'idx_user_id', type: 'key', attributes: ['user_id'] },
+        { key: 'idx_reference', type: 'key', attributes: ['reference'] }
       ]
     },
     {
@@ -578,6 +635,9 @@ async function main() {
         { type: 'str', key: 'outcome', size: 255 },
         { type: 'text', key: 'payload_json' },
         { type: 'str', key: 'created_at', size: 255 }
+      ],
+      indexes: [
+        { key: 'idx_reference', type: 'key', attributes: ['reference'] }
       ]
     },
     {
@@ -838,15 +898,21 @@ async function main() {
 
     for (const attr of col.attrs) {
       if (attr.type === 'str') {
-        await safeCreateStringAttr(col.id, attr.key, attr.size || 255, false, attr.defaultVal || null);
+        await safeCreateStringAttr(col.id, attr.key, attr.size || 255, attr.required || false, attr.defaultVal || null);
       } else if (attr.type === 'text') {
-        await safeCreateTextAttr(col.id, attr.key, false, attr.defaultVal || null);
+        await safeCreateTextAttr(col.id, attr.key, attr.required || false, attr.defaultVal || null);
       } else if (attr.type === 'bool') {
-        await safeCreateBoolAttr(col.id, attr.key, false, attr.defaultVal ?? false);
+        await safeCreateBoolAttr(col.id, attr.key, attr.required || false, attr.defaultVal ?? false);
       } else if (attr.type === 'int') {
-        await safeCreateIntAttr(col.id, attr.key, false, attr.defaultVal ?? 0);
+        await safeCreateIntAttr(col.id, attr.key, attr.required || false, attr.defaultVal ?? 0);
       } else if (attr.type === 'float') {
-        await safeCreateFloatAttr(col.id, attr.key, false, attr.defaultVal ?? 0);
+        await safeCreateFloatAttr(col.id, attr.key, attr.required || false, attr.defaultVal ?? 0);
+      }
+    }
+
+    if (col.indexes) {
+      for (const idx of col.indexes) {
+        await safeCreateIndex(col.id, idx.key, idx.type, idx.attributes, idx.orders || ['ASC']);
       }
     }
   }
@@ -861,9 +927,11 @@ async function main() {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
+        platformId: 'adesua-web',
         type: 'web',
         name: 'Adesua Web (as.amineva.com)',
         key: 'as.amineva.com',
+        hostname: 'as.amineva.com',
       }),
     });
     const pData = await res.json().catch(() => null);
@@ -881,6 +949,6 @@ async function main() {
   console.log('=== Provisioning Complete! ===');
 }
 
-main().catch(err => {
+main().catch((err) => {
   console.error('Fatal Error during provisioning:', err);
 });
