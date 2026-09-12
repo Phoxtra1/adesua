@@ -29,12 +29,25 @@ export interface UsePaystackCheckoutOptions {
   onSuccess?: (reference: string, target?: SikasemCheckoutTarget | null) => void;
 }
 
+/**
+ * Paystack Inline v2 is loaded instead of v1 because v2 can resume a
+ * transaction from the server-created access code alone. That removes the need
+ * for a browser-side public key (the source of the "Invalid key" popup).
+ */
 async function ensurePaystackInlineLoaded(): Promise<boolean> {
   if (typeof window !== "undefined" && (window as any).PaystackPop) return true;
+  const existing = document.querySelector<HTMLScriptElement>('script[data-paystack="v2"]');
+  if (existing) {
+    return new Promise((resolve) => {
+      existing.addEventListener("load", () => resolve(!!(window as any).PaystackPop));
+      existing.addEventListener("error", () => resolve(false));
+    });
+  }
   return new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "https://js.paystack.co/v1/inline.js";
+    script.src = "https://js.paystack.co/v2/inline.js";
     script.async = true;
+    script.dataset.paystack = "v2";
     script.onload = () => resolve(!!(window as any).PaystackPop);
     script.onerror = () => resolve(false);
     document.body.appendChild(script);
