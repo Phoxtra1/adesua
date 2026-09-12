@@ -97,48 +97,64 @@ export function usePaystackCheckout(options?: UsePaystackCheckoutOptions) {
           paymentMethod: method,
         });
 
-        // Use Paystack API Pop in-app instead of external checkout redirect
-        const loaded = await ensurePaystackInlineLoaded();
-        const paystackPop = (window as any).PaystackPop;
-
-        if (loaded && paystackPop) {
-          const handler = paystackPop.setup({
-            key: res.key || import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || "pk_live_f898396bf5e224e7561858cdd949666014e7a8e8",
-            access_code: res.access_code,
-            callback: (response: any) => {
-              const ref = response?.reference || res.reference;
-              setVerifying(true);
-              void (async () => {
-                try {
-                  const vRes = await verifyPayment(ref);
-                  if (vRes.status === "success") {
-                    toast.success(
-                      vRes.plan ? `Payment confirmed — ${vRes.plan} plan is active.` : "Payment confirmed.",
-                    );
-                    setSikasemOpen(false);
-                    await refresh();
-                    options?.onSuccess?.(ref, target);
-                  } else {
-                    toast.error(vRes.message || "Payment verification failed.");
-                  }
-                } catch (err) {
-                  toast.error("Could not verify payment status.");
-                } finally {
-                  setVerifying(false);
-                  setBusyPlan(null);
-                  setBusyOneTime(null);
-                }
-              })();
-            },
-            onClose: () => {
+        const confirm = (ref: string) => {
+          setVerifying(true);
+          void (async () => {
+            try {
+              const vRes = await verifyPayment(ref);
+              if (vRes.status === "success") {
+                toast.success(
+                  vRes.plan ? `Payment confirmed — ${vRes.plan} plan is active.` : "Payment confirmed.",
+                );
+                setSikasemOpen(false);
+                await refresh();
+                options?.onSuccess?.(ref, target);
+              } else {
+                toast.error(vRes.message || "Payment verification failed.");
+              }
+            } catch {
+              toast.error("Could not verify payment status.");
+            } finally {
+              setVerifying(false);
               setBusyPlan(null);
               setBusyOneTime(null);
-              toast.info("Payment session closed.");
-            },
-          });
-          handler.openIframe();
+            }
+          })();
+        };
+
+        // The transaction is created server-side, so the popup is resumed from
+        // its access code. No browser public key is involved, which is what
+        // previously produced the "Invalid key" popup.
+        const loaded = await ensurePaystackInlineLoaded();
+        const PaystackPopCtor = (window as any).PaystackPop;
+
+        if (loaded && PaystackPopCtor && res.access_code) {
+          try {
+            const popup = new PaystackPopCtor();
+            popup.resumeTransaction(res.access_code, {
+              onSuccess: (response: any) => confirm(response?.reference || res.reference),
+              onLoad: () => {
+                setBusyPlan(null);
+                setBusyOneTime(null);
+              },
+              onCancel: () => {
+                setBusyPlan(null);
+                setBusyOneTime(null);
+                toast.info("Payment session closed.");
+              },
+              onError: (error: any) => {
+                setBusyPlan(null);
+                setBusyOneTime(null);
+                const msg = error?.message || "The payment window could not be opened.";
+                setCheckoutError(msg);
+                toast.error(msg);
+              },
+            });
+          } catch {
+            window.location.href = res.authorization_url;
+          }
         } else {
-          // Fallback if Inline SDK is blocked
+          // Fallback if the inline SDK is blocked or no access code was issued
           window.location.href = res.authorization_url;
         }
       } catch (err) {
