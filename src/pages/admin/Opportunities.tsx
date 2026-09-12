@@ -53,8 +53,9 @@ import {
   Mail,
   FileText,
   Filter,
+  UploadCloud,
 } from "lucide-react";
-import type { Opportunity, OpportunityIntelRecord, OpportunityStatus } from "@/lib/types";
+import type { Opportunity, OpportunityIntelRecord, OpportunityStatus, OpportunityLocationMode } from "@/lib/types";
 import { OPPORTUNITY_CATEGORIES, LOCATION_MODES, COUNTRY_OPTIONS } from "@/lib/opportunityCategories";
 
 export default function AdminOpportunities() {

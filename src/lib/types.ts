@@ -574,6 +574,7 @@ export interface ExaminerUser {
   role: ExaminerRole;
   status: "active" | "suspended" | "pending";
   createdAt: string;
+  updatedAt?: string;
   lastLogin?: string;
 }
 
@@ -594,6 +595,7 @@ export interface ExaminerOrganization {
   subscriptionStart?: string;
   subscriptionEnd?: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface ExaminerSubscription {
