@@ -5,6 +5,8 @@ import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useApp } from "@/lib/store";
+import { PlatformLoader } from "@/components/ui/platform-loader";
 import { SessionGuard } from "@/components/site/SessionGuard";
 import { PwaInstallPrompt } from "@/components/site/PwaInstallPrompt";
 
