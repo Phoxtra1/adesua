@@ -54,7 +54,7 @@ export function RichText({
                 return (
                   <h3
                     key={li}
-                    className={`font-serif font-bold text-slate-900 ${
+                    className={`font-serif font-bold text-foreground ${
                       level <= 2 ? "text-lg mt-2" : "text-base"
                     }`}
                   >
@@ -65,7 +65,7 @@ export function RichText({
               const boldOnly = line.trim().match(/^\*\*(.+?)\*\*:?$/);
               if (boldOnly) {
                 return (
-                  <h4 key={li} className="font-semibold text-slate-900">
+                  <h4 key={li} className="font-semibold text-foreground">
                     {cleanInline(boldOnly[1])}
                   </h4>
                 );

@@ -250,7 +250,7 @@ export default function LearnerReader() {
           )}
 
           <div>
-            <h2 className="font-bold text-sm tracking-wide uppercase text-slate-800 mb-3">Course Curriculum</h2>
+            <h2 className="font-bold text-sm tracking-wide uppercase text-foreground mb-3">Course Curriculum</h2>
             <div className="space-y-1 max-h-[45vh] overflow-y-auto pr-1">
               {chapters.map((ch, idx) => (
                 <button
@@ -258,8 +258,8 @@ export default function LearnerReader() {
                   onClick={() => goTo(idx)}
                   className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
                     idx === currentChapter
-                      ? "bg-[#1E3A8A]/10 text-[#1E3A8A] font-bold border-l-2 border-[#1E3A8A]"
-                      : "text-muted-foreground hover:bg-[#1E3A8A] hover:text-white"
+                      ? "bg-[#5B3E96]/20 text-[#5B3E96] dark:text-purple-300 font-bold border-l-2 border-[#5B3E96] dark:border-purple-400 shadow-xs"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
                   }`}
                 >
                   {idx + 1}. {ch.title}
@@ -269,7 +269,7 @@ export default function LearnerReader() {
           </div>
 
           {/* Companion activities */}
-          <div className="border-t pt-4 space-y-2">
+          <div className="border-t border-border pt-4 space-y-2">
             <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
               Learning Companions
             </p>
@@ -283,7 +283,7 @@ export default function LearnerReader() {
             <Button
               variant="outline"
               size="sm"
-              className="w-full text-xs gap-1.5 justify-start text-[#1E3A8A] border-[#1E3A8A]/30 hover:bg-[#1E3A8A] hover:text-white hover:border-[#1E3A8A] transition-all"
+              className="w-full text-xs gap-1.5 justify-start text-[#5B3E96] dark:text-purple-300 border-purple-200 dark:border-purple-800 hover:bg-purple-50 dark:hover:bg-purple-950/50 transition-all"
               onClick={() => setThinkDeeperOpen(true)}
             >
               <Brain className="h-3.5 w-3.5" /> Dipa Socratic Reflection
@@ -291,7 +291,7 @@ export default function LearnerReader() {
             <Button
               variant="outline"
               size="sm"
-              className="w-full text-xs gap-1.5 justify-start text-slate-700 hover:bg-[#1E3A8A] hover:text-white hover:border-[#1E3A8A] transition-all"
+              className="w-full text-xs gap-1.5 justify-start text-foreground border-border hover:bg-muted transition-all"
               onClick={() => setPracticeOpen(true)}
             >
               <Wrench className="h-3.5 w-3.5 text-amber-500" /> Apply It & Challenge
@@ -301,35 +301,35 @@ export default function LearnerReader() {
 
         {/* Reading Pane */}
         <div className="lg:col-span-3 space-y-4">
-          <article className="surface p-6 sm:p-8 rounded-2xl border bg-card min-h-[60vh] space-y-6">
-            <div className="border-b pb-4 flex flex-wrap items-center justify-between gap-2">
+          <article className="surface p-6 sm:p-8 rounded-2xl border border-border bg-card min-h-[60vh] space-y-6">
+            <div className="border-b border-border pb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="flex items-center gap-2 mb-1.5">
-                  <Badge variant="outline" className="text-[10px] font-bold uppercase tracking-wider text-[#1E3A8A] bg-blue-50 border-blue-200">
+                  <Badge variant="outline" className="text-[10px] font-bold uppercase tracking-wider text-[#5B3E96] dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 border-purple-200 dark:border-purple-800">
                     {unitLabel} {currentChapter + 1} of {totalChapters}
                   </Badge>
                   <span className="text-xs text-muted-foreground">• {book.category}</span>
                 </div>
-                <h1 className="font-serif text-2xl font-bold text-slate-900">{currentText?.title || book.title}</h1>
+                <h1 className="font-serif text-2xl font-bold text-foreground">{currentText?.title || book.title}</h1>
                 <p className="text-xs text-muted-foreground mt-1">by {book.author || "Adesua Editorial"}</p>
               </div>
             </div>
 
-            <div className="prose prose-slate max-w-none text-sm leading-relaxed text-slate-800">
+            <div className="prose dark:prose-invert max-w-none text-sm leading-relaxed text-foreground/90">
               {currentText?.body ? (
                 <RichText content={currentText.body} />
               ) : (
-                <p className="text-slate-500 italic">No text content available for this lesson section.</p>
+                <p className="text-muted-foreground italic">No text content available for this lesson section.</p>
               )}
             </div>
           </article>
 
           {/* Bottom Lesson Navigation */}
-          <div className="surface p-4 rounded-2xl border bg-card flex items-center justify-between">
-            <Button variant="outline" disabled={currentChapter === 0} onClick={handlePrev} className="text-xs hover:bg-[#1E3A8A] hover:text-white">
+          <div className="surface p-4 rounded-2xl border border-border bg-card flex items-center justify-between">
+            <Button variant="outline" disabled={currentChapter === 0} onClick={handlePrev} className="text-xs border-border hover:bg-muted text-foreground">
               <ArrowLeft className="h-3.5 w-3.5 mr-1.5" /> Previous {unitLabel}
             </Button>
-            <Button onClick={handleNext} className="bg-[#1E3A8A] hover:bg-[#1E293B] text-white text-xs font-semibold">
+            <Button onClick={handleNext} className="bg-[#5B3E96] hover:bg-[#473076] text-white text-xs font-semibold shadow-sm">
               {currentChapter === totalChapters - 1 ? (
                 <>
                   Complete Course <CheckCircle className="ml-1.5 h-3.5 w-3.5" />
