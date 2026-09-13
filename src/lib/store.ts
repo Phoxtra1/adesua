@@ -116,8 +116,8 @@ export function parseJsonAttr<T>(raw: unknown, fallback: T): T {
 export function toAppwriteDoc(row: Row): Row {
   const out: Row = {};
   for (const [key, value] of Object.entries(row)) {
-    if (key === "id" || value === undefined) continue;
-    if (JSON_ATTRS.has(key) || (value !== null && typeof value === "object")) {
+    if (key === "id" || value === undefined || value === null) continue;
+    if (JSON_ATTRS.has(key) || typeof value === "object") {
       out[`${key}_json`] = JSON.stringify(value ?? (Array.isArray(value) ? [] : {}));
       continue;
     }
@@ -129,18 +129,20 @@ export function toAppwriteDoc(row: Row): Row {
 }
 
 /**
- * Persists a record to Appwrite through the server-key bridge, then mirrors it
- * to the legacy backend. A failure on BOTH is surfaced so the admin sees the
- * publish fail instead of believing it succeeded.
+ * Persists a record to Appwrite through the server-key bridge.
+ * A failure on BOTH edge and client SDK paths is surfaced so the admin sees the
+ * publish fail instead of believing it succeeded when Appwrite rejects the write.
  */
 async function persistRecord(collection: string, entity: string, id: string, row: Row) {
   if (import.meta.env.MODE === "test") return;
   const doc = toAppwriteDoc(row);
   let saved = false;
+  let lastErr: Error | null = null;
   try {
     await appwriteUpsertDocument(collection, id, doc);
     saved = true;
   } catch (e: any) {
+    lastErr = e instanceof Error ? e : new Error(String(e?.message || e));
     console.warn(`Appwrite edge upsert notice for ${collection}/${id}:`, e?.message || String(e));
   }
 
@@ -154,8 +156,14 @@ async function persistRecord(collection: string, entity: string, id: string, row
       }
       saved = true;
     } catch (clientErr: any) {
-      console.warn(`Appwrite direct document save notice for ${collection}/${id}:`, clientErr?.message || String(clientErr));
+      const msg = clientErr?.message || String(clientErr);
+      console.warn(`Appwrite direct document save notice for ${collection}/${id}:`, msg);
+      if (!lastErr) lastErr = clientErr instanceof Error ? clientErr : new Error(msg);
     }
+  }
+
+  if (!saved) {
+    throw new Error(lastErr?.message || `Failed to save ${entity} (${id}) to Appwrite self-host backend.`);
   }
 }
 
@@ -556,14 +564,21 @@ function toBook(r: Row): Book {
   const docId = r.$id || r.id;
   const createdAt = r.$createdAt || r.created_at || new Date().toISOString();
   const rawText = r.raw_content ?? r.raw ?? "";
+  const rawStatus = (r.status ?? "").toString().trim().toLowerCase();
+  const status: ContentStatus = rawStatus
+    ? (rawStatus as ContentStatus)
+    : r.published !== false
+    ? "published"
+    : "draft";
+
   return {
     id: docId,
-    title: r.title,
+    title: r.title || "Untitled Material",
     author: r.author ?? "",
-    kind: r.kind,
+    kind: r.kind || "adesua",
     category: r.category ?? "",
     subjectTag: r.subject_tag ?? undefined,
-    level: r.level,
+    level: r.level || "General",
     price: r.price ?? undefined,
     description: r.description ?? "",
     raw: rawText || undefined,
@@ -572,7 +587,7 @@ function toBook(r: Row): Book {
     fileName: r.file_path ?? undefined,
     externalUrl: r.external_url ?? undefined,
     lessons: r.lessons ?? parseJsonAttr(r.lessons_json, []),
-    status: r.status ?? (r.published !== false ? "published" : "draft"),
+    status: status,
     dipaNotes: r.dipa_notes ?? undefined,
     customApplySolve: r.custom_apply_solve ?? undefined,
     customReflection: r.custom_reflection ?? undefined,
@@ -580,7 +595,7 @@ function toBook(r: Row): Book {
     createdAt: createdAt,
     updatedAt: r.updated_at || createdAt,
     versions: r.versions ?? parseJsonAttr(r.versions_json, []),
-    access: r.access,
+    access: r.access || "free",
     lessonSource: r.lesson_source ?? parseJsonAttr(r.lesson_source_json, undefined),
     sourceSections: r.source_sections ?? parseJsonAttr(r.source_sections_json, undefined),
     manifest: r.manifest ?? parseJsonAttr(r.manifest_json, undefined),

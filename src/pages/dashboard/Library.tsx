@@ -28,7 +28,13 @@ import {
 export default function UserLibrary() {
   const navigate = useNavigate();
   const allBooks = useApp((s) => s.books);
-  const books = useMemo(() => (Array.isArray(allBooks) ? allBooks : []).filter((b) => b.status === "published"), [allBooks]);
+  const books = useMemo(
+    () =>
+      (Array.isArray(allBooks) ? allBooks : []).filter(
+        (b) => (b.status || "published").toString().trim().toLowerCase() === "published"
+      ),
+    [allBooks]
+  );
   const { hasAccess, ready: planReady, testMode } = useEntitlement();
   const { payOneTime, dialog: checkoutDialog } = usePaystackCheckout();
   const toggleSaved = useApp((s) => s.toggleSaved);
@@ -52,7 +58,7 @@ export default function UserLibrary() {
   const searching = q.trim().length > 0;
 
   const matchesQuery = (b: (typeof books)[number]) =>
-    [b.title, b.author, b.category, b.subjectTag, b.level]
+    [b.title, b.author, b.kind, b.category, b.subjectTag, b.level]
       .join(" ")
       .toLowerCase()
       .includes(q.trim().toLowerCase());

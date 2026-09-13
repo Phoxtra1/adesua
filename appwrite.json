@@ -1,0 +1,204 @@
+{
+    "projectId": "adesua",
+    "projectName": "adesua",
+    "functions": [
+        {
+            "$id": "sikasem-checkout",
+            "name": "sikasem-checkout",
+            "runtime": "node-18.0",
+            "path": "functions/sikasem-checkout",
+            "entrypoint": "src/main.js",
+            "ignore": [
+                "node_modules",
+                ".git"
+            ]
+        },
+        {
+            "$id": "admin-data",
+            "name": "admin-data",
+            "runtime": "node-18.0",
+            "path": "functions/admin-data",
+            "entrypoint": "src/main.js",
+            "ignore": [
+                "node_modules",
+                ".git"
+            ]
+        },
+        {
+            "$id": "admin-notify",
+            "name": "admin-notify",
+            "runtime": "node-18.0",
+            "path": "functions/admin-notify",
+            "entrypoint": "src/main.js",
+            "ignore": [
+                "node_modules",
+                ".git"
+            ]
+        },
+        {
+            "$id": "admin-publish",
+            "name": "admin-publish",
+            "runtime": "node-18.0",
+            "path": "functions/admin-publish",
+            "entrypoint": "src/main.js",
+            "ignore": [
+                "node_modules",
+                ".git"
+            ]
+        },
+        {
+            "$id": "admin-storage",
+            "name": "admin-storage",
+            "runtime": "node-18.0",
+            "path": "functions/admin-storage",
+            "entrypoint": "src/main.js",
+            "ignore": [
+                "node_modules",
+                ".git"
+            ]
+        },
+        {
+            "$id": "approve-user",
+            "name": "approve-user",
+            "runtime": "node-18.0",
+            "path": "functions/approve-user",
+            "entrypoint": "src/main.js",
+            "ignore": [
+                "node_modules",
+                ".git"
+            ]
+        },
+        {
+            "$id": "appwrite-admin",
+            "name": "appwrite-admin",
+            "runtime": "node-18.0",
+            "path": "functions/appwrite-admin",
+            "entrypoint": "src/main.js",
+            "ignore": [
+                "node_modules",
+                ".git"
+            ]
+        },
+        {
+            "$id": "broadcast-announcement",
+            "name": "broadcast-announcement",
+            "runtime": "node-18.0",
+            "path": "functions/broadcast-announcement",
+            "entrypoint": "src/main.js",
+            "ignore": [
+                "node_modules",
+                ".git"
+            ]
+        },
+        {
+            "$id": "dipa-chat",
+            "name": "dipa-chat",
+            "runtime": "node-18.0",
+            "path": "functions/dipa-chat",
+            "entrypoint": "src/main.js",
+            "ignore": [
+                "node_modules",
+                ".git"
+            ]
+        },
+        {
+            "$id": "dipa-structure",
+            "name": "dipa-structure",
+            "runtime": "node-18.0",
+            "path": "functions/dipa-structure",
+            "entrypoint": "src/main.js",
+            "ignore": [
+                "node_modules",
+                ".git"
+            ]
+        },
+        {
+            "$id": "institution-admin",
+            "name": "institution-admin",
+            "runtime": "node-18.0",
+            "path": "functions/institution-admin",
+            "entrypoint": "src/main.js",
+            "ignore": [
+                "node_modules",
+                ".git"
+            ]
+        },
+        {
+            "$id": "paystack-health",
+            "name": "paystack-health",
+            "runtime": "node-18.0",
+            "path": "functions/paystack-health",
+            "entrypoint": "src/main.js",
+            "ignore": [
+                "node_modules",
+                ".git"
+            ]
+        },
+        {
+            "$id": "paystack-webhook",
+            "name": "paystack-webhook",
+            "runtime": "node-18.0",
+            "path": "functions/paystack-webhook",
+            "entrypoint": "src/main.js",
+            "ignore": [
+                "node_modules",
+                ".git"
+            ]
+        },
+        {
+            "$id": "referral-admin",
+            "name": "referral-admin",
+            "runtime": "node-18.0",
+            "path": "functions/referral-admin",
+            "entrypoint": "src/main.js",
+            "ignore": [
+                "node_modules",
+                ".git"
+            ]
+        },
+        {
+            "$id": "referral-api",
+            "name": "referral-api",
+            "runtime": "node-18.0",
+            "path": "functions/referral-api",
+            "entrypoint": "src/main.js",
+            "ignore": [
+                "node_modules",
+                ".git"
+            ]
+        },
+        {
+            "$id": "reset-pin",
+            "name": "reset-pin",
+            "runtime": "node-18.0",
+            "path": "functions/reset-pin",
+            "entrypoint": "src/main.js",
+            "ignore": [
+                "node_modules",
+                ".git"
+            ]
+        },
+        {
+            "$id": "subscription-manage",
+            "name": "subscription-manage",
+            "runtime": "node-18.0",
+            "path": "functions/subscription-manage",
+            "entrypoint": "src/main.js",
+            "ignore": [
+                "node_modules",
+                ".git"
+            ]
+        },
+        {
+            "$id": "migrate-to-appwrite",
+            "name": "migrate-to-appwrite",
+            "runtime": "node-18.0",
+            "path": "functions/migrate-to-appwrite",
+            "entrypoint": "src/main.js",
+            "ignore": [
+                "node_modules",
+                ".git"
+            ]
+        }
+    ]
+}

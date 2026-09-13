@@ -36,7 +36,7 @@ export const LIBRARY_CATEGORIES: LibraryCategory[] = [
     label: "ICT",
     value: "ICT",
     blurb: "Digital skills MasterClass by learning level",
-    aliases: ["ict masterclass", "information technology", "computing", "digital skills"],
+    aliases: ["ict", "ict masterclass", "information technology", "computing", "digital skills", "computer science", "it masterclass"],
     pricing: "plan",
     planKey: "basic",
   },
@@ -45,7 +45,7 @@ export const LIBRARY_CATEGORIES: LibraryCategory[] = [
     label: "Law & Ethics",
     value: "Law & Ethics",
     blurb: "Rights, responsibilities, and ethical reasoning",
-    aliases: ["law", "ethics", "law and ethics", "law & ethics"],
+    aliases: ["law", "ethics", "law and ethics", "law & ethics", "ethics & law", "ethics and law", "law & ethic", "law and ethic", "adesua law"],
     pricing: "free",
   },
   {
@@ -53,7 +53,7 @@ export const LIBRARY_CATEGORIES: LibraryCategory[] = [
     label: "L & G",
     value: "L & G",
     blurb: "Leadership & Governance",
-    aliases: ["leadership", "governance", "leadership & governance", "leadership and governance", "l&g", "l & g", "lng"],
+    aliases: ["leadership", "governance", "leadership & governance", "leadership and governance", "l&g", "l & g", "lng", "lead & gov"],
     pricing: "free",
   },
   { key: "novels", label: "Novels", value: "Novels", blurb: "Long-form fiction and classic novels", aliases: ["novel"], pricing: "per_book" },
@@ -97,8 +97,8 @@ export function resolveCategory(book: Pick<Book, "category" | "kind" | "subjectT
 
   for (const cat of LIBRARY_CATEGORIES) {
     if (cat.key === "external" || cat.key === "general") continue;
-    if (c === norm(cat.value) || c === norm(cat.label)) return cat.key;
-    if (cat.aliases.some((a) => c === a || c.includes(a) || tag === a)) return cat.key;
+    if (c === norm(cat.value) || c === norm(cat.label) || c === cat.key) return cat.key;
+    if (cat.aliases.some((a) => c === a || c.includes(a) || a.includes(c) || tag === a || (tag && tag.includes(a)))) return cat.key;
   }
 
   if (book.kind === "external" || c.includes("external")) return "external";
