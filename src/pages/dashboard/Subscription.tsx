@@ -73,8 +73,12 @@ export default function UserSubscription() {
       <div className="grid gap-6 md:grid-cols-3">
         {PLANS.map((p) => {
           const isCurrent = activePlan === p.key;
-          const localAmount = quote?.plan_quotes?.[p.key] ?? Math.ceil(p.priceUsd * (currency === "GHS" ? 15 : 1));
-          const formattedLocalPrice = formatMoney(localAmount, currency);
+          // Only ever show a price we actually received from the payment
+          // provider's live rate. Never an estimated or invented figure.
+          const liveAmount = quote?.plan_quotes?.[p.key];
+          const displayAmount = liveAmount ?? p.priceUsd;
+          const displayCurrency = liveAmount !== undefined ? currency : "USD";
+          const formattedLocalPrice = formatMoney(displayAmount, displayCurrency);
 
           return (
             <div
@@ -87,9 +91,7 @@ export default function UserSubscription() {
                 <h3 className="font-serif text-2xl font-bold text-slate-900">{p.name}</h3>
                 <div className="mt-3 flex items-baseline gap-1">
                   {loadingQuote ? (
-                    <span className="text-2xl font-bold text-slate-300 animate-pulse">
-                      Calculated rate...
-                    </span>
+                    <span className="h-8 w-28 animate-pulse rounded-md bg-slate-100" />
                   ) : (
                     <>
                       <span className="text-3xl font-extrabold text-slate-900">
