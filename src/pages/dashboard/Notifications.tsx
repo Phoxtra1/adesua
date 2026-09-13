@@ -16,7 +16,7 @@ export default function UserNotifications() {
     <UserLayout activeKey="notifications">
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="display text-2xl font-semibold text-[#0F172A]">Notifications</h1>
+          <h1 className="display text-2xl font-semibold text-foreground">Notifications</h1>
           <p className="text-sm text-muted-foreground mt-1">Systems broadcasts, profiling reports, and messaging alerts</p>
         </div>
       </div>
@@ -42,7 +42,7 @@ export default function UserNotifications() {
                     <Badge variant={n.read ? "secondary" : "default"} className="text-[9px] uppercase tracking-wider font-bold">
                       {n.read ? "Read" : "New"}
                     </Badge>
-                    <p className="text-xs font-bold text-[#0F172A]">{n.title}</p>
+                    <p className="text-xs font-bold text-foreground">{n.title}</p>
                   </div>
                   <span className="text-[10px] text-muted-foreground">
                     {new Date(n.createdAt).toLocaleDateString()}

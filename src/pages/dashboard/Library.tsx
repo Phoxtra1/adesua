@@ -203,7 +203,7 @@ export default function UserLibrary() {
     <UserLayout activeKey="library">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="display text-2xl font-semibold text-[#0F172A]">Library Catalog</h1>
+          <h1 className="display text-2xl font-semibold text-foreground">Library Catalog</h1>
           <p className="text-sm text-muted-foreground mt-1">Adesua study notes, courses, and digital materials</p>
         </div>
         <AskDipa topic={dipaTopic} label="Ask Dipa" />

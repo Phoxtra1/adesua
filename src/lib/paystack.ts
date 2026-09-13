@@ -69,7 +69,7 @@ export async function detectBillingCountry(): Promise<string> {
 /** Display-only conversion of a USD price into the buyer's local currency. */
 export async function getQuote(amountUsd = 0): Promise<Quote> {
   const country = await detectBillingCountry();
-  return callAdminFn<Quote>("paystack-checkout", {
+  return callAdminFn<Quote>("sikasem-checkout", {
     action: "quote",
     amount_usd: amountUsd,
     country,
@@ -80,7 +80,7 @@ export async function getQuote(amountUsd = 0): Promise<Quote> {
 export async function getBanks(country?: string): Promise<Array<{ name: string; code: string }>> {
   try {
     const targetCountry = country || (await detectBillingCountry());
-    const res = await callAdminFn<{ banks: Array<{ name: string; code: string }> }>("paystack-checkout", {
+    const res = await callAdminFn<{ banks: Array<{ name: string; code: string }> }>("sikasem-checkout", {
       action: "banks",
       country: targetCountry,
     });
@@ -124,7 +124,7 @@ export async function startCheckout(input: {
   paymentMethod?: string;
 }): Promise<CheckoutInit> {
   const country = await detectBillingCountry();
-  return callAdminFn<CheckoutInit>("paystack-checkout", {
+  return callAdminFn<CheckoutInit>("sikasem-checkout", {
     action: "init",
     plan: input.plan,
     amount_usd: input.amountUsd,
@@ -141,7 +141,7 @@ export async function startCheckout(input: {
 
 export async function verifyPayment(reference: string) {
   return callAdminFn<{ status: string; plan?: string; message?: string }>(
-    "paystack-checkout",
+    "sikasem-checkout",
     { action: "verify", reference },
   );
 }

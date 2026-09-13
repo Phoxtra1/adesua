@@ -225,7 +225,7 @@ export default function UserAssessment() {
   return (
     <UserLayout activeKey="assessment">
       <div className="mb-6">
-        <h1 className="display text-2xl font-semibold text-[#0F172A]">Aptitude & Persona Profiling</h1>
+        <h1 className="display text-2xl font-semibold text-foreground">Aptitude & Persona Profiling</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Complete evaluation of Strengths, Weaknesses, Skill Levels, Areas of Potential & Recommendations
         </p>

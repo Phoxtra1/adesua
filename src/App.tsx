@@ -5,11 +5,6 @@ import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { useApp } from "@/lib/store";
-import { PlatformLoader } from "@/components/ui/platform-loader";
-import { LanguagePrompt } from "@/components/site/LanguagePrompt";
-import { TranslationLayer } from "@/components/site/TranslationLayer";
-
 import { SessionGuard } from "@/components/site/SessionGuard";
 import { PwaInstallPrompt } from "@/components/site/PwaInstallPrompt";
 
@@ -78,10 +73,6 @@ import ExaminerAdminConsole from "./pages/examiner/ExaminerAdminConsole";
 const queryClient = new QueryClient();
 
 function ThemeSync() {
-  const theme = useApp((s) => s.settings.theme);
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", theme === "dark");
-  }, [theme]);
   return null;
 }
 
@@ -188,11 +179,8 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
-          <SafeMount><ThemeSync /></SafeMount>
-          <SafeMount><TranslationLayer /></SafeMount>
           <SafeMount><StoreBootstrap /></SafeMount>
           <SafeMount><SessionGuard /></SafeMount>
-          <SafeMount><LanguagePrompt /></SafeMount>
           <SafeMount><PwaInstallPrompt /></SafeMount>
         <Routes>
           {/* Public Entrance */}

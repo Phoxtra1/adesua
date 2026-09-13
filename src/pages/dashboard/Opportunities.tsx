@@ -66,7 +66,7 @@ export default function LearnerOpportunities() {
     return (
       <UserLayout activeKey="opportunities">
         <div className="mb-6 max-w-7xl mx-auto">
-          <h1 className="display text-2xl font-semibold text-[#0F172A]">Opportunities Portal</h1>
+          <h1 className="display text-2xl font-semibold text-foreground">Opportunities Portal</h1>
           <p className="text-sm text-muted-foreground mt-1">
             Explore verified internships, fellowships, bootcamps, apprenticeships, and enterprise programs (Pro Plan Only)
           </p>

@@ -17,7 +17,7 @@ export default function UserProgress() {
   return (
     <UserLayout activeKey="overview">
       <div className="mb-6">
-        <h1 className="display text-2xl font-semibold text-[#0F172A]">My Learning Progress</h1>
+        <h1 className="display text-2xl font-semibold text-foreground">My Learning Progress</h1>
         <p className="text-sm text-muted-foreground mt-1">Track course achievements, streaking metrics, and profiling results</p>
       </div>
 

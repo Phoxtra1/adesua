@@ -125,7 +125,7 @@ export default function UserCareers() {
         >
           <div>
             <div className="flex items-start justify-between">
-              <h3 className="font-bold font-serif text-[#0F172A] group-hover:text-[#5B3E96] leading-tight">
+              <h3 className="font-bold font-serif text-foreground group-hover:text-[#5B3E96] leading-tight">
                 {c.name}
               </h3>
               <button onClick={() => toggleSaved("careers", c.id)}>
@@ -171,7 +171,7 @@ export default function UserCareers() {
     <UserLayout activeKey="careers">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="display text-2xl font-semibold text-[#0F172A]">Career Pathways</h1>
+          <h1 className="display text-2xl font-semibold text-foreground">Career Pathways</h1>
           <p className="text-sm text-muted-foreground mt-1">
             Structured guidance on training, income, options, and critical risks
           </p>
@@ -260,7 +260,7 @@ export default function UserCareers() {
           <DialogHeader className="border-b pb-4 mb-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <DialogTitle className="font-serif text-2xl font-bold text-[#0F172A]">
+                <DialogTitle className="font-serif text-2xl font-bold text-foreground">
                   {active?.name}
                 </DialogTitle>
                 {active?.category && (

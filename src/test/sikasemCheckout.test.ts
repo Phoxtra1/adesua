@@ -41,7 +41,7 @@ describe("Sikasɛm Checkout Layer & Localized Pricing Engine", () => {
 
     const quote = await getQuote();
 
-    expect(edgeFn.callAdminFn).toHaveBeenCalledWith("paystack-checkout", {
+    expect(edgeFn.callAdminFn).toHaveBeenCalledWith("sikasem-checkout", {
       action: "quote",
       amount_usd: 0,
       country: expect.any(String),
@@ -70,7 +70,7 @@ describe("Sikasɛm Checkout Layer & Localized Pricing Engine", () => {
     });
 
     expect(edgeFn.callAdminFn).toHaveBeenCalledWith(
-      "paystack-checkout",
+      "sikasem-checkout",
       expect.objectContaining({
         action: "init",
         plan: "basic",
@@ -94,7 +94,7 @@ describe("Sikasɛm Checkout Layer & Localized Pricing Engine", () => {
 
     const result = await verifyPayment("ADS-SIKASEM-001");
 
-    expect(edgeFn.callAdminFn).toHaveBeenCalledWith("paystack-checkout", {
+    expect(edgeFn.callAdminFn).toHaveBeenCalledWith("sikasem-checkout", {
       action: "verify",
       reference: "ADS-SIKASEM-001",
     });
@@ -130,7 +130,7 @@ describe("Sikasɛm Checkout Layer & Localized Pricing Engine", () => {
     });
 
     expect(edgeFn.callAdminFn).toHaveBeenCalledWith(
-      "paystack-checkout",
+      "sikasem-checkout",
       expect.objectContaining({
         action: "init",
         amount_usd: 150,

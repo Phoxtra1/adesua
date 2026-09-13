@@ -25,8 +25,7 @@ import {
   Share2,
   CreditCard,
 } from "lucide-react";
-import { useState } from "react";
-import { LanguageSelector } from "@/components/LanguageSelector";
+import { useEffect, useState } from "react";
 
 const nav = [
   { key: "overview", path: "/admin", label: "Overview", icon: LayoutDashboard },
@@ -50,8 +49,20 @@ export function AdminLayout({ children, activeKey }: { children: React.ReactNode
   const navigate = useNavigate();
   const admin = useApp((s) => s.users.find((u) => u.id === s.currentUserId && u.accountType === "admin"));
   const signOut = useApp((s) => s.signOut);
+  const theme = useApp((s) => s.settings.theme);
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    if (theme === "dark") {
+      document.body.classList.add("dark");
+    } else {
+      document.body.classList.remove("dark");
+    }
+    return () => {
+      document.body.classList.remove("dark");
+    };
+  }, [theme]);
 
   const NavList = ({ onPick, isCollapsed }: { onPick?: () => void; isCollapsed?: boolean }) => (
     <nav className="space-y-1">
@@ -81,7 +92,7 @@ export function AdminLayout({ children, activeKey }: { children: React.ReactNode
   );
 
   return (
-    <div className="flex min-h-screen bg-[#FAF6F0]">
+    <div className={`flex min-h-screen bg-background text-foreground ${theme === "dark" ? "dark" : ""}`}>
       {/* Collapsible Sidebar for Desktop */}
       <aside
         className={`fixed hidden h-full flex-col border-r bg-card p-3 md:flex transition-all duration-300 z-30 ${
@@ -118,7 +129,7 @@ export function AdminLayout({ children, activeKey }: { children: React.ReactNode
           {!collapsed ? (
             <>
               <p className="truncate px-3 text-xs text-muted-foreground font-medium flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#5B3E96]" />
+                <ShieldCheck className="h-3.5 w-3.5 text-[#5B3E96] dark:text-purple-400" />
                 {admin?.name || "System Admin"}
               </p>
               <Button
@@ -156,7 +167,6 @@ export function AdminLayout({ children, activeKey }: { children: React.ReactNode
       <div className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b bg-card px-4 md:hidden">
         <Logo size={30} to="/admin" />
         <div className="flex items-center gap-2">
-          <LanguageSelector variant="outline" />
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon">
@@ -192,16 +202,15 @@ export function AdminLayout({ children, activeKey }: { children: React.ReactNode
         }`}
       >
         {/* Desktop Top Right Menu Bar */}
-        <header className="hidden md:flex items-center justify-between mb-6 pb-4 border-b border-slate-200/60">
+        <header className="hidden md:flex items-center justify-between mb-6 pb-4 border-b border-border">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-[#5B3E96]" />
+            <ShieldCheck className="h-4 w-4 text-[#5B3E96] dark:text-purple-400" />
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Adesua Administrative Console
             </span>
           </div>
 
           <div className="flex items-center gap-3">
-            <LanguageSelector variant="outline" />
             <Button
               variant="outline"
               size="sm"

@@ -102,7 +102,7 @@ export default function UserInstitutions() {
               />
             </div>
             <div className="flex items-start justify-between gap-2">
-              <h3 className="font-bold font-serif text-[#0F172A] group-hover:text-[#5B3E96] line-clamp-1">
+              <h3 className="font-bold font-serif text-foreground group-hover:text-[#5B3E96] line-clamp-1">
                 {i.name}
               </h3>
               <button
@@ -167,7 +167,7 @@ export default function UserInstitutions() {
     <UserLayout activeKey="institutions">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="display text-2xl font-semibold text-[#0F172A]">Explore Institutions</h1>
+          <h1 className="display text-2xl font-semibold text-foreground">Explore Institutions</h1>
           <p className="text-sm text-muted-foreground mt-1">
             SHS, TVET Centers, Technical Universities, Universities, Apprenticeships, and Training Programs
           </p>
@@ -250,7 +250,7 @@ export default function UserInstitutions() {
       <Dialog open={!!active} onOpenChange={() => setActiveId(null)}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader className="border-b pb-4 mb-4">
-            <DialogTitle className="font-serif text-2xl font-bold text-[#0F172A]">
+            <DialogTitle className="font-serif text-2xl font-bold text-foreground">
               {active?.name}
             </DialogTitle>
             <div className="flex items-center gap-2 mt-1">

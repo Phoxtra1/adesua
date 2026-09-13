@@ -58,7 +58,7 @@ export default function UserProfile() {
   return (
     <UserLayout activeKey="profile">
       <div className="mb-6">
-        <h1 className="display text-2xl font-semibold text-[#0F172A]">Edit Profile & Avatar</h1>
+        <h1 className="display text-2xl font-semibold text-foreground">Edit Profile & Avatar</h1>
         <p className="text-sm text-muted-foreground mt-1">Customize your learner identity, avatar photo, and school credentials</p>
       </div>
 
@@ -141,7 +141,7 @@ export default function UserProfile() {
         {/* Digital ID Display */}
         <div className="surface p-6 rounded-2xl border bg-card flex flex-col justify-between shadow-sm">
           <div className="space-y-4">
-            <h3 className="font-bold font-serif text-[#0F172A] border-b pb-2 text-sm">Adesua Digital Scholar ID</h3>
+            <h3 className="font-bold font-serif text-foreground border-b pb-2 text-sm">Adesua Digital Scholar ID</h3>
 
             <div className="space-y-2 text-xs">
               <div>

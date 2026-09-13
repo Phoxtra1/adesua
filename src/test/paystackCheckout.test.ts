@@ -44,7 +44,7 @@ describe("Paystack Subscription Checkout Rewiring & Verification", () => {
     });
 
     expect(edgeFn.callAdminFn).toHaveBeenCalledWith(
-      "paystack-checkout",
+      "sikasem-checkout",
       expect.objectContaining({
         action: "init",
         plan: "pro",
@@ -67,7 +67,7 @@ describe("Paystack Subscription Checkout Rewiring & Verification", () => {
     const result = await verifyPayment("ADS-123456789");
 
     expect(edgeFn.callAdminFn).toHaveBeenCalledWith(
-      "paystack-checkout",
+      "sikasem-checkout",
       { action: "verify", reference: "ADS-123456789" },
     );
     expect(result.status).toBe("success");

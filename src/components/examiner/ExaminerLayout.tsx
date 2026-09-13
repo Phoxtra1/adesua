@@ -97,13 +97,26 @@ export function ExaminerLayout({
     { label: "Platform Console", path: "/examiner/admin", icon: Settings, roles: ["platform_manager"] },
   ];
 
+  const theme = useApp((s) => s.settings.theme);
+
+  useEffect(() => {
+    if (theme === "dark") {
+      document.body.classList.add("dark");
+    } else {
+      document.body.classList.remove("dark");
+    }
+    return () => {
+      document.body.classList.remove("dark");
+    };
+  }, [theme]);
+
   const handleLogout = () => {
     logoutExaminer();
     navigate("/examiner/auth");
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF6F0] flex text-slate-900 font-sans antialiased">
+    <div className={`min-h-screen bg-background text-foreground font-sans antialiased ${theme === "dark" ? "dark" : ""}`}>
       {/* Dynamic Theme Injector for Examiner Subsystem */}
       <style>{`
         :root {

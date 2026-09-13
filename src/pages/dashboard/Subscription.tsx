@@ -55,7 +55,7 @@ export default function UserSubscription() {
   return (
     <UserLayout activeKey="subscription">
       <div className="mb-6 space-y-1">
-        <h1 className="font-serif text-3xl font-bold text-[#0F172A]">Adesua Subscriptions</h1>
+        <h1 className="font-serif text-3xl font-bold text-foreground">Adesua Subscriptions</h1>
         <p className="text-sm text-slate-500 max-w-3xl">
           Choose the plan that fits your learning journey. Secure payment processing and localized payment options are configured seamlessly at checkout.
         </p>

@@ -209,7 +209,7 @@ export default function UserPortfolio() {
       <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="display text-2xl font-semibold text-[#0F172A]">Learner Portfolio</h1>
+            <h1 className="display text-2xl font-semibold text-foreground">Learner Portfolio</h1>
             <Badge className="bg-[#5B3E96] text-white text-[10px] uppercase font-bold tracking-wider">Automated</Badge>
           </div>
           <p className="text-sm text-muted-foreground mt-1">

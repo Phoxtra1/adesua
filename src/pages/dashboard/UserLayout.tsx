@@ -29,7 +29,6 @@ import {
 import { useState, useEffect, useRef } from "react";
 import { NotificationBell } from "@/components/site/NotificationBell";
 import { FeedbackModal } from "@/components/FeedbackModal";
-import { LanguageSelector } from "@/components/LanguageSelector";
 import { useEntitlement } from "@/hooks/useEntitlement";
 import { ScreenSaver } from "@/components/ScreenSaver";
 import { DipaVoicePlayerBar } from "@/components/voice/DipaVoicePlayerBar";
@@ -75,9 +74,21 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
   };
   const signOut = useApp((s) => s.signOut);
   const updateUser = useApp((s) => s.updateUser);
+  const theme = useApp((s) => s.settings.theme);
   const { hasAccess, ready: planReady } = useEntitlement();
   const [open, setOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+
+  useEffect(() => {
+    if (theme === "dark") {
+      document.body.classList.add("dark");
+    } else {
+      document.body.classList.remove("dark");
+    }
+    return () => {
+      document.body.classList.remove("dark");
+    };
+  }, [theme]);
   const [screenSaverOpen, setScreenSaverOpen] = useState(() => {
     try {
       return localStorage.getItem("adesua_screen_locked") === "true";
@@ -200,7 +211,7 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
   );
 
   return (
-    <div className="flex min-h-screen bg-[#FAF6F0]">
+    <div className={`flex min-h-screen bg-background text-foreground ${theme === "dark" ? "dark" : ""}`}>
       {/* Hidden File Input for Direct Avatar Upload */}
       <input
         ref={fileInputRef}
@@ -330,9 +341,9 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
         }`}
       >
         {/* Desktop Top Right Menu Bar */}
-        <header className="hidden md:flex items-center justify-between mb-6 pb-4 border-b border-slate-200/60">
+        <header className="hidden md:flex items-center justify-between mb-6 pb-4 border-b border-border">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-[#5B3E96]">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#5B3E96] dark:text-purple-400">
               Adesua Career Development Portal
             </span>
           </div>
@@ -342,13 +353,11 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
               variant="outline"
               size="sm"
               onClick={() => setFeedbackOpen(true)}
-              className="h-9 text-xs font-semibold text-[#5B3E96] border-purple-200 hover:bg-purple-50 flex items-center gap-1.5 shadow-sm"
+              className="h-9 text-xs font-semibold text-[#5B3E96] dark:text-purple-300 border-purple-200 dark:border-purple-800 hover:bg-purple-50 dark:hover:bg-purple-950/50 flex items-center gap-1.5 shadow-sm"
             >
               <MessageSquare className="h-3.5 w-3.5" />
               Feedback
             </Button>
-
-            <LanguageSelector variant="outline" />
 
             <NotificationBell />
 
@@ -358,9 +367,9 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
               size="sm"
               onClick={lockScreen}
               title="Lock Screen Locker"
-              className="h-9 text-xs font-semibold text-amber-700 border-amber-200 hover:bg-amber-50 flex items-center gap-1.5 shadow-sm"
+              className="h-9 text-xs font-semibold text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800 hover:bg-amber-50 dark:hover:bg-amber-950/50 flex items-center gap-1.5 shadow-sm"
             >
-              <Lock className="h-3.5 w-3.5 text-amber-600" />
+              <Lock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
               Lock
             </Button>
 
@@ -368,7 +377,7 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
             <div
               onClick={() => fileInputRef.current?.click()}
               title="Click to Upload Profile Picture from device"
-              className="flex items-center gap-2 cursor-pointer border border-slate-200 pl-1.5 pr-3 py-1 rounded-full hover:border-[#5B3E96] hover:bg-purple-50/50 transition-all shadow-xs group shrink-0"
+              className="flex items-center gap-2 cursor-pointer border border-border pl-1.5 pr-3 py-1 rounded-full hover:border-[#5B3E96] hover:bg-muted/50 transition-all shadow-xs group shrink-0"
             >
               <div className="relative shrink-0 flex items-center justify-center">
                 {user?.photo ? (
@@ -382,7 +391,7 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
                   <Camera className="h-2 w-2" />
                 </div>
               </div>
-              <span className="text-xs font-bold text-slate-800 max-w-[110px] truncate">{user?.name?.split(" ")[0] || "Profile"}</span>
+              <span className="text-xs font-bold text-foreground max-w-[110px] truncate">{user?.name?.split(" ")[0] || "Profile"}</span>
             </div>
           </div>
         </header>

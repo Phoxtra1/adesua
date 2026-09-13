@@ -76,7 +76,7 @@ export default function UserSavedItems() {
   return (
     <UserLayout activeKey="saved">
       <div className="mb-6">
-        <h1 className="display text-2xl font-semibold text-[#0F172A]">Saved Resources</h1>
+        <h1 className="display text-2xl font-semibold text-foreground">Saved Resources</h1>
         <p className="text-sm text-muted-foreground mt-1">Access all materials and opportunities you bookmarked</p>
       </div>
 

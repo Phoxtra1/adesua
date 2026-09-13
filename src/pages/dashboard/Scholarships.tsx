@@ -43,7 +43,7 @@ export default function UserScholarships() {
     return (
       <UserLayout activeKey="scholarships">
         <div className="mb-6">
-          <h1 className="display text-2xl font-semibold text-[#0F172A]">Scholarships Catalog</h1>
+          <h1 className="display text-2xl font-semibold text-foreground">Scholarships Catalog</h1>
           <p className="text-sm text-muted-foreground mt-1">
             Explore fully and partially funded opportunities (Pro Plan Only)
           </p>
@@ -76,7 +76,7 @@ export default function UserScholarships() {
   return (
     <UserLayout activeKey="scholarships">
       <div className="mb-6">
-        <h1 className="display text-2xl font-semibold text-[#0F172A]">Scholarships Catalog</h1>
+        <h1 className="display text-2xl font-semibold text-foreground">Scholarships Catalog</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Explore fully and partially funded opportunities (Pro Plan)
         </p>
@@ -105,7 +105,7 @@ export default function UserScholarships() {
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-bold font-serif text-[#0F172A] group-hover:text-[#5B3E96] line-clamp-1">
+                    <h3 className="font-bold font-serif text-foreground group-hover:text-[#5B3E96] line-clamp-1">
                       {s.name}
                     </h3>
                     <button onClick={() => toggleSaved("scholarships", s.id)}>
@@ -153,7 +153,7 @@ export default function UserScholarships() {
       <Dialog open={!!active} onOpenChange={() => setActiveId(null)}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader className="border-b pb-4 mb-4">
-            <DialogTitle className="font-serif text-2xl font-bold text-[#0F172A]">
+            <DialogTitle className="font-serif text-2xl font-bold text-foreground">
               {active?.name}
             </DialogTitle>
             <div className="flex flex-wrap items-center gap-2 mt-1">

@@ -70,7 +70,7 @@ export default function AdminSettings() {
   return (
     <AdminLayout activeKey="settings">
       <div className="mb-6">
-        <h1 className="display text-2xl font-semibold text-[#0F172A]">Platform Settings</h1>
+        <h1 className="display text-2xl font-semibold text-foreground">Platform Settings</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Configure global parameters, control platform Test Mode, and review the unified platform audit trail
         </p>
@@ -79,24 +79,24 @@ export default function AdminSettings() {
       <div className="space-y-8">
         <div className="grid gap-6 md:grid-cols-2">
           {/* Settings Form */}
-          <div className="surface p-6 rounded-2xl border bg-card space-y-4 shadow-sm">
-            <h2 className="font-bold font-serif text-sm border-b pb-2 text-slate-900">Configuration Workspace</h2>
+          <div className="surface p-6 rounded-2xl border border-border bg-card space-y-4 shadow-sm">
+            <h2 className="font-bold font-serif text-sm border-b border-border pb-2 text-foreground">Configuration Workspace</h2>
 
             <form onSubmit={handleSave} className="space-y-4 text-xs">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <Label htmlFor="set-name" className="font-bold">Platform Branding Name</Label>
-                  <Input id="set-name" value={platformName} onChange={(e) => setPlatformName(e.target.value)} className="h-10 text-xs" />
+                  <Label htmlFor="set-name" className="font-bold text-foreground">Platform Branding Name</Label>
+                  <Input id="set-name" value={platformName} onChange={(e) => setPlatformName(e.target.value)} className="h-10 text-xs bg-background text-foreground border-input" />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="set-email" className="font-bold">Administrative Support Email</Label>
-                  <Input id="set-email" value={supportEmail} onChange={(e) => setSupportEmail(e.target.value)} className="h-10 text-xs" />
+                  <Label htmlFor="set-email" className="font-bold text-foreground">Administrative Support Email</Label>
+                  <Input id="set-email" value={supportEmail} onChange={(e) => setSupportEmail(e.target.value)} className="h-10 text-xs bg-background text-foreground border-input" />
                 </div>
               </div>
 
-              <div className="flex items-center justify-between py-1 border-t pt-4">
+              <div className="flex items-center justify-between py-1 border-t border-border pt-4">
                 <div className="space-y-0.5">
-                  <Label className="text-xs font-bold text-purple-900">Central Platform Test Mode</Label>
+                  <Label className="text-xs font-bold text-foreground">Central Platform Test Mode</Label>
                   <p className="text-[10px] text-muted-foreground">Unlocks mock access and test mode functionality platform-wide</p>
                 </div>
                 <Switch
@@ -108,9 +108,9 @@ export default function AdminSettings() {
                 />
               </div>
 
-              <div className="flex items-center justify-between py-1 border-t pt-4">
+              <div className="flex items-center justify-between py-1 border-t border-border pt-4">
                 <div className="space-y-0.5">
-                  <Label className="text-xs font-semibold">Dipa AI Assistance Widget</Label>
+                  <Label className="text-xs font-semibold text-foreground">Dipa AI Assistance Widget</Label>
                   <p className="text-[10px] text-muted-foreground">Enable floating conversational widget for learners</p>
                 </div>
                 <Switch
@@ -119,9 +119,9 @@ export default function AdminSettings() {
                 />
               </div>
 
-              <div className="flex items-center justify-between py-1 border-t pt-4">
+              <div className="flex items-center justify-between py-1 border-t border-border pt-4">
                 <div className="space-y-0.5">
-                  <Label className="text-xs font-semibold">PWA App Installation Prompt</Label>
+                  <Label className="text-xs font-semibold text-foreground">PWA App Installation Prompt</Label>
                   <p className="text-[10px] text-muted-foreground">Show 1-click PWA app installation banner to learners</p>
                 </div>
                 <Switch
@@ -137,9 +137,9 @@ export default function AdminSettings() {
           </div>
 
           {/* Unified Platform Audit Trail */}
-          <div className="surface p-6 rounded-2xl border bg-card space-y-4 shadow-sm max-h-[500px] overflow-y-auto">
-            <div className="flex items-center justify-between border-b pb-2">
-              <h2 className="font-bold font-serif text-sm text-slate-900">Central Platform Audit Trail</h2>
+          <div className="surface p-6 rounded-2xl border border-border bg-card space-y-4 shadow-sm max-h-[500px] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-border pb-2">
+              <h2 className="font-bold font-serif text-sm text-foreground">Central Platform Audit Trail</h2>
               <span className="text-[10px] text-muted-foreground font-mono">{combinedAuditLogs.length} Records</span>
             </div>
 
@@ -148,13 +148,13 @@ export default function AdminSettings() {
             ) : (
               <div className="space-y-2">
                 {combinedAuditLogs.map((log) => (
-                  <div key={log.id} className="p-3 bg-slate-50 border rounded-xl text-[10px] leading-relaxed space-y-1">
+                  <div key={log.id} className="p-3 bg-muted/40 border border-border rounded-xl text-[10px] leading-relaxed space-y-1">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
-                        <Badge variant="outline" className="text-[9px] font-bold uppercase tracking-wider">
+                        <Badge variant="outline" className="text-[9px] font-bold uppercase tracking-wider border-border text-foreground">
                           {log.domain}
                         </Badge>
-                        <span className="font-bold text-slate-800 uppercase tracking-wide">
+                        <span className="font-bold text-foreground uppercase tracking-wide">
                           {log.action.replace(/_/g, " ")}
                         </span>
                       </div>
@@ -162,7 +162,7 @@ export default function AdminSettings() {
                         {new Date(log.timestamp).toLocaleString()}
                       </span>
                     </div>
-                    <p className="text-slate-600 text-[11px]">{log.details}</p>
+                    <p className="text-muted-foreground text-[11px]">{log.details}</p>
                   </div>
                 ))}
               </div>
