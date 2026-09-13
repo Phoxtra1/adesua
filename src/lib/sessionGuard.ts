@@ -63,7 +63,7 @@ export async function isEvicted(userId: string, claim: Claim): Promise<boolean> 
     if (!data) return false;
     if (data.session_id === claim.sessionId) return false;
     const rowAt = data.last_seen ? new Date(data.last_seen).getTime() : 0;
-    return rowAt > claim.at + 2000;
+    return rowAt >= claim.at - 2000;
   } catch {
     return false;
   }
@@ -80,13 +80,13 @@ export function watchSession(userId: string, claim: Claim, onEvicted: () => void
       if (row.user_id !== userId) return;
       if (!row?.session_id || row.session_id === claim.sessionId) return;
       const rowAt = row.last_seen ? new Date(row.last_seen).getTime() : Date.now();
-      if (rowAt > claim.at + 2000) onEvicted();
+      if (rowAt >= claim.at - 2000) onEvicted();
     }
   );
 
   const poll = window.setInterval(async () => {
     if (await isEvicted(userId, claim)) onEvicted();
-  }, 60_000);
+  }, 5_000);
 
   return () => {
     window.clearInterval(poll);

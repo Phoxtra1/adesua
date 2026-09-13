@@ -52,6 +52,7 @@ interface DipaVoiceState {
 // Global utterance reference & SpeechSynthesis controller
 let currentUtterance: SpeechSynthesisUtterance | null = null;
 let speechTimeout: ReturnType<typeof setTimeout> | null = null;
+const activeUtterances = new Set<SpeechSynthesisUtterance>();
 
 function stopBrowserSpeech() {
   if (speechTimeout) {
@@ -61,7 +62,21 @@ function stopBrowserSpeech() {
   if (typeof window !== "undefined" && "speechSynthesis" in window) {
     window.speechSynthesis.cancel();
   }
+  activeUtterances.clear();
   currentUtterance = null;
+}
+
+function applyVoice(utterance: SpeechSynthesisUtterance) {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  const voices = window.speechSynthesis.getVoices();
+  if (!voices || voices.length === 0) return;
+  const preferredVoice =
+    voices.find(
+      (v) =>
+        v.lang.startsWith("en") &&
+        (v.name.includes("Natural") || v.name.includes("Google") || v.name.includes("Neural"))
+    ) || voices.find((v) => v.lang.startsWith("en"));
+  if (preferredVoice) utterance.voice = preferredVoice;
 }
 
 export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
@@ -232,32 +247,32 @@ function speakSequence({ intro, startIndex }: { intro: boolean; startIndex: numb
     const introUtterance = new SpeechSynthesisUtterance("Hi, DIPA here. I can read this for you. Let’s begin.");
     introUtterance.rate = config.rate;
     introUtterance.pitch = config.pitch;
-
-    // Pick a smooth natural voice if available
-    const voices = window.speechSynthesis.getVoices();
-    const preferredVoice = voices.find(
-      (v) => v.lang.startsWith("en") && (v.name.includes("Natural") || v.name.includes("Google") || v.name.includes("Neural"))
-    ) || voices.find((v) => v.lang.startsWith("en"));
-    if (preferredVoice) introUtterance.voice = preferredVoice;
+    applyVoice(introUtterance);
+    activeUtterances.add(introUtterance);
 
     introUtterance.onend = () => {
+      activeUtterances.delete(introUtterance);
       // Async wrapper required by Chromium engine so subsequent speak() calls aren't dropped
       setTimeout(() => {
         const currentState = useDipaVoice.getState();
         if (currentState.isPlaying && !currentState.isPaused) {
           speakChunkAtIndex(startIndex, config);
         }
-      }, 50);
+      }, 100);
     };
 
     introUtterance.onerror = (e) => {
+      activeUtterances.delete(introUtterance);
       console.warn("Intro utterance warning, proceeding to main content:", e);
       setTimeout(() => {
         speakChunkAtIndex(startIndex, config);
-      }, 50);
+      }, 100);
     };
 
     currentUtterance = introUtterance;
+    try {
+      window.speechSynthesis.cancel();
+    } catch {}
     window.speechSynthesis.speak(introUtterance);
   } else {
     speakChunkAtIndex(startIndex, config);
@@ -281,17 +296,14 @@ function speakChunkAtIndex(index: number, config: ReturnType<typeof getModeVoice
   const utterance = new SpeechSynthesisUtterance(chunk.text);
   utterance.rate = config.rate;
   utterance.pitch = chunk.isDialogue ? config.pitch * 1.08 : config.pitch;
-
-  const voices = window.speechSynthesis.getVoices();
-  const preferredVoice = voices.find(
-    (v) => v.lang.startsWith("en") && (v.name.includes("Natural") || v.name.includes("Google") || v.name.includes("Neural"))
-  ) || voices.find((v) => v.lang.startsWith("en"));
-  if (preferredVoice) utterance.voice = preferredVoice;
+  applyVoice(utterance);
+  activeUtterances.add(utterance);
 
   let advanceCalled = false;
   const advanceToNext = () => {
     if (advanceCalled) return;
     advanceCalled = true;
+    activeUtterances.delete(utterance);
     if (speechTimeout) {
       clearTimeout(speechTimeout);
       speechTimeout = null;
@@ -319,12 +331,15 @@ function speakChunkAtIndex(index: number, config: ReturnType<typeof getModeVoice
   // Safety fallback for Chromium browser engine bug where onend sometimes fails to fire
   const estimatedTimeMs = Math.max(3000, (chunk.text.length / 10) * 1000 + 3000);
   speechTimeout = setTimeout(() => {
-    if (!advanceCalled && window.speechSynthesis.speaking) {
+    if (!advanceCalled) {
       console.warn("Fallback timeout triggered for chunk playback");
       advanceToNext();
     }
   }, estimatedTimeMs);
 
   currentUtterance = utterance;
+  try {
+    window.speechSynthesis.cancel();
+  } catch {}
   window.speechSynthesis.speak(utterance);
 }
