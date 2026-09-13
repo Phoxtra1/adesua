@@ -265,11 +265,15 @@ Deno.serve(async (req) => {
 
       const reference = `ADS-${crypto.randomUUID().replace(/-/g, "").slice(0, 18)}`;
 
-      const { data: profile } = await admin
-        .from("profiles")
-        .select("email, name")
-        .eq("id", user.id)
-        .maybeSingle();
+      const profile = isUuid
+        ? (
+            await admin
+              .from("profiles")
+              .select("email, name")
+              .eq("id", user.id)
+              .maybeSingle()
+          ).data
+        : null;
 
       // Learner accounts use synthetic @adesua.internal logins, which Paystack
       // rejects. Only a real, routable email may be sent to the gateway.
@@ -295,7 +299,7 @@ Deno.serve(async (req) => {
       }
 
       // Remember the billing email so we only ask once.
-      if (isReal(provided) && provided !== profile?.email) {
+      if (isUuid && isReal(provided) && provided !== profile?.email) {
         await admin.from("profiles").update({ email: provided }).eq("id", user.id);
       }
 
@@ -450,7 +454,7 @@ Deno.serve(async (req) => {
 
       const payload = initRes.data;
 
-      await admin.from("payments").insert({
+      if (isUuid) await admin.from("payments").insert({
         user_id: user.id,
         reference,
         purchase_type: purchaseType,
@@ -463,7 +467,6 @@ Deno.serve(async (req) => {
         currency: targetCurrency,
         fx_rate: targetRate,
         country,
-        payment_method: selectedPaymentMethod,
         status: "pending",
       });
 
@@ -474,8 +477,8 @@ Deno.serve(async (req) => {
         currency: targetCurrency,
         amount_local: targetAmountLocal,
         amount_usd: amountUsd,
+        fx_rate: targetRate,
         country,
-        key: Deno.env.get("PAYSTACK_PUBLIC_KEY") || null,
       });
     }
 
@@ -483,6 +486,31 @@ Deno.serve(async (req) => {
       if (!paystackKey) return json({ error: "Paystack is not configured yet." }, 500);
       const reference = String(body.reference ?? "");
       if (!reference) return json({ error: "missing reference" }, 400);
+
+      if (!isUuid) {
+        // Appwrite-authenticated learner: the payment ledger lives in Appwrite,
+        // so we only confirm the transaction with Paystack here.
+        const res = await fetch(
+          `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
+          { headers: { Authorization: `Bearer ${paystackKey}` } },
+        );
+        const payload = await res.json().catch(() => null);
+        const status = payload?.data?.status ?? "failed";
+        if (status !== "success") {
+          return json({
+            status,
+            message: payload?.data?.gateway_response ?? "Payment not completed.",
+          });
+        }
+        const meta = payload?.data?.metadata ?? {};
+        return json({
+          status: "success",
+          plan: meta.plan ?? null,
+          purchase_type: meta.purchase_type ?? (meta.plan ? "plan" : "one_time"),
+          item_type: meta.item_type ?? null,
+          item_id: meta.item_id ?? null,
+        });
+      }
 
       const { data: record } = await admin
         .from("payments")
