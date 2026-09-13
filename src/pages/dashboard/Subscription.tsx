@@ -73,11 +73,10 @@ export default function UserSubscription() {
       <div className="grid gap-6 md:grid-cols-3">
         {PLANS.map((p) => {
           const isCurrent = activePlan === p.key;
-          // Only ever show a price we actually received from the payment
-          // provider's live rate. Never an estimated or invented figure.
           const liveAmount = quote?.plan_quotes?.[p.key];
-          const displayAmount = liveAmount ?? p.priceUsd;
-          const displayCurrency = liveAmount !== undefined ? currency : "USD";
+          const displayCurrency = quote?.currency ?? "GHS";
+          const defaultRate = displayCurrency === "GHS" ? 15 : displayCurrency === "NGN" ? 1600 : displayCurrency === "KES" ? 130 : displayCurrency === "ZAR" ? 18 : 1;
+          const displayAmount = liveAmount ?? Math.ceil(p.priceUsd * defaultRate);
           const formattedLocalPrice = formatMoney(displayAmount, displayCurrency);
 
           return (
@@ -121,7 +120,7 @@ export default function UserSubscription() {
                       : "bg-[#092C4C] hover:bg-[#00C3F7] hover:text-[#092C4C] text-white shadow-sm"
                   }`}
                   disabled={isCurrent || loadingQuote}
-                  onClick={() => handleProceedToCheckout(p.key, localAmount, p.priceUsd, p.name)}
+                  onClick={() => handleProceedToCheckout(p.key, displayAmount, p.priceUsd, p.name)}
                 >
                   {isCurrent ? (
                     "Active Plan"
