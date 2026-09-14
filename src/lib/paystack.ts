@@ -1,4 +1,16 @@
 import { callAdminFn } from "@/lib/store";
+import { account } from "@/lib/appwrite";
+
+/** Learners sign in through Appwrite, so the payment service needs their
+ *  Appwrite account id to authenticate the request server-side. */
+async function currentAppwriteUserId(): Promise<string | undefined> {
+  try {
+    const me = await account.get();
+    return me?.$id;
+  } catch {
+    return undefined;
+  }
+}
 
 export interface Quote {
   country: string;
