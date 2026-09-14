@@ -8,6 +8,7 @@ import { claimSession } from "@/lib/sessionGuard";
 import type {
   Announcement,
   Book,
+  ContentStatus,
   Career,
   CareerIntelRecord,
   Opportunity,

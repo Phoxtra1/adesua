@@ -1,4 +1,16 @@
 import { callAdminFn } from "@/lib/store";
+import { account } from "@/lib/appwrite";
+
+/** Learners sign in through Appwrite, so the payment service needs their
+ *  Appwrite account id to authenticate the request server-side. */
+async function currentAppwriteUserId(): Promise<string | undefined> {
+  try {
+    const me = await account.get();
+    return me?.$id;
+  } catch {
+    return undefined;
+  }
+}
 
 export interface Quote {
   country: string;
@@ -123,7 +135,10 @@ export async function startCheckout(input: {
   email?: string;
   paymentMethod?: string;
 }): Promise<CheckoutInit> {
-  const country = await detectBillingCountry();
+  const [country, appwriteUserId] = await Promise.all([
+    detectBillingCountry(),
+    currentAppwriteUserId(),
+  ]);
   return callAdminFn<CheckoutInit>("sikasem-checkout", {
     action: "init",
     plan: input.plan,
@@ -133,6 +148,7 @@ export async function startCheckout(input: {
     item_title: input.itemTitle,
     email: input.email,
     payment_method: input.paymentMethod,
+    appwrite_user_id: appwriteUserId,
     country,
     callback_url: `${window.location.origin}/dashboard/subscription`,
   });
@@ -140,8 +156,9 @@ export async function startCheckout(input: {
 
 
 export async function verifyPayment(reference: string) {
+  const appwriteUserId = await currentAppwriteUserId();
   return callAdminFn<{ status: string; plan?: string; message?: string }>(
     "sikasem-checkout",
-    { action: "verify", reference },
+    { action: "verify", reference, appwrite_user_id: appwriteUserId },
   );
 }
