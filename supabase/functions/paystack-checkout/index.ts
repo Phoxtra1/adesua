@@ -218,9 +218,16 @@ Deno.serve(async (req) => {
       const endpoint = Deno.env.get("APPWRITE_ENDPOINT");
       const project = Deno.env.get("APPWRITE_PROJECT_ID");
       const apiKey = Deno.env.get("APPWRITE_API_KEY");
-      if (appwriteUserId && endpoint && project && apiKey) {
+      if (!appwriteUserId || !endpoint || !project || !apiKey) {
+        console.error("appwrite auth preconditions missing", {
+          hasUserId: !!appwriteUserId,
+          hasEndpoint: !!endpoint,
+          hasProject: !!project,
+          hasKey: !!apiKey,
+        });
+      } else {
         try {
-          const res = await fetch(`${endpoint}/users/${encodeURIComponent(appwriteUserId)}`, {
+          const res = await fetch(`${endpoint.replace(/\/+$/, "")}/users/${encodeURIComponent(appwriteUserId)}`, {
             headers: {
               "X-Appwrite-Project": project,
               "X-Appwrite-Key": apiKey,
@@ -230,9 +237,11 @@ Deno.serve(async (req) => {
           if (res.ok) {
             const u = await res.json();
             user = { id: u.$id, email: typeof u.email === "string" ? u.email : null };
+          } else {
+            console.error("appwrite user lookup rejected", res.status, (await res.text()).slice(0, 300));
           }
-        } catch {
-          /* fall through to the 401 below */
+        } catch (e) {
+          console.error("appwrite user lookup threw", String(e));
         }
       }
     }
