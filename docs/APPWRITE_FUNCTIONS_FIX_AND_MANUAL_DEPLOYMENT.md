@@ -480,3 +480,50 @@ No data is lost: user accounts, content and function code all live in Appwrite/G
 ### Optional safety net
 
 While you set up the VPS, the app already falls back to the working Cloud functions automatically, so checkout and publishing keep working even if the self-host executor is down. You can take your time.
+
+---
+
+## Part E — Run the executor on Fly.io (no second provider, replaces Part D Option A)
+
+Yes — the executor can run as a second app inside your existing Fly.io account, built from a Dockerfile in your repo. Everything stays on your one Fly bill (a small machine, a few dollars a month). The files are ready in this repo under `deploy/executor/` (copy that folder into your GitLab repo if you prefer to deploy from there):
+
+- `deploy/executor/Dockerfile` — starts a real Docker daemon inside the Fly machine, then launches the executor
+- `deploy/executor/start.sh` — startup script (daemon first, then the executor as the main process, so Fly auto-restarts it on any crash)
+- `deploy/executor/fly.toml` — machine size and persistent volumes
+
+### Why this works
+
+A Fly machine is a real virtual machine, not a plain container — so Docker can run inside it. The executor gets its Docker daemon from the machine itself, and the machine never sleeps, closes, or breaks like a laptop. If anything crashes, Fly restarts the machine and `start.sh` brings the executor back automatically.
+
+### Setup (PowerShell)
+
+1. Edit `deploy/executor/fly.toml`: set `primary_region` to the **same region as your Appwrite app** (find it with `fly status -a <your-appwrite-app>`).
+2. From the `deploy/executor` folder:
+   ```powershell
+   fly apps create adesua-executor
+   fly secrets set OPR_EXECUTOR_SECRET=<the same hex secret from Part A> -a adesua-executor
+   fly deploy
+   ```
+3. Point your Appwrite app at it over Fly's private network (both apps are in your Fly org, so this address only works between them — nothing public):
+   ```powershell
+   fly secrets set `
+     _APP_EXECUTOR_HOST=http://adesua-executor.internal:8082/v1 `
+     _APP_EXECUTOR_SECRET=<same secret> `
+     _APP_EXECUTOR_LOCAL=false `
+     -a <your-appwrite-app>
+   ```
+   Note the required `http://` prefix and `/v1` suffix.
+4. Validate (Section 6): `bun run scripts/validate-appwrite-functions.ts` — wait for `PIPELINE HEALTHY`.
+
+### If the executor machine ever dies or needs replacing
+
+1. `fly apps destroy adesua-executor`, then repeat steps 1–3 above with the same secret.
+2. Nothing is lost — accounts, content and function code live in Appwrite/GitLab, not in the executor.
+
+### About "Docker was off yesterday and it worked"
+
+If builds ran while Docker Desktop was closed, the executor was never on your laptop — it was running somewhere else already (possibly an earlier Fly setup from your GitLab template). Either way, this Part E makes the setup explicit, repeatable, and independent of any personal computer.
+
+### If the Fly machine refuses to start Docker
+
+Rare, but if `fly logs -a adesua-executor` shows `dockerd` permission errors, Fly has restricted nested Docker on your machine type — then fall back to the small VPS in Part D. Everything else in this guide is unchanged.
