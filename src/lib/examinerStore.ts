@@ -625,7 +625,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     return { success: true, user: newUser };
   },
 
-  updateOrganizationSubscription: (orgId, plan, paymentRef, durationMonths = 4) => {
+  updateOrganizationSubscription: async (orgId, plan, paymentRef, durationMonths = 4) => {
     const orgs = get().organizations;
     const orgIdx = orgs.findIndex((o) => o.id === orgId);
 
@@ -663,8 +663,11 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     saveStorageItem(STORAGE_SUBS_KEY, updatedSubs);
     set({ subscriptions: updatedSubs });
 
-    void appwrite.createDocument("examiner_subscriptions", newSub, newSub.id).catch(() => {});
-    void appwrite.updateDocument("examiner_organizations", orgId, { subscriptionPlan: plan, subscriptionStatus: "active" }).catch(() => {});
+    await persist("examiner_subscriptions", newSub, { organization_id: orgId, plan, status: "active", payment_ref: paymentRef, period_start: nowIso, period_end: endIso, created_at: nowIso });
+    if (orgIdx !== -1) {
+      const changedOrg = get().organizations.find((o) => o.id === orgId);
+      if (changedOrg) await persist("examiner_organizations", changedOrg, { name: changedOrg.name, code: changedOrg.code, status: changedOrg.subscriptionStatus, plan, license_seats: changedOrg.licenseSeats || 10, period_end: endIso, created_at: changedOrg.createdAt, updated_at: nowIso, data_json: JSON.stringify(changedOrg) });
+    }
 
     if (get().currentOrganization?.id === orgId) {
       set({ currentSubscription: newSub, currentOrganization: { ...get().currentOrganization!, subscriptionPlan: plan as ExaminerOrganization["subscriptionPlan"], subscriptionStatus: "active" } });
@@ -673,7 +676,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     get().logAction("UPDATE_SUBSCRIPTION", `Updated subscription for org ${orgId} to ${plan} (${paymentRef})`);
   },
 
-  createExamination: (examData) => {
+  createExamination: async (examData) => {
     const newExam: Examination = {
       ...examData,
       id: generateExamId(),
@@ -687,11 +690,12 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     const updatedExams = [newExam, ...get().examinations];
     saveStorageItem(STORAGE_EXAMS_KEY, updatedExams);
     set({ examinations: updatedExams });
+    await persist("examiner_examinations", newExam, { name: newExam.name, code: newExam.code, organization_id: newExam.organizationId, academic_year: newExam.academicYear || "", subject: newExam.subject, status: newExam.status, questions_json: JSON.stringify(newExam.questions), candidates_json: JSON.stringify(newExam.candidates || []), created_at: newExam.createdAt, updated_at: newExam.updatedAt || newExam.createdAt, data_json: JSON.stringify(newExam) });
     get().logAction("CREATE_EXAM", `Created examination ${newExam.name} (${newExam.code})`, newExam.id);
     return newExam;
   },
 
-  updateExaminationStatus: (examId, status) => {
+  updateExaminationStatus: async (examId, status) => {
     const exams = get().examinations;
     const idx = exams.findIndex((e) => e.id === examId);
     if (idx !== -1) {
@@ -699,10 +703,11 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       updated[idx] = { ...updated[idx], status, updatedAt: new Date().toISOString() };
       saveStorageItem(STORAGE_EXAMS_KEY, updated);
       set({ examinations: updated });
+      await persist("examiner_examinations", updated[idx], { name: updated[idx].name, code: updated[idx].code, organization_id: updated[idx].organizationId, academic_year: updated[idx].academicYear || "", subject: updated[idx].subject, status, questions_json: JSON.stringify(updated[idx].questions), candidates_json: JSON.stringify(updated[idx].candidates || []), created_at: updated[idx].createdAt, updated_at: updated[idx].updatedAt || new Date().toISOString(), data_json: JSON.stringify(updated[idx]) });
     }
   },
 
-  addCandidatesToExam: (examId, candidatesList) => {
+  addCandidatesToExam: async (examId, candidatesList) => {
     const exams = get().examinations;
     const idx = exams.findIndex((e) => e.id === examId);
     if (idx !== -1) {
@@ -723,10 +728,11 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       };
       saveStorageItem(STORAGE_EXAMS_KEY, updated);
       set({ examinations: updated });
+      await persist("examiner_examinations", updated[idx], { name: updated[idx].name, code: updated[idx].code, organization_id: updated[idx].organizationId, academic_year: updated[idx].academicYear || "", subject: updated[idx].subject, status: updated[idx].status, questions_json: JSON.stringify(updated[idx].questions), candidates_json: JSON.stringify(updated[idx].candidates || []), created_at: updated[idx].createdAt, updated_at: updated[idx].updatedAt || new Date().toISOString(), data_json: JSON.stringify(updated[idx]) });
     }
   },
 
-  addQuestionsToExam: (examId, questionsList) => {
+  addQuestionsToExam: async (examId, questionsList) => {
     const exams = get().examinations;
     const idx = exams.findIndex((e) => e.id === examId);
     if (idx !== -1) {
@@ -749,10 +755,21 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       };
       saveStorageItem(STORAGE_EXAMS_KEY, updated);
       set({ examinations: updated });
+      await persist("examiner_examinations", updated[idx], { name: updated[idx].name, code: updated[idx].code, organization_id: updated[idx].organizationId, academic_year: updated[idx].academicYear || "", subject: updated[idx].subject, status: updated[idx].status, questions_json: JSON.stringify(updated[idx].questions), candidates_json: JSON.stringify(updated[idx].candidates || []), created_at: updated[idx].createdAt, updated_at: updated[idx].updatedAt || new Date().toISOString(), data_json: JSON.stringify(updated[idx]) });
     }
   },
 
-  submitScannedScript: ({ examId, candidateId, subject, pages, scannedBy }) => {
+  assignExamStaff: async (examId, examinerIds, moderatorIds) => {
+    const exam = get().examinations.find((entry) => entry.id === examId);
+    if (!exam) throw new Error("Examination not found.");
+    const changed = { ...exam, assignedExaminerIds: examinerIds, assignedModeratorIds: moderatorIds, updatedAt: new Date().toISOString() };
+    await persist("examiner_examinations", changed, { name: changed.name, code: changed.code, organization_id: changed.organizationId, academic_year: changed.academicYear || "", subject: changed.subject, status: changed.status, questions_json: JSON.stringify(changed.questions), candidates_json: JSON.stringify(changed.candidates || []), created_at: changed.createdAt, updated_at: changed.updatedAt, data_json: JSON.stringify(changed) });
+    const examinations = get().examinations.map((entry) => entry.id === examId ? changed : entry);
+    saveStorageItem(STORAGE_EXAMS_KEY, examinations);
+    set({ examinations });
+  },
+
+  submitScannedScript: async ({ examId, candidateId, subject, pages, scannedBy }) => {
     const newScript: ExamScript = {
       id: generateScriptId(),
       examId,
@@ -818,7 +835,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     return newScript;
   },
 
-  claimMarkingItem: (itemId) => {
+  claimMarkingItem: async (itemId) => {
     const current = get().currentExaminer;
     if (!current) return { success: false, error: "Examiner authentication required." };
 
@@ -839,7 +856,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     return { success: true };
   },
 
-  submitExaminerMark: (itemId, mark, comments) => {
+  submitExaminerMark: async (itemId, mark, comments) => {
     const current = get().currentExaminer;
     const items = get().markingItems;
     const idx = items.findIndex((m) => m.id === itemId);
@@ -859,7 +876,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     }
   },
 
-  triggerDipaEvaluation: (itemId) => {
+  triggerDipaEvaluation: async (itemId) => {
     const items = get().markingItems;
     const idx = items.findIndex((m) => m.id === itemId);
     if (idx !== -1) {
@@ -874,7 +891,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     }
   },
 
-  flagUnclearHandwriting: (itemId, reason) => {
+  flagUnclearHandwriting: async (itemId, reason) => {
     const items = get().markingItems;
     const idx = items.findIndex((m) => m.id === itemId);
     if (idx !== -1) {
@@ -991,7 +1008,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     });
   },
 
-  submitModeration: (itemId, moderatedMark, comments) => {
+  submitModeration: async (itemId, moderatedMark, comments) => {
     const current = get().currentExaminer;
     const items = get().markingItems;
     const idx = items.findIndex((m) => m.id === itemId);
@@ -1009,11 +1026,11 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     }
   },
 
-  approveModeration: (moderationId) => {
+  approveModeration: async (moderationId) => {
     get().logAction("APPROVE_MODERATION", `Approved moderation ${moderationId}`);
   },
 
-  generateExamResults: (examId) => {
+  generateExamResults: async (examId) => {
     const exam = get().examinations.find((e) => e.id === examId);
     if (!exam) return [];
 
@@ -1056,7 +1073,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     return generated;
   },
 
-  approveResultsRelease: (examId) => {
+  approveResultsRelease: async (examId) => {
     get().updateExaminationStatus(examId, "released");
     get().logAction("RELEASE_RESULTS", `Approved and released results for exam ${examId}`);
   },
@@ -1114,7 +1131,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     get().logAction("SEND_NOTICE", `Sent notice to ${userId}: ${subject} - ${message}`);
   },
 
-  submitExaminerFeedback: ({ examinerId, examinerName, organizationName, category, message }) => {
+  submitExaminerFeedback: async ({ examinerId, examinerName, organizationName, category, message }) => {
     const newFb: ExaminerFeedback = {
       id: `EFB-${Date.now()}`,
       examinerId,
