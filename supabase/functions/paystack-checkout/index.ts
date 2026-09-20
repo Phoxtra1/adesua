@@ -215,34 +215,102 @@ Deno.serve(async (req) => {
 
     if (!user) {
       const appwriteUserId = typeof body.appwrite_user_id === "string" ? body.appwrite_user_id.trim() : "";
-      const endpoint = Deno.env.get("APPWRITE_ENDPOINT");
+      const adesuaId = typeof body.adesua_id === "string" ? body.adesua_id.trim() : "";
+      const endpoint = Deno.env.get("APPWRITE_ENDPOINT")?.replace(/\/+$/, "");
       const project = Deno.env.get("APPWRITE_PROJECT_ID");
       const apiKey = Deno.env.get("APPWRITE_API_KEY");
-      if (!appwriteUserId || !endpoint || !project || !apiKey) {
+      const databaseId = Deno.env.get("APPWRITE_DATABASE_ID") || "adesua-db";
+
+      if ((!appwriteUserId && !adesuaId) || !endpoint || !project || !apiKey) {
         console.error("appwrite auth preconditions missing", {
           hasUserId: !!appwriteUserId,
+          hasAdesuaId: !!adesuaId,
           hasEndpoint: !!endpoint,
           hasProject: !!project,
           hasKey: !!apiKey,
         });
       } else {
-        try {
-          const res = await fetch(`${endpoint.replace(/\/+$/, "")}/users/${encodeURIComponent(appwriteUserId)}`, {
-            headers: {
-              "X-Appwrite-Project": project,
-              "X-Appwrite-Key": apiKey,
-              "Content-Type": "application/json",
-            },
-          });
-          if (res.ok) {
-            const u = await res.json();
-            user = { id: u.$id, email: typeof u.email === "string" ? u.email : null };
-          } else {
-            console.error("appwrite user lookup rejected", res.status, (await res.text()).slice(0, 300));
+        const headers = {
+          "X-Appwrite-Project": project,
+          "X-Appwrite-Key": apiKey,
+          "Content-Type": "application/json",
+        };
+
+        // Learners are represented by a profile document; some accounts also
+        // have an Appwrite auth account. Either one identifies the buyer.
+        if (appwriteUserId) {
+          try {
+            const res = await fetch(
+              `${endpoint}/databases/${databaseId}/collections/profiles/documents/${encodeURIComponent(appwriteUserId)}`,
+              { headers },
+            );
+            if (res.ok) {
+              const p = await res.json();
+              user = { id: p.$id, email: typeof p.email === "string" ? p.email : null };
+            }
+          } catch (e) {
+            console.error("appwrite profile lookup threw", String(e));
           }
-        } catch (e) {
-          console.error("appwrite user lookup threw", String(e));
         }
+
+        if (!user && adesuaId) {
+          try {
+            const q = encodeURIComponent(JSON.stringify({ method: "equal", attribute: "adesua_id", values: [adesuaId] }));
+            const res = await fetch(
+              `${endpoint}/databases/${databaseId}/collections/profiles/documents?queries[]=${q}`,
+              { headers },
+            );
+            if (res.ok) {
+              const list = await res.json();
+              const p = list?.documents?.[0];
+              if (p) user = { id: p.$id, email: typeof p.email === "string" ? p.email : null };
+            }
+          } catch (e) {
+            console.error("appwrite profile query threw", String(e));
+          }
+        }
+
+        if (!user && appwriteUserId) {
+          try {
+            const res = await fetch(`${endpoint}/users/${encodeURIComponent(appwriteUserId)}`, { headers });
+            if (res.ok) {
+              const u = await res.json();
+              user = { id: u.$id, email: typeof u.email === "string" ? u.email : null };
+            } else {
+              console.error("appwrite user lookup rejected", res.status, (await res.text()).slice(0, 300));
+            }
+          } catch (e) {
+            console.error("appwrite user lookup threw", String(e));
+          }
+        }
+      }
+    }
+
+    // Accounts created before the Appwrite move still live in the platform
+    // database and are identified by their Adesua ID.
+    if (!user) {
+      const appwriteUserId = typeof body.appwrite_user_id === "string" ? body.appwrite_user_id.trim() : "";
+      const adesuaId = typeof body.adesua_id === "string" ? body.adesua_id.trim() : "";
+      if (adesuaId || appwriteUserId) {
+        const lookup = createClient(url, service);
+        let row: { id: string; email: string | null } | null = null;
+        if (adesuaId) {
+          const { data } = await lookup
+            .from("profiles")
+            .select("id, email")
+            .ilike("adesua_id", adesuaId)
+            .maybeSingle();
+          row = data ?? null;
+        }
+        if (!row && /^[0-9a-f-]{36}$/i.test(appwriteUserId)) {
+          const { data } = await lookup
+            .from("profiles")
+            .select("id, email")
+            .eq("id", appwriteUserId)
+            .maybeSingle();
+          row = data ?? null;
+        }
+        if (row) user = { id: row.id, email: row.email ?? null };
       }
     }
 
@@ -376,15 +444,31 @@ Deno.serve(async (req) => {
           payload.channels = paystackChannels;
         }
 
-        const res = await fetch("https://api.paystack.co/transaction/initialize", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${paystackKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(payload),
-        });
-        const data = await res.json().catch(() => null);
+        const send = (p: Record<string, unknown>) =>
+          fetch("https://api.paystack.co/transaction/initialize", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${paystackKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(p),
+          });
+
+        let res = await send(payload);
+        let data = await res.json().catch(() => null);
+
+        // Some merchant accounts do not have every channel switched on. Rather
+        // than failing the sale, open the checkout with the channels that are.
+        if (
+          (!res.ok || !data?.status) &&
+          payload.channels &&
+          String(data?.message ?? "").toLowerCase().includes("no active channel")
+        ) {
+          const { channels: _dropped, ...unrestricted } = payload;
+          res = await send(unrestricted);
+          data = await res.json().catch(() => null);
+        }
+
         const ok = res.ok && !!data?.status;
 
         if (ok) {

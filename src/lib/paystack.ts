@@ -1,15 +1,27 @@
-import { callAdminFn } from "@/lib/store";
+import { callAdminFn, useApp } from "@/lib/store";
 import { account } from "@/lib/appwrite";
 
-/** Learners sign in through Appwrite, so the payment service needs their
- *  Appwrite account id to authenticate the request server-side. */
-async function currentAppwriteUserId(): Promise<string | undefined> {
+/**
+ * Learners are identified server-side by their Appwrite profile. Most accounts
+ * have no Appwrite auth session (sign-in is by Adesua ID + PIN), so the signed-in
+ * learner's profile id and Adesua ID are sent as well.
+ */
+async function currentIdentity(): Promise<{ appwriteUserId?: string; adesuaId?: string }> {
+  const state = useApp.getState();
+  const current = state.users.find((u) => u.id === state.currentUserId);
+
+  let appwriteUserId: string | undefined;
   try {
     const me = await account.get();
-    return me?.$id;
+    appwriteUserId = me?.$id;
   } catch {
-    return undefined;
+    /* no Appwrite session — fall back to the stored profile */
   }
+
+  return {
+    appwriteUserId: appwriteUserId || current?.id || state.currentUserId || undefined,
+    adesuaId: current?.adesuaId || undefined,
+  };
 }
 
 export interface Quote {
@@ -135,10 +147,7 @@ export async function startCheckout(input: {
   email?: string;
   paymentMethod?: string;
 }): Promise<CheckoutInit> {
-  const [country, appwriteUserId] = await Promise.all([
-    detectBillingCountry(),
-    currentAppwriteUserId(),
-  ]);
+  const [country, identity] = await Promise.all([detectBillingCountry(), currentIdentity()]);
   return callAdminFn<CheckoutInit>("sikasem-checkout", {
     action: "init",
     plan: input.plan,
@@ -148,7 +157,8 @@ export async function startCheckout(input: {
     item_title: input.itemTitle,
     email: input.email,
     payment_method: input.paymentMethod,
-    appwrite_user_id: appwriteUserId,
+    appwrite_user_id: identity.appwriteUserId,
+    adesua_id: identity.adesuaId,
     country,
     callback_url: `${window.location.origin}/dashboard/subscription`,
   });
@@ -156,9 +166,14 @@ export async function startCheckout(input: {
 
 
 export async function verifyPayment(reference: string) {
-  const appwriteUserId = await currentAppwriteUserId();
+  const identity = await currentIdentity();
   return callAdminFn<{ status: string; plan?: string; message?: string }>(
     "sikasem-checkout",
-    { action: "verify", reference, appwrite_user_id: appwriteUserId },
+    {
+      action: "verify",
+      reference,
+      appwrite_user_id: identity.appwriteUserId,
+      adesua_id: identity.adesuaId,
+    },
   );
 }

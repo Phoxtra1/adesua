@@ -461,11 +461,18 @@ export default function BookReader() {
                   <div className="h-full w-full flex flex-col items-center justify-center gap-3 p-8 text-center">
                     <p className="text-sm font-semibold text-slate-800">This book file could not be opened</p>
                     <p className="text-xs text-slate-500 max-w-sm">{epubError}</p>
-                    {documentUrl && (
-                      <a href={documentUrl} target="_blank" rel="noopener noreferrer">
-                        <Button size="sm" variant="outline" className="text-xs">Open file directly</Button>
-                      </a>
-                    )}
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      {(book.raw || lessonsList.length > 0) && (
+                        <Button size="sm" className="text-xs bg-[#5B3E96] hover:bg-[#432A74]" onClick={() => setViewMode("text")}>
+                          Read the text version
+                        </Button>
+                      )}
+                      {documentUrl && (
+                        <a href={documentUrl} target="_blank" rel="noopener noreferrer">
+                          <Button size="sm" variant="outline" className="text-xs">Open file directly</Button>
+                        </a>
+                      )}
+                    </div>
                   </div>
                 ) : (
                   <ReactReader
