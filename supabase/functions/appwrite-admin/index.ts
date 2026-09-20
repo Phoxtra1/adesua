@@ -236,6 +236,13 @@ Deno.serve(async (req) => {
       const examinerId = String(body.examiner_id ?? "").trim();
       if (!itemId || !examinerId) return json({ error: "item_id and examiner_id are required" }, 400);
 
+      const itemResult = await aw(`${docsPath("examiner_marking_items")}/${itemId}`);
+      if (!itemResult.ok) return json({ error: "Marking item not found." }, 404);
+      const item = recordData(itemResult.payload);
+      if (item.examinerId && String(item.examinerId) !== examinerId) {
+        return json({ error: "This item is assigned to another marker." }, 403);
+      }
+
       const claimedAt = new Date().toISOString();
       const claim = await aw(docsPath("examiner_marking_claims"), {
         method: "POST",
