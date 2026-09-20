@@ -1,0 +1,4 @@
+- [ ] Restore original images for all published institutions and keep publication media consistent.
+- [ ] Redefine the homepage opening section around Adesua career development and Examiner System.
+- [ ] Make every /admin delete/remove action durable across refresh.
+- [ ] Verify Adesua and Examiner System stability after changes.
