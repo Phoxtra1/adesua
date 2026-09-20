@@ -56,7 +56,7 @@ export default function AdminOverview() {
     <AdminLayout activeKey="overview">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="display text-2xl font-semibold text-[#0F172A]">Admin Console</h1>
+          <h1 className="display text-2xl font-semibold text-foreground">Admin Console</h1>
           <p className="text-sm text-muted-foreground mt-1">Platform management, stats, and real-time user configurations</p>
         </div>
         <Badge className="bg-emerald-50 text-emerald-700 hover:bg-emerald-50 font-bold px-3 py-1 border border-emerald-100">
@@ -69,7 +69,7 @@ export default function AdminOverview() {
         {metrics.map((m) => (
           <div key={m.label} className="surface p-5 rounded-2xl border bg-card shadow-sm flex items-center justify-between">
             <div>
-              <p className="text-2xl font-bold font-serif text-slate-900">{m.value}</p>
+              <p className="text-2xl font-bold font-serif text-foreground">{m.value}</p>
               <p className="text-xs text-muted-foreground mt-0.5">{m.label}</p>
             </div>
             <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${m.color}`}>
@@ -84,7 +84,7 @@ export default function AdminOverview() {
 
       {/* Quick Actions Panel */}
       <div className="mt-8">
-        <h2 className="font-bold font-serif text-slate-900 text-sm mb-4">Quick Administrative Tasks</h2>
+        <h2 className="font-bold font-serif text-foreground text-sm mb-4">Quick Administrative Tasks</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {quickActions.map((act) => (
             <div
@@ -93,7 +93,7 @@ export default function AdminOverview() {
               className="group surface p-5 rounded-2xl border bg-card cursor-pointer hover:border-[#5B3E96] transition-all flex flex-col justify-between"
             >
               <div>
-                <h3 className="font-bold text-xs text-slate-800 group-hover:text-[#5B3E96]">{act.label}</h3>
+                <h3 className="font-bold text-xs text-foreground group-hover:text-accent">{act.label}</h3>
                 <p className="text-[10px] text-muted-foreground mt-1 leading-relaxed">{act.desc}</p>
               </div>
               <div className="mt-4 flex items-center gap-1 text-[10px] font-bold text-[#5B3E96]">

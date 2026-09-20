@@ -175,6 +175,39 @@
   animation: rise-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
+/* Legacy dashboard surfaces inherit accessible semantic colors in dark mode. */
+body.dark .bg-white,
+body.dark .bg-white\/90 {
+  background-color: hsl(var(--card)) !important;
+}
+body.dark .bg-slate-50,
+body.dark .bg-slate-50\/50,
+body.dark .bg-slate-50\/80,
+body.dark .bg-slate-100 {
+  background-color: hsl(var(--muted)) !important;
+}
+body.dark .text-slate-950,
+body.dark .text-slate-900,
+body.dark .text-slate-800,
+body.dark .text-slate-700,
+body.dark .text-slate-600 {
+  color: hsl(var(--foreground)) !important;
+}
+body.dark .text-slate-500,
+body.dark .text-slate-400 {
+  color: hsl(var(--muted-foreground)) !important;
+}
+body.dark [class*="text-[#0F172A]"],
+body.dark [class*="text-[#111827]"],
+body.dark [class*="text-[#1E293B]"] {
+  color: hsl(var(--foreground)) !important;
+}
+body.dark .border-slate-100,
+body.dark .border-slate-200,
+body.dark .border-slate-300 {
+  border-color: hsl(var(--border)) !important;
+}
+
 /* Printable QR Slips & Transcripts Print Styles */
 @media print {
   body * {

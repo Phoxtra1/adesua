@@ -25,6 +25,8 @@ import {
   Camera,
   BrainCircuit,
   Wallet,
+  Moon,
+  Sun,
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { NotificationBell } from "@/components/site/NotificationBell";
@@ -33,6 +35,7 @@ import { useEntitlement } from "@/hooks/useEntitlement";
 import { ScreenSaver } from "@/components/ScreenSaver";
 import { DipaVoicePlayerBar } from "@/components/voice/DipaVoicePlayerBar";
 import { toast } from "sonner";
+import { useDashboardTheme } from "@/hooks/useDashboardTheme";
 
 const nav = [
   { key: "overview", path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -74,21 +77,11 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
   };
   const signOut = useApp((s) => s.signOut);
   const updateUser = useApp((s) => s.updateUser);
-  const theme = useApp((s) => s.settings.theme);
+  const { theme, toggleTheme, isDark } = useDashboardTheme("dashboard");
   const { hasAccess, ready: planReady } = useEntitlement();
   const [open, setOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
 
-  useEffect(() => {
-    if (theme === "dark") {
-      document.body.classList.add("dark");
-    } else {
-      document.body.classList.remove("dark");
-    }
-    return () => {
-      document.body.classList.remove("dark");
-    };
-  }, [theme]);
   const [screenSaverOpen, setScreenSaverOpen] = useState(() => {
     try {
       return localStorage.getItem("adesua_screen_locked") === "true";
@@ -211,7 +204,7 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
   );
 
   return (
-    <div className={`flex min-h-screen bg-background text-foreground ${theme === "dark" ? "dark" : ""}`}>
+    <div className={`dashboard-theme flex min-h-screen bg-background text-foreground ${theme === "dark" ? "dark" : ""}`}>
       {/* Hidden File Input for Direct Avatar Upload */}
       <input
         ref={fileInputRef}
@@ -294,6 +287,9 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
       <div className="fixed top-0 left-0 right-0 z-40 flex items-center justify-between border-b bg-card px-4 py-3 md:hidden">
         <Logo />
         <div className="flex items-center gap-2">
+          <Button variant="ghost" size="icon" onClick={toggleTheme} title={isDark ? "Use light learner theme" : "Use dark learner theme"}>
+            {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+          </Button>
           <Button
             variant="ghost"
             size="icon"
@@ -349,6 +345,9 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
           </div>
 
           <div className="flex items-center gap-3">
+            <Button variant="outline" size="icon" onClick={toggleTheme} title={isDark ? "Use light learner theme" : "Use dark learner theme"} className="h-9 w-9">
+              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </Button>
             <Button
               variant="outline"
               size="sm"
