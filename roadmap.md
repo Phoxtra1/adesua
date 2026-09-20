@@ -1,6 +1,6 @@
-- [x] Audit published institution images and preserve original publication media.
-- [x] Replace misleading institution stock imagery with a neutral placeholder when no original exists.
-- [x] Redefine the homepage opening section around career development and the Examiner System.
-- [x] Make published-content and feedback deletion backend-confirmed and durable across refresh.
-- [x] Persist Examiner suspension, restoration, deletion, and feedback administration through Appwrite.
-- [x] Verify TypeScript, Appwrite function syntax, and the complete test suite (86 tests).
+# Roadmap
+
+- [ ] Audit every Examiner System workflow, especially marker operations and real-time persistence.
+- [ ] Isolate theme state and customization for /admin, /dashboard, /referral, and /examiner.
+- [ ] Correct dark-theme contrast across all four dashboards.
+- [ ] Verify Examiner actions, theme independence, tests, and rendered dashboards.
