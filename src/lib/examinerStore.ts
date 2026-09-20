@@ -304,6 +304,7 @@ async function persist(collection: string, value: { id: string }, data: Record<s
 }
 
 let unsubscribeExaminerRealtime: (() => void) | null = null;
+let examinerRefreshTimer: ReturnType<typeof setInterval> | null = null;
 
 /* ---------------- LocalStorage Clean Data Helper ---------------- */
 
@@ -389,35 +390,14 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       set(updates);
 
       if (unsubscribeExaminerRealtime) unsubscribeExaminerRealtime();
-      const channels = EXAMINER_COLLECTIONS.map((collection) =>
-        `databases.${APPWRITE_DATABASE_ID}.collections.${collection}.documents`);
-      unsubscribeExaminerRealtime = appwriteClient.subscribe(channels, (response) => {
-        const payload = response.payload as any;
-        if (!payload) return;
-        const collection = EXAMINER_COLLECTIONS.find((name) => response.channels.some((channel) => channel.includes(`collections.${name}.documents`)));
-        if (!collection) return;
-        const isDelete = response.events?.some((event) => event.endsWith(".delete"));
-        const keyMap: Record<string, keyof ExaminerState> = {
-          examiner_users: "users", examiner_organizations: "organizations", examiner_subscriptions: "subscriptions",
-          examiner_examinations: "examinations", examiner_submissions: "scripts", examiner_marking_items: "markingItems",
-          examiner_moderations: "moderations", examiner_results: "results", examiner_audit_logs: "auditLogs", examiner_feedback: "feedbacks",
-        };
-        const mapper: Record<string, (doc: any) => any> = {
-          examiner_users: userFromDoc, examiner_organizations: orgFromDoc, examiner_subscriptions: subscriptionFromDoc,
-          examiner_examinations: examinationFromDoc, examiner_submissions: payloadDoc, examiner_marking_items: payloadDoc,
-          examiner_moderations: payloadDoc, examiner_results: payloadDoc, examiner_audit_logs: payloadDoc, examiner_feedback: payloadDoc,
-        };
-        const stateKey = keyMap[collection];
-        const currentRows = (get()[stateKey] as any[]) || [];
-        const id = payload.$id || payload.id;
-        const nextRows = isDelete ? currentRows.filter((row) => row.id !== id) : [mapper[collection](payload), ...currentRows.filter((row) => row.id !== id)];
-        set({ [stateKey]: nextRows } as Partial<ExaminerState>);
-        if (collection === "examiner_users" && get().currentExaminer?.id === id && !isDelete) {
-          const updatedUser = mapper[collection](payload);
-          set({ currentExaminer: updatedUser });
-          saveStorageItem(STORAGE_SESSION_EXAMINER_KEY, updatedUser);
-        }
-      });
+      unsubscribeExaminerRealtime = null;
+      if (examinerRefreshTimer) clearInterval(examinerRefreshTimer);
+      // The self-hosted reverse proxy does not currently expose Appwrite's realtime
+      // websocket endpoint. Refresh authoritative records frequently so every
+      // dashboard still receives server-side changes without stale resurrection.
+      examinerRefreshTimer = setInterval(() => {
+        void get().initAppwriteSync();
+      }, 10_000);
     } catch (err) {
       console.warn("[Examiner Store] Appwrite live sync notice:", err);
     }
