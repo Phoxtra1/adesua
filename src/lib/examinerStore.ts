@@ -189,6 +189,120 @@ export function normalizeCode(code: string): string {
   return code.replace(/[\s-]/g, "").toUpperCase();
 }
 
+const EXAMINER_COLLECTIONS = [
+  "examiner_users",
+  "examiner_organizations",
+  "examiner_subscriptions",
+  "examiner_examinations",
+  "examiner_submissions",
+  "examiner_marking_items",
+  "examiner_moderations",
+  "examiner_results",
+  "examiner_audit_logs",
+  "examiner_feedback",
+] as const;
+
+function normalizeExaminerRole(value: unknown): ExaminerRole {
+  const normalized = String(value || "examiner").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const aliases: Record<string, ExaminerRole> = {
+    platform_admin: "platform_manager",
+    senior_examiner: "moderator",
+    school_admin: "chief_examiner",
+    marker: "examiner",
+  };
+  const allowed: ExaminerRole[] = ["platform_manager", "chief_examiner", "examiner", "scanner_operator", "moderator", "results_officer"];
+  const role = aliases[normalized] || (normalized as ExaminerRole);
+  return allowed.includes(role) ? role : "examiner";
+}
+
+function parseJson<T>(value: unknown, fallback: T): T {
+  if (typeof value !== "string") return fallback;
+  try { return JSON.parse(value) as T; } catch { return fallback; }
+}
+
+function stripMeta<T extends Record<string, any>>(doc: T): T {
+  const { $id, $createdAt, $updatedAt, $permissions, $databaseId, $collectionId, ...data } = doc;
+  return data as T;
+}
+
+function payloadDoc<T extends { id: string }>(doc: any): T {
+  const parsed = parseJson<Record<string, any>>(doc.data_json, {});
+  return { ...parsed, id: doc.$id || parsed.id } as T;
+}
+
+function userFromDoc(doc: any): ExaminerUser {
+  return {
+    id: doc.$id || doc.id,
+    examinerId: doc.examinerId || doc.examiner_id || doc.id,
+    name: doc.name,
+    email: doc.email,
+    pin: doc.pin || doc.pin_hash || "",
+    recoveryCode: doc.recoveryCode || doc.recovery_code || "",
+    organizationId: doc.organizationId || doc.organization_id || "ORG-DEFAULT",
+    organizationName: doc.organizationName,
+    role: normalizeExaminerRole(doc.role),
+    status: doc.status || "active",
+    createdAt: doc.createdAt || doc.created_at || doc.$createdAt,
+  };
+}
+
+function orgFromDoc(doc: any): ExaminerOrganization {
+  const data = parseJson<Record<string, any>>(doc.data_json, {});
+  return {
+    ...data,
+    id: doc.$id || doc.id,
+    name: doc.name || data.name,
+    code: doc.code || data.code,
+    country: data.country || "Ghana",
+    chiefExaminerId: data.chiefExaminerId || "",
+    subscriptionPlan: data.subscriptionPlan || doc.plan || "none",
+    subscriptionStatus: data.subscriptionStatus || doc.status || "pending",
+    createdAt: data.createdAt || doc.created_at || doc.$createdAt,
+  } as ExaminerOrganization;
+}
+
+function subscriptionFromDoc(doc: any): ExaminerSubscription {
+  return {
+    id: doc.$id || doc.id,
+    organizationId: doc.organizationId || doc.organization_id,
+    plan: doc.plan,
+    amountUsd: Number(doc.amountUsd || 0),
+    status: doc.status,
+    paymentRef: doc.paymentRef || doc.payment_ref,
+    periodStart: doc.periodStart || doc.period_start,
+    periodEnd: doc.periodEnd || doc.period_end,
+    createdAt: doc.createdAt || doc.created_at || doc.$createdAt,
+  };
+}
+
+function examinationFromDoc(doc: any): Examination {
+  const data = parseJson<Partial<Examination>>(doc.data_json, {});
+  return {
+    ...data,
+    id: doc.$id || data.id,
+    name: doc.name || data.name || "Examination",
+    code: doc.code || data.code || "",
+    organizationId: doc.organization_id || data.organizationId || "ORG-DEFAULT",
+    academicYear: doc.academic_year || data.academicYear,
+    subject: doc.subject || data.subject || "",
+    status: doc.status || data.status || "draft",
+    questions: parseJson<ExamQuestion[]>(doc.questions_json, data.questions || []),
+    candidates: parseJson<ExamCandidate[]>(doc.candidates_json, data.candidates || []),
+    createdAt: doc.created_at || data.createdAt || doc.$createdAt,
+    updatedAt: doc.updated_at || data.updatedAt || doc.$updatedAt,
+  } as Examination;
+}
+
+function toPayloadData(value: { id: string }, extras: Record<string, unknown> = {}) {
+  return { ...extras, data_json: JSON.stringify(stripMeta(value)), updated_at: new Date().toISOString() };
+}
+
+async function persist(collection: string, value: { id: string }, data: Record<string, unknown>) {
+  await callAdminFn("appwrite-admin", { action: "upsert_document", collection, id: value.id, data });
+}
+
+let unsubscribeExaminerRealtime: (() => void) | null = null;
+
 /* ---------------- LocalStorage Clean Data Helper ---------------- */
 
 function loadStorageItem<T>(key: string, fallback: T): T {
