@@ -222,9 +222,9 @@ function parseJson<T>(value: unknown, fallback: T): T {
   try { return JSON.parse(value) as T; } catch { return fallback; }
 }
 
-function stripMeta<T extends Record<string, any>>(doc: T): T {
-  const { $id, $createdAt, $updatedAt, $permissions, $databaseId, $collectionId, ...data } = doc;
-  return data as T;
+function stripMeta<T extends object>(doc: T): Record<string, unknown> {
+  const { $id, $createdAt, $updatedAt, $permissions, $databaseId, $collectionId, ...data } = doc as T & Record<string, any>;
+  return data;
 }
 
 function payloadDoc<T extends { id: string }>(doc: any): T {

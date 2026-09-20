@@ -37,6 +37,7 @@ export default function ExamManagement() {
   const updateExaminationStatus = useExaminer((s) => s.updateExaminationStatus);
   const addCandidatesToExam = useExaminer((s) => s.addCandidatesToExam);
   const addQuestionsToExam = useExaminer((s) => s.addQuestionsToExam);
+  const assignExamStaff = useExaminer((s) => s.assignExamStaff);
   const inviteStaff = useExaminer((s) => s.inviteStaff);
   const users = useExaminer((s) => s.users);
 
@@ -76,14 +77,19 @@ export default function ExamManagement() {
   const [inviteRole, setInviteRole] = useState<any>("examiner");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteSuccessMsg, setInviteSuccessMsg] = useState<string | null>(null);
+  const [invitedUserId, setInvitedUserId] = useState<string | null>(null);
+  const [assignedMarkers, setAssignedMarkers] = useState<string[]>([]);
+  const [assignedModerators, setAssignedModerators] = useState<string[]>([]);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const activeExam = examinations.find((e) => e.id === selectedExamId) || examinations[0];
 
-  const handleCreateExam = (e: React.FormEvent) => {
+  const handleCreateExam = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!examName || !examCode) return;
 
-    const created = createExamination({
+    try {
+    const created = await createExamination({
       name: examName,
       code: examCode,
       organizationId: currentOrg?.id || "ORG-DEFAULT",
@@ -105,9 +111,12 @@ export default function ExamManagement() {
     setCreateDialogOpen(false);
     setExamName("");
     setExamCode("");
+    } catch (error: any) {
+      setActionError(error?.message || "The examination could not be saved.");
+    }
   };
 
-  const handleAddCandidates = (e: React.FormEvent) => {
+  const handleAddCandidates = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedExamId || !candidateRawText.trim()) return;
 
@@ -121,15 +130,15 @@ export default function ExamManagement() {
       };
     });
 
-    addCandidatesToExam(selectedExamId, candidateList);
-    setCandidateDialogOpen(false);
+    try { await addCandidatesToExam(selectedExamId, candidateList); setCandidateDialogOpen(false); }
+    catch (error: any) { setActionError(error?.message || "Candidates could not be saved."); }
   };
 
-  const handleAddQuestion = (e: React.FormEvent) => {
+  const handleAddQuestion = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedExamId || !qTitle) return;
 
-    addQuestionsToExam(selectedExamId, [
+    try { await addQuestionsToExam(selectedExamId, [
       {
         title: qTitle,
         maxMarks: Number(qMaxMarks) || 10,
@@ -142,18 +151,20 @@ export default function ExamManagement() {
     setQTitle("");
     setQScheme("");
     setQRubrics("");
+    } catch (error: any) { setActionError(error?.message || "The question could not be saved."); }
   };
 
-  const handleInviteStaff = (e: React.FormEvent) => {
+  const handleInviteStaff = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!inviteName) return;
 
-    const res = inviteStaff(inviteName, inviteRole, inviteEmail);
+    const res = await inviteStaff(inviteName, inviteRole, inviteEmail);
     if (res.success && res.user) {
-      setInviteSuccessMsg(`Invited ${res.user.name}! Assigned Examiner ID: ${res.user.examinerId} (PIN: 123456)`);
+      setInvitedUserId(res.user.id);
+      setInviteSuccessMsg(`Invited ${res.user.name}! Assigned Examiner ID: ${res.user.examinerId} (temporary PIN: ${res.user.pin})`);
       setInviteName("");
       setInviteEmail("");
-    }
+    } else setActionError(res.error || "The staff account could not be created.");
   };
 
   const statusOptions: ExaminationStatus[] = [
@@ -191,6 +202,7 @@ export default function ExamManagement() {
       }
     >
       {/* Exam Selector Bar */}
+      {actionError && <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{actionError}</div>}
       <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-4 text-left">
         <div>
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
@@ -360,6 +372,26 @@ export default function ExamManagement() {
                   </div>
                 ))}
               </div>
+              {activeExam && (
+                <div className="border-t pt-4 space-y-3">
+                  <h4 className="text-xs font-bold text-foreground">Exam assignments</h4>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <Label className="text-xs">Markers</Label>
+                      <select multiple value={assignedMarkers.length ? assignedMarkers : activeExam.assignedExaminerIds || []} onChange={(e) => setAssignedMarkers(Array.from(e.target.selectedOptions, (option) => option.value))} className="mt-1 min-h-24 w-full rounded-md border bg-background p-2 text-xs text-foreground">
+                        {users.filter((user) => user.role === "examiner").map((user) => <option key={user.id} value={user.examinerId}>{user.name} ({user.examinerId})</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <Label className="text-xs">Moderators</Label>
+                      <select multiple value={assignedModerators.length ? assignedModerators : activeExam.assignedModeratorIds || []} onChange={(e) => setAssignedModerators(Array.from(e.target.selectedOptions, (option) => option.value))} className="mt-1 min-h-24 w-full rounded-md border bg-background p-2 text-xs text-foreground">
+                        {users.filter((user) => user.role === "moderator" || user.role === "chief_examiner").map((user) => <option key={user.id} value={user.examinerId}>{user.name} ({user.examinerId})</option>)}
+                      </select>
+                    </div>
+                  </div>
+                  <Button size="sm" onClick={() => void assignExamStaff(activeExam.id, assignedMarkers.length ? assignedMarkers : activeExam.assignedExaminerIds || [], assignedModerators.length ? assignedModerators : activeExam.assignedModeratorIds || []).catch((error) => setActionError(error?.message || "Assignments could not be saved."))}>Save assignments</Button>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -531,11 +563,11 @@ export default function ExamManagement() {
               <p className="font-bold">{inviteSuccessMsg}</p>
               <div className="p-2.5 bg-white border border-emerald-200 rounded-xl text-[11px] font-mono space-y-1">
                 <p className="text-slate-500 font-sans font-bold text-[10px] uppercase">Staff Access Link:</p>
-                <p className="truncate text-emerald-800 font-bold">{window.location.origin}/examiner/auth?examinerId={users[users.length - 1]?.examinerId}</p>
+                 <p className="truncate text-emerald-800 font-bold">{window.location.origin}/examiner/auth?examinerId={users.find((user) => user.id === invitedUserId)?.examinerId}</p>
               </div>
               <Button
                 onClick={() => {
-                  const lastUser = users[users.length - 1];
+                   const lastUser = users.find((user) => user.id === invitedUserId);
                   const textToCopy = `Examiner Workspace Invitation\nName: ${lastUser?.name}\nExaminer ID: ${lastUser?.examinerId}\nPIN: ${lastUser?.pin}\nLink: ${window.location.origin}/examiner/auth?examinerId=${lastUser?.examinerId}`;
                   navigator.clipboard?.writeText(textToCopy);
                   alert("Invitation link & credentials copied to clipboard!");
