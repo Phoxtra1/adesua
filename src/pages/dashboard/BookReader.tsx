@@ -107,6 +107,39 @@ export default function BookReader() {
   const [coverError, setCoverError] = useState(false);
   const [activeChapterIdx, setActiveChapterIdx] = useState(0);
 
+  /**
+   * Older uploads were stored without their file name, so the format is asked
+   * of the server itself before deciding how to display the file.
+   */
+  useEffect(() => {
+    let cancelled = false;
+    setSniffedKind("");
+    if (namedKind || !isValidHttpUrl || !documentUrl) return;
+    void (async () => {
+      try {
+        const res = await fetch(documentUrl, { method: "HEAD", mode: "cors" });
+        const type = (res.headers.get("content-type") || "").toLowerCase();
+        const map: Array<[string, string]> = [
+          ["epub", "epub"],
+          ["pdf", "pdf"],
+          ["wordprocessingml", "docx"],
+          ["msword", "doc"],
+          ["presentationml", "pptx"],
+          ["spreadsheetml", "xlsx"],
+          ["text/plain", "txt"],
+        ];
+        const hit = map.find(([needle]) => type.includes(needle));
+        if (!cancelled && hit) setSniffedKind(hit[1]);
+      } catch {
+        /* keep the default viewer */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [namedKind, isValidHttpUrl, documentUrl]);
+
+
   useEffect(() => {
     if (isEpub && isValidHttpUrl) {
       setViewMode("epub");
