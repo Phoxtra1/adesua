@@ -417,7 +417,7 @@ For now, leave the fallback in place until every function is verified.
 - [ ] Executor health returns 200 with `Executor is ready.`
 - [ ] Fly secrets `_APP_EXECUTOR_HOST` and `_APP_EXECUTOR_SECRET` set; Appwrite restarted.
 - [ ] `bun run scripts/validate-appwrite-functions.ts` prints `PIPELINE HEALTHY`.
-- [ ] Extracted `adesua-appwrite-functions.zip`.
+- [ ] Extracted `adesua-appwrite-functions-tar.zip` and have the individual `.tar.gz` files ready.
 - [ ] Created all 18 functions in Appwrite Console with runtime `node-18.0` and execute access `Any`.
 - [ ] Uploaded matching `.tar.gz` to each function.
 - [ ] Added environment variables only to the functions in section B.5.
