@@ -5,6 +5,11 @@ import { UniversalVideoPlayer } from "@/components/UniversalVideoPlayer";
 import { Logo } from "@/components/site/Logo";
 import { AuthDialog } from "@/components/site/AuthDialog";
 import { Button } from "@/components/ui/button";
+import slide1Img from "@/assets/hero-african-students.jpg";
+import slide2Img from "@/assets/hero-african-careers.jpg";
+import slide3Img from "@/assets/hero-african-apprentices.jpg";
+import slide4Img from "@/assets/hero-african-digital-learning.jpg";
+import slide5Img from "@/assets/hero-african-opportunities.jpg";
 import {
   Dialog,
   DialogContent,
@@ -26,17 +31,6 @@ import {
   PlayCircle,
   Lock,
 } from "lucide-react";
-
-// SLIDE 1 - LEARNING: Young Black African students studying collaboratively in a modern library environment.
-const slide1Img = "https://images.unsplash.com/photo-1571260899304-425eee4c7efc?auto=format&fit=crop&w=1200&q=80";
-// SLIDE 2 - CAREER DISCOVERY: Young Black African learners exploring technology and professional career pathways.
-const slide2Img = "https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=1200&q=80";
-// SLIDE 3 - APPRENTICESHIP: Young Black African apprentice mastering practical technical and engineering skills in a workshop.
-const slide3Img = "https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=1200&q=80";
-// SLIDE 4 - DIPA ASSISTANCE: Young Black African student learning with digital tools and AI guidance.
-const slide4Img = "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&q=80";
-// SLIDE 5 - FUTURE OPPORTUNITIES: Young Black African students celebrating academic milestones and educational opportunities.
-const slide5Img = "https://images.unsplash.com/photo-1531545514256-b1400bc00f31?auto=format&fit=crop&w=1200&q=80";
 
 const carouselSlides = [
   {
@@ -281,6 +275,8 @@ export default function Index() {
                     src={slideObj.image}
                     alt={slideObj.alt}
                     loading={i === 0 ? "eager" : "lazy"}
+                    width={1280}
+                    height={960}
                     className="absolute inset-0 h-full w-full object-cover select-none"
                   />
 
