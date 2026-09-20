@@ -170,16 +170,22 @@ async function persistRecord(collection: string, entity: string, id: string, row
 
 async function purgeRecord(collection: string, entity: string, id: string) {
   if (import.meta.env.MODE === "test") return;
+  let lastErr: Error | null = null;
   try {
     await appwriteDeleteDocument(collection, id);
+    return;
   } catch (e: any) {
+    lastErr = e instanceof Error ? e : new Error(String(e?.message || e));
     console.warn(`Appwrite bridge delete document failed for ${collection}/${id}:`, e?.message || String(e));
   }
   try {
     await appwrite.deleteDocument(collection, id);
+    return;
   } catch (e: any) {
-    /* fallback ignore */
+    if (e?.code === 404) return;
+    lastErr = e instanceof Error ? e : new Error(String(e?.message || e));
   }
+  throw new Error(lastErr?.message || `Failed to delete ${entity} (${id}) from the backend.`);
 }
 
 
@@ -1162,6 +1168,19 @@ export const useApp = create<State>()((set, get) => ({
       status: "pending",
     };
 
+    await persistRecord("user_feedback", "feedback", newFb.id, {
+      user_id: newFb.userId,
+      user_name: newFb.userName,
+      user_email: newFb.userEmail,
+      user_institution: newFb.userInstitution,
+      user_level: newFb.userLevel,
+      category: newFb.category,
+      subject: newFb.subject,
+      message: newFb.message,
+      status: newFb.status,
+      admin_notes: newFb.adminNotes,
+      created_at: newFb.createdAt,
+    });
     const nextList = [newFb, ...get().feedbackList];
     set({ feedbackList: nextList });
     try {
@@ -1178,6 +1197,22 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   updateFeedbackStatus: async (id, status, adminNotes) => {
+    const current = get().feedbackList.find((fb) => fb.id === id);
+    if (!current) throw new Error("Feedback entry was not found.");
+    const changed = { ...current, status, adminNotes: adminNotes ?? current.adminNotes };
+    await persistRecord("user_feedback", "feedback", id, {
+      user_id: changed.userId,
+      user_name: changed.userName,
+      user_email: changed.userEmail,
+      user_institution: changed.userInstitution,
+      user_level: changed.userLevel,
+      category: changed.category,
+      subject: changed.subject,
+      message: changed.message,
+      status: changed.status,
+      admin_notes: changed.adminNotes,
+      created_at: changed.createdAt,
+    });
     const nextList = get().feedbackList.map((fb) =>
       fb.id === id ? { ...fb, status, adminNotes: adminNotes ?? fb.adminNotes } : fb
     );
@@ -1192,6 +1227,8 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   deleteFeedback: async (id) => {
+    await purgeRecord("user_feedback", "feedback", id);
+    recordDeletedId(id);
     const nextList = get().feedbackList.filter((fb) => fb.id !== id);
     set({ feedbackList: nextList });
     try {
@@ -1294,14 +1331,14 @@ export const useApp = create<State>()((set, get) => ({
           appwriteAnnsRes,
           appwriteProfilesRes,
         ] = await Promise.all([
-          appwrite.listDocuments("platform_settings", [Query.limit(1)]).catch(() => ({ documents: [] })),
-          appwrite.listDocuments("books", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
-          appwrite.listDocuments("careers", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
-          appwrite.listDocuments("opportunities", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
-          appwrite.listDocuments("scholarships", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
-          appwrite.listDocuments("institutions", [Query.orderDesc("$createdAt"), Query.limit(5000)]).then((res: any) => res?.documents?.length ? res : appwrite.listDocuments("schools", [Query.orderDesc("$createdAt"), Query.limit(5000)])).catch(() => ({ documents: [] })),
-          appwrite.listDocuments("announcements", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
-          appwrite.listDocuments("profiles", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
+          appwrite.listDocuments("platform_settings", [Query.limit(1)]).catch((error) => ({ documents: [], error })),
+          appwrite.listDocuments("books", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
+          appwrite.listDocuments("careers", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
+          appwrite.listDocuments("opportunities", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
+          appwrite.listDocuments("scholarships", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
+          appwrite.listDocuments("institutions", [Query.orderDesc("$createdAt"), Query.limit(5000)]).then((res: any) => res?.documents?.length ? res : appwrite.listDocuments("schools", [Query.orderDesc("$createdAt"), Query.limit(5000)])).catch((error) => ({ documents: [], error })),
+          appwrite.listDocuments("announcements", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
+          appwrite.listDocuments("profiles", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
         ]);
 
         const prefs = readPrefs();
@@ -1310,24 +1347,21 @@ export const useApp = create<State>()((set, get) => ({
         const prev = get();
 
         const apDocsMapped = <T extends { id: string }>(
-          apDocs: any[],
+          result: { documents?: any[]; error?: unknown },
           map: (r: Row) => T,
           previous: T[],
         ): T[] => {
           const deletedIds = readDeletedIds();
-          const merged = mergeByDocId(
-            (apDocs ?? []).map(map),
-            previous,
-          ).filter((item) => item && item.id && !deletedIds.has(item.id));
-          return merged;
+          if (result?.error) return previous.filter((item) => item?.id && !deletedIds.has(item.id));
+          return (result?.documents ?? []).map(map).filter((item) => item?.id && !deletedIds.has(item.id));
         };
 
-        const mergedBooks = apDocsMapped(appwriteBooksRes?.documents, toBook, mergeByDocId(readLocalBooks(), prev.books));
-        const mergedCareers = apDocsMapped(appwriteCareersRes?.documents, toCareer, prev.careers);
-        const mergedOpps = apDocsMapped(appwriteOppsRes?.documents, toOpportunity, prev.opportunities);
-        const mergedSchols = apDocsMapped(appwriteScholsRes?.documents, toScholarship, prev.scholarships);
-        const mergedInsts = apDocsMapped(appwriteInstsRes?.documents, toSchool, prev.institutions);
-        const mergedUsersList = mergeUsers(apDocsMapped(appwriteProfilesRes?.documents, toUser, prev.users), prev.users);
+        const mergedBooks = apDocsMapped(appwriteBooksRes, toBook, prev.books);
+        const mergedCareers = apDocsMapped(appwriteCareersRes, toCareer, prev.careers);
+        const mergedOpps = apDocsMapped(appwriteOppsRes, toOpportunity, prev.opportunities);
+        const mergedSchols = apDocsMapped(appwriteScholsRes, toScholarship, prev.scholarships);
+        const mergedInsts = apDocsMapped(appwriteInstsRes, toSchool, prev.institutions);
+        const mergedUsersList = apDocsMapped(appwriteProfilesRes, toUser, prev.users);
 
         const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement);
 
@@ -1470,7 +1504,8 @@ export const useApp = create<State>()((set, get) => ({
         appwrite.listDocuments("notifications", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
       ]);
 
-      const usersList = (profilesRes.documents || []).map(toUser);
+      const deletedIds = readDeletedIds();
+      const usersList = (profilesRes.documents || []).map(toUser).filter((user) => !deletedIds.has(user.id) && !deletedIds.has(user.adesuaId));
       const totalUsers = usersList.length;
       const pendingUsers = usersList.filter((u) => u.status === "pending").length;
       const infoRequested = usersList.filter((u) => u.status === "info_requested").length;
@@ -1515,7 +1550,7 @@ export const useApp = create<State>()((set, get) => ({
 
       set((s) => ({
         metrics: stable(computedMetrics, s.metrics),
-        users: stable(mergeUsers(usersList, s.users), s.users),
+        users: ("error" in profilesRes && profilesRes.error) ? s.users : stable(usersList, s.users),
         announcements: stable((annsRes.documents || []).map(toAnnouncement), s.announcements),
         notifications: s.currentUserId ? s.notifications : stable((notifsRes.documents || []).map(toNotification), s.notifications),
       }));
@@ -2118,9 +2153,9 @@ export const useApp = create<State>()((set, get) => ({
     writeCache({ ...readCache(), books: nextBooks });
   },
   removeBook: async (id) => {
+    await purgeRecord("books", "book", id);
     recordDeletedId(id);
     removeLocalBook(id);
-    await purgeRecord("books", "book", id);
     const nextBooks = get().books.filter((x) => x.id !== id);
     set({ books: nextBooks });
     writeCache({ ...readCache(), books: nextBooks });
@@ -2137,8 +2172,8 @@ export const useApp = create<State>()((set, get) => ({
     writeCache({ ...readCache(), careers: nextCareers });
   },
   removeCareer: async (id) => {
-    recordDeletedId(id);
     await purgeRecord("careers", "career", id);
+    recordDeletedId(id);
     const nextCareers = get().careers.filter((x) => x.id !== id);
     set({ careers: nextCareers });
     writeCache({ ...readCache(), careers: nextCareers });
@@ -2155,8 +2190,8 @@ export const useApp = create<State>()((set, get) => ({
     writeCache({ ...readCache(), opportunities: nextOpps });
   },
   removeOpportunity: async (id) => {
-    recordDeletedId(id);
     await purgeRecord("opportunities", "opportunity", id);
+    recordDeletedId(id);
     const nextOpps = get().opportunities.filter((x) => x.id !== id);
     set({ opportunities: nextOpps });
     writeCache({ ...readCache(), opportunities: nextOpps });
@@ -2185,8 +2220,8 @@ export const useApp = create<State>()((set, get) => ({
     writeCache({ ...readCache(), scholarships: nextSchols });
   },
   removeScholarship: async (id) => {
-    recordDeletedId(id);
     await purgeRecord("scholarships", "scholarship", id);
+    recordDeletedId(id);
     const nextSchols = get().scholarships.filter((x) => x.id !== id);
     set({ scholarships: nextSchols });
     writeCache({ ...readCache(), scholarships: nextSchols });
@@ -2428,8 +2463,8 @@ export const useApp = create<State>()((set, get) => ({
     writeCache({ ...readCache(), institutions: nextInsts });
   },
   removeInstitution: async (id) => {
-    recordDeletedId(id);
     await purgeRecord("institutions", "school", id);
+    recordDeletedId(id);
     const nextInsts = get().institutions.filter((x) => x.id !== id);
     set({ institutions: nextInsts });
     writeCache({ ...readCache(), institutions: nextInsts });
@@ -2621,8 +2656,9 @@ export const useApp = create<State>()((set, get) => ({
     }
   },
   removeAnnouncement: async (id) => {
-    const nextAnns = get().announcements.filter((x) => x.id !== id);
     await purgeRecord("announcements", "announcement", id);
+    recordDeletedId(id);
+    const nextAnns = get().announcements.filter((x) => x.id !== id);
     set({ announcements: nextAnns });
     writeCache({ ...readCache(), announcements: nextAnns });
   },

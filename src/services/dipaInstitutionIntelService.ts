@@ -40,6 +40,13 @@ export const APPROVED_INSTITUTION_SOURCES: InstitutionIntelSource[] = [
   }
 ];
 
+const PLACEHOLDER_IMAGE_HOSTS = ["images.unsplash.com", "source.unsplash.com"];
+
+function isPlaceholderInstitutionImage(url?: string): boolean {
+  if (!url) return true;
+  return PLACEHOLDER_IMAGE_HOSTS.some((host) => url.includes(host));
+}
+
 /**
  * Initial seed intelligence records discovered by Dipa across official institution registries.
  */
@@ -503,9 +510,7 @@ export const dipaInstitutionIntelService = {
       requirements: enriched.requirements,
       programs: enriched.programs,
       website: intel.officialWebsiteUrl,
-      cover:
-        intel.coverImage ||
-        "https://images.unsplash.com/photo-1562774053-701939374585?w=800&auto=format&fit=crop&q=60",
+      cover: isPlaceholderInstitutionImage(intel.coverImage) ? undefined : intel.coverImage,
       description: enriched.description,
       fees: enriched.fees,
       published: true,
@@ -525,7 +530,7 @@ export const dipaInstitutionIntelService = {
     if (intel.entryRequirements) updated.requirements = enriched.requirements;
     if (intel.availablePrograms) updated.programs = enriched.programs;
     if (intel.officialWebsiteUrl) updated.website = intel.officialWebsiteUrl;
-    if (intel.coverImage) updated.cover = intel.coverImage;
+    if (!existing.cover && !isPlaceholderInstitutionImage(intel.coverImage)) updated.cover = intel.coverImage;
     if (intel.campusDescription) updated.description = enriched.description;
     if (intel.estimatedCost) updated.fees = enriched.fees;
     return updated;

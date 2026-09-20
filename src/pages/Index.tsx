@@ -214,7 +214,7 @@ export default function Index() {
             {/* 1. Badge (Fades & slides in first) */}
             <div className="self-start inline-flex items-center gap-2 rounded-full border border-amber-300/40 bg-[#F7EEDD]/90 px-4 py-1.5 text-xs font-bold text-amber-900 shadow-sm animate-in fade-in slide-in-from-bottom-3 delay-150 duration-700 fill-mode-both">
               <Sparkles className="h-3.5 w-3.5 text-amber-600 animate-pulse" />
-              <span>Student Development Platform</span>
+              <span>Career Development &amp; Examiner System</span>
             </div>
 
             {/* 2. Headline (EXISTING TAGLINE PRESERVED) */}
@@ -228,7 +228,7 @@ export default function Index() {
 
             {/* 3. Description (REFINED TO MATCH STUDENT DEVELOPMENT PLATFORM TEMPLATE) */}
             <p className="max-w-xl text-base md:text-lg text-slate-600 leading-relaxed font-sans animate-in fade-in slide-in-from-bottom-4 delay-500 duration-700 fill-mode-both">
-              Adesua is a student development platform designed to help young people understand themselves, explore inspiring careers, develop relevant skills, and discover transformative educational and future opportunities with intelligent guidance from Dipa.
+              Adesua combines career development with a complete examiner system—helping learners discover their strengths, build relevant skills, and pursue opportunities while institutions manage assessments, marking, moderation, and results with confidence.
             </p>
 
             {/* 4. Main CTAs */}

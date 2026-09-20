@@ -7,9 +7,15 @@ const COLLECTIONS = new Set([
   'opportunities',
   'institutions',
   'announcements',
+  'examiner_users',
+  'examiner_organizations',
+  'examiner_subscriptions',
+  'examiner_feedback',
+  'user_feedback',
 ]);
 
 function createDbClient(endpoint, project, apiKey, dbId) {
+  let lastError = '';
   const headers = {
     'X-Appwrite-Project': project,
     'Content-Type': 'application/json',
@@ -21,7 +27,12 @@ function createDbClient(endpoint, project, apiKey, dbId) {
       try {
         const res = await fetch(`${endpoint}/databases/${dbId}/collections/${collectionId}/documents/${encodeURIComponent(documentId)}`, { headers });
         if (res.ok) return await res.json();
-      } catch {}
+        if (res.status === 404) return null;
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.message || `Could not verify document (${res.status}).`);
+      } catch (err) {
+        if (err instanceof Error) throw err;
+      }
       return null;
     },
 
@@ -40,9 +51,7 @@ function createDbClient(endpoint, project, apiKey, dbId) {
       return [];
     },
 
-    let lastError = '';
-
-    const getLastError = () => lastError;
+    getLastError() { return lastError; },
 
     async createDocument(collectionId, documentId, data) {
       try {
@@ -211,8 +220,11 @@ export default async ({ req, res, log, error }) => {
     if (!COLLECTIONS.has(collection)) return res.json({ error: 'unsupported collection' }, 400);
     if (!id) return res.json({ error: 'id is required' }, 400);
 
+    const existing = await db.getDocument(collection, id);
+    if (!existing) return res.json({ ok: true, id, already_absent: true });
     const ok = await db.deleteDocument(collection, id);
-    return res.json({ ok: true, id, already_absent: !ok });
+    if (!ok) return res.json({ error: 'Appwrite rejected the delete.' }, 400);
+    return res.json({ ok: true, id, already_absent: false });
   }
 
   return res.json({ error: `unknown action: ${action || '(none)'}` }, 400);

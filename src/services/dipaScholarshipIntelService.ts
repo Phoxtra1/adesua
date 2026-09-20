@@ -696,7 +696,7 @@ export const dipaScholarshipIntelService = {
     }
     if (intel.country) updated.location = intel.country;
     if (intel.degreeLevel) updated.category = intel.degreeLevel;
-    if (intel.coverImage) updated.cover = intel.coverImage;
+    if (!existing.cover && intel.coverImage) updated.cover = intel.coverImage;
     if (intel.applicationDeadline) updated.closingAt = intel.applicationDeadline;
     if (intel.openingDate) updated.openingAt = intel.openingDate;
     if (intel.eligibilityRequirements) updated.eligibility = enriched.eligibility;

@@ -51,7 +51,7 @@ describe("Published Content Stability & Test Mode Tests", () => {
     });
   });
 
-  it("retains local published items when refresh is triggered", async () => {
+  it("does not revive local published items after an authoritative refresh", async () => {
     const sampleBook = {
       id: "book-101",
       title: "Ghanaian Literature Standard Edition",
@@ -73,9 +73,9 @@ describe("Published Content Stability & Test Mode Tests", () => {
     // Trigger refresh
     await useApp.getState().refresh();
 
-    // Verify sampleBook is strictly retained in store state
+    // A successful Appwrite response is authoritative, even when it is empty.
     const currentBooks = useApp.getState().books;
-    expect(currentBooks.some((b) => b.id === "book-101")).toBe(true);
+    expect(currentBooks.some((b) => b.id === "book-101")).toBe(false);
   });
 
   it("persists testMode setting when configured locally", async () => {

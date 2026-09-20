@@ -34,6 +34,7 @@ export default function AdminFeedback() {
 
   const examinerFeedbackList = useExaminer((s) => s.feedbacks || []);
   const updateExaminerFeedbackStatus = useExaminer((s) => s.updateFeedbackStatus);
+  const deleteExaminerFeedback = useExaminer((s) => s.deleteFeedback);
 
   const [q, setQ] = useState("");
   const [selectedSource, setSelectedSource] = useState<string>("all");
@@ -98,7 +99,7 @@ export default function AdminFeedback() {
 
     if (activeFeedback.isExaminer) {
       const examinerStatus = status === "resolved" ? "resolved" : status === "reviewed" ? "investigating" : "open";
-      updateExaminerFeedbackStatus(activeFeedback.id, examinerStatus);
+      await updateExaminerFeedbackStatus(activeFeedback.id, examinerStatus);
     } else {
       await updateLearnerFeedbackStatus(activeFeedback.id, status as UserFeedback["status"], adminNotes);
     }
@@ -110,12 +111,13 @@ export default function AdminFeedback() {
 
   const handleDelete = async (item: UnifiedFeedbackItem) => {
     if (!confirm(`Are you sure you want to permanently delete feedback "${item.subject}"?`)) return;
-    if (!item.isExaminer) {
-      await deleteLearnerFeedback(item.id);
-    }
-    toast.success("Feedback entry removed");
-    if (activeFeedback?.id === item.id) {
-      setActiveFeedback(null);
+    try {
+      if (item.isExaminer) await deleteExaminerFeedback(item.id);
+      else await deleteLearnerFeedback(item.id);
+      toast.success("Feedback entry removed");
+      if (activeFeedback?.id === item.id) setActiveFeedback(null);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not remove feedback.");
     }
   };
 

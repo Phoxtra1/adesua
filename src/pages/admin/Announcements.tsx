@@ -123,10 +123,14 @@ export default function AdminAnnouncements() {
                   <div className="flex items-center justify-between gap-2">
                     <p className="font-bold text-slate-800 line-clamp-1">{a.title}</p>
                     <button
-                      onClick={() => {
+                      onClick={async () => {
                         if (confirm("Delete this broadcast?")) {
-                          deleteAnn(a.id);
-                          toast.success("Broadcast removed.");
+                          try {
+                            await deleteAnn(a.id);
+                            toast.success("Broadcast removed.");
+                          } catch (error) {
+                            toast.error(error instanceof Error ? error.message : "Could not remove broadcast.");
+                          }
                         }
                       }}
                       className="text-rose-600 hover:text-rose-800"

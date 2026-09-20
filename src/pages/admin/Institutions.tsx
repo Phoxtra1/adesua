@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useApp, uid } from "@/lib/store";
-import { appwrite, ID } from "@/lib/appwrite";
 import { AdminLayout } from "./AdminLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,6 +45,7 @@ import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
 import { INSTITUTION_CATEGORIES } from "@/lib/institutionCategories";
 import { DipaQuotaBanner } from "@/components/admin/DipaQuotaBanner";
+import { InstitutionImage } from "@/components/institution/InstitutionImage";
 import type { InstitutionIntelRecord, DetectionType, IntelStatus, Institution } from "@/lib/types";
 
 export default function AdminInstitutions() {
@@ -150,16 +150,9 @@ export default function AdminInstitutions() {
     setUploadStatus("processing");
 
     try {
-      const ext = file.name.split(".").pop();
-      const path = `institutions/${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
-
-      let error = null;
-      let uploadedDoc = null;
-      try { uploadedDoc = await appwrite.uploadFile("materials", file, ID.unique()); } catch (e) { error = e; }
-
-      if (error) throw error;
-      const pubData = { publicUrl: uploadedDoc ? appwrite.getFileViewUrl("materials", uploadedDoc.$id) : "" };
-      setCover(pubData?.publicUrl || path);
+      const publicUrl = await uploadCover(file);
+      if (!publicUrl) throw new Error("Appwrite did not return an image URL.");
+      setCover(publicUrl);
       setUploadStatus("success");
       toast.success(`Successfully uploaded "${file.name}" as cover image.`);
     } catch (err: any) {
@@ -187,7 +180,7 @@ export default function AdminInstitutions() {
       category: category as Institution["category"],
       fees: estimatedCost,
       website,
-      cover: cover || "https://images.unsplash.com/photo-1562774053-701939374585?w=800&auto=format&fit=crop&q=60",
+      cover: cover || activeInst?.cover || undefined,
       description: campusDescription,
       programs: availablePrograms,
       requirements: entryRequirements,
@@ -578,16 +571,7 @@ ${rec.entryRequirements}`;
                     <tr key={inst.id} className="border-b hover:bg-slate-50/50 transition-colors">
                       <td className="p-4">
                         <div className="flex items-center gap-3">
-                          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-slate-100 border border-slate-200">
-                            <img
-                              src={inst.cover && inst.cover.trim() !== "" ? inst.cover : "https://images.unsplash.com/photo-1562774053-701939374585?w=800&auto=format&fit=crop&q=60"}
-                              alt={inst.name}
-                              className="h-full w-full object-cover"
-                              onError={(e) => {
-                                (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1562774053-701939374585?w=800&auto=format&fit=crop&q=60";
-                              }}
-                            />
-                          </div>
+                          <InstitutionImage src={inst.cover} alt={inst.name} className="h-10 w-10 shrink-0 rounded-lg border" />
                           <div>
                             <p className="font-bold text-slate-800">{inst.name}</p>
                             {inst.website && (

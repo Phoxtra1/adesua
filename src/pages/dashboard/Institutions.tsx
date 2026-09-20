@@ -25,14 +25,13 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/States";
 import type { Institution } from "@/lib/types";
+import { InstitutionImage } from "@/components/institution/InstitutionImage";
 import {
   INSTITUTION_CATEGORIES,
   resolveInstitutionCategory,
   institutionCategoryByKey,
   type InstitutionCategoryKey,
 } from "@/lib/institutionCategories";
-
-const DEFAULT_INSTITUTION_COVER = "https://images.unsplash.com/photo-1562774053-701939374585?w=800&auto=format&fit=crop&q=60";
 
 const CATEGORY_ICONS: Record<string, any> = {
   GraduationCap,
@@ -91,16 +90,7 @@ export default function UserInstitutions() {
           className="group flex flex-col justify-between overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md cursor-pointer"
         >
           <div>
-            <div className="mb-3 h-36 w-full overflow-hidden rounded-xl bg-slate-100 border border-slate-200/60">
-              <img
-                src={i.cover && i.cover.trim() !== "" ? i.cover : DEFAULT_INSTITUTION_COVER}
-                alt={i.name}
-                className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src = DEFAULT_INSTITUTION_COVER;
-                }}
-              />
-            </div>
+            <InstitutionImage src={i.cover} alt={i.name} className="mb-3 h-36 w-full rounded-xl border" imageClassName="transition-transform duration-300 group-hover:scale-105" />
             <div className="flex items-start justify-between gap-2">
               <h3 className="font-bold font-serif text-foreground group-hover:text-[#5B3E96] line-clamp-1">
                 {i.name}
@@ -265,16 +255,7 @@ export default function UserInstitutions() {
           </DialogHeader>
 
           <div className="space-y-5 text-sm leading-relaxed text-slate-700">
-            <div className="h-48 w-full overflow-hidden rounded-xl bg-slate-100 border border-slate-200/60">
-              <img
-                src={active?.cover && active.cover.trim() !== "" ? active.cover : DEFAULT_INSTITUTION_COVER}
-                alt={active?.name || "Institution"}
-                className="h-full w-full object-cover"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src = DEFAULT_INSTITUTION_COVER;
-                }}
-              />
-            </div>
+            <InstitutionImage src={active?.cover} alt={active?.name || "Institution"} className="h-48 w-full rounded-xl border" />
             <div>
               <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">About Institution</h4>
               <p>{active?.description || "High-performing accredited educational institution offering career pathways, academic excellence, and skill training programs."}</p>

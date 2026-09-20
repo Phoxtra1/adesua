@@ -1,4 +1,6 @@
-- [ ] Restore original images for all published institutions and keep publication media consistent.
-- [ ] Redefine the homepage opening section around Adesua career development and Examiner System.
-- [ ] Make every /admin delete/remove action durable across refresh.
-- [ ] Verify Adesua and Examiner System stability after changes.
+- [x] Audit published institution images and preserve original publication media.
+- [x] Replace misleading institution stock imagery with a neutral placeholder when no original exists.
+- [x] Redefine the homepage opening section around career development and the Examiner System.
+- [x] Make published-content and feedback deletion backend-confirmed and durable across refresh.
+- [x] Persist Examiner suspension, restoration, deletion, and feedback administration through Appwrite.
+- [x] Verify TypeScript, Appwrite function syntax, and the complete test suite (86 tests).

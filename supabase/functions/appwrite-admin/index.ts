@@ -25,6 +25,11 @@ const COLLECTIONS = new Set([
   "opportunities",
   "institutions",
   "announcements",
+  "examiner_users",
+  "examiner_organizations",
+  "examiner_subscriptions",
+  "examiner_feedback",
+  "user_feedback",
 ]);
 
 function json(body: unknown, status = 200) {

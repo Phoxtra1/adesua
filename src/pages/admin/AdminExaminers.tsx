@@ -102,33 +102,41 @@ export default function AdminExaminers() {
     toast.success(enabled ? "Examiner Subsystem is LIVE." : "Examiner Subsystem placed in Coming Soon mode.");
   };
 
-  const handleSuspendAccount = (u: ExaminerUser) => {
+  const handleSuspendAccount = async (u: ExaminerUser) => {
     if (confirm(`Suspend institutional account for "${u.organizationName || u.name}"?`)) {
-      suspendExaminerAccount(u.id);
-      if (u.organizationId) {
-        toggleOrganizationSuspension(u.organizationId);
+      try {
+        await suspendExaminerAccount(u.id);
+        if (u.organizationId) await toggleOrganizationSuspension(u.organizationId, "suspended");
+        logAction("SUSPEND_INSTITUTION_ACCOUNT", `Suspended institutional account for ${u.organizationName || u.name} (${u.examinerId})`, "ADMIN", "Platform Admin");
+        toast.success(`Institutional account for "${u.organizationName || u.name}" suspended.`);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not suspend this account.");
       }
-      logAction("SUSPEND_INSTITUTION_ACCOUNT", `Suspended institutional account for ${u.organizationName || u.name} (${u.examinerId})`, "ADMIN", "Platform Admin");
-      toast.success(`Institutional account for "${u.organizationName || u.name}" suspended.`);
     }
   };
 
-  const handleRestoreAccount = (u: ExaminerUser) => {
+  const handleRestoreAccount = async (u: ExaminerUser) => {
     if (confirm(`Restore institutional account access for "${u.organizationName || u.name}"?`)) {
-      reactivateExaminerAccount(u.id);
-      if (u.organizationId) {
-        toggleOrganizationSuspension(u.organizationId);
+      try {
+        await reactivateExaminerAccount(u.id);
+        if (u.organizationId) await toggleOrganizationSuspension(u.organizationId, "active");
+        logAction("RESTORE_INSTITUTION_ACCOUNT", `Restored institutional account access for ${u.organizationName || u.name} (${u.examinerId})`, "ADMIN", "Platform Admin");
+        toast.success(`Institutional account access for "${u.organizationName || u.name}" restored.`);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not restore this account.");
       }
-      logAction("RESTORE_INSTITUTION_ACCOUNT", `Restored institutional account access for ${u.organizationName || u.name} (${u.examinerId})`, "ADMIN", "Platform Admin");
-      toast.success(`Institutional account access for "${u.organizationName || u.name}" restored.`);
     }
   };
 
-  const handleDeleteAccount = (u: ExaminerUser) => {
+  const handleDeleteAccount = async (u: ExaminerUser) => {
     if (confirm(`Are you sure you want to remove institutional account "${u.organizationName || u.name}"? This action cannot be undone.`)) {
-      deleteExaminerAccount(u.id);
-      logAction("REMOVE_INSTITUTION_ACCOUNT", `Removed institutional account ${u.organizationName || u.name} (${u.examinerId})`, "ADMIN", "Platform Admin");
-      toast.success(`Institutional account "${u.organizationName || u.name}" removed.`);
+      try {
+        await deleteExaminerAccount(u.id);
+        logAction("REMOVE_INSTITUTION_ACCOUNT", `Removed institutional account ${u.organizationName || u.name} (${u.examinerId})`, "ADMIN", "Platform Admin");
+        toast.success(`Institutional account "${u.organizationName || u.name}" removed.`);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not remove this account.");
+      }
     }
   };
 
