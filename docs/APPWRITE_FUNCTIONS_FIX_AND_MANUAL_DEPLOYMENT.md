@@ -425,3 +425,58 @@ For now, leave the fallback in place until every function is verified.
 - [ ] Tested at least `sikasem-checkout` and `admin-publish` with **Execute Now**.
 
 Until the pipeline is healthy, Adesua keeps using the working Cloud functions automatically, so checkout, publishing and approvals stay up.
+
+---
+
+## Part D — Keeping the executor alive (don't run it on your laptop)
+
+**The rule:** the executor must live on a machine that is always on and always connected — not on your personal computer.
+
+### If the executor runs in Docker Desktop on your PC
+
+- Closing Docker Desktop, sleeping the laptop, shutting down, or losing internet = **all function builds and executions stop immediately**.
+- Your Appwrite server on Fly.io stays up and the website still loads, but every function call (checkout, publishing, approvals, Dipa) fails until the executor is back.
+- Docker Desktop auto-start helps for reboots but does nothing for sleep, shutdown, or hardware failure.
+
+### The fix: move the executor to an always-on machine
+
+1. **Rent a small VPS** (Hetzner, Contabo, DigitalOcean — ~$5/month, 2 vCPU / 4 GB RAM / Ubuntu 22.04+). This is what Section 2 "Option A" assumes.
+2. **Install Docker on it:**
+   ```bash
+   curl -fsSL https://get.docker.com | sh
+   systemctl enable --now docker
+   ```
+   `systemctl enable` means Docker starts automatically every time the machine boots — no manual action needed.
+3. **Start the executor with a restart policy** (notice `-d --restart unless-stopped`):
+   ```bash
+   docker run -d --restart unless-stopped \
+     --name exc1 --hostname exc1 \
+     --network executor_control \
+     --env-file /opt/appwrite-executor/.env \
+     -v /var/run/docker.sock:/var/run/docker.sock \
+     -v /opt/appwrite-executor/storage/builds:/storage/builds \
+     -v /opt/appwrite-executor/storage/functions:/storage/functions \
+     -v /opt/appwrite-executor/storage/sites:/storage/sites \
+     -v /tmp:/tmp \
+     -e PORT=8082 -p 8082:8082 \
+     openruntimes/executor:0.29.0
+   ```
+   `--restart unless-stopped` means: if the executor crashes or the VPS reboots, it comes back by itself.
+4. **Point Fly at the VPS** (Section 3): `_APP_EXECUTOR_HOST=http://<VPS-IP>:8082/v1`.
+5. **Back up two things from the VPS** so a broken machine costs you minutes, not days:
+   - `/opt/appwrite-executor/.env` (contains `OPR_EXECUTOR_SECRET`)
+   - A note of the exact `docker run` command above
+   - The function source code is already safe — it's in your GitLab export and the zip.
+
+### If the VPS ever dies or is replaced
+
+1. Provision a new Ubuntu VPS, install Docker (step 2 above).
+2. Copy back `/opt/appwrite-executor/.env`, run the same `docker run` command (step 3).
+3. Update the IP in Fly secrets: `fly secrets set _APP_EXECUTOR_HOST=http://<new-IP>:8082/v1 -a <your-appwrite-app>`.
+4. Run `bun run scripts/validate-appwrite-functions.ts` — wait for `PIPELINE HEALTHY`.
+
+No data is lost: user accounts, content and function code all live in Appwrite/GitLab, not in the executor. The executor is just the build-and-run engine and is fully replaceable.
+
+### Optional safety net
+
+While you set up the VPS, the app already falls back to the working Cloud functions automatically, so checkout and publishing keep working even if the self-host executor is down. You can take your time.
