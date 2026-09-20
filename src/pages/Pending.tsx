@@ -1,6 +1,7 @@
 import { useNavigate, Navigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
+import { appwrite } from "@/lib/appwrite";
 import { Logo } from "@/components/site/Logo";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -27,12 +28,47 @@ export default function Pending() {
   // profile row has been synced into the store.
   const [graceOver, setGraceOver] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  // Bumped when the live watcher detects approval, forcing a re-render so the
+  // cached-approval check below redirects to the dashboard.
+  const [, setApprovedTick] = useState(0);
 
 
   useEffect(() => {
     const t = window.setTimeout(() => setGraceOver(true), 4000);
     return () => window.clearTimeout(t);
   }, []);
+
+  // Live approval watcher: while the learner waits on this page, poll the
+  // profile record so an admin approval redirects to the dashboard within
+  // seconds, without the learner needing to refresh.
+  useEffect(() => {
+    if (!currentUserId) return;
+    let cancelled = false;
+
+    const checkStatus = async () => {
+      const doc: any = await appwrite.getDocument("profiles", currentUserId);
+      if (cancelled || !doc) return;
+      if (doc.status === "approved") {
+        try {
+          localStorage.setItem(`adesua_approved_user_${currentUserId}`, "true");
+          if (doc.adesua_id) {
+            localStorage.setItem(`adesua_approved_user_${doc.adesua_id}`, "true");
+          }
+        } catch { /* ignore */ }
+        toast.success("Your account has been approved! Opening your dashboard...");
+        // Refresh the store so the dashboard loads with the approved profile.
+        void useApp.getState().refresh().catch(() => {});
+        setApprovedTick((n) => n + 1);
+      }
+    };
+
+    void checkStatus();
+    const interval = window.setInterval(() => void checkStatus(), 5000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [currentUserId]);
 
   // 0. Signing out: hold a stable screen so the approval card never flickers
   // through intermediate states while the session is being cleared.
