@@ -98,13 +98,14 @@ interface ExaminerState {
 
   // School Org & Staff Invite Actions
   inviteStaff: (name: string, role: ExaminerRole, email?: string) => { success: boolean; user?: ExaminerUser; error?: string };
-  updateOrganizationSubscription: (orgId: string, plan: string, paymentRef: string, durationMonths?: number) => void;
+  updateOrganizationSubscription: (orgId: string, plan: string, paymentRef: string, durationMonths?: number) => Promise<void>;
 
   // Exam Management Actions
-  createExamination: (examData: Omit<Examination, "id" | "scriptsCount" | "markedCount" | "moderatedCount" | "createdAt" | "updatedAt">) => Examination;
-  updateExaminationStatus: (examId: string, status: ExaminationStatus) => void;
-  addCandidatesToExam: (examId: string, candidatesList: Array<{ name: string; classLevel: string; seatNumber?: string }>) => void;
-  addQuestionsToExam: (examId: string, questionsList: Array<{ title: string; maxMarks: number; markingScheme: string; rubrics?: string[] }>) => void;
+  createExamination: (examData: Omit<Examination, "id" | "scriptsCount" | "markedCount" | "moderatedCount" | "createdAt" | "updatedAt">) => Promise<Examination>;
+  updateExaminationStatus: (examId: string, status: ExaminationStatus) => Promise<void>;
+  addCandidatesToExam: (examId: string, candidatesList: Array<{ name: string; classLevel: string; seatNumber?: string }>) => Promise<void>;
+  addQuestionsToExam: (examId: string, questionsList: Array<{ title: string; maxMarks: number; markingScheme: string; rubrics?: string[] }>) => Promise<void>;
+  assignExamStaff: (examId: string, examinerIds: string[], moderatorIds: string[]) => Promise<void>;
 
   // Script Scanning Actions
   submitScannedScript: (input: {
@@ -113,22 +114,22 @@ interface ExaminerState {
     subject: string;
     pages: Array<{ pageNumber: number; imageUrl: string; qrDetected: boolean }>;
     scannedBy?: string;
-  }) => ExamScript;
+  }) => Promise<ExamScript>;
 
   // Marking Engine Actions
-  claimMarkingItem: (markingItemId: string) => { success: boolean; error?: string };
-  submitExaminerMark: (markingItemId: string, mark: number, comments?: string) => void;
-  triggerDipaEvaluation: (markingItemId: string) => void;
-  flagUnclearHandwriting: (markingItemId: string, reason?: string) => void;
+  claimMarkingItem: (markingItemId: string) => Promise<{ success: boolean; error?: string }>;
+  submitExaminerMark: (markingItemId: string, mark: number, comments?: string) => Promise<void>;
+  triggerDipaEvaluation: (markingItemId: string) => Promise<void>;
+  flagUnclearHandwriting: (markingItemId: string, reason?: string) => Promise<void>;
   seedDemoMarkingQueue: () => void;
 
   // Moderation Actions
-  submitModeration: (markingItemId: string, moderatedMark: number, comments: string) => void;
-  approveModeration: (moderationId: string) => void;
+  submitModeration: (markingItemId: string, moderatedMark: number, comments: string) => Promise<void>;
+  approveModeration: (moderationId: string) => Promise<void>;
 
   // Results Actions
-  generateExamResults: (examId: string) => ExamResult[];
-  approveResultsRelease: (examId: string) => void;
+  generateExamResults: (examId: string) => Promise<ExamResult[]>;
+  approveResultsRelease: (examId: string) => Promise<void>;
 
   // Platform Admin Actions
   toggleOrganizationSuspension: (orgId: string, forceStatus?: "active" | "suspended") => Promise<void>;
@@ -136,7 +137,7 @@ interface ExaminerState {
   reactivateExaminerAccount: (userId: string) => Promise<void>;
   deleteExaminerAccount: (userId: string) => Promise<void>;
   sendAccountNotice: (userId: string, subject: string, message: string) => void;
-  submitExaminerFeedback: (input: { examinerId: string; examinerName: string; organizationName?: string; category: "bug" | "feature" | "system_issue" | "general"; message: string }) => void;
+  submitExaminerFeedback: (input: { examinerId: string; examinerName: string; organizationName?: string; category: "bug" | "feature" | "system_issue" | "general"; message: string }) => Promise<void>;
   updateFeedbackStatus: (id: string, status: "open" | "investigating" | "resolved") => Promise<void>;
   deleteFeedback: (id: string) => Promise<void>;
   logAction: (action: string, details: string, actorId?: string, actorName?: string) => void;
