@@ -114,7 +114,14 @@ export default function ExaminerAdminConsole() {
                     size="sm"
                     variant="outline"
                     className="text-xs font-bold rounded-xl"
-                    onClick={() => toggleOrganizationSuspension(org.id)}
+                    onClick={async () => {
+                      try {
+                        await toggleOrganizationSuspension(org.id);
+                        toast.success("Subscription status updated.");
+                      } catch (error) {
+                        toast.error(error instanceof Error ? error.message : "Could not update subscription status.");
+                      }
+                    }}
                   >
                     {org.subscriptionStatus === "active" ? "Suspend Subscription" : "Restore Subscription"}
                   </Button>

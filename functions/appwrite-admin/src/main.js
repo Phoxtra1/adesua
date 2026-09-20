@@ -27,7 +27,12 @@ function createDbClient(endpoint, project, apiKey, dbId) {
       try {
         const res = await fetch(`${endpoint}/databases/${dbId}/collections/${collectionId}/documents/${encodeURIComponent(documentId)}`, { headers });
         if (res.ok) return await res.json();
-      } catch {}
+        if (res.status === 404) return null;
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.message || `Could not verify document (${res.status}).`);
+      } catch (err) {
+        if (err instanceof Error) throw err;
+      }
       return null;
     },
 

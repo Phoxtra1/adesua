@@ -718,7 +718,7 @@ export const dipaCareerIntelService = {
     if (intel.challenges) updated.challenges = enriched.challenges;
     if (intel.jurisdictionRelevance) updated.jurisdictions = enriched.jurisdictions;
     if (intel.thinkDeeperScenario) updated.customThinkDeeper = intel.thinkDeeperScenario;
-    if (intel.coverImage) updated.cover = intel.coverImage;
+    if (!existing.cover && intel.coverImage) updated.cover = intel.coverImage;
     return updated;
   }
 };
