@@ -1581,7 +1581,12 @@ export const useApp = create<State>()((set, get) => ({
         docId
       );
     } catch (e: any) {
-      console.warn("Appwrite profile document creation failed:", e?.message || e);
+      // A registration that never reaches the server must not look successful.
+      console.error("Registration could not be saved:", e?.message || e);
+      return {
+        ok: false,
+        error: e?.message || "Registration could not be saved. Please try again.",
+      };
     }
 
     set({ currentUserId: docId });
