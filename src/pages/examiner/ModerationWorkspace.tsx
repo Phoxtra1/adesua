@@ -35,7 +35,7 @@ export default function ModerationWorkspace() {
   );
   const [modComments, setModComments] = useState<string>("");
 
-  const handleApplyModeration = (e: React.FormEvent) => {
+  const handleApplyModeration = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeItem) return;
 
@@ -45,9 +45,13 @@ export default function ModerationWorkspace() {
       return;
     }
 
-    submitModeration(activeItem.id, numMark, modComments || "Senior moderation verified.");
-    alert(`Moderated mark of ${numMark}/${activeItem.maxMarks} applied successfully!`);
-    setModComments("");
+    try {
+      await submitModeration(activeItem.id, numMark, modComments || "Senior moderation verified.");
+      alert(`Moderated mark of ${numMark}/${activeItem.maxMarks} applied successfully!`);
+      setModComments("");
+    } catch (error: any) {
+      alert(error?.message || "The moderation could not be saved.");
+    }
   };
 
   return (

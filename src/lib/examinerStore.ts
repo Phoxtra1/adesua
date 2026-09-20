@@ -94,10 +94,10 @@ interface ExaminerState {
     organizationName?: string;
     isSchoolSetup?: boolean;
   }) => { success: boolean; user?: ExaminerUser; error?: string };
-  resetPinWithRecovery: (examinerId: string, recoveryCode: string, newPin: string) => { success: boolean; error?: string };
+  resetPinWithRecovery: (examinerId: string, recoveryCode: string, newPin: string) => Promise<{ success: boolean; error?: string }>;
 
   // School Org & Staff Invite Actions
-  inviteStaff: (name: string, role: ExaminerRole, email?: string) => { success: boolean; user?: ExaminerUser; error?: string };
+  inviteStaff: (name: string, role: ExaminerRole, email?: string) => Promise<{ success: boolean; user?: ExaminerUser; error?: string }>;
   updateOrganizationSubscription: (orgId: string, plan: string, paymentRef: string, durationMonths?: number) => Promise<void>;
 
   // Exam Management Actions
@@ -565,7 +565,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     return { success: true, user: newUser };
   },
 
-  resetPinWithRecovery: (examinerId, recoveryCode, newPin) => {
+  resetPinWithRecovery: async (examinerId, recoveryCode, newPin) => {
     const normInput = normalizeExaminerId(examinerId);
     const normCode = normalizeCode(recoveryCode);
     const cleanPin = newPin.trim();
@@ -587,13 +587,14 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
     const updatedUsers = [...users];
     updatedUsers[idx] = { ...updatedUsers[idx], pin: cleanPin };
+    await persist("examiner_users", updatedUsers[idx], stripMeta(updatedUsers[idx]));
     saveStorageItem(STORAGE_USERS_KEY, updatedUsers);
     set({ users: updatedUsers });
 
     return { success: true };
   },
 
-  inviteStaff: (name, role, email) => {
+  inviteStaff: async (name, role, email) => {
     const current = get().currentExaminer;
     const org = get().currentOrganization;
     if (!current || !org) {
@@ -603,12 +604,13 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     const newExaminerId = generateExaminerId();
     const recoveryCode = generateRecoveryCode();
 
+    const temporaryPin = String(Math.floor(100000 + Math.random() * 900000));
     const newUser: ExaminerUser = {
       id: generateUserId("usr-ex"),
       examinerId: newExaminerId,
       name: name.trim(),
       email: email?.trim(),
-      pin: "123456",
+      pin: temporaryPin,
       recoveryCode,
       organizationId: org.id,
       organizationName: org.name,
@@ -617,6 +619,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       createdAt: new Date().toISOString(),
     };
 
+    await persist("examiner_users", newUser, stripMeta(newUser));
     const updatedUsers = [newUser, ...get().users];
     saveStorageItem(STORAGE_USERS_KEY, updatedUsers);
     set({ users: updatedUsers });

@@ -129,10 +129,11 @@ export default function PhoneScanner() {
     }
   };
 
-  const handleSubmitScript = () => {
+  const handleSubmitScript = async () => {
     if (!scannedImage || !activeExam) return;
 
-    const newScript = submitScannedScript({
+    try {
+      const newScript = await submitScannedScript({
       examId: activeExam.id,
       candidateId: selectedCandidateId,
       subject: activeExam.subject,
@@ -146,9 +147,12 @@ export default function PhoneScanner() {
       scannedBy: currentExaminer?.name || "Scanner Operator",
     });
 
-    setUploadSuccessMsg(`Script ${newScript.id} successfully ingested into marking queue!`);
-    setScannedImage(null);
-    setPageNumber((p) => p + 1);
+      setUploadSuccessMsg(`Script ${newScript.id} successfully ingested into marking queue!`);
+      setScannedImage(null);
+      setPageNumber((p) => p + 1);
+    } catch (error: any) {
+      setUploadSuccessMsg(error?.message || "The script could not be saved.");
+    }
   };
 
   return (
