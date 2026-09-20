@@ -349,7 +349,7 @@ export default function ExaminerAuth() {
                 <div className="space-y-1">
                   <Label className="text-xs font-bold text-slate-700">Recovery Code</Label>
                   <Input
-                    placeholder="e.g. REC-9001-XYZ"
+                    placeholder="RC-XXX-XXXX"
                     value={recCode}
                     onChange={(e) => setRecCode(e.target.value)}
                     className="font-mono text-xs bg-slate-50 uppercase"

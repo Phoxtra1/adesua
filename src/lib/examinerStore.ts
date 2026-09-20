@@ -698,7 +698,9 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       const newCands: ExamCandidate[] = candidatesList.map((c) => ({
         id: generateCandidateId(),
         examId,
-        candidateId: c.seatNumber ? `AD26-${c.seatNumber}` : `AD26-${generateAlphanumeric(4)}`,
+        candidateId: c.seatNumber
+          ? `CND-${String(c.seatNumber).replace(/[^a-zA-Z0-9]/g, "").toUpperCase().padStart(7, "0").slice(-7).replace(/^(.{3})(.{4})$/, "$1-$2")}`
+          : `CND-${generateAlphanumeric(3)}-${generateAlphanumeric(4)}`,
         name: c.name,
         classLevel: c.classLevel,
         seatNumber: c.seatNumber,

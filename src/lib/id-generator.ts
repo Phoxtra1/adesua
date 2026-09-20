@@ -1,4 +1,11 @@
 /**
+ * Canonical identity format for the whole platform: `PREFIX-XXX-XXXX`.
+ * Adesua (learner/user) IDs always use `AS-XXX-XXXX`.
+ * Recovery IDs always use `RC-XXX-XXXX`.
+ * Referral and Examiner subsystems reuse the same shape with their own prefix.
+ */
+
+/**
  * Generates a clean, uppercase alphanumeric string of specified length.
  * Uses unambiguous characters (excluding easily confused ones like 0, O, 1, I).
  */
@@ -7,11 +14,23 @@ export function generateAlphanumeric(length = 6): string {
   return Array.from({ length }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
 }
 
+/** Builds an ID in the canonical `PREFIX-XXX-XXXX` format. */
+export function generateFormattedId(prefix: string): string {
+  const clean = prefix.replace(/[^a-zA-Z0-9]/g, "").toUpperCase() || "AS";
+  return `${clean}-${generateAlphanumeric(3)}-${generateAlphanumeric(4)}`;
+}
+
+/** Matches the canonical `PREFIX-XXX-XXXX` format. */
+export function isCanonicalId(value: string, prefix?: string): boolean {
+  const p = prefix ? prefix.toUpperCase() : "[A-Z]{2,4}";
+  return new RegExp(`^${p}-[A-Z0-9]{3}-[A-Z0-9]{4}$`).test((value || "").toUpperCase());
+}
+
 /**
- * Generates an alphanumeric Examiner ID (e.g. AS-9K3M8P)
+ * Generates an Adesua / Examiner account ID (e.g. AS-9K3-M8P2)
  */
 export function generateExaminerId(): string {
-  return `AS-${generateAlphanumeric(6)}`;
+  return generateFormattedId("AS");
 }
 
 /**
@@ -22,10 +41,10 @@ export function generateAdesuaId(): string {
 }
 
 /**
- * Generates an alphanumeric Recovery Code (e.g. REC-8K3M-9P2X)
+ * Generates a Recovery ID (e.g. RC-8K3-M9P2)
  */
 export function generateRecoveryCode(): string {
-  return `REC-${generateAlphanumeric(4)}-${generateAlphanumeric(4)}`;
+  return generateFormattedId("RC");
 }
 
 /**
@@ -35,61 +54,49 @@ export function generateRecoveryId(): string {
   return generateRecoveryCode();
 }
 
-/**
- * Generates an alphanumeric Org ID (e.g. ORG-K9M3P8)
- */
+/** Referral partner code (e.g. RF-K9M-3P82) */
+export function generateReferralCode(): string {
+  return generateFormattedId("RF");
+}
+
+/** Organisation ID (e.g. ORG-K9M-3P82) */
 export function generateOrgId(): string {
-  return `ORG-${generateAlphanumeric(6)}`;
+  return generateFormattedId("ORG");
 }
 
-/**
- * Generates an alphanumeric User ID (e.g. USR-EX-8K3M9P2R)
- */
-export function generateUserId(prefix = "USR-EX"): string {
-  return `${prefix}-${generateAlphanumeric(8)}`;
+/** Internal user record ID (e.g. USR-8K3-M9P2) */
+export function generateUserId(prefix = "USR"): string {
+  return generateFormattedId(prefix);
 }
 
-/**
- * Generates an alphanumeric Exam ID (e.g. EXAM-2026-9K3M8)
- */
+/** Examination ID (e.g. EXM-9K3-M8P2) */
 export function generateExamId(): string {
-  const year = new Date().getFullYear();
-  return `EXAM-${year}-${generateAlphanumeric(5)}`;
+  return generateFormattedId("EXM");
 }
 
-/**
- * Generates an alphanumeric Script ID (e.g. SCR-9K3M8P2)
- */
+/** Script ID (e.g. SCR-9K3-M8P2) */
 export function generateScriptId(): string {
-  return `SCR-${generateAlphanumeric(7)}`;
+  return generateFormattedId("SCR");
 }
 
-/**
- * Generates an alphanumeric Candidate ID (e.g. AD26-K9M3P8)
- */
+/** Candidate ID (e.g. CND-K9M-3P82) */
 export function generateCandidateId(): string {
-  return `AD26-${generateAlphanumeric(6)}`;
+  return generateFormattedId("CND");
 }
 
-/**
- * Generates an alphanumeric Marking Item ID (e.g. MARK-8K3M9P2R)
- */
+/** Marking item ID (e.g. MRK-8K3-M9P2) */
 export function generateMarkingItemId(): string {
-  return `MARK-${generateAlphanumeric(8)}`;
+  return generateFormattedId("MRK");
 }
 
-/**
- * Generates an alphanumeric Subscription ID (e.g. SUB-9K3M8P2R)
- */
+/** Subscription ID (e.g. SUB-9K3-M8P2) */
 export function generateSubscriptionId(): string {
-  return `SUB-${generateAlphanumeric(8)}`;
+  return generateFormattedId("SUB");
 }
 
-/**
- * Generates an alphanumeric Audit Log ID (e.g. AUD-8K3M9P2R)
- */
+/** Audit log ID (e.g. AUD-8K3-M9P2) */
 export function generateAuditLogId(): string {
-  return `AUD-${generateAlphanumeric(8)}`;
+  return generateFormattedId("AUD");
 }
 
 export function isValidPin(pin: string): boolean {
@@ -103,6 +110,14 @@ export function isValidPin(pin: string): boolean {
 export function normalizeAdesuaId(id: string): string {
   if (!id) return "";
   const raw = id.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+  // Canonical: AS-XXX-XXXX
+  if (raw.startsWith("AS") && raw.length === 9) {
+    return `AS-${raw.slice(2, 5)}-${raw.slice(5)}`;
+  }
+  if (raw.length === 7 && !raw.startsWith("AS")) {
+    return `AS-${raw.slice(0, 3)}-${raw.slice(3)}`;
+  }
+  // Legacy accounts: AS-XXXXXX
   if (raw.startsWith("AS") && raw.length === 8) {
     return `AS-${raw.slice(2)}`;
   }
@@ -120,6 +135,14 @@ export function normalizeAdesuaId(id: string): string {
 export function normalizeRecoveryCode(code: string): string {
   if (!code) return "";
   const raw = code.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+  // Canonical: RC-XXX-XXXX
+  if (raw.startsWith("RC") && !raw.startsWith("REC") && raw.length === 9) {
+    return `RC-${raw.slice(2, 5)}-${raw.slice(5)}`;
+  }
+  if (raw.length === 7) {
+    return `RC-${raw.slice(0, 3)}-${raw.slice(3)}`;
+  }
+  // Legacy recovery codes
   if (raw.startsWith("REC") && raw.length === 11) {
     return `REC-${raw.slice(3, 7)}-${raw.slice(7)}`;
   }
