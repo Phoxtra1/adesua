@@ -229,7 +229,7 @@ Once the pipeline prints `PIPELINE HEALTHY`, migrate the functions manually thro
    - `users.read`, `users.write`
    - `teams.read`, `teams.write` (only if functions manage teams)
    - `public` (optional but useful; the build/runtime list needs it)
-4. The function packages downloaded from this project (`*.tar.gz` files inside `adesua-appwrite-functions.zip`).
+4. The function packages downloaded from this project (`*.tar.gz` files inside the downloaded transport archive).
 
 ---
 
@@ -253,12 +253,14 @@ So even "no API key" functions need an API key **scoped to Appwrite itself** —
 
 ### B.2 Download and unpack the function packages
 
-1. Download `adesua-appwrite-functions.zip` from the project's Files area.
-2. Extract it. You will see one `.tar.gz` per function, for example:
+1. Download `adesua-appwrite-functions-tar.zip` from the project's Files area. This zip is only a transport container.
+2. Extract it. You will see one **`.tar.gz`** per function, for example:
    - `admin-data.tar.gz`
    - `sikasem-checkout.tar.gz`
    - `dipa-chat.tar.gz`
    - etc.
+
+Appwrite Console's **Manual** deployment accepts `.tar.gz`, not `.zip`. Upload each `.tar.gz` individually.
 
 Each `.tar.gz` contains only what Appwrite needs:
 
@@ -266,8 +268,6 @@ Each `.tar.gz` contains only what Appwrite needs:
 package.json
 src/main.js
 ```
-
-Keep the extracted folder open; you will upload each `.tar.gz` individually.
 
 ---
 
@@ -417,7 +417,7 @@ For now, leave the fallback in place until every function is verified.
 - [ ] Executor health returns 200 with `Executor is ready.`
 - [ ] Fly secrets `_APP_EXECUTOR_HOST` and `_APP_EXECUTOR_SECRET` set; Appwrite restarted.
 - [ ] `bun run scripts/validate-appwrite-functions.ts` prints `PIPELINE HEALTHY`.
-- [ ] Extracted `adesua-appwrite-functions.zip`.
+- [ ] Extracted `adesua-appwrite-functions-tar.zip` and have the individual `.tar.gz` files ready.
 - [ ] Created all 18 functions in Appwrite Console with runtime `node-18.0` and execute access `Any`.
 - [ ] Uploaded matching `.tar.gz` to each function.
 - [ ] Added environment variables only to the functions in section B.5.
@@ -466,7 +466,7 @@ Until the pipeline is healthy, Adesua keeps using the working Cloud functions au
 5. **Back up two things from the VPS** so a broken machine costs you minutes, not days:
    - `/opt/appwrite-executor/.env` (contains `OPR_EXECUTOR_SECRET`)
    - A note of the exact `docker run` command above
-   - The function source code is already safe — it's in your GitLab export and the zip.
+   - The function source code is already safe — it's in your GitLab export and the `.tar.gz` packages.
 
 ### If the VPS ever dies or is replaced
 
