@@ -1,4 +1,4 @@
-import { appwrite } from "@/lib/appwrite";
+import { callAdminFn } from "@/lib/edgeFn";
 
 /**
  * Adesua Referral Utility Module
