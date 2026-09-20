@@ -103,7 +103,7 @@ export function BookForm({
         cover: coverUrl.trim() || undefined,
         fileName: fileName || fileUrl || undefined,
         externalUrl: fileUrl.trim() || undefined,
-        kind: "third_party",
+        kind: category === "External Book" ? "external" : "third_party",
         level: "General",
         status: editBook ? editBook.status : "published",
         price: parseFloat(price) || 0,
