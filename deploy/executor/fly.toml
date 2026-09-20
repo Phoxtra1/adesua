@@ -1,0 +1,22 @@
+# Fly.io configuration for the Adesua OpenRuntimes Executor.
+# IMPORTANT: primary_region MUST match the region of your Appwrite app.
+# Check with: fly apps list  /  fly status -a <your-appwrite-app>
+app = "adesua-executor"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[[vm]]
+  size = "shared-cpu-2x"
+  memory = "2gb"
+
+# Persistent storage for function source and builds
+[[mounts]]
+  source = "executor_data"
+  destination = "/opt/appwrite-executor/storage"
+
+# Persistent storage for the Docker daemon's image cache
+[[mounts]]
+  source = "executor_docker"
+  destination = "/var/lib/docker"
