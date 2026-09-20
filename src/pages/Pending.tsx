@@ -28,6 +28,9 @@ export default function Pending() {
   // profile row has been synced into the store.
   const [graceOver, setGraceOver] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  // Bumped when the live watcher detects approval, forcing a re-render so the
+  // cached-approval check below redirects to the dashboard.
+  const [, setApprovedTick] = useState(0);
 
 
   useEffect(() => {
