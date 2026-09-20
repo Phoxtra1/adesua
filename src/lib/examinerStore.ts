@@ -747,10 +747,19 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     const current = get().currentExaminer;
     if (!exam) throw new Error("Examination not found.");
     const changed = { ...exam, assignedExaminerIds: examinerIds, assignedModeratorIds: moderatorIds, updatedAt: new Date().toISOString() };
-    await callAdminFn("appwrite-admin", { action: "assign_exam_staff", exam_id: examId, examiner_ids: examinerIds, moderator_ids: moderatorIds, actor_id: current?.examinerId || "SYSTEM", actor_name: current?.name || "System Administrator", actor_role: current?.role || "platform_manager" });
+    const examItems = get().markingItems.filter((item) => item.examId === examId);
+    const itemAssignments = examinerIds.length > 0
+      ? examItems.map((item, index) => ({ item_id: item.id, examiner_id: examinerIds[index % examinerIds.length] }))
+      : [];
+    await callAdminFn("appwrite-admin", { action: "assign_exam_staff", exam_id: examId, examiner_ids: examinerIds, moderator_ids: moderatorIds, item_assignments: itemAssignments, actor_id: current?.examinerId || "SYSTEM", actor_name: current?.name || "System Administrator", actor_role: current?.role || "platform_manager" });
     const examinations = get().examinations.map((entry) => entry.id === examId ? changed : entry);
+    const markingItems = get().markingItems.map((item) => {
+      const assignment = itemAssignments.find((entry) => entry.item_id === item.id);
+      return assignment ? { ...item, examinerId: assignment.examiner_id } : item;
+    });
     saveStorageItem(STORAGE_EXAMS_KEY, examinations);
-    set({ examinations });
+    saveStorageItem(STORAGE_MARKING_KEY, markingItems);
+    set({ examinations, markingItems });
   },
 
   submitScannedScript: async ({ examId, candidateId, subject, pages, scannedBy }) => {
@@ -869,10 +878,10 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         markedAt: new Date().toISOString(),
         examinerId: current?.examinerId || updated[idx].examinerId,
       };
-      saveStorageItem(STORAGE_MARKING_KEY, updated);
-      set({ markingItems: updated });
       const exam = get().examinations.find((entry) => entry.id === updated[idx].examId);
       await callAdminFn("appwrite-admin", { action: "submit_examiner_mark", item_id: itemId, examiner_id: current.examinerId, mark, comments: comments || "", organization_id: exam?.organizationId || current.organizationId, actor_name: current.name });
+      saveStorageItem(STORAGE_MARKING_KEY, updated);
+      set({ markingItems: updated });
     }
   },
 

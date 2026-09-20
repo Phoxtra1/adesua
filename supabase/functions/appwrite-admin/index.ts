@@ -264,9 +264,23 @@ Deno.serve(async (req) => {
       const exam = { ...recordData(existing.payload), assignedExaminerIds: examinerIds, assignedModeratorIds: moderatorIds, updatedAt: new Date().toISOString() };
       const update = await aw(`${docsPath("examiner_examinations")}/${examId}`, {
         method: "PATCH",
-        body: JSON.stringify({ data: { ...existing.payload, data_json: JSON.stringify(exam), updated_at: exam.updatedAt } }),
+        body: JSON.stringify({ data: { data_json: JSON.stringify(exam), updated_at: exam.updatedAt } }),
       });
       if (!update.ok) return json({ error: update.message || "Could not save staff assignments." }, 400);
+      const itemAssignments = Array.isArray(body.item_assignments) ? body.item_assignments : [];
+      for (const assignment of itemAssignments) {
+        const itemId = String(assignment?.item_id || "").trim();
+        const examinerId = String(assignment?.examiner_id || "").trim();
+        if (!itemId || !examinerId) continue;
+        const itemResult = await aw(`${docsPath("examiner_marking_items")}/${itemId}`);
+        if (!itemResult.ok) return json({ error: `Could not load marking item ${itemId}.` }, 400);
+        const item = { ...recordData(itemResult.payload), examinerId };
+        const itemUpdate = await aw(`${docsPath("examiner_marking_items")}/${itemId}`, {
+          method: "PATCH",
+          body: JSON.stringify({ data: { data_json: JSON.stringify(item), updated_at: exam.updatedAt } }),
+        });
+        if (!itemUpdate.ok) return json({ error: itemUpdate.message || `Could not assign marking item ${itemId}.` }, 400);
+      }
       await writeAudit({ organizationId: String(exam.organizationId || "ORG-DEFAULT"), examId, actorId, actorName: String(body.actor_name || actorId), actorRole: String(body.actor_role || "chief_examiner"), action: "ASSIGN_EXAM_STAFF", details: `Assigned ${examinerIds.length} marker(s) and ${moderatorIds.length} moderator(s).` });
       return json({ ok: true, exam });
     }
