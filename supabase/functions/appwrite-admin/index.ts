@@ -29,6 +29,7 @@ const COLLECTIONS = new Set([
   "examiner_organizations",
   "examiner_subscriptions",
   "examiner_feedback",
+  "user_feedback",
 ]);
 
 function json(body: unknown, status = 200) {

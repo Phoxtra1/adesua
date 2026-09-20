@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { appwrite, appwriteClient, account, APPWRITE_DATABASE_ID } from "./appwrite";
+import { callAdminFn } from "./edgeFn";
 import type {
   ExaminerUser,
   ExaminerRole,
@@ -130,13 +131,14 @@ interface ExaminerState {
   approveResultsRelease: (examId: string) => void;
 
   // Platform Admin Actions
-  toggleOrganizationSuspension: (orgId: string) => void;
-  suspendExaminerAccount: (userId: string) => void;
-  reactivateExaminerAccount: (userId: string) => void;
-  deleteExaminerAccount: (userId: string) => void;
+  toggleOrganizationSuspension: (orgId: string, forceStatus?: "active" | "suspended") => Promise<void>;
+  suspendExaminerAccount: (userId: string) => Promise<void>;
+  reactivateExaminerAccount: (userId: string) => Promise<void>;
+  deleteExaminerAccount: (userId: string) => Promise<void>;
   sendAccountNotice: (userId: string, subject: string, message: string) => void;
   submitExaminerFeedback: (input: { examinerId: string; examinerName: string; organizationName?: string; category: "bug" | "feature" | "system_issue" | "general"; message: string }) => void;
-  updateFeedbackStatus: (id: string, status: "open" | "investigating" | "resolved") => void;
+  updateFeedbackStatus: (id: string, status: "open" | "investigating" | "resolved") => Promise<void>;
+  deleteFeedback: (id: string) => Promise<void>;
   logAction: (action: string, details: string, actorId?: string, actorName?: string) => void;
   logAudit: (action: string, details: string, examId?: string) => void;
 }
@@ -285,9 +287,9 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       }));
 
       const updates: Partial<ExaminerState> = {};
-      if (liveUsers.length > 0) updates.users = liveUsers;
-      if (liveOrgs.length > 0) updates.organizations = liveOrgs;
-      if (liveSubs.length > 0) updates.subscriptions = liveSubs;
+      updates.users = liveUsers;
+      updates.organizations = liveOrgs;
+      updates.subscriptions = liveSubs;
 
       const current = get().currentExaminer;
       const activeUserId = appwriteUser?.$id || current?.id || current?.examinerId;
@@ -326,7 +328,12 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
           (response) => {
             if (response.payload) {
               const payload = response.payload as any;
+              const isDelete = response.events?.some((event) => event.endsWith(".delete"));
               if (response.channels.some((c) => c.includes("examiner_users"))) {
+                if (isDelete) {
+                  set({ users: get().users.filter((user) => user.id !== payload.$id) });
+                  return;
+                }
                 const updatedUser: ExaminerUser = {
                   id: payload.$id || payload.id,
                   examinerId: payload.examinerId || payload.id,
@@ -345,6 +352,12 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
                 if (get().currentExaminer?.id === updatedUser.id) {
                   set({ currentExaminer: updatedUser });
                 }
+              } else if (response.channels.some((c) => c.includes("examiner_organizations"))) {
+                if (isDelete) set({ organizations: get().organizations.filter((org) => org.id !== payload.$id) });
+                else set({ organizations: [{ ...payload, id: payload.$id || payload.id }, ...get().organizations.filter((org) => org.id !== (payload.$id || payload.id))] });
+              } else if (response.channels.some((c) => c.includes("examiner_subscriptions"))) {
+                if (isDelete) set({ subscriptions: get().subscriptions.filter((sub) => sub.id !== payload.$id) });
+                else set({ subscriptions: [{ ...payload, id: payload.$id || payload.id }, ...get().subscriptions.filter((sub) => sub.id !== (payload.$id || payload.id))] });
               }
             }
           }
@@ -993,42 +1006,51 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     get().logAction("RELEASE_RESULTS", `Approved and released results for exam ${examId}`);
   },
 
-  toggleOrganizationSuspension: (orgId) => {
+  toggleOrganizationSuspension: async (orgId, forceStatus) => {
     const orgs = get().organizations;
     const idx = orgs.findIndex((o) => o.id === orgId);
     if (idx !== -1) {
       const updated = [...orgs];
-      const newStatus = updated[idx].subscriptionStatus === "suspended" ? "active" : "suspended";
-      updated[idx] = { ...updated[idx], subscriptionStatus: newStatus };
+      const newStatus = forceStatus ?? (updated[idx].subscriptionStatus === "suspended" ? "active" : "suspended");
+      const changed = { ...updated[idx], subscriptionStatus: newStatus };
+      await callAdminFn("appwrite-admin", { action: "upsert_document", collection: "examiner_organizations", id: changed.id, data: changed });
+      updated[idx] = changed;
       saveStorageItem(STORAGE_ORGS_KEY, updated);
       set({ organizations: updated });
     }
   },
 
-  suspendExaminerAccount: (userId) => {
+  suspendExaminerAccount: async (userId) => {
     const users = get().users;
     const idx = users.findIndex((u) => u.id === userId || u.examinerId === userId);
     if (idx !== -1) {
       const updated = [...users];
-      updated[idx] = { ...updated[idx], status: "suspended" };
+      const changed = { ...updated[idx], status: "suspended" as const };
+      await callAdminFn("appwrite-admin", { action: "upsert_document", collection: "examiner_users", id: changed.id, data: changed });
+      updated[idx] = changed;
       saveStorageItem(STORAGE_USERS_KEY, updated);
       set({ users: updated });
     }
   },
 
-  reactivateExaminerAccount: (userId) => {
+  reactivateExaminerAccount: async (userId) => {
     const users = get().users;
     const idx = users.findIndex((u) => u.id === userId || u.examinerId === userId);
     if (idx !== -1) {
       const updated = [...users];
-      updated[idx] = { ...updated[idx], status: "active" };
+      const changed = { ...updated[idx], status: "active" as const };
+      await callAdminFn("appwrite-admin", { action: "upsert_document", collection: "examiner_users", id: changed.id, data: changed });
+      updated[idx] = changed;
       saveStorageItem(STORAGE_USERS_KEY, updated);
       set({ users: updated });
     }
   },
 
-  deleteExaminerAccount: (userId) => {
-    const updatedUsers = get().users.filter((u) => u.id !== userId && u.examinerId !== userId);
+  deleteExaminerAccount: async (userId) => {
+    const target = get().users.find((u) => u.id === userId || u.examinerId === userId);
+    if (!target) throw new Error("Examiner account was not found.");
+    await callAdminFn("appwrite-admin", { action: "delete_document", collection: "examiner_users", id: target.id });
+    const updatedUsers = get().users.filter((u) => u.id !== target.id);
     saveStorageItem(STORAGE_USERS_KEY, updatedUsers);
     set({ users: updatedUsers });
   },
@@ -1053,15 +1075,24 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     set({ feedbacks: updated });
   },
 
-  updateFeedbackStatus: (id, status) => {
+  updateFeedbackStatus: async (id, status) => {
     const fbs = get().feedbacks;
     const idx = fbs.findIndex((f) => f.id === id);
     if (idx !== -1) {
       const updated = [...fbs];
-      updated[idx] = { ...updated[idx], status };
+      const changed = { ...updated[idx], status };
+      await callAdminFn("appwrite-admin", { action: "upsert_document", collection: "examiner_feedback", id, data: changed });
+      updated[idx] = changed;
       saveStorageItem(STORAGE_FEEDBACK_KEY, updated);
       set({ feedbacks: updated });
     }
+  },
+
+  deleteFeedback: async (id) => {
+    await callAdminFn("appwrite-admin", { action: "delete_document", collection: "examiner_feedback", id });
+    const updated = get().feedbacks.filter((feedback) => feedback.id !== id);
+    saveStorageItem(STORAGE_FEEDBACK_KEY, updated);
+    set({ feedbacks: updated });
   },
 
   logAction: (action, details, actorId, actorName) => {

@@ -1168,6 +1168,19 @@ export const useApp = create<State>()((set, get) => ({
       status: "pending",
     };
 
+    await persistRecord("user_feedback", "feedback", newFb.id, {
+      user_id: newFb.userId,
+      user_name: newFb.userName,
+      user_email: newFb.userEmail,
+      user_institution: newFb.userInstitution,
+      user_level: newFb.userLevel,
+      category: newFb.category,
+      subject: newFb.subject,
+      message: newFb.message,
+      status: newFb.status,
+      admin_notes: newFb.adminNotes,
+      created_at: newFb.createdAt,
+    });
     const nextList = [newFb, ...get().feedbackList];
     set({ feedbackList: nextList });
     try {
@@ -1184,6 +1197,22 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   updateFeedbackStatus: async (id, status, adminNotes) => {
+    const current = get().feedbackList.find((fb) => fb.id === id);
+    if (!current) throw new Error("Feedback entry was not found.");
+    const changed = { ...current, status, adminNotes: adminNotes ?? current.adminNotes };
+    await persistRecord("user_feedback", "feedback", id, {
+      user_id: changed.userId,
+      user_name: changed.userName,
+      user_email: changed.userEmail,
+      user_institution: changed.userInstitution,
+      user_level: changed.userLevel,
+      category: changed.category,
+      subject: changed.subject,
+      message: changed.message,
+      status: changed.status,
+      admin_notes: changed.adminNotes,
+      created_at: changed.createdAt,
+    });
     const nextList = get().feedbackList.map((fb) =>
       fb.id === id ? { ...fb, status, adminNotes: adminNotes ?? fb.adminNotes } : fb
     );
@@ -1198,6 +1227,8 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   deleteFeedback: async (id) => {
+    await purgeRecord("user_feedback", "feedback", id);
+    recordDeletedId(id);
     const nextList = get().feedbackList.filter((fb) => fb.id !== id);
     set({ feedbackList: nextList });
     try {
@@ -1519,7 +1550,7 @@ export const useApp = create<State>()((set, get) => ({
 
       set((s) => ({
         metrics: stable(computedMetrics, s.metrics),
-        users: profilesRes.error ? s.users : stable(usersList, s.users),
+        users: ("error" in profilesRes && profilesRes.error) ? s.users : stable(usersList, s.users),
         announcements: stable((annsRes.documents || []).map(toAnnouncement), s.announcements),
         notifications: s.currentUserId ? s.notifications : stable((notifsRes.documents || []).map(toNotification), s.notifications),
       }));

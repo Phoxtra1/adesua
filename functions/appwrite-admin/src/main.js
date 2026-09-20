@@ -11,9 +11,11 @@ const COLLECTIONS = new Set([
   'examiner_organizations',
   'examiner_subscriptions',
   'examiner_feedback',
+  'user_feedback',
 ]);
 
 function createDbClient(endpoint, project, apiKey, dbId) {
+  let lastError = '';
   const headers = {
     'X-Appwrite-Project': project,
     'Content-Type': 'application/json',
@@ -44,9 +46,7 @@ function createDbClient(endpoint, project, apiKey, dbId) {
       return [];
     },
 
-    let lastError = '';
-
-    const getLastError = () => lastError;
+    getLastError() { return lastError; },
 
     async createDocument(collectionId, documentId, data) {
       try {
