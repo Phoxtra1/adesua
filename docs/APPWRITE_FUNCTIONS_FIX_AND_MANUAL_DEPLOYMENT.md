@@ -253,12 +253,14 @@ So even "no API key" functions need an API key **scoped to Appwrite itself** —
 
 ### B.2 Download and unpack the function packages
 
-1. Download `adesua-appwrite-functions.zip` from the project's Files area.
-2. Extract it. You will see one `.tar.gz` per function, for example:
+1. Download `adesua-appwrite-functions-tar.zip` from the project's Files area. This zip is only a transport container.
+2. Extract it. You will see one **`.tar.gz`** per function, for example:
    - `admin-data.tar.gz`
    - `sikasem-checkout.tar.gz`
    - `dipa-chat.tar.gz`
    - etc.
+
+Appwrite Console's **Manual** deployment accepts `.tar.gz`, not `.zip`. Upload each `.tar.gz` individually.
 
 Each `.tar.gz` contains only what Appwrite needs:
 
@@ -266,8 +268,6 @@ Each `.tar.gz` contains only what Appwrite needs:
 package.json
 src/main.js
 ```
-
-Keep the extracted folder open; you will upload each `.tar.gz` individually.
 
 ---
 
