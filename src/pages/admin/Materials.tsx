@@ -195,7 +195,11 @@ export default function AdminMaterials() {
       const publicUrl = appwrite.getFileViewUrl("materials", uploadedDoc.$id);
       if (!publicUrl) throw new Error("Storage did not return a readable link for this file.");
 
-      setUploadedFilePath(publicUrl);
+      // Storage links carry no file extension. Keeping the original name on the
+      // link is what lets the reader know it is an EPUB, PDF or Word document.
+      const named = `${publicUrl}${publicUrl.includes("?") ? "&" : "?"}name=${encodeURIComponent(file.name)}`;
+
+      setUploadedFilePath(named);
       setUploadStatus("success");
       toast.success(`"${file.name}" uploaded and ready to read.`);
     } catch (err: any) {
