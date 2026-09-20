@@ -40,6 +40,8 @@ import {
   LogOut,
   ChevronRight,
   Award,
+  Moon,
+  Sun,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -52,8 +54,10 @@ import {
   getOrCreateReferrerForUser,
 } from "@/lib/referral";
 import { useApp } from "@/lib/store";
+import { useDashboardTheme } from "@/hooks/useDashboardTheme";
 
 export default function ReferralPortal() {
+  const { theme, toggleTheme, isDark } = useDashboardTheme("referral");
   // Referrer Auth state (Dedicated Session for Partners, Teachers, Affiliates, Students)
   const [referrer, setReferrer] = useState<ReferrerProfile | null>(() => {
     try {
@@ -440,15 +444,18 @@ export default function ReferralPortal() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF6F0] flex flex-col justify-between text-slate-900 font-sans antialiased">
+    <div className={`dashboard-theme min-h-screen bg-background flex flex-col justify-between text-foreground font-sans antialiased ${theme === "dark" ? "dark" : ""}`}>
       {/* Sticky Translucent Header */}
-      <header className="sticky top-0 z-40 w-full bg-[#FAF6F0]/90 backdrop-blur-md border-b border-slate-200 shadow-2xs">
+      <header className="sticky top-0 z-40 w-full bg-background/90 backdrop-blur-md border-b border-border shadow-2xs">
         <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-6 md:px-10">
           <Link to="/" className="flex items-center gap-2">
             <Logo withText={true} size={44} />
           </Link>
 
           <div className="flex items-center gap-4">
+            <Button variant="outline" size="icon" onClick={toggleTheme} title={isDark ? "Use light referral theme" : "Use dark referral theme"} className="h-9 w-9 shrink-0">
+              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </Button>
             {referrer ? (
               <div className="flex items-center gap-3">
                 <span className="hidden sm:inline-block text-xs font-bold text-slate-700">

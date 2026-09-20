@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 
 import { getDipaLedger } from "@/services/dipaQuotaService";
+import { useDashboardTheme } from "@/hooks/useDashboardTheme";
 
 export default function AdminSettings() {
   const settings = useApp((s) => s.settings);
@@ -21,6 +22,7 @@ export default function AdminSettings() {
   const [platformName, setPlatformName] = useState(settings.platformName || "Adesua");
   const [supportEmail, setSupportEmail] = useState(settings.supportEmail || "support@amineva.com");
   const [updating, setUpdating] = useState(false);
+  const { isDark, setTheme } = useDashboardTheme("admin");
 
   const combinedAuditLogs = useMemo(() => {
     const generalMapped = (generalAuditLogs || []).map((a) => ({
@@ -92,6 +94,14 @@ export default function AdminSettings() {
                   <Label htmlFor="set-email" className="font-bold text-foreground">Administrative Support Email</Label>
                   <Input id="set-email" value={supportEmail} onChange={(e) => setSupportEmail(e.target.value)} className="h-10 text-xs bg-background text-foreground border-input" />
                 </div>
+              </div>
+
+              <div className="flex items-center justify-between py-1 border-t border-border pt-4">
+                <div className="space-y-0.5">
+                  <Label className="text-xs font-semibold text-foreground">Admin Dark Theme</Label>
+                  <p className="text-[10px] text-muted-foreground">Applies only to the administrative console</p>
+                </div>
+                <Switch checked={isDark} onCheckedChange={(v) => setTheme(v ? "dark" : "light")} />
               </div>
 
               <div className="flex items-center justify-between py-1 border-t border-border pt-4">

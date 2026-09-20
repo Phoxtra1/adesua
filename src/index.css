@@ -175,6 +175,34 @@
   animation: rise-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
+/* Legacy dashboard surfaces inherit accessible semantic colors in dark mode. */
+.dashboard-theme.dark .bg-white,
+.dashboard-theme.dark .bg-white\/90 {
+  background-color: hsl(var(--card)) !important;
+}
+.dashboard-theme.dark .bg-slate-50,
+.dashboard-theme.dark .bg-slate-50\/50,
+.dashboard-theme.dark .bg-slate-50\/80,
+.dashboard-theme.dark .bg-slate-100 {
+  background-color: hsl(var(--muted)) !important;
+}
+.dashboard-theme.dark .text-slate-950,
+.dashboard-theme.dark .text-slate-900,
+.dashboard-theme.dark .text-slate-800,
+.dashboard-theme.dark .text-slate-700,
+.dashboard-theme.dark .text-slate-600 {
+  color: hsl(var(--foreground)) !important;
+}
+.dashboard-theme.dark .text-slate-500,
+.dashboard-theme.dark .text-slate-400 {
+  color: hsl(var(--muted-foreground)) !important;
+}
+.dashboard-theme.dark .border-slate-100,
+.dashboard-theme.dark .border-slate-200,
+.dashboard-theme.dark .border-slate-300 {
+  border-color: hsl(var(--border)) !important;
+}
+
 /* Printable QR Slips & Transcripts Print Styles */
 @media print {
   body * {

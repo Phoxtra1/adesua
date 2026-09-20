@@ -6,11 +6,13 @@ import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { useDashboardTheme } from "@/hooks/useDashboardTheme";
 
 export default function UserSettings() {
   const settings = useApp((s) => s.settings);
   const setSettings = useApp((s) => s.setSettings);
   const currentUser = useApp((s) => s.currentUser());
+  const { isDark, setTheme } = useDashboardTheme("dashboard");
 
   const [currentPin, setCurrentPin] = useState("");
   const [newPin, setNewPin] = useState("");
@@ -49,8 +51,8 @@ export default function UserSettings() {
               <p className="text-[10px] text-muted-foreground">Adjust contrast for low light viewing</p>
             </div>
             <Switch
-              checked={settings.theme === "dark"}
-              onCheckedChange={(v) => setSettings({ theme: v ? "dark" : "light" })}
+              checked={isDark}
+              onCheckedChange={(v) => setTheme(v ? "dark" : "light")}
             />
           </div>
 
