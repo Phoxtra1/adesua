@@ -1,6 +1,6 @@
 Appwrite Function Packages
 ==========================
-Generated: 2026-09-20T09:58:22.534Z
+Generated: 2026-09-20T12:43:20.290Z
 
 Upload each .tar.gz in Appwrite Console → Functions → [your function] → Deploy → Manual.
 
