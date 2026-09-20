@@ -110,6 +110,14 @@ export function isValidPin(pin: string): boolean {
 export function normalizeAdesuaId(id: string): string {
   if (!id) return "";
   const raw = id.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+  // Canonical: AS-XXX-XXXX
+  if (raw.startsWith("AS") && raw.length === 9) {
+    return `AS-${raw.slice(2, 5)}-${raw.slice(5)}`;
+  }
+  if (raw.length === 7 && !raw.startsWith("AS")) {
+    return `AS-${raw.slice(0, 3)}-${raw.slice(3)}`;
+  }
+  // Legacy accounts: AS-XXXXXX
   if (raw.startsWith("AS") && raw.length === 8) {
     return `AS-${raw.slice(2)}`;
   }
