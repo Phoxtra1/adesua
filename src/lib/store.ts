@@ -1331,14 +1331,14 @@ export const useApp = create<State>()((set, get) => ({
           appwriteAnnsRes,
           appwriteProfilesRes,
         ] = await Promise.all([
-          appwrite.listDocuments("platform_settings", [Query.limit(1)]).catch(() => ({ documents: [] })),
-          appwrite.listDocuments("books", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
-          appwrite.listDocuments("careers", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
-          appwrite.listDocuments("opportunities", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
-          appwrite.listDocuments("scholarships", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
-          appwrite.listDocuments("institutions", [Query.orderDesc("$createdAt"), Query.limit(5000)]).then((res: any) => res?.documents?.length ? res : appwrite.listDocuments("schools", [Query.orderDesc("$createdAt"), Query.limit(5000)])).catch(() => ({ documents: [] })),
-          appwrite.listDocuments("announcements", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
-          appwrite.listDocuments("profiles", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
+          appwrite.listDocuments("platform_settings", [Query.limit(1)]).catch((error) => ({ documents: [], error })),
+          appwrite.listDocuments("books", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
+          appwrite.listDocuments("careers", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
+          appwrite.listDocuments("opportunities", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
+          appwrite.listDocuments("scholarships", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
+          appwrite.listDocuments("institutions", [Query.orderDesc("$createdAt"), Query.limit(5000)]).then((res: any) => res?.documents?.length ? res : appwrite.listDocuments("schools", [Query.orderDesc("$createdAt"), Query.limit(5000)])).catch((error) => ({ documents: [], error })),
+          appwrite.listDocuments("announcements", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
+          appwrite.listDocuments("profiles", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
         ]);
 
         const prefs = readPrefs();

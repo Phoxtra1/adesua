@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useApp, uid } from "@/lib/store";
-import { appwrite, ID } from "@/lib/appwrite";
 import { AdminLayout } from "./AdminLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -151,16 +150,9 @@ export default function AdminInstitutions() {
     setUploadStatus("processing");
 
     try {
-      const ext = file.name.split(".").pop();
-      const path = `institutions/${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
-
-      let error = null;
-      let uploadedDoc = null;
-      try { uploadedDoc = await appwrite.uploadFile("materials", file, ID.unique()); } catch (e) { error = e; }
-
-      if (error) throw error;
-      const pubData = { publicUrl: uploadedDoc ? appwrite.getFileViewUrl("materials", uploadedDoc.$id) : "" };
-      setCover(pubData?.publicUrl || path);
+      const publicUrl = await uploadCover(file);
+      if (!publicUrl) throw new Error("Appwrite did not return an image URL.");
+      setCover(publicUrl);
       setUploadStatus("success");
       toast.success(`Successfully uploaded "${file.name}" as cover image.`);
     } catch (err: any) {
