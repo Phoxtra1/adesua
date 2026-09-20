@@ -229,7 +229,7 @@ Once the pipeline prints `PIPELINE HEALTHY`, migrate the functions manually thro
    - `users.read`, `users.write`
    - `teams.read`, `teams.write` (only if functions manage teams)
    - `public` (optional but useful; the build/runtime list needs it)
-4. The function packages downloaded from this project (`*.tar.gz` files inside `adesua-appwrite-functions.zip`).
+4. The function packages downloaded from this project (`*.tar.gz` files inside the downloaded transport archive).
 
 ---
 
