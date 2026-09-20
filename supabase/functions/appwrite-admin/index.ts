@@ -72,6 +72,55 @@ async function aw(path: string, init: RequestInit = {}) {
 const docsPath = (collection: string) =>
   `/databases/${DATABASE}/collections/${collection}/documents`;
 
+function recordData(document: any) {
+  if (typeof document?.data_json !== "string") return {};
+  try {
+    const parsed = JSON.parse(document.data_json);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+async function writeAudit(input: {
+  organizationId: string;
+  examId?: string;
+  actorId: string;
+  actorName?: string;
+  actorRole?: string;
+  action: string;
+  details: string;
+}) {
+  const timestamp = new Date().toISOString();
+  const id = crypto.randomUUID();
+  const audit = {
+    id,
+    organizationId: input.organizationId,
+    examId: input.examId,
+    actorId: input.actorId,
+    actorName: input.actorName || input.actorId,
+    actorRole: input.actorRole || "examiner",
+    action: input.action,
+    details: input.details,
+    timestamp,
+  };
+  const result = await aw(docsPath("examiner_audit_logs"), {
+    method: "POST",
+    body: JSON.stringify({
+      documentId: id,
+      data: {
+        organization_id: input.organizationId,
+        exam_id: input.examId || "",
+        action: input.action,
+        data_json: JSON.stringify(audit),
+        created_at: timestamp,
+      },
+    }),
+  });
+  if (!result.ok) throw new Error(result.message || "Could not save the audit record.");
+  return audit;
+}
+
 async function findProfiles(field: string, value: string) {
   const q = encodeURIComponent(`equal("${field}", ["${value}"])`);
   const res = await aw(`${docsPath("profiles")}?queries[]=${q}`);
@@ -202,6 +251,82 @@ Deno.serve(async (req) => {
         return json({ error: claim.message || "Could not lock this marking item." }, 400);
       }
       return json({ ok: true, examiner_id: examinerId, claimed_at: claimedAt });
+    }
+
+    if (action === "assign_exam_staff") {
+      const examId = String(body.exam_id ?? "").trim();
+      const actorId = String(body.actor_id ?? "").trim();
+      const examinerIds = Array.isArray(body.examiner_ids) ? body.examiner_ids.map(String) : [];
+      const moderatorIds = Array.isArray(body.moderator_ids) ? body.moderator_ids.map(String) : [];
+      if (!examId || !actorId) return json({ error: "exam_id and actor_id are required" }, 400);
+      const existing = await aw(`${docsPath("examiner_examinations")}/${examId}`);
+      if (!existing.ok) return json({ error: existing.message || "Examination not found." }, existing.status === 404 ? 404 : 400);
+      const exam = { ...recordData(existing.payload), assignedExaminerIds: examinerIds, assignedModeratorIds: moderatorIds, updatedAt: new Date().toISOString() };
+      const update = await aw(`${docsPath("examiner_examinations")}/${examId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ data: { ...existing.payload, data_json: JSON.stringify(exam), updated_at: exam.updatedAt } }),
+      });
+      if (!update.ok) return json({ error: update.message || "Could not save staff assignments." }, 400);
+      await writeAudit({ organizationId: String(exam.organizationId || "ORG-DEFAULT"), examId, actorId, actorName: String(body.actor_name || actorId), actorRole: String(body.actor_role || "chief_examiner"), action: "ASSIGN_EXAM_STAFF", details: `Assigned ${examinerIds.length} marker(s) and ${moderatorIds.length} moderator(s).` });
+      return json({ ok: true, exam });
+    }
+
+    if (action === "submit_examiner_mark") {
+      const itemId = String(body.item_id ?? "").trim();
+      const examinerId = String(body.examiner_id ?? "").trim();
+      const mark = Number(body.mark);
+      if (!itemId || !examinerId || !Number.isFinite(mark)) return json({ error: "item_id, examiner_id and a valid mark are required" }, 400);
+      const [itemResult, claimResult] = await Promise.all([
+        aw(`${docsPath("examiner_marking_items")}/${itemId}`),
+        aw(`${docsPath("examiner_marking_claims")}/${itemId}`),
+      ]);
+      if (!itemResult.ok) return json({ error: "Marking item not found." }, 404);
+      if (!claimResult.ok || String(claimResult.payload?.examiner_id) !== examinerId) return json({ error: "Claim this item before submitting a score." }, 409);
+      const item = recordData(itemResult.payload);
+      const maxMarks = Number(item.maxMarks ?? 0);
+      if (mark < 0 || mark > maxMarks) return json({ error: `Mark must be between 0 and ${maxMarks}.` }, 400);
+      if (item.examinerId && String(item.examinerId) !== examinerId) return json({ error: "This item is assigned to another marker." }, 403);
+      const changed = { ...item, examinerId, examinerMark: mark, examinerComments: String(body.comments || ""), claimedBy: examinerId, claimedAt: claimResult.payload?.claimed_at, markedAt: new Date().toISOString(), status: "examiner_marked" };
+      const update = await aw(`${docsPath("examiner_marking_items")}/${itemId}`, { method: "PATCH", body: JSON.stringify({ data: { data_json: JSON.stringify(changed), status: changed.status, updated_at: changed.markedAt } }) });
+      if (!update.ok) return json({ error: update.message || "Could not save the score." }, 400);
+      await writeAudit({ organizationId: String(body.organization_id || "ORG-DEFAULT"), examId: String(changed.examId || ""), actorId: examinerId, actorName: String(body.actor_name || examinerId), actorRole: "examiner", action: "SUBMIT_MARK", details: `Submitted ${mark}/${maxMarks} for item ${itemId}.` });
+      return json({ ok: true, item: changed });
+    }
+
+    if (action === "submit_moderation") {
+      const itemId = String(body.item_id ?? "").trim();
+      const moderatorId = String(body.moderator_id ?? "").trim();
+      const moderatedMark = Number(body.moderated_mark);
+      if (!itemId || !moderatorId || !Number.isFinite(moderatedMark)) return json({ error: "item_id, moderator_id and a valid mark are required" }, 400);
+      const itemResult = await aw(`${docsPath("examiner_marking_items")}/${itemId}`);
+      if (!itemResult.ok) return json({ error: "Marking item not found." }, 404);
+      const item = recordData(itemResult.payload);
+      const maxMarks = Number(item.maxMarks ?? 0);
+      if (moderatedMark < 0 || moderatedMark > maxMarks) return json({ error: `Moderated mark must be between 0 and ${maxMarks}.` }, 400);
+      const now = new Date().toISOString();
+      const changedItem = { ...item, examinerMark: moderatedMark, examinerComments: `[MODERATED] ${String(body.comments || "")}`, status: "moderated" };
+      const moderationId = crypto.randomUUID();
+      const record = { id: moderationId, examId: item.examId, scriptId: item.scriptId, questionId: item.questionId, originalMark: item.examinerMark ?? item.dipaSuggestedMark ?? 0, moderatedMark, moderatorId, moderatorName: String(body.actor_name || moderatorId), comments: String(body.comments || ""), status: "pending", createdAt: now };
+      const [itemUpdate, moderationCreate] = await Promise.all([
+        aw(`${docsPath("examiner_marking_items")}/${itemId}`, { method: "PATCH", body: JSON.stringify({ data: { data_json: JSON.stringify(changedItem), status: "moderated", updated_at: now } }) }),
+        aw(docsPath("examiner_moderations"), { method: "POST", body: JSON.stringify({ documentId: moderationId, data: { organization_id: String(body.organization_id || "ORG-DEFAULT"), exam_id: String(item.examId || ""), status: "pending", data_json: JSON.stringify(record), updated_at: now } }) }),
+      ]);
+      if (!itemUpdate.ok || !moderationCreate.ok) return json({ error: itemUpdate.message || moderationCreate.message || "Could not save moderation." }, 400);
+      await writeAudit({ organizationId: String(body.organization_id || "ORG-DEFAULT"), examId: String(item.examId || ""), actorId: moderatorId, actorName: record.moderatorName, actorRole: "moderator", action: "SUBMIT_MODERATION", details: `Moderated item ${itemId} from ${record.originalMark} to ${moderatedMark}.` });
+      return json({ ok: true, item: changedItem, moderation: record });
+    }
+
+    if (action === "approve_moderation") {
+      const moderationId = String(body.moderation_id ?? "").trim();
+      const actorId = String(body.actor_id ?? "").trim();
+      if (!moderationId || !actorId) return json({ error: "moderation_id and actor_id are required" }, 400);
+      const existing = await aw(`${docsPath("examiner_moderations")}/${moderationId}`);
+      if (!existing.ok) return json({ error: "Moderation record not found." }, 404);
+      const record = { ...recordData(existing.payload), status: "approved", approvedBy: actorId, approvedAt: new Date().toISOString() };
+      const update = await aw(`${docsPath("examiner_moderations")}/${moderationId}`, { method: "PATCH", body: JSON.stringify({ data: { data_json: JSON.stringify(record), status: "approved", updated_at: record.approvedAt } }) });
+      if (!update.ok) return json({ error: update.message || "Could not approve moderation." }, 400);
+      await writeAudit({ organizationId: String(body.organization_id || "ORG-DEFAULT"), examId: String(record.examId || ""), actorId, actorName: String(body.actor_name || actorId), actorRole: String(body.actor_role || "chief_examiner"), action: "APPROVE_MODERATION", details: `Approved moderation ${moderationId}.` });
+      return json({ ok: true, moderation: record });
     }
 
     if (action === "delete_document") {
