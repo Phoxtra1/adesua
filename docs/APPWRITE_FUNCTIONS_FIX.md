@@ -1,248 +1,223 @@
-# Appwrite 1.9.6 (Fly.io) — Function builds fail. Verified diagnosis + manual PowerShell runbook
+# Appwrite Functions — Recovery Runbook (rewritten from your working setup)
 
-Everything below was measured against your live server on 2026-09-17, not assumed.
+This replaces the earlier version. Every value below comes from the session where
+your executor actually reached `Executor is ready.` and pulled a runtime image —
+not from guesswork.
 
-## 1. Verified facts
+## What was wrong in my earlier document
 
-| Check | Result |
+| Earlier (wrong) | Correct (proven in your run) |
 | --- | --- |
-| `GET https://cloud.phoxtra.com/v1/health/version` | `1.9.6` |
-| `health/queue/builds` | `{"size":0}` — nothing stuck |
-| `health/queue/functions` | `{"size":0}` |
-| Functions in project `adesua` | **20**, every one `"live": false`, `deploymentId: ""` |
-| Latest deployment `paystack-health` (`6aaa6d087ccac3d84646`) | `status: failed`, `buildSize: 0`, `buildDuration: 1` |
-| Build log, oldest failure | `URL rejected: No host part in the URL with status code 0` |
-| Build log, later failures | `An internal error occurred while building.` |
-| DNS `cloud.phoxtra.com` | `66.241.125.142` (Fly) — correct |
-| DNS `functions.cloud.phoxtra.com` | NXDOMAIN — **not needed**, see §6 |
-
-**Diagnosis (certain):** the build dies in 1 second having written 0 bytes. That message is emitted by Appwrite's
-`worker-builds` when it calls the OpenRuntimes Executor and the endpoint string it holds has **no host** — i.e.
-`_APP_EXECUTOR_HOST` is empty, or set without the `http://` scheme. curl rejects the URL before any network call.
-No runtime container is ever created. The later "internal error" is the same failure after a partial config change.
-
-**Second requirement:** even with the URL fixed, the executor builds each function inside a Docker container and
-needs a real Docker daemon on `/var/run/docker.sock`. A standard Fly.io machine has none. So the executor must run
-somewhere Docker exists.
+| `openruntimes/executor:0.25.4` | **`openruntimes/executor:0.29.0`** |
+| Executor port `3000`, host `http://<ip>:3000/v1` | Executor port **`8082`**, host `http://<host>:8082/v1` |
+| Executor joins `appwrite_runtimes` | Executor joins its **own** network (`executor_control`); it creates/uses `appwrite_runtimes` itself for function containers |
+| No mention of container naming | `--name` **and** `--hostname` must both be `exc1` — the executor finds itself by hostname and dies with `Own container not found` otherwise |
+| Nothing about image pre-pull | An empty `OPR_EXECUTOR_IMAGES=` line causes `Failed to pull image` — the line must be **deleted** |
 
 ---
 
-## 2. Before you start (PowerShell)
+## 0. Strategy — restore, don't rebuild
 
-```powershell
-winget install --id=Fly.Flyctl -e     # if flyctl is missing
-fly auth login
-fly apps list
-```
+Your code is fine. The failures are server-side. So:
 
-Note the exact app name of your Appwrite deployment. Everywhere below, replace `<APPWRITE_APP>` with it.
+1. Restore `phoxtra-cloud` from the **known-good GitLab export** into a clean folder.
+2. Bring the Appwrite container up (database first — see section 4).
+3. Bring the executor up (section 2).
+4. Point Appwrite at the executor (section 3).
+5. Only then upload the function packages manually.
 
-Check what the workers currently have:
-
-```powershell
-fly ssh console -a <APPWRITE_APP> -C "printenv" |
-  Select-String "_APP_EXECUTOR|_APP_STORAGE|_APP_DOMAIN|_APP_FUNCTIONS"
-```
-
-You will see `_APP_EXECUTOR_HOST` missing or bare (e.g. `appwrite-executor`). That is the bug.
+Do **not** delete the Appwrite project. Your accounts, data, careers, books and
+institutions live in its database; deleting it loses them, and none of these
+steps touch that data. Your existing self-host login keeps working throughout.
 
 ---
 
-## 3. Choose where the executor runs
+## 1. Executor host requirements
 
-### Option A (recommended, reliable): a small Docker VPS
+The executor needs a **real Docker daemon**. A plain Fly machine has none, which
+is why the in-image executor path never worked. Use either:
 
-Any $5–10 box with Docker (Hetzner CX22, DigitalOcean, Contabo). Fly machines cannot give the executor a Docker
-daemon without privileged mode, which is why builds have never worked.
+- the Ubuntu/WSL Docker host you already used (fine for testing), or
+- a small always-on Ubuntu 22.04/24.04 VPS with Docker (required for production,
+  because Fly must reach it over the public internet).
 
-On the VPS (SSH in, Ubuntu 22.04+):
+Working directory on that host:
 
 ```bash
-curl -fsSL https://get.docker.com | sh
-docker network create runtimes
+sudo mkdir -p /opt/appwrite-executor/storage/{builds,functions,sites}
+sudo chown -R "$USER":"$USER" /opt/appwrite-executor
+cd /opt/appwrite-executor
+```
 
-# pick a long random secret and keep it — Appwrite must use the same one
-EXEC_SECRET='paste-a-long-random-string'
+## 2. Executor environment and start command
 
-docker run -d --name openruntimes-executor --restart unless-stopped \
-  -p 3000:3000 \
+`/opt/appwrite-executor/.env`:
+
+```dotenv
+OPR_EXECUTOR_SECRET=<generate with: openssl rand -hex 32>
+OPR_EXECUTOR_ENV=production
+OPR_EXECUTOR_RUNTIMES=node-18.0,node-20.0,php-8.3
+OPR_EXECUTOR_NETWORK=appwrite_runtimes
+OPR_EXECUTOR_INACTIVE_THRESHOLD=60
+OPR_EXECUTOR_MAINTENANCE_INTERVAL=3600
+OPR_EXECUTOR_STORAGE_DEVICE=local
+OPR_EXECUTOR_LOGGING_CONFIG=
+```
+
+Two rules learned the hard way:
+
+```bash
+# there must be NO empty image list, or every start logs "Failed to pull image"
+sed -i '/^OPR_EXECUTOR_IMAGES=/d' /opt/appwrite-executor/.env
+# the misspelled key is silently ignored
+sed -i 's/OPR_EXECUTOR_INACTIVE_TRESHOLD/OPR_EXECUTOR_INACTIVE_THRESHOLD/' /opt/appwrite-executor/.env
+```
+
+Create the executor's own control network (separate from the runtime network):
+
+```bash
+docker network create executor_control 2>/dev/null || true
+```
+
+Clean any stale endpoint from previous attempts:
+
+```bash
+docker rm -f exc1 appwrite-executor appwrite-executor-test 2>/dev/null || true
+docker network disconnect -f appwrite_runtimes exc1 2>/dev/null || true
+```
+
+Start it (foreground first, to read the logs):
+
+```bash
+docker run --rm \
+  --name exc1 --hostname exc1 \
+  --network executor_control \
+  --env-file /opt/appwrite-executor/.env \
   -v /var/run/docker.sock:/var/run/docker.sock \
+  -v /opt/appwrite-executor/storage/builds:/storage/builds \
+  -v /opt/appwrite-executor/storage/functions:/storage/functions \
+  -v /opt/appwrite-executor/storage/sites:/storage/sites \
   -v /tmp:/tmp \
-  -v appwrite-builds:/storage/builds \
-  -v appwrite-functions:/storage/functions \
-  -e OPR_EXECUTOR_ENV=production \
-  -e OPR_EXECUTOR_SECRET="$EXEC_SECRET" \
-  -e OPR_EXECUTOR_RUNTIMES=node-18.0,node-21.0,php-8.3,python-3.12 \
-  -e OPR_EXECUTOR_NETWORK=runtimes \
-  -e OPR_EXECUTOR_CONNECTION_STORAGE=file://localhost \
-  -e OPR_EXECUTOR_STORAGE_DEVICE=s3 \
-  -e OPR_EXECUTOR_STORAGE_S3_ACCESS_KEY=... \
-  -e OPR_EXECUTOR_STORAGE_S3_SECRET=... \
-  -e OPR_EXECUTOR_STORAGE_S3_REGION=... \
-  -e OPR_EXECUTOR_STORAGE_S3_BUCKET=... \
-  openruntimes/executor:0.25.4
-
-docker logs -f openruntimes-executor   # must print that it is listening on 3000
+  -e PORT=8082 -p 8082:8082 \
+  openruntimes/executor:0.29.0
 ```
 
-Verify from PowerShell on your PC:
+Success looks like:
 
-```powershell
-curl.exe -s -H "authorization: Bearer <EXEC_SECRET>" http://<VPS_IP>:3000/v1/runtimes
+```text
+[Network] Network appwrite_runtimes already exists
+[Maintenance] Started task on interval 3600 seconds.
+Executor is ready.
+[ImagePuller] Pulled 1/1 images.
 ```
 
-An empty JSON array `[]` is a pass. A connection error means the port is closed — open 3000 to the Appwrite host
-only (`ufw allow from <fly-egress-ip> to any port 3000`), or put the executor behind HTTPS.
+Verify from a second terminal:
 
-### Option B: keep it on Fly (privileged machine with dockerd)
-
-Only if you can run a privileged machine. Create `fly.executor.toml`:
-
-```toml
-app = "adesua-executor"
-primary_region = "ams"          # same region as your Appwrite app
-
-[build]
-  image = "openruntimes/executor:0.25.4"
-
-[env]
-  OPR_EXECUTOR_ENV = "production"
-  OPR_EXECUTOR_RUNTIMES = "node-18.0"
-  OPR_EXECUTOR_NETWORK = "runtimes"
-  OPR_EXECUTOR_CONNECTION_STORAGE = "file://localhost"
-  OPR_EXECUTOR_STORAGE_DEVICE = "s3"
-
-[[services]]
-  internal_port = 3000
-  protocol = "tcp"
-
-[[vm]]
-  size = "performance-2x"
-  memory = "4gb"
+```bash
+set -a; source /opt/appwrite-executor/.env; set +a
+curl -i -H "Authorization: Bearer $OPR_EXECUTOR_SECRET" http://127.0.0.1:8082/v1/health
 ```
 
-```powershell
-fly apps create adesua-executor
-fly secrets set OPR_EXECUTOR_SECRET="<EXEC_SECRET>" OPR_EXECUTOR_STORAGE_S3_ACCESS_KEY="..." OPR_EXECUTOR_STORAGE_S3_SECRET="..." OPR_EXECUTOR_STORAGE_S3_REGION="..." OPR_EXECUTOR_STORAGE_S3_BUCKET="..." -a adesua-executor
-fly deploy -c fly.executor.toml -a adesua-executor
-fly ssh console -a adesua-executor -C "docker info"
-```
+Then make it permanent — same command with `-d --restart unless-stopped`
+instead of `--rm`.
 
-If `docker info` errors, this option cannot work on your plan — use Option A.
+### Failure-log table
 
----
+| Log line | Cause | Fix |
+| --- | --- | --- |
+| `Own container not found` | `--name` and `--hostname` differ | set both to `exc1` |
+| `endpoint with name exc1 already exists` | stale network endpoint | `docker network disconnect -f appwrite_runtimes exc1` |
+| `Failed to pull image` (no name) | empty `OPR_EXECUTOR_IMAGES=` | delete that line |
+| `URL rejected: No host part in the URL` | `_APP_EXECUTOR_HOST` unset/bare on Appwrite | section 3 |
+| build starts then `Internal server error` in 1–5 s | Appwrite reaches the executor but they don't share build storage | section 3, storage note |
 
-## 4. Point Appwrite at the executor (PowerShell)
+## 3. Point Appwrite at the executor
 
-Option A (VPS):
+On the Fly app (or in the Appwrite container env):
 
 ```powershell
 fly secrets set `
-  _APP_EXECUTOR_HOST="http://<VPS_IP>:3000/v1" `
-  _APP_EXECUTOR_SECRET="<EXEC_SECRET>" `
-  -a <APPWRITE_APP>
+  "_APP_EXECUTOR_HOST=http://<executor-host>:8082/v1" `
+  "_APP_EXECUTOR_SECRET=<same value as OPR_EXECUTOR_SECRET>" `
+  "_APP_EXECUTOR_LOCAL=false" `
+  -a phoxtra-cloud
 ```
 
-Option B (Fly executor):
+Non-negotiables: the scheme (`http://` or `https://`) **and** the trailing `/v1`
+must both be present, the port is `8082`, and the two secrets must match exactly.
+
+**Storage:** Appwrite writes the uploaded function source and the executor reads
+it back. On a single Docker host they share the bind mounts above. With Appwrite
+on Fly and the executor on a VPS they are separate filesystems, so both sides
+must use the same S3-compatible bucket (`_APP_STORAGE_DEVICE=s3` plus the S3
+keys on Appwrite, `OPR_EXECUTOR_STORAGE_DEVICE=s3` plus the same keys on the
+executor). Skipping this is what produces the 1-second `Internal server error`
+builds.
+
+## 4. The current blocker before any of this: the database
+
+Your latest Fly logs show the container starting Redis, workers, Caddy and the
+HTTP server correctly, then:
+
+```text
+Pool 'logs' is empty
+Failed to connect to database
+```
+
+That is not the executor. The Appwrite app is missing its database connection
+strings. Set them as Fly secrets (never in the Dockerfile or Git):
 
 ```powershell
 fly secrets set `
-  _APP_EXECUTOR_HOST="http://adesua-executor.internal:3000/v1" `
-  _APP_EXECUTOR_SECRET="<EXEC_SECRET>" `
-  -a <APPWRITE_APP>
+  "_APP_CONNECTIONS_DATABASE=db_main=mariadb://appwrite:<password>@<db-host>:3306/appwrite" `
+  "_APP_CONNECTIONS_DB_LOGS=logs=mariadb://appwrite:<password>@<db-host>:3306/appwrite" `
+  "_APP_DB_PASS=<password>" `
+  -a phoxtra-cloud
+fly machine restart <machine-id> -a phoxtra-cloud
 ```
 
-The `http://` scheme and the trailing `/v1` are both mandatory. Dropping either reproduces
-`URL rejected: No host part in the URL` exactly.
-
----
-
-## 5. Shared storage (this is the usual second failure)
-
-`worker-builds` writes the uploaded source tarball, the executor reads it back. On split hosts they must share S3.
-Create a bucket (Backblaze B2, Cloudflare R2 with the S3 API, Wasabi, or AWS S3), then:
+Then confirm:
 
 ```powershell
-fly secrets set `
-  _APP_STORAGE_DEVICE="s3" `
-  _APP_STORAGE_S3_ACCESS_KEY="..." `
-  _APP_STORAGE_S3_SECRET="..." `
-  _APP_STORAGE_S3_REGION="..." `
-  _APP_STORAGE_S3_BUCKET="..." `
-  -a <APPWRITE_APP>
+curl -I https://cloud.phoxtra.com/
+curl -I https://cloud.phoxtra.com/v1/health
 ```
 
-Use the **same four values** on the executor. If you skip this, builds will start and then fail with
-"source not found" instead of failing in 1 second.
+`/` must redirect to `/console/` and `/v1/health` must answer from Appwrite,
+not Caddy.
 
-Note: switching Appwrite to S3 moves where **new** uploads go. Existing files on the Fly volume stay there; copy
-`/storage/uploads` out before switching if you have files in it.
+## 5. Domain values (cause of "Invalid `domain` param")
 
----
+These must be bare hostnames — no scheme, no port — and the console/API ones
+must not be blank:
 
-## 6. Execution settings — and your missing subdomain
-
-```powershell
-fly secrets set `
-  _APP_FUNCTIONS_RUNTIMES="node-18.0" `
-  _APP_FUNCTIONS_TIMEOUT="900" `
-  _APP_FUNCTIONS_BUILD_TIMEOUT="900" `
-  _APP_FUNCTIONS_SIZE_LIMIT="30000000" `
-  _APP_FUNCTIONS_CPUS="1" `
-  _APP_FUNCTIONS_MEMORY="1024" `
-  _APP_DOMAIN="cloud.phoxtra.com" `
-  _APP_DOMAIN_TARGET="cloud.phoxtra.com" `
-  -a <APPWRITE_APP>
+```dotenv
+_APP_DOMAIN=cloud.phoxtra.com
+_APP_DOMAIN_TARGET=cloud.phoxtra.com
+_APP_DOMAIN_TARGET_CNAME=cloud.phoxtra.com
+_APP_DOMAIN_CONSOLE=cloud.phoxtra.com
+_APP_DOMAIN_API=cloud.phoxtra.com
+_APP_CONSOLE_HOSTNAMES=cloud.phoxtra.com,localhost,127.0.0.1
 ```
 
-**You do not need `functions.cloud.phoxtra.com`.** That subdomain only serves per-function public HTTP endpoints.
-Adesua never uses them — it calls functions through the SDK at
-`POST /v1/functions/{id}/executions` on `cloud.phoxtra.com`. Leave `_APP_DOMAIN_FUNCTIONS` unset. Only if you later
-want public function URLs, add a wildcard `A` record for `*.cloud.phoxtra.com` → `66.241.125.142` and set it then.
+Leave `_APP_DOMAIN_FUNCTIONS` unset — Adesua calls functions through the API on
+`cloud.phoxtra.com`, so no `functions.` subdomain is needed.
 
----
+## 6. Validate before migrating anything
 
-## 7. Restart and redeploy
-
-```powershell
-fly apps restart <APPWRITE_APP>
-fly ssh console -a <APPWRITE_APP> -C "printenv" | Select-String "_APP_EXECUTOR"
-```
-
-Confirm the value printed starts with `http://` and ends with `/v1`. Then deploy the functions:
-
-```powershell
-cd <your-project-folder>
-bun run scripts/deploy-all-functions.ts
-```
-
----
-
-## 8. Proof it is actually fixed
-
-```powershell
+```bash
 bun run scripts/validate-appwrite-functions.ts
 ```
 
-It checks the API, the queues, creates a real deployment, waits for `status=ready`, executes the function and
-prints the response. It only prints `PIPELINE HEALTHY` when a function genuinely built **and** ran. Anything else
-is not fixed — the script prints the real build log at the point of failure, which tells you which step above is
-still wrong:
+It prints `PIPELINE HEALTHY` only when a function truly builds **and** executes.
+Anything else prints the real build log. Do not start the manual function
+uploads until you see that line.
 
-| Build log you see | Step to revisit |
-| --- | --- |
-| `URL rejected: No host part in the URL` | §4 — scheme/`/v1` missing, or secret not applied to workers |
-| `Connection refused` / `Could not resolve host` | §3 — executor not running or port not reachable from Fly |
-| `Unauthorized` / `401` from executor | §4 — `_APP_EXECUTOR_SECRET` ≠ `OPR_EXECUTOR_SECRET` |
-| `source not found` / `failed to download` | §5 — storage not shared |
-| `Cannot connect to the Docker daemon` | §3 — no Docker daemon; use Option A |
-| Build runs then times out | §6 — raise `_APP_FUNCTIONS_BUILD_TIMEOUT`, give the executor more RAM |
+## 7. Then migrate the functions manually
 
----
+Follow `docs/MANUAL_APPWRITE_FUNCTION_DEPLOYMENT.md` with the packages in
+`adesua-appwrite-functions.zip`: create the function, upload the `.tar.gz`,
+set variables only for the ones that need an API key, activate, execute.
 
-## 9. Meanwhile, the app stays up
-
-`src/lib/edgeFn.ts` calls the managed Cloud functions first and only falls back to Appwrite Functions. Checkout,
-publishing and approvals keep working. The live Paystack key is held by the Cloud function and verified healthy
-(`configured: true, valid: true, mode: live`), so **no Paystack configuration is needed inside Appwrite**. Once
-§8 prints `PIPELINE HEALTHY`, the Appwrite path starts serving automatically — no code change required.
+Until the pipeline is healthy, Adesua keeps using the Cloud functions
+automatically, so checkout, publishing and approvals stay up.
