@@ -176,30 +176,30 @@
 }
 
 /* Legacy dashboard surfaces inherit accessible semantic colors in dark mode. */
-.dashboard-theme.dark .bg-white,
-.dashboard-theme.dark .bg-white\/90 {
+body.dark .bg-white,
+body.dark .bg-white\/90 {
   background-color: hsl(var(--card)) !important;
 }
-.dashboard-theme.dark .bg-slate-50,
-.dashboard-theme.dark .bg-slate-50\/50,
-.dashboard-theme.dark .bg-slate-50\/80,
-.dashboard-theme.dark .bg-slate-100 {
+body.dark .bg-slate-50,
+body.dark .bg-slate-50\/50,
+body.dark .bg-slate-50\/80,
+body.dark .bg-slate-100 {
   background-color: hsl(var(--muted)) !important;
 }
-.dashboard-theme.dark .text-slate-950,
-.dashboard-theme.dark .text-slate-900,
-.dashboard-theme.dark .text-slate-800,
-.dashboard-theme.dark .text-slate-700,
-.dashboard-theme.dark .text-slate-600 {
+body.dark .text-slate-950,
+body.dark .text-slate-900,
+body.dark .text-slate-800,
+body.dark .text-slate-700,
+body.dark .text-slate-600 {
   color: hsl(var(--foreground)) !important;
 }
-.dashboard-theme.dark .text-slate-500,
-.dashboard-theme.dark .text-slate-400 {
+body.dark .text-slate-500,
+body.dark .text-slate-400 {
   color: hsl(var(--muted-foreground)) !important;
 }
-.dashboard-theme.dark .border-slate-100,
-.dashboard-theme.dark .border-slate-200,
-.dashboard-theme.dark .border-slate-300 {
+body.dark .border-slate-100,
+body.dark .border-slate-200,
+body.dark .border-slate-300 {
   border-color: hsl(var(--border)) !important;
 }
 

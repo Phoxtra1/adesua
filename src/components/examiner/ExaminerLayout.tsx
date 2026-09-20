@@ -239,10 +239,10 @@ export function ExaminerLayout({
       {/* Main Content Workspace */}
       <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
         {/* Top bar */}
-        <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 px-6 py-4 flex items-center justify-between shadow-xs">
+        <header className="sticky top-0 z-30 bg-card/90 backdrop-blur-md border-b border-border px-6 py-4 flex items-center justify-between shadow-xs">
           <div className="text-left">
-            <h1 className="text-xl font-bold font-serif text-slate-900 tracking-tight">{title}</h1>
-            {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+            <h1 className="text-xl font-bold font-serif text-foreground tracking-tight">{title}</h1>
+            {subtitle && <p className="text-xs text-muted-foreground mt-0.5">{subtitle}</p>}
           </div>
 
           <div className="flex items-center gap-3">
@@ -257,7 +257,7 @@ export function ExaminerLayout({
         <main className="p-6 md:p-8 flex-1 space-y-6">{children}</main>
 
         {/* Footer */}
-        <footer className="border-t border-slate-200 bg-white py-4 px-6 text-xs text-slate-500 text-left flex justify-between items-center">
+        <footer className="border-t border-border bg-card py-4 px-6 text-xs text-muted-foreground text-left flex justify-between items-center">
           <span>© 2026 Adesua Examiner System. Confidential Examination Subsystem.</span>
           <span>School Code: {currentOrg?.code || "INSTITUTION-ORG"}</span>
         </footer>
@@ -265,19 +265,19 @@ export function ExaminerLayout({
 
       {/* SCHOOL BRANDING & THEME CUSTOMIZATION DIALOG */}
       <Dialog open={customizeOpen} onOpenChange={setCustomizeOpen}>
-        <DialogContent className="sm:max-w-md bg-white p-6 rounded-3xl text-left">
+        <DialogContent className="sm:max-w-md bg-card text-card-foreground p-6 rounded-3xl text-left">
           <DialogHeader>
             <DialogTitle className="font-serif text-lg font-bold flex items-center gap-2">
               <Palette className="h-5 w-5 text-purple-600" style={{ color: themeColor }} /> Customize School Workspace Theme
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-muted-foreground">
               Personalize your school workspace theme color and institutional profile.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 pt-2">
             <div className="space-y-1">
-              <Label className="text-xs font-bold text-slate-800">School / Institution Name</Label>
+              <Label className="text-xs font-bold text-foreground">School / Institution Name</Label>
               <Input
                 value={schoolName}
                 onChange={(e) => setSchoolName(e.target.value)}
@@ -286,7 +286,7 @@ export function ExaminerLayout({
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-bold text-slate-800">School Motto</Label>
+              <Label className="text-xs font-bold text-foreground">School Motto</Label>
               <Input
                 value={schoolMotto}
                 onChange={(e) => setSchoolMotto(e.target.value)}
@@ -295,7 +295,7 @@ export function ExaminerLayout({
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-bold text-slate-800">Primary Brand Theme Color</Label>
+              <Label className="text-xs font-bold text-foreground">Primary Brand Theme Color</Label>
               <div className="flex items-center gap-3 pt-1">
                 {["#5B3E96", "#1E3A8A", "#065F46", "#831843", "#9A3412"].map((c) => (
                   <button

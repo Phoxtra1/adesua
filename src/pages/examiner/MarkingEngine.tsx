@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useExaminer } from "@/lib/examinerStore";
+import { isPlatformTestMode } from "@/lib/examinerStore";
 import { ExaminerLayout } from "@/components/examiner/ExaminerLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,6 +55,7 @@ export default function MarkingEngine() {
   );
   const [comments, setComments] = useState<string>(activeItem?.examinerComments || "");
   const [claimError, setClaimError] = useState<string | null>(null);
+  const testMode = isPlatformTestMode();
 
   const handleClaim = (itemId: string) => {
     setClaimError(null);
@@ -138,13 +140,13 @@ export default function MarkingEngine() {
                 <FileText className="h-8 w-8 text-slate-300 mx-auto" />
                 <p className="text-xs font-bold text-slate-700">No Scripts in Queue</p>
                 <p className="text-[11px] text-slate-500">Scan candidate booklets or load demo test scripts to populate this queue.</p>
-                <Button
+                {testMode && <Button
                   size="sm"
                   onClick={() => seedDemoMarkingQueue()}
                   className="bg-purple-700 text-white font-bold text-xs hover:bg-purple-800 w-full"
                 >
                   <PlusCircle className="h-3.5 w-3.5 mr-1" /> Load Demo Test Scripts
-                </Button>
+                </Button>}
               </div>
             ) : (
               examItems.map((item) => {
@@ -218,12 +220,12 @@ export default function MarkingEngine() {
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
-              <Button
+              {testMode && <Button
                 onClick={() => seedDemoMarkingQueue()}
                 className="bg-[#5B3E96] text-white font-bold text-xs"
               >
                 <PlusCircle className="h-4 w-4 mr-1.5" /> Populate Demo Test Scripts
-              </Button>
+              </Button>}
               <Button
                 variant="outline"
                 onClick={() => navigate("/examiner/document-scanner")}
