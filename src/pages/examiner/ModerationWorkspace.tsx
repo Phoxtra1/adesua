@@ -22,6 +22,7 @@ export default function ModerationWorkspace() {
   const markingItems = useExaminer((s) => s.markingItems);
   const moderations = useExaminer((s) => s.moderations);
   const submitModeration = useExaminer((s) => s.submitModeration);
+  const approveModeration = useExaminer((s) => s.approveModeration);
 
   const [selectedExamId, setSelectedExamId] = useState<string>(examinations[0]?.id || "");
   const [selectedItemId, setSelectedItemId] = useState<string>(markingItems[0]?.id || "");
@@ -220,6 +221,19 @@ export default function ModerationWorkspace() {
           </div>
         )}
       </div>
+      {moderations.filter((record) => record.examId === activeExam?.id).length > 0 && (
+        <div className="rounded-2xl border bg-card p-5 text-left">
+          <h3 className="mb-3 font-serif text-base font-bold text-foreground">Moderation approvals</h3>
+          <div className="space-y-2">
+            {moderations.filter((record) => record.examId === activeExam?.id).map((record) => (
+              <div key={record.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 text-xs">
+                <div><strong>{record.questionId}</strong> · {record.originalMark} → {record.moderatedMark} · {record.moderatorName}</div>
+                {record.status === "pending" ? <Button size="sm" onClick={() => void approveModeration(record.id).catch((error) => alert(error?.message || "Approval could not be saved."))}>Approve</Button> : <Badge variant="outline">Approved</Badge>}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </ExaminerLayout>
   );
 }

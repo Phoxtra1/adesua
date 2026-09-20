@@ -813,6 +813,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         dipaConfidence: 92,
         dipaReasoning: `Matched marking scheme criteria for ${q.title}`,
         dipaSatisfiedCriteria: q.rubrics || ["Criterion matched"],
+        examinerId: q.assignedExaminerId || exam.assignedExaminerIds?.[exam.questions.indexOf(q) % Math.max(exam.assignedExaminerIds?.length || 1, 1)],
         status: "dipa_evaluated",
       }));
 
