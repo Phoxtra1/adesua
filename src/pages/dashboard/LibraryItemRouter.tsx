@@ -26,7 +26,14 @@ export default function LibraryItemRouter() {
     return <BookReader />;
   }
 
-  // 3. ADESUA ORIGINAL (kind: "adesua"): Always opens in LearnerReader
+  // 3. Anything with a real uploaded file (novels, poems, drama) opens in the
+  // document reader so learners read the file itself, not a text summary.
+  const hasFile = /^(https?:|blob:|data:)/i.test(book.fileName || book.externalUrl || "");
+  if (hasFile) {
+    return <BookReader />;
+  }
+
+  // 4. ADESUA ORIGINAL (kind: "adesua") without a file: guided lesson reader
   if (book.kind === "adesua") {
     return <LearnerReader />;
   }
