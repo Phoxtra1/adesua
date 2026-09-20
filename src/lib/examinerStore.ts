@@ -94,17 +94,18 @@ interface ExaminerState {
     organizationName?: string;
     isSchoolSetup?: boolean;
   }) => { success: boolean; user?: ExaminerUser; error?: string };
-  resetPinWithRecovery: (examinerId: string, recoveryCode: string, newPin: string) => { success: boolean; error?: string };
+  resetPinWithRecovery: (examinerId: string, recoveryCode: string, newPin: string) => Promise<{ success: boolean; error?: string }>;
 
   // School Org & Staff Invite Actions
-  inviteStaff: (name: string, role: ExaminerRole, email?: string) => { success: boolean; user?: ExaminerUser; error?: string };
-  updateOrganizationSubscription: (orgId: string, plan: string, paymentRef: string, durationMonths?: number) => void;
+  inviteStaff: (name: string, role: ExaminerRole, email?: string) => Promise<{ success: boolean; user?: ExaminerUser; error?: string }>;
+  updateOrganizationSubscription: (orgId: string, plan: string, paymentRef: string, durationMonths?: number) => Promise<void>;
 
   // Exam Management Actions
-  createExamination: (examData: Omit<Examination, "id" | "scriptsCount" | "markedCount" | "moderatedCount" | "createdAt" | "updatedAt">) => Examination;
-  updateExaminationStatus: (examId: string, status: ExaminationStatus) => void;
-  addCandidatesToExam: (examId: string, candidatesList: Array<{ name: string; classLevel: string; seatNumber?: string }>) => void;
-  addQuestionsToExam: (examId: string, questionsList: Array<{ title: string; maxMarks: number; markingScheme: string; rubrics?: string[] }>) => void;
+  createExamination: (examData: Omit<Examination, "id" | "scriptsCount" | "markedCount" | "moderatedCount" | "createdAt" | "updatedAt">) => Promise<Examination>;
+  updateExaminationStatus: (examId: string, status: ExaminationStatus) => Promise<void>;
+  addCandidatesToExam: (examId: string, candidatesList: Array<{ name: string; classLevel: string; seatNumber?: string }>) => Promise<void>;
+  addQuestionsToExam: (examId: string, questionsList: Array<{ title: string; maxMarks: number; markingScheme: string; rubrics?: string[] }>) => Promise<void>;
+  assignExamStaff: (examId: string, examinerIds: string[], moderatorIds: string[]) => Promise<void>;
 
   // Script Scanning Actions
   submitScannedScript: (input: {
@@ -113,22 +114,22 @@ interface ExaminerState {
     subject: string;
     pages: Array<{ pageNumber: number; imageUrl: string; qrDetected: boolean }>;
     scannedBy?: string;
-  }) => ExamScript;
+  }) => Promise<ExamScript>;
 
   // Marking Engine Actions
-  claimMarkingItem: (markingItemId: string) => { success: boolean; error?: string };
-  submitExaminerMark: (markingItemId: string, mark: number, comments?: string) => void;
-  triggerDipaEvaluation: (markingItemId: string) => void;
-  flagUnclearHandwriting: (markingItemId: string, reason?: string) => void;
+  claimMarkingItem: (markingItemId: string) => Promise<{ success: boolean; error?: string }>;
+  submitExaminerMark: (markingItemId: string, mark: number, comments?: string) => Promise<void>;
+  triggerDipaEvaluation: (markingItemId: string) => Promise<void>;
+  flagUnclearHandwriting: (markingItemId: string, reason?: string) => Promise<void>;
   seedDemoMarkingQueue: () => void;
 
   // Moderation Actions
-  submitModeration: (markingItemId: string, moderatedMark: number, comments: string) => void;
-  approveModeration: (moderationId: string) => void;
+  submitModeration: (markingItemId: string, moderatedMark: number, comments: string) => Promise<void>;
+  approveModeration: (moderationId: string) => Promise<void>;
 
   // Results Actions
-  generateExamResults: (examId: string) => ExamResult[];
-  approveResultsRelease: (examId: string) => void;
+  generateExamResults: (examId: string) => Promise<ExamResult[]>;
+  approveResultsRelease: (examId: string) => Promise<void>;
 
   // Platform Admin Actions
   toggleOrganizationSuspension: (orgId: string, forceStatus?: "active" | "suspended") => Promise<void>;
@@ -136,7 +137,7 @@ interface ExaminerState {
   reactivateExaminerAccount: (userId: string) => Promise<void>;
   deleteExaminerAccount: (userId: string) => Promise<void>;
   sendAccountNotice: (userId: string, subject: string, message: string) => void;
-  submitExaminerFeedback: (input: { examinerId: string; examinerName: string; organizationName?: string; category: "bug" | "feature" | "system_issue" | "general"; message: string }) => void;
+  submitExaminerFeedback: (input: { examinerId: string; examinerName: string; organizationName?: string; category: "bug" | "feature" | "system_issue" | "general"; message: string }) => Promise<void>;
   updateFeedbackStatus: (id: string, status: "open" | "investigating" | "resolved") => Promise<void>;
   deleteFeedback: (id: string) => Promise<void>;
   logAction: (action: string, details: string, actorId?: string, actorName?: string) => void;
@@ -152,6 +153,8 @@ const STORAGE_SCRIPTS_KEY = "adesua_examiner_scripts";
 const STORAGE_MARKING_KEY = "adesua_examiner_marking";
 const STORAGE_AUDIT_KEY = "adesua_examiner_audit";
 const STORAGE_FEEDBACK_KEY = "adesua_examiner_feedback";
+const STORAGE_MODERATIONS_KEY = "adesua_examiner_moderations";
+const STORAGE_RESULTS_KEY = "adesua_examiner_results";
 const STORAGE_SESSION_EXAMINER_KEY = "adesua_examiner_current_user";
 
 function readInitialEnabled(): boolean {
@@ -187,6 +190,121 @@ export function normalizeCode(code: string): string {
   if (!code) return "";
   return code.replace(/[\s-]/g, "").toUpperCase();
 }
+
+const EXAMINER_COLLECTIONS = [
+  "examiner_users",
+  "examiner_organizations",
+  "examiner_subscriptions",
+  "examiner_examinations",
+  "examiner_submissions",
+  "examiner_marking_items",
+  "examiner_moderations",
+  "examiner_results",
+  "examiner_audit_logs",
+  "examiner_feedback",
+] as const;
+
+function normalizeExaminerRole(value: unknown): ExaminerRole {
+  const normalized = String(value || "examiner").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const aliases: Record<string, ExaminerRole> = {
+    platform_admin: "platform_manager",
+    senior_examiner: "moderator",
+    school_admin: "chief_examiner",
+    marker: "examiner",
+  };
+  const allowed: ExaminerRole[] = ["platform_manager", "chief_examiner", "examiner", "scanner_operator", "moderator", "results_officer"];
+  const role = aliases[normalized] || (normalized as ExaminerRole);
+  return allowed.includes(role) ? role : "examiner";
+}
+
+function parseJson<T>(value: unknown, fallback: T): T {
+  if (typeof value !== "string") return fallback;
+  try { return JSON.parse(value) as T; } catch { return fallback; }
+}
+
+function stripMeta<T extends object>(doc: T): Record<string, unknown> {
+  const { $id, $createdAt, $updatedAt, $permissions, $databaseId, $collectionId, ...data } = doc as T & Record<string, any>;
+  return data;
+}
+
+function payloadDoc<T extends { id: string }>(doc: any): T {
+  const parsed = parseJson<Record<string, any>>(doc.data_json, {});
+  return { ...parsed, id: doc.$id || parsed.id } as T;
+}
+
+function userFromDoc(doc: any): ExaminerUser {
+  return {
+    id: doc.$id || doc.id,
+    examinerId: doc.examinerId || doc.examiner_id || doc.id,
+    name: doc.name,
+    email: doc.email,
+    pin: doc.pin || doc.pin_hash || "",
+    recoveryCode: doc.recoveryCode || doc.recovery_code || "",
+    organizationId: doc.organizationId || doc.organization_id || "ORG-DEFAULT",
+    organizationName: doc.organizationName,
+    role: normalizeExaminerRole(doc.role),
+    status: doc.status || "active",
+    createdAt: doc.createdAt || doc.created_at || doc.$createdAt,
+  };
+}
+
+function orgFromDoc(doc: any): ExaminerOrganization {
+  const data = parseJson<Record<string, any>>(doc.data_json, {});
+  return {
+    ...data,
+    id: doc.$id || doc.id,
+    name: doc.name || data.name,
+    code: doc.code || data.code,
+    country: data.country || "Ghana",
+    chiefExaminerId: data.chiefExaminerId || "",
+    subscriptionPlan: data.subscriptionPlan || doc.plan || "none",
+    subscriptionStatus: data.subscriptionStatus || doc.status || "pending",
+    createdAt: data.createdAt || doc.created_at || doc.$createdAt,
+  } as ExaminerOrganization;
+}
+
+function subscriptionFromDoc(doc: any): ExaminerSubscription {
+  return {
+    id: doc.$id || doc.id,
+    organizationId: doc.organizationId || doc.organization_id,
+    plan: doc.plan,
+    amountUsd: Number(doc.amountUsd || 0),
+    status: doc.status,
+    paymentRef: doc.paymentRef || doc.payment_ref,
+    periodStart: doc.periodStart || doc.period_start,
+    periodEnd: doc.periodEnd || doc.period_end,
+    createdAt: doc.createdAt || doc.created_at || doc.$createdAt,
+  };
+}
+
+function examinationFromDoc(doc: any): Examination {
+  const data = parseJson<Partial<Examination>>(doc.data_json, {});
+  return {
+    ...data,
+    id: doc.$id || data.id,
+    name: doc.name || data.name || "Examination",
+    code: doc.code || data.code || "",
+    organizationId: doc.organization_id || data.organizationId || "ORG-DEFAULT",
+    academicYear: doc.academic_year || data.academicYear,
+    subject: doc.subject || data.subject || "",
+    status: doc.status || data.status || "draft",
+    questions: parseJson<ExamQuestion[]>(doc.questions_json, data.questions || []),
+    candidates: parseJson<ExamCandidate[]>(doc.candidates_json, data.candidates || []),
+    createdAt: doc.created_at || data.createdAt || doc.$createdAt,
+    updatedAt: doc.updated_at || data.updatedAt || doc.$updatedAt,
+  } as Examination;
+}
+
+function toPayloadData(value: { id: string }, extras: Record<string, unknown> = {}) {
+  return { ...extras, data_json: JSON.stringify(stripMeta(value)), updated_at: new Date().toISOString() };
+}
+
+async function persist(collection: string, value: { id: string }, data: Record<string, unknown>) {
+  await callAdminFn("appwrite-admin", { action: "upsert_document", collection, id: value.id, data });
+}
+
+let unsubscribeExaminerRealtime: (() => void) | null = null;
+let examinerRefreshTimer: ReturnType<typeof setInterval> | null = null;
 
 /* ---------------- LocalStorage Clean Data Helper ---------------- */
 
@@ -241,128 +359,45 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
   initAppwriteSync: async () => {
     try {
       const appwriteUser = await appwrite.getCurrentUser();
-
-      const [usersRes, orgsRes, subsRes] = await Promise.all([
-        appwrite.listDocuments("examiner_users"),
-        appwrite.listDocuments("examiner_organizations"),
-        appwrite.listDocuments("examiner_subscriptions"),
-      ]);
-
-      const liveUsers: ExaminerUser[] = (usersRes.documents as any[]).map((doc) => ({
-        id: doc.$id || doc.id,
-        examinerId: doc.examinerId || doc.id,
-        name: doc.name,
-        email: doc.email,
-        pin: doc.pin,
-        recoveryCode: doc.recoveryCode,
-        organizationId: doc.organizationId,
-        organizationName: doc.organizationName,
-        role: doc.role,
-        status: doc.status || "active",
-        createdAt: doc.createdAt || doc.$createdAt,
-      }));
-
-      const liveOrgs: ExaminerOrganization[] = (orgsRes.documents as any[]).map((doc) => ({
-        id: doc.$id || doc.id,
-        name: doc.name,
-        code: doc.code,
-        country: doc.country || "Ghana",
-        chiefExaminerId: doc.chiefExaminerId,
-        chiefExaminerName: doc.chiefExaminerName,
-        subscriptionPlan: doc.subscriptionPlan || "none",
-        subscriptionStatus: doc.subscriptionStatus || "pending",
-        createdAt: doc.createdAt || doc.$createdAt,
-      }));
-
-      const liveSubs: ExaminerSubscription[] = (subsRes.documents as any[]).map((doc) => ({
-        id: doc.$id || doc.id,
-        organizationId: doc.organizationId,
-        plan: doc.plan,
-        amountUsd: doc.amountUsd,
-        status: doc.status,
-        paymentRef: doc.paymentRef,
-        periodStart: doc.periodStart,
-        periodEnd: doc.periodEnd,
-        createdAt: doc.createdAt || doc.$createdAt,
-      }));
-
-      const updates: Partial<ExaminerState> = {};
-      updates.users = liveUsers;
-      updates.organizations = liveOrgs;
-      updates.subscriptions = liveSubs;
+      const results = await Promise.all(EXAMINER_COLLECTIONS.map((collection) => appwrite.listDocuments(collection)));
+      const byCollection = Object.fromEntries(EXAMINER_COLLECTIONS.map((name, index) => [name, results[index].documents as any[]]));
+      const liveUsers = byCollection.examiner_users.map(userFromDoc);
+      const liveOrgs = byCollection.examiner_organizations.map(orgFromDoc);
+      const liveSubs = byCollection.examiner_subscriptions.map(subscriptionFromDoc);
+      const updates: Partial<ExaminerState> = {
+        users: liveUsers,
+        organizations: liveOrgs,
+        subscriptions: liveSubs,
+        examinations: byCollection.examiner_examinations.map(examinationFromDoc),
+        scripts: byCollection.examiner_submissions.map(payloadDoc<ExamScript>),
+        markingItems: byCollection.examiner_marking_items.map(payloadDoc<MarkingItem>),
+        moderations: byCollection.examiner_moderations.map(payloadDoc<ModerationRecord>),
+        results: byCollection.examiner_results.map(payloadDoc<ExamResult>),
+        auditLogs: byCollection.examiner_audit_logs.map(payloadDoc<ExaminerAuditLog>),
+        feedbacks: byCollection.examiner_feedback.map(payloadDoc<ExaminerFeedback>),
+      };
 
       const current = get().currentExaminer;
-      const activeUserId = appwriteUser?.$id || current?.id || current?.examinerId;
-      if (activeUserId) {
-        const pool = liveUsers.length > 0 ? liveUsers : get().users;
-        const matchingUser = pool.find(
-          (u) =>
-            u.id === activeUserId ||
-            u.examinerId === activeUserId ||
-            (appwriteUser?.email && u.email === appwriteUser.email)
-        );
-        if (matchingUser) {
-          updates.currentExaminer = matchingUser;
-          const orgPool = liveOrgs.length > 0 ? liveOrgs : get().organizations;
-          const matchingOrg = orgPool.find((o) => o.id === matchingUser.organizationId);
-          if (matchingOrg) updates.currentOrganization = matchingOrg;
-
-          const subPool = liveSubs.length > 0 ? liveSubs : get().subscriptions;
-          const matchingSub = subPool.find(
-            (s) => s.organizationId === matchingUser.organizationId && s.status === "active"
-          );
-          if (matchingSub) updates.currentSubscription = matchingSub;
-        }
+      const matchingUser = liveUsers.find((u) =>
+        u.id === appwriteUser?.$id || u.id === current?.id || u.examinerId === current?.examinerId ||
+        Boolean(appwriteUser?.email && u.email === appwriteUser.email));
+      if (matchingUser) {
+        updates.currentExaminer = matchingUser;
+        updates.currentOrganization = liveOrgs.find((o) => o.id === matchingUser.organizationId) || null;
+        updates.currentSubscription = liveSubs.find((sub) => sub.organizationId === matchingUser.organizationId && sub.status === "active") || null;
+        saveStorageItem(STORAGE_SESSION_EXAMINER_KEY, matchingUser);
       }
-
       set(updates);
 
-      // Appwrite Realtime Event Listener
-      try {
-        appwriteClient.subscribe(
-          [
-            `databases.${APPWRITE_DATABASE_ID}.collections.examiner_users.documents`,
-            `databases.${APPWRITE_DATABASE_ID}.collections.examiner_organizations.documents`,
-            `databases.${APPWRITE_DATABASE_ID}.collections.examiner_subscriptions.documents`,
-          ],
-          (response) => {
-            if (response.payload) {
-              const payload = response.payload as any;
-              const isDelete = response.events?.some((event) => event.endsWith(".delete"));
-              if (response.channels.some((c) => c.includes("examiner_users"))) {
-                if (isDelete) {
-                  set({ users: get().users.filter((user) => user.id !== payload.$id) });
-                  return;
-                }
-                const updatedUser: ExaminerUser = {
-                  id: payload.$id || payload.id,
-                  examinerId: payload.examinerId || payload.id,
-                  name: payload.name,
-                  email: payload.email,
-                  pin: payload.pin,
-                  recoveryCode: payload.recoveryCode,
-                  organizationId: payload.organizationId,
-                  organizationName: payload.organizationName,
-                  role: payload.role,
-                  status: payload.status || "active",
-                  createdAt: payload.createdAt || payload.$createdAt,
-                };
-                const existing = get().users.filter((u) => u.id !== updatedUser.id);
-                set({ users: [updatedUser, ...existing] });
-                if (get().currentExaminer?.id === updatedUser.id) {
-                  set({ currentExaminer: updatedUser });
-                }
-              } else if (response.channels.some((c) => c.includes("examiner_organizations"))) {
-                if (isDelete) set({ organizations: get().organizations.filter((org) => org.id !== payload.$id) });
-                else set({ organizations: [{ ...payload, id: payload.$id || payload.id }, ...get().organizations.filter((org) => org.id !== (payload.$id || payload.id))] });
-              } else if (response.channels.some((c) => c.includes("examiner_subscriptions"))) {
-                if (isDelete) set({ subscriptions: get().subscriptions.filter((sub) => sub.id !== payload.$id) });
-                else set({ subscriptions: [{ ...payload, id: payload.$id || payload.id }, ...get().subscriptions.filter((sub) => sub.id !== (payload.$id || payload.id))] });
-              }
-            }
-          }
-        );
-      } catch {}
+      if (unsubscribeExaminerRealtime) unsubscribeExaminerRealtime();
+      unsubscribeExaminerRealtime = null;
+      if (examinerRefreshTimer) clearInterval(examinerRefreshTimer);
+      // The self-hosted reverse proxy does not currently expose Appwrite's realtime
+      // websocket endpoint. Refresh authoritative records frequently so every
+      // dashboard still receives server-side changes without stale resurrection.
+      examinerRefreshTimer = setInterval(() => {
+        void get().initAppwriteSync();
+      }, 10_000);
     } catch (err) {
       console.warn("[Examiner Store] Appwrite live sync notice:", err);
     }
@@ -374,8 +409,8 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
   examinations: loadStorageItem<Examination[]>(STORAGE_EXAMS_KEY, []),
   scripts: loadStorageItem<ExamScript[]>(STORAGE_SCRIPTS_KEY, []),
   markingItems: loadStorageItem<MarkingItem[]>(STORAGE_MARKING_KEY, []),
-  moderations: [],
-  results: [],
+  moderations: loadStorageItem<ModerationRecord[]>(STORAGE_MODERATIONS_KEY, []),
+  results: loadStorageItem<ExamResult[]>(STORAGE_RESULTS_KEY, []),
   auditLogs: loadStorageItem<ExaminerAuditLog[]>(STORAGE_AUDIT_KEY, []),
   feedbacks: loadStorageItem<ExaminerFeedback[]>(STORAGE_FEEDBACK_KEY, []),
 
@@ -510,7 +545,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     return { success: true, user: newUser };
   },
 
-  resetPinWithRecovery: (examinerId, recoveryCode, newPin) => {
+  resetPinWithRecovery: async (examinerId, recoveryCode, newPin) => {
     const normInput = normalizeExaminerId(examinerId);
     const normCode = normalizeCode(recoveryCode);
     const cleanPin = newPin.trim();
@@ -532,13 +567,14 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
     const updatedUsers = [...users];
     updatedUsers[idx] = { ...updatedUsers[idx], pin: cleanPin };
+    await persist("examiner_users", updatedUsers[idx], stripMeta(updatedUsers[idx]));
     saveStorageItem(STORAGE_USERS_KEY, updatedUsers);
     set({ users: updatedUsers });
 
     return { success: true };
   },
 
-  inviteStaff: (name, role, email) => {
+  inviteStaff: async (name, role, email) => {
     const current = get().currentExaminer;
     const org = get().currentOrganization;
     if (!current || !org) {
@@ -548,12 +584,13 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     const newExaminerId = generateExaminerId();
     const recoveryCode = generateRecoveryCode();
 
+    const temporaryPin = String(Math.floor(100000 + Math.random() * 900000));
     const newUser: ExaminerUser = {
       id: generateUserId("usr-ex"),
       examinerId: newExaminerId,
       name: name.trim(),
       email: email?.trim(),
-      pin: "123456",
+      pin: temporaryPin,
       recoveryCode,
       organizationId: org.id,
       organizationName: org.name,
@@ -562,6 +599,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       createdAt: new Date().toISOString(),
     };
 
+    await persist("examiner_users", newUser, stripMeta(newUser));
     const updatedUsers = [newUser, ...get().users];
     saveStorageItem(STORAGE_USERS_KEY, updatedUsers);
     set({ users: updatedUsers });
@@ -570,7 +608,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     return { success: true, user: newUser };
   },
 
-  updateOrganizationSubscription: (orgId, plan, paymentRef, durationMonths = 4) => {
+  updateOrganizationSubscription: async (orgId, plan, paymentRef, durationMonths = 4) => {
     const orgs = get().organizations;
     const orgIdx = orgs.findIndex((o) => o.id === orgId);
 
@@ -608,8 +646,11 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     saveStorageItem(STORAGE_SUBS_KEY, updatedSubs);
     set({ subscriptions: updatedSubs });
 
-    void appwrite.createDocument("examiner_subscriptions", newSub, newSub.id).catch(() => {});
-    void appwrite.updateDocument("examiner_organizations", orgId, { subscriptionPlan: plan, subscriptionStatus: "active" }).catch(() => {});
+    await persist("examiner_subscriptions", newSub, { organization_id: orgId, plan, status: "active", payment_ref: paymentRef, period_start: nowIso, period_end: endIso, created_at: nowIso });
+    if (orgIdx !== -1) {
+      const changedOrg = get().organizations.find((o) => o.id === orgId);
+      if (changedOrg) await persist("examiner_organizations", changedOrg, { name: changedOrg.name, code: changedOrg.code, status: changedOrg.subscriptionStatus, plan, license_seats: changedOrg.licenseSeats || 10, period_end: endIso, created_at: changedOrg.createdAt, updated_at: nowIso, data_json: JSON.stringify(changedOrg) });
+    }
 
     if (get().currentOrganization?.id === orgId) {
       set({ currentSubscription: newSub, currentOrganization: { ...get().currentOrganization!, subscriptionPlan: plan as ExaminerOrganization["subscriptionPlan"], subscriptionStatus: "active" } });
@@ -618,7 +659,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     get().logAction("UPDATE_SUBSCRIPTION", `Updated subscription for org ${orgId} to ${plan} (${paymentRef})`);
   },
 
-  createExamination: (examData) => {
+  createExamination: async (examData) => {
     const newExam: Examination = {
       ...examData,
       id: generateExamId(),
@@ -632,11 +673,12 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     const updatedExams = [newExam, ...get().examinations];
     saveStorageItem(STORAGE_EXAMS_KEY, updatedExams);
     set({ examinations: updatedExams });
+    await persist("examiner_examinations", newExam, { name: newExam.name, code: newExam.code, organization_id: newExam.organizationId, academic_year: newExam.academicYear || "", subject: newExam.subject, status: newExam.status, questions_json: JSON.stringify(newExam.questions), candidates_json: JSON.stringify(newExam.candidates || []), created_at: newExam.createdAt, updated_at: newExam.updatedAt || newExam.createdAt, data_json: JSON.stringify(newExam) });
     get().logAction("CREATE_EXAM", `Created examination ${newExam.name} (${newExam.code})`, newExam.id);
     return newExam;
   },
 
-  updateExaminationStatus: (examId, status) => {
+  updateExaminationStatus: async (examId, status) => {
     const exams = get().examinations;
     const idx = exams.findIndex((e) => e.id === examId);
     if (idx !== -1) {
@@ -644,10 +686,11 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       updated[idx] = { ...updated[idx], status, updatedAt: new Date().toISOString() };
       saveStorageItem(STORAGE_EXAMS_KEY, updated);
       set({ examinations: updated });
+      await persist("examiner_examinations", updated[idx], { name: updated[idx].name, code: updated[idx].code, organization_id: updated[idx].organizationId, academic_year: updated[idx].academicYear || "", subject: updated[idx].subject, status, questions_json: JSON.stringify(updated[idx].questions), candidates_json: JSON.stringify(updated[idx].candidates || []), created_at: updated[idx].createdAt, updated_at: updated[idx].updatedAt || new Date().toISOString(), data_json: JSON.stringify(updated[idx]) });
     }
   },
 
-  addCandidatesToExam: (examId, candidatesList) => {
+  addCandidatesToExam: async (examId, candidatesList) => {
     const exams = get().examinations;
     const idx = exams.findIndex((e) => e.id === examId);
     if (idx !== -1) {
@@ -668,10 +711,11 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       };
       saveStorageItem(STORAGE_EXAMS_KEY, updated);
       set({ examinations: updated });
+      await persist("examiner_examinations", updated[idx], { name: updated[idx].name, code: updated[idx].code, organization_id: updated[idx].organizationId, academic_year: updated[idx].academicYear || "", subject: updated[idx].subject, status: updated[idx].status, questions_json: JSON.stringify(updated[idx].questions), candidates_json: JSON.stringify(updated[idx].candidates || []), created_at: updated[idx].createdAt, updated_at: updated[idx].updatedAt || new Date().toISOString(), data_json: JSON.stringify(updated[idx]) });
     }
   },
 
-  addQuestionsToExam: (examId, questionsList) => {
+  addQuestionsToExam: async (examId, questionsList) => {
     const exams = get().examinations;
     const idx = exams.findIndex((e) => e.id === examId);
     if (idx !== -1) {
@@ -694,10 +738,21 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       };
       saveStorageItem(STORAGE_EXAMS_KEY, updated);
       set({ examinations: updated });
+      await persist("examiner_examinations", updated[idx], { name: updated[idx].name, code: updated[idx].code, organization_id: updated[idx].organizationId, academic_year: updated[idx].academicYear || "", subject: updated[idx].subject, status: updated[idx].status, questions_json: JSON.stringify(updated[idx].questions), candidates_json: JSON.stringify(updated[idx].candidates || []), created_at: updated[idx].createdAt, updated_at: updated[idx].updatedAt || new Date().toISOString(), data_json: JSON.stringify(updated[idx]) });
     }
   },
 
-  submitScannedScript: ({ examId, candidateId, subject, pages, scannedBy }) => {
+  assignExamStaff: async (examId, examinerIds, moderatorIds) => {
+    const exam = get().examinations.find((entry) => entry.id === examId);
+    if (!exam) throw new Error("Examination not found.");
+    const changed = { ...exam, assignedExaminerIds: examinerIds, assignedModeratorIds: moderatorIds, updatedAt: new Date().toISOString() };
+    await persist("examiner_examinations", changed, { name: changed.name, code: changed.code, organization_id: changed.organizationId, academic_year: changed.academicYear || "", subject: changed.subject, status: changed.status, questions_json: JSON.stringify(changed.questions), candidates_json: JSON.stringify(changed.candidates || []), created_at: changed.createdAt, updated_at: changed.updatedAt, data_json: JSON.stringify(changed) });
+    const examinations = get().examinations.map((entry) => entry.id === examId ? changed : entry);
+    saveStorageItem(STORAGE_EXAMS_KEY, examinations);
+    set({ examinations });
+  },
+
+  submitScannedScript: async ({ examId, candidateId, subject, pages, scannedBy }) => {
     const newScript: ExamScript = {
       id: generateScriptId(),
       examId,
@@ -738,6 +793,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         dipaConfidence: 92,
         dipaReasoning: `Matched marking scheme criteria for ${q.title}`,
         dipaSatisfiedCriteria: q.rubrics || ["Criterion matched"],
+        examinerId: q.assignedExaminerId || exam.assignedExaminerIds?.[exam.questions.indexOf(q) % Math.max(exam.assignedExaminerIds?.length || 1, 1)],
         status: "dipa_evaluated",
       }));
 
@@ -759,17 +815,28 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     }
 
     set({ scripts: updatedScripts });
+    await persist("examiner_submissions", newScript, { exam_id: examId, candidate_id: candidateId, pages_json: JSON.stringify(newScript.pages), total_score: 0, status: newScript.status, marked_by: "", created_at: newScript.scannedAt, data_json: JSON.stringify(newScript) });
+    const createdItems = get().markingItems.filter((item) => item.scriptId === newScript.id);
+    await Promise.all(createdItems.map((item) => persist("examiner_marking_items", item, toPayloadData(item, { organization_id: exam?.organizationId || "ORG-DEFAULT", exam_id: item.examId, script_id: item.scriptId, status: item.status }))));
     get().logAction("SUBMIT_SCRIPT", `Scanned script ${newScript.id} for candidate ${candidateId}`, examId);
     return newScript;
   },
 
-  claimMarkingItem: (itemId) => {
+  claimMarkingItem: async (itemId) => {
     const current = get().currentExaminer;
     if (!current) return { success: false, error: "Examiner authentication required." };
 
     const items = get().markingItems;
     const idx = items.findIndex((m) => m.id === itemId);
     if (idx === -1) return { success: false, error: "Marking item not found." };
+    if (items[idx].claimedBy && items[idx].claimedBy !== current.examinerId) {
+      return { success: false, error: `This item is already locked by ${items[idx].claimedBy}.` };
+    }
+    try {
+      await callAdminFn("appwrite-admin", { action: "claim_marking_item", item_id: itemId, examiner_id: current.examinerId });
+    } catch (error: any) {
+      return { success: false, error: error?.message || "Could not lock this marking item." };
+    }
 
     const updated = [...items];
     updated[idx] = {
@@ -781,10 +848,12 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
     saveStorageItem(STORAGE_MARKING_KEY, updated);
     set({ markingItems: updated });
+    const exam = get().examinations.find((entry) => entry.id === updated[idx].examId);
+    await persist("examiner_marking_items", updated[idx], toPayloadData(updated[idx], { organization_id: exam?.organizationId || "ORG-DEFAULT", exam_id: updated[idx].examId, script_id: updated[idx].scriptId, status: updated[idx].status }));
     return { success: true };
   },
 
-  submitExaminerMark: (itemId, mark, comments) => {
+  submitExaminerMark: async (itemId, mark, comments) => {
     const current = get().currentExaminer;
     const items = get().markingItems;
     const idx = items.findIndex((m) => m.id === itemId);
@@ -800,11 +869,13 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       };
       saveStorageItem(STORAGE_MARKING_KEY, updated);
       set({ markingItems: updated });
+      const exam = get().examinations.find((entry) => entry.id === updated[idx].examId);
+      await persist("examiner_marking_items", updated[idx], toPayloadData(updated[idx], { organization_id: exam?.organizationId || "ORG-DEFAULT", exam_id: updated[idx].examId, script_id: updated[idx].scriptId, status: updated[idx].status }));
       get().logAction("SUBMIT_MARK", `Submitted mark ${mark}/${updated[idx].maxMarks} on item ${itemId}`);
     }
   },
 
-  triggerDipaEvaluation: (itemId) => {
+  triggerDipaEvaluation: async (itemId) => {
     const items = get().markingItems;
     const idx = items.findIndex((m) => m.id === itemId);
     if (idx !== -1) {
@@ -816,10 +887,12 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       };
       saveStorageItem(STORAGE_MARKING_KEY, updated);
       set({ markingItems: updated });
+      const exam = get().examinations.find((entry) => entry.id === updated[idx].examId);
+      await persist("examiner_marking_items", updated[idx], toPayloadData(updated[idx], { organization_id: exam?.organizationId || "ORG-DEFAULT", exam_id: updated[idx].examId, script_id: updated[idx].scriptId, status: updated[idx].status }));
     }
   },
 
-  flagUnclearHandwriting: (itemId, reason) => {
+  flagUnclearHandwriting: async (itemId, reason) => {
     const items = get().markingItems;
     const idx = items.findIndex((m) => m.id === itemId);
     if (idx !== -1) {
@@ -831,6 +904,8 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       };
       saveStorageItem(STORAGE_MARKING_KEY, updated);
       set({ markingItems: updated });
+      const exam = get().examinations.find((entry) => entry.id === updated[idx].examId);
+      await persist("examiner_marking_items", updated[idx], toPayloadData(updated[idx], { organization_id: exam?.organizationId || "ORG-DEFAULT", exam_id: updated[idx].examId, script_id: updated[idx].scriptId, status: updated[idx].status }));
     }
   },
 
@@ -936,73 +1011,74 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     });
   },
 
-  submitModeration: (itemId, moderatedMark, comments) => {
+  submitModeration: async (itemId, moderatedMark, comments) => {
     const current = get().currentExaminer;
-    const items = get().markingItems;
-    const idx = items.findIndex((m) => m.id === itemId);
-    if (idx !== -1) {
-      const updated = [...items];
-      updated[idx] = {
-        ...updated[idx],
-        examinerMark: moderatedMark,
-        examinerComments: `[MODERATED] ${comments}`,
-        status: "moderated",
-      };
-      saveStorageItem(STORAGE_MARKING_KEY, updated);
-      set({ markingItems: updated });
-      get().logAction("SUBMIT_MODERATION", `Moderated mark for ${itemId} to ${moderatedMark}`, current?.examinerId);
+    const item = get().markingItems.find((entry) => entry.id === itemId);
+    if (!current || !item) throw new Error("Moderation item was not found.");
+    const exam = get().examinations.find((entry) => entry.id === item.examId);
+    if (exam?.assignedModeratorIds?.length && !exam.assignedModeratorIds.includes(current.examinerId) && current.role !== "chief_examiner" && current.role !== "platform_manager") {
+      throw new Error("This examination is assigned to another moderator.");
     }
+    const changedItem: MarkingItem = { ...item, examinerMark: moderatedMark, examinerComments: `[MODERATED] ${comments}`, status: "moderated" };
+    const record: ModerationRecord = {
+      id: `MOD-${item.id}-${Date.now()}`, examId: item.examId, scriptId: item.scriptId, questionId: item.questionId,
+      originalMark: item.examinerMark ?? item.dipaSuggestedMark ?? 0, moderatedMark, moderatorId: current.examinerId,
+      moderatorName: current.name, comments, status: "pending", createdAt: new Date().toISOString(),
+    };
+    await Promise.all([
+      persist("examiner_marking_items", changedItem, toPayloadData(changedItem, { organization_id: exam?.organizationId || current.organizationId, exam_id: item.examId, script_id: item.scriptId, status: changedItem.status })),
+      persist("examiner_moderations", record, toPayloadData(record, { organization_id: exam?.organizationId || current.organizationId, exam_id: item.examId, status: record.status })),
+    ]);
+    const markingItems = get().markingItems.map((entry) => entry.id === itemId ? changedItem : entry);
+    const moderations = [record, ...get().moderations.filter((entry) => entry.id !== record.id)];
+    saveStorageItem(STORAGE_MARKING_KEY, markingItems);
+    saveStorageItem(STORAGE_MODERATIONS_KEY, moderations);
+    set({ markingItems, moderations });
+    get().logAction("SUBMIT_MODERATION", `Moderated mark for ${itemId} to ${moderatedMark}`, current.examinerId);
   },
 
-  approveModeration: (moderationId) => {
+  approveModeration: async (moderationId) => {
+    const record = get().moderations.find((entry) => entry.id === moderationId);
+    if (!record) throw new Error("Moderation record was not found.");
+    const changed: ModerationRecord = { ...record, status: "approved" };
+    const exam = get().examinations.find((entry) => entry.id === changed.examId);
+    await persist("examiner_moderations", changed, toPayloadData(changed, { organization_id: exam?.organizationId || "ORG-DEFAULT", exam_id: changed.examId, status: changed.status }));
+    const moderations = get().moderations.map((entry) => entry.id === moderationId ? changed : entry);
+    saveStorageItem(STORAGE_MODERATIONS_KEY, moderations);
+    set({ moderations });
     get().logAction("APPROVE_MODERATION", `Approved moderation ${moderationId}`);
   },
 
-  generateExamResults: (examId) => {
-    const exam = get().examinations.find((e) => e.id === examId);
+  generateExamResults: async (examId) => {
+    const exam = get().examinations.find((entry) => entry.id === examId);
     if (!exam) return [];
-
-    const examMarkings = get().markingItems.filter((m) => m.examId === examId);
-    const candidateMap = new Map<string, number>();
-
-    for (const item of examMarkings) {
-      const current = candidateMap.get(item.candidateId) || 0;
-      candidateMap.set(item.candidateId, current + (item.examinerMark ?? item.dipaSuggestedMark ?? 0));
+    const totals = new Map<string, number>();
+    for (const item of get().markingItems.filter((entry) => entry.examId === examId)) {
+      totals.set(item.candidateId, (totals.get(item.candidateId) || 0) + (item.examinerMark ?? item.dipaSuggestedMark ?? 0));
     }
-
-    const maxTotal = exam.questions.reduce((acc, q) => acc + q.maxMarks, 0) || 100;
-    const generated: ExamResult[] = Array.from(candidateMap.entries()).map(([candidateId, totalMark]) => {
-      const pct = Math.round((totalMark / maxTotal) * 100);
-      let grade = "F9";
-      if (pct >= 80) grade = "A1";
-      else if (pct >= 75) grade = "B2";
-      else if (pct >= 70) grade = "B3";
-      else if (pct >= 65) grade = "C4";
-      else if (pct >= 60) grade = "C5";
-      else if (pct >= 55) grade = "C6";
-      else if (pct >= 50) grade = "D7";
-      else if (pct >= 45) grade = "E8";
-
-      return {
-        id: `RES-${candidateId}`,
-        examId,
-        candidateId,
-        candidateName: exam.candidates.find((c) => c.candidateId === candidateId)?.name || candidateId,
-        totalMarks: totalMark,
-        maxPossibleMarks: maxTotal,
-        percentageScore: pct,
-        grade,
-        classRank: 1,
-        status: "generated",
-      };
-    });
-
-    set({ results: generated });
+    const maxTotal = exam.questions.reduce((sum, question) => sum + question.maxMarks, 0) || 100;
+    const generated = Array.from(totals.entries()).map(([candidateId, totalMarks]) => {
+      const percentage = Math.round((totalMarks / maxTotal) * 100);
+      const grade = percentage >= 80 ? "A1" : percentage >= 75 ? "B2" : percentage >= 70 ? "B3" : percentage >= 65 ? "C4" : percentage >= 60 ? "C5" : percentage >= 55 ? "C6" : percentage >= 50 ? "D7" : percentage >= 45 ? "E8" : "F9";
+      return { id: `RES-${examId}-${candidateId}`, examId, candidateId, candidateName: exam.candidates?.find((candidate) => candidate.candidateId === candidateId)?.name || candidateId, subject: exam.subject, totalMarks, maxTotalMarks: maxTotal, maxPossibleMarks: maxTotal, percentage, percentageScore: percentage, grade, status: "generated" as const };
+    }).sort((a, b) => b.totalMarks - a.totalMarks).map((result, index, all) => ({ ...result, classRank: all.findIndex((entry) => entry.totalMarks === result.totalMarks) + 1 }));
+    await Promise.all(generated.map((result) => persist("examiner_results", result, toPayloadData(result, { organization_id: exam.organizationId, exam_id: examId, status: result.status }))));
+    const results = [...get().results.filter((result) => result.examId !== examId), ...generated];
+    saveStorageItem(STORAGE_RESULTS_KEY, results);
+    set({ results });
     return generated;
   },
 
-  approveResultsRelease: (examId) => {
-    get().updateExaminationStatus(examId, "released");
+  approveResultsRelease: async (examId) => {
+    const current = get().currentExaminer;
+    const exam = get().examinations.find((entry) => entry.id === examId);
+    if (!exam) throw new Error("Examination not found.");
+    const releasedAt = new Date().toISOString();
+    const changedResults = get().results.map((result) => result.examId === examId ? { ...result, status: "released" as const, approvedBy: current?.examinerId, approvedAt: releasedAt } : result);
+    await Promise.all(changedResults.filter((result) => result.examId === examId).map((result) => persist("examiner_results", result, toPayloadData(result, { organization_id: exam.organizationId, exam_id: examId, status: result.status }))));
+    saveStorageItem(STORAGE_RESULTS_KEY, changedResults);
+    set({ results: changedResults });
+    await get().updateExaminationStatus(examId, "released");
     get().logAction("RELEASE_RESULTS", `Approved and released results for exam ${examId}`);
   },
 
@@ -1059,7 +1135,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     get().logAction("SEND_NOTICE", `Sent notice to ${userId}: ${subject} - ${message}`);
   },
 
-  submitExaminerFeedback: ({ examinerId, examinerName, organizationName, category, message }) => {
+  submitExaminerFeedback: async ({ examinerId, examinerName, organizationName, category, message }) => {
     const newFb: ExaminerFeedback = {
       id: `EFB-${Date.now()}`,
       examinerId,
@@ -1070,6 +1146,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       status: "open",
       createdAt: new Date().toISOString(),
     };
+    await persist("examiner_feedback", newFb, toPayloadData(newFb, { examiner_id: examinerId, status: newFb.status, created_at: newFb.createdAt }));
     const updated = [newFb, ...get().feedbacks];
     saveStorageItem(STORAGE_FEEDBACK_KEY, updated);
     set({ feedbacks: updated });
@@ -1111,6 +1188,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     const updated = [newLog, ...get().auditLogs];
     saveStorageItem(STORAGE_AUDIT_KEY, updated);
     set({ auditLogs: updated });
+    void persist("examiner_audit_logs", newLog, toPayloadData(newLog, { organization_id: newLog.organizationId || "ORG-SYSTEM", exam_id: newLog.examId || "", action: newLog.action, created_at: newLog.timestamp })).catch((error) => console.error("Could not persist Examiner audit log", error));
   },
 
   logAudit: (action, details, examId) => {

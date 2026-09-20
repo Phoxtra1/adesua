@@ -100,12 +100,12 @@ export default function ExaminerAuth() {
     }
   };
 
-  const handleResetPin = (e: React.FormEvent) => {
+  const handleResetPin = async (e: React.FormEvent) => {
     e.preventDefault();
     setRecError(null);
     setRecSuccess(null);
 
-    const res = resetPinWithRecovery(recId, recCode, newPin);
+    const res = await resetPinWithRecovery(recId, recCode, newPin);
     if (res.success) {
       setRecSuccess("PIN reset successfully! You can now log in with your new PIN.");
       setLoginId(recId);

@@ -312,16 +312,16 @@ const App = () => (
           
           {/* Authenticated Examiner Workspace */}
           <Route path="/examiner/workspace" element={<ExaminerGuard><ExaminerDashboard /></ExaminerGuard>} />
-          <Route path="/examiner/exams" element={<ExaminerGuard allowedRoles={['chief_examiner', 'senior_examiner', 'platform_admin']}><ExamManagement /></ExaminerGuard>} />
+          <Route path="/examiner/exams" element={<ExaminerGuard allowedRoles={['chief_examiner', 'moderator', 'platform_manager']}><ExamManagement /></ExaminerGuard>} />
           <Route path="/examiner/scanner" element={<ExaminerGuard><PhoneScanner /></ExaminerGuard>} />
           <Route path="/examiner/document-scanner" element={<ExaminerGuard><PhoneScanner /></ExaminerGuard>} />
           <Route path="/examiner/batch-upload" element={<ExaminerGuard><BatchUploader /></ExaminerGuard>} />
           <Route path="/examiner/marking" element={<ExaminerGuard><MarkingEngine /></ExaminerGuard>} />
-          <Route path="/examiner/moderation" element={<ExaminerGuard allowedRoles={['chief_examiner', 'senior_examiner', 'platform_admin']}><ModerationWorkspace /></ExaminerGuard>} />
-          <Route path="/examiner/results" element={<ExaminerGuard allowedRoles={['chief_examiner', 'senior_examiner', 'platform_admin']}><ResultsManagement /></ExaminerGuard>} />
-          <Route path="/examiner/subscriptions" element={<ExaminerGuard allowedRoles={['chief_examiner', 'school_admin', 'platform_admin']}><ExaminerSubscriptions /></ExaminerGuard>} />
-          <Route path="/examiner/audit" element={<ExaminerGuard allowedRoles={['chief_examiner', 'senior_examiner', 'platform_admin']}><ExaminerAuditTrail /></ExaminerGuard>} />
-          <Route path="/examiner/admin" element={<ExaminerGuard allowedRoles={['platform_admin']}><ExaminerAdminConsole /></ExaminerGuard>} />
+          <Route path="/examiner/moderation" element={<ExaminerGuard allowedRoles={['chief_examiner', 'moderator', 'platform_manager']}><ModerationWorkspace /></ExaminerGuard>} />
+          <Route path="/examiner/results" element={<ExaminerGuard allowedRoles={['chief_examiner', 'results_officer', 'platform_manager']}><ResultsManagement /></ExaminerGuard>} />
+          <Route path="/examiner/subscriptions" element={<ExaminerGuard allowedRoles={['chief_examiner', 'platform_manager']}><ExaminerSubscriptions /></ExaminerGuard>} />
+          <Route path="/examiner/audit" element={<ExaminerGuard allowedRoles={['chief_examiner', 'moderator', 'platform_manager']}><ExaminerAuditTrail /></ExaminerGuard>} />
+          <Route path="/examiner/admin" element={<ExaminerGuard allowedRoles={['platform_manager']}><ExaminerAdminConsole /></ExaminerGuard>} />
 
           {/* Catch-all Not Found Route */}
           <Route path="*" element={<NotFound />} />

@@ -57,15 +57,15 @@ export default function MarkingEngine() {
   const [claimError, setClaimError] = useState<string | null>(null);
   const testMode = isPlatformTestMode();
 
-  const handleClaim = (itemId: string) => {
+  const handleClaim = async (itemId: string) => {
     setClaimError(null);
-    const res = claimMarkingItem(itemId);
+    const res = await claimMarkingItem(itemId);
     if (!res.success) {
       setClaimError(res.error || "Cannot lock marking item.");
     }
   };
 
-  const handleSubmitMark = (e: React.FormEvent) => {
+  const handleSubmitMark = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeItem) return;
 
@@ -75,8 +75,12 @@ export default function MarkingEngine() {
       return;
     }
 
-    submitExaminerMark(activeItem.id, numMark, comments);
-    alert(`Mark of ${numMark}/${activeItem.maxMarks} submitted successfully!`);
+    try {
+      await submitExaminerMark(activeItem.id, numMark, comments);
+      alert(`Mark of ${numMark}/${activeItem.maxMarks} submitted successfully!`);
+    } catch (error: any) {
+      setClaimError(error?.message || "The mark could not be saved.");
+    }
   };
 
   const handleFlagHandwriting = () => {
@@ -86,8 +90,9 @@ export default function MarkingEngine() {
       "Unclear Handwriting — Student writing is illegible on scanned script. Flagged for manual verification before results approval."
     );
     if (reason !== null) {
-      flagUnclearHandwriting(activeItem.id, reason);
-      alert("Script flagged as Unclear Handwriting! Sent to Results Release section for review.");
+      void flagUnclearHandwriting(activeItem.id, reason)
+        .then(() => alert("Script flagged as Unclear Handwriting! Sent to Results Release section for review."))
+        .catch((error) => setClaimError(error?.message || "The handwriting flag could not be saved."));
     }
   };
 

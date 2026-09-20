@@ -841,20 +841,20 @@ async function main() {
       ]
     },
     {
-      id: 'examiner_profiles',
-      name: 'Examiner Profiles',
+      id: 'examiner_users',
+      name: 'Examiner Users',
       attrs: [
-        { type: 'str', key: 'examiner_id', size: 255 },
+        { type: 'str', key: 'examinerId', size: 255 },
         { type: 'str', key: 'name', size: 255 },
         { type: 'str', key: 'email', size: 255 },
-        { type: 'str', key: 'phone', size: 100 },
         { type: 'str', key: 'role', size: 100 },
         { type: 'str', key: 'status', size: 100 },
-        { type: 'str', key: 'pin_hash', size: 255 },
-        { type: 'str', key: 'recovery_code', size: 255 },
-        { type: 'str', key: 'organization_id', size: 255 },
-        { type: 'str', key: 'created_at', size: 255 },
-        { type: 'str', key: 'updated_at', size: 255 }
+        { type: 'str', key: 'pin', size: 255 },
+        { type: 'str', key: 'recoveryCode', size: 255 },
+        { type: 'str', key: 'organizationId', size: 255 },
+        { type: 'str', key: 'organizationName', size: 255 },
+        { type: 'str', key: 'createdAt', size: 255 },
+        { type: 'str', key: 'updatedAt', size: 255 }
       ]
     },
     {
@@ -868,7 +868,8 @@ async function main() {
         { type: 'int', key: 'license_seats', defaultVal: 10 },
         { type: 'str', key: 'period_end', size: 255 },
         { type: 'str', key: 'created_at', size: 255 },
-        { type: 'str', key: 'updated_at', size: 255 }
+        { type: 'str', key: 'updated_at', size: 255 },
+        { type: 'text', key: 'data_json' }
       ]
     },
     {
@@ -884,7 +885,8 @@ async function main() {
         { type: 'text', key: 'questions_json' },
         { type: 'text', key: 'candidates_json' },
         { type: 'str', key: 'created_at', size: 255 },
-        { type: 'str', key: 'updated_at', size: 255 }
+        { type: 'str', key: 'updated_at', size: 255 },
+        { type: 'text', key: 'data_json' }
       ]
     },
     {
@@ -897,7 +899,8 @@ async function main() {
         { type: 'float', key: 'total_score', defaultVal: 0 },
         { type: 'str', key: 'status', size: 100 },
         { type: 'str', key: 'marked_by', size: 255 },
-        { type: 'str', key: 'created_at', size: 255 }
+        { type: 'str', key: 'created_at', size: 255 },
+        { type: 'text', key: 'data_json' }
       ]
     },
     {
@@ -974,7 +977,8 @@ async function main() {
         { type: 'str', key: 'payment_ref', size: 255 },
         { type: 'str', key: 'period_start', size: 255 },
         { type: 'str', key: 'period_end', size: 255 },
-        { type: 'str', key: 'created_at', size: 255 }
+        { type: 'str', key: 'created_at', size: 255 },
+        { type: 'float', key: 'amount_usd', defaultVal: 0 }
       ]
     }
   ];

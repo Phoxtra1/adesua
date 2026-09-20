@@ -34,24 +34,17 @@ export default function BatchUploader() {
     }
   };
 
-  const handleProcessSelectedFiles = () => {
+  const handleProcessSelectedFiles = async () => {
     if (!activeExam || selectedFiles.length === 0) return;
     setUploading(true);
     setProgress(15);
-
-    const interval = setInterval(() => {
-      setProgress((p) => {
-        if (p >= 100) {
-          clearInterval(interval);
-          setUploading(false);
-
-          // Submit batch files to store
-          const newProcessed = selectedFiles.map((file, idx) => {
+    try {
+          const newProcessed = await Promise.all(selectedFiles.map(async (file, idx) => {
             const candidate = activeExam.candidates[idx % (activeExam.candidates.length || 1)];
             const candId = candidate?.candidateId || `AD26-00${47 + idx}`;
 
             // Read file object & submit
-            const s = submitScannedScript({
+             const s = await submitScannedScript({
               examId: activeExam.id,
               candidateId: candId,
               subject: activeExam.subject,
@@ -66,15 +59,16 @@ export default function BatchUploader() {
               status: "Validated & Queued",
               pages: 1,
             };
-          });
+           }));
 
           setProcessedBatch(newProcessed);
           setSelectedFiles([]);
-          return 100;
-        }
-        return p + 25;
-      });
-    }, 400);
+          setProgress(100);
+    } catch (error: any) {
+      alert(error?.message || "The batch could not be saved.");
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (

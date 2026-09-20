@@ -37,9 +37,13 @@ export default function ResultsManagement() {
 
   useEffect(() => {
     if (selectedExamId) {
-      generateExamResults(selectedExamId);
+      void generateExamResults(selectedExamId);
     }
   }, [selectedExamId, generateExamResults]);
+
+  useEffect(() => {
+    if (!selectedExamId && examinations[0]?.id) setSelectedExamId(examinations[0].id);
+  }, [examinations, selectedExamId]);
 
   const examResults = results.filter((r) => r.examId === selectedExamId);
   const isReleased = activeExam?.status === "released";
@@ -77,7 +81,7 @@ export default function ResultsManagement() {
             className="bg-[#5B3E96] hover:bg-[#422D70] text-white font-bold text-xs rounded-xl shadow-xs"
             onClick={() => {
               if (confirm("Are you sure you want to officially release these examination results?")) {
-                approveResultsRelease(selectedExamId);
+                 void approveResultsRelease(selectedExamId).catch((error) => alert(error?.message || "Results could not be released."));
               }
             }}
           >
