@@ -1029,71 +1029,72 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
   submitModeration: async (itemId, moderatedMark, comments) => {
     const current = get().currentExaminer;
-    const items = get().markingItems;
-    const idx = items.findIndex((m) => m.id === itemId);
-    if (idx !== -1) {
-      const updated = [...items];
-      updated[idx] = {
-        ...updated[idx],
-        examinerMark: moderatedMark,
-        examinerComments: `[MODERATED] ${comments}`,
-        status: "moderated",
-      };
-      saveStorageItem(STORAGE_MARKING_KEY, updated);
-      set({ markingItems: updated });
-      get().logAction("SUBMIT_MODERATION", `Moderated mark for ${itemId} to ${moderatedMark}`, current?.examinerId);
+    const item = get().markingItems.find((entry) => entry.id === itemId);
+    if (!current || !item) throw new Error("Moderation item was not found.");
+    const exam = get().examinations.find((entry) => entry.id === item.examId);
+    if (exam?.assignedModeratorIds?.length && !exam.assignedModeratorIds.includes(current.examinerId) && current.role !== "chief_examiner" && current.role !== "platform_manager") {
+      throw new Error("This examination is assigned to another moderator.");
     }
+    const changedItem: MarkingItem = { ...item, examinerMark: moderatedMark, examinerComments: `[MODERATED] ${comments}`, status: "moderated" };
+    const record: ModerationRecord = {
+      id: `MOD-${item.id}-${Date.now()}`, examId: item.examId, scriptId: item.scriptId, questionId: item.questionId,
+      originalMark: item.examinerMark ?? item.dipaSuggestedMark ?? 0, moderatedMark, moderatorId: current.examinerId,
+      moderatorName: current.name, comments, status: "pending", createdAt: new Date().toISOString(),
+    };
+    await Promise.all([
+      persist("examiner_marking_items", changedItem, toPayloadData(changedItem, { organization_id: exam?.organizationId || current.organizationId, exam_id: item.examId, script_id: item.scriptId, status: changedItem.status })),
+      persist("examiner_moderations", record, toPayloadData(record, { organization_id: exam?.organizationId || current.organizationId, exam_id: item.examId, status: record.status })),
+    ]);
+    const markingItems = get().markingItems.map((entry) => entry.id === itemId ? changedItem : entry);
+    const moderations = [record, ...get().moderations.filter((entry) => entry.id !== record.id)];
+    saveStorageItem(STORAGE_MARKING_KEY, markingItems);
+    saveStorageItem(STORAGE_MODERATIONS_KEY, moderations);
+    set({ markingItems, moderations });
+    get().logAction("SUBMIT_MODERATION", `Moderated mark for ${itemId} to ${moderatedMark}`, current.examinerId);
   },
 
   approveModeration: async (moderationId) => {
+    const record = get().moderations.find((entry) => entry.id === moderationId);
+    if (!record) throw new Error("Moderation record was not found.");
+    const changed: ModerationRecord = { ...record, status: "approved" };
+    const exam = get().examinations.find((entry) => entry.id === changed.examId);
+    await persist("examiner_moderations", changed, toPayloadData(changed, { organization_id: exam?.organizationId || "ORG-DEFAULT", exam_id: changed.examId, status: changed.status }));
+    const moderations = get().moderations.map((entry) => entry.id === moderationId ? changed : entry);
+    saveStorageItem(STORAGE_MODERATIONS_KEY, moderations);
+    set({ moderations });
     get().logAction("APPROVE_MODERATION", `Approved moderation ${moderationId}`);
   },
 
   generateExamResults: async (examId) => {
-    const exam = get().examinations.find((e) => e.id === examId);
+    const exam = get().examinations.find((entry) => entry.id === examId);
     if (!exam) return [];
-
-    const examMarkings = get().markingItems.filter((m) => m.examId === examId);
-    const candidateMap = new Map<string, number>();
-
-    for (const item of examMarkings) {
-      const current = candidateMap.get(item.candidateId) || 0;
-      candidateMap.set(item.candidateId, current + (item.examinerMark ?? item.dipaSuggestedMark ?? 0));
+    const totals = new Map<string, number>();
+    for (const item of get().markingItems.filter((entry) => entry.examId === examId)) {
+      totals.set(item.candidateId, (totals.get(item.candidateId) || 0) + (item.examinerMark ?? item.dipaSuggestedMark ?? 0));
     }
-
-    const maxTotal = exam.questions.reduce((acc, q) => acc + q.maxMarks, 0) || 100;
-    const generated: ExamResult[] = Array.from(candidateMap.entries()).map(([candidateId, totalMark]) => {
-      const pct = Math.round((totalMark / maxTotal) * 100);
-      let grade = "F9";
-      if (pct >= 80) grade = "A1";
-      else if (pct >= 75) grade = "B2";
-      else if (pct >= 70) grade = "B3";
-      else if (pct >= 65) grade = "C4";
-      else if (pct >= 60) grade = "C5";
-      else if (pct >= 55) grade = "C6";
-      else if (pct >= 50) grade = "D7";
-      else if (pct >= 45) grade = "E8";
-
-      return {
-        id: `RES-${candidateId}`,
-        examId,
-        candidateId,
-        candidateName: exam.candidates.find((c) => c.candidateId === candidateId)?.name || candidateId,
-        totalMarks: totalMark,
-        maxPossibleMarks: maxTotal,
-        percentageScore: pct,
-        grade,
-        classRank: 1,
-        status: "generated",
-      };
-    });
-
-    set({ results: generated });
+    const maxTotal = exam.questions.reduce((sum, question) => sum + question.maxMarks, 0) || 100;
+    const generated = Array.from(totals.entries()).map(([candidateId, totalMarks]) => {
+      const percentage = Math.round((totalMarks / maxTotal) * 100);
+      const grade = percentage >= 80 ? "A1" : percentage >= 75 ? "B2" : percentage >= 70 ? "B3" : percentage >= 65 ? "C4" : percentage >= 60 ? "C5" : percentage >= 55 ? "C6" : percentage >= 50 ? "D7" : percentage >= 45 ? "E8" : "F9";
+      return { id: `RES-${examId}-${candidateId}`, examId, candidateId, candidateName: exam.candidates?.find((candidate) => candidate.candidateId === candidateId)?.name || candidateId, subject: exam.subject, totalMarks, maxTotalMarks: maxTotal, maxPossibleMarks: maxTotal, percentage, percentageScore: percentage, grade, status: "generated" as const };
+    }).sort((a, b) => b.totalMarks - a.totalMarks).map((result, index, all) => ({ ...result, classRank: all.findIndex((entry) => entry.totalMarks === result.totalMarks) + 1 }));
+    await Promise.all(generated.map((result) => persist("examiner_results", result, toPayloadData(result, { organization_id: exam.organizationId, exam_id: examId, status: result.status }))));
+    const results = [...get().results.filter((result) => result.examId !== examId), ...generated];
+    saveStorageItem(STORAGE_RESULTS_KEY, results);
+    set({ results });
     return generated;
   },
 
   approveResultsRelease: async (examId) => {
-    get().updateExaminationStatus(examId, "released");
+    const current = get().currentExaminer;
+    const exam = get().examinations.find((entry) => entry.id === examId);
+    if (!exam) throw new Error("Examination not found.");
+    const releasedAt = new Date().toISOString();
+    const changedResults = get().results.map((result) => result.examId === examId ? { ...result, status: "released" as const, approvedBy: current?.examinerId, approvedAt: releasedAt } : result);
+    await Promise.all(changedResults.filter((result) => result.examId === examId).map((result) => persist("examiner_results", result, toPayloadData(result, { organization_id: exam.organizationId, exam_id: examId, status: result.status }))));
+    saveStorageItem(STORAGE_RESULTS_KEY, changedResults);
+    set({ results: changedResults });
+    await get().updateExaminationStatus(examId, "released");
     get().logAction("RELEASE_RESULTS", `Approved and released results for exam ${examId}`);
   },
 
@@ -1161,6 +1162,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       status: "open",
       createdAt: new Date().toISOString(),
     };
+    await persist("examiner_feedback", newFb, toPayloadData(newFb, { examiner_id: examinerId, status: newFb.status, created_at: newFb.createdAt }));
     const updated = [newFb, ...get().feedbacks];
     saveStorageItem(STORAGE_FEEDBACK_KEY, updated);
     set({ feedbacks: updated });
@@ -1202,6 +1204,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     const updated = [newLog, ...get().auditLogs];
     saveStorageItem(STORAGE_AUDIT_KEY, updated);
     set({ auditLogs: updated });
+    void persist("examiner_audit_logs", newLog, toPayloadData(newLog, { organization_id: newLog.organizationId || "ORG-SYSTEM", exam_id: newLog.examId || "", action: newLog.action, created_at: newLog.timestamp })).catch((error) => console.error("Could not persist Examiner audit log", error));
   },
 
   logAudit: (action, details, examId) => {
