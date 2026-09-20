@@ -831,6 +831,9 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     }
 
     set({ scripts: updatedScripts });
+    await persist("examiner_submissions", newScript, { exam_id: examId, candidate_id: candidateId, pages_json: JSON.stringify(newScript.pages), total_score: 0, status: newScript.status, marked_by: "", created_at: newScript.scannedAt, data_json: JSON.stringify(newScript) });
+    const createdItems = get().markingItems.filter((item) => item.scriptId === newScript.id);
+    await Promise.all(createdItems.map((item) => persist("examiner_marking_items", item, toPayloadData(item, { organization_id: exam?.organizationId || "ORG-DEFAULT", exam_id: item.examId, script_id: item.scriptId, status: item.status }))));
     get().logAction("SUBMIT_SCRIPT", `Scanned script ${newScript.id} for candidate ${candidateId}`, examId);
     return newScript;
   },
@@ -842,6 +845,14 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     const items = get().markingItems;
     const idx = items.findIndex((m) => m.id === itemId);
     if (idx === -1) return { success: false, error: "Marking item not found." };
+    if (items[idx].claimedBy && items[idx].claimedBy !== current.examinerId) {
+      return { success: false, error: `This item is already locked by ${items[idx].claimedBy}.` };
+    }
+    try {
+      await callAdminFn("appwrite-admin", { action: "claim_marking_item", item_id: itemId, examiner_id: current.examinerId });
+    } catch (error: any) {
+      return { success: false, error: error?.message || "Could not lock this marking item." };
+    }
 
     const updated = [...items];
     updated[idx] = {
@@ -853,6 +864,8 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
     saveStorageItem(STORAGE_MARKING_KEY, updated);
     set({ markingItems: updated });
+    const exam = get().examinations.find((entry) => entry.id === updated[idx].examId);
+    await persist("examiner_marking_items", updated[idx], toPayloadData(updated[idx], { organization_id: exam?.organizationId || "ORG-DEFAULT", exam_id: updated[idx].examId, script_id: updated[idx].scriptId, status: updated[idx].status }));
     return { success: true };
   },
 
@@ -872,6 +885,8 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       };
       saveStorageItem(STORAGE_MARKING_KEY, updated);
       set({ markingItems: updated });
+      const exam = get().examinations.find((entry) => entry.id === updated[idx].examId);
+      await persist("examiner_marking_items", updated[idx], toPayloadData(updated[idx], { organization_id: exam?.organizationId || "ORG-DEFAULT", exam_id: updated[idx].examId, script_id: updated[idx].scriptId, status: updated[idx].status }));
       get().logAction("SUBMIT_MARK", `Submitted mark ${mark}/${updated[idx].maxMarks} on item ${itemId}`);
     }
   },
@@ -888,6 +903,8 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       };
       saveStorageItem(STORAGE_MARKING_KEY, updated);
       set({ markingItems: updated });
+      const exam = get().examinations.find((entry) => entry.id === updated[idx].examId);
+      await persist("examiner_marking_items", updated[idx], toPayloadData(updated[idx], { organization_id: exam?.organizationId || "ORG-DEFAULT", exam_id: updated[idx].examId, script_id: updated[idx].scriptId, status: updated[idx].status }));
     }
   },
 
@@ -903,6 +920,8 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       };
       saveStorageItem(STORAGE_MARKING_KEY, updated);
       set({ markingItems: updated });
+      const exam = get().examinations.find((entry) => entry.id === updated[idx].examId);
+      await persist("examiner_marking_items", updated[idx], toPayloadData(updated[idx], { organization_id: exam?.organizationId || "ORG-DEFAULT", exam_id: updated[idx].examId, script_id: updated[idx].scriptId, status: updated[idx].status }));
     }
   },
 
