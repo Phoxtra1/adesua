@@ -62,31 +62,29 @@ export function BookForm({
     try {
       const bucket = isCover ? BUCKET_COVERS : BUCKET_MATERIALS;
 
-      let error: any = null;
-      let data: any = null;
-      try {
-        data = await appwrite.uploadFile(bucket, file, ID.unique());
-      } catch (e) {
-        error = e;
-      }
-
-      if (error) {
-        console.warn("Storage upload notice:", error?.message || error);
-      }
-
+      const data = await appwrite.uploadFile(bucket, file, ID.unique());
       const publicUrl = data ? appwrite.getFileViewUrl(bucket, data.$id) : "";
-      const finalUrl = publicUrl || file.name;
+      if (!publicUrl) throw new Error("The file did not reach storage.");
+
+      // Storage links carry no extension, so the original file name travels
+      // with the link — the reader needs it to pick EPUB / PDF / Word.
+      const namedUrl = `${publicUrl}${publicUrl.includes("?") ? "&" : "?"}name=${encodeURIComponent(file.name)}`;
 
       if (isCover) {
-        setCoverUrl(finalUrl);
-        toast.success(`Cover "${file.name}" uploaded & re-attached successfully!`);
+        setCoverUrl(publicUrl);
+        toast.success(`Cover "${file.name}" uploaded successfully.`);
       } else {
-        setFileUrl(finalUrl);
-        setFileName(file.name);
-        toast.success(`File "${file.name}" uploaded & re-attached successfully!`);
+        setFileUrl(namedUrl);
+        setFileName(namedUrl);
+        toast.success(`"${file.name}" uploaded and ready to read.`);
       }
     } catch (err: any) {
-      toast.error(`Upload failed: ${err?.message || err}`);
+      if (isCover) setCoverUrl("");
+      else {
+        setFileUrl("");
+        setFileName("");
+      }
+      toast.error(err?.message || `"${file.name}" could not be uploaded. Please try again.`);
     }
   };
 
