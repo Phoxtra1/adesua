@@ -29,6 +29,13 @@ const COLLECTIONS = new Set([
   "examiner_organizations",
   "examiner_subscriptions",
   "examiner_feedback",
+  "examiner_examinations",
+  "examiner_submissions",
+  "examiner_marking_items",
+  "examiner_marking_claims",
+  "examiner_moderations",
+  "examiner_results",
+  "examiner_audit_logs",
   "user_feedback",
 ]);
 
@@ -173,6 +180,28 @@ Deno.serve(async (req) => {
         return json({ error: created.message || "Appwrite rejected the document." }, 400);
       }
       return json({ ok: true, id, created: true });
+    }
+
+    if (action === "claim_marking_item") {
+      const itemId = String(body.item_id ?? "").trim();
+      const examinerId = String(body.examiner_id ?? "").trim();
+      if (!itemId || !examinerId) return json({ error: "item_id and examiner_id are required" }, 400);
+
+      const claimedAt = new Date().toISOString();
+      const claim = await aw(docsPath("examiner_marking_claims"), {
+        method: "POST",
+        body: JSON.stringify({ documentId: itemId, data: { item_id: itemId, examiner_id: examinerId, claimed_at: claimedAt } }),
+      });
+      if (!claim.ok) {
+        if (claim.status === 409) {
+          const existing = await aw(`${docsPath("examiner_marking_claims")}/${itemId}`);
+          const owner = String(existing.payload?.examiner_id ?? "another examiner");
+          if (owner === examinerId) return json({ ok: true, examiner_id: owner, claimed_at: existing.payload?.claimed_at });
+          return json({ error: `This item is already locked by ${owner}.` }, 409);
+        }
+        return json({ error: claim.message || "Could not lock this marking item." }, 400);
+      }
+      return json({ ok: true, examiner_id: examinerId, claimed_at: claimedAt });
     }
 
     if (action === "delete_document") {

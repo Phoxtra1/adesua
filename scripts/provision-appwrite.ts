@@ -901,6 +901,70 @@ async function main() {
       ]
     },
     {
+      id: 'examiner_marking_items',
+      name: 'Examiner Marking Items',
+      attrs: [
+        { type: 'str', key: 'organization_id', size: 255 },
+        { type: 'str', key: 'exam_id', size: 255 },
+        { type: 'str', key: 'script_id', size: 255 },
+        { type: 'str', key: 'status', size: 100 },
+        { type: 'text', key: 'data_json' },
+        { type: 'str', key: 'updated_at', size: 255 }
+      ]
+    },
+    {
+      id: 'examiner_marking_claims',
+      name: 'Examiner Marking Claims',
+      attrs: [
+        { type: 'str', key: 'item_id', size: 255 },
+        { type: 'str', key: 'examiner_id', size: 255 },
+        { type: 'str', key: 'claimed_at', size: 255 }
+      ]
+    },
+    {
+      id: 'examiner_moderations',
+      name: 'Examiner Moderations',
+      attrs: [
+        { type: 'str', key: 'organization_id', size: 255 },
+        { type: 'str', key: 'exam_id', size: 255 },
+        { type: 'str', key: 'status', size: 100 },
+        { type: 'text', key: 'data_json' },
+        { type: 'str', key: 'updated_at', size: 255 }
+      ]
+    },
+    {
+      id: 'examiner_results',
+      name: 'Examiner Results',
+      attrs: [
+        { type: 'str', key: 'organization_id', size: 255 },
+        { type: 'str', key: 'exam_id', size: 255 },
+        { type: 'str', key: 'status', size: 100 },
+        { type: 'text', key: 'data_json' },
+        { type: 'str', key: 'updated_at', size: 255 }
+      ]
+    },
+    {
+      id: 'examiner_audit_logs',
+      name: 'Examiner Audit Logs',
+      attrs: [
+        { type: 'str', key: 'organization_id', size: 255 },
+        { type: 'str', key: 'exam_id', size: 255 },
+        { type: 'str', key: 'action', size: 255 },
+        { type: 'text', key: 'data_json' },
+        { type: 'str', key: 'created_at', size: 255 }
+      ]
+    },
+    {
+      id: 'examiner_feedback',
+      name: 'Examiner Feedback',
+      attrs: [
+        { type: 'str', key: 'examiner_id', size: 255 },
+        { type: 'str', key: 'status', size: 100 },
+        { type: 'text', key: 'data_json' },
+        { type: 'str', key: 'created_at', size: 255 }
+      ]
+    },
+    {
       id: 'examiner_subscriptions',
       name: 'Examiner Subscriptions',
       attrs: [
