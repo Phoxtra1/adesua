@@ -1,6 +1,7 @@
 import { useNavigate, Navigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
+import { appwrite } from "@/lib/appwrite";
 import { Logo } from "@/components/site/Logo";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
