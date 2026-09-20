@@ -46,6 +46,7 @@ import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
 import { INSTITUTION_CATEGORIES } from "@/lib/institutionCategories";
 import { DipaQuotaBanner } from "@/components/admin/DipaQuotaBanner";
+import { InstitutionImage } from "@/components/institution/InstitutionImage";
 import type { InstitutionIntelRecord, DetectionType, IntelStatus, Institution } from "@/lib/types";
 
 export default function AdminInstitutions() {
@@ -187,7 +188,7 @@ export default function AdminInstitutions() {
       category: category as Institution["category"],
       fees: estimatedCost,
       website,
-      cover: cover || "https://images.unsplash.com/photo-1562774053-701939374585?w=800&auto=format&fit=crop&q=60",
+      cover: cover || activeInst?.cover || undefined,
       description: campusDescription,
       programs: availablePrograms,
       requirements: entryRequirements,
@@ -578,16 +579,7 @@ ${rec.entryRequirements}`;
                     <tr key={inst.id} className="border-b hover:bg-slate-50/50 transition-colors">
                       <td className="p-4">
                         <div className="flex items-center gap-3">
-                          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-slate-100 border border-slate-200">
-                            <img
-                              src={inst.cover && inst.cover.trim() !== "" ? inst.cover : "https://images.unsplash.com/photo-1562774053-701939374585?w=800&auto=format&fit=crop&q=60"}
-                              alt={inst.name}
-                              className="h-full w-full object-cover"
-                              onError={(e) => {
-                                (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1562774053-701939374585?w=800&auto=format&fit=crop&q=60";
-                              }}
-                            />
-                          </div>
+                          <InstitutionImage src={inst.cover} alt={inst.name} className="h-10 w-10 shrink-0 rounded-lg border" />
                           <div>
                             <p className="font-bold text-slate-800">{inst.name}</p>
                             {inst.website && (

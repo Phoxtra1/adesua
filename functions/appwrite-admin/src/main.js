@@ -7,6 +7,10 @@ const COLLECTIONS = new Set([
   'opportunities',
   'institutions',
   'announcements',
+  'examiner_users',
+  'examiner_organizations',
+  'examiner_subscriptions',
+  'examiner_feedback',
 ]);
 
 function createDbClient(endpoint, project, apiKey, dbId) {
@@ -211,8 +215,11 @@ export default async ({ req, res, log, error }) => {
     if (!COLLECTIONS.has(collection)) return res.json({ error: 'unsupported collection' }, 400);
     if (!id) return res.json({ error: 'id is required' }, 400);
 
+    const existing = await db.getDocument(collection, id);
+    if (!existing) return res.json({ ok: true, id, already_absent: true });
     const ok = await db.deleteDocument(collection, id);
-    return res.json({ ok: true, id, already_absent: !ok });
+    if (!ok) return res.json({ error: 'Appwrite rejected the delete.' }, 400);
+    return res.json({ ok: true, id, already_absent: false });
   }
 
   return res.json({ error: `unknown action: ${action || '(none)'}` }, 400);
