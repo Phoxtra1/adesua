@@ -744,12 +744,22 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
   assignExamStaff: async (examId, examinerIds, moderatorIds) => {
     const exam = get().examinations.find((entry) => entry.id === examId);
+    const current = get().currentExaminer;
     if (!exam) throw new Error("Examination not found.");
     const changed = { ...exam, assignedExaminerIds: examinerIds, assignedModeratorIds: moderatorIds, updatedAt: new Date().toISOString() };
-    await persist("examiner_examinations", changed, { name: changed.name, code: changed.code, organization_id: changed.organizationId, academic_year: changed.academicYear || "", subject: changed.subject, status: changed.status, questions_json: JSON.stringify(changed.questions), candidates_json: JSON.stringify(changed.candidates || []), created_at: changed.createdAt, updated_at: changed.updatedAt, data_json: JSON.stringify(changed) });
+    const examItems = get().markingItems.filter((item) => item.examId === examId);
+    const itemAssignments = examinerIds.length > 0
+      ? examItems.map((item, index) => ({ item_id: item.id, examiner_id: examinerIds[index % examinerIds.length] }))
+      : [];
+    await callAdminFn("appwrite-admin", { action: "assign_exam_staff", exam_id: examId, examiner_ids: examinerIds, moderator_ids: moderatorIds, item_assignments: itemAssignments, actor_id: current?.examinerId || "SYSTEM", actor_name: current?.name || "System Administrator", actor_role: current?.role || "platform_manager" });
     const examinations = get().examinations.map((entry) => entry.id === examId ? changed : entry);
+    const markingItems = get().markingItems.map((item) => {
+      const assignment = itemAssignments.find((entry) => entry.item_id === item.id);
+      return assignment ? { ...item, examinerId: assignment.examiner_id } : item;
+    });
     saveStorageItem(STORAGE_EXAMS_KEY, examinations);
-    set({ examinations });
+    saveStorageItem(STORAGE_MARKING_KEY, markingItems);
+    set({ examinations, markingItems });
   },
 
   submitScannedScript: async ({ examId, candidateId, subject, pages, scannedBy }) => {
@@ -855,6 +865,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
   submitExaminerMark: async (itemId, mark, comments) => {
     const current = get().currentExaminer;
+    if (!current) throw new Error("Examiner authentication required.");
     const items = get().markingItems;
     const idx = items.findIndex((m) => m.id === itemId);
     if (idx !== -1) {
@@ -867,11 +878,10 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         markedAt: new Date().toISOString(),
         examinerId: current?.examinerId || updated[idx].examinerId,
       };
+      const exam = get().examinations.find((entry) => entry.id === updated[idx].examId);
+      await callAdminFn("appwrite-admin", { action: "submit_examiner_mark", item_id: itemId, examiner_id: current.examinerId, mark, comments: comments || "", organization_id: exam?.organizationId || current.organizationId, actor_name: current.name });
       saveStorageItem(STORAGE_MARKING_KEY, updated);
       set({ markingItems: updated });
-      const exam = get().examinations.find((entry) => entry.id === updated[idx].examId);
-      await persist("examiner_marking_items", updated[idx], toPayloadData(updated[idx], { organization_id: exam?.organizationId || "ORG-DEFAULT", exam_id: updated[idx].examId, script_id: updated[idx].scriptId, status: updated[idx].status }));
-      get().logAction("SUBMIT_MARK", `Submitted mark ${mark}/${updated[idx].maxMarks} on item ${itemId}`);
     }
   },
 
@@ -1020,33 +1030,30 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       throw new Error("This examination is assigned to another moderator.");
     }
     const changedItem: MarkingItem = { ...item, examinerMark: moderatedMark, examinerComments: `[MODERATED] ${comments}`, status: "moderated" };
-    const record: ModerationRecord = {
+    const response = await callAdminFn<{ moderation: ModerationRecord }>("appwrite-admin", { action: "submit_moderation", item_id: itemId, moderator_id: current.examinerId, moderated_mark: moderatedMark, comments, organization_id: exam?.organizationId || current.organizationId, actor_name: current.name });
+    const record: ModerationRecord = response.moderation || {
       id: `MOD-${item.id}-${Date.now()}`, examId: item.examId, scriptId: item.scriptId, questionId: item.questionId,
       originalMark: item.examinerMark ?? item.dipaSuggestedMark ?? 0, moderatedMark, moderatorId: current.examinerId,
       moderatorName: current.name, comments, status: "pending", createdAt: new Date().toISOString(),
     };
-    await Promise.all([
-      persist("examiner_marking_items", changedItem, toPayloadData(changedItem, { organization_id: exam?.organizationId || current.organizationId, exam_id: item.examId, script_id: item.scriptId, status: changedItem.status })),
-      persist("examiner_moderations", record, toPayloadData(record, { organization_id: exam?.organizationId || current.organizationId, exam_id: item.examId, status: record.status })),
-    ]);
     const markingItems = get().markingItems.map((entry) => entry.id === itemId ? changedItem : entry);
     const moderations = [record, ...get().moderations.filter((entry) => entry.id !== record.id)];
     saveStorageItem(STORAGE_MARKING_KEY, markingItems);
     saveStorageItem(STORAGE_MODERATIONS_KEY, moderations);
     set({ markingItems, moderations });
-    get().logAction("SUBMIT_MODERATION", `Moderated mark for ${itemId} to ${moderatedMark}`, current.examinerId);
   },
 
   approveModeration: async (moderationId) => {
+    const current = get().currentExaminer;
+    if (!current) throw new Error("Examiner authentication required.");
     const record = get().moderations.find((entry) => entry.id === moderationId);
     if (!record) throw new Error("Moderation record was not found.");
     const changed: ModerationRecord = { ...record, status: "approved" };
     const exam = get().examinations.find((entry) => entry.id === changed.examId);
-    await persist("examiner_moderations", changed, toPayloadData(changed, { organization_id: exam?.organizationId || "ORG-DEFAULT", exam_id: changed.examId, status: changed.status }));
+    await callAdminFn("appwrite-admin", { action: "approve_moderation", moderation_id: moderationId, actor_id: current.examinerId, actor_name: current.name, actor_role: current.role, organization_id: exam?.organizationId || current.organizationId });
     const moderations = get().moderations.map((entry) => entry.id === moderationId ? changed : entry);
     saveStorageItem(STORAGE_MODERATIONS_KEY, moderations);
     set({ moderations });
-    get().logAction("APPROVE_MODERATION", `Approved moderation ${moderationId}`);
   },
 
   generateExamResults: async (examId) => {
