@@ -69,9 +69,9 @@ describe("Examiner Subsystem & Admin Management Tests", () => {
     expect(reg.user?.role).toBe("chief_examiner");
 
     // Verify alphanumeric format for Examiner ID, Recovery Code, and Org ID
-    expect(reg.user?.examinerId).toMatch(/^AS-[A-Z0-9]{6}$/);
-    expect(reg.user?.recoveryCode).toMatch(/^REC-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
-    expect(reg.user?.organizationId).toMatch(/^ORG-[A-Z0-9]{6}$/);
+    expect(reg.user?.examinerId).toMatch(/^AS-[A-Z0-9]{3}-[A-Z0-9]{4}$/);
+    expect(reg.user?.recoveryCode).toMatch(/^RC-[A-Z0-9]{3}-[A-Z0-9]{4}$/);
+    expect(reg.user?.organizationId).toMatch(/^ORG-[A-Z0-9]{3}-[A-Z0-9]{4}$/);
 
     // Login with new examiner using exact ID
     const loginExact = useExaminer.getState().loginExaminer(reg.user!.examinerId, "123456");
@@ -89,19 +89,21 @@ describe("Examiner Subsystem & Admin Management Tests", () => {
     });
 
     expect(reg.success).toBe(true);
-    const rawId = reg.user!.examinerId; // e.g. AS-X9K3M8
+    const rawId = reg.user!.examinerId; // e.g. AS-X9K-3M8P
     const idParts = rawId.split("-");
 
-    // Test with spaces around hyphen (e.g. "AS - X9K3M8")
-    const loginSpaced = useExaminer.getState().loginExaminer(`${idParts[0]} - ${idParts[1]}`, "654321");
+    // Test with spaces around hyphens (e.g. "AS - X9K - 3M8P")
+    const loginSpaced = useExaminer
+      .getState()
+      .loginExaminer(`${idParts[0]} - ${idParts[1]} - ${idParts[2]}`, "654321");
     expect(loginSpaced.success).toBe(true);
 
     // Test lowercase without hyphen (e.g. "asx9k3m8")
-    const loginLowerNoHyphen = useExaminer.getState().loginExaminer(rawId.toLowerCase().replace("-", ""), "654321");
+    const loginLowerNoHyphen = useExaminer.getState().loginExaminer(rawId.toLowerCase().replace(/-/g, ""), "654321");
     expect(loginLowerNoHyphen.success).toBe(true);
 
     // Test with extra leading and trailing whitespace
-    const loginExtraWhitespace = useExaminer.getState().loginExaminer(`   ${idParts[0]}   -   ${idParts[1]}   `, "654321");
+    const loginExtraWhitespace = useExaminer.getState().loginExaminer(`   ${idParts[0]}   -   ${idParts[1]}   -   ${idParts[2]}   `, "654321");
     expect(loginExtraWhitespace.success).toBe(true);
   });
 
