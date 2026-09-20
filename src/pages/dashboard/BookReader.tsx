@@ -70,14 +70,19 @@ export default function BookReader() {
    * "The African Brain.epub"). Storage links carry no extension, so relying on
    * the URL alone made every EPUB fall back to the download card.
    */
-  const fileKind = useMemo(() => {
+  const [sniffedKind, setSniffedKind] = useState("");
+
+  const namedKind = useMemo(() => {
     const candidates = [book?.fileName, book?.externalUrl, documentUrl].filter(Boolean) as string[];
     for (const c of candidates) {
-      const m = c.toLowerCase().match(/\.(epub|pdf|docx?|txt|pptx?|xlsx?)(?:$|[?#])/);
+      const decoded = decodeURIComponent(c).toLowerCase();
+      const m = decoded.match(/\.(epub|pdf|docx?|txt|pptx?|xlsx?)(?:$|[?#&])/);
       if (m) return m[1];
     }
     return "";
   }, [book, documentUrl]);
+
+  const fileKind = namedKind || sniffedKind;
 
   const isEpub = fileKind === "epub";
   const isPdf = fileKind === "pdf";
