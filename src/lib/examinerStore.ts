@@ -153,6 +153,8 @@ const STORAGE_SCRIPTS_KEY = "adesua_examiner_scripts";
 const STORAGE_MARKING_KEY = "adesua_examiner_marking";
 const STORAGE_AUDIT_KEY = "adesua_examiner_audit";
 const STORAGE_FEEDBACK_KEY = "adesua_examiner_feedback";
+const STORAGE_MODERATIONS_KEY = "adesua_examiner_moderations";
+const STORAGE_RESULTS_KEY = "adesua_examiner_results";
 const STORAGE_SESSION_EXAMINER_KEY = "adesua_examiner_current_user";
 
 function readInitialEnabled(): boolean {
@@ -356,128 +358,66 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
   initAppwriteSync: async () => {
     try {
       const appwriteUser = await appwrite.getCurrentUser();
-
-      const [usersRes, orgsRes, subsRes] = await Promise.all([
-        appwrite.listDocuments("examiner_users"),
-        appwrite.listDocuments("examiner_organizations"),
-        appwrite.listDocuments("examiner_subscriptions"),
-      ]);
-
-      const liveUsers: ExaminerUser[] = (usersRes.documents as any[]).map((doc) => ({
-        id: doc.$id || doc.id,
-        examinerId: doc.examinerId || doc.id,
-        name: doc.name,
-        email: doc.email,
-        pin: doc.pin,
-        recoveryCode: doc.recoveryCode,
-        organizationId: doc.organizationId,
-        organizationName: doc.organizationName,
-        role: doc.role,
-        status: doc.status || "active",
-        createdAt: doc.createdAt || doc.$createdAt,
-      }));
-
-      const liveOrgs: ExaminerOrganization[] = (orgsRes.documents as any[]).map((doc) => ({
-        id: doc.$id || doc.id,
-        name: doc.name,
-        code: doc.code,
-        country: doc.country || "Ghana",
-        chiefExaminerId: doc.chiefExaminerId,
-        chiefExaminerName: doc.chiefExaminerName,
-        subscriptionPlan: doc.subscriptionPlan || "none",
-        subscriptionStatus: doc.subscriptionStatus || "pending",
-        createdAt: doc.createdAt || doc.$createdAt,
-      }));
-
-      const liveSubs: ExaminerSubscription[] = (subsRes.documents as any[]).map((doc) => ({
-        id: doc.$id || doc.id,
-        organizationId: doc.organizationId,
-        plan: doc.plan,
-        amountUsd: doc.amountUsd,
-        status: doc.status,
-        paymentRef: doc.paymentRef,
-        periodStart: doc.periodStart,
-        periodEnd: doc.periodEnd,
-        createdAt: doc.createdAt || doc.$createdAt,
-      }));
-
-      const updates: Partial<ExaminerState> = {};
-      updates.users = liveUsers;
-      updates.organizations = liveOrgs;
-      updates.subscriptions = liveSubs;
+      const results = await Promise.all(EXAMINER_COLLECTIONS.map((collection) => appwrite.listDocuments(collection)));
+      const byCollection = Object.fromEntries(EXAMINER_COLLECTIONS.map((name, index) => [name, results[index].documents as any[]]));
+      const liveUsers = byCollection.examiner_users.map(userFromDoc);
+      const liveOrgs = byCollection.examiner_organizations.map(orgFromDoc);
+      const liveSubs = byCollection.examiner_subscriptions.map(subscriptionFromDoc);
+      const updates: Partial<ExaminerState> = {
+        users: liveUsers,
+        organizations: liveOrgs,
+        subscriptions: liveSubs,
+        examinations: byCollection.examiner_examinations.map(examinationFromDoc),
+        scripts: byCollection.examiner_submissions.map(payloadDoc<ExamScript>),
+        markingItems: byCollection.examiner_marking_items.map(payloadDoc<MarkingItem>),
+        moderations: byCollection.examiner_moderations.map(payloadDoc<ModerationRecord>),
+        results: byCollection.examiner_results.map(payloadDoc<ExamResult>),
+        auditLogs: byCollection.examiner_audit_logs.map(payloadDoc<ExaminerAuditLog>),
+        feedbacks: byCollection.examiner_feedback.map(payloadDoc<ExaminerFeedback>),
+      };
 
       const current = get().currentExaminer;
-      const activeUserId = appwriteUser?.$id || current?.id || current?.examinerId;
-      if (activeUserId) {
-        const pool = liveUsers.length > 0 ? liveUsers : get().users;
-        const matchingUser = pool.find(
-          (u) =>
-            u.id === activeUserId ||
-            u.examinerId === activeUserId ||
-            (appwriteUser?.email && u.email === appwriteUser.email)
-        );
-        if (matchingUser) {
-          updates.currentExaminer = matchingUser;
-          const orgPool = liveOrgs.length > 0 ? liveOrgs : get().organizations;
-          const matchingOrg = orgPool.find((o) => o.id === matchingUser.organizationId);
-          if (matchingOrg) updates.currentOrganization = matchingOrg;
-
-          const subPool = liveSubs.length > 0 ? liveSubs : get().subscriptions;
-          const matchingSub = subPool.find(
-            (s) => s.organizationId === matchingUser.organizationId && s.status === "active"
-          );
-          if (matchingSub) updates.currentSubscription = matchingSub;
-        }
+      const matchingUser = liveUsers.find((u) =>
+        u.id === appwriteUser?.$id || u.id === current?.id || u.examinerId === current?.examinerId ||
+        Boolean(appwriteUser?.email && u.email === appwriteUser.email));
+      if (matchingUser) {
+        updates.currentExaminer = matchingUser;
+        updates.currentOrganization = liveOrgs.find((o) => o.id === matchingUser.organizationId) || null;
+        updates.currentSubscription = liveSubs.find((sub) => sub.organizationId === matchingUser.organizationId && sub.status === "active") || null;
+        saveStorageItem(STORAGE_SESSION_EXAMINER_KEY, matchingUser);
       }
-
       set(updates);
 
-      // Appwrite Realtime Event Listener
-      try {
-        appwriteClient.subscribe(
-          [
-            `databases.${APPWRITE_DATABASE_ID}.collections.examiner_users.documents`,
-            `databases.${APPWRITE_DATABASE_ID}.collections.examiner_organizations.documents`,
-            `databases.${APPWRITE_DATABASE_ID}.collections.examiner_subscriptions.documents`,
-          ],
-          (response) => {
-            if (response.payload) {
-              const payload = response.payload as any;
-              const isDelete = response.events?.some((event) => event.endsWith(".delete"));
-              if (response.channels.some((c) => c.includes("examiner_users"))) {
-                if (isDelete) {
-                  set({ users: get().users.filter((user) => user.id !== payload.$id) });
-                  return;
-                }
-                const updatedUser: ExaminerUser = {
-                  id: payload.$id || payload.id,
-                  examinerId: payload.examinerId || payload.id,
-                  name: payload.name,
-                  email: payload.email,
-                  pin: payload.pin,
-                  recoveryCode: payload.recoveryCode,
-                  organizationId: payload.organizationId,
-                  organizationName: payload.organizationName,
-                  role: payload.role,
-                  status: payload.status || "active",
-                  createdAt: payload.createdAt || payload.$createdAt,
-                };
-                const existing = get().users.filter((u) => u.id !== updatedUser.id);
-                set({ users: [updatedUser, ...existing] });
-                if (get().currentExaminer?.id === updatedUser.id) {
-                  set({ currentExaminer: updatedUser });
-                }
-              } else if (response.channels.some((c) => c.includes("examiner_organizations"))) {
-                if (isDelete) set({ organizations: get().organizations.filter((org) => org.id !== payload.$id) });
-                else set({ organizations: [{ ...payload, id: payload.$id || payload.id }, ...get().organizations.filter((org) => org.id !== (payload.$id || payload.id))] });
-              } else if (response.channels.some((c) => c.includes("examiner_subscriptions"))) {
-                if (isDelete) set({ subscriptions: get().subscriptions.filter((sub) => sub.id !== payload.$id) });
-                else set({ subscriptions: [{ ...payload, id: payload.$id || payload.id }, ...get().subscriptions.filter((sub) => sub.id !== (payload.$id || payload.id))] });
-              }
-            }
-          }
-        );
-      } catch {}
+      if (unsubscribeExaminerRealtime) unsubscribeExaminerRealtime();
+      const channels = EXAMINER_COLLECTIONS.map((collection) =>
+        `databases.${APPWRITE_DATABASE_ID}.collections.${collection}.documents`);
+      unsubscribeExaminerRealtime = appwriteClient.subscribe(channels, (response) => {
+        const payload = response.payload as any;
+        if (!payload) return;
+        const collection = EXAMINER_COLLECTIONS.find((name) => response.channels.some((channel) => channel.includes(`collections.${name}.documents`)));
+        if (!collection) return;
+        const isDelete = response.events?.some((event) => event.endsWith(".delete"));
+        const keyMap: Record<string, keyof ExaminerState> = {
+          examiner_users: "users", examiner_organizations: "organizations", examiner_subscriptions: "subscriptions",
+          examiner_examinations: "examinations", examiner_submissions: "scripts", examiner_marking_items: "markingItems",
+          examiner_moderations: "moderations", examiner_results: "results", examiner_audit_logs: "auditLogs", examiner_feedback: "feedbacks",
+        };
+        const mapper: Record<string, (doc: any) => any> = {
+          examiner_users: userFromDoc, examiner_organizations: orgFromDoc, examiner_subscriptions: subscriptionFromDoc,
+          examiner_examinations: examinationFromDoc, examiner_submissions: payloadDoc, examiner_marking_items: payloadDoc,
+          examiner_moderations: payloadDoc, examiner_results: payloadDoc, examiner_audit_logs: payloadDoc, examiner_feedback: payloadDoc,
+        };
+        const stateKey = keyMap[collection];
+        const currentRows = (get()[stateKey] as any[]) || [];
+        const id = payload.$id || payload.id;
+        const nextRows = isDelete ? currentRows.filter((row) => row.id !== id) : [mapper[collection](payload), ...currentRows.filter((row) => row.id !== id)];
+        set({ [stateKey]: nextRows } as Partial<ExaminerState>);
+        if (collection === "examiner_users" && get().currentExaminer?.id === id && !isDelete) {
+          const updatedUser = mapper[collection](payload);
+          set({ currentExaminer: updatedUser });
+          saveStorageItem(STORAGE_SESSION_EXAMINER_KEY, updatedUser);
+        }
+      });
     } catch (err) {
       console.warn("[Examiner Store] Appwrite live sync notice:", err);
     }
@@ -489,8 +429,8 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
   examinations: loadStorageItem<Examination[]>(STORAGE_EXAMS_KEY, []),
   scripts: loadStorageItem<ExamScript[]>(STORAGE_SCRIPTS_KEY, []),
   markingItems: loadStorageItem<MarkingItem[]>(STORAGE_MARKING_KEY, []),
-  moderations: [],
-  results: [],
+  moderations: loadStorageItem<ModerationRecord[]>(STORAGE_MODERATIONS_KEY, []),
+  results: loadStorageItem<ExamResult[]>(STORAGE_RESULTS_KEY, []),
   auditLogs: loadStorageItem<ExaminerAuditLog[]>(STORAGE_AUDIT_KEY, []),
   feedbacks: loadStorageItem<ExaminerFeedback[]>(STORAGE_FEEDBACK_KEY, []),
 
