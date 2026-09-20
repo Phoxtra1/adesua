@@ -466,7 +466,7 @@ Until the pipeline is healthy, Adesua keeps using the working Cloud functions au
 5. **Back up two things from the VPS** so a broken machine costs you minutes, not days:
    - `/opt/appwrite-executor/.env` (contains `OPR_EXECUTOR_SECRET`)
    - A note of the exact `docker run` command above
-   - The function source code is already safe — it's in your GitLab export and the zip.
+   - The function source code is already safe — it's in your GitLab export and the `.tar.gz` packages.
 
 ### If the VPS ever dies or is replaced
 
