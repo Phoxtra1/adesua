@@ -135,6 +135,14 @@ export function normalizeAdesuaId(id: string): string {
 export function normalizeRecoveryCode(code: string): string {
   if (!code) return "";
   const raw = code.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+  // Canonical: RC-XXX-XXXX
+  if (raw.startsWith("RC") && !raw.startsWith("REC") && raw.length === 9) {
+    return `RC-${raw.slice(2, 5)}-${raw.slice(5)}`;
+  }
+  if (raw.length === 7) {
+    return `RC-${raw.slice(0, 3)}-${raw.slice(3)}`;
+  }
+  // Legacy recovery codes
   if (raw.startsWith("REC") && raw.length === 11) {
     return `REC-${raw.slice(3, 7)}-${raw.slice(7)}`;
   }
