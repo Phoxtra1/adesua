@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useExaminer } from "@/lib/examinerStore";
 import { useApp } from "@/lib/store";
+import { useDashboardTheme } from "@/hooks/useDashboardTheme";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +32,8 @@ import {
   Building2,
   Sliders,
   Palette,
+  Moon,
+  Sun,
 } from "lucide-react";
 
 interface ExaminerLayoutProps {
@@ -97,18 +100,7 @@ export function ExaminerLayout({
     { label: "Platform Console", path: "/examiner/admin", icon: Settings, roles: ["platform_manager"] },
   ];
 
-  const theme = useApp((s) => s.settings.theme);
-
-  useEffect(() => {
-    if (theme === "dark") {
-      document.body.classList.add("dark");
-    } else {
-      document.body.classList.remove("dark");
-    }
-    return () => {
-      document.body.classList.remove("dark");
-    };
-  }, [theme]);
+  const { theme, toggleTheme, isDark } = useDashboardTheme("examiner");
 
   const handleLogout = () => {
     logoutExaminer();
@@ -116,7 +108,7 @@ export function ExaminerLayout({
   };
 
   return (
-    <div className={`min-h-screen bg-background text-foreground font-sans antialiased ${theme === "dark" ? "dark" : ""}`}>
+    <div className={`dashboard-theme flex min-h-screen bg-background text-foreground font-sans antialiased ${theme === "dark" ? "dark" : ""}`}>
       {/* Dynamic Theme Injector for Examiner Subsystem */}
       <style>{`
         :root {
@@ -254,6 +246,9 @@ export function ExaminerLayout({
           </div>
 
           <div className="flex items-center gap-3">
+            <Button variant="outline" size="icon" onClick={toggleTheme} title={isDark ? "Use light examiner theme" : "Use dark examiner theme"} className="h-9 w-9">
+              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </Button>
             {actions}
           </div>
         </header>

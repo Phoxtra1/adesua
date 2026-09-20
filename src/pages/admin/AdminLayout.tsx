@@ -24,8 +24,11 @@ import {
   Video,
   Share2,
   CreditCard,
+  Moon,
+  Sun,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useDashboardTheme } from "@/hooks/useDashboardTheme";
 
 const nav = [
   { key: "overview", path: "/admin", label: "Overview", icon: LayoutDashboard },
@@ -49,20 +52,9 @@ export function AdminLayout({ children, activeKey }: { children: React.ReactNode
   const navigate = useNavigate();
   const admin = useApp((s) => s.users.find((u) => u.id === s.currentUserId && u.accountType === "admin"));
   const signOut = useApp((s) => s.signOut);
-  const theme = useApp((s) => s.settings.theme);
+  const { theme, toggleTheme, isDark } = useDashboardTheme("admin");
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-
-  useEffect(() => {
-    if (theme === "dark") {
-      document.body.classList.add("dark");
-    } else {
-      document.body.classList.remove("dark");
-    }
-    return () => {
-      document.body.classList.remove("dark");
-    };
-  }, [theme]);
 
   const NavList = ({ onPick, isCollapsed }: { onPick?: () => void; isCollapsed?: boolean }) => (
     <nav className="space-y-1">
@@ -92,7 +84,7 @@ export function AdminLayout({ children, activeKey }: { children: React.ReactNode
   );
 
   return (
-    <div className={`flex min-h-screen bg-background text-foreground ${theme === "dark" ? "dark" : ""}`}>
+    <div className={`dashboard-theme flex min-h-screen bg-background text-foreground ${theme === "dark" ? "dark" : ""}`}>
       {/* Collapsible Sidebar for Desktop */}
       <aside
         className={`fixed hidden h-full flex-col border-r bg-card p-3 md:flex transition-all duration-300 z-30 ${
@@ -167,6 +159,9 @@ export function AdminLayout({ children, activeKey }: { children: React.ReactNode
       <div className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b bg-card px-4 md:hidden">
         <Logo size={30} to="/admin" />
         <div className="flex items-center gap-2">
+          <Button variant="ghost" size="icon" onClick={toggleTheme} title={isDark ? "Use light admin theme" : "Use dark admin theme"}>
+            {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+          </Button>
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon">
@@ -211,6 +206,9 @@ export function AdminLayout({ children, activeKey }: { children: React.ReactNode
           </div>
 
           <div className="flex items-center gap-3">
+            <Button variant="outline" size="icon" onClick={toggleTheme} title={isDark ? "Use light admin theme" : "Use dark admin theme"} className="h-9 w-9">
+              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </Button>
             <Button
               variant="outline"
               size="sm"
