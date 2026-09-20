@@ -84,7 +84,7 @@ export default function AdminMaterials() {
   // File upload and Dipa processing state
   const [uploadedFileName, setUploadedFileName] = useState("");
   const [uploadedFilePath, setUploadedFilePath] = useState("");
-  const [uploadStatus, setUploadStatus] = useState<"idle" | "processing" | "success">("idle");
+  const [uploadStatus, setUploadStatus] = useState<"idle" | "processing" | "success" | "error">("idle");
   const [processingWithDipa, setProcessingWithDipa] = useState(false);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -189,27 +189,20 @@ export default function AdminMaterials() {
     setUploadStatus("processing");
 
     try {
-      const ext = file.name.split(".").pop();
-      const path = `materials/${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
+      // The reader can only open a file that truly reached storage, so a failed
+      // upload must surface as a failure instead of a false success.
+      const uploadedDoc = await appwrite.uploadFile("materials", file, ID.unique());
+      const publicUrl = appwrite.getFileViewUrl("materials", uploadedDoc.$id);
+      if (!publicUrl) throw new Error("Storage did not return a readable link for this file.");
 
-      let error = null;
-      let uploadedDoc = null;
-      try { uploadedDoc = await appwrite.uploadFile("materials", file, ID.unique()); } catch (e) { error = e; }
-
-      if (error) {
-        console.warn("Storage upload warning, attaching file reference:", error.message);
-        setUploadedFilePath(file.name);
-      } else {
-        const pubData = { publicUrl: uploadedDoc ? appwrite.getFileViewUrl("materials", uploadedDoc.$id) : "" };
-        setUploadedFilePath(pubData?.publicUrl || path);
-      }
-
+      setUploadedFilePath(publicUrl);
       setUploadStatus("success");
-      toast.success(`Successfully uploaded "${file.name}" to storage.`);
+      toast.success(`"${file.name}" uploaded and ready to read.`);
     } catch (err: any) {
-      setUploadedFilePath(file.name);
-      setUploadStatus("success");
-      toast.success(`File "${file.name}" attached successfully.`);
+      console.error("Material upload failed:", err);
+      setUploadedFilePath("");
+      setUploadStatus("error");
+      toast.error(err?.message || `"${file.name}" could not be uploaded. Please try again.`);
     }
   };
 
