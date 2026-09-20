@@ -54,7 +54,6 @@ const ALL_FUNCTIONS = [
   'referral-api',
   'reset-pin',
   'subscription-manage',
-  'migrate-to-appwrite',
 ];
 
 async function deployFunction(functions: Functions, functionId: string) {
