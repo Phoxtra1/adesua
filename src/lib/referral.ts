@@ -86,27 +86,14 @@ export function getStoredReferralCode(): string | null {
 }
 
 /**
- * Invokes the `referral-api` Supabase Edge Function securely.
+ * Runs a referral action on the server. The shared transport tries the managed
+ * runtime first and the self-hosted function second, so referrer sign-ups keep
+ * working whichever one is currently deployed.
  */
 export async function callReferralApi(action: string, payload: Record<string, any> = {}) {
   const body = { action, ...payload, origin: window.location.origin };
-
-  let data: any = null, error: any = null;
-      try {
-        const res = await appwrite.functions.createExecution("referral-api", JSON.stringify(body));
-        data = res.responseBody ? JSON.parse(res.responseBody) : {};
-      } catch (err: any) {
-        error = err;
-      };
-
-  if (error) {
-    throw new Error(error.message || "Referral server communication failed.");
-  }
-
-  if (data?.error) {
-    throw new Error(data.error);
-  }
-
+  const data = await callAdminFn<any>("referral-api", body);
+  if (data?.error) throw new Error(data.error);
   return data;
 }
 
