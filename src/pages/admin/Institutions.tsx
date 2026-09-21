@@ -81,6 +81,8 @@ export default function AdminInstitutions() {
   const [campusDescription, setCampusDescription] = useState("");
   const [availablePrograms, setAvailablePrograms] = useState("");
   const [entryRequirements, setEntryRequirements] = useState("");
+  const [institutionClass, setInstitutionClass] = useState("");
+  const [qualityRating, setQualityRating] = useState("");
 
   // Image upload fallback state
   const [uploadedImageName, setUploadedImageName] = useState("");
@@ -109,6 +111,8 @@ export default function AdminInstitutions() {
   const [intelDescription, setIntelDescription] = useState("");
   const [intelPrograms, setIntelPrograms] = useState("");
   const [intelRequirements, setIntelRequirements] = useState("");
+  const [intelClass, setIntelClass] = useState("");
+  const [intelQuality, setIntelQuality] = useState("");
   const [savingIntel, setSavingIntel] = useState(false);
 
   const handleOpenForm = (inst: any = null) => {
@@ -123,6 +127,8 @@ export default function AdminInstitutions() {
       setCampusDescription(inst.description || "");
       setAvailablePrograms(inst.programs || "");
       setEntryRequirements(inst.requirements || "");
+      setInstitutionClass(inst.institutionClass || "Flagship Accredited Institution");
+      setQualityRating(inst.qualityRating || "4.8/5 Stars - Top Tier Accredited");
       setUploadedImageName("");
       setUploadStatus("idle");
     } else {
@@ -136,6 +142,8 @@ export default function AdminInstitutions() {
       setCampusDescription("");
       setAvailablePrograms("");
       setEntryRequirements("");
+      setInstitutionClass("Flagship Accredited Institution");
+      setQualityRating("4.8/5 Stars - Top Tier Accredited");
       setUploadedImageName("");
       setUploadStatus("idle");
     }
@@ -184,6 +192,8 @@ export default function AdminInstitutions() {
       description: campusDescription,
       programs: availablePrograms,
       requirements: entryRequirements,
+      institutionClass: institutionClass || "Flagship Accredited Institution",
+      qualityRating: qualityRating || "4.8/5 Stars - Top Tier Accredited",
       createdAt: activeInst?.createdAt ?? new Date().toISOString(),
       published: activeInst ? activeInst.published : true,
     };
@@ -272,6 +282,8 @@ ${rec.entryRequirements}`;
     setIntelDescription(record.campusDescription || "");
     setIntelPrograms(record.availablePrograms || "");
     setIntelRequirements(record.entryRequirements || "");
+    setIntelClass(record.institutionClass || "Flagship Accredited Institution");
+    setIntelQuality(record.qualityRating || "4.8/5 Stars - Top Tier Accredited");
     setReviewModalOpen(true);
   };
 
@@ -289,6 +301,8 @@ ${rec.entryRequirements}`;
         campusDescription: intelDescription,
         availablePrograms: intelPrograms,
         entryRequirements: intelRequirements,
+        institutionClass: intelClass,
+        qualityRating: intelQuality,
         reviewNotes: adminNotes,
       });
       toast.success("Intelligence record edits saved in real-time!");
@@ -313,6 +327,8 @@ ${rec.entryRequirements}`;
         campusDescription: intelDescription,
         availablePrograms: intelPrograms,
         entryRequirements: intelRequirements,
+        institutionClass: intelClass,
+        qualityRating: intelQuality,
         reviewNotes: adminNotes,
         status,
       });
@@ -383,6 +399,8 @@ ${rec.entryRequirements}`;
         campusDescription: intelDescription,
         availablePrograms: intelPrograms,
         entryRequirements: intelRequirements,
+        institutionClass: intelClass,
+        qualityRating: intelQuality,
         reviewNotes: adminNotes,
       });
       const newInst = await createFromIntel(record.id);
@@ -411,6 +429,8 @@ ${rec.entryRequirements}`;
         campusDescription: intelDescription,
         availablePrograms: intelPrograms,
         entryRequirements: intelRequirements,
+        institutionClass: intelClass,
+        qualityRating: intelQuality,
         reviewNotes: adminNotes,
       });
       const updated = await applyUpdateFromIntel(record.id);
@@ -892,12 +912,23 @@ ${rec.entryRequirements}`;
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1">
-                <Label htmlFor="i-cost" className="font-bold">Estimated Cost / Tuition Fees</Label>
-                <Input id="i-cost" value={estimatedCost} onChange={(e) => setEstimatedCost(e.target.value)} placeholder="e.g. GHS 4,500 / year or Free TVET" className="h-10 text-xs" />
+                <Label htmlFor="i-cost" className="font-bold">Estimated Cost / Tuition Fees (USD $)</Label>
+                <Input id="i-cost" value={estimatedCost} onChange={(e) => setEstimatedCost(e.target.value)} placeholder="e.g. $1,200/yr (Int'l) | GHS 4,500/yr (Local)" className="h-10 text-xs" />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="i-[#web]" className="font-bold">Official Website URL</Label>
+                <Label htmlFor="i-web" className="font-bold">Official Website URL</Label>
                 <Input id="i-web" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://ttu.edu.gh" className="h-10 text-xs" />
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="i-class" className="font-bold">Institution Class / Category Tier</Label>
+                <Input id="i-class" value={institutionClass} onChange={(e) => setInstitutionClass(e.target.value)} placeholder="e.g. Flagship Technical University / Premier SHS" className="h-10 text-xs" />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="i-rating" className="font-bold">Quality Rating / Accreditation Rank</Label>
+                <Input id="i-rating" value={qualityRating} onChange={(e) => setQualityRating(e.target.value)} placeholder="e.g. 4.9/5 Stars - Premier Top Tier" className="h-10 text-xs" />
               </div>
             </div>
 
@@ -995,12 +1026,23 @@ ${rec.entryRequirements}`;
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <Label className="font-bold text-slate-800">Estimated Cost / Fees</Label>
+                  <Label className="font-bold text-slate-800">Estimated Cost / Fees (USD $)</Label>
                   <Input value={intelCost} onChange={(e) => setIntelCost(e.target.value)} className="h-9 text-xs" />
                 </div>
                 <div className="space-y-1">
                   <Label className="font-bold text-slate-800">Official Website URL</Label>
                   <Input value={intelWebsite} onChange={(e) => setIntelWebsite(e.target.value)} className="h-9 text-xs" />
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Institution Class / Tier</Label>
+                  <Input value={intelClass} onChange={(e) => setIntelClass(e.target.value)} className="h-9 text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="font-bold text-slate-800">Quality Rating / Accreditation</Label>
+                  <Input value={intelQuality} onChange={(e) => setIntelQuality(e.target.value)} className="h-9 text-xs" />
                 </div>
               </div>
 

@@ -118,6 +118,16 @@ export default function UserInstitutions() {
               <Badge variant="secondary" className="text-[10px] uppercase font-bold tracking-wider">
                 {i.category || "Institution"}
               </Badge>
+              {i.institutionClass && (
+                <Badge variant="outline" className="text-[10px] bg-purple-50 text-[#5B3E96] border-purple-200 font-semibold">
+                  {i.institutionClass}
+                </Badge>
+              )}
+              {i.qualityRating && (
+                <Badge variant="outline" className="text-[10px] bg-amber-50 text-amber-800 border-amber-200 font-semibold">
+                  ★ {i.qualityRating}
+                </Badge>
+              )}
             </div>
             <p className="mt-3 text-xs text-muted-foreground line-clamp-2 leading-relaxed">
               {i.description || "Click to view full entry requirements, program offerings, and fee structure for this institution."}
@@ -243,11 +253,21 @@ export default function UserInstitutions() {
             <DialogTitle className="font-serif text-2xl font-bold text-foreground">
               {active?.name}
             </DialogTitle>
-            <div className="flex items-center gap-2 mt-1">
+            <div className="flex items-center gap-2 mt-1 flex-wrap">
               <Badge className="bg-slate-100 text-slate-800 hover:bg-slate-100 text-[10px] font-bold uppercase tracking-wider">
                 {active?.category || "Institution"}
               </Badge>
-              <div className="flex items-center gap-1 text-xs text-muted-foreground">
+              {active?.institutionClass && (
+                <Badge variant="outline" className="bg-purple-50 text-[#5B3E96] border-purple-200 text-[10px] font-semibold">
+                  {active.institutionClass}
+                </Badge>
+              )}
+              {active?.qualityRating && (
+                <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-200 text-[10px] font-semibold">
+                  ★ {active.qualityRating}
+                </Badge>
+              )}
+              <div className="flex items-center gap-1 text-xs text-muted-foreground ml-auto">
                 <MapPin className="h-3 w-3" />
                 <span>{active?.location || "Ghana"}</span>
               </div>
@@ -272,8 +292,8 @@ export default function UserInstitutions() {
             </div>
 
             <div>
-              <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Estimated Fees / Cost</h4>
-              <p className="text-emerald-700 font-semibold">{active?.fees || "Government Sponsored / Standard Institutional Fee Structure"}</p>
+              <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Estimated Yearly Expenses (USD $) & Tuition</h4>
+              <p className="text-emerald-700 font-semibold">{active?.fees || "Standard Institutional Fee Structure ($1,500 - $3,500 / Academic Year)"}</p>
             </div>
 
             {active?.website && (

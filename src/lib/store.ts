@@ -849,6 +849,8 @@ function toSchool(r: Row): Institution {
     cover: r.cover_url ?? r.cover ?? undefined,
     description: r.description ?? r.overview ?? "",
     fees: r.fees ?? r.tuition_fees ?? "",
+    institutionClass: r.institution_class ?? r.institutionClass ?? undefined,
+    qualityRating: r.quality_rating ?? r.qualityRating ?? undefined,
     published: r.published !== undefined ? !!r.published : true,
     createdAt: createdAt,
   };
@@ -867,6 +869,8 @@ function fromSchool(i: Institution): Row {
     cover: i.cover ?? null,
     description: i.description,
     fees: i.fees,
+    institution_class: i.institutionClass ?? null,
+    quality_rating: i.qualityRating ?? null,
     published: i.published,
   };
 }

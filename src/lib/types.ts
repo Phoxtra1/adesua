@@ -234,6 +234,8 @@ export interface Institution {
   cover?: string;
   description: string;
   fees: string;
+  institutionClass?: string;
+  qualityRating?: string;
   published: boolean;
   createdAt: string;
 }
@@ -249,6 +251,8 @@ export interface InstitutionIntelRecord {
   campusDescription: string;
   availablePrograms: string;
   entryRequirements: string;
+  institutionClass?: string;
+  qualityRating?: string;
   sourceUrl?: string;
   dateDiscovered: string;
   lastVerifiedDate: string;
