@@ -914,7 +914,6 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       };
       saveStorageItem(STORAGE_MARKING_KEY, updated);
       set({ markingItems: updated });
-      const exam = get().examinations.find((entry) => entry.id === updated[idx].examId);
       await persist("examiner_marking_items", updated[idx], toPayloadData(updated[idx], { organization_id: exam?.organizationId || "ORG-DEFAULT", exam_id: updated[idx].examId, script_id: updated[idx].scriptId, status: updated[idx].status }));
 
       // Update candidate score in exam if present
