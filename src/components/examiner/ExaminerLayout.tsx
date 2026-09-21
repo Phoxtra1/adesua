@@ -92,6 +92,7 @@ export function ExaminerLayout({
     { label: "Examinations", path: "/examiner/exams", icon: FileSpreadsheet, roles: ["chief_examiner", "platform_manager", "results_officer"] },
     { label: "Script Scanner", path: "/examiner/scanner", icon: Camera, roles: ["scanner_operator", "chief_examiner", "examiner", "platform_manager"] },
     { label: "Batch Upload", path: "/examiner/batch-upload", icon: UploadCloud, roles: ["scanner_operator", "chief_examiner", "platform_manager"] },
+    { label: "Marker Portal", path: "/examiner/marker", icon: CheckSquare, roles: ["examiner", "moderator", "chief_examiner", "platform_manager"] },
     { label: "Marking Engine", path: "/examiner/marking", icon: CheckSquare, roles: ["examiner", "chief_examiner", "platform_manager"] },
     { label: "Moderation", path: "/examiner/moderation", icon: Sparkles, roles: ["moderator", "chief_examiner", "platform_manager"] },
     { label: "Results Release", path: "/examiner/results", icon: Award, roles: ["results_officer", "chief_examiner", "platform_manager"] },

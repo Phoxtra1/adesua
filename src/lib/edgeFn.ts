@@ -46,23 +46,34 @@ export async function callAdminFn<T = any>(
   const cloudName = NAME_ALIASES[name] ?? name;
   const appwriteName = name;
 
-  let lastMessage = `Request to ${cloudName} failed`;
+  let cloudMessage = "";
+  let fallbackMessage = "";
 
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
       return await callCloudFn<T>(cloudName, body);
     } catch (e: any) {
-      lastMessage = e?.message || lastMessage;
+      cloudMessage = e?.message || cloudMessage;
     }
 
     try {
       return await callAppwriteFn<T>(appwriteName, body);
     } catch (e: any) {
-      lastMessage = e?.message || lastMessage;
+      fallbackMessage = e?.message || fallbackMessage;
     }
 
     if (attempt < attempts) await new Promise((r) => setTimeout(r, 250 * attempt));
   }
 
-  throw new Error(lastMessage);
+  // The self-host has no built deployments for most functions, so its 404
+  // ("Function with the requested ID could not be found") is never the real
+  // cause — it would hide the actual failure from the managed runtime.
+  const fallbackIsMissingFunction = /could not be found|not found|404/i.test(fallbackMessage);
+  const message = cloudMessage
+    ? cloudMessage
+    : fallbackIsMissingFunction
+      ? `Request to ${cloudName} failed`
+      : fallbackMessage || `Request to ${cloudName} failed`;
+
+  throw new Error(message);
 }

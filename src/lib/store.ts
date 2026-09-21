@@ -159,7 +159,11 @@ async function persistRecord(collection: string, entity: string, id: string, row
     } catch (clientErr: any) {
       const msg = clientErr?.message || String(clientErr);
       console.warn(`Appwrite direct document save notice for ${collection}/${id}:`, msg);
-      if (!lastErr) lastErr = clientErr instanceof Error ? clientErr : new Error(msg);
+      // A real rejection from the database is far more useful than a missing
+      // server-bridge function, so it always wins the reported message.
+      if (!lastErr || /could not be found|not found|404/i.test(lastErr.message)) {
+        lastErr = clientErr instanceof Error ? clientErr : new Error(msg);
+      }
     }
   }
 
