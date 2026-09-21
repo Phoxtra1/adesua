@@ -66,6 +66,7 @@ import ExamManagement from "./pages/examiner/ExamManagement";
 import PhoneScanner from "./pages/examiner/PhoneScanner";
 import BatchUploader from "./pages/examiner/BatchUploader";
 import MarkingEngine from "./pages/examiner/MarkingEngine";
+import MarkerPortal from "./pages/examiner/MarkerPortal";
 import ModerationWorkspace from "./pages/examiner/ModerationWorkspace";
 import ResultsManagement from "./pages/examiner/ResultsManagement";
 import ExaminerSubscriptions from "./pages/examiner/ExaminerSubscriptions";
