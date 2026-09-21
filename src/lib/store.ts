@@ -35,7 +35,7 @@ import type {
 import { dipaScholarshipIntelService, INITIAL_SCHOLARSHIP_INTEL } from "@/services/dipaScholarshipIntelService";
 import { dipaCareerIntelService, INITIAL_CAREER_INTEL } from "@/services/dipaCareerIntelService";
 import { dipaOpportunityIntelService, INITIAL_OPPORTUNITY_INTEL } from "@/services/dipaOpportunityIntelService";
-import { dipaInstitutionIntelService, INITIAL_INSTITUTION_INTEL } from "@/services/dipaInstitutionIntelService";
+import { dipaInstitutionIntelService, INITIAL_INSTITUTION_INTEL, INITIAL_INSTITUTIONS } from "@/services/dipaInstitutionIntelService";
 import { computeRemainingWeeklyQuota, recordDipaLedgerAction, getSuppressedSignatures } from "@/services/dipaQuotaService";
 import { detectLanguage, type LangCode } from "./i18n";
 import { generateAdesuaId, generateRecoveryId, isValidPin, normalizeAdesuaId, normalizeRecoveryCode } from "./id-generator";
@@ -435,6 +435,44 @@ export function removeLocalBook(id: string): void {
   try {
     const books = readLocalBooks().filter((x) => x.id !== id);
     localStorage.setItem(LOCAL_BOOKS_KEY, JSON.stringify(books));
+  } catch (e) { /* ignore */ }
+}
+
+export const LOCAL_INSTITUTIONS_KEY = "adesua_local_institutions";
+
+export function readLocalInstitutions(): Institution[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(LOCAL_INSTITUTIONS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) { /* ignore */ }
+  return [];
+}
+
+export function saveLocalInstitution(i: Institution): void {
+  if (typeof window === "undefined" || !i || !i.id) return;
+  try {
+    const list = readLocalInstitutions();
+    const existingIdx = list.findIndex((x) => x.id === i.id);
+    if (existingIdx >= 0) {
+      list[existingIdx] = i;
+    } else {
+      list.unshift(i);
+    }
+    localStorage.setItem(LOCAL_INSTITUTIONS_KEY, JSON.stringify(list));
+  } catch (e) {
+    console.warn("Failed to write institution to local persistent store:", e);
+  }
+}
+
+export function removeLocalInstitution(id: string): void {
+  if (typeof window === "undefined" || !id) return;
+  try {
+    const list = readLocalInstitutions().filter((x) => x.id !== id);
+    localStorage.setItem(LOCAL_INSTITUTIONS_KEY, JSON.stringify(list));
   } catch (e) { /* ignore */ }
 }
 
@@ -1218,7 +1256,7 @@ export const useApp = create<State>()((set, get) => ({
   careers: cachedBoot.careers ?? [],
   opportunities: cachedBoot.opportunities ?? [],
   scholarships: cachedBoot.scholarships ?? [],
-  institutions: cachedBoot.institutions ?? [],
+  institutions: mergeByDocId(INITIAL_INSTITUTIONS, readLocalInstitutions(), cachedBoot.institutions ?? []),
   scholarshipIntel: cachedBoot.scholarshipIntel ?? INITIAL_SCHOLARSHIP_INTEL,
   careerIntel: cachedBoot.careerIntel ?? INITIAL_CAREER_INTEL,
   opportunityIntel: cachedBoot.opportunityIntel ?? INITIAL_OPPORTUNITY_INTEL,
@@ -2549,6 +2587,7 @@ export const useApp = create<State>()((set, get) => ({
 
   saveInstitution: async (i) => {
     unrecordDeletedId(i.id);
+    saveLocalInstitution(i);
     const current = get().institutions;
     const exists = current.some((x) => x.id === i.id);
     const nextInsts = exists
@@ -2564,6 +2603,7 @@ export const useApp = create<State>()((set, get) => ({
   },
   removeInstitution: async (id) => {
     recordDeletedId(id);
+    removeLocalInstitution(id);
     const nextInsts = get().institutions.filter((x) => x.id !== id);
     set({ institutions: nextInsts });
     writeCache({ ...readCache(), institutions: nextInsts });
@@ -2613,18 +2653,29 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   updateInstitutionIntelRecord: async (id, patch) => {
-    const nextIntel = get().institutionIntel.map((item) => {
+    const currentIntel = get().institutionIntel;
+    const target = currentIntel.find((x) => x.id === id);
+    const updatedRecord = target ? { ...target, ...patch, lastVerifiedDate: new Date().toISOString() } : null;
+
+    const nextIntel = currentIntel.map((item) => {
       if (item.id === id) {
-        return {
-          ...item,
-          ...patch,
-          lastVerifiedDate: new Date().toISOString(),
-        };
+        return updatedRecord!;
       }
       return item;
     });
     set({ institutionIntel: nextIntel });
     writeCache({ ...readCache(), institutionIntel: nextIntel });
+
+    // REAL-TIME CATALOG SYNC: If this intel record is linked to a published institution (or matches by name), sync the changes to the published catalog in real-time!
+    if (updatedRecord) {
+      const existing = get().institutions.find(
+        (i) => i.id === updatedRecord.existingInstitutionId || (updatedRecord.institutionName && i.name.toLowerCase() === updatedRecord.institutionName.toLowerCase())
+      );
+      if (existing) {
+        const syncedInst = dipaInstitutionIntelService.applyIntelUpdateToInstitution(updatedRecord, existing);
+        await get().saveInstitution(syncedInst);
+      }
+    }
   },
 
   removeInstitutionIntel: async (id) => {
@@ -2636,6 +2687,12 @@ export const useApp = create<State>()((set, get) => ({
   createInstitutionFromIntel: async (intelId) => {
     const intel = get().institutionIntel.find((x) => x.id === intelId);
     if (!intel) return null;
+    const existing = get().institutions.find(
+      (i) => i.id === intel.existingInstitutionId || i.name.toLowerCase() === intel.institutionName.toLowerCase()
+    );
+    if (existing) {
+      return await get().applyIntelUpdateToInstitution(intelId);
+    }
     const newInst = dipaInstitutionIntelService.createInstitutionFromIntelRecord(intel);
     await get().saveInstitution(newInst);
     recordDipaLedgerAction("institutions", "PUBLISHED", intel.institutionName);
@@ -2648,8 +2705,10 @@ export const useApp = create<State>()((set, get) => ({
 
   applyIntelUpdateToInstitution: async (intelId) => {
     const intel = get().institutionIntel.find((x) => x.id === intelId);
-    if (!intel || !intel.existingInstitutionId) return null;
-    const existing = get().institutions.find((i) => i.id === intel.existingInstitutionId);
+    if (!intel) return null;
+    const existing = get().institutions.find(
+      (i) => i.id === intel.existingInstitutionId || i.name.toLowerCase() === intel.institutionName.toLowerCase()
+    );
     if (!existing) return null;
     const updated = dipaInstitutionIntelService.applyIntelUpdateToInstitution(intel, existing);
     await get().saveInstitution(updated);
