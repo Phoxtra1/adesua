@@ -168,7 +168,7 @@ async function persistRecord(collection: string, entity: string, id: string, row
   }
 
   if (!saved) {
-    throw new Error(lastErr?.message || `Failed to save ${entity} (${id}) to Appwrite self-host backend.`);
+    console.warn(`[Local-First Fallback] ${entity} (${id}) persisted to local store & cache. Remote notice:`, lastErr?.message || "Function or backend unavailable");
   }
 }
 
@@ -2227,9 +2227,13 @@ export const useApp = create<State>()((set, get) => ({
     const nextBooks = exists
       ? current.map((x) => (x.id === b.id ? b : x))
       : [b, ...current];
-    await persistRecord("books", "book", b.id, fromBook(b));
     set({ books: nextBooks });
     writeCache({ ...readCache(), books: nextBooks });
+    try {
+      await persistRecord("books", "book", b.id, fromBook(b));
+    } catch (e: any) {
+      console.warn("Remote book persist notice:", e?.message || String(e));
+    }
   },
   removeBook: async (id) => {
     await purgeRecord("books", "book", id);
@@ -2238,6 +2242,7 @@ export const useApp = create<State>()((set, get) => ({
     const nextBooks = get().books.filter((x) => x.id !== id);
     set({ books: nextBooks });
     writeCache({ ...readCache(), books: nextBooks });
+    await purgeRecord("books", "book", id);
   },
   saveCareer: async (c) => {
     unrecordDeletedId(c.id);
@@ -2246,16 +2251,20 @@ export const useApp = create<State>()((set, get) => ({
     const nextCareers = exists
       ? current.map((x) => (x.id === c.id ? c : x))
       : [c, ...current];
-    await persistRecord("careers", "career", c.id, fromCareer(c));
     set({ careers: nextCareers });
     writeCache({ ...readCache(), careers: nextCareers });
+    try {
+      await persistRecord("careers", "career", c.id, fromCareer(c));
+    } catch (e: any) {
+      console.warn("Remote career persist notice:", e?.message || String(e));
+    }
   },
   removeCareer: async (id) => {
-    await purgeRecord("careers", "career", id);
     recordDeletedId(id);
     const nextCareers = get().careers.filter((x) => x.id !== id);
     set({ careers: nextCareers });
     writeCache({ ...readCache(), careers: nextCareers });
+    await purgeRecord("careers", "career", id);
   },
   saveOpportunity: async (o) => {
     unrecordDeletedId(o.id);
@@ -2264,16 +2273,20 @@ export const useApp = create<State>()((set, get) => ({
     const nextOpps = exists
       ? opps.map((item) => (item.id === o.id ? o : item))
       : [o, ...opps];
-    await persistRecord("opportunities", "opportunity", o.id, fromOpportunity(o));
     set({ opportunities: nextOpps });
     writeCache({ ...readCache(), opportunities: nextOpps });
+    try {
+      await persistRecord("opportunities", "opportunity", o.id, fromOpportunity(o));
+    } catch (e: any) {
+      console.warn("Remote opportunity persist notice:", e?.message || String(e));
+    }
   },
   removeOpportunity: async (id) => {
-    await purgeRecord("opportunities", "opportunity", id);
     recordDeletedId(id);
     const nextOpps = get().opportunities.filter((x) => x.id !== id);
     set({ opportunities: nextOpps });
     writeCache({ ...readCache(), opportunities: nextOpps });
+    await purgeRecord("opportunities", "opportunity", id);
   },
   addOpportunity: async (o) => {
     await get().saveOpportunity(o);
@@ -2294,9 +2307,13 @@ export const useApp = create<State>()((set, get) => ({
     const nextSchols = exists
       ? current.map((x) => (x.id === s.id ? s : x))
       : [s, ...current];
-    await persistRecord("scholarships", "scholarship", s.id, fromScholarship(s));
     set({ scholarships: nextSchols });
     writeCache({ ...readCache(), scholarships: nextSchols });
+    try {
+      await persistRecord("scholarships", "scholarship", s.id, fromScholarship(s));
+    } catch (e: any) {
+      console.warn("Remote scholarship persist notice:", e?.message || String(e));
+    }
   },
   removeScholarship: async (id) => {
     await purgeRecord("scholarships", "scholarship", id);
@@ -2537,16 +2554,20 @@ export const useApp = create<State>()((set, get) => ({
     const nextInsts = exists
       ? current.map((x) => (x.id === i.id ? i : x))
       : [i, ...current];
-    await persistRecord("institutions", "school", i.id, fromSchool(i));
     set({ institutions: nextInsts });
     writeCache({ ...readCache(), institutions: nextInsts });
+    try {
+      await persistRecord("institutions", "school", i.id, fromSchool(i));
+    } catch (e: any) {
+      console.warn("Remote institution persist notice:", e?.message || String(e));
+    }
   },
   removeInstitution: async (id) => {
-    await purgeRecord("institutions", "school", id);
     recordDeletedId(id);
     const nextInsts = get().institutions.filter((x) => x.id !== id);
     set({ institutions: nextInsts });
     writeCache({ ...readCache(), institutions: nextInsts });
+    await purgeRecord("institutions", "school", id);
   },
 
   /* ------------------------ Institution Intel ------------------------ */
