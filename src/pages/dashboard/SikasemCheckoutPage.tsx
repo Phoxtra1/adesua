@@ -144,7 +144,7 @@ export default function SikasemCheckoutPage() {
         }
       } catch {
         /* ignore polling errors */
-      } font-medium {
+      } finally {
         setPollingStatusText("");
       }
     }, 4000);
