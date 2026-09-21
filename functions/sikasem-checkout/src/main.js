@@ -263,14 +263,135 @@ export default async ({ req, res, log, error }) => {
     user = { id: callerUserId, email: u?.email || null, name: u?.name || '' };
   }
 
-  if (!user && (action === 'init' || action === 'verify')) {
+  if (!user && (action === 'init' || action === 'charge' || action === 'verify')) {
     if (typeof body.user_id === 'string' && body.user_id.trim()) {
       user = { id: body.user_id.trim(), email: typeof body.email === 'string' ? body.email.trim() : null, name: '' };
     }
   }
 
-  if (!user && (action === 'init' || action === 'verify')) {
+  if (!user && (action === 'init' || action === 'charge' || action === 'verify')) {
     return res.json({ error: 'Please sign in to continue.' }, 401);
+  }
+
+  if (action === 'charge') {
+    if (!paystackKey) return res.json({ error: 'Paystack is not configured yet.' }, 500);
+
+    const purchaseType = body.plan ? 'plan' : 'one_time';
+    const plan = purchaseType === 'plan' ? String(body.plan) : null;
+    if (plan && !PLANS.includes(plan)) return res.json({ error: 'invalid plan' }, 400);
+
+    const amountUsd = plan && plan !== 'none' ? PLAN_PRICE_USD[plan] : Number(body.amount_usd ?? 0);
+    if (!Number.isFinite(amountUsd) || amountUsd <= 0) return res.json({ error: 'This item has no price configured.' }, 400);
+
+    const reference = `ADS-${crypto.randomUUID().replace(/-/g, '').slice(0, 18)}`;
+    const profile = await db.getDocument('profiles', user.id);
+
+    const provided = typeof body.email === 'string' ? body.email.trim() : '';
+    const email = isRealEmail(provided)
+      ? provided
+      : isRealEmail(profile?.email)
+      ? profile.email
+      : isRealEmail(user.email)
+      ? user.email
+      : 'billing@adesua.app';
+
+    const rawPhone = typeof body.phone === 'string' ? body.phone.trim().replace(/\s/g, '') : '';
+    const provider = typeof body.provider === 'string' ? body.provider.trim().toLowerCase() : 'mtn';
+
+    const targetCurrency = currency;
+    const targetAmountLocal = roundLocal(amountUsd * rate, targetCurrency);
+    const paystackAmount = toSubunits(targetAmountLocal);
+
+    const metadata = {
+      user_id: user.id,
+      name: profile?.name ?? user.name ?? '',
+      purchase_type: purchaseType,
+      plan,
+      item_type: body.item_type ?? null,
+      item_id: body.item_id ?? null,
+      item_title: body.item_title ?? null,
+      amount_usd: amountUsd,
+      payment_method: 'mobile_money',
+    };
+
+    let chargeRes = null;
+    try {
+      const psRes = await fetch('https://api.paystack.co/charge', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${paystackKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email,
+          amount: paystackAmount,
+          currency: targetCurrency,
+          reference,
+          mobile_money: {
+            phone: rawPhone,
+            provider: provider,
+          },
+          metadata,
+        }),
+      });
+      chargeRes = await psRes.json().catch(() => null);
+    } catch (e) {
+      /* fallback below */
+    }
+
+    if (!chargeRes || !chargeRes.status) {
+      // Fallback to transaction initialize with mobile_money channel if direct charge API fails
+      const initRes = await fetch('https://api.paystack.co/transaction/initialize', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${paystackKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email,
+          amount: paystackAmount,
+          currency: targetCurrency,
+          reference,
+          channels: ['mobile_money'],
+          metadata,
+        }),
+      }).then((r) => r.json()).catch(() => null);
+
+      if (initRes && initRes.status) {
+        chargeRes = initRes;
+      }
+    }
+
+    await db.createDocument('payments', reference, {
+      user_id: user.id,
+      reference,
+      provider: 'paystack',
+      purchase_type: purchaseType,
+      plan,
+      item_type: body.item_type ?? null,
+      item_id: body.item_id ? String(body.item_id) : null,
+      item_title: body.item_title ?? null,
+      amount_usd: amountUsd,
+      amount_local: targetAmountLocal,
+      currency: targetCurrency,
+      fx_rate: rate,
+      country,
+      status: 'pending',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    });
+
+    return res.json({
+      status: chargeRes?.data?.status || 'pending',
+      display_text: chargeRes?.data?.display_text || chargeRes?.message || 'USSD prompt sent to your phone. Please enter your MoMo PIN.',
+      authorization_url: chargeRes?.data?.authorization_url || null,
+      access_code: chargeRes?.data?.access_code || null,
+      reference,
+      currency: targetCurrency,
+      amount_local: targetAmountLocal,
+      amount_usd: amountUsd,
+      country,
+    });
   }
 
   if (action === 'init') {

@@ -176,6 +176,15 @@ export default function SikasemCheckoutPage() {
     setBusy(true);
     setError(null);
 
+    if (!directPaystack && selectedMethod === "mobile_money") {
+      const cleanPhone = momoPhone.trim().replace(/\s/g, "");
+      if (!cleanPhone || cleanPhone.length < 9) {
+        setBusy(false);
+        setError("Please enter a valid Mobile Money phone number (e.g. 0241234567).");
+        return;
+      }
+    }
+
     try {
       const emailToUse = emailOverride || (isBillableEmail(user?.email) ? user?.email! : undefined);
 
@@ -187,6 +196,8 @@ export default function SikasemCheckoutPage() {
         itemTitle,
         email: emailToUse,
         paymentMethod: directPaystack ? undefined : selectedMethod,
+        phone: selectedMethod === "mobile_money" ? momoPhone : undefined,
+        provider: selectedMethod === "mobile_money" ? momoProvider : undefined,
       });
 
       if (!res?.reference) {
@@ -198,6 +209,12 @@ export default function SikasemCheckoutPage() {
 
       if (directPaystack && res.authorization_url) {
         window.location.href = res.authorization_url;
+        return;
+      }
+
+      if (selectedMethod === "mobile_money") {
+        setPaymentState("awaiting_momo");
+        setBusy(false);
         return;
       }
 

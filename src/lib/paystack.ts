@@ -90,14 +90,58 @@ export async function detectBillingCountry(): Promise<string> {
   }
 }
 
-/** Display-only conversion of a USD price into the buyer's local currency. */
+export async function fetchLiveUsdRate(currency: string): Promise<number> {
+  if (!currency || currency === "USD") return 1;
+  try {
+    const res = await fetch("https://open.er-api.com/v6/latest/USD", {
+      signal: AbortSignal.timeout(3000),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const rate = Number(data?.rates?.[currency]);
+      if (Number.isFinite(rate) && rate > 0) return rate;
+    }
+  } catch {
+    /* fallback below */
+  }
+  const fallbackRates: Record<string, number> = { GHS: 15.8, NGN: 1620, KES: 129, ZAR: 18.2 };
+  return fallbackRates[currency] || 15.8;
+}
+
+/** Display-only conversion of a USD price into the buyer's local currency using real-time FX rates. */
 export async function getQuote(amountUsd = 0): Promise<Quote> {
   const country = await detectBillingCountry();
-  return callAdminFn<Quote>("sikasem-checkout", {
-    action: "quote",
-    amount_usd: amountUsd,
+  const currencyMap: Record<string, string> = { GH: "GHS", NG: "NGN", ZA: "ZAR", KE: "KES" };
+  const targetCurrency = currencyMap[country] || "GHS";
+
+  try {
+    const res = await callAdminFn<Quote>("sikasem-checkout", {
+      action: "quote",
+      amount_usd: amountUsd,
+      country,
+    });
+    if (res && res.plan_quotes && Object.keys(res.plan_quotes).length > 0 && res.rate > 0) {
+      return res;
+    }
+  } catch (err) {
+    console.warn("Edge function FX quote notice, utilizing live client FX resolver:", err);
+  }
+
+  const liveRate = await fetchLiveUsdRate(targetCurrency);
+  const roundLocal = (val: number) => Math.ceil(val * 100) / 100;
+
+  return {
     country,
-  });
+    currency: targetCurrency,
+    rate: liveRate,
+    amount_usd: amountUsd,
+    amount_local: roundLocal(amountUsd * liveRate),
+    plan_quotes: {
+      basic: roundLocal(6.99 * liveRate),
+      growth: roundLocal(12.99 * liveRate),
+      pro: roundLocal(19.99 * liveRate),
+    },
+  };
 }
 
 /** Fetch supported banks list from Paystack API / Edge function. */
@@ -137,7 +181,7 @@ export function isBillableEmail(value?: string | null): boolean {
   );
 }
 
-/** Creates a Paystack transaction and returns the hosted checkout URL. */
+/** Creates a Paystack transaction or charges Mobile Money directly. */
 export async function startCheckout(input: {
   plan?: string;
   amountUsd?: number;
@@ -146,10 +190,14 @@ export async function startCheckout(input: {
   itemTitle?: string;
   email?: string;
   paymentMethod?: string;
+  phone?: string;
+  provider?: string;
 }): Promise<CheckoutInit> {
   const [country, identity] = await Promise.all([detectBillingCountry(), currentIdentity()]);
+  const isMoMoCharge = !!(input.phone && input.paymentMethod === "mobile_money");
+
   return callAdminFn<CheckoutInit>("sikasem-checkout", {
-    action: "init",
+    action: isMoMoCharge ? "charge" : "init",
     plan: input.plan,
     amount_usd: input.amountUsd,
     item_type: input.itemType,
@@ -157,6 +205,8 @@ export async function startCheckout(input: {
     item_title: input.itemTitle,
     email: input.email,
     payment_method: input.paymentMethod,
+    phone: input.phone,
+    provider: input.provider,
     appwrite_user_id: identity.appwriteUserId,
     adesua_id: identity.adesuaId,
     country,
