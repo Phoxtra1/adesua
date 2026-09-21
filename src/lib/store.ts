@@ -1127,6 +1127,81 @@ function readStoredFeedback(): UserFeedback[] {
   return [];
 }
 
+export const INITIAL_BOOKS: Book[] = [
+  {
+    id: "ict-foundation-jhs",
+    title: "ICT Fundamentals & Operating Systems",
+    author: "Adesua Editorial",
+    kind: "adesua",
+    category: "ICT",
+    level: "JHS",
+    access: "basic",
+    status: "published",
+    description: "Core digital literacy, computer hardware, operating system navigation, file management, and digital safety for JHS level.",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    lessons: [
+      { id: "ict-j1", title: "Chapter 1: Computer Hardware & Systems", body: "Introduction to input/output devices, processing units, storage media, and system maintenance." },
+      { id: "ict-j2", title: "Chapter 2: Operating Systems & File Management", body: "Folder hierarchies, file extensions, storage drive organization, and system desktop tools." },
+      { id: "ict-j3", title: "Chapter 3: Mobile Money & Digital Phishing Safety", body: "Recognizing SMS scams, fake portal URLs, credential theft, and mobile wallet protection." },
+    ],
+  },
+  {
+    id: "ict-advanced-shs",
+    title: "Advanced Systems & Networking",
+    author: "Adesua Editorial",
+    kind: "adesua",
+    category: "ICT",
+    level: "SHS",
+    access: "basic",
+    status: "published",
+    description: "Intermediate computing principles, network protocols, cloud architecture, and cyber security fundamentals.",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    lessons: [
+      { id: "ict-s1", title: "Chapter 1: Data Structures & Logic", body: "Arrays, algorithms, pseudo-code logic, and introductory computational problem solving." },
+      { id: "ict-s2", title: "Chapter 2: Network Protocols & Internet Architecture", body: "TCP/IP, DNS, HTTP/HTTPS, IP addressing, and client-server network communication." },
+      { id: "ict-s3", title: "Chapter 3: Cloud Systems & Cyber Security", body: "Cloud storage, encryption standards, firewall policies, and enterprise security basics." },
+    ],
+  },
+  {
+    id: "law-ethics-core",
+    title: "Ghanaian Law, Intellectual Property & Ethics",
+    author: "Adesua Editorial",
+    kind: "adesua",
+    category: "Law & Ethics",
+    level: "General",
+    access: "free",
+    status: "published",
+    description: "Fundamental principles of legal rights, Copyright Act 690, Data Protection Act 2012, and ethical decision-making.",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    lessons: [
+      { id: "le-1", title: "Chapter 1: Constitutional Rights & Legal Frameworks", body: "Introduction to the 1992 Constitution of Ghana, fundamental human rights, and legal institutions." },
+      { id: "le-2", title: "Chapter 2: Copyright Act 690 & Fair Use", body: "Intellectual property ownership, licensing rules, creative commons, and media attribution." },
+      { id: "le-3", title: "Chapter 3: Data Protection Act 2012 & Privacy Rights", body: "Personal data handling, data controller obligations, user privacy rights, and compliance." },
+    ],
+  },
+  {
+    id: "lg-core-governance",
+    title: "Leadership & Civic Governance in Ghana",
+    author: "Adesua Editorial",
+    kind: "adesua",
+    category: "L & G",
+    level: "General",
+    access: "free",
+    status: "published",
+    description: "Principles of constitutional governance, student electoral integrity, public financial accountability, and civic leadership.",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    lessons: [
+      { id: "lg-1", title: "Chapter 1: Democratic Leadership & Institutional Rules", body: "Constitutional governance, rule of law, equal enforcement, and electoral integrity." },
+      { id: "lg-2", title: "Chapter 2: Fiduciary Duty & Public Accountability", body: "Financial auditing, voucher verification, transparent disclosures, and anti-corruption." },
+      { id: "lg-3", title: "Chapter 3: Civic Action & Community Development", body: "Community organizing, public policy advocacy, ethical decision-making, and youth leadership." },
+    ],
+  },
+];
+
 const cachedBoot = readCache();
 /** Loosely-typed view of the boot cache for optional intel snapshots. */
 const cachedBootAny: Record<string, any> = cachedBoot;
@@ -1139,7 +1214,7 @@ export const useApp = create<State>()((set, get) => ({
   users: cachedBoot.users ?? [],
   currentUserId: readLastUserId(),
   notifications: [],
-  books: mergeByDocId(readLocalBooks(), cachedBoot.books ?? []),
+  books: mergeByDocId(INITIAL_BOOKS, readLocalBooks(), cachedBoot.books ?? []),
   careers: cachedBoot.careers ?? [],
   opportunities: cachedBoot.opportunities ?? [],
   scholarships: cachedBoot.scholarships ?? [],

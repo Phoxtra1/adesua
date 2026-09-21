@@ -34,6 +34,7 @@ export interface SikasemCheckoutProps {
   verifying?: boolean;
   error?: string | null;
   onPay: (method: PaymentMethod) => Promise<void>;
+  onPayDirectly?: () => void;
   onClearError?: () => void;
 }
 
@@ -49,6 +50,7 @@ export function SikasemCheckoutModal({
   verifying = false,
   error = null,
   onPay,
+  onPayDirectly,
   onClearError,
 }: SikasemCheckoutProps) {
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>("mobile_money");
@@ -256,7 +258,7 @@ export function SikasemCheckoutModal({
               </div>
 
               {/* Action Button */}
-              <div className="pt-2">
+              <div className="pt-2 space-y-2">
                 <Button
                   onClick={handleProceed}
                   disabled={busy}
@@ -271,6 +273,16 @@ export function SikasemCheckoutModal({
                     <>Pay {formattedPrice}</>
                   )}
                 </Button>
+                {onPayDirectly && (
+                  <Button
+                    variant="outline"
+                    onClick={onPayDirectly}
+                    disabled={busy}
+                    className="w-full border-slate-300 text-slate-700 hover:bg-slate-50 font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5"
+                  >
+                    Or Pay Directly with Paystack →
+                  </Button>
+                )}
               </div>
             </>
           )}

@@ -98,10 +98,21 @@ export function resolveCategory(book: Pick<Book, "category" | "kind" | "subjectT
   for (const cat of LIBRARY_CATEGORIES) {
     if (cat.key === "external" || cat.key === "general") continue;
     if (c === norm(cat.value) || c === norm(cat.label) || c === cat.key) return cat.key;
-    if (cat.aliases.some((a) => c === a || c.includes(a) || a.includes(c) || tag === a || (tag && tag.includes(a)))) return cat.key;
+    if (
+      cat.aliases.some(
+        (a) =>
+          c === a ||
+          (a.length >= 3 && c.includes(a)) ||
+          (c.length >= 3 && a.includes(c)) ||
+          tag === a ||
+          (tag && a.length >= 3 && tag.includes(a))
+      )
+    ) {
+      return cat.key;
+    }
   }
 
-  if (book.kind === "external" || c.includes("external")) return "external";
+  if (book.kind === "external" || (c.length >= 3 && c.includes("external"))) return "external";
   return "general";
 }
 

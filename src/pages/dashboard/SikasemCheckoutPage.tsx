@@ -27,6 +27,26 @@ import { BillingEmailDialog } from "@/components/BillingEmailDialog";
 export type PaymentMethod = "mobile_money" | "card" | "bank_transfer";
 export type MoMoProvider = "mtn" | "vod" | "tgo";
 
+async function ensurePaystackInlineLoaded(): Promise<boolean> {
+  if (typeof window !== "undefined" && (window as any).PaystackPop) return true;
+  const existing = document.querySelector<HTMLScriptElement>('script[data-paystack="v2"]');
+  if (existing) {
+    return new Promise((resolve) => {
+      existing.addEventListener("load", () => resolve(!!(window as any).PaystackPop));
+      existing.addEventListener("error", () => resolve(false));
+    });
+  }
+  return new Promise((resolve) => {
+    const script = document.createElement("script");
+    script.src = "https://js.paystack.co/v2/inline.js";
+    script.async = true;
+    script.dataset.paystack = "v2";
+    script.onload = () => resolve(!!(window as any).PaystackPop);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
 export default function SikasemCheckoutPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -124,7 +144,7 @@ export default function SikasemCheckoutPage() {
         }
       } catch {
         /* ignore polling errors */
-      } finally {
+      } font-medium {
         setPollingStatusText("");
       }
     }, 4000);
@@ -152,28 +172,9 @@ export default function SikasemCheckoutPage() {
     }
   };
 
-  const handleExecutePayment = async (emailOverride?: string) => {
+  const handleExecutePayment = async (emailOverride?: string, directPaystack = false) => {
     setBusy(true);
     setError(null);
-
-    // Validation
-    if (selectedMethod === "mobile_money" && !momoPhone.trim()) {
-      setBusy(false);
-      setError("Please enter your Mobile Money phone number.");
-      return;
-    }
-
-    if (selectedMethod === "card" && (cardNumber.replace(/\s/g, "").length < 15 || !cardExpiry || !cardCvv)) {
-      setBusy(false);
-      setError("Please fill in valid Card details (Cardholder Name, Number, Expiry MM/YY, and CVV).");
-      return;
-    }
-
-    if (selectedMethod === "bank_transfer" && (!bankNameInput.trim() || !bankAccountNumber.trim())) {
-      setBusy(false);
-      setError("Please type or select your Bank Name and enter your Account Number / IBAN.");
-      return;
-    }
 
     try {
       const emailToUse = emailOverride || (isBillableEmail(user?.email) ? user?.email! : undefined);
@@ -185,7 +186,7 @@ export default function SikasemCheckoutPage() {
         itemId,
         itemTitle,
         email: emailToUse,
-        paymentMethod: selectedMethod,
+        paymentMethod: directPaystack ? undefined : selectedMethod,
       });
 
       if (!res?.reference) {
@@ -193,15 +194,59 @@ export default function SikasemCheckoutPage() {
       }
 
       setActiveReference(res.reference);
-      setAuthorizationUrl(res.authorization_url || null);
+      if (res.authorization_url) setAuthorizationUrl(res.authorization_url);
 
-      if (selectedMethod === "mobile_money") {
-        setPaymentState("awaiting_momo");
-      } else if (selectedMethod === "bank_transfer") {
-        setPaymentState("awaiting_bank");
+      if (directPaystack && res.authorization_url) {
+        window.location.href = res.authorization_url;
+        return;
+      }
+
+      const loaded = await ensurePaystackInlineLoaded();
+      const PaystackPopCtor = (window as any).PaystackPop;
+
+      if (loaded && PaystackPopCtor && res.access_code) {
+        try {
+          const popup = new PaystackPopCtor();
+          popup.resumeTransaction(res.access_code, {
+            onSuccess: async (response: any) => {
+              const ref = response?.reference || res.reference;
+              try {
+                const vRes = await verifyPayment(ref);
+                if (vRes.status === "success") {
+                  setPaymentState("success");
+                  setActiveReference(null);
+                  await refreshStore();
+                } else {
+                  setError(vRes.message || "Payment verification failed.");
+                }
+              } catch {
+                setError("Payment verification failed.");
+              }
+            },
+            onLoad: () => {
+              setBusy(false);
+            },
+            onCancel: () => {
+              setBusy(false);
+            },
+            onError: (err: any) => {
+              setBusy(false);
+              if (res.authorization_url) {
+                window.location.href = res.authorization_url;
+              } else {
+                setError(err?.message || "Payment popup could not be displayed.");
+              }
+            },
+          });
+        } catch {
+          if (res.authorization_url) {
+            window.location.href = res.authorization_url;
+          }
+        }
+      } else if (res.authorization_url) {
+        window.location.href = res.authorization_url;
       } else {
-        // Card mode
-        setPaymentState("verifying");
+        throw new Error("Checkout failed to initialize authorization URL.");
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Checkout failed.";
@@ -717,9 +762,9 @@ export default function SikasemCheckoutPage() {
               )}
 
               {/* Submit Pay Button */}
-              <div className="pt-2">
+              <div className="pt-2 space-y-2">
                 <Button
-                  onClick={() => handleExecutePayment()}
+                  onClick={() => handleExecutePayment(undefined, false)}
                   disabled={busy}
                   className="w-full bg-[#1D68F2] hover:bg-[#1853C3] text-white font-bold py-4 rounded-2xl shadow-lg shadow-blue-500/25 transition-all flex items-center justify-center gap-2 text-sm"
                 >
@@ -734,6 +779,15 @@ export default function SikasemCheckoutPage() {
                       Pay {formattedPrice} with Sikasɛm
                     </>
                   )}
+                </Button>
+
+                <Button
+                  variant="outline"
+                  onClick={() => handleExecutePayment(undefined, true)}
+                  disabled={busy}
+                  className="w-full border-slate-300 text-slate-700 hover:bg-slate-50 font-bold py-3 rounded-2xl text-xs flex items-center justify-center gap-2"
+                >
+                  Or Pay Directly with Paystack →
                 </Button>
               </div>
             </>

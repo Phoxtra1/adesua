@@ -163,6 +163,9 @@ export function BookForm({
             <Select value={category} onValueChange={setCategory}>
               <SelectTrigger className="h-10 text-xs"><SelectValue placeholder="Select Category" /></SelectTrigger>
               <SelectContent>
+                <SelectItem value="ICT">ICT</SelectItem>
+                <SelectItem value="Law & Ethics">Law & Ethics</SelectItem>
+                <SelectItem value="L & G">L & G (Leadership & Governance)</SelectItem>
                 <SelectItem value="Novels">Novels</SelectItem>
                 <SelectItem value="Poems">Poems</SelectItem>
                 <SelectItem value="Drama">Drama</SelectItem>

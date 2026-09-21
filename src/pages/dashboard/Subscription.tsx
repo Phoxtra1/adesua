@@ -2,14 +2,16 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { UserLayout } from "./UserLayout";
 import { Button } from "@/components/ui/button";
-import { Check, CheckCircle2, ArrowRight } from "lucide-react";
-import { PLANS, formatMoney } from "@/lib/pricing";
+import { Check, CheckCircle2, ArrowRight, CreditCard } from "lucide-react";
+import { PLANS, formatMoney, type PlanKey } from "@/lib/pricing";
 import { useLiveSubscription } from "@/hooks/useLiveSubscription";
 import { getQuote, Quote } from "@/lib/paystack";
+import { usePaystackCheckout } from "@/hooks/usePaystackCheckout";
 
 export default function UserSubscription() {
   const navigate = useNavigate();
   const { activePlan, loading } = useLiveSubscription();
+  const { pay, dialog: checkoutDialog } = usePaystackCheckout();
   const [quote, setQuote] = useState<Quote | null>(null);
   const [loadingQuote, setLoadingQuote] = useState(true);
 
@@ -112,7 +114,7 @@ export default function UserSubscription() {
                 </ul>
               </div>
 
-              <div className="mt-8">
+              <div className="mt-8 space-y-2">
                 <Button
                   className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-xs transition-all ${
                     isCurrent
@@ -131,6 +133,17 @@ export default function UserSubscription() {
                     </>
                   )}
                 </Button>
+
+                {!isCurrent && (
+                  <Button
+                    variant="outline"
+                    className="w-full border-slate-300 text-slate-700 hover:bg-slate-50 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5"
+                    onClick={() => pay(p.key as PlanKey, displayAmount, displayCurrency, p.name)}
+                  >
+                    <CreditCard className="h-3.5 w-3.5" />
+                    Pay via Paystack Modal
+                  </Button>
+                )}
               </div>
             </div>
           );
@@ -144,6 +157,8 @@ export default function UserSubscription() {
           Payments are processed on our payment partner's secure checkout. Your local currency and available payment methods are applied automatically.
         </span>
       </div>
+
+      {checkoutDialog}
     </UserLayout>
   );
 }

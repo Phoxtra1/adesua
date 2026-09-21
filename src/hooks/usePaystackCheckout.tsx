@@ -268,6 +268,11 @@ export function usePaystackCheckout(options?: UsePaystackCheckoutOptions) {
           verifying={verifying}
           error={checkoutError}
           onPay={handleSikasemPay}
+          onPayDirectly={async () => {
+            if (!sikasemTarget) return;
+            const emailToUse = isBillableEmail(user?.email) ? user?.email! : "billing@adesua.app";
+            await goCheckout(sikasemTarget, "card", emailToUse);
+          }}
           onClearError={() => setCheckoutError(null)}
         />
       )}
