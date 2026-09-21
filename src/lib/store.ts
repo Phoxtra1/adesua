@@ -478,6 +478,25 @@ export function removeLocalInstitution(id: string): void {
 
 /* ------------------------------ row mappers ------------------------------ */
 
+function getPersistentUserPhoto(userId?: string): string | undefined {
+  if (!userId) return undefined;
+  try {
+    const raw = localStorage.getItem(`adesua_user_photo_${userId}`);
+    if (raw) return raw;
+    const globalRaw = localStorage.getItem("adesua_user_photo");
+    if (globalRaw) return globalRaw;
+  } catch {}
+  return undefined;
+}
+
+export function savePersistentUserPhoto(userId: string, photoUrl: string) {
+  if (!userId || !photoUrl) return;
+  try {
+    localStorage.setItem(`adesua_user_photo_${userId}`, photoUrl);
+    localStorage.setItem("adesua_user_photo", photoUrl);
+  } catch {}
+}
+
 type Row = Record<string, any>;
 
 function toUser(r: Row): User {
@@ -496,7 +515,7 @@ function toUser(r: Row): User {
     createdAt: createdAt,
     lastSeen: r.last_seen || createdAt,
     plan: r.plan || "free",
-    photo: r.photo_url ?? r.photo ?? r.avatar_url ?? r.avatar ?? undefined,
+    photo: r.photo_url ?? r.photo ?? r.avatar_url ?? r.avatar ?? getPersistentUserPhoto(docId),
     bio: r.bio ?? undefined,
     skills: r.skills ?? [],
     goals: r.goals ?? [],
@@ -566,7 +585,7 @@ function mergeUsers(incoming: User[], existing: User[]): User[] {
         email: old.email || u.email,
         status: finalStatus as UserStatus,
         accountType: u.accountType || old.accountType,
-        photo: u.photo || old.photo,
+        photo: u.photo || old.photo || getPersistentUserPhoto(u.id) || getPersistentUserPhoto(old.id),
         documents: u.documents?.length ? u.documents : old.documents ?? [],
         notes: u.notes ?? old.notes,
         rejectionReason: u.rejectionReason ?? old.rejectionReason,
@@ -600,7 +619,11 @@ function fromUser(patch: Partial<User>): Row {
   if (patch.level !== undefined) out.level = patch.level;
   if (patch.status !== undefined) out.status = patch.status;
   if (patch.plan !== undefined) out.plan = patch.plan;
-  if (patch.photo !== undefined) out.photo_url = patch.photo;
+  if (patch.photo !== undefined) {
+    out.photo_url = patch.photo;
+    out.photo = patch.photo;
+    out.avatar_url = patch.photo;
+  }
   if (patch.bio !== undefined) out.bio = patch.bio;
   if (patch.skills !== undefined) out.skills = patch.skills;
   if (patch.goals !== undefined) out.goals = patch.goals;
@@ -1990,6 +2013,9 @@ export const useApp = create<State>()((set, get) => ({
   /* ------------------------------- users --------------------------------- */
 
   updateUser: async (id, patch) => {
+    if (patch.photo) {
+      savePersistentUserPhoto(id, patch.photo);
+    }
     const row = fromUser(patch);
     set((s) => ({
       users: s.users.map((u) => (u.id === id ? { ...u, ...patch } : u)),

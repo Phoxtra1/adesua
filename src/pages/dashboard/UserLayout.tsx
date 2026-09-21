@@ -1,4 +1,4 @@
-import { useApp } from "@/lib/store";
+import { useApp, savePersistentUserPhoto } from "@/lib/store";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -143,10 +143,8 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
     reader.onload = async (event) => {
       const dataUrl = event.target?.result as string;
       try {
+        savePersistentUserPhoto(user.id, dataUrl);
         await updateUser(user.id, { photo: dataUrl });
-        try {
-          localStorage.setItem("adesua_user_photo", dataUrl);
-        } catch {}
         toast.success("Profile picture updated successfully!");
       } catch {
         toast.error("Failed to update profile picture.");

@@ -292,7 +292,7 @@ export default function LearnerReader() {
               variant="outline"
               size="sm"
               className="w-full text-xs gap-1.5 justify-start text-foreground border-border hover:bg-muted transition-all"
-              onClick={() => setPracticeOpen(true)}
+              onClick={() => navigate(`/arena?sourceId=${book?.id || ""}`)}
             >
               <Wrench className="h-3.5 w-3.5 text-amber-500" /> Apply It & Challenge
             </Button>

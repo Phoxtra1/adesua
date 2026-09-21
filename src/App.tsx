@@ -38,6 +38,7 @@ import UserSettings from "./pages/dashboard/Settings";
 import UserProgress from "./pages/dashboard/Progress";
 import UserProfile from "./pages/dashboard/Profile";
 import CodePracticePage from "./pages/dashboard/CodePractice";
+import AdesuaArena from "./pages/dashboard/Arena";
 
 // Admin pages (clean direct access, no auth blocks on /admin)
 import AdminOverview from "./pages/admin/Overview";
@@ -227,6 +228,8 @@ const App = () => (
           <Route path="/dashboard/saved" element={<RequireUser><UserSavedItems /></RequireUser>} />
           <Route path="/dashboard/saved-items" element={<RequireUser><UserSavedItems /></RequireUser>} />
           <Route path="/portfolio" element={<RequireUser><UserPortfolio /></RequireUser>} />
+          <Route path="/arena" element={<RequireUser><AdesuaArena /></RequireUser>} />
+          <Route path="/dashboard/arena" element={<RequireUser><AdesuaArena /></RequireUser>} />
           <Route path="/profile" element={<RequireUser><UserProfile /></RequireUser>} />
           <Route path="/settings" element={<RequireUser><UserSettings /></RequireUser>} />
 

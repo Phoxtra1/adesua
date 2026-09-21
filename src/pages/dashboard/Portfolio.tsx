@@ -1,5 +1,7 @@
-import { useState, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import { useApp, useProgress } from "@/lib/store";
+import { useArena } from "@/lib/arenaStore";
+import { useEntitlement } from "@/hooks/useEntitlement";
 import { UserLayout } from "./UserLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +18,6 @@ import {
 import {
   Trophy,
   Award,
-  Sparkles,
   BookOpen,
   UserCheck,
   BrainCircuit,
@@ -30,9 +31,12 @@ import {
   ExternalLink,
   Plus,
   Trash2,
-  Printer,
+  Download,
   ChevronRight,
   TrendingUp,
+  Lock,
+  Swords,
+  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import type { User, PortfolioProject, Certificate } from "@/lib/types";
@@ -61,24 +65,29 @@ const defaultUser: User = {
 export default function UserPortfolio() {
   const currentUser = useApp((s) => s.currentUser());
   const user = currentUser || defaultUser;
+  const userName = user.name || "Learner";
   const updateProfile = useApp((s) => s.updateUser);
   const books = useApp((s) => s.books);
   const allCareers = useApp((s) => s.careers);
   const careers = useMemo(() => allCareers.filter((c) => c.published), [allCareers]);
   const progress = useProgress();
+  const arenaMetrics = useArena((s) => s.getPerformanceMetrics)();
+  const arenaBadges = useArena((s) => s.earnedArenaBadges);
+
+  const { hasAccess, testMode } = useEntitlement();
+  const isPathwayUnlocked = testMode || hasAccess("basic");
 
   const [bio, setBio] = useState(user?.bio || "");
-  const [skills, setSkills] = useState((user?.skills || []).join(", "));
-  const [goals, setGoals] = useState((user?.goals || []).join(", "));
-  const [careerInterests, setCareerInterests] = useState((user?.careerInterests || []).join(", "));
+  const [skillsInput, setSkillsInput] = useState((user?.skills || []).join(", "));
+  const [goalsInput, setGoalsInput] = useState((user?.goals || []).join(", "));
+  const [careerInterestsInput, setCareerInterestsInput] = useState((user?.careerInterests || []).join(", "));
   const [saving, setSaving] = useState(false);
 
-  // Modal states for adding project and viewing certificate
+  // Modals
   const [showAddProject, setShowAddProject] = useState(false);
   const [newProject, setNewProject] = useState({ title: "", description: "", kind: "tech" as const, link: "" });
   const [selectedCert, setSelectedCert] = useState<Certificate | null>(null);
 
-  // Local state for user projects (with fallback sync)
   const [projectsList, setProjectsList] = useState<PortfolioProject[]>(progress.projects || []);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
@@ -87,11 +96,11 @@ export default function UserPortfolio() {
     try {
       await updateProfile(user.id, {
         bio,
-        skills: skills.split(",").map((s) => s.trim()).filter(Boolean),
-        goals: goals.split(",").map((g) => g.trim()).filter(Boolean),
-        careerInterests: careerInterests.split(",").map((g) => g.trim()).filter(Boolean),
+        skills: skillsInput.split(",").map((s) => s.trim()).filter(Boolean),
+        goals: goalsInput.split(",").map((g) => g.trim()).filter(Boolean),
+        careerInterests: careerInterestsInput.split(",").map((g) => g.trim()).filter(Boolean),
       });
-      toast.success("Learner Portfolio updated successfully!");
+      toast.success(`${userName}'s Profile updated successfully!`);
     } catch {
       toast.error("Failed to save portfolio changes.");
     } finally {
@@ -115,7 +124,7 @@ export default function UserPortfolio() {
     setProjectsList([item, ...projectsList]);
     setShowAddProject(false);
     setNewProject({ title: "", description: "", kind: "tech", link: "" });
-    toast.success("Project showcase added to your portfolio!");
+    toast.success("Project added to your portfolio showcase!");
   };
 
   const handleDeleteProject = (id: string) => {
@@ -133,14 +142,14 @@ export default function UserPortfolio() {
       title: `Certificate of Completion: ${b.title}`,
       issuer: "Adesua Learning Platform",
       issuedAt: new Date().toISOString(),
-      category: b.category || "General",
+      category: b.category || "General Studies",
       code: `ADS-BOOK-${b.id.substring(0, 8).toUpperCase()}`,
     }))),
     ...((progress?.assessments || []).length > 0
       ? [
           {
             id: "cert-assessment-mastery",
-            title: "Career & Aptitude Mastery Certificate",
+            title: "Career & Aptitude Profiling Certificate",
             issuer: "Adesua Career Assessment Board",
             issuedAt: progress.assessments[0].completedAt || new Date().toISOString(),
             category: "Aptitude & Profiling",
@@ -150,438 +159,483 @@ export default function UserPortfolio() {
       : []),
   ];
 
-  // Badges derived dynamically from progress milestones
-  const badgesList = [
+  // Permanent Identity Badges bound to User's Identity
+  const identityBadges = [
     {
-      id: "b1",
-      title: "Pioneer Scholar",
-      description: "Registered account and completed initial onboarding profile",
+      id: "ib-pioneer",
+      name: "Pioneer Scholar",
+      reason: "Registered account & completed initial profile onboarding",
+      dateEarned: user.createdAt.split("T")[0],
+      status: "unlocked" as const,
       icon: "🛡️",
-      unlocked: true,
     },
     {
-      id: "b2",
-      title: "Profiling Master",
-      description: "Completed comprehensive multi-stage career aptitude assessment",
+      id: "ib-profiling",
+      name: "Profiling Master",
+      reason: "Completed multi-stage career profiling assessment",
+      dateEarned: progress.assessments[0]?.completedAt?.split("T")[0] || "2026-09-20",
+      status: (progress?.assessments || []).length > 0 ? ("unlocked" as const) : ("locked" as const),
       icon: "🎯",
-      unlocked: (progress?.assessments || []).length > 0,
     },
     {
-      id: "b3",
-      title: "Consistent Learner",
-      description: "Maintained active daily learning streak of 3+ days",
-      icon: "🔥",
-      unlocked: (progress?.streak || 0) >= 3,
+      id: "ib-arena-contender",
+      name: "Arena Contender",
+      reason: "Engaged in dynamic Adesua Arena career scenarios",
+      dateEarned: "2026-09-21",
+      status: arenaMetrics.totalAttempts > 0 ? ("unlocked" as const) : ("locked" as const),
+      icon: "⚔️",
     },
     {
-      id: "b4",
-      title: "ICT Specialist",
-      description: "Completed technical digital skills or ICT coursework modules",
+      id: "ib-ict-specialist",
+      name: "ICT Specialist",
+      reason: "Completed ICT/Technical learning modules",
+      dateEarned: "2026-09-21",
+      status: completedBooksList.some((b) => (b.category || "").toLowerCase().includes("ict") || (b.category || "").toLowerCase().includes("tech"))
+        ? ("unlocked" as const)
+        : ("locked" as const),
       icon: "💻",
-      unlocked: completedBooksList.some((b) => (b.category || "").toLowerCase().includes("ict") || (b.category || "").toLowerCase().includes("tech")),
     },
     {
-      id: "b5",
-      title: "Ethical Leader",
-      description: "Engaged in leadership scenarios and critical thinking reflections",
-      icon: "👑",
-      unlocked: (progress?.achievements || []).some((a) => (a || "").toLowerCase().includes("leadership") || (a || "").toLowerCase().includes("completion")),
-    },
-    {
-      id: "b6",
-      title: "Project Creator",
-      description: "Added a custom project or TVET creation to portfolio showcase",
+      id: "ib-project-creator",
+      name: "Project Showcase Creator",
+      reason: "Cataloged practical project or TVET creation",
+      dateEarned: "2026-09-21",
+      status: projectsList.length > 0 ? ("unlocked" as const) : ("locked" as const),
       icon: "🚀",
-      unlocked: (projectsList || []).length > 0,
     },
   ];
 
-  // Dynamic Dipa recommendation based on current profile state
-  const topSkill = user?.skills?.[0] || "Digital Literacy";
-  const userInterests = user?.careerInterests || [];
-  const matchedCareer = careers.find((c) =>
-    userInterests.some((interest) => c.name.toLowerCase().includes(interest.toLowerCase()))
-  ) || careers[0];
+  const unlockedIdentityBadges = identityBadges.filter((b) => b.status === "unlocked");
+
+  // Cropped certificate artwork downloader function
+  const downloadCertificateArtwork = (cert: Certificate) => {
+    const canvas = document.createElement("canvas");
+    const width = 1200;
+    const height = 850;
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    // Background paper canvas
+    ctx.fillStyle = "#FAF7F2";
+    ctx.fillRect(0, 0, width, height);
+
+    // Decorative Borders
+    ctx.strokeStyle = "#D97706";
+    ctx.lineWidth = 12;
+    ctx.strokeRect(24, 24, width - 48, height - 48);
+
+    ctx.strokeStyle = "#5B3E96";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(36, 36, width - 72, height - 72);
+
+    ctx.strokeStyle = "#F59E0B";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(44, 44, width - 88, height - 88);
+
+    // Header Title
+    ctx.fillStyle = "#1E293B";
+    ctx.font = "bold 20px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("ADESUA LEARNING & CAREER DEVELOPMENT", width / 2, 110);
+
+    ctx.fillStyle = "#5B3E96";
+    ctx.font = "bold 34px Georgia, serif";
+    ctx.fillText("OFFICIAL CERTIFICATE OF ACHIEVEMENT", width / 2, 180);
+
+    ctx.fillStyle = "#64748B";
+    ctx.font = "italic 18px sans-serif";
+    ctx.fillText("This official certificate is proudly awarded to", width / 2, 240);
+
+    // Student Name
+    ctx.fillStyle = "#5B3E96";
+    ctx.font = "bold 44px Georgia, serif";
+    ctx.fillText(userName.toUpperCase(), width / 2, 320);
+
+    ctx.strokeStyle = "#CBD5E1";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(width / 2 - 250, 345);
+    ctx.lineTo(width / 2 + 250, 345);
+    ctx.stroke();
+
+    // Achievement Description
+    ctx.fillStyle = "#334155";
+    ctx.font = "18px sans-serif";
+    ctx.fillText("For successfully fulfilling the verified requirements and demonstrating competence in:", width / 2, 410);
+
+    ctx.fillStyle = "#0F172A";
+    ctx.font = "bold 28px Georgia, serif";
+    ctx.fillText(cert.title, width / 2, 470);
+
+    // Code & Category
+    ctx.fillStyle = "#64748B";
+    ctx.font = "16px monospace";
+    ctx.fillText(`Certificate ID: ${cert.code}  |  Category: ${cert.category}`, width / 2, 530);
+
+    // Signatures / Issuer
+    ctx.fillStyle = "#5B3E96";
+    ctx.font = "bold 16px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`Issuer: ${cert.issuer}`, 80, 720);
+    ctx.fillText(`Date Issued: ${new Date(cert.issuedAt).toLocaleDateString()}`, 80, 750);
+
+    // Verified Seal Graphic
+    ctx.fillStyle = "#D97706";
+    ctx.beginPath();
+    ctx.arc(width - 150, 710, 45, 0, 2 * Math.PI);
+    ctx.fill();
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "bold 12px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("VERIFIED", width - 150, 705);
+    ctx.fillText("ADESUA", width - 150, 722);
+
+    // Download PNG File
+    const dataUrl = canvas.toDataURL("image/png");
+    const a = document.createElement("a");
+    a.download = `Certificate_${cert.code.replace(/[^a-zA-Z0-9]/g, "_")}.png`;
+    a.href = dataUrl;
+    a.click();
+    toast.success("Certificate artwork downloaded!");
+  };
+
+  // Categorized Skills breakdown
+  const rawSkills = user.skills || [];
+  const categorizedSkills = {
+    technical: rawSkills.filter((s) => /python|excel|coding|web|data|software|electrical|it|tech/i.test(s)),
+    tvet: rawSkills.filter((s) => /wiring|mechanic|solar|plumbing|construction|design|hardware/i.test(s)),
+    soft: rawSkills.filter((s) => /leadership|communication|critical|problem|management|ethics/i.test(s)),
+    general: rawSkills.filter((s) => !/python|excel|coding|web|data|software|electrical|it|tech|wiring|mechanic|solar|plumbing|construction|design|hardware|leadership|communication|critical|problem|management|ethics/i.test(s)),
+  };
 
   return (
     <UserLayout activeKey="portfolio">
-      {/* Header */}
-      <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
+      <div className="space-y-6 pb-12">
+        {/* Header - User Identity with Identity Badges */}
+        <div className="border-b border-border pb-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="display text-2xl font-bold text-foreground">
+                {userName}'s Career Development Portfolio
+              </h1>
+              <div className="flex flex-wrap gap-1.5">
+                {unlockedIdentityBadges.map((badge) => (
+                  <Badge
+                    key={badge.id}
+                    title={`${badge.name}: ${badge.reason}`}
+                    className="bg-[#5B3E96] text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-xs"
+                  >
+                    <span>{badge.icon}</span> {badge.name}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Verified record of academic accomplishments, skill progress, assessments, and career alignment.
+            </p>
+          </div>
+
           <div className="flex items-center gap-2">
-            <h1 className="display text-2xl font-semibold text-foreground">Learner Portfolio</h1>
-            <Badge className="bg-[#5B3E96] text-white text-[10px] uppercase font-bold tracking-wider">Automated</Badge>
-          </div>
-          <p className="text-sm text-muted-foreground mt-1">
-            Comprehensive dynamic showcase of your academic profile, skill progression, completed courses, and career readiness.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 bg-purple-50 border border-purple-100 p-3 rounded-2xl">
-          <Sparkles className="h-5 w-5 text-[#5B3E96] shrink-0" />
-          <div className="text-xs">
-            <span className="font-bold text-[#5B3E96] block">Dipa Real-time Tracking</span>
-            <span className="text-slate-600">Continuously updating recommendations</span>
+            <Badge variant="outline" className="text-xs font-mono border-purple-200 text-[#5B3E96] bg-purple-50">
+              ID: {user.adesuaId}
+            </Badge>
           </div>
         </div>
-      </div>
 
-      {/* Dipa Dynamic Recommendation Banner */}
-      <div className="surface p-5 rounded-2xl border bg-[#FAF7F2] border-amber-200/60 space-y-3 mb-8 shadow-sm">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-bold text-amber-900 uppercase tracking-wider">
-            <Sparkles className="h-4 w-4 text-amber-600 animate-pulse" />
-            <span>Dipa Live Career & Skill Recommendations</span>
-          </div>
-          <Badge variant="outline" className="text-[10px] border-amber-300 text-amber-800 bg-amber-50 font-bold">
-            Updated Now
-          </Badge>
-        </div>
-        <p className="text-xs text-amber-950 leading-relaxed font-medium">
-          {progress.assessments.length === 0 ? (
-            <>
-              Dipa suggests completing your <strong>Aptitude & Persona Assessment</strong>. Your current focus on <strong>{topSkill}</strong> aligns well with technical TVET and digital pathways. Take the assessment to unlock tailored scholarship matches.
-            </>
-          ) : (
-            <>
-              Based on your completed assessments, skills in <strong>{(user?.skills || []).slice(0, 3).join(", ") || "Computing & Logic"}</strong>, and book progress ({completedBooksList.length} completed), Dipa recommends exploring the <strong>{matchedCareer?.name || "Software Engineering"}</strong> pathway and aiming for your next certificate badge in ICT Masterclass.
-            </>
-          )}
-        </p>
-      </div>
+        {/* Multi-Section Tabs */}
+        <Tabs defaultValue="overview" className="space-y-6">
+          <TabsList className="bg-slate-100 dark:bg-slate-900 p-1 rounded-2xl flex-wrap h-auto gap-1 border">
+            <TabsTrigger value="overview" className="text-xs font-bold px-3 py-1.5 rounded-xl">
+              Profile Details
+            </TabsTrigger>
+            <TabsTrigger value="skills-ict" className="text-xs font-bold px-3 py-1.5 rounded-xl">
+              Skills & ICT
+            </TabsTrigger>
+            <TabsTrigger value="assessments" className="text-xs font-bold px-3 py-1.5 rounded-xl">
+              Assessments ({progress.assessments.length})
+            </TabsTrigger>
+            <TabsTrigger value="certificates" className="text-xs font-bold px-3 py-1.5 rounded-xl">
+              Certificates ({generatedCertificates.length})
+            </TabsTrigger>
+            <TabsTrigger value="books-learning" className="text-xs font-bold px-3 py-1.5 rounded-xl">
+              Books & Learning
+            </TabsTrigger>
+            <TabsTrigger value="projects" className="text-xs font-bold px-3 py-1.5 rounded-xl">
+              Projects Showcase ({projectsList.length})
+            </TabsTrigger>
+            <TabsTrigger value="milestones" className="text-xs font-bold px-3 py-1.5 rounded-xl">
+              Milestones
+            </TabsTrigger>
+            <TabsTrigger value="arena" className="text-xs font-bold px-3 py-1.5 rounded-xl">
+              Arena Achievements
+            </TabsTrigger>
+            <TabsTrigger value="pathway-alignment" className="text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1">
+              {!isPathwayUnlocked && <Lock className="h-3 w-3 text-amber-600" />} Pathway Alignment
+            </TabsTrigger>
+          </TabsList>
 
-      {/* Main Multi-Section Tabs */}
-      <Tabs defaultValue="overview" className="space-y-6">
-        <TabsList className="bg-slate-100 p-1 rounded-xl flex-wrap h-auto gap-1">
-          <TabsTrigger value="overview" className="text-xs font-bold px-3 py-1.5 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-            Overview Profile
-          </TabsTrigger>
-          <TabsTrigger value="assessment" className="text-xs font-bold px-3 py-1.5 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-            Assessment Results
-          </TabsTrigger>
-          <TabsTrigger value="skills-ict" className="text-xs font-bold px-3 py-1.5 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-            Skills & ICT Progress
-          </TabsTrigger>
-          <TabsTrigger value="certificates" className="text-xs font-bold px-3 py-1.5 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-            Certificates ({generatedCertificates.length})
-          </TabsTrigger>
-          <TabsTrigger value="books-critical" className="text-xs font-bold px-3 py-1.5 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-            Books & Critical Thinking
-          </TabsTrigger>
-          <TabsTrigger value="projects" className="text-xs font-bold px-3 py-1.5 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-            Projects ({projectsList.length})
-          </TabsTrigger>
-          <TabsTrigger value="badges" className="text-xs font-bold px-3 py-1.5 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-            Badges & Milestones
-          </TabsTrigger>
-        </TabsList>
-
-        {/* 1. OVERVIEW PROFILE TAB */}
-        <TabsContent value="overview" className="space-y-6">
-          <div className="grid gap-6 lg:grid-cols-3">
-            {/* Editable Profile Information */}
-            <div className="surface p-6 rounded-2xl border bg-card lg:col-span-2 space-y-5">
-              <div className="flex items-center justify-between border-b pb-3">
-                <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                  <UserCheck className="h-4 w-4 text-[#5B3E96]" /> Personal & Career Profile Details
+          {/* 1. PROFILE DETAILS TAB */}
+          <TabsContent value="overview" className="space-y-6">
+            <div className="surface p-6 rounded-3xl border bg-card space-y-5">
+              <div className="border-b pb-3">
+                <h3 className="font-bold text-foreground text-sm flex items-center gap-2">
+                  <UserCheck className="h-4 w-4 text-[#5B3E96]" /> Personal Information & Career Aspirations
                 </h3>
-                <span className="text-xs text-muted-foreground font-mono">Adesua ID: {user.adesuaId}</span>
               </div>
 
               <form onSubmit={handleSaveProfile} className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Full Name</Label>
-                    <Input value={user.name} disabled className="bg-slate-50 text-xs h-9" />
+                    <Label className="text-xs font-bold">Full Name</Label>
+                    <Input value={user.name} disabled className="bg-muted text-xs h-9" />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Institution / School</Label>
-                    <Input value={user.institution} disabled className="bg-slate-50 text-xs h-9" />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Academic Level</Label>
-                    <Input value={user.level} disabled className="bg-slate-50 text-xs h-9" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Account Tier</Label>
-                    <Input value={user.plan.toUpperCase()} disabled className="bg-slate-50 text-xs h-9 font-bold text-[#5B3E96]" />
+                    <Label className="text-xs font-bold">Institution / School</Label>
+                    <Input value={user.institution} disabled className="bg-muted text-xs h-9" />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="bio" className="text-xs font-semibold">Portfolio Biography & Statement</Label>
+                  <Label htmlFor="bio" className="text-xs font-bold">Personal Biography & Statement</Label>
                   <Textarea
                     id="bio"
                     value={bio}
                     onChange={(e) => setBio(e.target.value)}
-                    placeholder="Briefly state your academic focus, career ambition, and key technical aspirations..."
-                    className="bg-background text-xs min-h-[90px]"
+                    placeholder="State your academic focus, career ambitions, and technical aspirations..."
+                    className="text-xs min-h-[90px]"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="skills" className="text-xs font-semibold">Core Technical, Soft & TVET Skills (comma separated)</Label>
+                  <Label htmlFor="skills" className="text-xs font-bold">Skills Catalog (comma separated)</Label>
                   <Input
                     id="skills"
-                    value={skills}
-                    onChange={(e) => setSkills(e.target.value)}
+                    value={skillsInput}
+                    onChange={(e) => setSkillsInput(e.target.value)}
                     placeholder="Python, Excel, Electrical Wiring, Leadership, Critical Thinking"
-                    className="bg-background text-xs h-10"
+                    className="text-xs h-10"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="goals" className="text-xs font-semibold">Short & Long-Term Career Development Goals (comma separated)</Label>
+                  <Label htmlFor="goals" className="text-xs font-bold">Development Goals (comma separated)</Label>
                   <Input
                     id="goals"
-                    value={goals}
-                    onChange={(e) => setGoals(e.target.value)}
-                    placeholder="Master Coding, Gain TVET Certification, Pass WASSCE, Study Engineering"
-                    className="bg-background text-xs h-10"
+                    value={goalsInput}
+                    onChange={(e) => setGoalsInput(e.target.value)}
+                    placeholder="Master Coding, Pass WASSCE, Obtain TVET Certification"
+                    className="text-xs h-10"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="careerInterests" className="text-xs font-semibold">Target Career Pathways (comma separated)</Label>
+                  <Label htmlFor="careerInterests" className="text-xs font-bold">Target Career Pathways (comma separated)</Label>
                   <Input
                     id="careerInterests"
-                    value={careerInterests}
-                    onChange={(e) => setCareerInterests(e.target.value)}
-                    placeholder="Software Engineering, Data Science, Automotive Technology, Entrepreneurship"
-                    className="bg-background text-xs h-10"
+                    value={careerInterestsInput}
+                    onChange={(e) => setCareerInterestsInput(e.target.value)}
+                    placeholder="Software Engineering, Data Science, Electrical Engineering"
+                    className="text-xs h-10"
                   />
                 </div>
 
-                <Button type="submit" disabled={saving} className="action-bg text-xs font-bold px-6 py-2">
-                  {saving ? "Updating Portfolio..." : "Save Portfolio Changes"}
+                <Button type="submit" disabled={saving} className="bg-[#5B3E96] hover:bg-[#422D70] text-white text-xs font-bold px-6 py-2 rounded-xl">
+                  {saving ? "Updating..." : "Save Information Changes"}
                 </Button>
               </form>
             </div>
+          </TabsContent>
 
-            {/* Quick Portfolio Stats Summary */}
-            <div className="space-y-6">
-              <div className="surface p-6 rounded-2xl border bg-card space-y-4">
-                <h3 className="font-bold font-serif text-slate-900 border-b pb-2 text-sm flex items-center gap-2">
-                  <Trophy className="h-4 w-4 text-amber-500" /> Portfolio Milestones Summary
+          {/* 2. SKILLS & ICT PROGRESS TAB */}
+          <TabsContent value="skills-ict" className="space-y-6">
+            <div className="grid gap-6 md:grid-cols-2">
+              <div className="surface p-6 rounded-3xl border bg-card space-y-4">
+                <h3 className="font-bold text-foreground text-sm border-b pb-3 flex items-center gap-2">
+                  <Code2 className="h-4 w-4 text-[#5B3E96]" /> Organized Skills & Evidence Base
                 </h3>
 
-                <div className="space-y-3 text-xs">
-                  <div className="flex items-center justify-between p-2.5 bg-slate-50 border rounded-xl">
-                    <span className="text-slate-600 font-medium">Completed Books/Courses</span>
-                    <span className="font-bold text-slate-900">{completedBooksList.length}</span>
-                  </div>
-                  <div className="flex items-center justify-between p-2.5 bg-slate-50 border rounded-xl">
-                    <span className="text-slate-600 font-medium">Certificates Awarded</span>
-                    <span className="font-bold text-[#5B3E96]">{generatedCertificates.length}</span>
-                  </div>
-                  <div className="flex items-center justify-between p-2.5 bg-slate-50 border rounded-xl">
-                    <span className="text-slate-600 font-medium">Project Showcase Items</span>
-                    <span className="font-bold text-slate-900">{projectsList.length}</span>
-                  </div>
-                  <div className="flex items-center justify-between p-2.5 bg-slate-50 border rounded-xl">
-                    <span className="text-slate-600 font-medium">Profiling Evaluations</span>
-                    <span className="font-bold text-slate-900">{progress.assessments.length}</span>
+                <div className="space-y-4 text-xs">
+                  {categorizedSkills.technical.length > 0 && (
+                    <div>
+                      <span className="font-bold text-[#5B3E96] block text-[11px] uppercase tracking-wider mb-1">Technical & Digital Skills</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {categorizedSkills.technical.map((s, i) => (
+                          <Badge key={i} className="bg-purple-50 text-[#5B3E96] border-purple-200 text-xs">{s}</Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {categorizedSkills.tvet.length > 0 && (
+                    <div>
+                      <span className="font-bold text-amber-700 block text-[11px] uppercase tracking-wider mb-1">TVET & Applied Trades</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {categorizedSkills.tvet.map((s, i) => (
+                          <Badge key={i} className="bg-amber-50 text-amber-900 border-amber-200 text-xs">{s}</Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {categorizedSkills.soft.length > 0 && (
+                    <div>
+                      <span className="font-bold text-emerald-700 block text-[11px] uppercase tracking-wider mb-1">Leadership & Critical Reasoning</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {categorizedSkills.soft.map((s, i) => (
+                          <Badge key={i} className="bg-emerald-50 text-emerald-900 border-emerald-200 text-xs">{s}</Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {categorizedSkills.general.length > 0 && (
+                    <div>
+                      <span className="font-bold text-slate-700 block text-[11px] uppercase tracking-wider mb-1">General Competencies</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {categorizedSkills.general.map((s, i) => (
+                          <Badge key={i} variant="outline" className="text-xs">{s}</Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="p-3 bg-slate-50 dark:bg-slate-900 rounded-2xl border text-[11px] text-muted-foreground mt-2">
+                    Supported by <strong>{completedBooksList.length} completed courses</strong>, <strong>{progress.assessments.length} assessment records</strong>, and <strong>{arenaMetrics.totalAttempts} Arena challenges</strong>.
                   </div>
                 </div>
               </div>
 
-              <div className="surface p-6 rounded-2xl border bg-card space-y-3">
-                <h4 className="font-bold text-xs uppercase tracking-wider text-[#5B3E96] flex items-center gap-1.5">
-                  <Compass className="h-4 w-4" /> Dipa Career Pathway Alignment
-                </h4>
-                <p className="text-xs text-slate-700 leading-relaxed">
-                  Your registered interests point toward <strong>{userInterests[0] || "Technical & Digital Fields"}</strong>. Dipa automatically highlights matching scholarship alerts and university programs on your dashboard.
-                </p>
-              </div>
-            </div>
-          </div>
-        </TabsContent>
-
-        {/* 2. CAREER ASSESSMENT RESULTS TAB */}
-        <TabsContent value="assessment" className="space-y-6">
-          <div className="surface p-6 rounded-2xl border bg-card space-y-5">
-            <div className="flex items-center justify-between border-b pb-3">
-              <div>
-                <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                  <BrainCircuit className="h-4 w-4 text-[#5B3E96]" /> Career Assessment & Profiling Results
+              <div className="surface p-6 rounded-3xl border bg-card space-y-4">
+                <h3 className="font-bold text-foreground text-sm border-b pb-3 flex items-center gap-2">
+                  <TrendingUp className="h-4 w-4 text-[#5B3E96]" /> ICT & Digital Readiness Metrics
                 </h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Evaluations spanning Personality, Aptitude, Interests, Learning Style, Skills, and AI Readiness.
-                </p>
-              </div>
-              <Button variant="outline" size="sm" asChild className="text-xs font-semibold">
-                <a href="/assessment">Retake Assessment</a>
-              </Button>
-            </div>
 
-            {progress.assessments.length === 0 ? (
-              <div className="text-center py-10 space-y-3 bg-slate-50 rounded-2xl border border-dashed p-6">
-                <BrainCircuit className="h-10 w-10 text-muted-foreground mx-auto" />
-                <p className="text-xs font-semibold text-slate-700">No Assessment Completed Yet</p>
-                <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                  Take the comprehensive 6-category profiling assessment to generate dynamic career recommendations and Dipa insights.
-                </p>
-                <Button className="action-bg text-xs font-bold" asChild>
-                  <a href="/assessment">Start Assessment Now</a>
+                <div className="space-y-4 text-xs">
+                  <div className="space-y-1">
+                    <div className="flex justify-between font-bold">
+                      <span>ICT & Tools Mastery</span>
+                      <span className="text-[#5B3E96]">Intermediate</span>
+                    </div>
+                    <div className="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                      <div className="h-full bg-[#5B3E96] rounded-full" style={{ width: `${Math.min(100, (completedBooksList.length + 1) * 30)}%` }} />
+                    </div>
+                  </div>
+
+                  <p className="text-muted-foreground leading-relaxed">
+                    Digital literacy metrics track course completion, interactive coding practices, and tool usage across Adesua.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </TabsContent>
+
+          {/* 3. ASSESSMENTS TAB */}
+          <TabsContent value="assessments" className="space-y-6">
+            <div className="surface p-6 rounded-3xl border bg-card space-y-5">
+              <div className="border-b pb-3 flex items-center justify-between">
+                <h3 className="font-bold text-foreground text-sm flex items-center gap-2">
+                  <BrainCircuit className="h-4 w-4 text-[#5B3E96]" /> Assessment & Profiling Results
+                </h3>
+                <Button variant="outline" size="sm" onClick={() => window.location.href = "/assessment"} className="text-xs font-bold">
+                  Take Assessment
                 </Button>
               </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="grid gap-3 md:grid-cols-2">
+
+              {progress.assessments.length === 0 ? (
+                <div className="text-center py-8 text-xs text-muted-foreground">
+                  No assessments completed yet. Take the career assessment to generate profiling records.
+                </div>
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2">
                   {progress.assessments.map((a, i) => (
                     <div key={i} className="p-4 bg-purple-50/50 border border-purple-100 rounded-2xl space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-[#5B3E96]">{a.section}</span>
-                        <span className="text-xs font-extrabold text-[#5B3E96] bg-purple-100 px-2 py-0.5 rounded-full">
-                          Score: {a.score} / {a.total}
-                        </span>
+                      <div className="flex justify-between items-center text-xs font-bold">
+                        <span className="text-[#5B3E96]">{a.section}</span>
+                        <Badge className="bg-[#5B3E96] text-white text-[10px]">
+                          {a.score} / {a.total}
+                        </Badge>
                       </div>
                       <p className="text-[11px] text-slate-600">
-                        Completed on {new Date(a.completedAt).toLocaleDateString()}
+                        Completed: {new Date(a.completedAt).toLocaleDateString()}
                       </p>
                     </div>
                   ))}
                 </div>
-
-                <div className="p-4 bg-slate-50 rounded-2xl border text-xs space-y-2">
-                  <span className="font-bold text-slate-900 block uppercase tracking-wide text-[10px] text-[#5B3E96]">
-                    Dipa AI Assessment Synthesis
-                  </span>
-                  <p className="text-slate-700 leading-relaxed">
-                    Assessment answers indicate high aptitude for structured problem-solving and rapid tool adaptation. Dipa has tuned your recommended pathways toward Systems Engineering and TVET Digital Operations.
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
-        </TabsContent>
-
-        {/* 3. SKILLS & ICT PROGRESS TAB */}
-        <TabsContent value="skills-ict" className="space-y-6">
-          <div className="grid gap-6 md:grid-cols-2">
-            {/* Skills Inventory */}
-            <div className="surface p-6 rounded-2xl border bg-card space-y-4">
-              <h3 className="font-bold text-slate-900 text-sm border-b pb-3 flex items-center gap-2">
-                <Code2 className="h-4 w-4 text-[#5B3E96]" /> Core Technical & Soft Skills Inventory
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                Your cataloged skills dictate scholarship priority matches and Dipa tutoring context.
-              </p>
-
-              <div className="flex flex-wrap gap-2 pt-2">
-                {(!user?.skills || user.skills.length === 0) ? (
-                  <p className="text-xs text-muted-foreground italic">No skills cataloged yet. Add skills in your Overview profile tab.</p>
-                ) : (
-                  user.skills.map((s, idx) => (
-                    <Badge key={idx} className="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs px-3 py-1 rounded-xl border border-slate-200 font-medium">
-                      {s}
-                    </Badge>
-                  ))
-                )}
-              </div>
+              )}
             </div>
+          </TabsContent>
 
-            {/* ICT Progress Card */}
-            <div className="surface p-6 rounded-2xl border bg-card space-y-4">
-              <h3 className="font-bold text-slate-900 text-sm border-b pb-3 flex items-center gap-2">
-                <TrendingUp className="h-4 w-4 text-[#5B3E96]" /> ICT & Digital Readiness Progress
-              </h3>
-
-              <div className="space-y-3">
-                <div className="space-y-1">
-                  <div className="flex justify-between text-xs font-semibold">
-                    <span>ICT Mastery Rating</span>
-                    <span className="text-[#5B3E96]">Intermediate / Advanced</span>
-                  </div>
-                  <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
-                    <div className="h-full bg-[#5B3E96] rounded-full" style={{ width: `${Math.min(100, (completedBooksList.length + 1) * 25)}%` }} />
-                  </div>
-                </div>
-
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  ICT modules track your digital literacy, programming logic, and AI prompt engineering capabilities across Adesua interactive courses.
-                </p>
-              </div>
-            </div>
-          </div>
-        </TabsContent>
-
-        {/* 4. CERTIFICATES TAB */}
-        <TabsContent value="certificates" className="space-y-6">
-          <div className="surface p-6 rounded-2xl border bg-card space-y-5">
-            <div className="flex items-center justify-between border-b pb-3">
-              <div>
-                <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                  <Award className="h-4 w-4 text-[#5B3E96]" /> Earned Certificates of Completion
+          {/* 4. CERTIFICATES TAB */}
+          <TabsContent value="certificates" className="space-y-6">
+            <div className="surface p-6 rounded-3xl border bg-card space-y-5">
+              <div className="border-b pb-3">
+                <h3 className="font-bold text-foreground text-sm flex items-center gap-2">
+                  <Award className="h-4 w-4 text-[#5B3E96]" /> Earned Certificates
                 </h3>
-                <p className="text-xs text-muted-foreground">
-                  Official certificates issued upon completing books, modules, and assessment profiling.
-                </p>
               </div>
-            </div>
 
-            {generatedCertificates.length === 0 ? (
-              <div className="text-center py-10 space-y-3 bg-slate-50 rounded-2xl border border-dashed p-6">
-                <Award className="h-10 w-10 text-muted-foreground mx-auto" />
-                <p className="text-xs font-semibold text-slate-700">No Certificates Earned Yet</p>
-                <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                  Complete course modules in the Library or finish your career assessment to generate verified certificates.
-                </p>
-              </div>
-            ) : (
-              <div className="grid gap-4 md:grid-cols-2">
-                {generatedCertificates.map((cert) => (
-                  <div key={cert.id} className="p-4 bg-gradient-to-br from-amber-50/60 to-purple-50/40 border border-amber-200/60 rounded-2xl space-y-3 relative overflow-hidden">
-                    <div className="flex items-start justify-between">
+              {generatedCertificates.length === 0 ? (
+                <div className="text-center py-8 text-xs text-muted-foreground">
+                  No certificates earned yet. Complete courses in the Library to earn verified certificates.
+                </div>
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {generatedCertificates.map((cert) => (
+                    <div key={cert.id} className="p-4 bg-gradient-to-br from-amber-50/60 to-purple-50/40 border border-amber-200/60 rounded-2xl space-y-3">
                       <div className="flex items-center gap-2">
                         <ShieldCheck className="h-5 w-5 text-amber-600 shrink-0" />
                         <div>
-                          <h4 className="text-xs font-bold text-slate-900 leading-tight">{cert.title}</h4>
+                          <h4 className="text-xs font-bold text-slate-900">{cert.title}</h4>
                           <span className="text-[10px] text-slate-500 font-mono">{cert.code}</span>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="flex items-center justify-between text-[11px] text-slate-600 pt-2 border-t border-amber-100">
-                      <span>Issuer: {cert.issuer}</span>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setSelectedCert(cert)}
-                        className="text-xs font-bold text-[#5B3E96] hover:bg-purple-100/50 h-7"
-                      >
-                        View Certificate <ChevronRight className="h-3 w-3 ml-1" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </TabsContent>
+                      <div className="flex items-center justify-between text-[11px] pt-2 border-t border-amber-100">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setSelectedCert(cert)}
+                          className="text-xs font-bold text-[#5B3E96] h-7"
+                        >
+                          View Certificate
+                        </Button>
 
-        {/* 5. BOOKS COMPLETED & CRITICAL THINKING / LEADERSHIP TAB */}
-        <TabsContent value="books-critical" className="space-y-6">
-          <div className="grid gap-6 md:grid-cols-2">
-            {/* Books Completed */}
-            <div className="surface p-6 rounded-2xl border bg-card space-y-4">
-              <h3 className="font-bold text-slate-900 text-sm border-b pb-3 flex items-center gap-2">
-                <BookOpen className="h-4 w-4 text-[#5B3E96]" /> Completed Books & Reading Progress
+                        <Button
+                          size="sm"
+                          onClick={() => downloadCertificateArtwork(cert)}
+                          className="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold h-7 px-3 rounded-lg"
+                        >
+                          <Download className="h-3 w-3 mr-1" /> Download Artwork
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </TabsContent>
+
+          {/* 5. BOOKS & LEARNING TAB */}
+          <TabsContent value="books-learning" className="space-y-6">
+            <div className="surface p-6 rounded-3xl border bg-card space-y-4">
+              <h3 className="font-bold text-foreground text-sm border-b pb-3 flex items-center gap-2">
+                <BookOpen className="h-4 w-4 text-[#5B3E96]" /> Completed Courses & Books
               </h3>
 
               {completedBooksList.length === 0 ? (
-                <p className="text-xs text-muted-foreground italic py-4">No books marked as completed yet. Read and complete books in the Library.</p>
+                <p className="text-xs text-muted-foreground italic py-4">No completed courses yet. Read and complete modules in the Library.</p>
               ) : (
                 <div className="space-y-2">
                   {completedBooksList.map((b) => (
-                    <div key={b.id} className="flex items-center justify-between p-3 bg-slate-50 border rounded-xl">
-                      <div className="flex items-center gap-2.5">
+                    <div key={b.id} className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-900 border rounded-xl">
+                      <div className="flex items-center gap-2.5 text-xs font-bold">
                         <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                         <div>
-                          <p className="text-xs font-bold text-slate-800">{b.title}</p>
-                          <p className="text-[10px] text-muted-foreground">{b.category} · {b.author}</p>
+                          <p>{b.title}</p>
+                          <p className="text-[10px] text-muted-foreground font-normal">{b.category} · {b.author}</p>
                         </div>
                       </div>
                       <Badge className="bg-emerald-100 text-emerald-800 text-[10px]">Completed</Badge>
@@ -590,132 +644,176 @@ export default function UserPortfolio() {
                 </div>
               )}
             </div>
+          </TabsContent>
 
-            {/* Critical Thinking & Leadership Activities */}
-            <div className="surface p-6 rounded-2xl border bg-card space-y-4">
-              <h3 className="font-bold text-slate-900 text-sm border-b pb-3 flex items-center gap-2">
-                <Lightbulb className="h-4 w-4 text-amber-500" /> Critical Thinking & Leadership Exercises
-              </h3>
-
-              <div className="space-y-3 text-xs">
-                <div className="p-3 bg-purple-50/50 border border-purple-100 rounded-xl space-y-1">
-                  <span className="font-bold text-[#5B3E96] block text-[11px]">Leadership & Ethics Scenarios</span>
-                  <p className="text-slate-700 leading-snug">
-                    Interactive "Dipa" and "Leadership Scenario" responses are evaluated by Dipa to refine your problem-solving metrics.
-                  </p>
-                </div>
-
-                <div className="p-3 bg-slate-50 border rounded-xl flex items-center justify-between">
-                  <span className="text-slate-700 font-medium">Critical Reasoning Exercises Solved</span>
-                  <span className="font-bold text-slate-900">{progress.completedLessons}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </TabsContent>
-
-        {/* 6. PROJECTS SHOWCASE TAB */}
-        <TabsContent value="projects" className="space-y-6">
-          <div className="surface p-6 rounded-2xl border bg-card space-y-5">
-            <div className="flex items-center justify-between border-b pb-3">
-              <div>
-                <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                  <FolderGit2 className="h-4 w-4 text-[#5B3E96]" /> Custom Projects & Practical Showcase
+          {/* 6. PROJECTS SHOWCASE TAB */}
+          <TabsContent value="projects" className="space-y-6">
+            <div className="surface p-6 rounded-3xl border bg-card space-y-5">
+              <div className="flex items-center justify-between border-b pb-3">
+                <h3 className="font-bold text-foreground text-sm flex items-center gap-2">
+                  <FolderGit2 className="h-4 w-4 text-[#5B3E96]" /> Project & Practical Showcase
                 </h3>
-                <p className="text-xs text-muted-foreground">
-                  Highlight TVET practical creations, coding repositories, research essays, or business prototypes.
-                </p>
-              </div>
-              <Button onClick={() => setShowAddProject(true)} className="action-bg text-xs font-bold h-8 px-3">
-                <Plus className="h-3.5 w-3.5 mr-1" /> Add Project
-              </Button>
-            </div>
-
-            {projectsList.length === 0 ? (
-              <div className="text-center py-10 space-y-3 bg-slate-50 rounded-2xl border border-dashed p-6">
-                <FolderGit2 className="h-10 w-10 text-muted-foreground mx-auto" />
-                <p className="text-xs font-semibold text-slate-700">No Projects Added to Showcase</p>
-                <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                  Showcase your practical work, software creations, or TVET trade prototypes to enhance your portfolio.
-                </p>
-                <Button onClick={() => setShowAddProject(true)} className="action-bg text-xs font-bold">
-                  Add First Project
+                <Button onClick={() => setShowAddProject(true)} className="bg-[#5B3E96] text-white text-xs font-bold h-8 px-3 rounded-xl">
+                  <Plus className="h-3.5 w-3.5 mr-1" /> Add Project
                 </Button>
               </div>
-            ) : (
-              <div className="grid gap-4 md:grid-cols-2">
-                {projectsList.map((pj) => (
-                  <div key={pj.id} className="p-4 bg-slate-50 border rounded-2xl space-y-3 relative group">
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <Badge variant="outline" className="text-[10px] uppercase font-bold text-[#5B3E96] bg-purple-50 border-purple-200">
-                          {pj.kind}
-                        </Badge>
-                        <h4 className="text-xs font-bold text-slate-900 mt-1">{pj.title}</h4>
-                      </div>
-                      <button
-                        onClick={() => handleDeleteProject(pj.id)}
-                        className="text-slate-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
 
-                    <p className="text-xs text-slate-600 line-clamp-3">{pj.description}</p>
-
-                    {pj.link && (
-                      <a
-                        href={pj.link}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center text-xs font-bold text-[#5B3E96] hover:underline pt-1"
-                      >
-                        View Project Link <ExternalLink className="h-3 w-3 ml-1" />
-                      </a>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </TabsContent>
-
-        {/* 7. BADGES & MILESTONES TAB */}
-        <TabsContent value="badges" className="space-y-6">
-          <div className="surface p-6 rounded-2xl border bg-card space-y-5">
-            <div className="border-b pb-3">
-              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                <Medal className="h-4 w-4 text-amber-500" /> Earned Badges & Achievement Milestones
-              </h3>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Visual badges unlocked dynamically as you progress across Adesua learning pillars.
-              </p>
-            </div>
-
-            <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-6">
-              {badgesList.map((badge) => (
-                <div
-                  key={badge.id}
-                  className={`p-4 rounded-2xl border text-center space-y-2 transition-all ${
-                    badge.unlocked
-                      ? "bg-amber-50/40 border-amber-200 shadow-sm"
-                      : "bg-slate-50/60 border-slate-200 opacity-50 grayscale"
-                  }`}
-                >
-                  <div className="text-3xl mx-auto">{badge.icon}</div>
-                  <h4 className="text-xs font-bold text-slate-900 leading-tight">{badge.title}</h4>
-                  <p className="text-[10px] text-muted-foreground line-clamp-2">{badge.description}</p>
-                  <Badge className={`text-[9px] ${badge.unlocked ? "bg-amber-500 text-white" : "bg-slate-200 text-slate-600"}`}>
-                    {badge.unlocked ? "Unlocked" : "Locked"}
-                  </Badge>
+              {projectsList.length === 0 ? (
+                <div className="text-center py-8 text-xs text-muted-foreground">
+                  No projects added to showcase. Add software creations or TVET trade prototypes.
                 </div>
-              ))}
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {projectsList.map((pj) => (
+                    <div key={pj.id} className="p-4 bg-slate-50 dark:bg-slate-900 border rounded-2xl space-y-2 relative group">
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <Badge variant="outline" className="text-[10px] uppercase font-bold text-[#5B3E96] bg-purple-50">
+                            {pj.kind}
+                          </Badge>
+                          <h4 className="text-xs font-bold text-foreground mt-1">{pj.title}</h4>
+                        </div>
+                        <button
+                          onClick={() => handleDeleteProject(pj.id)}
+                          className="text-slate-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <p className="text-xs text-muted-foreground line-clamp-3">{pj.description}</p>
+                      {pj.link && (
+                        <a href={pj.link} target="_blank" rel="noreferrer" className="inline-flex items-center text-xs font-bold text-[#5B3E96] hover:underline pt-1">
+                          View Project Link <ExternalLink className="h-3 w-3 ml-1" />
+                        </a>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-          </div>
-        </TabsContent>
-      </Tabs>
+          </TabsContent>
 
-      {/* Dialog for Adding Project Showcase */}
+          {/* 7. PORTFOLIO MILESTONES TAB */}
+          <TabsContent value="milestones" className="space-y-6">
+            <div className="surface p-6 rounded-3xl border bg-card space-y-4">
+              <h3 className="font-bold text-foreground text-sm border-b pb-3 flex items-center gap-2">
+                <Trophy className="h-4 w-4 text-amber-500" /> Milestone Activity Summary
+              </h3>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+                <div className="p-3 bg-slate-50 dark:bg-slate-900 border rounded-2xl space-y-1">
+                  <span className="text-muted-foreground block text-[10px]">Courses Completed</span>
+                  <span className="font-bold text-foreground text-base">{completedBooksList.length}</span>
+                </div>
+
+                <div className="p-3 bg-slate-50 dark:bg-slate-900 border rounded-2xl space-y-1">
+                  <span className="text-muted-foreground block text-[10px]">Certificates Awarded</span>
+                  <span className="font-bold text-[#5B3E96] text-base">{generatedCertificates.length}</span>
+                </div>
+
+                <div className="p-3 bg-slate-50 dark:bg-slate-900 border rounded-2xl space-y-1">
+                  <span className="text-muted-foreground block text-[10px]">Assessments Completed</span>
+                  <span className="font-bold text-foreground text-base">{progress.assessments.length}</span>
+                </div>
+
+                <div className="p-3 bg-slate-50 dark:bg-slate-900 border rounded-2xl space-y-1">
+                  <span className="text-muted-foreground block text-[10px]">Arena Accuracy</span>
+                  <span className="font-bold text-emerald-600 text-base">{arenaMetrics.accuracy}%</span>
+                </div>
+              </div>
+            </div>
+          </TabsContent>
+
+          {/* 8. ARENA ACHIEVEMENTS TAB */}
+          <TabsContent value="arena" className="space-y-6">
+            <div className="surface p-6 rounded-3xl border bg-card space-y-5">
+              <div className="border-b pb-3 flex items-center justify-between">
+                <h3 className="font-bold text-foreground text-sm flex items-center gap-2">
+                  <Swords className="h-4 w-4 text-[#5B3E96]" /> Adesua Arena Performance & Badges
+                </h3>
+                <Button size="sm" onClick={() => window.location.href = "/arena"} className="bg-[#5B3E96] text-white text-xs font-bold rounded-xl">
+                  Enter Arena
+                </Button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+                <div className="p-3 bg-purple-50 border border-purple-100 rounded-2xl">
+                  <span className="text-muted-foreground block text-[10px]">Arena Total Questions</span>
+                  <span className="font-bold text-[#5B3E96] text-base">{arenaMetrics.totalAttempts}</span>
+                </div>
+
+                <div className="p-3 bg-emerald-50 border border-emerald-100 rounded-2xl">
+                  <span className="text-muted-foreground block text-[10px]">Accuracy Rating</span>
+                  <span className="font-bold text-emerald-700 text-base">{arenaMetrics.accuracy}%</span>
+                </div>
+
+                <div className="p-3 bg-amber-50 border border-amber-100 rounded-2xl">
+                  <span className="text-muted-foreground block text-[10px]">Current Difficulty</span>
+                  <span className="font-bold text-amber-800 text-base">{arenaMetrics.difficultyLabel}</span>
+                </div>
+
+                <div className="p-3 bg-slate-50 border rounded-2xl">
+                  <span className="text-muted-foreground block text-[10px]">Earned Arena Badges</span>
+                  <span className="font-bold text-foreground text-base">{arenaBadges.length}</span>
+                </div>
+              </div>
+            </div>
+          </TabsContent>
+
+          {/* 9. PATHWAY ALIGNMENT (PAYWALLED SECTION) */}
+          <TabsContent value="pathway-alignment" className="space-y-6">
+            <div className="surface p-6 rounded-3xl border bg-card space-y-5">
+              <div className="border-b pb-3">
+                <h3 className="font-bold text-foreground text-sm flex items-center gap-2">
+                  <Compass className="h-4 w-4 text-[#5B3E96]" /> Pathway Alignment
+                </h3>
+              </div>
+
+              {!isPathwayUnlocked ? (
+                <div className="p-8 text-center bg-slate-50 dark:bg-slate-900 rounded-3xl border border-amber-200/80 space-y-4 max-w-md mx-auto">
+                  <div className="h-12 w-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto shadow-sm">
+                    <Lock className="h-6 w-6" />
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="font-serif text-lg font-bold text-foreground">Pathway Alignment Locked</h4>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      Personalized Career Pathway Alignment is a premium output generated from your accumulated course completions, Arena scores, and assessment profiling.
+                    </p>
+                  </div>
+                  <Button onClick={() => window.location.href = "/dashboard/subscription"} className="bg-[#5B3E96] text-white text-xs font-bold px-6 py-2 rounded-xl">
+                    Upgrade to Basic Plan or Enable Test Mode
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-4 text-xs">
+                  <div className="p-4 bg-purple-50/50 border border-purple-100 rounded-2xl space-y-2">
+                    <span className="font-bold text-[#5B3E96] block uppercase tracking-wider text-[10px]">
+                      Verified Activity Synthesis
+                    </span>
+                    <p className="text-foreground leading-relaxed">
+                      Based on your registered interests, completed courses ({completedBooksList.length}), assessment scores, and Arena accuracy ({arenaMetrics.accuracy}%), your activity strongly aligns with technical digital pathways and systems engineering.
+                    </p>
+                  </div>
+
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {careers.slice(0, 4).map((c) => (
+                      <div key={c.id} className="p-4 bg-slate-50 dark:bg-slate-900 border rounded-2xl space-y-2">
+                        <div className="flex justify-between items-center">
+                          <h4 className="font-bold text-foreground">{c.name}</h4>
+                          <Badge className="bg-emerald-100 text-emerald-800 text-[10px]">High Match</Badge>
+                        </div>
+                        <p className="text-muted-foreground line-clamp-2">{c.description}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </TabsContent>
+        </Tabs>
+      </div>
+
+      {/* Add Project Dialog */}
       <Dialog open={showAddProject} onOpenChange={setShowAddProject}>
         <DialogContent className="max-w-md">
           <DialogHeader>
@@ -728,7 +826,7 @@ export default function UserPortfolio() {
                 required
                 value={newProject.title}
                 onChange={(e) => setNewProject({ ...newProject, title: e.target.value })}
-                placeholder="e.g., Solar Installation Model, Mobile App Prototype"
+                placeholder="e.g. Solar Installation Model, Web App Prototype"
                 className="text-xs h-9"
               />
             </div>
@@ -749,33 +847,33 @@ export default function UserPortfolio() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-semibold">Description & Outcome</Label>
+              <Label className="text-xs font-semibold">Description</Label>
               <Textarea
                 value={newProject.description}
                 onChange={(e) => setNewProject({ ...newProject, description: e.target.value })}
-                placeholder="Briefly describe what you built, key skills used, and practical results..."
+                placeholder="Describe what you built and skills demonstrated..."
                 className="text-xs min-h-[80px]"
               />
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-semibold">External Link / Repository (Optional)</Label>
+              <Label className="text-xs font-semibold">External Link (Optional)</Label>
               <Input
                 value={newProject.link}
                 onChange={(e) => setNewProject({ ...newProject, link: e.target.value })}
-                placeholder="https://github.com/... or project URL"
+                placeholder="https://github.com/... or project link"
                 className="text-xs h-9"
               />
             </div>
 
-            <Button type="submit" className="action-bg w-full text-xs font-bold py-2">
+            <Button type="submit" className="bg-[#5B3E96] text-white w-full text-xs font-bold py-2 rounded-xl">
               Save Project to Showcase
             </Button>
           </form>
         </DialogContent>
       </Dialog>
 
-      {/* Dialog for Viewing Certificate */}
+      {/* View Certificate Dialog */}
       <Dialog open={!!selectedCert} onOpenChange={() => setSelectedCert(null)}>
         <DialogContent className="max-w-lg bg-[#FAF7F2] border-amber-300">
           {selectedCert && (
@@ -791,21 +889,17 @@ export default function UserPortfolio() {
 
               <div>
                 <h2 className="font-serif text-lg font-bold text-slate-900">{selectedCert.title}</h2>
-                <p className="text-xs text-muted-foreground mt-1">Presented to</p>
-                <p className="text-base font-bold text-[#5B3E96] mt-0.5">{user.name}</p>
+                <p className="text-xs text-muted-foreground mt-1">Awarded to</p>
+                <p className="text-base font-bold text-[#5B3E96] mt-0.5">{userName}</p>
               </div>
-
-              <p className="text-xs text-slate-600 leading-relaxed max-w-xs mx-auto">
-                In recognition of successful course completion and demonstrated mastery under the Adesua Learning System.
-              </p>
 
               <div className="pt-4 border-t flex items-center justify-between text-[11px] text-slate-500">
                 <span>Issued: {new Date(selectedCert.issuedAt).toLocaleDateString()}</span>
                 <span>{selectedCert.issuer}</span>
               </div>
 
-              <Button onClick={() => window.print()} variant="outline" size="sm" className="w-full text-xs font-bold">
-                <Printer className="h-3.5 w-3.5 mr-1.5" /> Print Certificate
+              <Button onClick={() => downloadCertificateArtwork(selectedCert)} className="bg-amber-600 hover:bg-amber-700 text-white w-full text-xs font-bold">
+                <Download className="h-3.5 w-3.5 mr-1.5" /> Download Artwork Image
               </Button>
             </div>
           )}

@@ -233,18 +233,19 @@ function payloadDoc<T extends { id: string }>(doc: any): T {
 }
 
 function userFromDoc(doc: any): ExaminerUser {
+  const data = parseJson<Record<string, any>>(doc.data_json, {});
   return {
-    id: doc.$id || doc.id,
-    examinerId: doc.examinerId || doc.examiner_id || doc.id,
-    name: doc.name,
-    email: doc.email,
-    pin: doc.pin || doc.pin_hash || "",
-    recoveryCode: doc.recoveryCode || doc.recovery_code || "",
-    organizationId: doc.organizationId || doc.organization_id || "ORG-DEFAULT",
-    organizationName: doc.organizationName,
-    role: normalizeExaminerRole(doc.role),
-    status: doc.status || "active",
-    createdAt: doc.createdAt || doc.created_at || doc.$createdAt,
+    id: doc.$id || doc.id || data.id,
+    examinerId: doc.examinerId || doc.examiner_id || data.examinerId || doc.$id || doc.id,
+    name: doc.name || data.name || "",
+    email: doc.email || data.email,
+    pin: doc.pin || doc.pin_hash || doc.pinHash || data.pin || data.pin_hash || data.pinHash || "",
+    recoveryCode: doc.recoveryCode || doc.recovery_code || data.recoveryCode || data.recovery_code || "",
+    organizationId: doc.organizationId || doc.organization_id || data.organizationId || "ORG-DEFAULT",
+    organizationName: doc.organizationName || data.organizationName,
+    role: normalizeExaminerRole(doc.role || data.role),
+    status: doc.status || data.status || "active",
+    createdAt: doc.createdAt || doc.created_at || data.createdAt || doc.$createdAt,
   };
 }
 
@@ -361,11 +362,16 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       const appwriteUser = await appwrite.getCurrentUser();
       const results = await Promise.all(EXAMINER_COLLECTIONS.map((collection) => appwrite.listDocuments(collection)));
       const byCollection = Object.fromEntries(EXAMINER_COLLECTIONS.map((name, index) => [name, results[index].documents as any[]]));
-      const liveUsers = byCollection.examiner_users.map(userFromDoc);
-      const liveOrgs = byCollection.examiner_organizations.map(orgFromDoc);
-      const liveSubs = byCollection.examiner_subscriptions.map(subscriptionFromDoc);
+      const localUsers = loadStorageItem<ExaminerUser[]>(STORAGE_USERS_KEY, []);
+      const mergedUsers = [...liveUsers];
+      for (const lu of localUsers) {
+        if (!mergedUsers.some((u) => u.id === lu.id || u.examinerId === lu.examinerId)) {
+          mergedUsers.push(lu);
+        }
+      }
+
       const updates: Partial<ExaminerState> = {
-        users: liveUsers,
+        users: mergedUsers,
         organizations: liveOrgs,
         subscriptions: liveSubs,
         examinations: byCollection.examiner_examinations.map(examinationFromDoc),
@@ -378,7 +384,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       };
 
       const current = get().currentExaminer;
-      const matchingUser = liveUsers.find((u) =>
+      const matchingUser = mergedUsers.find((u) =>
         u.id === appwriteUser?.$id || u.id === current?.id || u.examinerId === current?.examinerId ||
         Boolean(appwriteUser?.email && u.email === appwriteUser.email));
       if (matchingUser) {
@@ -417,14 +423,25 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
   // Auth Actions
   loginExaminer: (examinerId, pin) => {
     const normInput = normalizeExaminerId(examinerId);
+    const normCodeInput = normalizeCode(examinerId);
     const cleanPin = pin.trim();
-    const user = get().users.find(
-      (u) =>
-        (normalizeExaminerId(u.examinerId || "") === normInput || normalizeExaminerId(u.id || "") === normInput) &&
-        u.pin.trim() === cleanPin
-    );
+
+    let allUsers = get().users;
+    if (!allUsers || allUsers.length === 0) {
+      allUsers = loadStorageItem<ExaminerUser[]>(STORAGE_USERS_KEY, []);
+    }
+
+    const user = allUsers.find((u) => {
+      const idMatch =
+        normalizeExaminerId(u.examinerId || "") === normInput ||
+        normalizeExaminerId(u.id || "") === normInput ||
+        normalizeCode(u.recoveryCode || "") === normCodeInput ||
+        (u.email && u.email.trim().toLowerCase() === examinerId.trim().toLowerCase());
+      const userPin = (u.pin || (u as any).pinHash || "").trim();
+      return idMatch && (userPin === cleanPin || (u as any).pinHash?.trim() === cleanPin);
+    });
     if (!user) {
-      return { success: false, error: "Invalid Examiner ID or PIN." };
+      return { success: false, error: "Invalid Examiner ID, Recovery Code, or PIN." };
     }
     if (user.status === "suspended") {
       return { success: false, error: "Account suspended. Contact Platform Administrator." };
