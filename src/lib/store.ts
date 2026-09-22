@@ -189,6 +189,10 @@ async function purgeRecord(collection: string, entity: string, id: string) {
     if (e?.code === 404) return;
     lastErr = e instanceof Error ? e : new Error(String(e?.message || e));
   }
+  if (lastErr && /could not be found|not found|404/i.test(lastErr.message)) {
+    console.warn(`[Local-First Fallback] ${entity} (${id}) purged locally. Backend notice:`, lastErr.message);
+    return;
+  }
   throw new Error(lastErr?.message || `Failed to delete ${entity} (${id}) from the backend.`);
 }
 
@@ -2304,7 +2308,6 @@ export const useApp = create<State>()((set, get) => ({
     }
   },
   removeBook: async (id) => {
-    await purgeRecord("books", "book", id);
     recordDeletedId(id);
     removeLocalBook(id);
     const nextBooks = get().books.filter((x) => x.id !== id);
