@@ -176,4 +176,104 @@ describe("Examiner Subsystem & Admin Management Tests", () => {
     // Chief Examiners must be included
     expect(subscriberAccounts.some((u) => u.role === "chief_examiner")).toBe(true);
   });
+
+  it("executes the complete marker portal walkthrough: sign in, assign, lock, score, moderate & background Dipa marking against marking scheme", async () => {
+    // 1. Register Chief Examiner & Sign In
+    const regRes = useExaminer.getState().registerExaminer({
+      name: "Prof. Ama Serwaa",
+      email: "ama.serwaa@wasc.edu.gh",
+      pin: "987654",
+      organizationName: "WASSCE Regional Board",
+      isSchoolSetup: true,
+    });
+    expect(regRes.success).toBe(true);
+    const chiefUser = regRes.user!;
+
+    const loginRes = useExaminer.getState().loginExaminer(chiefUser.examinerId, "987654");
+    expect(loginRes.success).toBe(true);
+
+    // 2. Create Examination with Examiner-Defined Marking Scheme & Rubrics
+    const exam = await useExaminer.getState().createExamination({
+      name: "WASSCE Core Maths Final 2026",
+      code: "WMATH-2026",
+      organizationId: chiefUser.organizationId,
+      subject: "Core Mathematics",
+      status: "ready",
+      questions: [
+        {
+          id: "Q1-WMATH",
+          title: "Quadratic Equation Factorization",
+          maxMarks: 10,
+          markingScheme: "Step 1: Formula expansion (+3m). Step 2: Mid-term split (+3m). Step 3: Roots (+4m).",
+          rubrics: ["Formula expansion (+3m)", "Mid-term split (+3m)", "Roots (+4m)"],
+        },
+      ],
+      candidates: [],
+    });
+    expect(exam.id).toBeDefined();
+
+    // 3. Add Candidate & Staff Assignments
+    await useExaminer.getState().addCandidatesToExam(exam.id, [
+      { name: "Kofi Annan", classLevel: "SHS 3", seatNumber: "A01" },
+    ]);
+    const updatedExam = useExaminer.getState().examinations.find((e) => e.id === exam.id)!;
+    const cand = updatedExam.candidates![0];
+
+    // Invite marker staff
+    const inviteRes = await useExaminer.getState().inviteStaff("Kwadwo Baah", "examiner");
+    expect(inviteRes.success).toBe(true);
+    const markerUser = inviteRes.user!;
+
+    await useExaminer.getState().assignExamStaff(exam.id, [markerUser.examinerId], [chiefUser.examinerId]);
+
+    // 4. Submit Scanned Script -> Background Dipa Marking against Examiner Scheme
+    const script = await useExaminer.getState().submitScannedScript({
+      examId: exam.id,
+      candidateId: cand.candidateId,
+      subject: "Core Mathematics",
+      pages: [{ pageNumber: 1, imageUrl: "https://example.com/script.jpg", qrDetected: true }],
+    });
+    expect(script.id).toBeDefined();
+
+    const markingItem = useExaminer.getState().markingItems.find((m) => m.scriptId === script.id)!;
+    expect(markingItem).toBeDefined();
+    expect(markingItem.dipaSuggestedMark).toBeGreaterThan(0);
+    expect(markingItem.dipaReasoning).toContain("Quadratic Equation Factorization");
+
+    // 5. Sign In as Marker, Claim & Lock Item, Submit Final Score
+    useExaminer.getState().logoutExaminer();
+    const markerLogin = useExaminer.getState().loginExaminer(markerUser.examinerId, markerUser.pin);
+    expect(markerLogin.success).toBe(true);
+
+    const claimRes = await useExaminer.getState().claimMarkingItem(markingItem.id);
+    expect(claimRes.success).toBe(true);
+
+    // Verify item is locked to marker
+    const lockedItem = useExaminer.getState().markingItems.find((m) => m.id === markingItem.id)!;
+    expect(lockedItem.claimedBy).toBe(markerUser.examinerId);
+
+    // Submit examiner mark
+    await useExaminer.getState().submitExaminerMark(markingItem.id, 9, "Well attempted mid-term split.");
+    const markedItem = useExaminer.getState().markingItems.find((m) => m.id === markingItem.id)!;
+    expect(markedItem.examinerMark).toBe(9);
+    expect(markedItem.status).toBe("examiner_marked");
+
+    // 6. Senior Moderation & Score Approval
+    useExaminer.getState().logoutExaminer();
+    useExaminer.getState().loginExaminer(chiefUser.examinerId, "987654");
+
+    await useExaminer.getState().submitModeration(markingItem.id, 10, "Full marks awarded for flawless steps.");
+    const modRecord = useExaminer.getState().moderations.find((m) => m.questionId === markingItem.questionId)!;
+    expect(modRecord).toBeDefined();
+    expect(modRecord.moderatedMark).toBe(10);
+
+    await useExaminer.getState().approveModeration(modRecord.id);
+    const approvedMod = useExaminer.getState().moderations.find((m) => m.id === modRecord.id)!;
+    expect(approvedMod.status).toBe("approved");
+
+    // 7. Verify Candidate Total Score Automatically Calculated
+    const finalExam = useExaminer.getState().examinations.find((e) => e.id === exam.id)!;
+    const finalCand = finalExam.candidates?.find((c) => c.id === cand.id || c.candidateId === cand.candidateId);
+    expect(finalCand?.totalScore).toBeGreaterThan(0);
+  });
 });

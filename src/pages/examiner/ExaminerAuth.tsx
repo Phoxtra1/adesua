@@ -184,15 +184,15 @@ export default function ExaminerAuth() {
                 )}
 
                 <div className="space-y-1.5 text-left">
-                  <Label className="text-xs font-bold text-slate-700">Examiner ID</Label>
+                  <Label className="text-xs font-bold text-slate-700">Examiner / Adesua ID</Label>
                   <Input
-                    placeholder="e.g. EX-9001"
+                    placeholder="e.g. AS-9K3-M8P2"
                     value={loginId}
                     onChange={(e) => setLoginId(e.target.value)}
                     className="font-mono text-sm bg-slate-50 uppercase"
                     required
                   />
-                  <p className="text-[10px] text-slate-500">Unique alphanumeric Examiner ID</p>
+                  <p className="text-[10px] text-slate-500">Canonical Adesua ID (e.g. AS-9K3-M8P2) or Recovery Code</p>
                 </div>
 
                 <div className="space-y-1.5 text-left">
@@ -223,7 +223,7 @@ export default function ExaminerAuth() {
                     <span className="font-bold text-sm">Account Created Successfully!</span>
                   </div>
                   <div className="p-3 bg-white rounded-xl border border-emerald-200 font-mono text-xs space-y-1">
-                    <div><strong>Examiner ID:</strong> {registeredCredentials.id}</div>
+                    <div><strong>Adesua / Examiner ID:</strong> {registeredCredentials.id}</div>
                     <div><strong>Recovery Code:</strong> {registeredCredentials.recovery}</div>
                   </div>
                   <p className="text-[11px] text-emerald-700">
@@ -336,9 +336,9 @@ export default function ExaminerAuth() {
                 )}
 
                 <div className="space-y-1">
-                  <Label className="text-xs font-bold text-slate-700">Examiner ID</Label>
+                  <Label className="text-xs font-bold text-slate-700">Examiner / Adesua ID</Label>
                   <Input
-                    placeholder="e.g. EX-9001"
+                    placeholder="e.g. AS-9K3-M8P2"
                     value={recId}
                     onChange={(e) => setRecId(e.target.value)}
                     className="font-mono text-xs bg-slate-50 uppercase"
