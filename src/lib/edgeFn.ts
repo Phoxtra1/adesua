@@ -18,10 +18,13 @@ const NAME_ALIASES: Record<string, string> = {
 
 async function callCloudFn<T>(name: string, body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke(name, { body: body ?? {} });
-  if (error) throw new Error(error.message || `${name} failed`);
   if (data && typeof data === "object" && "error" in (data as any) && (data as any).error) {
     throw new Error(String((data as any).error));
   }
+  if (data && typeof data === "object" && "message" in (data as any) && (data as any).message) {
+    throw new Error(String((data as any).message));
+  }
+  if (error) throw new Error(error.message || `${name} failed`);
   return data as T;
 }
 
@@ -67,12 +70,6 @@ export async function callAdminFn<T = any>(
     if (attempt < attempts) await new Promise((r) => setTimeout(r, 200 * attempt));
   }
 
-  const isMissing = /could not be found|not found|404|non-2xx/i.test(appwriteMessage);
-  const message = !isMissing && appwriteMessage
-    ? appwriteMessage
-    : cloudMessage && !/non-2xx/i.test(cloudMessage)
-      ? cloudMessage
-      : `Request to ${name} service failed`;
-
+  const message = cloudMessage || appwriteMessage || `Request to ${name} service failed`;
   throw new Error(message);
 }
