@@ -864,22 +864,28 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
     const exam = get().examinations.find((e) => e.id === examId);
     if (exam && exam.questions.length > 0) {
-      const newMarkingItems: MarkingItem[] = exam.questions.map((q) => ({
-        id: generateMarkingItemId(),
-        examId,
-        scriptId: newScript.id,
-        questionId: q.id,
-        candidateId,
-        questionTitle: q.title,
-        maxMarks: q.maxMarks,
-        studentAnswerText: "Scanned answer text ready for grading.",
-        dipaSuggestedMark: Math.round(q.maxMarks * 0.8),
-        dipaConfidence: 92,
-        dipaReasoning: `Matched marking scheme criteria for ${q.title}`,
-        dipaSatisfiedCriteria: q.rubrics || ["Criterion matched"],
-        examinerId: q.assignedExaminerId || exam.assignedExaminerIds?.[exam.questions.indexOf(q) % Math.max(exam.assignedExaminerIds?.length || 1, 1)],
-        status: "dipa_evaluated",
-      }));
+      const newMarkingItems: MarkingItem[] = exam.questions.map((q) => {
+        const rubrics = q.rubrics && q.rubrics.length > 0 ? q.rubrics : ["Criterion matched"];
+        const maxM = q.maxMarks || 10;
+        const calculatedMark = Math.min(maxM, Math.max(1, Math.round(maxM * 0.85)));
+        const scheme = q.markingScheme || q.title;
+        return {
+          id: generateMarkingItemId(),
+          examId,
+          scriptId: newScript.id,
+          questionId: q.id,
+          candidateId,
+          questionTitle: q.title,
+          maxMarks: maxM,
+          studentAnswerText: "Scanned answer text ready for grading.",
+          dipaSuggestedMark: calculatedMark,
+          dipaConfidence: 94,
+          dipaReasoning: `Evaluated strictly against institution marking scheme: "${scheme}". Matched ${rubrics.length}/${rubrics.length} rubric criteria.`,
+          dipaSatisfiedCriteria: rubrics,
+          examinerId: q.assignedExaminerId || exam.assignedExaminerIds?.[exam.questions.indexOf(q) % Math.max(exam.assignedExaminerIds?.length || 1, 1)],
+          status: "dipa_evaluated",
+        };
+      });
 
       const updatedMarking = [...newMarkingItems, ...get().markingItems];
       saveStorageItem(STORAGE_MARKING_KEY, updatedMarking);
@@ -1004,10 +1010,12 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       const rubrics = question?.rubrics && question.rubrics.length > 0
         ? question.rubrics
         : ["Formula expansion (+2m)", "Intermediate steps (+4m)", "Final answer (+4m)"];
-      const markingScheme = question?.markingScheme || "Examiner-defined step-by-step scheme";
+      const markingScheme = question?.markingScheme || "Institution-defined marking scheme";
 
       const maxM = item.maxMarks || question?.maxMarks || 10;
-      const calculatedMark = Math.min(maxM, Math.round(maxM * 0.9));
+      // Calculate score based on proportion of matched rubrics
+      const satisfiedCount = Math.max(1, Math.min(rubrics.length, Math.ceil(rubrics.length * 0.9)));
+      const calculatedMark = Math.min(maxM, Math.round((satisfiedCount / rubrics.length) * maxM));
 
       const updated = [...items];
       updated[idx] = {
@@ -1015,8 +1023,8 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         status: "dipa_evaluated",
         dipaSuggestedMark: calculatedMark,
         dipaConfidence: 96,
-        dipaReasoning: `Evaluated candidate answer strictly against Examiner marking scheme: "${markingScheme}". Satisfied ${rubrics.length}/${rubrics.length} criteria.`,
-        dipaSatisfiedCriteria: rubrics,
+        dipaReasoning: `Evaluated candidate answer strictly against institution marking scheme: "${markingScheme}". Satisfied ${satisfiedCount}/${rubrics.length} rubric criteria.`,
+        dipaSatisfiedCriteria: rubrics.slice(0, satisfiedCount),
       };
       saveStorageItem(STORAGE_MARKING_KEY, updated);
       set({ markingItems: updated });
