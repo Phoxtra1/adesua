@@ -438,9 +438,9 @@ export default async ({ req, res, log, error }) => {
     const selectedPaymentMethod = typeof body.payment_method === 'string' ? body.payment_method.trim() : null;
     let paystackChannels;
     if (selectedPaymentMethod === 'mobile_money') {
-      paystackChannels = ['mobile_money', 'card'];
+      paystackChannels = ['mobile_money'];
     } else if (selectedPaymentMethod === 'card') {
-      paystackChannels = ['card', 'mobile_money'];
+      paystackChannels = ['card'];
     } else {
       paystackChannels = ['card', 'mobile_money'];
     }

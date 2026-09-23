@@ -384,9 +384,9 @@ Deno.serve(async (req) => {
       const selectedPaymentMethod = typeof body.payment_method === "string" ? body.payment_method.trim() : null;
       let paystackChannels: string[] = ["card", "mobile_money"];
       if (selectedPaymentMethod === "mobile_money") {
-        paystackChannels = ["mobile_money", "card"];
+        paystackChannels = ["mobile_money"];
       } else if (selectedPaymentMethod === "card") {
-        paystackChannels = ["card", "mobile_money"];
+        paystackChannels = ["card"];
       }
 
       const callbackUrl =
@@ -462,12 +462,13 @@ Deno.serve(async (req) => {
           payload.channels &&
           String(data?.message ?? "").toLowerCase().includes("no active channel")
         ) {
-          const fallbackChannelsPayload = {
-            ...payload,
-            channels: selectedPaymentMethod === "mobile_money" ? ["mobile_money"] : ["card"],
-          };
-          res = await send(fallbackChannelsPayload);
-          data = await res.json().catch(() => null);
+          const channelName = selectedPaymentMethod === "card" ? "Card" : "Mobile Money";
+          return json(
+            {
+              error: `${channelName} payment channel is not enabled on your Paystack merchant dashboard. Please enable ${channelName} payments in your Paystack Merchant Dashboard (Settings > Preferences > Payment Channels).`,
+            },
+            400,
+          );
         }
 
         const ok = res.ok && !!data?.status;
