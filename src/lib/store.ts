@@ -76,30 +76,6 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
   return Array.from(map.values());
 }
 
-/** Guarantees exact deduplication of catalog books by id and normalized (category + title) */
-export function deduplicateBooks(booksList: Book[]): Book[] {
-  if (!booksList || booksList.length === 0) return [];
-  const seenIds = new Set<string>();
-  const seenKeys = new Map<string, Book>();
-  const result: Book[] = [];
-
-  for (const b of booksList) {
-    if (!b || !b.id) continue;
-    if (seenIds.has(b.id)) continue;
-
-    const normKey = `${(b.category || "").trim().toLowerCase()}:${(b.title || "").trim().toLowerCase()}`;
-    if (normKey.length > 3 && seenKeys.has(normKey)) {
-      continue;
-    }
-
-    seenIds.add(b.id);
-    if (normKey.length > 3) seenKeys.set(normKey, b);
-    result.push(b);
-  }
-
-  return result;
-}
-
 async function callAdminPublish(entity: string, operation: string, payload: any) {
   await callAdminFn("admin-publish", { entity, operation, payload });
 }
@@ -1335,7 +1311,7 @@ export const useApp = create<State>()((set, get) => ({
   users: cachedBoot.users ?? [],
   currentUserId: readLastUserId(),
   notifications: [],
-  books: deduplicateBooks(mergeByDocId(INITIAL_BOOKS, readLocalBooks(), cachedBoot.books ?? [])),
+  books: mergeByDocId(INITIAL_BOOKS, readLocalBooks(), cachedBoot.books ?? []),
   careers: cachedBoot.careers ?? [],
   opportunities: cachedBoot.opportunities ?? [],
   scholarships: cachedBoot.scholarships ?? [],
@@ -1557,7 +1533,9 @@ export const useApp = create<State>()((set, get) => ({
         };
 
         const apBooksMapped = apDocsMapped(appwriteBooksRes, toBook, prev.books);
-        const mergedBooks = deduplicateBooks(apBooksMapped);
+        const localBooks = readLocalBooks();
+        const deletedIds = readDeletedIds();
+        const mergedBooks = (appwriteBooksRes?.error ? prev.books : mergeByDocId(apBooksMapped, localBooks)).filter((item) => item?.id && !deletedIds.has(item.id));
         const mergedCareers = apDocsMapped(appwriteCareersRes, toCareer, prev.careers);
         const mergedOpps = apDocsMapped(appwriteOppsRes, toOpportunity, prev.opportunities);
         const mergedSchols = apDocsMapped(appwriteScholsRes, toScholarship, prev.scholarships);
