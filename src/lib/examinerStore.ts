@@ -490,7 +490,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     });
 
     if (!user) {
-      return { success: false, error: "Invalid Examiner / Adesua ID, Recovery Code, or PIN." };
+      return { success: false, error: "Invalid Examiner ID (AS-XXX-XXXX format), Recovery Code, or PIN." };
     }
     if (user.status === "suspended") {
       return { success: false, error: "Account suspended. Contact Platform Administrator." };

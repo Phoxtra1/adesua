@@ -203,7 +203,7 @@ export default function ExaminerAuth() {
                 )}
 
                 <div className="space-y-1.5 text-left">
-                  <Label className="text-xs font-bold text-slate-700">Examiner / Adesua ID</Label>
+                  <Label className="text-xs font-bold text-slate-700">Examiner ID</Label>
                   <Input
                     placeholder="e.g. AS-9K3-M8P2"
                     value={loginId}
@@ -211,7 +211,7 @@ export default function ExaminerAuth() {
                     className="font-mono text-sm bg-slate-50 uppercase"
                     required
                   />
-                  <p className="text-[10px] text-slate-500">Canonical Adesua ID (e.g. AS-9K3-M8P2) or Recovery Code</p>
+                  <p className="text-[10px] text-slate-500">Format: AS-XXX-XXXX (e.g. AS-9K3-M8P2)</p>
                 </div>
 
                 <div className="space-y-1.5 text-left">
@@ -368,7 +368,7 @@ export default function ExaminerAuth() {
                 )}
 
                 <div className="space-y-1">
-                  <Label className="text-xs font-bold text-slate-700">Examiner / Adesua ID</Label>
+                  <Label className="text-xs font-bold text-slate-700">Examiner ID</Label>
                   <Input
                     placeholder="e.g. AS-9K3-M8P2"
                     value={recId}
