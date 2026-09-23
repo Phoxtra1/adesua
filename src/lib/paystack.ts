@@ -14,13 +14,12 @@ async function currentIdentity(): Promise<{ appwriteUserId?: string; adesuaId?: 
   try {
     const me = (await Promise.race([
       account.get(),
-      new Promise<null>((_, reject) => setTimeout(() => reject(new Error("Timeout")), 500)),
+      new Promise<null>((_, reject) => setTimeout(() => reject(new Error("Timeout")), 200)),
     ])) as any;
     appwriteUserId = me?.$id;
   } catch {
     /* no Appwrite session — fall back to the stored profile */
   }
-
   return {
     appwriteUserId: appwriteUserId || current?.id || state.currentUserId || undefined,
     adesuaId: current?.adesuaId || undefined,
@@ -74,7 +73,7 @@ export async function detectBillingCountry(): Promise<string> {
     if (!country) {
       try {
         const response = await fetch("https://ipapi.co/country/", {
-          signal: AbortSignal.timeout(1500),
+          signal: AbortSignal.timeout(300),
         });
         const detected = (await response.text()).trim().toUpperCase();
         if (/^[A-Z]{2}$/.test(detected)) country = detected;

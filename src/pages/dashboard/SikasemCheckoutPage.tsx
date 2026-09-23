@@ -24,7 +24,7 @@ import { startCheckout, verifyPayment, isBillableEmail, getBanks } from "@/lib/p
 import { useApp } from "@/lib/store";
 import { BillingEmailDialog } from "@/components/BillingEmailDialog";
 
-export type PaymentMethod = "mobile_money" | "card" | "bank_transfer";
+export type PaymentMethod = "mobile_money" | "card";
 export type MoMoProvider = "mtn" | "vod" | "tgo";
 
 async function ensurePaystackInlineLoaded(): Promise<boolean> {
@@ -517,7 +517,7 @@ export default function SikasemCheckoutPage() {
                   Select Payment Method
                 </label>
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-3">
                   <button
                     type="button"
                     onClick={() => setSelectedMethod("mobile_money")}
@@ -542,19 +542,6 @@ export default function SikasemCheckoutPage() {
                   >
                     <CreditCard className="h-5 w-5" />
                     Card
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setSelectedMethod("bank_transfer")}
-                    className={`flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border transition-all text-xs font-bold ${
-                      selectedMethod === "bank_transfer"
-                        ? "border-[#1D68F2] bg-blue-50/70 text-[#1D68F2] ring-2 ring-[#1D68F2]/20"
-                        : "border-slate-200 hover:border-slate-300 bg-white text-slate-600"
-                    }`}
-                  >
-                    <Landmark className="h-5 w-5" />
-                    Bank
                   </button>
                 </div>
               </div>
@@ -681,101 +668,6 @@ export default function SikasemCheckoutPage() {
                           value={cardCvv}
                           onChange={(e) => setCardCvv(e.target.value.replace(/\D/g, ""))}
                           className="pl-9 h-11 text-sm rounded-xl border-slate-200 bg-white font-mono"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {selectedMethod === "bank_transfer" && (
-                <div className="space-y-3.5 rounded-2xl bg-slate-50 p-4 border border-slate-200/70">
-                  {/* Bank Name (Typeable Input + Datalist) */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-700 block">
-                      Bank Name / Financial Institution
-                    </label>
-                    <div className="relative">
-                      <Building2 className="h-4 w-4 text-slate-400 absolute left-3.5 top-3.5 pointer-events-none" />
-                      <Input
-                        list="global-bank-list"
-                        type="text"
-                        placeholder="e.g. Guaranty Trust Bank (GTBank), Barclays, Chase, Ecobank..."
-                        value={bankNameInput}
-                        onChange={(e) => setBankNameInput(e.target.value)}
-                        className="pl-10 h-11 text-sm rounded-xl border-slate-200 bg-white font-medium"
-                      />
-                      <datalist id="global-bank-list">
-                        {banksList.map((b) => (
-                          <option key={b.code} value={b.name} />
-                        ))}
-                      </datalist>
-                    </div>
-                  </div>
-
-                  {/* Account Name */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-700 block">
-                      Account Name / Account Holder
-                    </label>
-                    <div className="relative">
-                      <User className="h-4 w-4 text-slate-400 absolute left-3.5 top-3.5" />
-                      <Input
-                        type="text"
-                        placeholder="e.g. Kwame Mensah / Company Ltd"
-                        value={bankAccountName}
-                        onChange={(e) => setBankAccountName(e.target.value)}
-                        className="pl-10 h-11 text-sm rounded-xl border-slate-200 bg-white"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Account Number / IBAN */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-700 block">
-                      Account Number / IBAN
-                    </label>
-                    <div className="relative">
-                      <Landmark className="h-4 w-4 text-slate-400 absolute left-3.5 top-3.5" />
-                      <Input
-                        type="text"
-                        placeholder="e.g. 20110293847 or GB82 WEST 1234 5698 7654 32"
-                        value={bankAccountNumber}
-                        onChange={(e) => setBankAccountNumber(e.target.value)}
-                        className="pl-10 h-11 text-sm rounded-xl border-slate-200 bg-white font-mono"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Billing Address & Country */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-700 block">
-                        Billing Address
-                      </label>
-                      <div className="relative">
-                        <MapPin className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-3.5" />
-                        <Input
-                          type="text"
-                          placeholder="e.g. 12 Independence Ave"
-                          value={bankBillingAddress}
-                          onChange={(e) => setBankBillingAddress(e.target.value)}
-                          className="pl-9 h-11 text-xs rounded-xl border-slate-200 bg-white"
-                        />
-                      </div>
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-700 block">
-                        SWIFT / Routing Code (Optional)
-                      </label>
-                      <div className="relative">
-                        <Globe className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-3.5" />
-                        <Input
-                          type="text"
-                          placeholder="e.g. GTBGHAC"
-                          value={bankSwiftCode}
-                          onChange={(e) => setBankSwiftCode(e.target.value)}
-                          className="pl-9 h-11 text-xs rounded-xl border-slate-200 bg-white font-mono"
                         />
                       </div>
                     </div>

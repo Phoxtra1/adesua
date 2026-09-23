@@ -19,7 +19,7 @@ import {
 import sikasemLogo from "@/assets/sikasem-logo.png";
 import { formatMoney } from "@/lib/pricing";
 
-export type PaymentMethod = "mobile_money" | "card" | "bank_transfer";
+export type PaymentMethod = "mobile_money" | "card";
 
 export interface SikasemCheckoutProps {
   open: boolean;
@@ -217,40 +217,6 @@ export function SikasemCheckoutModal({
                       </div>
                     </div>
                     {selectedMethod === "card" && (
-                      <CheckCircle2 className="h-5 w-5 text-[#1D68F2]" />
-                    )}
-                  </button>
-
-                  {/* Bank Transfer Option */}
-                  <button
-                    type="button"
-                    onClick={() => setSelectedMethod("bank_transfer")}
-                    className={`flex items-center justify-between rounded-xl border p-3.5 transition-all text-left ${
-                      selectedMethod === "bank_transfer"
-                        ? "border-[#1D68F2] bg-blue-50/50 ring-2 ring-[#1D68F2]/20"
-                        : "border-slate-200 hover:border-slate-300 bg-white"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div
-                        className={`p-2 rounded-lg ${
-                          selectedMethod === "bank_transfer"
-                            ? "bg-[#1D68F2] text-white"
-                            : "bg-slate-100 text-slate-600"
-                        }`}
-                      >
-                        <Landmark className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold text-slate-900">
-                          Bank Transfer
-                        </p>
-                        <p className="text-[11px] text-slate-500">
-                          Direct Bank / USSD Transfer
-                        </p>
-                      </div>
-                    </div>
-                    {selectedMethod === "bank_transfer" && (
                       <CheckCircle2 className="h-5 w-5 text-[#1D68F2]" />
                     )}
                   </button>
