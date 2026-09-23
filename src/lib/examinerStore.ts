@@ -394,12 +394,12 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       for (const lu of localUsers) {
         const idx = mergedUsers.findIndex((u) => u.id === lu.id || u.examinerId === lu.examinerId);
         if (idx >= 0) {
-          if (!mergedUsers[idx].pin && lu.pin) {
-            mergedUsers[idx] = { ...mergedUsers[idx], pin: lu.pin };
-          }
-          if (!mergedUsers[idx].recoveryCode && lu.recoveryCode) {
-            mergedUsers[idx] = { ...mergedUsers[idx], recoveryCode: lu.recoveryCode };
-          }
+          // Always preserve local PIN and Recovery Code if remote document lacks or overwrites them
+          mergedUsers[idx] = {
+            ...mergedUsers[idx],
+            pin: lu.pin || mergedUsers[idx].pin,
+            recoveryCode: lu.recoveryCode || mergedUsers[idx].recoveryCode,
+          };
         } else {
           mergedUsers.push(lu);
         }
