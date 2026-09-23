@@ -32,7 +32,8 @@ export default function ExaminerDashboard() {
   const scripts = useExaminer((s) => s.scripts);
   const markingItems = useExaminer((s) => s.markingItems);
 
-  const activeExams = examinations.filter((e) => e.status !== "released");
+  const activeExams = examinations.filter((e) => e.status !== "released" && e.status !== "completed");
+  const releasedExams = examinations.filter((e) => e.status === "released");
   const totalScanned = scripts.length;
   const totalMarked = markingItems.filter((m) => m.status === "examiner_marked" || m.status === "moderated").length;
   const pendingDipaReviews = markingItems.filter((m) => m.status === "dipa_evaluated").length;
@@ -184,7 +185,7 @@ export default function ExaminerDashboard() {
             {activeExams.length}
           </div>
           <p className="text-[11px] text-slate-500">
-            {examinations.length} total created this term
+            {releasedExams.length} officially released
           </p>
         </div>
 
@@ -228,8 +229,68 @@ export default function ExaminerDashboard() {
         </div>
       </div>
 
-      {/* Quick Launch Workspaces */}
+      {/* Dedicated Released Exams Management Section */}
       <div className="text-left space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="font-serif font-bold text-slate-900 text-base flex items-center gap-2">
+            <CheckCircle2 className="h-5 w-5 text-emerald-600" /> Released Examinations Archive & Results Hub
+          </h3>
+          <Badge className="bg-emerald-100 text-emerald-800 border-none font-bold text-xs">
+            {releasedExams.length} Released
+          </Badge>
+        </div>
+
+        {releasedExams.length === 0 ? (
+          <div className="p-6 rounded-2xl border bg-white text-center text-xs text-slate-500 space-y-1">
+            <p className="font-bold text-slate-700">No Released Exams Yet</p>
+            <p>Once examinations are moderated and released, they will permanently appear here for candidates, printing, and archive management.</p>
+          </div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {releasedExams.map((exam) => (
+              <div key={exam.id} className="p-4 rounded-2xl border bg-white shadow-xs space-y-3 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <Badge className="bg-emerald-100 text-emerald-800 text-[10px] font-bold border-none uppercase">
+                      Released
+                    </Badge>
+                    <span className="text-[10px] font-mono text-slate-400">{exam.code}</span>
+                  </div>
+                  <h4 className="font-bold text-sm text-slate-900 mt-1">{exam.name}</h4>
+                  <p className="text-xs text-slate-500">{exam.subject} · {exam.levelClass || "SHS 3"}</p>
+                </div>
+
+                <div className="pt-2 border-t flex items-center justify-between text-xs">
+                  <span className="text-[11px] text-slate-500">
+                    {exam.candidates?.length || 0} Candidates
+                  </span>
+                  <div className="flex gap-1">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 px-2.5 text-[11px] font-bold text-[#5B3E96] border-purple-200"
+                      onClick={() => navigate("/examiner/results")}
+                    >
+                      View Results
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-2.5 text-[11px] font-bold text-slate-600"
+                      onClick={() => navigate("/examiner/exams")}
+                    >
+                      Manage
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Quick Launch Workspaces */}
+      <div className="text-left space-y-3 pt-2">
         <h3 className="font-serif font-bold text-slate-900 text-sm">Role Workspaces & Operational Modules</h3>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div

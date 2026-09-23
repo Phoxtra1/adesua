@@ -637,11 +637,19 @@ export type ExaminationStatus =
   | "released";
 
 export type ExamType =
-  | "mid_term"
-  | "final_term"
+  | "classwork"
+  | "assignment"
+  | "homework"
+  | "test"
+  | "quiz"
+  | "practice_paper"
   | "mock"
+  | "midterm"
+  | "terminal"
+  | "internal"
   | "standardized"
-  | "continuous_assessment";
+  | "continuous_assessment"
+  | "other";
 
 export interface ExamQuestion {
   id: string;
@@ -664,6 +672,20 @@ export interface ExamCandidate {
   qrCodeData?: string;
 }
 
+export interface PenAnnotation {
+  id: string;
+  pageNumber: number;
+  type: "tick" | "cross" | "circle" | "highlight" | "strikethrough" | "text" | "score_box" | "pen_stroke";
+  x: number; // Percentage (0-100) or pixel
+  y: number; // Percentage (0-100) or pixel
+  width?: number;
+  height?: number;
+  text?: string;
+  score?: number;
+  color?: string;
+  pathData?: string; // SVG path data or points for freehand pen stroke
+}
+
 export interface ScriptPage {
   id?: string;
   scriptId?: string;
@@ -673,6 +695,7 @@ export interface ScriptPage {
   detectedCandidateId?: string;
   detectedQuestionId?: string;
   status?: "valid" | "flagged" | "missing" | "unclear";
+  annotations?: PenAnnotation[];
 }
 
 export interface ExamScript {
@@ -688,6 +711,12 @@ export interface ExamScript {
   flagReason?: string;
   scannedAt: string;
   scannedBy?: string;
+  originalPages?: ScriptPage[]; // Strictly preserved original script pages
+  markedAt?: string;
+  markedBy?: string;
+  overallScore?: number;
+  overallGrade?: string;
+  examinerComments?: string;
 }
 
 export interface MarkingItem {

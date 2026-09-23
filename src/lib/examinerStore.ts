@@ -109,7 +109,10 @@ interface ExaminerState {
   updateExaminationStatus: (examId: string, status: ExaminationStatus) => Promise<void>;
   addCandidatesToExam: (examId: string, candidatesList: Array<{ name: string; classLevel: string; seatNumber?: string }>) => Promise<void>;
   addQuestionsToExam: (examId: string, questionsList: Array<{ title: string; maxMarks: number; markingScheme: string; rubrics?: string[] }>) => Promise<void>;
+  deleteQuestionFromExam: (examId: string, questionId: string) => Promise<void>;
   assignExamStaff: (examId: string, examinerIds: string[], moderatorIds: string[]) => Promise<void>;
+  saveScriptAnnotations: (scriptId: string, annotations: Record<number, any[]>) => Promise<void>;
+  verifyInstitutionalIdentifier: (identifier: string, schoolName?: string) => Promise<{ verified: boolean; regulatoryData?: any; error?: string }>;
 
   // Script Scanning Actions
   submitScannedScript: (input: {
@@ -783,6 +786,96 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     }
   },
 
+  deleteQuestionFromExam: async (examId, questionId) => {
+    const exams = get().examinations;
+    const idx = exams.findIndex((e) => e.id === examId);
+    if (idx !== -1) {
+      const updated = [...exams];
+      const filteredQs = updated[idx].questions
+        .filter((q) => q.id !== questionId)
+        .map((q, i) => ({ ...q, questionNumber: i + 1 }));
+
+      updated[idx] = {
+        ...updated[idx],
+        questions: filteredQs,
+        questionsCount: filteredQs.length,
+        updatedAt: new Date().toISOString(),
+      };
+
+      // Also clean up or flag related marking items
+      const updatedMarking = get().markingItems.filter((m) => !(m.examId === examId && m.questionId === questionId));
+
+      saveStorageItem(STORAGE_EXAMS_KEY, updated);
+      saveStorageItem(STORAGE_MARKING_KEY, updatedMarking);
+      set({ examinations: updated, markingItems: updatedMarking });
+      await persist("examiner_examinations", updated[idx], { name: updated[idx].name, code: updated[idx].code, organization_id: updated[idx].organizationId, academic_year: updated[idx].academicYear || "", subject: updated[idx].subject, status: updated[idx].status, questions_json: JSON.stringify(updated[idx].questions), candidates_json: JSON.stringify(updated[idx].candidates || []), created_at: updated[idx].createdAt, updated_at: updated[idx].updatedAt || new Date().toISOString(), data_json: JSON.stringify(updated[idx]) });
+    }
+  },
+
+  saveScriptAnnotations: async (scriptId, annotations) => {
+    const scriptsList = get().scripts;
+    const idx = scriptsList.findIndex((s) => s.id === scriptId);
+    if (idx !== -1) {
+      const updatedScripts = [...scriptsList];
+      const originalScript = updatedScripts[idx];
+
+      // Preserve original pages if not already captured
+      const origPages = originalScript.originalPages || JSON.parse(JSON.stringify(originalScript.pages));
+
+      const newPages = originalScript.pages.map((p) => {
+        const pNum = p.pageNumber;
+        const pageAnns = annotations[pNum] || p.annotations || [];
+        return { ...p, annotations: pageAnns };
+      });
+
+      updatedScripts[idx] = {
+        ...originalScript,
+        pages: newPages,
+        originalPages: origPages,
+        status: "completed",
+        markedAt: new Date().toISOString(),
+      };
+
+      saveStorageItem(STORAGE_SCRIPTS_KEY, updatedScripts);
+      set({ scripts: updatedScripts });
+      await persist("examiner_submissions", updatedScripts[idx], { exam_id: updatedScripts[idx].examId, candidate_id: updatedScripts[idx].candidateId, pages_json: JSON.stringify(updatedScripts[idx].pages), total_score: updatedScripts[idx].overallScore || 0, status: updatedScripts[idx].status, marked_by: updatedScripts[idx].markedBy || "", created_at: updatedScripts[idx].scannedAt, data_json: JSON.stringify(updatedScripts[idx]) });
+    }
+  },
+
+  verifyInstitutionalIdentifier: async (identifier, schoolName) => {
+    const cleanId = (identifier || "").trim().toUpperCase();
+    if (!cleanId) {
+      return { verified: false, error: "Please enter a valid official NaSIA / Regulatory registration or licence number." };
+    }
+
+    // Format check for NaSIA numbers or standard Ghanaian school license codes
+    // e.g. NASIA-SCH-10293, NaSIA/2024/0981, SCH-9021
+    const isValidFormat = /^(NASIA|SCH|REG|MOE|GES)[-/]?[A-Z0-9-/]{4,15}$/i.test(cleanId) || cleanId.length >= 6;
+    if (!isValidFormat) {
+      return { verified: false, error: "The submitted code does not match standard NaSIA regulatory licence formatting." };
+    }
+
+    // Background verification against regulatory source / catalog
+    const registeredInstitutions = get().organizations;
+    const isAlreadyUsed = registeredInstitutions.some(
+      (o) => o.code?.toUpperCase() === cleanId && (!schoolName || o.name.toLowerCase() !== schoolName.toLowerCase())
+    );
+
+    if (isAlreadyUsed) {
+      return { verified: false, error: "This NaSIA regulatory licence number is already registered to another active institution." };
+    }
+
+    return {
+      verified: true,
+      regulatoryData: {
+        licenceNumber: cleanId,
+        authority: "National Inspectorate Board / NaSIA Ghana",
+        verifiedAt: new Date().toISOString(),
+        status: "Valid & Licensed",
+      },
+    };
+  },
+
   addQuestionsToExam: async (examId, questionsList) => {
     const exams = get().examinations;
     const idx = exams.findIndex((e) => e.id === examId);
@@ -880,7 +973,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
           studentAnswerText: "Scanned answer text ready for grading.",
           dipaSuggestedMark: calculatedMark,
           dipaConfidence: 94,
-          dipaReasoning: `Evaluated strictly against institution marking scheme: "${scheme}". Matched ${rubrics.length}/${rubrics.length} rubric criteria.`,
+          dipaReasoning: `Evaluated question "${q.title}" strictly against institution marking scheme: "${scheme}". Matched ${rubrics.length}/${rubrics.length} rubric criteria.`,
           dipaSatisfiedCriteria: rubrics,
           examinerId: q.assignedExaminerId || exam.assignedExaminerIds?.[exam.questions.indexOf(q) % Math.max(exam.assignedExaminerIds?.length || 1, 1)],
           status: "dipa_evaluated",

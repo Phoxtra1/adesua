@@ -26,9 +26,19 @@ export default function PhoneScanner() {
     examinations[0]?.id || ""
   );
   const [selectedCandidateId, setSelectedCandidateId] = useState<string>("AD26-0047");
-  const [pageNumber, setPageNumber] = useState(1);
   const [cameraActive, setCameraActive] = useState(false);
-  const [scannedImage, setScannedImage] = useState<string | null>(null);
+
+  // Multi-page batch document capture
+  const [capturedPages, setCapturedPages] = useState<
+    Array<{ pageNumber: number; imageUrl: string; qrDetected: boolean }>
+  >([]);
+  const [currentWorkingImage, setCurrentWorkingImage] = useState<string | null>(null);
+
+  // Image processing & enhancement tools
+  const [filterMode, setFilterMode] = useState<"normal" | "grayscale" | "high_contrast" | "auto_enhance">("auto_enhance");
+  const [rotationAngle, setRotationAngle] = useState<number>(0);
+  const [cropMargin, setCropMargin] = useState<number>(0); // 0 to 20% crop boundary
+
   const [qrDetected, setQrDetected] = useState(true);
   const [uploadSuccessMsg, setUploadSuccessMsg] = useState<string | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -103,7 +113,7 @@ export default function PhoneScanner() {
       if (ctx) {
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
         const dataUrl = canvas.toDataURL("image/jpeg");
-        setScannedImage(dataUrl);
+        setCurrentWorkingImage(dataUrl);
         setQrDetected(true);
         stopCamera();
       }
@@ -121,7 +131,7 @@ export default function PhoneScanner() {
     if (file) {
       const reader = new FileReader();
       reader.onload = (evt) => {
-        setScannedImage(evt.target?.result as string);
+        setCurrentWorkingImage(evt.target?.result as string);
         setQrDetected(true);
         stopCamera();
       };
@@ -129,29 +139,95 @@ export default function PhoneScanner() {
     }
   };
 
+  const processAndAddCurrentPage = () => {
+    if (!currentWorkingImage) return;
+
+    // Apply crop, rotation, and filter enhancement via canvas
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      const tempCanvas = document.createElement("canvas");
+      const ctx = tempCanvas.getContext("2d");
+      if (!ctx) return;
+
+      const marginPct = cropMargin / 100;
+      const cropX = img.width * marginPct;
+      const cropY = img.height * marginPct;
+      const cropW = img.width * (1 - 2 * marginPct);
+      const cropH = img.height * (1 - 2 * marginPct);
+
+      if (rotationAngle % 180 === 0) {
+        tempCanvas.width = cropW;
+        tempCanvas.height = cropH;
+      } else {
+        tempCanvas.width = cropH;
+        tempCanvas.height = cropW;
+      }
+
+      ctx.save();
+      ctx.translate(tempCanvas.width / 2, tempCanvas.height / 2);
+      ctx.rotate((rotationAngle * Math.PI) / 180);
+
+      // Apply Enhancement Filters
+      if (filterMode === "grayscale") {
+        ctx.filter = "grayscale(100%) contrast(120%)";
+      } else if (filterMode === "high_contrast") {
+        ctx.filter = "contrast(180%) brightness(105%)";
+      } else if (filterMode === "auto_enhance") {
+        ctx.filter = "contrast(140%) brightness(110%) saturate(110%)";
+      } else {
+        ctx.filter = "none";
+      }
+
+      ctx.drawImage(img, cropX, cropY, cropW, cropH, -cropW / 2, -cropH / 2, cropW, cropH);
+      ctx.restore();
+
+      const processedDataUrl = tempCanvas.toDataURL("image/jpeg", 0.9);
+      const nextPageNum = capturedPages.length + 1;
+
+      setCapturedPages((prev) => [
+        ...prev,
+        {
+          pageNumber: nextPageNum,
+          imageUrl: processedDataUrl,
+          qrDetected,
+        },
+      ]);
+
+      setCurrentWorkingImage(null);
+      setRotationAngle(0);
+      setCropMargin(0);
+    };
+    img.src = currentWorkingImage;
+  };
+
+  const handleRemovePage = (pageIndex: number) => {
+    setCapturedPages((prev) =>
+      prev
+        .filter((_, idx) => idx !== pageIndex)
+        .map((p, i) => ({ ...p, pageNumber: i + 1 }))
+    );
+  };
+
   const handleSubmitScript = async () => {
-    if (!scannedImage || !activeExam) return;
+    if (capturedPages.length === 0 || !activeExam) return;
 
     try {
       const newScript = await submitScannedScript({
-      examId: activeExam.id,
-      candidateId: selectedCandidateId,
-      subject: activeExam.subject,
-      pages: [
-        {
-          pageNumber,
-          imageUrl: scannedImage,
-          qrDetected,
-        },
-      ],
-      scannedBy: currentExaminer?.name || "Scanner Operator",
-    });
+        examId: activeExam.id,
+        candidateId: selectedCandidateId,
+        subject: activeExam.subject,
+        pages: capturedPages,
+        scannedBy: currentExaminer?.name || "Scanner Operator",
+      });
 
-      setUploadSuccessMsg(`Script ${newScript.id} successfully ingested into marking queue!`);
-      setScannedImage(null);
-      setPageNumber((p) => p + 1);
+      setUploadSuccessMsg(
+        `Script ${newScript.id} with ${capturedPages.length} pages combined and ingested into marking workflow successfully!`
+      );
+      setCapturedPages([]);
+      setCurrentWorkingImage(null);
     } catch (error: any) {
-      setUploadSuccessMsg(error?.message || "The script could not be saved.");
+      setUploadSuccessMsg(error?.message || "The script document could not be saved.");
     }
   };
 
@@ -238,7 +314,7 @@ export default function PhoneScanner() {
           <div className="space-y-3 pt-2 border-t">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <Label className="font-bold text-slate-800 text-xs flex items-center gap-1.5">
-                <Camera className="h-4 w-4 text-[#5B3E96]" /> Live Video / Scanner Device Feed
+                <Camera className="h-4 w-4 text-[#5B3E96]" /> Camera Scanner Feed & Capture Tools
               </Label>
 
               {videoDevices.length > 0 && (
@@ -262,20 +338,82 @@ export default function PhoneScanner() {
               )}
             </div>
 
-            {/* Video Preview or Capture Viewport */}
-            <div className="relative min-h-[260px] bg-slate-950 rounded-2xl overflow-hidden flex items-center justify-center border border-slate-800 text-white">
-              {scannedImage ? (
-                <div className="relative w-full h-full p-2 flex flex-col items-center">
-                  <img
-                    src={scannedImage}
-                    alt="Scanned answer script page"
-                    className="max-h-[320px] object-contain rounded-lg border border-slate-700"
-                  />
-                  {qrDetected && (
-                    <Badge className="absolute top-4 right-4 bg-emerald-500 text-white font-bold text-[10px] px-2.5 py-1">
-                      <QrCode className="h-3 w-3 mr-1" /> QR Code Verified
-                    </Badge>
-                  )}
+            {/* Video Preview / Active Frame Adjustments */}
+            <div className="relative min-h-[260px] bg-slate-950 rounded-2xl overflow-hidden flex flex-col items-center justify-center border border-slate-800 text-white p-3">
+              {currentWorkingImage ? (
+                <div className="w-full flex flex-col items-center space-y-3">
+                  <div className="relative max-h-[300px] overflow-hidden flex items-center justify-center rounded-lg border border-slate-700 bg-black">
+                    <img
+                      src={currentWorkingImage}
+                      alt="Captured Page Frame"
+                      style={{
+                        transform: `rotate(${rotationAngle}deg)`,
+                        filter:
+                          filterMode === "grayscale"
+                            ? "grayscale(100%) contrast(120%)"
+                            : filterMode === "high_contrast"
+                            ? "contrast(180%) brightness(105%)"
+                            : filterMode === "auto_enhance"
+                            ? "contrast(140%) brightness(110%) saturate(110%)"
+                            : "none",
+                      }}
+                      className="max-h-[280px] object-contain transition-all"
+                    />
+                    {qrDetected && (
+                      <Badge className="absolute top-2 right-2 bg-emerald-500 text-white font-bold text-[10px] px-2 py-0.5">
+                        <QrCode className="h-3 w-3 mr-1" /> QR Verified
+                      </Badge>
+                    )}
+                  </div>
+
+                  {/* Page Adjustment Controls */}
+                  <div className="w-full bg-slate-900 p-3 rounded-xl border border-slate-800 text-xs flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase">Filters:</span>
+                      <Button
+                        size="sm"
+                        variant={filterMode === "auto_enhance" ? "default" : "outline"}
+                        className="h-7 text-[10px] font-bold px-2.5 bg-purple-700"
+                        onClick={() => setFilterMode("auto_enhance")}
+                      >
+                        Auto-Enhance
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant={filterMode === "high_contrast" ? "default" : "outline"}
+                        className="h-7 text-[10px] font-bold px-2.5"
+                        onClick={() => setFilterMode("high_contrast")}
+                      >
+                        High Contrast
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant={filterMode === "grayscale" ? "default" : "outline"}
+                        className="h-7 text-[10px] font-bold px-2.5"
+                        onClick={() => setFilterMode("grayscale")}
+                      >
+                        B&W Grayscale
+                      </Button>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-[10px] font-bold px-2.5 text-slate-300"
+                        onClick={() => setRotationAngle((r) => (r + 90) % 360)}
+                      >
+                        Rotate 90°
+                      </Button>
+                      <Button
+                        size="sm"
+                        className="h-7 text-[10px] font-bold px-3 bg-emerald-600 hover:bg-emerald-700 text-white"
+                        onClick={processAndAddCurrentPage}
+                      >
+                        + Add Page {capturedPages.length + 1}
+                      </Button>
+                    </div>
+                  </div>
                 </div>
               ) : cameraActive ? (
                 <div className="relative w-full h-full flex items-center justify-center">
@@ -313,7 +451,7 @@ export default function PhoneScanner() {
                     onClick={() => startCamera(selectedDeviceId)}
                     className="bg-[#5B3E96] hover:bg-[#422D70] text-white text-xs font-bold gap-1.5"
                   >
-                    <Video className="h-3.5 w-3.5" /> Start Scanner Feed
+                    <Video className="h-3.5 w-3.5" /> Start Camera Scanner
                   </Button>
                 ) : (
                   <Button
@@ -327,21 +465,54 @@ export default function PhoneScanner() {
                 <label className="cursor-pointer">
                   <input type="file" accept="image/*,.pdf" onChange={handleFileUpload} className="hidden" />
                   <span className="inline-flex items-center gap-1.5 px-3 py-2 border rounded-md text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-800 transition-colors">
-                    <Upload className="h-3.5 w-3.5 text-blue-600" /> Upload Image / PDF
+                    <Upload className="h-3.5 w-3.5 text-blue-600" /> Upload Page File / PDF
                   </span>
                 </label>
               </div>
-
-              {scannedImage && (
-                <Button
-                  onClick={handleSubmitScript}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-5"
-                >
-                  <CheckCircle2 className="h-4 w-4 mr-1.5" /> Ingest Script Page
-                </Button>
-              )}
             </div>
           </div>
+
+          {/* Captured Multi-Page Script Document Queue */}
+          {capturedPages.length > 0 && (
+            <div className="p-4 rounded-2xl bg-purple-50/70 border border-purple-200 space-y-3 text-xs">
+              <div className="flex items-center justify-between font-bold text-purple-950 border-b border-purple-200 pb-2">
+                <span className="flex items-center gap-1.5">
+                  <FileText className="h-4 w-4 text-[#5B3E96]" /> Combined Candidate Script ({capturedPages.length} Pages Captured)
+                </span>
+                <Badge className="bg-purple-200 text-[#5B3E96] border-none font-bold text-[10px]">
+                  Candidate: {selectedCandidateId}
+                </Badge>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-4">
+                {capturedPages.map((pg, idx) => (
+                  <div key={idx} className="p-2 rounded-xl bg-white border border-purple-200 relative group space-y-1">
+                    <img src={pg.imageUrl} alt={`Page ${pg.pageNumber}`} className="h-24 w-full object-contain rounded bg-slate-900" />
+                    <div className="flex items-center justify-between text-[10px] font-bold text-slate-700 pt-1">
+                      <span>Page {pg.pageNumber}</span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-5 px-1 text-[10px] text-rose-600 hover:bg-rose-50"
+                        onClick={() => handleRemovePage(idx)}
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="pt-2 flex justify-end">
+                <Button
+                  onClick={handleSubmitScript}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-6 py-2.5 rounded-xl shadow-sm"
+                >
+                  <CheckCircle2 className="h-4 w-4 mr-1.5" /> Submit Combined Script ({capturedPages.length} Pages) To Marking Workflow
+                </Button>
+              </div>
+            </div>
+          )}
 
           {uploadSuccessMsg && (
             <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs font-semibold text-emerald-800 flex items-center gap-2">
