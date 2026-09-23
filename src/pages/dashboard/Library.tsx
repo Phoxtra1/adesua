@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApp, useSaved, useProgress } from "@/lib/store";
+import { appwrite, BUCKET_COVERS } from "@/lib/appwrite";
 import { UserLayout } from "./UserLayout";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -123,12 +124,36 @@ export default function UserLibrary() {
       ? `ICT MasterClass — ${ICT_LEVEL_LABELS[ictLevel]}`
       : crumbLabel ?? "the Adesua library";
 
+  const resolveBookCover = (b: any): string | null => {
+    if (!b) return null;
+    const raw = b.cover_url || b.coverUrl || b.cover || b.coverImage || b.cover_image || b.image || b.thumbnail_url;
+    if (!raw || typeof raw !== "string") return null;
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("data:")) {
+      return trimmed;
+    }
+    return appwrite.getFileViewUrl(BUCKET_COVERS, trimmed);
+  };
+
   const renderCards = () => (
     <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      {list.map((b) => (
-        <article key={b.id} className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md">
-          <div>
-            <div className="flex items-start justify-between gap-2">
+      {list.map((b) => {
+        const coverUrl = resolveBookCover(b);
+        return (
+          <article key={b.id} className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md">
+            <div>
+              {coverUrl && (
+                <div className="relative mb-3.5 h-36 w-full overflow-hidden rounded-xl bg-slate-100 shrink-0">
+                  <img
+                    src={coverUrl}
+                    alt={b.title || "Book Cover"}
+                    className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent pointer-events-none" />
+                </div>
+              )}
+              <div className="flex items-start justify-between gap-2">
               <span className="text-[10px] font-bold tracking-wider uppercase text-muted-foreground">
                 {b.category}
               </span>
@@ -201,7 +226,8 @@ export default function UserLibrary() {
             </div>
           </div>
         </article>
-      ))}
+      );
+    })}
     </div>
   );
 

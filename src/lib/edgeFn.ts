@@ -43,37 +43,36 @@ export async function callAdminFn<T = any>(
   body: Record<string, unknown>,
   attempts = 2,
 ): Promise<T> {
-  const cloudName = NAME_ALIASES[name] ?? name;
   const appwriteName = name;
+  const cloudName = NAME_ALIASES[name] ?? name;
 
+  let appwriteMessage = "";
   let cloudMessage = "";
-  let fallbackMessage = "";
 
   for (let attempt = 1; attempt <= attempts; attempt++) {
+    // Primary execution: Appwrite backend functions
+    try {
+      return await callAppwriteFn<T>(appwriteName, body);
+    } catch (e: any) {
+      appwriteMessage = e?.message || appwriteMessage;
+    }
+
+    // Secondary execution fallback: Cloud functions
     try {
       return await callCloudFn<T>(cloudName, body);
     } catch (e: any) {
       cloudMessage = e?.message || cloudMessage;
     }
 
-    try {
-      return await callAppwriteFn<T>(appwriteName, body);
-    } catch (e: any) {
-      fallbackMessage = e?.message || fallbackMessage;
-    }
-
-    if (attempt < attempts) await new Promise((r) => setTimeout(r, 250 * attempt));
+    if (attempt < attempts) await new Promise((r) => setTimeout(r, 200 * attempt));
   }
 
-  // The self-host has no built deployments for most functions, so its 404
-  // ("Function with the requested ID could not be found") is never the real
-  // cause — it would hide the actual failure from the managed runtime.
-  const fallbackIsMissingFunction = /could not be found|not found|404/i.test(fallbackMessage);
-  const message = cloudMessage
-    ? cloudMessage
-    : fallbackIsMissingFunction
-      ? `Request to ${cloudName} failed`
-      : fallbackMessage || `Request to ${cloudName} failed`;
+  const isMissing = /could not be found|not found|404|non-2xx/i.test(appwriteMessage);
+  const message = !isMissing && appwriteMessage
+    ? appwriteMessage
+    : cloudMessage && !/non-2xx/i.test(cloudMessage)
+      ? cloudMessage
+      : `Request to ${name} service failed`;
 
   throw new Error(message);
 }
