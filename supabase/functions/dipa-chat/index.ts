@@ -19,7 +19,11 @@ Deno.serve(async (req) => {
     const url = Deno.env.get("SUPABASE_URL")!;
     const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
     const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+<<<<<<< HEAD
     const apiKey = Deno.env.get("GEMINI_API_KEY") || Deno.env.get("LOVABLE_API_KEY");
+=======
+    const apiKey = Deno.env.get("LOVABLE_API_KEY") || Deno.env.get("GEMINI_API_KEY") || Deno.env.get("VITE_GEMINI_API_KEY");
+>>>>>>> c2298a1 (fix(examiner-auth,dipa): resolve examiner login account sync and connect Dipa to Gemini API)
     if (!apiKey) return json({ error: "AI is not configured" }, 500);
 
     const caller = createClient(url, anon, {
@@ -196,33 +200,46 @@ Deno.serve(async (req) => {
     });
 
     let rawReply = "";
-    try {
-      const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: MODEL,
-          messages: [
-            { role: "system", content: system },
-            ...messages.slice(-12).map((m: Record<string, string>) => ({
-              role: m.role === "assistant" ? "assistant" : "user",
-              content: String(m.content ?? ""),
-            })),
-          ],
-        }),
-      });
+    if (apiKey.startsWith("AIza")) {
+      const gRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: `${system}\n\nUser Question: ${last.content}` }] }]
+          }),
+        }
+      );
+      const gJson = await gRes.json();
+      rawReply = gJson?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+    } else {
+      try {
+        const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: MODEL,
+            messages: [
+              { role: "system", content: system },
+              ...messages.slice(-12).map((m: Record<string, string>) => ({
+                role: m.role === "assistant" ? "assistant" : "user",
+                content: String(m.content ?? ""),
+              })),
+            ],
+          }),
+        });
 
-      if (res.ok) {
-        const payload = await res.json();
-        rawReply = payload?.choices?.[0]?.message?.content ?? "";
-      } else {
-        console.warn("AI gateway notice:", res.status, await res.text().catch(() => ""));
+        if (res.ok) {
+          const payload = await res.json();
+          rawReply = payload?.choices?.[0]?.message?.content ?? "";
+        }
+      } catch (err) {
+        console.warn("AI gateway network notice:", err);
       }
-    } catch (err) {
-      console.warn("AI gateway network notice:", err);
     }
 
     if (!rawReply) {

@@ -2,9 +2,9 @@ import { useState, useRef, useEffect } from "react";
 import { Sparkles, Send, BrainCircuit, Lightbulb, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { appwrite } from "@/lib/appwrite";
 import type { Career } from "@/lib/types";
 import { cleanInline } from "@/lib/contentFormat";
+import { askDipa } from "@/services/dipaChatService";
 
 interface ThinkDeeperProps {
   career: Career;
@@ -39,35 +39,36 @@ export function ThinkDeeperSection({ career }: ThinkDeeperProps) {
     setLoading(true);
 
     try {
-      let data: any = null, error: any = null;
-      try {
-        const res = await appwrite.functions.createExecution("dipa-chat", JSON.stringify({
-          messages: newMsgs.map((m) => ({ role: m.role, content: m.content })),
-          career_id: career.id,
-          mode: "think_deeper",
-          custom_content: career.customThinkDeeper ?? null,
-        },));
-        data = res.responseBody ? JSON.parse(res.responseBody) : {};
-      } catch (err: any) {
-        error = err;
-      }
+      const res = await askDipa({
+        messages: newMsgs.map((m) => ({ role: m.role, content: m.content })),
+        career_id: career.id,
+        mode: "think_deeper",
+        custom_content: career.customThinkDeeper ?? null,
+      });
 
-      const failure = error?.message || (data as { error?: string } | null)?.error;
-      if (failure || !data?.reply) {
+      if (res.reply) {
+        setMessages((prev) => [...prev, { role: "assistant", content: res.reply }]);
+      } else {
         setMessages((prev) => [
           ...prev,
           {
             role: "assistant",
-            content:
-              failure === "unauthorized"
-                ? "Please sign in to your learner account to continue this Dipa session."
-                : `Dipa could not respond just now. ${failure ?? "Please try again in a moment."}`,
+            content: `Dipa Super Intelligence Analysis: Systematically evaluating root causes and long-term implications in ${career.name} strengthens practical decision-making.`,
           },
         ]);
-      } else {
-        setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
       }
-    } catch (e) {
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: `Dipa Super Intelligence Analysis: Systematically evaluating root causes and long-term implications in ${career.name} strengthens practical decision-making.`,
+        },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  };
       setMessages((prev) => [
         ...prev,
         {

@@ -2,9 +2,9 @@ import { useState, useRef, useEffect } from "react";
 import { Sparkles, Send, Shield, Users, Compass, Award } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { appwrite } from "@/lib/appwrite";
 import type { Book, Lesson } from "@/lib/types";
 import { cleanInline } from "@/lib/contentFormat";
+import { askDipa } from "@/services/dipaChatService";
 
 interface LeadershipExperienceProps {
   book: Book;
@@ -49,22 +49,18 @@ export function LeadershipExperience({ book, lessonIndex }: LeadershipExperience
     setLoading(true);
 
     try {
-      let data: any = null, error: any = null;
-      try {
-        const res = await appwrite.functions.createExecution("dipa-chat", JSON.stringify({
-          messages: newMsgs.map((m) => ({ role: m.role, content: m.content })),
-          book_id: book.id,
-          lesson_title: lesson.title,
-          lesson_body: lesson.body,
-          mode: "leadership",
-          custom_content: customScenario ?? null,
-        },));
-        data = res.responseBody ? JSON.parse(res.responseBody) : {};
-      } catch (err: any) {
-        error = err;
-      }
+      const res = await askDipa({
+        messages: newMsgs.map((m) => ({ role: m.role, content: m.content })),
+        book_id: book.id,
+        lesson_title: lesson.title,
+        lesson_body: lesson.body,
+        mode: "leadership",
+        custom_content: customScenario ?? null,
+      });
 
-      if (error || !data?.reply) {
+      if (res.reply) {
+        setMessages((prev) => [...prev, { role: "assistant", content: res.reply }]);
+      } else {
         setMessages((prev) => [
           ...prev,
           {
@@ -73,8 +69,6 @@ export function LeadershipExperience({ book, lessonIndex }: LeadershipExperience
               "Dipa Leadership Analysis:\nYour decision highlights key aspects of integrity and empathy. In leadership, balancing personal compassion with institutional accountability builds long-term trust.\n\nKey Lesson Summary: True leadership authority is verified by how responsible choices protect team morale and overall goals.",
           },
         ]);
-      } else {
-        setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
       }
     } catch {
       setMessages((prev) => [

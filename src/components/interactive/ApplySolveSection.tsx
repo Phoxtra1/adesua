@@ -17,11 +17,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { appwrite } from "@/lib/appwrite";
 import { useApp } from "@/lib/store";
 import { getLearningActivityForLesson, type LearningActivity } from "@/lib/learningActivities";
 import type { Book, Lesson } from "@/lib/types";
 import { cleanInline } from "@/lib/contentFormat";
+import { askDipa } from "@/services/dipaChatService";
 
 interface ApplySolveProps {
   book: Book;
@@ -90,27 +90,27 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
     setLoading(true);
 
     try {
-      let data: any = null, error: any = null;
-      try {
-        const res = await appwrite.functions.createExecution("dipa-chat", JSON.stringify({
-          messages: updatedMsgs.map((m) => ({ role: m.role, content: m.content })),
-          book_id: book.id,
-          lesson_title: lessonTitle,
-          lesson_body: lesson?.body,
-          mode: "apply_solve",
-          user_level: userLevel,
-          category: activity.categoryKey,
-          category_label: activity.categoryLabel,
-          case_incident: activity.caseIncidentName,
-          activity_topic: activity.topic,
-          activity_type: mode,
-        },));
-        data = res.responseBody ? JSON.parse(res.responseBody) : {};
-      } catch (err: any) {
-        error = err;
-      }
+      const res = await askDipa({
+        messages: updatedMsgs.map((m) => ({ role: m.role, content: m.content })),
+        book_id: book.id,
+        lesson_title: lessonTitle,
+        lesson_body: lesson?.body,
+        mode: "apply_solve",
+        user_level: userLevel,
+        category: activity.categoryKey,
+        category_label: activity.categoryLabel,
+        case_incident: activity.caseIncidentName,
+        activity_topic: activity.topic,
+        activity_type: mode,
+      });
 
-      if (error || !data?.reply) {
+      if (res.reply) {
+        if (mode === "challenge") {
+          setChallengeMessages((prev) => [...prev, { role: "assistant", content: res.reply }]);
+        } else {
+          setApplyItMessages((prev) => [...prev, { role: "assistant", content: res.reply }]);
+        }
+      } else {
         const fallbackReply =
           mode === "challenge"
             ? `Dipa Evaluation (${activity.levelLabel}): Excellent analysis of '${activity.caseIncidentName}'! You addressed the real-world operational and ethical dilemma effectively.`
@@ -120,12 +120,6 @@ export function ApplySolveSection({ book, lesson }: ApplySolveProps) {
           setChallengeMessages((prev) => [...prev, { role: "assistant", content: fallbackReply }]);
         } else {
           setApplyItMessages((prev) => [...prev, { role: "assistant", content: fallbackReply }]);
-        }
-      } else {
-        if (mode === "challenge") {
-          setChallengeMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
-        } else {
-          setApplyItMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
         }
       }
     } catch {

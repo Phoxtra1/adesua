@@ -2,8 +2,8 @@ import { useState, useEffect, useRef } from "react";
 import { Sparkles, Send, Bot, User as UserIcon, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { appwrite } from "@/lib/appwrite";
 import { cleanInline } from "@/lib/contentFormat";
+import { askDipa } from "@/services/dipaChatService";
 
 interface DipaChatProps {
   bookId?: string;
@@ -14,7 +14,7 @@ export function DipaChat({ bookId, initialPrompt }: DipaChatProps) {
   const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([
     {
       role: "assistant",
-      content: initialPrompt || "Hi! I am Dipa, your personalized Adesua learning companion. How can I help you master your study material today?",
+      content: initialPrompt || "Hi! I am Dipa, your Official Super Intelligence learning companion. How can I help you master your study material today?",
     },
   ]);
   const [input, setInput] = useState("");
@@ -31,29 +31,21 @@ export function DipaChat({ bookId, initialPrompt }: DipaChatProps) {
     setLoading(true);
 
     try {
-      // Invoke live Dipa Edge Function
-      let data: any = null, error: any = null;
-      try {
-        const res = await appwrite.functions.createExecution("dipa-chat", JSON.stringify({
-          messages: newMessages.map((m) => ({ role: m.role, content: m.content })),
-          book_id: bookId ?? null,
-        },));
-        data = res.responseBody ? JSON.parse(res.responseBody) : {};
-      } catch (err: any) {
-        error = err;
-      }
+      const res = await askDipa({
+        messages: newMessages.map((m) => ({ role: m.role, content: m.content })),
+        book_id: bookId ?? null,
+      });
 
-      if (!error && data?.reply) {
-        setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
+      if (res.reply) {
+        setMessages((prev) => [...prev, { role: "assistant", content: res.reply }]);
       } else {
-        // Fallback intelligent response if offline or key missing
-        const fallbackAnswers = [
-          "Let's break this down step-by-step: Understanding the core principles first allows you to solve multi-stage problems with confidence.",
-          "In West African educational frameworks, applying this concept to real-world scenarios helps solidify long-term retention.",
-          "Great question! Focus on the key objectives outlined in this chapter. Try summarizing the main takeaway in your own words.",
-        ];
-        const reply = fallbackAnswers[newMessages.length % fallbackAnswers.length];
-        setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: "assistant",
+            content: "Let's review this step-by-step. Feel free to ask about any specific paragraph or term in this lesson.",
+          },
+        ]);
       }
     } catch {
       setMessages((prev) => [
@@ -79,10 +71,10 @@ export function DipaChat({ bookId, initialPrompt }: DipaChatProps) {
       <div className="flex items-center justify-between px-4 py-3 bg-[#5B3E96] text-white">
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-purple-200 animate-pulse" />
-          <span className="font-bold text-xs uppercase tracking-wider">Dipa AI Learning Companion</span>
+          <span className="font-bold text-xs uppercase tracking-wider">Official Dipa Super Intelligence</span>
         </div>
         <span className="text-[10px] bg-purple-900/40 px-2 py-0.5 rounded-full font-mono text-purple-200">
-          Live Edge AI
+          Super Intelligence
         </span>
       </div>
 

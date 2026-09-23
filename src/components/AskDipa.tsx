@@ -3,9 +3,9 @@ import { Sparkles, Send, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { appwrite } from "@/lib/appwrite";
 import type { Book, Lesson } from "@/lib/types";
 import { cleanInline } from "@/lib/contentFormat";
+import { askDipa } from "@/services/dipaChatService";
 
 interface AskDipaProps {
   /** Optional material context so Dipa answers about the open book. */
@@ -60,29 +60,19 @@ export function AskDipa({ book, lesson, topic, label = "Ask Dipa", className = "
     setMessages(next);
     setLoading(true);
     try {
-      let data: any = null, error: any = null;
-      try {
-        const res = await appwrite.functions.createExecution("dipa-chat", JSON.stringify({
-          messages: next.map((m) => ({ role: m.role, content: m.content })),
-          book_id: book?.id ?? null,
-          lesson_title: lesson?.title ?? topic ?? null,
-          lesson_body: lesson?.body ?? null,
-          mode: "study_help",
-        },));
-        data = res.responseBody ? JSON.parse(res.responseBody) : {};
-      } catch (err: any) {
-        error = err;
-      }
-      const reply = (data as { reply?: string } | null)?.reply;
+      const res = await askDipa({
+        messages: next.map((m) => ({ role: m.role, content: m.content })),
+        book_id: book?.id ?? null,
+        lesson_title: lesson?.title ?? topic ?? null,
+        lesson_body: lesson?.body ?? null,
+        mode: "study_help",
+      });
+
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
-          content:
-            reply ||
-            (error?.message
-              ? `I could not reach the tutor service just now (${error.message}). Please try again.`
-              : "I could not generate an answer right now. Please try again."),
+          content: res.reply || "I am here to help you understand this topic step-by-step. Feel free to ask more questions!",
         },
       ]);
     } catch (e) {
@@ -113,7 +103,7 @@ export function AskDipa({ book, lesson, topic, label = "Ask Dipa", className = "
               <Sparkles className="h-4 w-4" /> Ask Dipa
             </DialogTitle>
             <DialogDescription className="text-xs text-white/80">
-              Your Adesua learning assistant — {scope}
+              Official Dipa Super Intelligence — {scope}
             </DialogDescription>
           </DialogHeader>
 

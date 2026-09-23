@@ -7,9 +7,9 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Brain, CheckCircle2, Lightbulb, RefreshCw, Sparkles, Target, Zap, FileText } from "lucide-react";
-import { appwrite } from "@/lib/appwrite";
 import { toast } from "sonner";
 import type { Career } from "@/lib/types";
+import { askDipa } from "@/services/dipaChatService";
 
 interface ThinkDeeperCareerModalProps {
   career: Career | null;
@@ -56,26 +56,21 @@ export function ThinkDeeperCareerModal({ career, open, onOpenChange }: ThinkDeep
     setActiveTab("report");
 
     try {
-      // Invoke Edge AI for critical evaluation
-      let data: any = null, error: any = null;
-      try {
-        const res = await appwrite.functions.createExecution("dipa-chat", JSON.stringify({
-          messages: [
-            {
-              role: "user",
-              content: `You are an expert career evaluation psychologist. Evaluate this learner's critical thinking response for the career "${career.name}".\n\nLearner's Solution Response:\n"${scenarioAnswer}"\n\nSelf-Rated Competencies (out of 5):\nAnalytical Thinking: ${ratings.analytical}, Problem Solving: ${ratings.problemSolving}, Adaptability: ${ratings.adaptability}, Technical Aptitude: ${ratings.technicalAptitude}.\n\nProvide a JSON object response format strictly with:\n- suitabilityScore (number 60-98)\n- verdict (short summary 2-3 sentences)\n- keyStrengths (array of 3 strings)\n- growthAreas (array of 2 strings)\n- recommendedPath (short recommendation on what skills to build next in West Africa)`,
-            },
-          ],
-        },));
-        data = res.responseBody ? JSON.parse(res.responseBody) : {};
-      } catch (err: any) {
-        error = err;
-      }
+      const res = await askDipa({
+        messages: [
+          {
+            role: "user",
+            content: `You are an expert career evaluation psychologist. Evaluate this learner's critical thinking response for the career "${career.name}".\n\nLearner's Solution Response:\n"${scenarioAnswer}"\n\nSelf-Rated Competencies (out of 5):\nAnalytical Thinking: ${ratings.analytical}, Problem Solving: ${ratings.problemSolving}, Adaptability: ${ratings.adaptability}, Technical Aptitude: ${ratings.technicalAptitude}.\n\nProvide a JSON object response format strictly with:\n- suitabilityScore (number 60-98)\n- verdict (short summary 2-3 sentences)\n- keyStrengths (array of 3 strings)\n- growthAreas (array of 2 strings)\n- recommendedPath (short recommendation on what skills to build next in West Africa)`,
+          },
+        ],
+        career_id: career.id,
+        mode: "think_deeper",
+      });
 
-      if (!error && data?.reply) {
+      if (res.reply) {
         try {
           // Attempt to parse JSON from AI reply
-          const match = data.reply.match(/\{[\s\S]*\}/);
+          const match = res.reply.match(/\{[\s\S]*\}/);
           if (match) {
             const parsed = JSON.parse(match[0]);
             setReport({

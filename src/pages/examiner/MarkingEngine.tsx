@@ -112,7 +112,7 @@ export default function MarkingEngine() {
   return (
     <ExaminerLayout
       title="Centralized Marking Engine"
-      subtitle="DIPA-matched scheme evaluation with mandatory examiner review and override authority"
+      subtitle="Super intelligence scheme evaluation with mandatory examiner review and override authority"
     >
       {/* Exam Selector */}
       <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-4 text-left">
@@ -566,22 +566,22 @@ export default function MarkingEngine() {
                 </div>
               </div>
 
-              {/* DIPA Evaluation & Examiner Override Panel */}
+              {/* Scheme Match Evaluation & Examiner Override Panel */}
               <div className="rounded-3xl border bg-white p-5 shadow-sm space-y-4">
                 <div className="flex items-center justify-between border-b pb-2">
                   <div className="flex items-center gap-2">
                     <Sparkles className="h-4 w-4 text-purple-600" />
-                    <span className="font-bold text-xs text-slate-900">DIPA Evaluation</span>
+                    <span className="font-bold text-xs text-slate-900">Scheme Evaluation</span>
                   </div>
                   <Badge className="bg-purple-100 text-purple-800 border-none font-bold text-[10px]">
                     Scheme Match Confidence: {activeItem.dipaConfidence ?? 92}%
                   </Badge>
                 </div>
 
-                {/* DIPA Analysis Card */}
+                {/* Scheme Analysis Card */}
                 <div className="p-3.5 rounded-2xl bg-purple-50/70 border border-purple-200 text-xs space-y-2">
                   <div className="flex items-center justify-between font-bold text-purple-950">
-                    <span>DIPA Suggested Score:</span>
+                    <span>Suggested Score:</span>
                     <span className="text-sm font-mono font-extrabold text-[#5B3E96]">
                       {activeItem.dipaSuggestedMark}/{activeItem.maxMarks}
                     </span>

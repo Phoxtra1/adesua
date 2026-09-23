@@ -204,7 +204,7 @@ export default function ExaminerDashboard() {
 
         <div className="rounded-2xl border bg-white p-5 shadow-xs space-y-2">
           <div className="flex items-center justify-between text-xs text-slate-500 font-bold uppercase tracking-wider">
-            <span>DIPA Evaluation Queue</span>
+            <span>Automated Evaluation Queue</span>
             <Sparkles className="h-4 w-4 text-[#5B3E96]" />
           </div>
           <div className="text-2xl font-serif font-extrabold text-slate-900">
@@ -328,7 +328,7 @@ export default function ExaminerDashboard() {
             <div>
               <CheckSquare className="h-6 w-6 text-purple-600 mb-2" />
               <h4 className="font-bold text-sm text-slate-900 group-hover:text-purple-600">Marking Engine</h4>
-              <p className="text-[11px] text-slate-500 mt-1">Hybrid Dipa AI evaluation and examiner grading workspace</p>
+              <p className="text-[11px] text-slate-500 mt-1">Super intelligence scheme evaluation and examiner grading workspace</p>
             </div>
             <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-purple-600">
               <span>Launch Marking</span> <ArrowRight className="h-3.5 w-3.5" />

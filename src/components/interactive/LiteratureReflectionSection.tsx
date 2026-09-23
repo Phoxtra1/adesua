@@ -2,9 +2,9 @@ import { useState, useRef, useEffect } from "react";
 import { Sparkles, Send, BookOpen, MessageSquare, Lightbulb, HeartHandshake } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { appwrite } from "@/lib/appwrite";
 import type { Book, Lesson } from "@/lib/types";
 import { cleanInline } from "@/lib/contentFormat";
+import { askDipa } from "@/services/dipaChatService";
 
 interface LiteratureReflectionProps {
   book: Book;
@@ -64,22 +64,18 @@ export function LiteratureReflectionSection({ book, lesson }: LiteratureReflecti
     setLoading(true);
 
     try {
-      let data: any = null, error: any = null;
-      try {
-        const res = await appwrite.functions.createExecution("dipa-chat", JSON.stringify({
-          messages: newMsgs.map((m) => ({ role: m.role, content: m.content })),
-          book_id: book.id,
-          lesson_title: chapterTitle,
-          lesson_body: lesson?.body,
-          mode: "reflection",
-          custom_content: customReflection ?? null,
-        },));
-        data = res.responseBody ? JSON.parse(res.responseBody) : {};
-      } catch (err: any) {
-        error = err;
-      }
+      const res = await askDipa({
+        messages: newMsgs.map((m) => ({ role: m.role, content: m.content })),
+        book_id: book.id,
+        lesson_title: chapterTitle,
+        lesson_body: lesson?.body,
+        mode: "reflection",
+        custom_content: customReflection ?? null,
+      });
 
-      if (error || !data?.reply) {
+      if (res.reply) {
+        setMessages((prev) => [...prev, { role: "assistant", content: res.reply }]);
+      } else {
         setMessages((prev) => [
           ...prev,
           {
@@ -88,8 +84,6 @@ export function LiteratureReflectionSection({ book, lesson }: LiteratureReflecti
               "Dipa Literature Reflection:\nThank you for sharing your thoughts! Connecting character motivations to real-world choices deepens both literary appreciation and personal wisdom. How do you think the characters might resolve their choices in upcoming chapters?",
           },
         ]);
-      } else {
-        setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
       }
     } catch {
       setMessages((prev) => [

@@ -381,7 +381,6 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
   initAppwriteSync: async () => {
     try {
-      const appwriteUser = await appwrite.getCurrentUser();
       const results = await Promise.all(EXAMINER_COLLECTIONS.map((collection) => appwrite.listDocuments(collection)));
       const byCollection = Object.fromEntries(EXAMINER_COLLECTIONS.map((name, index) => [name, results[index].documents as any[]]));
       const liveUsers = (byCollection.examiner_users || []).map(userFromDoc);
@@ -404,7 +403,10 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
           mergedUsers.push(lu);
         }
       }
+
       saveStorageItem(STORAGE_USERS_KEY, mergedUsers);
+      saveStorageItem(STORAGE_ORGS_KEY, liveOrgs);
+      saveStorageItem(STORAGE_SUBS_KEY, liveSubs);
 
       const updates: Partial<ExaminerState> = {
         users: mergedUsers,
