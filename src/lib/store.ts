@@ -76,6 +76,30 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
   return Array.from(map.values());
 }
 
+/** Guarantees exact deduplication of catalog books by id and normalized (category + title) */
+export function deduplicateBooks(booksList: Book[]): Book[] {
+  if (!booksList || booksList.length === 0) return [];
+  const seenIds = new Set<string>();
+  const seenKeys = new Map<string, Book>();
+  const result: Book[] = [];
+
+  for (const b of booksList) {
+    if (!b || !b.id) continue;
+    if (seenIds.has(b.id)) continue;
+
+    const normKey = `${(b.category || "").trim().toLowerCase()}:${(b.title || "").trim().toLowerCase()}`;
+    if (normKey.length > 3 && seenKeys.has(normKey)) {
+      continue;
+    }
+
+    seenIds.add(b.id);
+    if (normKey.length > 3) seenKeys.set(normKey, b);
+    result.push(b);
+  }
+
+  return result;
+}
+
 async function callAdminPublish(entity: string, operation: string, payload: any) {
   await callAdminFn("admin-publish", { entity, operation, payload });
 }
@@ -482,21 +506,42 @@ export function removeLocalInstitution(id: string): void {
 
 /* ------------------------------ row mappers ------------------------------ */
 
-function getPersistentUserPhoto(userId?: string): string | undefined {
-  if (!userId) return undefined;
+export function getPersistentUserPhoto(...keys: (string | undefined)[]): string | undefined {
+  for (const k of keys) {
+    if (!k || typeof k !== "string") continue;
+    const trimmed = k.trim();
+    if (!trimmed) continue;
+    try {
+      const raw = localStorage.getItem(`adesua_user_photo_${trimmed}`);
+      if (raw) return raw;
+      const rawUpper = localStorage.getItem(`adesua_user_photo_${trimmed.toUpperCase()}`);
+      if (rawUpper) return rawUpper;
+      const rawLower = localStorage.getItem(`adesua_user_photo_${trimmed.toLowerCase()}`);
+      if (rawLower) return rawLower;
+    } catch {}
+  }
   try {
-    const raw = localStorage.getItem(`adesua_user_photo_${userId}`);
-    if (raw) return raw;
     const globalRaw = localStorage.getItem("adesua_user_photo");
     if (globalRaw) return globalRaw;
   } catch {}
   return undefined;
 }
 
-export function savePersistentUserPhoto(userId: string, photoUrl: string) {
-  if (!userId || !photoUrl) return;
+export function savePersistentUserPhoto(userId: string, photoUrl: string, adesuaId?: string, email?: string) {
+  if (!photoUrl) return;
   try {
-    localStorage.setItem(`adesua_user_photo_${userId}`, photoUrl);
+    if (userId) {
+      localStorage.setItem(`adesua_user_photo_${userId}`, photoUrl);
+      localStorage.setItem(`adesua_user_photo_${userId.toLowerCase()}`, photoUrl);
+    }
+    if (adesuaId) {
+      localStorage.setItem(`adesua_user_photo_${adesuaId}`, photoUrl);
+      localStorage.setItem(`adesua_user_photo_${adesuaId.toUpperCase()}`, photoUrl);
+    }
+    if (email) {
+      localStorage.setItem(`adesua_user_photo_${email}`, photoUrl);
+      localStorage.setItem(`adesua_user_photo_${email.toLowerCase()}`, photoUrl);
+    }
     localStorage.setItem("adesua_user_photo", photoUrl);
   } catch {}
 }
@@ -506,11 +551,18 @@ type Row = Record<string, any>;
 function toUser(r: Row): User {
   const docId = r.$id || r.id;
   const createdAt = r.$createdAt || r.created_at || new Date().toISOString();
+  const adesuaId = r.adesua_id ?? r.adesuaId ?? "";
+  const email = r.email ?? "";
+  const photoFromDb = r.photo_url ?? r.photo ?? r.avatar_url ?? r.avatar;
+  const persistentPhoto = getPersistentUserPhoto(docId, adesuaId, email);
+  if (photoFromDb && typeof photoFromDb === "string" && photoFromDb.trim()) {
+    savePersistentUserPhoto(docId, photoFromDb, adesuaId, email);
+  }
   return {
     id: docId,
-    adesuaId: r.adesua_id ?? "",
+    adesuaId,
     recoveryCode: r.recovery_code ?? r.recovery_id ?? "",
-    email: r.email ?? "",
+    email,
     name: r.name ?? "",
     institution: r.institution_name ?? "",
     level: r.level || "SHS",
@@ -519,7 +571,7 @@ function toUser(r: Row): User {
     createdAt: createdAt,
     lastSeen: r.last_seen || createdAt,
     plan: r.plan || "free",
-    photo: r.photo_url ?? r.photo ?? r.avatar_url ?? r.avatar ?? getPersistentUserPhoto(docId),
+    photo: (photoFromDb && typeof photoFromDb === "string" && photoFromDb.trim()) ? photoFromDb : (persistentPhoto || ""),
     bio: r.bio ?? undefined,
     skills: r.skills ?? [],
     goals: r.goals ?? [],
@@ -589,7 +641,7 @@ function mergeUsers(incoming: User[], existing: User[]): User[] {
         email: old.email || u.email,
         status: finalStatus as UserStatus,
         accountType: u.accountType || old.accountType,
-        photo: u.photo || old.photo || getPersistentUserPhoto(u.id) || getPersistentUserPhoto(old.id),
+        photo: u.photo || old.photo || getPersistentUserPhoto(u.id, u.adesuaId, u.email, old.id, old.adesuaId, old.email) || "",
         documents: u.documents?.length ? u.documents : old.documents ?? [],
         notes: u.notes ?? old.notes,
         rejectionReason: u.rejectionReason ?? old.rejectionReason,
@@ -1283,7 +1335,7 @@ export const useApp = create<State>()((set, get) => ({
   users: cachedBoot.users ?? [],
   currentUserId: readLastUserId(),
   notifications: [],
-  books: mergeByDocId(INITIAL_BOOKS, readLocalBooks(), cachedBoot.books ?? []),
+  books: deduplicateBooks(mergeByDocId(INITIAL_BOOKS, readLocalBooks(), cachedBoot.books ?? [])),
   careers: cachedBoot.careers ?? [],
   opportunities: cachedBoot.opportunities ?? [],
   scholarships: cachedBoot.scholarships ?? [],
@@ -1504,7 +1556,8 @@ export const useApp = create<State>()((set, get) => ({
           return (result?.documents ?? []).map(map).filter((item) => item?.id && !deletedIds.has(item.id));
         };
 
-        const mergedBooks = apDocsMapped(appwriteBooksRes, toBook, prev.books);
+        const apBooksMapped = apDocsMapped(appwriteBooksRes, toBook, prev.books);
+        const mergedBooks = deduplicateBooks(apBooksMapped);
         const mergedCareers = apDocsMapped(appwriteCareersRes, toCareer, prev.careers);
         const mergedOpps = apDocsMapped(appwriteOppsRes, toOpportunity, prev.opportunities);
         const mergedSchols = apDocsMapped(appwriteScholsRes, toScholarship, prev.scholarships);

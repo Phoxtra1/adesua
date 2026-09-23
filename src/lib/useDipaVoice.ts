@@ -66,17 +66,33 @@ function stopBrowserSpeech() {
   currentUtterance = null;
 }
 
+let sessionVoice: SpeechSynthesisVoice | null = null;
+
 function applyVoice(utterance: SpeechSynthesisUtterance) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  if (sessionVoice) {
+    utterance.voice = sessionVoice;
+    return;
+  }
   const voices = window.speechSynthesis.getVoices();
   if (!voices || voices.length === 0) return;
   const preferredVoice =
     voices.find(
       (v) =>
         v.lang.startsWith("en") &&
-        (v.name.includes("Natural") || v.name.includes("Google") || v.name.includes("Neural"))
-    ) || voices.find((v) => v.lang.startsWith("en"));
-  if (preferredVoice) utterance.voice = preferredVoice;
+        (v.name.includes("Natural") ||
+          v.name.includes("Google") ||
+          v.name.includes("Neural") ||
+          v.name.includes("Female") ||
+          v.name.includes("Zira") ||
+          v.name.includes("Jenny"))
+    ) ||
+    voices.find((v) => v.lang.startsWith("en")) ||
+    voices[0];
+  if (preferredVoice) {
+    sessionVoice = preferredVoice;
+    utterance.voice = preferredVoice;
+  }
 }
 
 export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
@@ -295,7 +311,7 @@ function speakChunkAtIndex(index: number, config: ReturnType<typeof getModeVoice
 
   const utterance = new SpeechSynthesisUtterance(chunk.text);
   utterance.rate = config.rate;
-  utterance.pitch = chunk.isDialogue ? config.pitch * 1.08 : config.pitch;
+  utterance.pitch = 1.0;
   applyVoice(utterance);
   activeUtterances.add(utterance);
 

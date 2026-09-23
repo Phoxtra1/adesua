@@ -44,14 +44,7 @@ export default function UserSubscription() {
   const currency = quote?.currency ?? "GHS";
 
   const handleProceedToCheckout = (planKey: string, localAmount: number, priceUsd: number, name: string) => {
-    const params = new URLSearchParams({
-      plan: planKey,
-      amount: String(localAmount),
-      currency,
-      amountUsd: String(priceUsd),
-      title: `Adesua ${name}`,
-    });
-    navigate(`/checkout/sikasem?${params.toString()}`);
+    pay(planKey as PlanKey, localAmount, currency, name);
   };
 
   return (

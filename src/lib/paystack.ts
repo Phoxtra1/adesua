@@ -12,7 +12,10 @@ async function currentIdentity(): Promise<{ appwriteUserId?: string; adesuaId?: 
 
   let appwriteUserId: string | undefined;
   try {
-    const me = await account.get();
+    const me = (await Promise.race([
+      account.get(),
+      new Promise<null>((_, reject) => setTimeout(() => reject(new Error("Timeout")), 500)),
+    ])) as any;
     appwriteUserId = me?.$id;
   } catch {
     /* no Appwrite session — fall back to the stored profile */

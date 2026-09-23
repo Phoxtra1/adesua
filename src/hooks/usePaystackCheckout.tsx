@@ -176,8 +176,10 @@ export function usePaystackCheckout(options?: UsePaystackCheckoutOptions) {
   const initiateSikasem = useCallback((target: SikasemCheckoutTarget) => {
     setSikasemTarget(target);
     setCheckoutError(null);
-    setSikasemOpen(true);
-  }, []);
+    setSikasemOpen(false);
+    const emailToUse = isBillableEmail(user?.email) ? user?.email! : "billing@adesua.app";
+    void goCheckout(target, "card", emailToUse);
+  }, [goCheckout, user?.email]);
 
   const handleSikasemPay = useCallback(
     async (method: PaymentMethod) => {

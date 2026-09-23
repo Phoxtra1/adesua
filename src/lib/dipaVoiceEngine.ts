@@ -85,14 +85,14 @@ export function getModeVoiceConfig(mode: VoiceCategory, customRate: number = 1.0
       return {
         mode,
         rate: Math.max(0.7, Math.min(2.0, 1.02 * customRate)),
-        pitch: 1.04,
+        pitch: 1.0,
         pauseMs: 300,
       };
     case "poetry":
       return {
         mode,
         rate: Math.max(0.7, Math.min(2.0, 0.84 * customRate)),
-        pitch: 0.98,
+        pitch: 1.0,
         pauseMs: 500,
       };
     case "career":

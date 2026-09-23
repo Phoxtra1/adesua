@@ -152,6 +152,11 @@ export default function SikasemCheckoutPage() {
     return () => clearInterval(interval);
   }, [activeReference, paymentState, refreshStore]);
 
+  useEffect(() => {
+    // Sikasem UI is deactivated — route immediately via Paystack direct checkout
+    void handleExecutePayment(undefined, true);
+  }, []);
+
   const handleManualVerify = async () => {
     if (!activeReference) return;
     setBusy(true);

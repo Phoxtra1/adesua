@@ -1,4 +1,4 @@
-import { useApp, savePersistentUserPhoto } from "@/lib/store";
+import { useApp, savePersistentUserPhoto, getPersistentUserPhoto } from "@/lib/store";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -377,8 +377,8 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
               className="flex items-center gap-2 cursor-pointer border border-border pl-1.5 pr-3 py-1 rounded-full hover:border-[#5B3E96] hover:bg-muted/50 transition-all shadow-xs group shrink-0"
             >
               <div className="relative shrink-0 flex items-center justify-center">
-                {user?.photo ? (
-                  <img src={user.photo} alt={user.name || "Profile"} className="h-7 w-7 rounded-full object-cover object-center aspect-square shrink-0 border border-purple-200" />
+                {user?.photo || getPersistentUserPhoto(user?.id, user?.adesuaId, user?.email) ? (
+                  <img src={user?.photo || getPersistentUserPhoto(user?.id, user?.adesuaId, user?.email)} alt={user.name || "Profile"} className="h-7 w-7 rounded-full object-cover object-center aspect-square shrink-0 border border-purple-200" />
                 ) : (
                   <div className="h-7 w-7 rounded-full bg-[#5B3E96] text-white flex items-center justify-center font-bold text-xs shadow-xs aspect-square shrink-0">
                     {user?.name ? user.name.charAt(0).toUpperCase() : "A"}
