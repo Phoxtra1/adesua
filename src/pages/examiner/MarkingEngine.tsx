@@ -30,6 +30,7 @@ export default function MarkingEngine() {
   const claimMarkingItem = useExaminer((s) => s.claimMarkingItem);
   const submitExaminerMark = useExaminer((s) => s.submitExaminerMark);
   const flagUnclearHandwriting = useExaminer((s) => s.flagUnclearHandwriting);
+  const saveScriptAnnotations = useExaminer((s) => s.saveScriptAnnotations);
   const seedDemoMarkingQueue = useExaminer((s) => s.seedDemoMarkingQueue);
 
   const [selectedExamId, setSelectedExamId] = useState<string>(examinations[0]?.id || "");
@@ -56,6 +57,18 @@ export default function MarkingEngine() {
   const [comments, setComments] = useState<string>(activeItem?.examinerComments || "");
   const [claimError, setClaimError] = useState<string | null>(null);
   const testMode = isPlatformTestMode();
+
+  // Real Pen-Style Interactive Overlay Marking State
+  const [activeTool, setActiveTool] = useState<
+    "pen" | "tick" | "cross" | "circle" | "highlight" | "strikethrough" | "text" | "score_box" | "eraser"
+  >("pen");
+  const [annotations, setAnnotations] = useState<Record<number, any[]>>({});
+  const [activePageNum, setActivePageNum] = useState<number>(1);
+  const [pendingText, setPendingText] = useState<string>("");
+  const [pendingScore, setPendingScore] = useState<string>("");
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [currentPath, setCurrentPath] = useState<string>("");
+  const scriptContainerRef = useRef<HTMLDivElement | null>(null);
 
   const handleClaim = async (itemId: string) => {
     setClaimError(null);
@@ -257,7 +270,194 @@ export default function MarkingEngine() {
                   </Badge>
                 </div>
 
-                <div className="aspect-[4/3] rounded-2xl bg-slate-950 overflow-hidden relative border border-slate-200">
+                {/* Real Pen-Style Marking Toolbar */}
+                <div className="p-2.5 rounded-2xl bg-purple-950 text-white space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-purple-800 pb-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-purple-300">Pen Marking Tools:</span>
+                    <div className="flex flex-wrap gap-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={activeTool === "pen" ? "default" : "ghost"}
+                        className={`h-7 px-2 text-[10px] font-bold ${activeTool === "pen" ? "bg-purple-600 text-white" : "text-purple-200"}`}
+                        onClick={() => setActiveTool("pen")}
+                      >
+                        🖊️ Pen
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={activeTool === "tick" ? "default" : "ghost"}
+                        className={`h-7 px-2 text-[10px] font-bold ${activeTool === "tick" ? "bg-emerald-600 text-white" : "text-purple-200"}`}
+                        onClick={() => setActiveTool("tick")}
+                      >
+                        ✓ Tick
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={activeTool === "cross" ? "default" : "ghost"}
+                        className={`h-7 px-2 text-[10px] font-bold ${activeTool === "cross" ? "bg-rose-600 text-white" : "text-purple-200"}`}
+                        onClick={() => setActiveTool("cross")}
+                      >
+                        ✗ Cross
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={activeTool === "circle" ? "default" : "ghost"}
+                        className={`h-7 px-2 text-[10px] font-bold ${activeTool === "circle" ? "bg-amber-600 text-white" : "text-purple-200"}`}
+                        onClick={() => setActiveTool("circle")}
+                      >
+                        ◯ Circle
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={activeTool === "highlight" ? "default" : "ghost"}
+                        className={`h-7 px-2 text-[10px] font-bold ${activeTool === "highlight" ? "bg-yellow-500 text-slate-900" : "text-purple-200"}`}
+                        onClick={() => setActiveTool("highlight")}
+                      >
+                        🖍️ Highlight
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={activeTool === "strikethrough" ? "default" : "ghost"}
+                        className={`h-7 px-2 text-[10px] font-bold ${activeTool === "strikethrough" ? "bg-rose-700 text-white" : "text-purple-200"}`}
+                        onClick={() => setActiveTool("strikethrough")}
+                      >
+                        ― Strike
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={activeTool === "text" ? "default" : "ghost"}
+                        className={`h-7 px-2 text-[10px] font-bold ${activeTool === "text" ? "bg-blue-600 text-white" : "text-purple-200"}`}
+                        onClick={() => setActiveTool("text")}
+                      >
+                        💬 Comment
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={activeTool === "score_box" ? "default" : "ghost"}
+                        className={`h-7 px-2 text-[10px] font-bold ${activeTool === "score_box" ? "bg-emerald-700 text-white" : "text-purple-200"}`}
+                        onClick={() => setActiveTool("score_box")}
+                      >
+                        📦 Score Box
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={activeTool === "eraser" ? "default" : "ghost"}
+                        className={`h-7 px-2 text-[10px] font-bold ${activeTool === "eraser" ? "bg-slate-700 text-white" : "text-purple-200"}`}
+                        onClick={() => setActiveTool("eraser")}
+                      >
+                        🧹 Eraser
+                      </Button>
+                    </div>
+                  </div>
+
+                  {activeTool === "text" && (
+                    <div className="flex gap-2">
+                      <Input
+                        placeholder="Type comment to place on script..."
+                        value={pendingText}
+                        onChange={(e) => setPendingText(e.target.value)}
+                        className="h-7 text-[11px] bg-purple-900 border-purple-700 text-white"
+                      />
+                    </div>
+                  )}
+
+                  {activeTool === "score_box" && (
+                    <div className="flex gap-2">
+                      <Input
+                        type="number"
+                        placeholder="Score (e.g. +4)"
+                        value={pendingScore}
+                        onChange={(e) => setPendingScore(e.target.value)}
+                        className="h-7 text-[11px] bg-purple-900 border-purple-700 text-white font-mono"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* Interactive Annotation Canvas Viewport */}
+                <div
+                  ref={scriptContainerRef}
+                  className="aspect-[4/3] rounded-2xl bg-slate-950 overflow-hidden relative border border-slate-200 cursor-crosshair select-none"
+                  onMouseDown={(e) => {
+                    if (activeTool !== "pen" && activeTool !== "highlight") {
+                      // Click to place stamp annotations
+                      if (!scriptContainerRef.current) return;
+                      const rect = scriptContainerRef.current.getBoundingClientRect();
+                      const x = ((e.clientX - rect.left) / rect.width) * 100;
+                      const y = ((e.clientY - rect.top) / rect.height) * 100;
+
+                      const pageAnns = annotations[activePageNum] || [];
+
+                      if (activeTool === "eraser") {
+                        // Remove nearest annotation
+                        const filtered = pageAnns.filter((ann) => Math.hypot(ann.x - x, ann.y - y) > 5);
+                        setAnnotations({ ...annotations, [activePageNum]: filtered });
+                        return;
+                      }
+
+                      const newAnn = {
+                        id: `ANN-${Date.now()}`,
+                        pageNumber: activePageNum,
+                        type: activeTool,
+                        x,
+                        y,
+                        text: activeTool === "text" ? pendingText || "Checked" : undefined,
+                        score: activeTool === "score_box" ? Number(pendingScore) || 2 : undefined,
+                      };
+
+                      setAnnotations({ ...annotations, [activePageNum]: [...pageAnns, newAnn] });
+                      if (activeScript) {
+                        void saveScriptAnnotations(activeScript.id, { ...annotations, [activePageNum]: [...pageAnns, newAnn] });
+                      }
+                      return;
+                    }
+
+                    // Freehand pen drawing
+                    if (!scriptContainerRef.current) return;
+                    const rect = scriptContainerRef.current.getBoundingClientRect();
+                    const x = ((e.clientX - rect.left) / rect.width) * 100;
+                    const y = ((e.clientY - rect.top) / rect.height) * 100;
+                    setIsDrawing(true);
+                    setCurrentPath(`M ${x} ${y}`);
+                  }}
+                  onMouseMove={(e) => {
+                    if (!isDrawing || !scriptContainerRef.current) return;
+                    const rect = scriptContainerRef.current.getBoundingClientRect();
+                    const x = ((e.clientX - rect.left) / rect.width) * 100;
+                    const y = ((e.clientY - rect.top) / rect.height) * 100;
+                    setCurrentPath((prev) => `${prev} L ${x} ${y}`);
+                  }}
+                  onMouseUp={() => {
+                    if (!isDrawing) return;
+                    setIsDrawing(false);
+                    if (currentPath) {
+                      const pageAnns = annotations[activePageNum] || [];
+                      const strokeAnn = {
+                        id: `STROKE-${Date.now()}`,
+                        pageNumber: activePageNum,
+                        type: "pen_stroke",
+                        x: 0,
+                        y: 0,
+                        pathData: currentPath,
+                        color: activeTool === "highlight" ? "rgba(234,179,8,0.4)" : "#e11d48",
+                      };
+                      setAnnotations({ ...annotations, [activePageNum]: [...pageAnns, strokeAnn] });
+                      setCurrentPath("");
+                      if (activeScript) {
+                        void saveScriptAnnotations(activeScript.id, { ...annotations, [activePageNum]: [...pageAnns, strokeAnn] });
+                      }
+                    }
+                  }}
+                >
                   <img
                     src={
                       activeItem.studentAnswerImage ||
@@ -265,8 +465,85 @@ export default function MarkingEngine() {
                       "https://images.unsplash.com/photo-1596495578065-6e0763fa1178?auto=format&fit=crop&w=800&q=80"
                     }
                     alt="Student Handwritten Answer"
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover pointer-events-none"
                   />
+
+                  {/* SVG Rendered Saved Pen Annotations */}
+                  <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+                    {/* Active stroke being drawn */}
+                    {isDrawing && currentPath && (
+                      <path
+                        d={currentPath}
+                        fill="none"
+                        stroke={activeTool === "highlight" ? "rgba(234, 179, 8, 0.5)" : "#e11d48"}
+                        strokeWidth={activeTool === "highlight" ? "4" : "1"}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    )}
+
+                    {/* Saved page annotations */}
+                    {(annotations[activePageNum] || []).map((ann) => {
+                      if (ann.type === "pen_stroke" && ann.pathData) {
+                        return (
+                          <path
+                            key={ann.id}
+                            d={ann.pathData}
+                            fill="none"
+                            stroke={ann.color || "#e11d48"}
+                            strokeWidth="1"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        );
+                      }
+                      if (ann.type === "tick") {
+                        return (
+                          <text key={ann.id} x={ann.x} y={ann.y} fill="#16a34a" fontSize="6" fontWeight="bold" textAnchor="middle">
+                            ✓
+                          </text>
+                        );
+                      }
+                      if (ann.type === "cross") {
+                        return (
+                          <text key={ann.id} x={ann.x} y={ann.y} fill="#dc2626" fontSize="6" fontWeight="bold" textAnchor="middle">
+                            ✗
+                          </text>
+                        );
+                      }
+                      if (ann.type === "circle") {
+                        return (
+                          <circle key={ann.id} cx={ann.x} cy={ann.y} r="3" fill="none" stroke="#d97706" strokeWidth="0.8" />
+                        );
+                      }
+                      if (ann.type === "strikethrough") {
+                        return (
+                          <line key={ann.id} x1={ann.x - 4} y1={ann.y} x2={ann.x + 4} y2={ann.y} stroke="#dc2626" strokeWidth="1" />
+                        );
+                      }
+                      if (ann.type === "text" && ann.text) {
+                        return (
+                          <g key={ann.id}>
+                            <rect x={ann.x - 1} y={ann.y - 3} width={ann.text.length * 1.8 + 2} height="4" fill="#1e1b4b" rx="0.5" />
+                            <text x={ann.x} y={ann.y} fill="#ffffff" fontSize="2.5" fontWeight="bold">
+                              {ann.text}
+                            </text>
+                          </g>
+                        );
+                      }
+                      if (ann.type === "score_box") {
+                        return (
+                          <g key={ann.id}>
+                            <rect x={ann.x - 3} y={ann.y - 3} width="8" height="5" fill="#15803d" rx="1" stroke="#ffffff" strokeWidth="0.3" />
+                            <text x={ann.x1 || ann.x} y={ann.y + 0.5} fill="#ffffff" fontSize="3" fontWeight="bold" textAnchor="middle">
+                              +{ann.score || 1}
+                            </text>
+                          </g>
+                        );
+                      }
+                      return null;
+                    })}
+                  </svg>
                 </div>
 
                 {/* Uploaded Marking Scheme Reference Card */}

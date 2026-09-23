@@ -28,6 +28,7 @@ export default function ExaminerAuth() {
   const loginExaminer = useExaminer((s) => s.loginExaminer);
   const registerExaminer = useExaminer((s) => s.registerExaminer);
   const resetPinWithRecovery = useExaminer((s) => s.resetPinWithRecovery);
+  const verifyInstitutionalIdentifier = useExaminer((s) => s.verifyInstitutionalIdentifier);
   const systemEnabled = useExaminer((s) => s.systemEnabled);
   const setSystemEnabled = useExaminer((s) => s.setSystemEnabled);
 
@@ -45,6 +46,8 @@ export default function ExaminerAuth() {
   const [regPin, setRegPin] = useState("");
   const [isSchoolOrg, setIsSchoolOrg] = useState(true);
   const [schoolName, setSchoolName] = useState("");
+  const [nasiaLicence, setNasiaLicence] = useState("");
+  const [isVerifyingRegulatory, setIsVerifyingRegulatory] = useState(false);
   const [regError, setRegError] = useState<string | null>(null);
   const [registeredCredentials, setRegisteredCredentials] = useState<{ id: string; recovery: string } | null>(null);
 
@@ -66,7 +69,7 @@ export default function ExaminerAuth() {
     }
   };
 
-  const handleRegister = (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setRegError(null);
     if (!regName.trim()) {
@@ -77,9 +80,24 @@ export default function ExaminerAuth() {
       setRegError("Please enter your school or organization name.");
       return;
     }
+    if (isSchoolOrg && !nasiaLicence.trim()) {
+      setRegError("Please enter your official NaSIA regulatory licence / institutional registration number.");
+      return;
+    }
     if (!/^\d{6}$/.test(regPin)) {
       setRegError("PIN must be exactly 6 numeric digits.");
       return;
+    }
+
+    if (isSchoolOrg) {
+      setIsVerifyingRegulatory(true);
+      const vRes = await verifyInstitutionalIdentifier(nasiaLicence, schoolName);
+      setIsVerifyingRegulatory(false);
+
+      if (!vRes.verified) {
+        setRegError(vRes.error || "The submitted NaSIA regulatory licence could not be verified against official regulatory records.");
+        return;
+      }
     }
 
     const res = registerExaminer({
@@ -88,6 +106,7 @@ export default function ExaminerAuth() {
       pin: regPin,
       organizationName: isSchoolOrg ? schoolName.trim() : undefined,
       isSchoolSetup: isSchoolOrg,
+      nasiaLicenceNumber: isSchoolOrg ? nasiaLicence.trim() : undefined,
     });
 
     if (res.success && res.user) {
@@ -296,18 +315,31 @@ export default function ExaminerAuth() {
                     </label>
 
                     {isSchoolOrg && (
-                      <div className="space-y-1">
-                        <Label className="text-xs font-bold text-slate-700">School / Organization Name</Label>
-                        <Input
-                          placeholder="e.g. Wesley Girls High School"
-                          value={schoolName}
-                          onChange={(e) => setSchoolName(e.target.value)}
-                          className="text-xs bg-slate-50"
-                          required
-                        />
-                        <p className="text-[10px] text-slate-500">
-                          Creating a school setup assigns you as Chief Examiner / Exam Chairman.
-                        </p>
+                      <div className="space-y-3 pt-1">
+                        <div className="space-y-1">
+                          <Label className="text-xs font-bold text-slate-700">School / Organization Name</Label>
+                          <Input
+                            placeholder="e.g. Wesley Girls High School"
+                            value={schoolName}
+                            onChange={(e) => setSchoolName(e.target.value)}
+                            className="text-xs bg-slate-50"
+                            required
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label className="text-xs font-bold text-slate-700">NaSIA Regulatory Licence / School Code</Label>
+                          <Input
+                            placeholder="e.g. NASIA-SCH-2024-0819"
+                            value={nasiaLicence}
+                            onChange={(e) => setNasiaLicence(e.target.value.toUpperCase())}
+                            className="font-mono text-xs bg-slate-50 uppercase"
+                            required
+                          />
+                          <p className="text-[10px] text-slate-500">
+                            Verified against National Inspectorate Board / NaSIA regulatory records in background.
+                          </p>
+                        </div>
                       </div>
                     )}
                   </div>

@@ -37,6 +37,7 @@ export default function ExamManagement() {
   const updateExaminationStatus = useExaminer((s) => s.updateExaminationStatus);
   const addCandidatesToExam = useExaminer((s) => s.addCandidatesToExam);
   const addQuestionsToExam = useExaminer((s) => s.addQuestionsToExam);
+  const deleteQuestionFromExam = useExaminer((s) => s.deleteQuestionFromExam);
   const assignExamStaff = useExaminer((s) => s.assignExamStaff);
   const inviteStaff = useExaminer((s) => s.inviteStaff);
   const users = useExaminer((s) => s.users);
@@ -47,6 +48,7 @@ export default function ExamManagement() {
   const [questionDialogOpen, setQuestionDialogOpen] = useState(false);
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
+  const [deleteConfirmQId, setDeleteConfirmQId] = useState<string | null>(null);
 
   const [selectedExamId, setSelectedExamId] = useState<string | null>(
     examinations[0]?.id || null
@@ -152,6 +154,16 @@ export default function ExamManagement() {
     setQScheme("");
     setQRubrics("");
     } catch (error: any) { setActionError(error?.message || "The question could not be saved."); }
+  };
+
+  const handleDeleteQuestion = async (qId: string) => {
+    if (!selectedExamId) return;
+    try {
+      await deleteQuestionFromExam(selectedExamId, qId);
+      setDeleteConfirmQId(null);
+    } catch (error: any) {
+      setActionError(error?.message || "The question could not be deleted.");
+    }
   };
 
   const handleInviteStaff = async (e: React.FormEvent) => {
@@ -268,9 +280,19 @@ export default function ExamManagement() {
                     <div key={q.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-2">
                       <div className="flex items-center justify-between font-bold text-slate-900">
                         <span>Q{q.questionNumber}. {q.title}</span>
-                        <Badge className="bg-purple-100 text-[#5B3E96] border-none text-[10px]">
-                          Max: {q.maxMarks} Marks
-                        </Badge>
+                        <div className="flex items-center gap-2">
+                          <Badge className="bg-purple-100 text-[#5B3E96] border-none text-[10px]">
+                            Max: {q.maxMarks} Marks
+                          </Badge>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 px-2 text-[10px] font-bold text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded-lg"
+                            onClick={() => setDeleteConfirmQId(q.id)}
+                          >
+                            Delete
+                          </Button>
+                        </div>
                       </div>
                       <p className="text-[11px] text-slate-600 font-sans">{q.markingScheme}</p>
                       {q.rubrics && q.rubrics.length > 0 && (
@@ -616,6 +638,36 @@ export default function ExamManagement() {
               </Button>
             </form>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* DIALOG: CONFIRM DELETE QUESTION */}
+      <Dialog open={Boolean(deleteConfirmQId)} onOpenChange={(open) => !open && setDeleteConfirmQId(null)}>
+        <DialogContent className="sm:max-w-md bg-white p-6 rounded-3xl text-left">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-lg font-bold text-rose-900">Delete Question</DialogTitle>
+            <DialogDescription className="text-xs text-slate-600">
+              Are you sure you want to delete this question? This will remove it from the examination scheme and clear any unsubmitted queue items for this question.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex items-center justify-end gap-3 pt-4">
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-xs font-bold rounded-xl"
+              onClick={() => setDeleteConfirmQId(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl"
+              onClick={() => deleteConfirmQId && handleDeleteQuestion(deleteConfirmQId)}
+            >
+              Confirm Deletion
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 
