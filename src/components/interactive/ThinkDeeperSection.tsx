@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Sparkles, Send, BrainCircuit, Lightbulb, CheckCircle2 } from "lucide-react";
+import { Sparkles, Send, BrainCircuit, Lightbulb } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { Career } from "@/lib/types";
@@ -57,18 +57,7 @@ export function ThinkDeeperSection({ career }: ThinkDeeperProps) {
           },
         ]);
       }
-    } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: `Dipa Super Intelligence Analysis: Systematically evaluating root causes and long-term implications in ${career.name} strengthens practical decision-making.`,
-        },
-      ]);
-    } finally {
-      setLoading(false);
-    }
-  };
+    } catch (e) {
       setMessages((prev) => [
         ...prev,
         {
