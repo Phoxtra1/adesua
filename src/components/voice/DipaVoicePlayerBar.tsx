@@ -31,62 +31,6 @@ export function DipaVoicePlayerBar() {
     setRate,
   } = useDipaVoice();
 
-  // Draggable position state
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_POS_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (typeof parsed.x === "number" && typeof parsed.y === "number") {
-          return parsed;
-        }
-      }
-    } catch {}
-    return null;
-  });
-
-  const [isDragging, setIsDragging] = useState(false);
-  const dragOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-  const barRef = useRef<HTMLDivElement>(null);
-
-  // Pointer down handler to start dragging widget anywhere
-  const handlePointerDown = (e: React.PointerEvent) => {
-    if ((e.target as HTMLElement).closest("button") || (e.target as HTMLElement).closest("a")) {
-      return;
-    }
-    e.preventDefault();
-    const rect = barRef.current?.getBoundingClientRect();
-    const currentX = rect ? rect.left : window.innerWidth / 2 - 160;
-    const currentY = rect ? rect.top : window.innerHeight - 80;
-
-    dragOffsetRef.current = {
-      x: e.clientX - currentX,
-      y: e.clientY - currentY,
-    };
-    setIsDragging(true);
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-  };
-
-  const handlePointerMove = (e: React.PointerEvent) => {
-    if (!isDragging) return;
-    e.preventDefault();
-    const newX = Math.max(10, Math.min(window.innerWidth - 200, e.clientX - dragOffsetRef.current.x));
-    const newY = Math.max(10, Math.min(window.innerHeight - 60, e.clientY - dragOffsetRef.current.y));
-    const newPos = { x: newX, y: newY };
-    setPos(newPos);
-  };
-
-  const handlePointerUp = (e: React.PointerEvent) => {
-    if (!isDragging) return;
-    setIsDragging(false);
-    try {
-      (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
-      if (pos) {
-        localStorage.setItem(STORAGE_POS_KEY, JSON.stringify(pos));
-      }
-    } catch {}
-  };
-
   if (!activeContent || chunks.length === 0) return null;
 
   const currentChunk = chunks[currentIndex];
@@ -104,43 +48,9 @@ export function DipaVoicePlayerBar() {
     else play();
   };
 
-  // Position styles when dragged
-  const positionStyle: React.CSSProperties = pos
-    ? {
-        position: "fixed",
-        left: `${pos.x}px`,
-        top: `${pos.y}px`,
-        transform: "none",
-        zIndex: 50,
-        touchAction: "none",
-      }
-    : {};
-
-  const wrapperClass = pos
-    ? "fixed z-50 transition-none"
-    : "fixed bottom-5 left-1/2 -translate-x-1/2 z-50 animate-in slide-in-from-bottom-4 duration-300";
-
   return (
-    <div
-      ref={barRef}
-      className={wrapperClass}
-      style={positionStyle}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-    >
-      <div
-        className={`relative flex items-center gap-2 bg-slate-900/95 backdrop-blur-md text-white border border-slate-700/80 shadow-2xl rounded-full px-3 py-2 min-w-[290px] max-w-[92vw] sm:max-w-lg select-none ${
-          isDragging ? "cursor-grabbing ring-2 ring-[#E87A24] shadow-purple-500/20" : "cursor-grab"
-        }`}
-      >
-        {/* Drag Handle Icon */}
-        <div
-          className="text-slate-500 hover:text-slate-300 cursor-grab active:cursor-grabbing p-0.5 shrink-0"
-          title="Click and drag to move Dipa Voice Player"
-        >
-          <GripVertical className="h-4 w-4" />
-        </div>
+    <div className="fixed bottom-4 right-4 z-50 animate-in slide-in-from-bottom-3 duration-200">
+      <div className="relative flex items-center gap-2 bg-slate-950/90 backdrop-blur-md text-white border border-slate-800 shadow-xl rounded-2xl px-3 py-2 max-w-xs sm:max-w-sm select-none">
 
         {/* Progress Line Bar at Bottom of Pill */}
         <div className="absolute bottom-0 left-4 right-4 h-[2px] bg-slate-800 rounded-full overflow-hidden">
