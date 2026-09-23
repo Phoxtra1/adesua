@@ -382,13 +382,11 @@ Deno.serve(async (req) => {
 
 
       const selectedPaymentMethod = typeof body.payment_method === "string" ? body.payment_method.trim() : null;
-      let paystackChannels: string[] | undefined = undefined;
+      let paystackChannels: string[] = ["card", "mobile_money"];
       if (selectedPaymentMethod === "mobile_money") {
-        paystackChannels = ["mobile_money"];
+        paystackChannels = ["mobile_money", "card"];
       } else if (selectedPaymentMethod === "card") {
-        paystackChannels = ["card"];
-      } else if (selectedPaymentMethod === "bank_transfer") {
-        paystackChannels = ["bank_transfer", "bank"];
+        paystackChannels = ["card", "mobile_money"];
       }
 
       const callbackUrl =
@@ -464,8 +462,11 @@ Deno.serve(async (req) => {
           payload.channels &&
           String(data?.message ?? "").toLowerCase().includes("no active channel")
         ) {
-          const { channels: _dropped, ...unrestricted } = payload;
-          res = await send(unrestricted);
+          const fallbackChannelsPayload = {
+            ...payload,
+            channels: selectedPaymentMethod === "mobile_money" ? ["mobile_money"] : ["card"],
+          };
+          res = await send(fallbackChannelsPayload);
           data = await res.json().catch(() => null);
         }
 
