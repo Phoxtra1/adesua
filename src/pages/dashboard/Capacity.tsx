@@ -43,6 +43,7 @@ import {
   Bot,
 } from "lucide-react";
 import type { CapacityBuild, ProgressState } from "@/lib/types";
+import { appwrite } from "@/lib/appwrite";
 
 export type CapacityStageId =
   | "think"

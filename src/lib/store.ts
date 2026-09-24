@@ -1237,6 +1237,7 @@ export const INITIAL_BOOKS: Book[] = [
     description: "Core digital literacy, computer hardware, operating system navigation, file management, and digital safety for JHS level.",
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
+    versions: [],
     lessons: [
       { id: "ict-j1", title: "Chapter 1: Computer Hardware & Systems", body: "Introduction to input/output devices, processing units, storage media, and system maintenance." },
       { id: "ict-j2", title: "Chapter 2: Operating Systems & File Management", body: "Folder hierarchies, file extensions, storage drive organization, and system desktop tools." },
@@ -1255,6 +1256,7 @@ export const INITIAL_BOOKS: Book[] = [
     description: "Intermediate computing principles, network protocols, cloud architecture, and cyber security fundamentals.",
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
+    versions: [],
     lessons: [
       { id: "ict-s1", title: "Chapter 1: Data Structures & Logic", body: "Arrays, algorithms, pseudo-code logic, and introductory computational problem solving." },
       { id: "ict-s2", title: "Chapter 2: Network Protocols & Internet Architecture", body: "TCP/IP, DNS, HTTP/HTTPS, IP addressing, and client-server network communication." },
@@ -1273,6 +1275,7 @@ export const INITIAL_BOOKS: Book[] = [
     description: "Fundamental principles of legal rights, Copyright Act 690, Data Protection Act 2012, and ethical decision-making.",
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
+    versions: [],
     lessons: [
       { id: "le-1", title: "Chapter 1: Constitutional Rights & Legal Frameworks", body: "Introduction to the 1992 Constitution of Ghana, fundamental human rights, and legal institutions." },
       { id: "le-2", title: "Chapter 2: Copyright Act 690 & Fair Use", body: "Intellectual property ownership, licensing rules, creative commons, and media attribution." },
@@ -1291,6 +1294,7 @@ export const INITIAL_BOOKS: Book[] = [
     description: "Principles of constitutional governance, student electoral integrity, public financial accountability, and civic leadership.",
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
+    versions: [],
     lessons: [
       { id: "lg-1", title: "Chapter 1: Democratic Leadership & Institutional Rules", body: "Constitutional governance, rule of law, equal enforcement, and electoral integrity." },
       { id: "lg-2", title: "Chapter 2: Fiduciary Duty & Public Accountability", body: "Financial auditing, voucher verification, transparent disclosures, and anti-corruption." },

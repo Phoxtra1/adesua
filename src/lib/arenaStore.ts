@@ -85,7 +85,7 @@ function generateArenaQuestionsFromContent(attemptedIds: string[], preferredSour
   // 1. Generate from Books & Lessons
   for (const book of books) {
     if (preferredSourceId && book.id !== preferredSourceId) continue;
-    const chapters = book.chapters || [];
+    const chapters: Array<{ title: string; body: string }> = ((book as any).chapters || (book as any).lessons || []);
     const cat = book.category || "General Studies";
 
     for (let i = 0; i < Math.max(chapters.length, 3); i++) {
