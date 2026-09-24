@@ -670,6 +670,10 @@ export interface ExamCandidate {
   classLevel: string;
   seatNumber?: string;
   qrCodeData?: string;
+  totalScore?: number;
+  score?: number;
+  dipaEvaluated?: boolean;
+  status?: string;
 }
 
 export interface PenAnnotation {

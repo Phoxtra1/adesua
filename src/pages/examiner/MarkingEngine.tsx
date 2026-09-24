@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useExaminer } from "@/lib/examinerStore";
 import { isPlatformTestMode } from "@/lib/examinerStore";

@@ -106,7 +106,6 @@ export default function ExaminerAuth() {
       pin: regPin,
       organizationName: isSchoolOrg ? schoolName.trim() : undefined,
       isSchoolSetup: isSchoolOrg,
-      nasiaLicenceNumber: isSchoolOrg ? nasiaLicence.trim() : undefined,
     });
 
     if (res.success && res.user) {

@@ -27,6 +27,8 @@ export default function PhoneScanner() {
   );
   const [selectedCandidateId, setSelectedCandidateId] = useState<string>("AD26-0047");
   const [cameraActive, setCameraActive] = useState(false);
+  const [pageNumber, setPageNumber] = useState<number>(1);
+  const [, setScannedImage] = useState<string | null>(null);
 
   // Multi-page batch document capture
   const [capturedPages, setCapturedPages] = useState<

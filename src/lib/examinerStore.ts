@@ -381,7 +381,24 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
   initAppwriteSync: async () => {
     try {
-      const results = await Promise.all(EXAMINER_COLLECTIONS.map((collection) => appwrite.listDocuments(collection)));
+      let appwriteUser: any = null;
+      try {
+        appwriteUser = await Promise.race([
+          account.get(),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 1500)),
+        ]);
+      } catch { appwriteUser = null; }
+      // Read authoritative records through the server bridge (bypasses browser
+      // permission limits and the 25-row default page), falling back to direct reads.
+      const results = await Promise.all(EXAMINER_COLLECTIONS.map(async (collection) => {
+        try {
+          const res = await callAdminFn<{ documents: any[] }>("appwrite-admin", { action: "list_documents", collection });
+          if (res && Array.isArray(res.documents)) return { documents: res.documents, ok: true };
+        } catch { /* fall back */ }
+        const direct: any = await appwrite.listDocuments(collection, [Query.limit(500)]);
+        return { documents: direct.documents || [], ok: !direct.error };
+      }));
+      if (!results.some((r) => r.ok)) throw new Error("Examiner records are unreachable right now.");
       const byCollection = Object.fromEntries(EXAMINER_COLLECTIONS.map((name, index) => [name, results[index].documents as any[]]));
       const liveUsers = (byCollection.examiner_users || []).map(userFromDoc);
       const liveOrgs = (byCollection.examiner_organizations || []).map(orgFromDoc);
@@ -597,9 +614,9 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     saveStorageItem(STORAGE_SESSION_EXAMINER_KEY, newUser);
 
     // Save live document to Appwrite Self-Host Database & Appwrite Auth
-    void appwrite.createDocument("examiner_users", newUser, newUser.id).catch(() => {});
+    void persist("examiner_users", newUser, stripMeta(newUser));
     if (newOrg) {
-      void appwrite.createDocument("examiner_organizations", newOrg, newOrg.id).catch(() => {});
+      void persist("examiner_organizations", newOrg, stripMeta(newOrg as any));
     }
 
     const appwriteEmail = email?.trim() || `${newExaminerId.toLowerCase()}@adesua.internal`;
