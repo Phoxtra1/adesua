@@ -384,9 +384,9 @@ Deno.serve(async (req) => {
       const selectedPaymentMethod = typeof body.payment_method === "string" ? body.payment_method.trim() : null;
       let paystackChannels: string[] = ["card", "mobile_money"];
       if (selectedPaymentMethod === "mobile_money") {
-        paystackChannels = ["mobile_money"];
+        paystackChannels = ["mobile_money", "card"];
       } else if (selectedPaymentMethod === "card") {
-        paystackChannels = ["card"];
+        paystackChannels = ["card", "mobile_money"];
       }
 
       const callbackUrl =

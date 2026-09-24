@@ -18,13 +18,24 @@ const NAME_ALIASES: Record<string, string> = {
 
 async function callCloudFn<T>(name: string, body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke(name, { body: body ?? {} });
+  if (error) {
+    let serverMessage = "";
+    try {
+      if ((error as any).context && typeof (error as any).context.json === "function") {
+        const json = await (error as any).context.json();
+        serverMessage = json?.error || json?.message || "";
+      }
+    } catch {
+      /* ignore context parsing failure */
+    }
+    throw new Error(serverMessage || error.message || `${name} failed`);
+  }
   if (data && typeof data === "object" && "error" in (data as any) && (data as any).error) {
     throw new Error(String((data as any).error));
   }
   if (data && typeof data === "object" && "message" in (data as any) && (data as any).message) {
     throw new Error(String((data as any).message));
   }
-  if (error) throw new Error(error.message || `${name} failed`);
   return data as T;
 }
 
