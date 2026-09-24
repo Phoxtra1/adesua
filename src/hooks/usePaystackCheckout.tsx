@@ -161,11 +161,6 @@ export function usePaystackCheckout(options?: UsePaystackCheckoutOptions) {
         setBusyPlan(null);
         setBusyOneTime(null);
         const message = err instanceof Error ? err.message : "Checkout failed.";
-        if (/email/i.test(message)) {
-          pendingTarget.current = { target, method };
-          setEmailOpen(true);
-          return;
-        }
         setCheckoutError(message);
         toast.error(message);
       }
@@ -177,14 +172,14 @@ export function usePaystackCheckout(options?: UsePaystackCheckoutOptions) {
     setSikasemTarget(target);
     setCheckoutError(null);
     setSikasemOpen(false);
-    const emailToUse = isBillableEmail(user?.email) ? user?.email! : "billing@adesua.app";
+    const emailToUse = isBillableEmail(user?.email) ? user?.email! : undefined;
     void goCheckout(target, "card", emailToUse);
   }, [goCheckout, user?.email]);
 
   const handleSikasemPay = useCallback(
     async (method: PaymentMethod) => {
       if (!sikasemTarget) return;
-      const emailToUse = isBillableEmail(user?.email) ? user?.email! : "billing@adesua.app";
+      const emailToUse = isBillableEmail(user?.email) ? user?.email! : undefined;
       await goCheckout(sikasemTarget, method, emailToUse);
     },
     [goCheckout, sikasemTarget, user?.email],
@@ -272,7 +267,7 @@ export function usePaystackCheckout(options?: UsePaystackCheckoutOptions) {
           onPay={handleSikasemPay}
           onPayDirectly={async () => {
             if (!sikasemTarget) return;
-            const emailToUse = isBillableEmail(user?.email) ? user?.email! : "billing@adesua.app";
+            const emailToUse = isBillableEmail(user?.email) ? user?.email! : undefined;
             await goCheckout(sikasemTarget, "card", emailToUse);
           }}
           onClearError={() => setCheckoutError(null)}
