@@ -203,6 +203,27 @@ Deno.serve(async (req) => {
       return json({ ok: true, adesua_id: profile.adesua_id ?? null });
     }
 
+    /* ------------------- authoritative server-side listing -------------------- */
+    if (action === "list_documents") {
+      const collection = String(body.collection ?? "");
+      if (!COLLECTIONS.has(collection)) return json({ error: "unsupported collection" }, 400);
+      const all: any[] = [];
+      let offset = 0;
+      for (let page = 0; page < 20; page++) {
+        const q = [
+          encodeURIComponent(JSON.stringify({ method: "limit", values: [100] })),
+          encodeURIComponent(JSON.stringify({ method: "offset", values: [offset] })),
+        ];
+        const res = await aw(`${docsPath(collection)}?queries[]=${q[0]}&queries[]=${q[1]}`);
+        if (!res.ok) return json({ error: res.message || "Could not list records." }, 400);
+        const docs = res.payload?.documents ?? [];
+        all.push(...docs);
+        if (docs.length < 100) break;
+        offset += 100;
+      }
+      return json({ documents: all, total: all.length });
+    }
+
     /* --------------------- durable collection writes (publish) ---------------- */
     if (action === "upsert_document") {
       const collection = String(body.collection ?? "");
