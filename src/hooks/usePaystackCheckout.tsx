@@ -171,10 +171,8 @@ export function usePaystackCheckout(options?: UsePaystackCheckoutOptions) {
   const initiateSikasem = useCallback((target: SikasemCheckoutTarget) => {
     setSikasemTarget(target);
     setCheckoutError(null);
-    setSikasemOpen(false);
-    const emailToUse = isBillableEmail(user?.email) ? user?.email! : undefined;
-    void goCheckout(target, "card", emailToUse);
-  }, [goCheckout, user?.email]);
+    setSikasemOpen(true); // ← open the modal so the user can pick their payment method
+  }, []);
 
   const handleSikasemPay = useCallback(
     async (method: PaymentMethod) => {
@@ -268,6 +266,7 @@ export function usePaystackCheckout(options?: UsePaystackCheckoutOptions) {
           onPayDirectly={async () => {
             if (!sikasemTarget) return;
             const emailToUse = isBillableEmail(user?.email) ? user?.email! : undefined;
+            // Pass no specific method → backend omits channels → Paystack shows all dashboard-enabled options
             await goCheckout(sikasemTarget, "card", emailToUse);
           }}
           onClearError={() => setCheckoutError(null)}
