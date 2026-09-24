@@ -429,14 +429,16 @@ export default async ({ req, res, log, error }) => {
     }
 
     const selectedPaymentMethod = typeof body.payment_method === 'string' ? body.payment_method.trim() : null;
+    // Only restrict channels when the user explicitly chose a specific method.
+    // Omitting channels entirely lets Paystack show ALL methods enabled on the merchant dashboard
+    // (Card, Mobile Money, Apple Pay, USSD, etc.).
     let paystackChannels;
     if (selectedPaymentMethod === 'mobile_money') {
       paystackChannels = ['mobile_money'];
     } else if (selectedPaymentMethod === 'card') {
       paystackChannels = ['card'];
-    } else {
-      paystackChannels = ['card', 'mobile_money'];
     }
+    // else: paystackChannels stays undefined → channels field is not sent → dashboard defaults apply
 
     const callbackUrl =
       typeof body.callback_url === 'string' && body.callback_url.startsWith('http')
