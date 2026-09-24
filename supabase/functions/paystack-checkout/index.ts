@@ -439,7 +439,7 @@ Deno.serve(async (req) => {
           currency: cand,
         };
         if (paystackChannels && paystackChannels.length > 0) {
-          payload.channels = paystackChannels;
+          /* channels follow Paystack dashboard preferences (MoMo, Card, Apple Pay) */
         }
 
         const send = (p: Record<string, unknown>) =>
@@ -510,7 +510,7 @@ Deno.serve(async (req) => {
           metadata,
         };
         if (paystackChannels && paystackChannels.length > 0) {
-          payload.channels = paystackChannels;
+          /* channels follow Paystack dashboard preferences (MoMo, Card, Apple Pay) */
         }
 
         const res = await fetch("https://api.paystack.co/transaction/initialize", {

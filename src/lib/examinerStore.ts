@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { appwrite, appwriteClient, account, APPWRITE_DATABASE_ID } from "./appwrite";
+import { appwrite, appwriteClient, account, APPWRITE_DATABASE_ID, Query } from "./appwrite";
 import { callAdminFn } from "./edgeFn";
 import type {
   ExaminerUser,
