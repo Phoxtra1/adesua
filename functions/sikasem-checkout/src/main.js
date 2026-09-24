@@ -487,9 +487,7 @@ export default async ({ req, res, log, error }) => {
         metadata,
         currency: cand,
       };
-      if (paystackChannels && paystackChannels.length > 0) {
-        /* channels follow Paystack dashboard preferences (MoMo, Card, Apple Pay) */
-      }
+      if (paystackChannels) payload.channels = paystackChannels;
 
       const psRes = await fetch('https://api.paystack.co/transaction/initialize', {
         method: 'POST',
@@ -533,9 +531,7 @@ export default async ({ req, res, log, error }) => {
         callback_url: callbackUrl,
         metadata,
       };
-      if (paystackChannels && paystackChannels.length > 0) {
-        /* channels follow Paystack dashboard preferences (MoMo, Card, Apple Pay) */
-      }
+      if (paystackChannels) payload.channels = paystackChannels;
 
       const psRes = await fetch('https://api.paystack.co/transaction/initialize', {
         method: 'POST',
