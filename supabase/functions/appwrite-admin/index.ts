@@ -228,9 +228,12 @@ Deno.serve(async (req) => {
     if (action === "upsert_document") {
       const collection = String(body.collection ?? "");
       const id = String(body.id ?? "").trim();
-      const data = body.data ?? {};
+      const data: Record<string, unknown> = { ...(body.data ?? {}) };
       if (!COLLECTIONS.has(collection)) return json({ error: "unsupported collection" }, 400);
       if (!id) return json({ error: "id is required" }, 400);
+      if (collection === "examiner_users" || collection === "examiner_organizations") {
+        for (const k of Object.keys(data)) if (k === "id" || k.startsWith("$")) delete data[k];
+      }
 
       const patch = await aw(`${docsPath(collection)}/${id}`, {
         method: "PATCH",
