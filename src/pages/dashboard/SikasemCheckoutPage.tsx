@@ -212,17 +212,9 @@ export default function SikasemCheckoutPage() {
       setActiveReference(res.reference);
       if (res.authorization_url) setAuthorizationUrl(res.authorization_url);
 
-      if (directPaystack && res.authorization_url) {
-        window.location.href = res.authorization_url;
-        return;
-      }
-
-      if (selectedMethod === "mobile_money") {
-        setPaymentState("awaiting_momo");
-        setBusy(false);
-        return;
-      }
-
+      // Always open the Paystack inline popup (never redirect to authorization_url).
+      // The inline popup reads the access_code from the server-created transaction and
+      // shows ALL payment tabs the merchant has enabled (Card, Mobile Money, Apple Pay).
       const loaded = await ensurePaystackInlineLoaded();
       const PaystackPopCtor = (window as any).PaystackPop;
 
@@ -245,14 +237,11 @@ export default function SikasemCheckoutPage() {
                 setError("Payment verification failed.");
               }
             },
-            onLoad: () => {
-              setBusy(false);
-            },
-            onCancel: () => {
-              setBusy(false);
-            },
+            onLoad: () => { setBusy(false); },
+            onCancel: () => { setBusy(false); },
             onError: (err: any) => {
               setBusy(false);
+              // Only fall back to redirect if the popup truly cannot open
               if (res.authorization_url) {
                 window.location.href = res.authorization_url;
               } else {
@@ -261,9 +250,7 @@ export default function SikasemCheckoutPage() {
             },
           });
         } catch {
-          if (res.authorization_url) {
-            window.location.href = res.authorization_url;
-          }
+          if (res.authorization_url) window.location.href = res.authorization_url;
         }
       } else if (res.authorization_url) {
         window.location.href = res.authorization_url;
