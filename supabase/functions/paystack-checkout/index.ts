@@ -366,14 +366,7 @@ Deno.serve(async (req) => {
           ? (profile!.email as string)
           : isReal(user.email)
             ? (user.email as string)
-            : null;
-
-      if (!email) {
-        return json(
-          { error: "A valid email address is required for checkout.", code: "email_required" },
-          400,
-        );
-      }
+            : `${String(user.id).toLowerCase().replace(/[^a-z0-9-]/g, "")}@pay.adesua.app`;
 
       // Remember the billing email so we only ask once.
       if (isUuid && isReal(provided) && provided !== profile?.email) {

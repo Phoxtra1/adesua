@@ -293,7 +293,7 @@ export default async ({ req, res, log, error }) => {
       ? profile.email
       : isRealEmail(user.email)
       ? user.email
-      : 'billing@adesua.app';
+      : `${String(profile?.adesua_id || user.id).toLowerCase().replace(/[^a-z0-9-]/g, '')}@pay.adesua.app`;
 
     const rawPhone = typeof body.phone === 'string' ? body.phone.trim().replace(/\s/g, '') : '';
     const provider = typeof body.provider === 'string' ? body.provider.trim().toLowerCase() : 'mtn';
@@ -422,14 +422,7 @@ export default async ({ req, res, log, error }) => {
       ? profile.email
       : isRealEmail(user.email)
       ? user.email
-      : null;
-
-    if (!email) {
-      return res.json(
-        { error: 'A valid email address is required for checkout.', code: 'email_required' },
-        400
-      );
-    }
+      : `${String(profile?.adesua_id || user.id).toLowerCase().replace(/[^a-z0-9-]/g, '')}@pay.adesua.app`;
 
     if (isRealEmail(provided) && profile && provided !== profile.email) {
       await db.updateDocument('profiles', user.id, { email: provided });
