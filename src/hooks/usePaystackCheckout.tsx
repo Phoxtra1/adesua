@@ -78,7 +78,7 @@ export function usePaystackCheckout(options?: UsePaystackCheckoutOptions) {
   const verified = useRef(false);
 
   const goCheckout = useCallback(
-    async (target: SikasemCheckoutTarget, method: PaymentMethod, email?: string) => {
+    async (target: SikasemCheckoutTarget, method?: PaymentMethod, email?: string) => {
       if (target.plan) {
         setBusyPlan(target.plan);
       } else if (target.itemId) {
@@ -94,6 +94,9 @@ export function usePaystackCheckout(options?: UsePaystackCheckoutOptions) {
           itemId: target.itemId,
           itemTitle: target.title,
           email,
+          // Only pass paymentMethod when user explicitly chose one in our UI.
+          // Omitting it → backend sends no 'channels' → Paystack shows ALL
+          // enabled tabs (Card, Mobile Money, Apple Pay) in its native popup.
           paymentMethod: method,
         });
 
@@ -122,9 +125,6 @@ export function usePaystackCheckout(options?: UsePaystackCheckoutOptions) {
           })();
         };
 
-        // The transaction is created server-side, so the popup is resumed from
-        // its access code. No browser public key is involved, which is what
-        // previously produced the "Invalid key" popup.
         const loaded = await ensurePaystackInlineLoaded();
         const PaystackPopCtor = (window as any).PaystackPop;
 
@@ -154,7 +154,6 @@ export function usePaystackCheckout(options?: UsePaystackCheckoutOptions) {
             window.location.href = res.authorization_url;
           }
         } else {
-          // Fallback if the inline SDK is blocked or no access code was issued
           window.location.href = res.authorization_url;
         }
       } catch (err) {
@@ -168,11 +167,15 @@ export function usePaystackCheckout(options?: UsePaystackCheckoutOptions) {
     [refresh],
   );
 
+  // Go straight to Paystack's native popup — no custom modal in between.
+  // Paystack itself shows Card / Mobile Money / Apple Pay tabs based on
+  // what the merchant has enabled on the Paystack dashboard.
   const initiateSikasem = useCallback((target: SikasemCheckoutTarget) => {
     setSikasemTarget(target);
     setCheckoutError(null);
-    setSikasemOpen(true); // ← open the modal so the user can pick their payment method
-  }, []);
+    const emailToUse = isBillableEmail(user?.email) ? user?.email! : undefined;
+    void goCheckout(target, undefined, emailToUse); // no method → all Paystack tabs shown
+  }, [goCheckout, user?.email]);
 
   const handleSikasemPay = useCallback(
     async (method: PaymentMethod) => {
