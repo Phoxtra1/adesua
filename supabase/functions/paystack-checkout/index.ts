@@ -229,6 +229,11 @@ Deno.serve(async (req) => {
           hasProject: !!project,
           hasKey: !!apiKey,
         });
+        // Still allow the request through using the body identity so a missing
+        // env var does not block a clearly-identified learner from checking out.
+        if (appwriteUserId || adesuaId) {
+          user = { id: appwriteUserId || adesuaId, email: typeof body.email === "string" ? body.email.trim() : null };
+        }
       } else {
         const headers = {
           "X-Appwrite-Project": project,
@@ -375,11 +380,13 @@ Deno.serve(async (req) => {
 
 
       const selectedPaymentMethod = typeof body.payment_method === "string" ? body.payment_method.trim() : null;
-      let paystackChannels: string[] = ["card", "mobile_money"];
+      // Only restrict channels when a specific method was explicitly chosen.
+      // Omitting channels → Paystack shows ALL methods enabled on the merchant dashboard.
+      let paystackChannels: string[] | undefined;
       if (selectedPaymentMethod === "mobile_money") {
-        paystackChannels = ["mobile_money", "card"];
+        paystackChannels = ["mobile_money"];
       } else if (selectedPaymentMethod === "card") {
-        paystackChannels = ["card", "mobile_money"];
+        paystackChannels = ["card"];
       }
 
       const callbackUrl =
@@ -431,9 +438,7 @@ Deno.serve(async (req) => {
           metadata,
           currency: cand,
         };
-        if (paystackChannels && paystackChannels.length > 0) {
-          /* channels follow Paystack dashboard preferences (MoMo, Card, Apple Pay) */
-        }
+        if (paystackChannels) payload.channels = paystackChannels;
 
         const send = (p: Record<string, unknown>) =>
           fetch("https://api.paystack.co/transaction/initialize", {
@@ -502,9 +507,7 @@ Deno.serve(async (req) => {
           callback_url: callbackUrl,
           metadata,
         };
-        if (paystackChannels && paystackChannels.length > 0) {
-          /* channels follow Paystack dashboard preferences (MoMo, Card, Apple Pay) */
-        }
+        if (paystackChannels) payload.channels = paystackChannels;
 
         const res = await fetch("https://api.paystack.co/transaction/initialize", {
           method: "POST",
