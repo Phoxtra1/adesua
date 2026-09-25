@@ -352,7 +352,6 @@ export default async ({ req, res, log, error }) => {
           amount: paystackAmount,
           currency: targetCurrency,
           reference,
-          channels: ['mobile_money'],
           metadata,
         }),
       }).then((r) => r.json()).catch(() => null);
@@ -434,9 +433,9 @@ export default async ({ req, res, log, error }) => {
     // (Card, Mobile Money, Apple Pay, USSD, etc.).
     let paystackChannels;
     if (selectedPaymentMethod === 'mobile_money') {
-      paystackChannels = ['mobile_money'];
+      paystackChannels = undefined;
     } else if (selectedPaymentMethod === 'card') {
-      paystackChannels = ['card'];
+      paystackChannels = undefined;
     }
     // else: paystackChannels stays undefined → channels field is not sent → dashboard defaults apply
 

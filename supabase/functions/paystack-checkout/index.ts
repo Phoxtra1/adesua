@@ -384,9 +384,9 @@ Deno.serve(async (req) => {
       // Omitting channels → Paystack shows ALL methods enabled on the merchant dashboard.
       let paystackChannels: string[] | undefined;
       if (selectedPaymentMethod === "mobile_money") {
-        paystackChannels = ["mobile_money"];
+        paystackChannels = undefined;
       } else if (selectedPaymentMethod === "card") {
-        paystackChannels = ["card"];
+        paystackChannels = undefined;
       }
 
       const callbackUrl =
