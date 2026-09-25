@@ -11,7 +11,7 @@ import { Bookmark, Search, ExternalLink, ArrowLeft, ChevronRight, Library as Lib
 import { EmptyState } from "@/components/States";
 import { useEntitlement } from "@/hooks/useEntitlement";
 import { getQuote } from "@/lib/paystack";
-import { usePaystackCheckout } from "@/hooks/usePaystackCheckout";
+import { usePaymentCheckout } from "@/hooks/usePaymentCheckout";
 import { AskDipa } from "@/components/AskDipa";
 import { ListenButton } from "@/components/voice/ListenButton";
 import {
@@ -37,7 +37,7 @@ export default function UserLibrary() {
     [allBooks]
   );
   const { hasAccess, ready: planReady, testMode } = useEntitlement();
-  const { payOneTime, dialog: checkoutDialog } = usePaystackCheckout();
+  const { initiatePayment, dialog: checkoutDialog } = usePaymentCheckout();
   const toggleSaved = useApp((s) => s.toggleSaved);
   const saved = useSaved();
   const progress = useProgress();
@@ -86,19 +86,30 @@ export default function UserLibrary() {
       return;
     }
 
-    // Priced single-purchase titles trigger Paystack checkout direct
+    // Priced single-purchase titles trigger Sikasem selector checkout
     if (Number(b.price) > 0) {
-      const item = {
-        amountUsd: Number(b.price),
-        itemType: "book",
-        itemId: String(b.id),
-        title: b.title,
-      };
+      const amountUsd = Number(b.price);
       try {
-        const quote = await getQuote(Number(b.price));
-        payOneTime(item, quote.amount_local, quote.currency);
+        const quote = await getQuote(amountUsd);
+        initiatePayment({
+          itemType: "book",
+          itemId: String(b.id),
+          title: b.title,
+          subtitle: "One-time book purchase",
+          amountUsd,
+          amountLocal: quote.amount_local,
+          currency: quote.currency,
+        });
       } catch {
-        payOneTime(item, Number(b.price), "USD");
+        initiatePayment({
+          itemType: "book",
+          itemId: String(b.id),
+          title: b.title,
+          subtitle: "One-time book purchase",
+          amountUsd,
+          amountLocal: amountUsd,
+          currency: "USD",
+        });
       }
       return;
     }
@@ -205,6 +216,8 @@ export default function UserLibrary() {
                     <>
                       External Resource <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
                     </>
+                  ) : Number(b.price) > 0 ? (
+                    `$${b.price} Pay Now`
                   ) : progress.reading[b.id] !== undefined ? (
                     "Continue Reading"
                   ) : (

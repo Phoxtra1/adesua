@@ -5,6 +5,7 @@ import * as edgeFn from "@/lib/edgeFn";
 
 vi.mock("@/lib/edgeFn", () => ({
   callAdminFn: vi.fn(),
+  callCloudFn: vi.fn(),
 }));
 
 describe("Sikasɛm Checkout Layer & Localized Pricing Engine", () => {
@@ -37,11 +38,11 @@ describe("Sikasɛm Checkout Layer & Localized Pricing Engine", () => {
       },
     };
 
-    (edgeFn.callAdminFn as any).mockResolvedValueOnce(mockQuote);
+    (edgeFn.callCloudFn as any).mockResolvedValueOnce(mockQuote);
 
     const quote = await getQuote();
 
-    expect(edgeFn.callAdminFn).toHaveBeenCalledWith("sikasem-checkout", {
+    expect(edgeFn.callCloudFn).toHaveBeenCalledWith("paystack-checkout", {
       action: "quote",
       amount_usd: 0,
       country: expect.any(String),
@@ -51,7 +52,7 @@ describe("Sikasɛm Checkout Layer & Localized Pricing Engine", () => {
     expect(quote.plan_quotes.basic).toBe(104.85);
   });
 
-  it("initiates Sikasɛm checkout with selected payment method and snapshot data", async () => {
+  it("initiates Mobile Money checkout with selected payment method and snapshot data", async () => {
     const mockCheckoutRes = {
       authorization_url: "https://checkout.paystack.com/sikasem-ref-001",
       reference: "ADS-SIKASEM-001",
@@ -61,7 +62,7 @@ describe("Sikasɛm Checkout Layer & Localized Pricing Engine", () => {
       country: "GH",
     };
 
-    (edgeFn.callAdminFn as any).mockResolvedValueOnce(mockCheckoutRes);
+    (edgeFn.callCloudFn as any).mockResolvedValueOnce(mockCheckoutRes);
 
     const result = await startCheckout({
       plan: "basic",
@@ -69,8 +70,8 @@ describe("Sikasɛm Checkout Layer & Localized Pricing Engine", () => {
       paymentMethod: "mobile_money",
     });
 
-    expect(edgeFn.callAdminFn).toHaveBeenCalledWith(
-      "sikasem-checkout",
+    expect(edgeFn.callCloudFn).toHaveBeenCalledWith(
+      "paystack-checkout",
       expect.objectContaining({
         action: "init",
         plan: "basic",
@@ -90,14 +91,14 @@ describe("Sikasɛm Checkout Layer & Localized Pricing Engine", () => {
       message: "Payment confirmed",
     };
 
-    (edgeFn.callAdminFn as any).mockResolvedValueOnce(mockVerifyRes);
+    (edgeFn.callCloudFn as any).mockResolvedValueOnce(mockVerifyRes);
 
     const result = await verifyPayment("ADS-SIKASEM-001");
 
-    expect(edgeFn.callAdminFn).toHaveBeenCalledWith("sikasem-checkout", {
+    expect(edgeFn.callCloudFn).toHaveBeenCalledWith("paystack-checkout", expect.objectContaining({
       action: "verify",
       reference: "ADS-SIKASEM-001",
-    });
+    }));
 
     expect(result.status).toBe("success");
     expect(result.plan).toBe("basic");
@@ -108,7 +109,7 @@ describe("Sikasɛm Checkout Layer & Localized Pricing Engine", () => {
     expect(formatMoney(10500, "NGN")).toContain("10,500");
   });
 
-  it("initiates Examiner term subscription checkout through Sikasɛm with local currency", async () => {
+  it("initiates Examiner term subscription checkout through Mobile Money with local currency", async () => {
     const mockExaminerCheckout = {
       authorization_url: "https://checkout.paystack.com/examiner-sub-001",
       reference: "ADS-EXAM-SUB-001",
@@ -118,7 +119,7 @@ describe("Sikasɛm Checkout Layer & Localized Pricing Engine", () => {
       country: "GH",
     };
 
-    (edgeFn.callAdminFn as any).mockResolvedValueOnce(mockExaminerCheckout);
+    (edgeFn.callCloudFn as any).mockResolvedValueOnce(mockExaminerCheckout);
 
     const result = await startCheckout({
       amountUsd: 150,
@@ -129,8 +130,8 @@ describe("Sikasɛm Checkout Layer & Localized Pricing Engine", () => {
       paymentMethod: "mobile_money",
     });
 
-    expect(edgeFn.callAdminFn).toHaveBeenCalledWith(
-      "sikasem-checkout",
+    expect(edgeFn.callCloudFn).toHaveBeenCalledWith(
+      "paystack-checkout",
       expect.objectContaining({
         action: "init",
         amount_usd: 150,

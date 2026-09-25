@@ -388,11 +388,10 @@ Deno.serve(async (req) => {
 
 
       const selectedPaymentMethod = typeof body.payment_method === "string" ? body.payment_method.trim() : null;
-      // Only restrict channels when a specific method was explicitly chosen.
-      // Omitting channels → Paystack shows ALL methods enabled on the merchant dashboard.
+      // When user selected Mobile Money in Sikasem selector, route strictly to Mobile Money channel.
       let paystackChannels: string[] | undefined;
       if (selectedPaymentMethod === "mobile_money") {
-        paystackChannels = undefined;
+        paystackChannels = ["mobile_money"];
       } else if (selectedPaymentMethod === "card") {
         paystackChannels = undefined;
       }

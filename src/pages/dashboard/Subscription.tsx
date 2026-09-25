@@ -2,16 +2,16 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { UserLayout } from "./UserLayout";
 import { Button } from "@/components/ui/button";
-import { Check, CheckCircle2, ArrowRight, CreditCard } from "lucide-react";
+import { Check, CheckCircle2, ArrowRight } from "lucide-react";
 import { PLANS, formatMoney, type PlanKey } from "@/lib/pricing";
 import { useLiveSubscription } from "@/hooks/useLiveSubscription";
 import { getQuote, Quote } from "@/lib/paystack";
-import { usePaystackCheckout } from "@/hooks/usePaystackCheckout";
+import { usePaymentCheckout } from "@/hooks/usePaymentCheckout";
 
 export default function UserSubscription() {
   const navigate = useNavigate();
   const { activePlan, loading } = useLiveSubscription();
-  const { pay, dialog: checkoutDialog } = usePaystackCheckout();
+  const { initiatePayment, dialog: checkoutDialog } = usePaymentCheckout();
   const [quote, setQuote] = useState<Quote | null>(null);
   const [loadingQuote, setLoadingQuote] = useState(true);
 
@@ -41,8 +41,17 @@ export default function UserSubscription() {
     return `${name} — active subscription`;
   };
 
-  const currency = quote?.currency ?? "GHS";
-
+  const handleProceedToPayment = (planKey: PlanKey, displayAmount: number, displayCurrency: string, planName: string) => {
+    const canonicalUsd = planKey === "basic" ? 6.99 : planKey === "growth" ? 12.99 : 19.99;
+    initiatePayment({
+      plan: planKey,
+      title: `Adesua ${planName}`,
+      subtitle: `${planName} Subscription Plan`,
+      amountUsd: canonicalUsd,
+      amountLocal: displayAmount,
+      currency: displayCurrency,
+    });
+  };
 
   return (
     <UserLayout activeKey="subscription">
@@ -112,13 +121,13 @@ export default function UserSubscription() {
                       : "bg-[#092C4C] hover:bg-[#00C3F7] hover:text-[#092C4C] text-white shadow-sm"
                   }`}
                   disabled={isCurrent || loadingQuote}
-                  onClick={() => pay(p.key as PlanKey, displayAmount, displayCurrency, p.name)}
+                  onClick={() => handleProceedToPayment(p.key as PlanKey, displayAmount, displayCurrency, p.name)}
                 >
                   {isCurrent ? (
                     "Active Plan"
                   ) : (
                     <>
-                      Proceed to Checkout
+                      Proceed to Payment
                       <ArrowRight className="h-4 w-4" />
                     </>
                   )}
@@ -133,7 +142,7 @@ export default function UserSubscription() {
       <div className="mt-8 flex items-center justify-center gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-4 text-xs text-slate-500 shadow-sm">
         <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
         <span>
-          Payments are processed on our payment partner's secure checkout. Your local currency and available payment methods are applied automatically.
+          Payments are processed through secure gateways. Choose Card (Stripe) or Mobile Money (Paystack) at payment step.
         </span>
       </div>
 

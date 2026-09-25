@@ -4,6 +4,7 @@ import * as edgeFn from "@/lib/edgeFn";
 
 vi.mock("@/lib/edgeFn", () => ({
   callAdminFn: vi.fn(),
+  callCloudFn: vi.fn(),
 }));
 
 describe("Paystack Subscription Checkout Rewiring & Verification", () => {
@@ -36,15 +37,15 @@ describe("Paystack Subscription Checkout Rewiring & Verification", () => {
       country: "GH",
     };
 
-    (edgeFn.callAdminFn as any).mockResolvedValueOnce(mockCheckoutRes);
+    (edgeFn.callCloudFn as any).mockResolvedValueOnce(mockCheckoutRes);
 
     const result = await startCheckout({
       plan: "pro",
       email: "billing@amineva.com",
     });
 
-    expect(edgeFn.callAdminFn).toHaveBeenCalledWith(
-      "sikasem-checkout",
+    expect(edgeFn.callCloudFn).toHaveBeenCalledWith(
+      "paystack-checkout",
       expect.objectContaining({
         action: "init",
         plan: "pro",
@@ -62,13 +63,13 @@ describe("Paystack Subscription Checkout Rewiring & Verification", () => {
       message: "Payment confirmed",
     };
 
-    (edgeFn.callAdminFn as any).mockResolvedValueOnce(mockVerifyRes);
+    (edgeFn.callCloudFn as any).mockResolvedValueOnce(mockVerifyRes);
 
     const result = await verifyPayment("ADS-123456789");
 
-    expect(edgeFn.callAdminFn).toHaveBeenCalledWith(
-      "sikasem-checkout",
-      { action: "verify", reference: "ADS-123456789" },
+    expect(edgeFn.callCloudFn).toHaveBeenCalledWith(
+      "paystack-checkout",
+      expect.objectContaining({ action: "verify", reference: "ADS-123456789" }),
     );
     expect(result.status).toBe("success");
     expect(result.plan).toBe("pro");

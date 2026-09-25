@@ -1,8 +1,7 @@
 import { useApp } from "@/lib/store";
 import { callCloudFn } from "@/lib/edgeFn";
 
-// Sikasɛm is disabled: every checkout call goes straight to the live Paystack function.
-const callAdminFn = <T,>(_name: string, body: Record<string, unknown>) =>
+const callAdminFn = <T,>(name: string, body: Record<string, unknown>) =>
   callCloudFn<T>("paystack-checkout", body);
 import { account } from "@/lib/appwrite";
 
@@ -212,6 +211,7 @@ export async function startCheckout(input: {
     item_id: input.itemId,
     item_title: input.itemTitle,
     email: input.email,
+    payment_method: input.paymentMethod,
     appwrite_user_id: identity.appwriteUserId,
     adesua_id: identity.adesuaId,
     country,
