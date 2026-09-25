@@ -16,7 +16,7 @@ const NAME_ALIASES: Record<string, string> = {
   "sikasem-checkout": "paystack-checkout",
 };
 
-async function callCloudFn<T>(name: string, body: Record<string, unknown>): Promise<T> {
+export async function callCloudFn<T>(name: string, body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke(name, { body: body ?? {} });
   if (error) {
     let serverMessage = "";
