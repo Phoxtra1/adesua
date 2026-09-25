@@ -409,6 +409,7 @@ Deno.serve(async (req) => {
         item_type: body.item_type ?? null,
         item_id: body.item_id ?? null,
         item_title: body.item_title ?? null,
+        organization_id: body.organization_id ?? null,
         amount_usd: amountUsd,
         payment_method: selectedPaymentMethod,
       };
@@ -607,6 +608,7 @@ Deno.serve(async (req) => {
           purchase_type: meta.purchase_type ?? (meta.plan ? "plan" : "one_time"),
           item_type: meta.item_type ?? null,
           item_id: meta.item_id ?? null,
+          organization_id: meta.organization_id ?? null,
         });
       }
 
@@ -638,7 +640,97 @@ Deno.serve(async (req) => {
         return json({ status, message: payload?.data?.gateway_response ?? "Payment not completed." });
       }
 
-      if (record.purchase_type === "plan" && record.plan && record.plan !== "none") {
+      if (record.item_type === "examiner_sub" && record.item_id) {
+        const planKey = record.item_id.includes("PREMIUM") ? "term_premium" : "term_standard";
+        const orgId = record.raw?.metadata?.organization_id || body.organization_id;
+        if (orgId) {
+          const nowIso = new Date().toISOString();
+          const endDate = new Date();
+          endDate.setMonth(endDate.getMonth() + 4);
+          const endIso = endDate.toISOString();
+
+          // Write to Appwrite examiner_organizations & examiner_subscriptions via bridge or direct if needed
+          const endpoint = Deno.env.get("APPWRITE_ENDPOINT")?.replace(/\/+$/, "");
+          const project = Deno.env.get("APPWRITE_PROJECT_ID");
+          const apiKey = Deno.env.get("APPWRITE_API_KEY");
+          const databaseId = Deno.env.get("APPWRITE_DATABASE_ID") || "adesua-db";
+
+          if (endpoint && project && apiKey) {
+            const headers = {
+              "X-Appwrite-Project": project,
+              "X-Appwrite-Key": apiKey,
+              "Content-Type": "application/json",
+            };
+
+            // Update examiner_organizations document
+            try {
+              const orgRes = await fetch(`${endpoint}/databases/${databaseId}/collections/examiner_organizations/documents/${encodeURIComponent(orgId)}`, { headers });
+              if (orgRes.ok) {
+                const orgDoc = await orgRes.json();
+                let orgData = {};
+                try { orgData = JSON.parse(orgDoc.data_json || "{}"); } catch {}
+                const updatedOrgData = {
+                  ...orgData,
+                  subscriptionPlan: planKey,
+                  subscriptionStatus: "active",
+                  subscriptionStart: nowIso,
+                  subscriptionEnd: endIso,
+                };
+                await fetch(`${endpoint}/databases/${databaseId}/collections/examiner_organizations/documents/${encodeURIComponent(orgId)}`, {
+                  method: "PATCH",
+                  headers,
+                  body: JSON.stringify({
+                    data: {
+                      data_json: JSON.stringify(updatedOrgData),
+                      status: "active",
+                      plan: planKey,
+                      period_end: endIso,
+                      updated_at: nowIso,
+                    },
+                  }),
+                });
+              }
+            } catch (e) {
+              console.error("Failed to update examiner_organization in Appwrite during payment verification:", e);
+            }
+
+            // Create examiner_subscriptions document
+            try {
+              const subId = `SUB-${crypto.randomUUID()}`;
+              const subDoc = {
+                id: subId,
+                organizationId: orgId,
+                plan: planKey,
+                amountUsd: record.amount_usd || (planKey === "term_premium" ? 300 : 150),
+                status: "active",
+                paymentRef: reference,
+                periodStart: nowIso,
+                periodEnd: endIso,
+                createdAt: nowIso,
+              };
+              await fetch(`${endpoint}/databases/${databaseId}/collections/examiner_subscriptions/documents`, {
+                method: "POST",
+                headers,
+                body: JSON.stringify({
+                  documentId: subId,
+                  data: {
+                    organization_id: orgId,
+                    plan: planKey,
+                    status: "active",
+                    payment_ref: reference,
+                    period_start: nowIso,
+                    period_end: endIso,
+                    created_at: nowIso,
+                    data_json: JSON.stringify(subDoc),
+                  },
+                }),
+              });
+            } catch (e) {
+              console.error("Failed to create examiner_subscription in Appwrite during payment verification:", e);
+            }
+          }
+        }
+      } else if (record.purchase_type === "plan" && record.plan && record.plan !== "none") {
         const periodEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
         const { data: existing } = await admin
           .from("subscriptions")

@@ -12,7 +12,10 @@ export async function startStripeCheckout(input: {
   itemType?: string;
   itemId?: string;
   itemTitle?: string;
+  organizationId?: string;
   email?: string;
+  cancelUrl?: string;
+  successUrl?: string;
 }): Promise<StripeCheckoutInit> {
   const res = await callAdminFn<StripeCheckoutInit>("stripe-checkout", {
     action: "init",
@@ -21,9 +24,10 @@ export async function startStripeCheckout(input: {
     item_type: input.itemType,
     item_id: input.itemId,
     item_title: input.itemTitle,
+    organization_id: input.organizationId,
     email: input.email,
-    cancel_url: `${window.location.origin}/dashboard/subscription`,
-    success_url: `${window.location.origin}/dashboard/subscription?status=success`,
+    cancel_url: input.cancelUrl || `${window.location.origin}/dashboard/subscription`,
+    success_url: input.successUrl || `${window.location.origin}/dashboard/subscription?status=success`,
   });
 
   if (res?.checkout_url) return res;

@@ -516,6 +516,15 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     }
     const org = get().organizations.find((o) => o.id === user.organizationId) ?? null;
     let sub = get().subscriptions.find((s) => s.organizationId === user.organizationId && s.status === "active") ?? null;
+
+    // Check expiration on login
+    const now = new Date();
+    const subEnd = org?.subscriptionEnd ? new Date(org.subscriptionEnd) : sub?.periodEnd ? new Date(sub.periodEnd) : null;
+    if (subEnd && now >= subEnd) {
+      if (org) org.subscriptionStatus = "expired";
+      if (sub) sub.status = "expired";
+    }
+
     if (!sub && isPlatformTestMode()) {
       sub = {
         id: `SUB-TEST-${user.organizationId}`,
@@ -741,7 +750,16 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     }
 
     if (get().currentOrganization?.id === orgId) {
-      set({ currentSubscription: newSub, currentOrganization: { ...get().currentOrganization!, subscriptionPlan: plan as ExaminerOrganization["subscriptionPlan"], subscriptionStatus: "active" } });
+      set({
+        currentSubscription: newSub,
+        currentOrganization: {
+          ...get().currentOrganization!,
+          subscriptionPlan: plan as ExaminerOrganization["subscriptionPlan"],
+          subscriptionStatus: "active",
+          subscriptionStart: nowIso,
+          subscriptionEnd: endIso,
+        },
+      });
     }
 
     get().logAction("UPDATE_SUBSCRIPTION", `Updated subscription for org ${orgId} to ${plan} (${paymentRef})`);

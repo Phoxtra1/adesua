@@ -81,7 +81,8 @@ export default function ExaminerSubscriptions() {
       currency,
       itemType: "examiner_sub",
       itemId: `EXAMINER_SUB_${plan.toUpperCase()}`,
-      title: `Examiner ${plan === "term_premium" ? "Term Premium" : "Term Standard"} Subscription`,
+      organizationId: currentOrg.id,
+      title: `Examiner ${plan === "term_premium" ? "Term Premium Enterprise" : "Term Standard"} Subscription`,
       subtitle: "1 Academic Term Subscription",
     });
   };
@@ -121,15 +122,30 @@ export default function ExaminerSubscriptions() {
               </div>
             </div>
 
-            <Badge
-              className={
-                currentSub?.status === "active"
-                  ? "bg-emerald-100 text-emerald-800 border-none font-bold text-xs px-3 py-1"
-                  : "bg-rose-100 text-rose-800 border-none font-bold text-xs px-3 py-1"
-              }
-            >
-              STATUS: {currentSub?.status?.toUpperCase() || "ACTIVE"}
-            </Badge>
+            {(() => {
+              const now = new Date();
+              const subEnd = currentOrg?.subscriptionEnd
+                ? new Date(currentOrg.subscriptionEnd)
+                : currentSub?.periodEnd
+                ? new Date(currentSub.periodEnd)
+                : null;
+              const isExpired = subEnd ? now >= subEnd : false;
+              const effectiveStatus = isExpired
+                ? "EXPIRED"
+                : currentSub?.status?.toUpperCase() || currentOrg?.subscriptionStatus?.toUpperCase() || "ACTIVE";
+
+              return (
+                <Badge
+                  className={
+                    effectiveStatus === "ACTIVE"
+                      ? "bg-emerald-100 text-emerald-800 border-none font-bold text-xs px-3 py-1"
+                      : "bg-rose-100 text-rose-800 border-none font-bold text-xs px-3 py-1"
+                  }
+                >
+                  STATUS: {effectiveStatus}
+                </Badge>
+              );
+            })()}
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3 text-xs">
