@@ -1,16 +1,19 @@
 {
-  "name": "starter-template",
+  "name": "payments-with-stripe",
   "version": "1.0.0",
   "description": "",
   "main": "src/main.js",
   "type": "module",
   "scripts": {
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "setup": "node src/setup.js"
   },
   "dependencies": {
-    "node-appwrite": "^20.2.1"
+    "node-appwrite": "^14.1.0",
+    "stripe": "^15.7.0"
   },
   "devDependencies": {
-    "prettier": "^3.2.5"
+    "prettier": "^3.2.5",
+    "stripe-event-types": "^3.1.0"
   }
 }
