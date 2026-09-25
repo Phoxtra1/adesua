@@ -359,7 +359,7 @@ export default function ExaminerAuth() {
                   <div className="space-y-1">
                     <Label className="text-xs font-bold text-slate-700">NaSIA Code</Label>
                     <Input
-                      placeholder="e.g. 010301093"
+                      placeholder="e.g. 010203040"
                       value={nasiaLicence}
                       onChange={(e) => setNasiaLicence(e.target.value.toUpperCase())}
                       className="font-mono text-xs bg-slate-50 uppercase"
