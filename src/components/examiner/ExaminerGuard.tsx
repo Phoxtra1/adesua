@@ -84,8 +84,16 @@ export function ExaminerGuard({
     location.pathname.includes("/examiner/moderation") ||
     location.pathname.includes("/examiner/results");
 
+  const now = new Date();
+  const orgEnd = currentOrg?.subscriptionEnd ? new Date(currentOrg.subscriptionEnd) : null;
+  const subEnd = currentSub?.periodEnd ? new Date(currentSub.periodEnd) : null;
+  const expiryDate = orgEnd || subEnd;
+
+  const isExpired = expiryDate ? now >= expiryDate : false;
+
   const hasActiveSubscription =
-    currentSub?.status === "active" || currentOrg?.subscriptionStatus === "active";
+    !isExpired &&
+    (currentSub?.status === "active" || currentOrg?.subscriptionStatus === "active");
 
   if (!testMode && isPremiumFeatureRoute && !hasActiveSubscription) {
     return <Navigate to="/examiner/subscriptions" replace />;

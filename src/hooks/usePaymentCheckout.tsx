@@ -15,6 +15,7 @@ export interface PaymentTarget {
   currency: string;
   itemType?: string;
   itemId?: string;
+  organizationId?: string;
 }
 
 export interface UsePaymentCheckoutOptions {
@@ -74,13 +75,24 @@ export function usePaymentCheckout(options?: UsePaymentCheckoutOptions) {
       if (method === "card") {
         // Card -> Stripe Checkout Session
         try {
+          const isExaminer = target.itemType === "examiner_sub";
+          const cancelUrl = isExaminer
+            ? `${window.location.origin}/examiner/subscriptions`
+            : `${window.location.origin}/dashboard/subscription`;
+          const successUrl = isExaminer
+            ? `${window.location.origin}/examiner/subscriptions?status=success`
+            : `${window.location.origin}/dashboard/subscription?status=success`;
+
           const res = await startStripeCheckout({
             plan: target.plan,
             amountUsd: target.amountUsd,
             itemType: target.itemType,
             itemId: target.itemId,
             itemTitle: target.title,
+            organizationId: target.organizationId,
             email: emailToUse,
+            cancelUrl,
+            successUrl,
           });
 
           if (res.checkout_url) {
@@ -97,14 +109,21 @@ export function usePaymentCheckout(options?: UsePaymentCheckoutOptions) {
       } else if (method === "mobile_money") {
         // Mobile Money -> Paystack Mobile Money
         try {
+          const isExaminer = target.itemType === "examiner_sub";
+          const callbackUrl = isExaminer
+            ? `${window.location.origin}/examiner/subscriptions`
+            : `${window.location.origin}/dashboard/subscription`;
+
           const res = await startCheckout({
             plan: target.plan,
             amountUsd: target.amountUsd,
             itemType: target.itemType,
             itemId: target.itemId,
             itemTitle: target.title,
+            organizationId: target.organizationId,
             email: emailToUse,
             paymentMethod: "mobile_money",
+            callbackUrl,
           });
 
           const confirm = (ref: string) => {

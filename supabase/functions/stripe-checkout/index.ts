@@ -87,6 +87,9 @@ Deno.serve(async (req) => {
     if (body.item_type) {
       formData.append("metadata[item_type]", String(body.item_type));
     }
+    if (body.organization_id) {
+      formData.append("metadata[organization_id]", String(body.organization_id));
+    }
 
     const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
       method: "POST",

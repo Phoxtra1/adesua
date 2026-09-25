@@ -194,10 +194,12 @@ export async function startCheckout(input: {
   itemType?: string;
   itemId?: string;
   itemTitle?: string;
+  organizationId?: string;
   email?: string;
   paymentMethod?: string;
   phone?: string;
   provider?: string;
+  callbackUrl?: string;
 }): Promise<CheckoutInit> {
   const [country, identity] = await Promise.all([detectBillingCountry(), currentIdentity()]);
   // Always open Paystack checkout with no method restriction so every
@@ -210,12 +212,13 @@ export async function startCheckout(input: {
     item_type: input.itemType,
     item_id: input.itemId,
     item_title: input.itemTitle,
+    organization_id: input.organizationId,
     email: input.email,
     payment_method: input.paymentMethod,
     appwrite_user_id: identity.appwriteUserId,
     adesua_id: identity.adesuaId,
     country,
-    callback_url: `${window.location.origin}/dashboard/subscription`,
+    callback_url: input.callbackUrl || `${window.location.origin}/dashboard/subscription`,
   });
 }
 
