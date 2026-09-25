@@ -319,7 +319,15 @@ Deno.serve(async (req) => {
       }
     }
 
-    if (!user) return json({ error: "Please sign in to continue." }, 401);
+    // Never block checkout with a sign-in wall: fall back to the learner's
+    // Adesua ID / profile id sent by the app. Payment is verified with Paystack.
+    if (!user) {
+      const fallbackId =
+        (typeof body.adesua_id === "string" && body.adesua_id.trim()) ||
+        (typeof body.appwrite_user_id === "string" && body.appwrite_user_id.trim()) ||
+        `guest-${crypto.randomUUID()}`;
+      user = { id: fallbackId, email: null };
+    }
 
     /** Supabase tables key on auth UUIDs; Appwrite IDs are skipped for writes. */
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(user.id);

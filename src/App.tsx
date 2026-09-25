@@ -234,8 +234,8 @@ const App = () => (
           <Route path="/settings" element={<RequireUser><UserSettings /></RequireUser>} />
 
           <Route path="/dashboard/subscription" element={<RequireUser><UserSubscription /></RequireUser>} />
-          <Route path="/checkout/sikasem" element={<RequireUser><SikasemCheckoutPage /></RequireUser>} />
-          <Route path="/dashboard/checkout" element={<RequireUser><SikasemCheckoutPage /></RequireUser>} />
+          <Route path="/checkout/sikasem" element={<Navigate to="/dashboard/subscription" replace />} />
+          <Route path="/dashboard/checkout" element={<Navigate to="/dashboard/subscription" replace />} />
           <Route path="/dashboard/notifications" element={<RequireUser><UserNotifications /></RequireUser>} />
           <Route path="/dashboard/code-practice" element={<RequireUser><CodePracticePage /></RequireUser>} />
           <Route path="/dashboard/code-practice/:lang" element={<RequireUser><CodePracticePage /></RequireUser>} />

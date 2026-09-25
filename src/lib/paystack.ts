@@ -1,4 +1,9 @@
-import { callAdminFn, useApp } from "@/lib/store";
+import { useApp } from "@/lib/store";
+import { callCloudFn } from "@/lib/edgeFn";
+
+// Sikasɛm is disabled: every checkout call goes straight to the live Paystack function.
+const callAdminFn = <T,>(_name: string, body: Record<string, unknown>) =>
+  callCloudFn<T>("paystack-checkout", body);
 import { account } from "@/lib/appwrite";
 
 /**
