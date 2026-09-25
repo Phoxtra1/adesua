@@ -56,7 +56,7 @@ export default function DemoPage() {
           </h1>
 
           <p className="text-xs sm:text-sm text-slate-600 max-w-xl mx-auto leading-relaxed">
-            Watch how Adesua empowers student growth, career exploration, and personalized learning with guidance from Dipa AI.
+            Watch how Adesua empowers student growth, career exploration, and personalized learning with guidance from Dipa SI.
           </p>
         </div>
 

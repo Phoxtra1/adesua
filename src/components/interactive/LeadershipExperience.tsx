@@ -86,7 +86,7 @@ export function LeadershipExperience({ book, lessonIndex }: LeadershipExperience
 
   return (
     <div className="space-y-6">
-      {/* Lesson Topic & Short AI Explanation */}
+      {/* Lesson Topic & Short SI Explanation */}
       <div className="surface p-6 rounded-2xl border bg-gradient-to-r from-[#0F172A] via-[#1E293B] to-[#5B3E96] text-white shadow-md">
         <div className="flex items-center gap-2 text-xs font-semibold text-amber-400 uppercase tracking-wider mb-2">
           <Shield className="h-4 w-4" />

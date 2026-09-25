@@ -367,7 +367,7 @@ export default function LearnerReader() {
               <Sparkles className="h-5 w-5 text-amber-500" /> Dipa: {currentText?.title}
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Deepen your retention with Socratic reflection questions ({thinkDeeperPrompts[0]?.levelLabel || userLevel}), real-world applications, and live AI tutoring.
+              Deepen your retention with Socratic reflection questions ({thinkDeeperPrompts[0]?.levelLabel || userLevel}), real-world applications, and live SI tutoring.
             </DialogDescription>
           </DialogHeader>
 

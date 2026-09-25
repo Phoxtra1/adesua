@@ -42,13 +42,13 @@ export function DipaWidget() {
         onClick={() => setOpen(true)}
         className="action-bg fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full px-4 py-3 text-sm font-semibold shadow-[var(--shadow-lift)]"
       >
-        <Sparkles className="h-4 w-4" /> Dipa AI
+        <Sparkles className="h-4 w-4" /> Dipa SI
       </button>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="right" className="flex w-full flex-col sm:max-w-md">
           <div className="flex items-center justify-between border-b pb-3">
             <p className="display flex items-center gap-2 text-lg font-semibold">
-              <Sparkles className="h-4 w-4 text-accent" /> Dipa AI
+              <Sparkles className="h-4 w-4 text-accent" /> Dipa SI
             </p>
             <Button variant="ghost" size="icon" onClick={() => setOpen(false)}>
               <X className="h-4 w-4" />
@@ -80,7 +80,7 @@ export function DipaWidget() {
             </Button>
           </div>
           <p className="pb-2 text-center text-[11px] text-muted-foreground">
-            Demo responses — connect the backend to enable live AI.
+            Demo responses — connect the backend to enable live SI.
           </p>
         </SheetContent>
       </Sheet>

@@ -244,7 +244,7 @@ export default function AdminMaterials() {
         setObjectives(
           "1. Master core operational concepts.\n2. Analyze practical West African case studies.\n3. Demonstrate mastery of key lesson outcomes."
         );
-        toast.success("Dipa AI successfully processed all source sections!");
+        toast.success("Dipa SI successfully processed all source sections!");
       }
     } catch (err: any) {
       toast.error(err?.message || "Failed to process content with Dipa.");
@@ -841,7 +841,7 @@ export default function AdminMaterials() {
                 <div className="p-4 bg-[#5B3E96]/5 rounded-xl border border-[#5B3E96]/20 space-y-3">
                   <p className="font-bold text-xs text-[#5B3E96] uppercase tracking-wider">Custom Interactive Content Overrides (Optional)</p>
                   <p className="text-[10px] text-muted-foreground">
-                    Leave empty to let Dipa AI automatically generate exercises and scenarios from lesson content.
+                    Leave empty to let Dipa SI automatically generate exercises and scenarios from lesson content.
                   </p>
 
                   <div className="space-y-1">

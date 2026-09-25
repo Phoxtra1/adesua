@@ -111,7 +111,7 @@ export function calculateManifest(
 }
 
 /**
- * Process a single source section with Dipa AI (or structured fallback).
+ * Process a single source section with Dipa SI (or structured fallback).
  * Returns the updated section and generated lesson.
  */
 export async function processSingleSection(

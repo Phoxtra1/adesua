@@ -40,7 +40,7 @@ export const PLANS: PlanDef[] = [
     features: [
       "Everything in Basic",
       "Comprehensive career pathways",
-      "Dipa AI live study tutoring",
+      "Dipa SI live study tutoring",
       "Capacity (8-stage challenge framework & problem-solving engine)",
     ],
   },

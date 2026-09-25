@@ -644,7 +644,7 @@ export default function AdminOpportunities() {
                   <Input
                     value={editingOpp.name || ""}
                     onChange={(e) => setEditingOpp({ ...editingOpp, name: e.target.value })}
-                    placeholder="e.g. West Africa Tech & AI Fellowship"
+                    placeholder="e.g. West Africa Tech & SI Fellowship"
                     className="h-9 text-xs"
                     required
                   />

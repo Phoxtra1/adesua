@@ -78,7 +78,7 @@ const landingFeatures = [
   },
   {
     icon: Sparkles,
-    title: "Learn with Dipa AI",
+    title: "Learn with Dipa SI",
     description: "Receive intelligent explanations, interactive coaching, and study guidance every step of the way.",
   },
   {

@@ -83,7 +83,7 @@ export function ThinkDeeperSection({ career }: ThinkDeeperProps) {
             <h3 className="font-bold text-base text-[#0F172A] flex items-center gap-2">
               Dipa
               <span className="text-[10px] font-semibold bg-[#5B3E96]/10 text-[#5B3E96] px-2 py-0.5 rounded-full">
-                Interactive AI Guidance
+                Interactive SI Guidance
               </span>
             </h3>
             <p className="text-xs text-muted-foreground">

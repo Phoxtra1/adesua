@@ -26,7 +26,7 @@ export function LiteratureReflectionSection({ book, lesson }: LiteratureReflecti
         `❓ Reflection & Life Application Questions:\n` +
         `1. What core choices or themes in this chapter resonated most with you?\n` +
         `2. How do the events or character decisions apply to your daily life and relationships?\n\n` +
-        `Join the guided discussion below with Dipa AI!`;
+        `Join the guided discussion below with Dipa SI!`;
 
   const [messages, setMessages] = useState<{ role: "assistant" | "user"; content: string }[]>(() => [
     {

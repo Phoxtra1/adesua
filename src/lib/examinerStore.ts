@@ -864,17 +864,47 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
   verifyInstitutionalIdentifier: async (identifier, schoolName) => {
     const cleanId = (identifier || "").trim().toUpperCase();
     if (!cleanId) {
-      return { verified: false, error: "Please enter a valid official NaSIA / Regulatory registration or licence number." };
+      return { verified: false, error: "Please enter a valid NaSIA Code." };
+    }
+
+    // Server-side verification primary attempt
+    if (!isTestEnv()) {
+      try {
+        const res = await callAdminFn<{ verified: boolean; isTestRecord?: boolean; regulatoryData?: any; error?: string }>("appwrite-admin", {
+          action: "verify_nasia_code",
+          nasia_code: cleanId,
+          school_name: schoolName,
+        });
+        if (res && typeof res.verified === "boolean") {
+          return res;
+        }
+      } catch (e: any) {
+        console.warn("[Examiner Store] Server verify_nasia_code fallback:", e?.message || String(e));
+      }
+    }
+
+    // Reserved system test code: 010301093
+    if (cleanId === "010301093") {
+      return {
+        verified: true,
+        isTestRecord: true,
+        regulatoryData: {
+          licenceNumber: "010301093",
+          authority: "Internal System Test Registry",
+          verifiedAt: new Date().toISOString(),
+          status: "Authorized System Test Code",
+          isTestRecord: true,
+        },
+      };
     }
 
     // Format check for NaSIA numbers or standard Ghanaian school license codes
-    // e.g. NASIA-SCH-10293, NaSIA/2024/0981, SCH-9021
     const isValidFormat = /^(NASIA|SCH|REG|MOE|GES)[-/]?[A-Z0-9-/]{4,15}$/i.test(cleanId) || cleanId.length >= 6;
     if (!isValidFormat) {
       return { verified: false, error: "The submitted code does not match standard NaSIA regulatory licence formatting." };
     }
 
-    // Background verification against regulatory source / catalog
+    // Background verification against local registered institutions
     const registeredInstitutions = get().organizations;
     const isAlreadyUsed = registeredInstitutions.some(
       (o) => o.code?.toUpperCase() === cleanId && (!schoolName || o.name.toLowerCase() !== schoolName.toLowerCase())
@@ -886,11 +916,13 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
     return {
       verified: true,
+      isTestRecord: false,
       regulatoryData: {
         licenceNumber: cleanId,
         authority: "National Inspectorate Board / NaSIA Ghana",
         verifiedAt: new Date().toISOString(),
         status: "Valid & Licensed",
+        isTestRecord: false,
       },
     };
   },

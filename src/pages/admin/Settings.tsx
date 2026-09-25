@@ -48,7 +48,7 @@ export default function AdminSettings() {
       id: c.id,
       action: `${c.action || "ACTION"}_${(c.category || "DIPA").toUpperCase()}`,
       details: `Career Development Site: ${c.action || "ACTION"} item "${c.signature || "Entity"}"`,
-      actor: "DIPA AI Engine",
+      actor: "DIPA SI Engine",
       domain: c.category === "careers" ? "Career Site" : c.category === "scholarships" ? "Scholarships" : "Opportunities",
       timestamp: new Date(c.timestamp || Date.now()).getTime(),
     }));
@@ -120,7 +120,7 @@ export default function AdminSettings() {
 
               <div className="flex items-center justify-between py-1 border-t border-border pt-4">
                 <div className="space-y-0.5">
-                  <Label className="text-xs font-semibold text-foreground">Dipa AI Assistance Widget</Label>
+                  <Label className="text-xs font-semibold text-foreground">Dipa SI Assistance Widget</Label>
                   <p className="text-[10px] text-muted-foreground">Enable floating conversational widget for learners</p>
                 </div>
                 <Switch
