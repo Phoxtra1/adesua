@@ -196,19 +196,17 @@ export async function startCheckout(input: {
   provider?: string;
 }): Promise<CheckoutInit> {
   const [country, identity] = await Promise.all([detectBillingCountry(), currentIdentity()]);
-  const isMoMoCharge = !!(input.phone && input.paymentMethod === "mobile_money");
+  // Always open Paystack checkout with no method restriction so every
+  // option enabled on the Paystack dashboard (Card, MoMo, Apple Pay) appears.
 
   return callAdminFn<CheckoutInit>("sikasem-checkout", {
-    action: isMoMoCharge ? "charge" : "init",
+    action: "init",
     plan: input.plan,
     amount_usd: input.amountUsd,
     item_type: input.itemType,
     item_id: input.itemId,
     item_title: input.itemTitle,
     email: input.email,
-    payment_method: input.paymentMethod,
-    phone: input.phone,
-    provider: input.provider,
     appwrite_user_id: identity.appwriteUserId,
     adesua_id: identity.adesuaId,
     country,

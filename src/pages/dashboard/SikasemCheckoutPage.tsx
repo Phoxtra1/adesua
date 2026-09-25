@@ -181,7 +181,7 @@ export default function SikasemCheckoutPage() {
     setBusy(true);
     setError(null);
 
-    if (!directPaystack && selectedMethod === "mobile_money") {
+    if (false) {
       const cleanPhone = momoPhone.trim().replace(/\s/g, "");
       if (!cleanPhone || cleanPhone.length < 9) {
         setBusy(false);
