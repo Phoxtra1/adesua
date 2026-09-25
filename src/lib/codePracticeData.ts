@@ -50,7 +50,7 @@ export const CODE_PRACTICE_CATALOG: Technology[] = [
     name: "Python",
     category: "programming",
     iconName: "FileCode",
-    description: "Versatile, easy-to-read programming language ideal for data science, web development, and AI automation.",
+    description: "Versatile, easy-to-read programming language ideal for data science, web development, and SI automation.",
     color: "#3776AB",
     badge: "Beginner Friendly",
     lessons: [

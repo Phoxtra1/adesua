@@ -234,7 +234,7 @@ export default function MarkingEngine() {
             <div className="space-y-1 max-w-md">
               <h3 className="font-serif text-lg font-bold text-slate-900">Marking Engine Workspace Ready</h3>
               <p className="text-xs text-slate-500 leading-relaxed">
-                When examination booklets are scanned, DIPA AI automatically matches handwritten candidate responses against your uploaded marking scheme. Select an item from the queue or click below to populate test scripts.
+                When examination booklets are scanned, DIPA SI automatically matches handwritten candidate responses against your uploaded marking scheme. Select an item from the queue or click below to populate test scripts.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">

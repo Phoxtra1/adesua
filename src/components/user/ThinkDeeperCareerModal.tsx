@@ -31,7 +31,7 @@ export function ThinkDeeperCareerModal({ career, open, onOpenChange }: ThinkDeep
     technicalAptitude: 4,
   });
 
-  // AI Evaluation Report state
+  // SI Evaluation Report state
   const [evaluating, setEvaluating] = useState(false);
   const [report, setReport] = useState<{
     suitabilityScore: number;
@@ -69,7 +69,7 @@ export function ThinkDeeperCareerModal({ career, open, onOpenChange }: ThinkDeep
 
       if (res.reply) {
         try {
-          // Attempt to parse JSON from AI reply
+          // Attempt to parse JSON from SI reply
           const match = res.reply.match(/\{[\s\S]*\}/);
           if (match) {
             const parsed = JSON.parse(match[0]);

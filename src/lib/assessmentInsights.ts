@@ -39,13 +39,13 @@ const DOMAIN_BY_CATEGORY: Record<string, string[]> = {
   Interests: ["Technology & Systems", "Business & Leadership", "Creative & Communication", "Engineering & Applied Science"],
   "Learning Style": ["Business & Leadership", "Creative & Communication", "Engineering & Applied Science", "Technology & Systems"],
   Skills: ["Technology & Systems", "Creative & Communication", "Engineering & Applied Science", "Business & Leadership"],
-  "AI Readiness": ["Technology & Systems", "Business & Leadership", "Creative & Communication", "Engineering & Applied Science"],
+  "SI Readiness": ["Technology & Systems", "Business & Leadership", "Creative & Communication", "Engineering & Applied Science"],
 };
 
 const DOMAIN_META: Record<string, { rationale: string; examples: string[] }> = {
   "Technology & Systems": {
     rationale:
-      "Your answers lean towards structured logic, pattern recognition and comfort with digital tools and AI workflows.",
+      "Your answers lean towards structured logic, pattern recognition and comfort with digital tools and SI workflows.",
     examples: ["Software Engineering", "Data Analytics", "Cybersecurity", "IT Systems Administration"],
   },
   "Business & Leadership": {

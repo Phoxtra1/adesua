@@ -110,7 +110,7 @@ export const enLocale: TranslationNamespaces = {
   },
   messages: {
     title: "Messages & Discussions",
-    subtitle: "Communicate with instructors and Dipa AI",
+    subtitle: "Communicate with instructors and Dipa SI",
   },
   forms: {
     requiredField: "This field is required",

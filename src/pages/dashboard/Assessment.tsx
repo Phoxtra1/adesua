@@ -16,7 +16,7 @@ const CATEGORIES = [
   "Interests",
   "Learning Style",
   "Skills",
-  "AI Readiness",
+  "SI Readiness",
 ];
 
 const QUESTIONS = [
@@ -81,17 +81,17 @@ const QUESTIONS = [
   { idx: 48, cat: "Skills", q: "Which analytical skill do you rely on most?", opts: ["Deconstructing arguments", "Data trend evaluation", "Identifying hidden risks", "Creative out-of-box tests"] },
   { idx: 49, cat: "Skills", q: "Your digital design skills focus mainly on...", opts: ["Layout and templates", "Coding interfaces", "Video and sound assets", "Logo and vector shapes"] },
 
-  // AI Readiness
-  { idx: 50, cat: "AI Readiness", q: "How often do you use generative AI assistants?", opts: ["Daily for productivity", "Weekly for brainstorming", "Rarely/Just testing", "Never/Don't use"] },
-  { idx: 51, cat: "AI Readiness", q: "What describes your attitude toward AI automation?", opts: ["Incredibly optimistic", "Cautiously progressive", "Highly skeptical", "Indifferent/Unaware"] },
-  { idx: 52, cat: "AI Readiness", q: "How comfortable are you writing prompts?", opts: ["Expert prompt engineer", "Capable of simple queries", "Learn via examples", "Struggling with outputs"] },
-  { idx: 53, cat: "AI Readiness", q: "When AI outputs errors or hallucinations, you...", opts: ["Systematically cross-verify", "Tweak queries immediately", "Discard the response", "Accept without checking"] },
-  { idx: 54, cat: "AI Readiness", q: "AI will impact your target career pathway by...", opts: ["Enhancing opportunities", "Automating core tasks", "Changing required skills", "Minimally affecting it"] },
-  { idx: 55, cat: "AI Readiness", q: "What digital tool do you want Dipa to help with?", opts: ["Coding and syntax", "Creative storytelling", "Business case study", "Data analytics models"] },
-  { idx: 56, cat: "AI Readiness", q: "How do you stay updated on technological change?", opts: ["Newsletter/Forums", "Social media feeds", "Classroom modules", "Word of mouth"] },
-  { idx: 57, cat: "AI Readiness", q: "You find AI helpful mainly for...", opts: ["Brainstorming structure", "Proofreading drafting", "Translating code", "Automating routine tasks"] },
-  { idx: 58, cat: "AI Readiness", q: "Are you comfortable using AI suggestions for work?", opts: ["Very comfortable", "Yes, with heavy reviews", "Mainly for inspiration", "No, prefer manual"] },
-  { idx: 59, cat: "AI Readiness", q: "What's your focus in learning prompt structures?", opts: ["Context & parameters", "Clarity and simple tasks", "System persona styles", "No specific focus"] },
+  // SI Readiness
+  { idx: 50, cat: "SI Readiness", q: "How often do you use generative SI assistants?", opts: ["Daily for productivity", "Weekly for brainstorming", "Rarely/Just testing", "Never/Don't use"] },
+  { idx: 51, cat: "SI Readiness", q: "What describes your attitude toward SI automation?", opts: ["Incredibly optimistic", "Cautiously progressive", "Highly skeptical", "Indifferent/Unaware"] },
+  { idx: 52, cat: "SI Readiness", q: "How comfortable are you writing prompts?", opts: ["Expert prompt engineer", "Capable of simple queries", "Learn via examples", "Struggling with outputs"] },
+  { idx: 53, cat: "SI Readiness", q: "When SI outputs errors or hallucinations, you...", opts: ["Systematically cross-verify", "Tweak queries immediately", "Discard the response", "Accept without checking"] },
+  { idx: 54, cat: "SI Readiness", q: "SI will impact your target career pathway by...", opts: ["Enhancing opportunities", "Automating core tasks", "Changing required skills", "Minimally affecting it"] },
+  { idx: 55, cat: "SI Readiness", q: "What digital tool do you want Dipa to help with?", opts: ["Coding and syntax", "Creative storytelling", "Business case study", "Data analytics models"] },
+  { idx: 56, cat: "SI Readiness", q: "How do you stay updated on technological change?", opts: ["Newsletter/Forums", "Social media feeds", "Classroom modules", "Word of mouth"] },
+  { idx: 57, cat: "SI Readiness", q: "You find SI helpful mainly for...", opts: ["Brainstorming structure", "Proofreading drafting", "Translating code", "Automating routine tasks"] },
+  { idx: 58, cat: "SI Readiness", q: "Are you comfortable using SI suggestions for work?", opts: ["Very comfortable", "Yes, with heavy reviews", "Mainly for inspiration", "No, prefer manual"] },
+  { idx: 59, cat: "SI Readiness", q: "What's your focus in learning prompt structures?", opts: ["Context & parameters", "Clarity and simple tasks", "System persona styles", "No specific focus"] },
 ];
 
 function computeDetailedAssessmentReport(answers: Record<number, number>) {
@@ -101,7 +101,7 @@ function computeDetailedAssessmentReport(answers: Record<number, number>) {
     Interests: 0,
     "Learning Style": 0,
     Skills: 0,
-    "AI Readiness": 0,
+    "SI Readiness": 0,
   };
 
   QUESTIONS.forEach((q, idx) => {
@@ -116,14 +116,14 @@ function computeDetailedAssessmentReport(answers: Record<number, number>) {
     Interests: Math.min(100, Math.round((catScores.Interests / 100) * 100)),
     "Learning Style": Math.min(100, Math.round((catScores["Learning Style"] / 100) * 100)),
     Skills: Math.min(100, Math.round((catScores.Skills / 100) * 100)),
-    "AI Readiness": Math.min(100, Math.round((catScores["AI Readiness"] / 100) * 100)),
+    "SI Readiness": Math.min(100, Math.round((catScores["SI Readiness"] / 100) * 100)),
   };
 
   return {
     percentages,
     strengths: [
       { title: "Systematic Problem Isolation & Logic", desc: "Demonstrates exceptional ability to break down complex technical bottlenecks and isolate root causes in software & hardware systems." },
-      { title: "Generative AI Prompt Efficiency", desc: "Highly proficient at structuring parameter-rich prompts for AI assistants, accelerating research and technical execution." },
+      { title: "Generative SI Prompt Efficiency", desc: "Highly proficient at structuring parameter-rich prompts for SI assistants, accelerating research and technical execution." },
       { title: "Analytical Autonomy & Focus", desc: "Thrives in independent focus environments with clear benchmarks, structured rules, and objective metrics." },
       { title: "Structured Knowledge Retention", desc: "Retains complex concepts best through diagrammatic maps, step-by-step documentation, and practical sandbox applications." },
     ],
@@ -134,14 +134,14 @@ function computeDetailedAssessmentReport(answers: Record<number, number>) {
     ],
     skillLevels: [
       { name: "Aptitude & Systems Logic", level: `${percentages.Aptitude}%`, desc: "Advanced reasoning & pattern detection" },
-      { name: "AI Readiness & Prompt Engineering", level: `${percentages["AI Readiness"]}%`, desc: "High fluency in AI tool utilization" },
+      { name: "SI Readiness & Prompt Engineering", level: `${percentages["SI Readiness"]}%`, desc: "High fluency in SI tool utilization" },
       { name: "Technical Skills & Execution", level: `${percentages.Skills}%`, desc: "Strong technical & computing capabilities" },
       { name: "Learning Style Efficiency", level: `${percentages["Learning Style"]}%`, desc: "Optimized for visual & interactive modules" },
       { name: "Career Interest Alignment", level: `${percentages.Interests}%`, desc: "High affinity for Technology & Automation" },
       { name: "Personality Alignment", level: `${percentages.Personality}%`, desc: "Systematic, independent, and goal-driven" },
     ],
     areasOfPotential: [
-      { area: "AI Systems & Automation Engineering", potential: "Very High", reason: "Cross-alignment of high AI readiness with strong algorithmic logic." },
+      { area: "SI Systems & Automation Engineering", potential: "Very High", reason: "Cross-alignment of high SI readiness with strong algorithmic logic." },
       { area: "Mechatronics & Robotics Maintenance", potential: "High", reason: "Strong spatial aptitude paired with hands-on mechanical & computing interest." },
       { area: "Cybersecurity & Data Privacy Governance", potential: "High", reason: "Strict rule adherence and pattern anomaly detection strengths." },
     ],
@@ -153,12 +153,12 @@ function computeDetailedAssessmentReport(answers: Record<number, number>) {
     ],
     recommendations: [
       { action: "Enroll in ICT MasterClass (Tertiary / Professional Level)", details: "Focus on Python Data Structures, Cloud Security, and Systems Architecture modules." },
-      { action: "Utilize Dipa AI Interactive Sandbox", details: "Practice real-life case study scenarios to build comfort with fast-paced decision making." },
+      { action: "Utilize Dipa SI Interactive Sandbox", details: "Practice real-life case study scenarios to build comfort with fast-paced decision making." },
       { action: "Adopt Visual Mind-Mapping & Code Sandbox Practice", details: "Align study habits with identified visual-kinesthetic learning strengths for faster retention." },
     ],
     insights: {
       profileTitle: "Strategic Systems Architect",
-      summary: "You possess a highly analytical, structured mindset with high AI fluency. You excel when given complex systems to deconstruct, clear benchmarks, and digital tools to automate routine tasks.",
+      summary: "You possess a highly analytical, structured mindset with high SI fluency. You excel when given complex systems to deconstruct, clear benchmarks, and digital tools to automate routine tasks.",
     },
   };
 }
@@ -238,7 +238,7 @@ export default function UserAssessment() {
           </div>
           <h2 className="font-serif text-xl font-bold text-slate-900">Discover Your Professional Profile</h2>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            This comprehensive profiling assessment spans 6 core categories (Personality, Aptitude, Interests, Learning Style, Skills, and AI Readiness). It provides targeted insights into your strengths, weaknesses, areas of potential, and recommended career pathways.
+            This comprehensive profiling assessment spans 6 core categories (Personality, Aptitude, Interests, Learning Style, Skills, and SI Readiness). It provides targeted insights into your strengths, weaknesses, areas of potential, and recommended career pathways.
           </p>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2">
             {CATEGORIES.map((cat) => (
@@ -264,7 +264,7 @@ export default function UserAssessment() {
               </span>
               <h2 className="font-serif text-2xl font-bold text-slate-900 mt-2">Assessment Result & Career Recommendations</h2>
               <p className="text-xs text-muted-foreground mt-1 max-w-xl mx-auto">
-                Comprehensive 6-category evaluation computed by Dipa AI and linked to your learner portfolio.
+                Comprehensive 6-category evaluation computed by Dipa SI and linked to your learner portfolio.
               </p>
             </div>
 
@@ -286,7 +286,7 @@ export default function UserAssessment() {
               <div className="surface p-6 rounded-2xl border bg-gradient-to-r from-purple-900 via-[#5B3E96] to-indigo-900 text-white space-y-2 shadow-md">
                 <div className="flex items-center gap-2 text-xs font-bold text-orange-300 uppercase tracking-wide">
                   <Sparkles className="h-4 w-4" />
-                  <span>Dipa AI Persona Diagnostic</span>
+                  <span>Dipa SI Persona Diagnostic</span>
                 </div>
                 <p className="text-xs leading-relaxed text-purple-100 font-medium">
                   {report.insights.summary}
@@ -319,7 +319,7 @@ export default function UserAssessment() {
                         {
                           domain: "Technology & Systems",
                           match: 94,
-                          rationale: "Strong alignment with algorithmic logic, structured pattern isolation and high AI prompt readiness.",
+                          rationale: "Strong alignment with algorithmic logic, structured pattern isolation and high SI prompt readiness.",
                           examples: ["Software Engineer", "Data Analyst", "Cybersecurity Specialist", "DevOps Engineer"],
                         },
                         {

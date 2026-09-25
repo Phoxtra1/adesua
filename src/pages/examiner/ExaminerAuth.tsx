@@ -69,43 +69,86 @@ export default function ExaminerAuth() {
     }
   };
 
+  const DISALLOWED_EMAIL_DOMAINS = [
+    "gmail.com",
+    "yahoo.com",
+    "hotmail.com",
+    "outlook.com",
+    "icloud.com",
+    "proton.me",
+    "protonmail.com",
+    "aol.com",
+    "zoho.com",
+    "gmx.com",
+    "yandex.com",
+    "mail.com",
+    "live.com",
+    "msn.com",
+    "inbox.com",
+  ];
+
+  const validateOrganizationalEmail = (emailStr: string): string | null => {
+    const trimmed = emailStr.trim().toLowerCase();
+    if (!trimmed) return null; // Email remains optional
+
+    const emailParts = trimmed.split("@");
+    if (emailParts.length !== 2 || !emailParts[0] || !emailParts[1]) {
+      return "Please enter a valid email address.";
+    }
+
+    const domain = emailParts[1];
+    if (DISALLOWED_EMAIL_DOMAINS.includes(domain)) {
+      return "Personal/free email addresses (e.g., Gmail, Yahoo, Outlook) are not permitted. Please enter an official organizational or school email address.";
+    }
+
+    return null;
+  };
+
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setRegError(null);
+
     if (!regName.trim()) {
       setRegError("Please enter your full name.");
       return;
     }
-    if (isSchoolOrg && !schoolName.trim()) {
-      setRegError("Please enter your school or organization name.");
+
+    const emailErr = validateOrganizationalEmail(regEmail);
+    if (emailErr) {
+      setRegError(emailErr);
       return;
     }
-    if (isSchoolOrg && !nasiaLicence.trim()) {
-      setRegError("Please enter your official NaSIA regulatory licence / institutional registration number.");
-      return;
-    }
+
     if (!/^\d{6}$/.test(regPin)) {
       setRegError("PIN must be exactly 6 numeric digits.");
       return;
     }
 
-    if (isSchoolOrg) {
-      setIsVerifyingRegulatory(true);
-      const vRes = await verifyInstitutionalIdentifier(nasiaLicence, schoolName);
-      setIsVerifyingRegulatory(false);
+    if (!schoolName.trim()) {
+      setRegError("Please enter your Organization name.");
+      return;
+    }
 
-      if (!vRes.verified) {
-        setRegError(vRes.error || "The submitted NaSIA regulatory licence could not be verified against official regulatory records.");
-        return;
-      }
+    if (!nasiaLicence.trim()) {
+      setRegError("Please enter your NaSIA Code.");
+      return;
+    }
+
+    setIsVerifyingRegulatory(true);
+    const vRes = await verifyInstitutionalIdentifier(nasiaLicence, schoolName);
+    setIsVerifyingRegulatory(false);
+
+    if (!vRes.verified) {
+      setRegError(vRes.error || "The submitted NaSIA Code could not be verified against official regulatory records.");
+      return;
     }
 
     const res = registerExaminer({
       name: regName.trim(),
       email: regEmail.trim() || undefined,
       pin: regPin,
-      organizationName: isSchoolOrg ? schoolName.trim() : undefined,
-      isSchoolSetup: isSchoolOrg,
+      organizationName: schoolName.trim(),
+      isSchoolSetup: true,
     });
 
     if (res.success && res.user) {
@@ -241,11 +284,11 @@ export default function ExaminerAuth() {
                     <span className="font-bold text-sm">Account Created Successfully!</span>
                   </div>
                   <div className="p-3 bg-white rounded-xl border border-emerald-200 font-mono text-xs space-y-1">
-                    <div><strong>Adesua / Examiner ID:</strong> {registeredCredentials.id}</div>
-                    <div><strong>Recovery Code:</strong> {registeredCredentials.recovery}</div>
+                    <div><strong>User ID:</strong> {registeredCredentials.id}</div>
+                    <div><strong>Recovery ID:</strong> {registeredCredentials.recovery}</div>
                   </div>
                   <p className="text-[11px] text-emerald-700">
-                    Save your Recovery Code safely! You can now log into your workspace.
+                    Save your Recovery ID safely! You can now log into your workspace.
                   </p>
                   <Button
                     onClick={() => {
@@ -302,49 +345,30 @@ export default function ExaminerAuth() {
                     />
                   </div>
 
-                  <div className="pt-2 border-t space-y-2">
-                    <label className="flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={isSchoolOrg}
-                        onChange={(e) => setIsSchoolOrg(e.target.checked)}
-                        className="rounded text-purple-600 focus:ring-purple-500"
-                      />
-                      <span>Registering a School / Examination Organization</span>
-                    </label>
-
-                    {isSchoolOrg && (
-                      <div className="space-y-3 pt-1">
-                        <div className="space-y-1">
-                          <Label className="text-xs font-bold text-slate-700">School / Organization Name</Label>
-                          <Input
-                            placeholder="e.g. Wesley Girls High School"
-                            value={schoolName}
-                            onChange={(e) => setSchoolName(e.target.value)}
-                            className="text-xs bg-slate-50"
-                            required
-                          />
-                        </div>
-
-                        <div className="space-y-1">
-                          <Label className="text-xs font-bold text-slate-700">NaSIA Regulatory Licence / School Code</Label>
-                          <Input
-                            placeholder="e.g. NASIA-SCH-2024-0819"
-                            value={nasiaLicence}
-                            onChange={(e) => setNasiaLicence(e.target.value.toUpperCase())}
-                            className="font-mono text-xs bg-slate-50 uppercase"
-                            required
-                          />
-                          <p className="text-[10px] text-slate-500">
-                            Verified against National Inspectorate Board / NaSIA regulatory records in background.
-                          </p>
-                        </div>
-                      </div>
-                    )}
+                  <div className="space-y-1">
+                    <Label className="text-xs font-bold text-slate-700">Organization</Label>
+                    <Input
+                      placeholder="e.g. Wesley Girls High School"
+                      value={schoolName}
+                      onChange={(e) => setSchoolName(e.target.value)}
+                      className="text-xs bg-slate-50"
+                      required
+                    />
                   </div>
 
-                  <Button type="submit" className="w-full bg-[#5B3E96] hover:bg-[#422D70] text-white font-bold text-xs py-4 rounded-xl mt-2">
-                    Create Self-Service Examiner Account
+                  <div className="space-y-1">
+                    <Label className="text-xs font-bold text-slate-700">NaSIA Code</Label>
+                    <Input
+                      placeholder="e.g. NASIA-SCH-2024-0819"
+                      value={nasiaLicence}
+                      onChange={(e) => setNasiaLicence(e.target.value.toUpperCase())}
+                      className="font-mono text-xs bg-slate-50 uppercase"
+                      required
+                    />
+                  </div>
+
+                  <Button type="submit" disabled={isVerifyingRegulatory} className="w-full bg-[#5B3E96] hover:bg-[#422D70] text-white font-bold text-xs py-4 rounded-xl mt-2">
+                    {isVerifyingRegulatory ? "Verifying..." : "Create Account"}
                   </Button>
                 </form>
               )}
