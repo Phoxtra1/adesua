@@ -1,32 +1,32 @@
-import { callAdminFn } from "@/lib/store";
+import { callAdminFn } from "@/lib/edgeFn";
 
 export interface StripeCheckoutInit {
   checkout_url: string;
   session_id: string;
 }
 
-/** Initiates Stripe hosted checkout session via Edge API */
+/** Initiates Stripe hosted checkout session via Edge API using canonical USD price */
 export async function startStripeCheckout(input: {
   plan?: string;
   amountUsd?: number;
+  itemType?: string;
+  itemId?: string;
+  itemTitle?: string;
   email?: string;
 }): Promise<StripeCheckoutInit> {
-  try {
-    const res = await callAdminFn<StripeCheckoutInit>("stripe-checkout", {
-      action: "init",
-      plan: input.plan,
-      amount_usd: input.amountUsd,
-      email: input.email,
-      cancel_url: window.location.href,
-      success_url: `${window.location.origin}/dashboard/subscription?status=success`,
-    });
-    if (res?.checkout_url) return res;
-  } catch {
-    // Fallback URL for sandbox demo
-  }
+  const res = await callAdminFn<StripeCheckoutInit>("stripe-checkout", {
+    action: "init",
+    plan: input.plan,
+    amount_usd: input.amountUsd,
+    item_type: input.itemType,
+    item_id: input.itemId,
+    item_title: input.itemTitle,
+    email: input.email,
+    cancel_url: `${window.location.origin}/dashboard/subscription`,
+    success_url: `${window.location.origin}/dashboard/subscription?status=success`,
+  });
 
-  return {
-    checkout_url: `https://checkout.stripe.com/c/pay/demo_${Math.random().toString(36).substring(2, 10)}`,
-    session_id: `cs_test_${Math.random().toString(36).substring(2, 10)}`,
-  };
+  if (res?.checkout_url) return res;
+
+  throw new Error("Stripe checkout failed to return a checkout URL.");
 }

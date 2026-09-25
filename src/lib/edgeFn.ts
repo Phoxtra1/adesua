@@ -12,9 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
  */
 
 /** Appwrite function id -> managed cloud function name. */
-const NAME_ALIASES: Record<string, string> = {
-  "sikasem-checkout": "paystack-checkout",
-};
+const NAME_ALIASES: Record<string, string> = {};
 
 export async function callCloudFn<T>(name: string, body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke(name, { body: body ?? {} });

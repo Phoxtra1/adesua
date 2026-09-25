@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
 import { useExaminer } from "@/lib/examinerStore";
-import { usePaystackCheckout } from "@/hooks/usePaystackCheckout";
+import { usePaymentCheckout } from "@/hooks/usePaymentCheckout";
 import { getQuote, Quote } from "@/lib/paystack";
 import { formatMoney } from "@/lib/pricing";
 import { ExaminerLayout } from "@/components/examiner/ExaminerLayout";
@@ -10,11 +10,6 @@ import { Badge } from "@/components/ui/badge";
 import {
   CreditCard,
   CheckCircle2,
-  Calendar,
-  Building2,
-  ShieldCheck,
-  Zap,
-  Lock,
   Sparkles,
   Loader2,
 } from "lucide-react";
@@ -45,7 +40,7 @@ export default function ExaminerSubscriptions() {
     };
   }, []);
 
-  const { initiateSikasem, dialog: paystackDialog } = usePaystackCheckout({
+  const { initiatePayment, dialog: checkoutDialog } = usePaymentCheckout({
     onSuccess: (ref, target) => {
       if (currentOrg && target?.itemId?.startsWith("EXAMINER_SUB_")) {
         const plan = target.itemId.includes("PREMIUM") ? "term_premium" : "term_standard";
@@ -77,10 +72,10 @@ export default function ExaminerSubscriptions() {
   const standardFormatted = formatMoney(standardLocal, currency);
   const premiumFormatted = formatMoney(premiumLocal, currency);
 
-  const handleSubscribePlan = (plan: "term_standard" | "term_premium", priceUsd: number, localAmount: number) => {
+  const handleProceedToPayment = (plan: "term_standard" | "term_premium", priceUsd: number, localAmount: number) => {
     if (!currentOrg) return;
 
-    initiateSikasem({
+    initiatePayment({
       amountUsd: priceUsd,
       amountLocal: localAmount,
       currency,
@@ -88,14 +83,13 @@ export default function ExaminerSubscriptions() {
       itemId: `EXAMINER_SUB_${plan.toUpperCase()}`,
       title: `Examiner ${plan === "term_premium" ? "Term Premium" : "Term Standard"} Subscription`,
       subtitle: "1 Academic Term Subscription",
-      periodUnit: "/ term",
     });
   };
 
   return (
     <ExaminerLayout
       title="School Organization Term Subscriptions"
-      subtitle="Term & Semester billing connected to Adesua's Paystack payment infrastructure"
+      subtitle="Term & Semester billing via Card (Stripe) or Mobile Money (Paystack)"
     >
       <div className="max-w-4xl mx-auto space-y-6 text-left">
         {testMode && (
@@ -104,7 +98,7 @@ export default function ExaminerSubscriptions() {
             <div>
               <h4 className="font-bold text-xs">🧪 Test Mode Enabled Platform-Wide</h4>
               <p className="text-[11px] text-purple-800">
-                All term subscriptions, scanning queues, and marking tools are fully unlocked for evaluation without requiring Paystack billing.
+                All term subscriptions, scanning queues, and marking tools are fully unlocked for evaluation without requiring billing.
               </p>
             </div>
           </div>
@@ -154,9 +148,9 @@ export default function ExaminerSubscriptions() {
             </div>
 
             <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase block">Paystack Reference</span>
+              <span className="text-[10px] font-bold text-slate-400 uppercase block">Payment Reference</span>
               <span className="font-mono text-purple-700 font-bold block truncate">
-                {currentSub?.paymentRef || "PAYSTACK_REF_981273"}
+                {currentSub?.paymentRef || "REF_981273"}
               </span>
             </div>
           </div>
@@ -204,12 +198,12 @@ export default function ExaminerSubscriptions() {
             <Button
               disabled={loadingQuote}
               className="w-full bg-[#5B3E96] hover:bg-[#422D70] text-white font-bold text-xs py-4 rounded-xl shadow-md"
-              onClick={() => handleSubscribePlan("term_standard", STANDARD_USD, standardLocal)}
+              onClick={() => handleProceedToPayment("term_standard", STANDARD_USD, standardLocal)}
             >
               {loadingQuote ? (
                 <Loader2 className="h-4 w-4 animate-spin mx-auto" />
               ) : (
-                `Subscribe Term Standard (${standardFormatted})`
+                `Proceed to Payment (${standardFormatted})`
               )}
             </Button>
           </div>
@@ -254,19 +248,19 @@ export default function ExaminerSubscriptions() {
             <Button
               disabled={loadingQuote}
               className="w-full bg-[#5B3E96] hover:bg-[#422D70] text-white font-bold text-xs py-4 rounded-xl shadow-md"
-              onClick={() => handleSubscribePlan("term_premium", PREMIUM_USD, premiumLocal)}
+              onClick={() => handleProceedToPayment("term_premium", PREMIUM_USD, premiumLocal)}
             >
               {loadingQuote ? (
                 <Loader2 className="h-4 w-4 animate-spin mx-auto" />
               ) : (
-                `Subscribe Term Premium (${premiumFormatted})`
+                `Proceed to Payment (${premiumFormatted})`
               )}
             </Button>
           </div>
         </div>
       </div>
 
-      {paystackDialog}
+      {checkoutDialog}
     </ExaminerLayout>
   );
 }
