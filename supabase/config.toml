@@ -43,3 +43,6 @@ verify_jwt = false
 
 [functions.paystack-health]
 verify_jwt = false
+
+[functions.stripe-checkout]
+verify_jwt = false
