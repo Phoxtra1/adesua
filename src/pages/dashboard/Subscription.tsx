@@ -43,13 +43,18 @@ export default function UserSubscription() {
     return `${name} — active subscription`;
   };
 
-  const handleProceedToPayment = (planKey: PlanKey, displayAmount: number, displayCurrency: string, planName: string) => {
-    const canonicalUsd = planKey === "basic" ? 6.99 : planKey === "growth" ? 12.99 : 19.99;
+  const handleProceedToPayment = (
+    planKey: PlanKey,
+    displayAmount: number,
+    displayCurrency: string,
+    planName: string,
+    payableUsd: number
+  ) => {
     initiatePayment({
       plan: planKey,
       title: `Adesua ${planName}`,
       subtitle: `${planName} Subscription Plan`,
-      amountUsd: canonicalUsd,
+      amountUsd: payableUsd,
       amountLocal: displayAmount,
       currency: displayCurrency,
     });
@@ -117,7 +122,13 @@ function PlanCard({
   quote: Quote | null;
   loadingQuote: boolean;
   isRenewal: boolean;
-  onProceedToPayment: (planKey: PlanKey, displayAmount: number, displayCurrency: string, planName: string) => void;
+  onProceedToPayment: (
+    planKey: PlanKey,
+    displayAmount: number,
+    displayCurrency: string,
+    planName: string,
+    payableUsd: number
+  ) => void;
 }) {
   const { evaluation: discount } = useDiscount({
     product: "CAREER_DEVELOPMENT",
@@ -205,7 +216,7 @@ function PlanCard({
               : "bg-[#092C4C] hover:bg-[#00C3F7] hover:text-[#092C4C] text-white shadow-sm"
           }`}
           disabled={isCurrent || loadingQuote}
-          onClick={() => onProceedToPayment(plan.key as PlanKey, displayAmount, displayCurrency, plan.name)}
+          onClick={() => onProceedToPayment(plan.key as PlanKey, displayAmount, displayCurrency, plan.name, payableUsd)}
         >
           {isCurrent ? (
             "Active Plan"

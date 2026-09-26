@@ -221,10 +221,21 @@ export default function ExaminerDashboard() {
             <CreditCard className="h-4 w-4 text-purple-600" />
           </div>
           <div className="text-lg font-serif font-extrabold text-slate-900 capitalize">
-            {currentOrg?.subscriptionPlan?.replace("_", " ") || "Term Standard"}
+            {currentSub?.plan
+              ? currentSub.plan.replace("_", " ")
+              : currentOrg?.subscriptionPlan && currentOrg.subscriptionPlan !== "none"
+              ? currentOrg.subscriptionPlan.replace("_", " ")
+              : "No Active Plan"}
           </div>
           <p className="text-[11px] text-slate-500">
-            Status: <span className="text-emerald-700 font-bold uppercase">Active</span>
+            Status:{" "}
+            {currentSub?.status === "active" || currentOrg?.subscriptionStatus === "active" ? (
+              <span className="text-emerald-700 font-bold uppercase">Active</span>
+            ) : currentSub?.status === "expired" || currentOrg?.subscriptionStatus === "expired" ? (
+              <span className="text-rose-700 font-bold uppercase">Expired</span>
+            ) : (
+              <span className="text-amber-700 font-bold uppercase">Pending Subscription</span>
+            )}
           </p>
         </div>
       </div>

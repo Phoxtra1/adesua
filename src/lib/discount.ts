@@ -51,7 +51,42 @@ export async function evaluateDiscount(params: {
       .eq("product", product)
       .eq("is_active", true);
 
-    if (error || !promos || promos.length === 0) {
+    let promoList: Promotion[] = (promos as unknown as Promotion[]) || [];
+
+    // Fallback default promotions ONLY if query error occurred or table unreachable
+    if (error && promoList.length === 0) {
+      if (product === "EXAMINER") {
+        promoList = [
+          {
+            id: "promo-examiner-initial",
+            code: "EXAMINER_INITIAL",
+            title: "Examiner Launch Promotion",
+            product: "EXAMINER",
+            is_active: true,
+            discount_percent: 34,
+            eligibility_type: "everyone",
+            first_period_only: true,
+            renewal_behavior: "normal_price",
+          },
+        ];
+      } else if (product === "CAREER_DEVELOPMENT") {
+        promoList = [
+          {
+            id: "promo-career-initial",
+            code: "CAREER_INITIAL",
+            title: "Career Development Launch Promotion",
+            product: "CAREER_DEVELOPMENT",
+            is_active: true,
+            discount_percent: 50,
+            eligibility_type: "everyone",
+            first_period_only: true,
+            renewal_behavior: "normal_price",
+          },
+        ];
+      }
+    }
+
+    if (promoList.length === 0) {
       return {
         applicable: false,
         originalPrice,
@@ -62,7 +97,7 @@ export async function evaluateDiscount(params: {
       };
     }
 
-    const promo = promos[0] as unknown as Promotion;
+    const promo = promoList[0];
 
     // Check date bounds
     const now = new Date();

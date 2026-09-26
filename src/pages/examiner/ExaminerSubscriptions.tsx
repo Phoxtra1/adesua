@@ -152,16 +152,26 @@ export default function ExaminerSubscriptions() {
                 ? new Date(currentSub.periodEnd)
                 : null;
               const isExpired = subEnd ? now >= subEnd : false;
-              const effectiveStatus = isExpired
+              const hasSubRecord = Boolean(
+                currentSub ||
+                  (currentOrg?.subscriptionStatus &&
+                    currentOrg.subscriptionStatus !== "none" &&
+                    currentOrg.subscriptionStatus !== "pending")
+              );
+              const effectiveStatus = !hasSubRecord
+                ? "NO ACTIVE PLAN"
+                : isExpired
                 ? "EXPIRED"
-                : currentSub?.status?.toUpperCase() || currentOrg?.subscriptionStatus?.toUpperCase() || "ACTIVE";
+                : currentSub?.status?.toUpperCase() || currentOrg?.subscriptionStatus?.toUpperCase() || "PENDING";
 
               return (
                 <Badge
                   className={
                     effectiveStatus === "ACTIVE"
                       ? "bg-emerald-100 text-emerald-800 border-none font-bold text-xs px-3 py-1"
-                      : "bg-rose-100 text-rose-800 border-none font-bold text-xs px-3 py-1"
+                      : effectiveStatus === "EXPIRED"
+                      ? "bg-rose-100 text-rose-800 border-none font-bold text-xs px-3 py-1"
+                      : "bg-amber-100 text-amber-800 border-none font-bold text-xs px-3 py-1"
                   }
                 >
                   STATUS: {effectiveStatus}
@@ -170,28 +180,47 @@ export default function ExaminerSubscriptions() {
             })()}
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3 text-xs">
-            <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase block">Subscribed Plan</span>
-              <span className="font-bold text-slate-900 capitalize text-sm block">
-                {currentSub?.plan?.replace("_", " ") || "Term Standard"}
-              </span>
-            </div>
+          {currentSub || currentOrg?.subscriptionStatus === "active" ? (
+            <div className="grid gap-4 sm:grid-cols-3 text-xs">
+              <div>
+                <span className="text-[10px] font-bold text-slate-400 uppercase block">Subscribed Plan</span>
+                <span className="font-bold text-slate-900 capitalize text-sm block">
+                  {(currentSub?.plan || currentOrg?.subscriptionPlan || "Term Standard").replace("_", " ")}
+                </span>
+              </div>
 
-            <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase block">Term Coverage Period</span>
-              <span className="font-medium text-slate-800 block">
-                {currentSub?.periodStart ? new Date(currentSub.periodStart).toLocaleDateString() : "2026-01-10"} — {currentSub?.periodEnd ? new Date(currentSub.periodEnd).toLocaleDateString() : "2026-05-30"}
-              </span>
-            </div>
+              <div>
+                <span className="text-[10px] font-bold text-slate-400 uppercase block">Term Coverage Period</span>
+                <span className="font-medium text-slate-800 block">
+                  {currentSub?.periodStart
+                    ? new Date(currentSub.periodStart).toLocaleDateString()
+                    : currentOrg?.subscriptionStart
+                    ? new Date(currentOrg.subscriptionStart).toLocaleDateString()
+                    : "N/A"}{" "}
+                  —{" "}
+                  {currentSub?.periodEnd
+                    ? new Date(currentSub.periodEnd).toLocaleDateString()
+                    : currentOrg?.subscriptionEnd
+                    ? new Date(currentOrg.subscriptionEnd).toLocaleDateString()
+                    : "N/A"}
+                </span>
+              </div>
 
-            <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase block">Payment Reference</span>
-              <span className="font-mono text-purple-700 font-bold block truncate">
-                {currentSub?.paymentRef || "REF_981273"}
-              </span>
+              <div>
+                <span className="text-[10px] font-bold text-slate-400 uppercase block">Payment Reference</span>
+                <span className="font-mono text-purple-700 font-bold block truncate">
+                  {currentSub?.paymentRef || "N/A"}
+                </span>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200/80 text-xs space-y-1">
+              <span className="font-bold text-amber-900 block">No Active School Subscription</span>
+              <p className="text-amber-800">
+                Your school account currently has no active term subscription. Select a term plan below to unlock full operational examination tools, scanning, and marking queues.
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Available Term Billing Plans */}
@@ -265,7 +294,7 @@ export default function ExaminerSubscriptions() {
             <Button
               disabled={loadingQuote}
               className="w-full bg-[#5B3E96] hover:bg-[#422D70] text-white font-bold text-xs py-4 rounded-xl shadow-md"
-              onClick={() => handleProceedToPayment("term_standard", STANDARD_USD, standardLocal)}
+              onClick={() => handleProceedToPayment("term_standard", standardUsdPayable, standardLocal)}
             >
               {loadingQuote ? (
                 <Loader2 className="h-4 w-4 animate-spin mx-auto" />
@@ -344,7 +373,7 @@ export default function ExaminerSubscriptions() {
             <Button
               disabled={loadingQuote}
               className="w-full bg-[#5B3E96] hover:bg-[#422D70] text-white font-bold text-xs py-4 rounded-xl shadow-md"
-              onClick={() => handleProceedToPayment("term_premium", PREMIUM_USD, premiumLocal)}
+              onClick={() => handleProceedToPayment("term_premium", premiumUsdPayable, premiumLocal)}
             >
               {loadingQuote ? (
                 <Loader2 className="h-4 w-4 animate-spin mx-auto" />
