@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { appwrite, Query } from "@/lib/appwrite";
 
 export interface Promotion {
   id: string;
@@ -30,6 +31,43 @@ export interface DiscountEvaluation {
   reason?: string;
 }
 
+const DEFAULT_PROMOTIONS: Promotion[] = [
+  {
+    id: "promo-examiner-initial",
+    code: "EXAMINER_INITIAL",
+    title: "Examiner Launch Promotion",
+    product: "EXAMINER",
+    is_active: true,
+    discount_percent: 34,
+    eligibility_type: "everyone",
+    target_institution_ids: [],
+    target_user_ids: [],
+    start_date: null,
+    end_date: null,
+    max_redemptions: null,
+    current_redemptions: 0,
+    first_period_only: true,
+    renewal_behavior: "normal_price",
+  },
+  {
+    id: "promo-career-initial",
+    code: "CAREER_INITIAL",
+    title: "Career Development Launch Promotion",
+    product: "CAREER_DEVELOPMENT",
+    is_active: true,
+    discount_percent: 50,
+    eligibility_type: "everyone",
+    target_institution_ids: [],
+    target_user_ids: [],
+    start_date: null,
+    end_date: null,
+    max_redemptions: null,
+    current_redemptions: 0,
+    first_period_only: true,
+    renewal_behavior: "normal_price",
+  },
+];
+
 /**
  * Client-side evaluation helper for instant UI feedback ("Original price: $150", "Discount: 34%", "You pay: $99").
  * Note: Authoritative evaluation is ALWAYS performed on the backend before payment initialization.
@@ -45,13 +83,60 @@ export async function evaluateDiscount(params: {
   const { product, originalPrice, userId, adesuaId, organizationId, isRenewal } = params;
 
   try {
-    const { data: promos, error } = await supabase
-      .from("promotions")
-      .select("*")
-      .eq("product", product)
-      .eq("is_active", true);
+    let promoList: Promotion[] | null = null;
 
-    if (error || !promos || promos.length === 0) {
+    // Try Supabase first
+    try {
+      const { data: promos, error } = await supabase
+        .from("promotions")
+        .select("*")
+        .eq("product", product)
+        .eq("is_active", true);
+
+      if (!error && promos) {
+        promoList = promos as unknown as Promotion[];
+      }
+    } catch {
+      /* fall through */
+    }
+
+    // Fall back to Appwrite documents if Supabase query failed
+    if (promoList === null) {
+      try {
+        const apRes = await appwrite.listDocuments("promotions", [
+          Query.equal("product", product),
+          Query.equal("is_active", true),
+        ]);
+        if (apRes && Array.isArray(apRes.documents)) {
+          promoList = apRes.documents.map((doc: any) => ({
+            id: doc.$id,
+            code: doc.code || doc.$id,
+            title: doc.title,
+            product: doc.product,
+            is_active: doc.is_active ?? true,
+            discount_percent: Number(doc.discount_percent || 0),
+            eligibility_type: doc.eligibility_type || "everyone",
+            target_institution_ids: doc.target_institution_ids || [],
+            target_user_ids: doc.target_user_ids || [],
+            start_date: doc.start_date || null,
+            end_date: doc.end_date || null,
+            max_redemptions: doc.max_redemptions || null,
+            current_redemptions: doc.current_redemptions || 0,
+            first_period_only: doc.first_period_only ?? true,
+            renewal_behavior: doc.renewal_behavior || "normal_price",
+          }));
+        }
+      } catch {
+        /* fall through */
+      }
+    }
+
+    // Fall back to initial product defaults if query failed to connect
+    if (promoList === null) {
+      promoList = DEFAULT_PROMOTIONS.filter((p) => p.product === product && p.is_active);
+    }
+
+    if (!promoList || promoList.length === 0) {
       return {
         applicable: false,
         originalPrice,
@@ -62,7 +147,7 @@ export async function evaluateDiscount(params: {
       };
     }
 
-    const promo = promos[0] as unknown as Promotion;
+    const promo = promoList[0];
 
     // Check date bounds
     const now = new Date();
