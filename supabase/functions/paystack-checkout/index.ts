@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { evaluateBackendDiscount, recordPromotionRedemption } from "../_shared/discount.ts";
 
 /**
  * Paystack checkout gateway.
@@ -124,14 +125,38 @@ Deno.serve(async (req) => {
     const currency: Currency = COUNTRY_CURRENCY[country] ?? DEFAULT_MERCHANT_CURRENCY;
     const rate = await usdRate(currency);
 
+    const admin = createClient(url, service);
+
     if (action === "quote") {
-      const amountUsd = Number(body.amount_usd ?? 0);
+      const originalAmountUsd = Number(body.amount_usd ?? 0);
+      const itemType = typeof body.item_type === "string" ? body.item_type : null;
+      const organizationId = typeof body.organization_id === "string" ? body.organization_id : null;
+      const userId = typeof body.user_id === "string" ? body.user_id : null;
+      const adesuaId = typeof body.adesua_id === "string" ? body.adesua_id : null;
+      const productCategory: 'EXAMINER' | 'CAREER_DEVELOPMENT' = itemType === "examiner_sub" ? "EXAMINER" : "CAREER_DEVELOPMENT";
+
+      let discountRes = null;
+      if (originalAmountUsd > 0) {
+        discountRes = await evaluateBackendDiscount(admin, {
+          product: productCategory,
+          originalPrice: originalAmountUsd,
+          userId,
+          adesuaId,
+          organizationId,
+        });
+      }
+
+      const finalAmountUsd = (discountRes && discountRes.applicable) ? discountRes.finalAmount : originalAmountUsd;
+
       return json({
         country,
         currency,
         rate,
-        amount_usd: amountUsd,
-        amount_local: roundLocal(amountUsd * rate, currency),
+        amount_usd: finalAmountUsd,
+        original_amount_usd: originalAmountUsd,
+        discount_applied: discountRes?.applicable ?? false,
+        discount_percent: discountRes?.discountPercent ?? 0,
+        amount_local: roundLocal(finalAmountUsd * rate, currency),
         plan_quotes: Object.fromEntries(
           Object.entries(PLAN_PRICE_USD).map(([k, v]) => [
             k,
@@ -198,11 +223,8 @@ Deno.serve(async (req) => {
       return json({ country: targetCountry, banks });
     }
 
-    // ---- everything below requires a signed-in learner ----
-    // The platform signs learners in through Appwrite, so a Supabase JWT may be
-    // absent. In that case we verify the caller against Appwrite instead.
+    // Auth verification
     const authHeader = req.headers.get("Authorization") ?? "";
-
     let user: { id: string; email: string | null } | null = null;
 
     if (authHeader) {
@@ -222,15 +244,6 @@ Deno.serve(async (req) => {
       const databaseId = Deno.env.get("APPWRITE_DATABASE_ID") || "adesua-db";
 
       if ((!appwriteUserId && !adesuaId) || !endpoint || !project || !apiKey) {
-        console.error("appwrite auth preconditions missing", {
-          hasUserId: !!appwriteUserId,
-          hasAdesuaId: !!adesuaId,
-          hasEndpoint: !!endpoint,
-          hasProject: !!project,
-          hasKey: !!apiKey,
-        });
-        // Still allow the request through using the body identity so a missing
-        // env var does not block a clearly-identified learner from checking out.
         if (appwriteUserId || adesuaId) {
           user = { id: appwriteUserId || adesuaId, email: typeof body.email === "string" ? body.email.trim() : null };
         }
@@ -241,8 +254,6 @@ Deno.serve(async (req) => {
           "Content-Type": "application/json",
         };
 
-        // Learners are represented by a profile document; some accounts also
-        // have an Appwrite auth account. Either one identifies the buyer.
         if (appwriteUserId) {
           try {
             const res = await fetch(
@@ -281,8 +292,6 @@ Deno.serve(async (req) => {
             if (res.ok) {
               const u = await res.json();
               user = { id: u.$id, email: typeof u.email === "string" ? u.email : null };
-            } else {
-              console.error("appwrite user lookup rejected", res.status, (await res.text()).slice(0, 300));
             }
           } catch (e) {
             console.error("appwrite user lookup threw", String(e));
@@ -291,8 +300,6 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Accounts created before the Appwrite move still live in the platform
-    // database and are identified by their Adesua ID.
     if (!user) {
       const appwriteUserId = typeof body.appwrite_user_id === "string" ? body.appwrite_user_id.trim() : "";
       const adesuaId = typeof body.adesua_id === "string" ? body.adesua_id.trim() : "";
@@ -319,8 +326,6 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Never block checkout with a sign-in wall: fall back to the learner's
-    // Adesua ID / profile id sent by the app. Payment is verified with Paystack.
     if (!user) {
       const fallbackId =
         (typeof body.adesua_id === "string" && body.adesua_id.trim()) ||
@@ -329,12 +334,7 @@ Deno.serve(async (req) => {
       user = { id: fallbackId, email: null };
     }
 
-    /** Supabase tables key on auth UUIDs; Appwrite IDs are skipped for writes. */
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(user.id);
-
-    const admin = createClient(url, service);
-
-
 
     if (action === "init") {
       if (!paystackKey) {
@@ -345,13 +345,32 @@ Deno.serve(async (req) => {
       const plan = purchaseType === "plan" ? (String(body.plan) as Plan) : null;
       if (plan && !PLANS.includes(plan)) return json({ error: "invalid plan" }, 400);
 
-      const amountUsd =
+      const originalAmountUsd =
         plan && plan !== "none"
           ? PLAN_PRICE_USD[plan as Exclude<Plan, "none">]
           : Number(body.amount_usd ?? 0);
-      if (!Number.isFinite(amountUsd) || amountUsd <= 0) {
+      if (!Number.isFinite(originalAmountUsd) || originalAmountUsd <= 0) {
         return json({ error: "This item has no price configured." }, 400);
       }
+
+      const itemType = typeof body.item_type === "string" ? body.item_type : null;
+      const organizationId = typeof body.organization_id === "string" ? body.organization_id : null;
+      const adesuaId = typeof body.adesua_id === "string" ? body.adesua_id : null;
+      const isRenewal = Boolean(body.is_renewal);
+
+      const productCategory: 'EXAMINER' | 'CAREER_DEVELOPMENT' = itemType === "examiner_sub" ? "EXAMINER" : "CAREER_DEVELOPMENT";
+
+      // Authoritative Backend Discount Evaluation
+      const discountRes = await evaluateBackendDiscount(admin, {
+        product: productCategory,
+        originalPrice: originalAmountUsd,
+        userId: user.id,
+        adesuaId,
+        organizationId,
+        isRenewal,
+      });
+
+      const finalAmountUsd = discountRes.applicable ? discountRes.finalAmount : originalAmountUsd;
 
       const reference = `ADS-${crypto.randomUUID().replace(/-/g, "").slice(0, 18)}`;
 
@@ -365,8 +384,6 @@ Deno.serve(async (req) => {
           ).data
         : null;
 
-      // Learner accounts use synthetic @adesua.internal logins, which Paystack
-      // rejects. Only a real, routable email may be sent to the gateway.
       const isReal = (v: unknown): v is string =>
         typeof v === "string" &&
         /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v.trim()) &&
@@ -381,14 +398,11 @@ Deno.serve(async (req) => {
             ? (user.email as string)
             : `${String(user.id).toLowerCase().replace(/[^a-z0-9-]/g, "")}@pay.adesua.app`;
 
-      // Remember the billing email so we only ask once.
       if (isUuid && isReal(provided) && provided !== profile?.email) {
         await admin.from("profiles").update({ email: provided }).eq("id", user.id);
       }
 
-
       const selectedPaymentMethod = typeof body.payment_method === "string" ? body.payment_method.trim() : null;
-      // When user selected Mobile Money in Sikasem selector, route strictly to Mobile Money channel.
       let paystackChannels: string[] | undefined;
       if (selectedPaymentMethod === "mobile_money") {
         paystackChannels = ["mobile_money"];
@@ -401,7 +415,7 @@ Deno.serve(async (req) => {
           ? body.callback_url
           : undefined;
 
-      const metadata = {
+      const metadata: Record<string, unknown> = {
         user_id: user.id,
         name: profile?.name ?? "",
         purchase_type: purchaseType,
@@ -410,11 +424,21 @@ Deno.serve(async (req) => {
         item_id: body.item_id ?? null,
         item_title: body.item_title ?? null,
         organization_id: body.organization_id ?? null,
-        amount_usd: amountUsd,
+        original_amount_usd: originalAmountUsd,
+        amount_usd: finalAmountUsd,
         payment_method: selectedPaymentMethod,
       };
 
-      // Build prioritized list of candidate currencies to try against Paystack
+      if (discountRes.applicable && discountRes.promotionId) {
+        metadata.promo_id = discountRes.promotionId;
+        metadata.promo_title = discountRes.promotionName || "";
+        metadata.promo_product = productCategory;
+        metadata.promo_eligibility = discountRes.eligibilityType || "";
+        metadata.promo_original_price = originalAmountUsd;
+        metadata.promo_percent = discountRes.discountPercent;
+        metadata.promo_discount_amount = discountRes.discountAmount;
+      }
+
       const candidateCurrencies: Currency[] = Array.from(
         new Set<Currency>([
           currency,
@@ -428,14 +452,13 @@ Deno.serve(async (req) => {
       );
 
       let targetCurrency: string = currency;
-      let targetAmountLocal: number = roundLocal(amountUsd * rate, currency);
+      let targetAmountLocal: number = roundLocal(finalAmountUsd * rate, currency);
       let targetRate: number = rate;
       let initRes: { ok: boolean; status: number; data: any } | null = null;
 
-      // Iterate candidate currencies until Paystack accepts one for this merchant key
       for (const cand of candidateCurrencies) {
         const candRate = await usdRate(cand);
-        const candAmountLocal = roundLocal(amountUsd * candRate, cand);
+        const candAmountLocal = roundLocal(finalAmountUsd * candRate, cand);
         const candPaystackAmount = toSubunits(candAmountLocal);
 
         const payload: Record<string, unknown> = {
@@ -461,8 +484,6 @@ Deno.serve(async (req) => {
         let res = await send(payload);
         let data = await res.json().catch(() => null);
 
-        // Some merchant accounts do not have every channel switched on. Rather
-        // than failing the sale, open the checkout with the channels that are.
         if (
           (!res.ok || !data?.status) &&
           payload.channels &&
@@ -488,24 +509,19 @@ Deno.serve(async (req) => {
         }
 
         initRes = { ok: false, status: res.status, data };
-
         const msg = String(data?.message ?? "").toLowerCase();
         const isUnsupportedCurrency =
           msg.includes("currency") || msg.includes("not supported") || msg.includes("merchant");
 
-        // If it's a currency mismatch error, continue to the next candidate currency.
-        // If it's another error (e.g. invalid email, invalid API key), stop retrying.
         if (!isUnsupportedCurrency) {
           break;
         }
       }
 
-      // Final fallback: if all explicit currency parameters failed due to merchant settings,
-      // attempt without sending 'currency' field so Paystack defaults to merchant's primary currency
       if (!initRes?.ok) {
         const fallbackCurrency = DEFAULT_MERCHANT_CURRENCY;
         const fallbackRate = await usdRate(fallbackCurrency);
-        const fallbackAmountLocal = roundLocal(amountUsd * fallbackRate, fallbackCurrency);
+        const fallbackAmountLocal = roundLocal(finalAmountUsd * fallbackRate, fallbackCurrency);
         const fallbackPaystackAmount = toSubunits(fallbackAmountLocal);
 
         const payload: Record<string, unknown> = {
@@ -561,7 +577,7 @@ Deno.serve(async (req) => {
         item_type: body.item_type ?? null,
         item_id: body.item_id ? String(body.item_id) : null,
         item_title: body.item_title ?? null,
-        amount_usd: amountUsd,
+        amount_usd: finalAmountUsd,
         amount_local: targetAmountLocal,
         currency: targetCurrency,
         fx_rate: targetRate,
@@ -575,7 +591,10 @@ Deno.serve(async (req) => {
         reference,
         currency: targetCurrency,
         amount_local: targetAmountLocal,
-        amount_usd: amountUsd,
+        amount_usd: finalAmountUsd,
+        original_amount_usd: originalAmountUsd,
+        discount_applied: discountRes.applicable,
+        discount_percent: discountRes.discountPercent,
         fx_rate: targetRate,
         country,
       });
@@ -587,8 +606,6 @@ Deno.serve(async (req) => {
       if (!reference) return json({ error: "missing reference" }, 400);
 
       if (!isUuid) {
-        // Appwrite-authenticated learner: the payment ledger lives in Appwrite,
-        // so we only confirm the transaction with Paystack here.
         const res = await fetch(
           `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
           { headers: { Authorization: `Bearer ${paystackKey}` } },
@@ -602,6 +619,23 @@ Deno.serve(async (req) => {
           });
         }
         const meta = payload?.data?.metadata ?? {};
+
+        if (meta.promo_id) {
+          await recordPromotionRedemption(admin, {
+            promotionId: meta.promo_id,
+            promotionName: meta.promo_title,
+            product: meta.promo_product === "EXAMINER" ? "EXAMINER" : "CAREER_DEVELOPMENT",
+            userId: meta.user_id || null,
+            schoolId: meta.organization_id || null,
+            eligibilityType: meta.promo_eligibility,
+            originalPrice: Number(meta.promo_original_price || 0),
+            discountPercent: Number(meta.promo_percent || 0),
+            discountAmount: Number(meta.promo_discount_amount || 0),
+            finalAmount: Number(meta.amount_usd || 0),
+            paymentProvider: "paystack",
+          });
+        }
+
         return json({
           status: "success",
           plan: meta.plan ?? null,
@@ -640,6 +674,23 @@ Deno.serve(async (req) => {
         return json({ status, message: payload?.data?.gateway_response ?? "Payment not completed." });
       }
 
+      const meta = payload?.data?.metadata ?? {};
+      if (meta.promo_id) {
+        await recordPromotionRedemption(admin, {
+          promotionId: meta.promo_id,
+          promotionName: meta.promo_title,
+          product: meta.promo_product === "EXAMINER" ? "EXAMINER" : "CAREER_DEVELOPMENT",
+          userId: user.id,
+          schoolId: record.raw?.metadata?.organization_id || body.organization_id || null,
+          eligibilityType: meta.promo_eligibility,
+          originalPrice: Number(meta.promo_original_price || record.amount_usd || 0),
+          discountPercent: Number(meta.promo_percent || 0),
+          discountAmount: Number(meta.promo_discount_amount || 0),
+          finalAmount: Number(record.amount_usd || 0),
+          paymentProvider: "paystack",
+        });
+      }
+
       if (record.item_type === "examiner_sub" && record.item_id) {
         const planKey = record.item_id.includes("PREMIUM") ? "term_premium" : "term_standard";
         const orgId = record.raw?.metadata?.organization_id || body.organization_id;
@@ -649,7 +700,6 @@ Deno.serve(async (req) => {
           endDate.setMonth(endDate.getMonth() + 4);
           const endIso = endDate.toISOString();
 
-          // Write to Appwrite examiner_organizations & examiner_subscriptions via bridge or direct if needed
           const endpoint = Deno.env.get("APPWRITE_ENDPOINT")?.replace(/\/+$/, "");
           const project = Deno.env.get("APPWRITE_PROJECT_ID");
           const apiKey = Deno.env.get("APPWRITE_API_KEY");
@@ -662,7 +712,6 @@ Deno.serve(async (req) => {
               "Content-Type": "application/json",
             };
 
-            // Update examiner_organizations document
             try {
               const orgRes = await fetch(`${endpoint}/databases/${databaseId}/collections/examiner_organizations/documents/${encodeURIComponent(orgId)}`, { headers });
               if (orgRes.ok) {
@@ -694,7 +743,6 @@ Deno.serve(async (req) => {
               console.error("Failed to update examiner_organization in Appwrite during payment verification:", e);
             }
 
-            // Create examiner_subscriptions document
             try {
               const subId = `SUB-${crypto.randomUUID()}`;
               const subDoc = {
@@ -772,7 +820,6 @@ Deno.serve(async (req) => {
             .maybeSingle();
 
           if (!existingComm) {
-            // Determine actual paid currency & verified transaction amount directly from Paystack
             const verifiedCurrency = String(payload?.data?.currency || record?.currency || "GHS").toUpperCase();
             const verifiedAmount = Number(
               payload?.data?.amount

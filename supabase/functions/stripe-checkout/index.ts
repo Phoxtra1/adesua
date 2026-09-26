@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { evaluateBackendDiscount, recordPromotionRedemption } from "../_shared/discount.ts";
 
 /**
  * Stripe checkout Edge Function.
@@ -29,6 +30,10 @@ Deno.serve(async (req) => {
       return json({ error: "Stripe secret key (STRIPE_SECRET_KEY) is not configured on the server." }, 500);
     }
 
+    const url = Deno.env.get("SUPABASE_URL")!;
+    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const admin = createClient(url, service);
+
     const body = await req.json().catch(() => ({}));
     const action = String(body.action ?? "init");
 
@@ -49,11 +54,7 @@ Deno.serve(async (req) => {
       const status = paymentStatus === "paid" ? "success" : "pending";
       const plan = data.metadata?.plan || null;
 
-      if (status === "success" && plan) {
-        const url = Deno.env.get("SUPABASE_URL")!;
-        const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-        const admin = createClient(url, service);
-
+      if (status === "success") {
         const email = data.customer_email || data.customer_details?.email;
         if (email) {
           const { data: profile } = await admin
@@ -62,7 +63,7 @@ Deno.serve(async (req) => {
             .eq("email", email)
             .maybeSingle();
 
-          if (profile) {
+          if (profile && plan) {
             const periodEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
             const { data: existing } = await admin
               .from("subscriptions")
@@ -89,6 +90,24 @@ Deno.serve(async (req) => {
             await admin.from("profiles").update({ plan }).eq("id", profile.id);
           }
         }
+
+        // Record promotion redemption if promo metadata exists
+        const promoId = data.metadata?.promo_id;
+        if (promoId) {
+          await recordPromotionRedemption(admin, {
+            promotionId: promoId,
+            promotionName: data.metadata?.promo_title,
+            product: data.metadata?.promo_product === "EXAMINER" ? "EXAMINER" : "CAREER_DEVELOPMENT",
+            userId: data.metadata?.user_id || null,
+            schoolId: data.metadata?.organization_id || null,
+            eligibilityType: data.metadata?.promo_eligibility,
+            originalPrice: Number(data.metadata?.promo_original_price || 0),
+            discountPercent: Number(data.metadata?.promo_percent || 0),
+            discountAmount: Number(data.metadata?.promo_discount_amount || 0),
+            finalAmount: Number(data.amount_total ? data.amount_total / 100 : 0),
+            paymentProvider: "stripe",
+          });
+        }
       }
 
       return json({
@@ -102,19 +121,37 @@ Deno.serve(async (req) => {
     const plan = typeof body.plan === "string" ? body.plan.toLowerCase() : null;
     const itemTitle = typeof body.item_title === "string" ? body.item_title : null;
     const amountUsdParam = Number(body.amount_usd);
+    const itemType = typeof body.item_type === "string" ? body.item_type : null;
+    const organizationId = typeof body.organization_id === "string" ? body.organization_id : null;
+    const userId = typeof body.user_id === "string" ? body.user_id : null;
+    const isRenewal = Boolean(body.is_renewal);
 
-    let amountUsd = 0;
+    let originalPriceUsd = 0;
     let isSubscription = false;
 
     if (plan && SUBSCRIPTION_USD[plan]) {
-      amountUsd = SUBSCRIPTION_USD[plan];
+      originalPriceUsd = SUBSCRIPTION_USD[plan];
       isSubscription = true;
     } else if (Number.isFinite(amountUsdParam) && amountUsdParam > 0) {
-      amountUsd = amountUsdParam;
+      originalPriceUsd = amountUsdParam;
       isSubscription = false;
     } else {
       return json({ error: "Invalid plan or USD amount for Stripe checkout." }, 400);
     }
+
+    // Determine product type for discount evaluation
+    const productCategory: 'EXAMINER' | 'CAREER_DEVELOPMENT' = itemType === "examiner_sub" ? "EXAMINER" : "CAREER_DEVELOPMENT";
+
+    // Backend Authoritative Discount Evaluation
+    const discountRes = await evaluateBackendDiscount(admin, {
+      product: productCategory,
+      originalPrice: originalPriceUsd,
+      userId,
+      organizationId,
+      isRenewal,
+    });
+
+    const finalPayableUsd = discountRes.applicable ? discountRes.finalAmount : originalPriceUsd;
 
     const email = typeof body.email === "string" && body.email.includes("@") ? body.email : undefined;
     const cancelUrl = typeof body.cancel_url === "string" ? body.cancel_url : "https://as.amineva.com/dashboard/subscription";
@@ -124,7 +161,7 @@ Deno.serve(async (req) => {
       successUrl = `${successUrl}${sep}session_id={CHECKOUT_SESSION_ID}`;
     }
 
-    const unitAmountCents = Math.round(amountUsd * 100);
+    const unitAmountCents = Math.round(finalPayableUsd * 100);
 
     const title = itemTitle || (plan ? `Adesua ${plan.toUpperCase()} Subscription` : "Adesua Purchase");
 
@@ -157,11 +194,24 @@ Deno.serve(async (req) => {
     if (body.item_id) {
       formData.append("metadata[item_id]", String(body.item_id));
     }
-    if (body.item_type) {
-      formData.append("metadata[item_type]", String(body.item_type));
+    if (itemType) {
+      formData.append("metadata[item_type]", String(itemType));
     }
-    if (body.organization_id) {
-      formData.append("metadata[organization_id]", String(body.organization_id));
+    if (organizationId) {
+      formData.append("metadata[organization_id]", String(organizationId));
+    }
+    if (userId) {
+      formData.append("metadata[user_id]", String(userId));
+    }
+
+    if (discountRes.applicable && discountRes.promotionId) {
+      formData.append("metadata[promo_id]", discountRes.promotionId);
+      formData.append("metadata[promo_title]", discountRes.promotionName || "");
+      formData.append("metadata[promo_product]", productCategory);
+      formData.append("metadata[promo_eligibility]", discountRes.eligibilityType || "");
+      formData.append("metadata[promo_original_price]", String(originalPriceUsd));
+      formData.append("metadata[promo_percent]", String(discountRes.discountPercent));
+      formData.append("metadata[promo_discount_amount]", String(discountRes.discountAmount));
     }
 
     const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
@@ -183,6 +233,10 @@ Deno.serve(async (req) => {
     return json({
       checkout_url: data.url,
       session_id: data.id,
+      original_price_usd: originalPriceUsd,
+      final_payable_usd: finalPayableUsd,
+      discount_applied: discountRes.applicable,
+      discount_percent: discountRes.discountPercent,
     });
   } catch (err) {
     return json({ error: err instanceof Error ? err.message : "Unknown error in stripe-checkout" }, 500);

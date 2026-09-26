@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
 import { useExaminer } from "@/lib/examinerStore";
 import { usePaymentCheckout } from "@/hooks/usePaymentCheckout";
+import { useDiscount } from "@/hooks/useDiscount";
 import { getQuote, Quote } from "@/lib/paystack";
 import { formatMoney } from "@/lib/pricing";
 import { ExaminerLayout } from "@/components/examiner/ExaminerLayout";
@@ -12,6 +13,8 @@ import {
   CheckCircle2,
   Sparkles,
   Loader2,
+  Tag,
+  ArrowRight,
 } from "lucide-react";
 
 export default function ExaminerSubscriptions() {
@@ -56,18 +59,37 @@ export default function ExaminerSubscriptions() {
   const STANDARD_USD = 150;
   const PREMIUM_USD = 300;
 
-  // Dynamic local currency conversion using existing Adesua rate engine
+  const isRenewal = currentSub?.status === "active";
+
+  const { evaluation: standardDiscount } = useDiscount({
+    product: "EXAMINER",
+    originalPrice: STANDARD_USD,
+    organizationId: currentOrg?.id,
+    isRenewal,
+  });
+
+  const { evaluation: premiumDiscount } = useDiscount({
+    product: "EXAMINER",
+    originalPrice: PREMIUM_USD,
+    organizationId: currentOrg?.id,
+    isRenewal,
+  });
+
+  // Dynamic local currency conversion for Standard
+  const standardUsdPayable = standardDiscount.applicable ? standardDiscount.finalAmount : STANDARD_USD;
   const standardLocal = quote?.rate
     ? currency === "NGN" || currency === "KES"
-      ? Math.ceil(STANDARD_USD * rate)
-      : Math.ceil(STANDARD_USD * rate * 100) / 100
-    : Math.ceil(STANDARD_USD * (currency === "GHS" ? 15 : 1));
+      ? Math.ceil(standardUsdPayable * rate)
+      : Math.ceil(standardUsdPayable * rate * 100) / 100
+    : Math.ceil(standardUsdPayable * (currency === "GHS" ? 15 : 1));
 
+  // Dynamic local currency conversion for Premium
+  const premiumUsdPayable = premiumDiscount.applicable ? premiumDiscount.finalAmount : PREMIUM_USD;
   const premiumLocal = quote?.rate
     ? currency === "NGN" || currency === "KES"
-      ? Math.ceil(PREMIUM_USD * rate)
-      : Math.ceil(PREMIUM_USD * rate * 100) / 100
-    : Math.ceil(PREMIUM_USD * (currency === "GHS" ? 15 : 1));
+      ? Math.ceil(premiumUsdPayable * rate)
+      : Math.ceil(premiumUsdPayable * rate * 100) / 100
+    : Math.ceil(premiumUsdPayable * (currency === "GHS" ? 15 : 1));
 
   const standardFormatted = formatMoney(standardLocal, currency);
   const premiumFormatted = formatMoney(premiumLocal, currency);
@@ -177,20 +199,49 @@ export default function ExaminerSubscriptions() {
           {/* Term Standard */}
           <div className="rounded-3xl border bg-white p-6 shadow-sm space-y-4 flex flex-col justify-between">
             <div className="space-y-3">
-              <Badge className="bg-purple-100 text-[#5B3E96] border-none text-[10px] font-bold">
-                1 ACADEMIC TERM (~4 MONTHS)
-              </Badge>
-              <h3 className="font-serif text-xl font-bold text-slate-900">Term Standard</h3>
-              <div className="text-3xl font-extrabold font-mono text-slate-900 flex items-baseline gap-1">
-                {loadingQuote ? (
-                  <span className="text-xl font-bold text-slate-300 animate-pulse">Calculated rate...</span>
-                ) : (
-                  <>
-                    <span>{standardFormatted}</span>
-                    <span className="text-xs font-normal text-slate-500">/ term</span>
-                  </>
+              <div className="flex items-center justify-between">
+                <Badge className="bg-purple-100 text-[#5B3E96] border-none text-[10px] font-bold">
+                  1 ACADEMIC TERM (~4 MONTHS)
+                </Badge>
+                {standardDiscount.applicable && (
+                  <Badge className="bg-emerald-600 text-white border-none text-[10px] font-bold flex items-center gap-1">
+                    <Tag className="h-3 w-3" />
+                    {standardDiscount.discountPercent}% OFF
+                  </Badge>
                 )}
               </div>
+
+              <h3 className="font-serif text-xl font-bold text-slate-900">Term Standard</h3>
+
+              {/* Price Breakdown Display */}
+              {standardDiscount.applicable ? (
+                <div className="p-3 rounded-2xl bg-purple-50 border border-purple-200 text-xs space-y-1">
+                  <div className="flex items-center justify-between text-slate-500">
+                    <span>Original price:</span>
+                    <span className="line-through font-mono font-bold">$150</span>
+                  </div>
+                  <div className="flex items-center justify-between text-purple-700 font-bold">
+                    <span>Discount:</span>
+                    <span>{standardDiscount.discountPercent}%</span>
+                  </div>
+                  <div className="flex items-center justify-between pt-1 border-t border-purple-200 text-slate-900 font-extrabold text-sm">
+                    <span>You pay:</span>
+                    <span className="text-[#5B3E96] font-mono">${standardDiscount.finalAmount} ({standardFormatted})</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-3xl font-extrabold font-mono text-slate-900 flex items-baseline gap-1">
+                  {loadingQuote ? (
+                    <span className="text-xl font-bold text-slate-300 animate-pulse">Calculated rate...</span>
+                  ) : (
+                    <>
+                      <span>{standardFormatted}</span>
+                      <span className="text-xs font-normal text-slate-500">/ term</span>
+                    </>
+                  )}
+                </div>
+              )}
+
               <p className="text-xs text-slate-600">
                 Full operational access for 1 academic term. Includes up to 15 invited teachers and mobile camera scanning.
               </p>
@@ -227,20 +278,49 @@ export default function ExaminerSubscriptions() {
           {/* Term Premium */}
           <div className="rounded-3xl border-2 border-purple-300 bg-gradient-to-br from-purple-50/50 to-indigo-50/30 p-6 shadow-md space-y-4 flex flex-col justify-between">
             <div className="space-y-3">
-              <Badge className="bg-[#5B3E96] text-white border-none text-[10px] font-bold">
-                ✨ PREMIUM TERM UNLIMITED
-              </Badge>
-              <h3 className="font-serif text-xl font-bold text-slate-900">Term Premium Enterprise</h3>
-              <div className="text-3xl font-extrabold font-mono text-[#5B3E96] flex items-baseline gap-1">
-                {loadingQuote ? (
-                  <span className="text-xl font-bold text-slate-300 animate-pulse">Calculated rate...</span>
-                ) : (
-                  <>
-                    <span>{premiumFormatted}</span>
-                    <span className="text-xs font-normal text-slate-500">/ term</span>
-                  </>
+              <div className="flex items-center justify-between">
+                <Badge className="bg-[#5B3E96] text-white border-none text-[10px] font-bold">
+                  ✨ PREMIUM TERM UNLIMITED
+                </Badge>
+                {premiumDiscount.applicable && (
+                  <Badge className="bg-emerald-600 text-white border-none text-[10px] font-bold flex items-center gap-1">
+                    <Tag className="h-3 w-3" />
+                    {premiumDiscount.discountPercent}% OFF
+                  </Badge>
                 )}
               </div>
+
+              <h3 className="font-serif text-xl font-bold text-slate-900">Term Premium Enterprise</h3>
+
+              {/* Price Breakdown Display */}
+              {premiumDiscount.applicable ? (
+                <div className="p-3 rounded-2xl bg-purple-50/80 border border-purple-200 text-xs space-y-1">
+                  <div className="flex items-center justify-between text-slate-500">
+                    <span>Original price:</span>
+                    <span className="line-through font-mono font-bold">$300</span>
+                  </div>
+                  <div className="flex items-center justify-between text-purple-700 font-bold">
+                    <span>Discount:</span>
+                    <span>{premiumDiscount.discountPercent}%</span>
+                  </div>
+                  <div className="flex items-center justify-between pt-1 border-t border-purple-200 text-slate-900 font-extrabold text-sm">
+                    <span>You pay:</span>
+                    <span className="text-[#5B3E96] font-mono">${premiumDiscount.finalAmount} ({premiumFormatted})</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-3xl font-extrabold font-mono text-[#5B3E96] flex items-baseline gap-1">
+                  {loadingQuote ? (
+                    <span className="text-xl font-bold text-slate-300 animate-pulse">Calculated rate...</span>
+                  ) : (
+                    <>
+                      <span>{premiumFormatted}</span>
+                      <span className="text-xs font-normal text-slate-500">/ term</span>
+                    </>
+                  )}
+                </div>
+              )}
+
               <p className="text-xs text-slate-600">
                 Full high-volume operational access for 1 academic term. Unlimited teachers, batch PDF scanning, and senior moderation.
               </p>

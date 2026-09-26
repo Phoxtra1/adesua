@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { UserLayout } from "./UserLayout";
 import { Button } from "@/components/ui/button";
-import { Check, CheckCircle2, ArrowRight } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Check, CheckCircle2, ArrowRight, Tag } from "lucide-react";
 import { PLANS, formatMoney, type PlanKey } from "@/lib/pricing";
 import { useLiveSubscription } from "@/hooks/useLiveSubscription";
+import { useDiscount } from "@/hooks/useDiscount";
 import { getQuote, Quote } from "@/lib/paystack";
 import { usePaymentCheckout } from "@/hooks/usePaymentCheckout";
 
@@ -74,66 +76,17 @@ export default function UserSubscription() {
       <div className="grid gap-6 md:grid-cols-3">
         {PLANS.map((p) => {
           const isCurrent = activePlan === p.key;
-          const liveAmount = quote?.plan_quotes?.[p.key];
-          const displayCurrency = quote?.currency ?? "GHS";
-          const defaultRate = displayCurrency === "GHS" ? 15 : displayCurrency === "NGN" ? 1600 : displayCurrency === "KES" ? 130 : displayCurrency === "ZAR" ? 18 : 1;
-          const displayAmount = liveAmount ?? Math.ceil(p.priceUsd * defaultRate);
-          const formattedLocalPrice = formatMoney(displayAmount, displayCurrency);
 
           return (
-            <div
+            <PlanCard
               key={p.key}
-              className={`relative flex flex-col justify-between rounded-2xl border bg-white p-6 shadow-sm transition-all hover:shadow-md ${
-                isCurrent ? "border-[#5B3E96] ring-2 ring-[#5B3E96]" : "border-slate-200/80"
-              }`}
-            >
-              <div>
-                <h3 className="font-serif text-2xl font-bold text-slate-900">{p.name}</h3>
-                <div className="mt-3 flex items-baseline gap-1">
-                  {loadingQuote ? (
-                    <span className="h-8 w-28 animate-pulse rounded-md bg-slate-100" />
-                  ) : (
-                    <>
-                      <span className="text-3xl font-extrabold text-slate-900">
-                        {formattedLocalPrice}
-                      </span>
-                      <span className="text-xs font-normal text-slate-500">/mo</span>
-                    </>
-                  )}
-                </div>
-                <p className="mt-1.5 text-xs text-slate-500">{p.tagline}</p>
-
-                <ul className="mt-6 space-y-3 text-xs text-slate-600">
-                  {p.features.map((f) => (
-                    <li key={f} className="flex items-start gap-2.5">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#E87A24]" />
-                      <span className="leading-snug">{f}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="mt-8">
-                <Button
-                  className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-xs transition-all ${
-                    isCurrent
-                      ? "bg-slate-100 text-slate-500 cursor-default hover:bg-slate-100"
-                      : "bg-[#092C4C] hover:bg-[#00C3F7] hover:text-[#092C4C] text-white shadow-sm"
-                  }`}
-                  disabled={isCurrent || loadingQuote}
-                  onClick={() => handleProceedToPayment(p.key as PlanKey, displayAmount, displayCurrency, p.name)}
-                >
-                  {isCurrent ? (
-                    "Active Plan"
-                  ) : (
-                    <>
-                      Proceed to Payment
-                      <ArrowRight className="h-4 w-4" />
-                    </>
-                  )}
-                </Button>
-              </div>
-            </div>
+              plan={p}
+              isCurrent={isCurrent}
+              quote={quote}
+              loadingQuote={loadingQuote}
+              isRenewal={Boolean(activePlan && activePlan !== "none" && activePlan !== "free")}
+              onProceedToPayment={handleProceedToPayment}
+            />
           );
         })}
       </div>
@@ -148,5 +101,122 @@ export default function UserSubscription() {
 
       {checkoutDialog}
     </UserLayout>
+  );
+}
+
+function PlanCard({
+  plan,
+  isCurrent,
+  quote,
+  loadingQuote,
+  isRenewal,
+  onProceedToPayment,
+}: {
+  plan: (typeof PLANS)[number];
+  isCurrent: boolean;
+  quote: Quote | null;
+  loadingQuote: boolean;
+  isRenewal: boolean;
+  onProceedToPayment: (planKey: PlanKey, displayAmount: number, displayCurrency: string, planName: string) => void;
+}) {
+  const { evaluation: discount } = useDiscount({
+    product: "CAREER_DEVELOPMENT",
+    originalPrice: plan.priceUsd,
+    isRenewal,
+  });
+
+  const displayCurrency = quote?.currency ?? "GHS";
+  const defaultRate =
+    displayCurrency === "GHS" ? 15 : displayCurrency === "NGN" ? 1600 : displayCurrency === "KES" ? 130 : displayCurrency === "ZAR" ? 18 : 1;
+  const rate = quote?.rate ?? defaultRate;
+
+  const payableUsd = discount.applicable ? discount.finalAmount : plan.priceUsd;
+  const displayAmount = quote?.rate
+    ? displayCurrency === "NGN" || displayCurrency === "KES"
+      ? Math.ceil(payableUsd * rate)
+      : Math.ceil(payableUsd * rate * 100) / 100
+    : Math.ceil(payableUsd * defaultRate);
+
+  const formattedLocalPrice = formatMoney(displayAmount, displayCurrency);
+
+  return (
+    <div
+      className={`relative flex flex-col justify-between rounded-2xl border bg-white p-6 shadow-sm transition-all hover:shadow-md ${
+        isCurrent ? "border-[#5B3E96] ring-2 ring-[#5B3E96]" : "border-slate-200/80"
+      }`}
+    >
+      <div>
+        <div className="flex items-center justify-between">
+          <h3 className="font-serif text-2xl font-bold text-slate-900">{plan.name}</h3>
+          {discount.applicable && (
+            <Badge className="bg-emerald-600 text-white border-none text-[10px] font-bold flex items-center gap-1">
+              <Tag className="h-3 w-3" />
+              {discount.discountPercent}% OFF
+            </Badge>
+          )}
+        </div>
+
+        {/* Dynamic Discount Display */}
+        {discount.applicable ? (
+          <div className="mt-3 p-3 rounded-2xl bg-orange-50/80 border border-orange-200 text-xs space-y-1">
+            <div className="flex items-center justify-between text-slate-500">
+              <span>Original price:</span>
+              <span className="line-through font-mono font-bold">${plan.priceUsd}</span>
+            </div>
+            <div className="flex items-center justify-between text-orange-700 font-bold">
+              <span>Discount:</span>
+              <span>{discount.discountPercent}%</span>
+            </div>
+            <div className="flex items-center justify-between pt-1 border-t border-orange-200 text-slate-900 font-extrabold text-sm">
+              <span>You pay:</span>
+              <span className="text-[#E87A24] font-mono">${discount.finalAmount} ({formattedLocalPrice})</span>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-3 flex items-baseline gap-1">
+            {loadingQuote ? (
+              <span className="h-8 w-28 animate-pulse rounded-md bg-slate-100" />
+            ) : (
+              <>
+                <span className="text-3xl font-extrabold text-slate-900">{formattedLocalPrice}</span>
+                <span className="text-xs font-normal text-slate-500">/mo</span>
+              </>
+            )}
+          </div>
+        )}
+
+        <p className="mt-2 text-xs text-slate-500">{plan.tagline}</p>
+
+        <ul className="mt-6 space-y-3 text-xs text-slate-600">
+          {plan.features.map((f) => (
+            <li key={f} className="flex items-start gap-2.5">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#E87A24]" />
+              <span className="leading-snug">{f}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="mt-8">
+        <Button
+          className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-xs transition-all ${
+            isCurrent
+              ? "bg-slate-100 text-slate-500 cursor-default hover:bg-slate-100"
+              : "bg-[#092C4C] hover:bg-[#00C3F7] hover:text-[#092C4C] text-white shadow-sm"
+          }`}
+          disabled={isCurrent || loadingQuote}
+          onClick={() => onProceedToPayment(plan.key as PlanKey, displayAmount, displayCurrency, plan.name)}
+        >
+          {isCurrent ? (
+            "Active Plan"
+          ) : (
+            <>
+              Proceed to Payment
+              <ArrowRight className="h-4 w-4" />
+            </>
+          )}
+        </Button>
+      </div>
+    </div>
   );
 }
