@@ -111,11 +111,11 @@ Deno.serve(async (req) => {
       context += `\nAdmin Custom Instructions/Content Override:\n${customContent}`;
     }
 
-    const { data: profile } = await admin
+    const { data: profile } = user ? await admin
       .from("profiles")
       .select("name, level, language, career_interests")
       .eq("id", user.id)
-      .maybeSingle();
+      .maybeSingle() : { data: null as any };
 
     let pedagogicalInstructions = "";
 
