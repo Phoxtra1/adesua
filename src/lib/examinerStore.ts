@@ -329,6 +329,7 @@ async function persist(collection: string, value: { id: string }, data: Record<s
 
 let unsubscribeExaminerRealtime: (() => void) | null = null;
 let examinerRefreshTimer: ReturnType<typeof setInterval> | null = null;
+let isExaminerSyncing = false;
 
 /* ---------------- Initial Amineva Academy Testing Account Seed ---------------- */
 
@@ -423,6 +424,8 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
   currentSubscription: null,
 
   initAppwriteSync: async () => {
+    if (isExaminerSyncing) return;
+    isExaminerSyncing = true;
     try {
       let appwriteUser: any = null;
       try {
@@ -431,8 +434,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
           new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 1500)),
         ]);
       } catch { appwriteUser = null; }
-      // Read authoritative records through the server bridge (bypasses browser
-      // permission limits and the 25-row default page), falling back to direct reads.
+
       const results = await Promise.all(EXAMINER_COLLECTIONS.map(async (collection) => {
         try {
           const res = await callAdminFn<{ documents: any[] }>("appwrite-admin", { action: "list_documents", collection });
@@ -480,42 +482,86 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       saveStorageItem(STORAGE_ORGS_KEY, liveOrgs);
       saveStorageItem(STORAGE_SUBS_KEY, liveSubs);
 
-      const updates: Partial<ExaminerState> = {
-        users: mergedUsers,
-        organizations: liveOrgs,
-        subscriptions: liveSubs,
-        examinations: (byCollection.examiner_examinations || []).map(examinationFromDoc),
-        scripts: (byCollection.examiner_submissions || []).map(payloadDoc<ExamScript>),
-        markingItems: (byCollection.examiner_marking_items || []).map(payloadDoc<MarkingItem>),
-        moderations: (byCollection.examiner_moderations || []).map(payloadDoc<ModerationRecord>),
-        results: (byCollection.examiner_results || []).map(payloadDoc<ExamResult>),
-        auditLogs: (byCollection.examiner_audit_logs || []).map(payloadDoc<ExaminerAuditLog>),
-        feedbacks: (byCollection.examiner_feedback || []).map(payloadDoc<ExaminerFeedback>),
-      };
+      const currentState = get();
+      const updates: Partial<ExaminerState> = {};
 
-      const current = get().currentExaminer;
+      if (JSON.stringify(currentState.users) !== JSON.stringify(mergedUsers)) {
+        updates.users = mergedUsers;
+      }
+      if (JSON.stringify(currentState.organizations) !== JSON.stringify(liveOrgs)) {
+        updates.organizations = liveOrgs;
+      }
+      if (JSON.stringify(currentState.subscriptions) !== JSON.stringify(liveSubs)) {
+        updates.subscriptions = liveSubs;
+      }
+
+      const liveExams = (byCollection.examiner_examinations || []).map(examinationFromDoc);
+      if (JSON.stringify(currentState.examinations) !== JSON.stringify(liveExams)) {
+        updates.examinations = liveExams;
+      }
+
+      const liveScripts = (byCollection.examiner_submissions || []).map(payloadDoc<ExamScript>);
+      if (JSON.stringify(currentState.scripts) !== JSON.stringify(liveScripts)) {
+        updates.scripts = liveScripts;
+      }
+
+      const liveMarkingItems = (byCollection.examiner_marking_items || []).map(payloadDoc<MarkingItem>);
+      if (JSON.stringify(currentState.markingItems) !== JSON.stringify(liveMarkingItems)) {
+        updates.markingItems = liveMarkingItems;
+      }
+
+      const liveModerations = (byCollection.examiner_moderations || []).map(payloadDoc<ModerationRecord>);
+      if (JSON.stringify(currentState.moderations) !== JSON.stringify(liveModerations)) {
+        updates.moderations = liveModerations;
+      }
+
+      const liveResults = (byCollection.examiner_results || []).map(payloadDoc<ExamResult>);
+      if (JSON.stringify(currentState.results) !== JSON.stringify(liveResults)) {
+        updates.results = liveResults;
+      }
+
+      const liveAuditLogs = (byCollection.examiner_audit_logs || []).map(payloadDoc<ExaminerAuditLog>);
+      if (JSON.stringify(currentState.auditLogs) !== JSON.stringify(liveAuditLogs)) {
+        updates.auditLogs = liveAuditLogs;
+      }
+
+      const liveFeedbacks = (byCollection.examiner_feedback || []).map(payloadDoc<ExaminerFeedback>);
+      if (JSON.stringify(currentState.feedbacks) !== JSON.stringify(liveFeedbacks)) {
+        updates.feedbacks = liveFeedbacks;
+      }
+
+      const current = currentState.currentExaminer;
       const matchingUser = mergedUsers.find((u) =>
         u.id === appwriteUser?.$id || u.id === current?.id || u.examinerId === current?.examinerId ||
         Boolean(appwriteUser?.email && u.email === appwriteUser.email));
       if (matchingUser) {
-        updates.currentExaminer = matchingUser;
-        updates.currentOrganization = liveOrgs.find((o) => o.id === matchingUser.organizationId) || null;
-        updates.currentSubscription = liveSubs.find((sub) => sub.organizationId === matchingUser.organizationId && sub.status === "active") || null;
+        if (JSON.stringify(currentState.currentExaminer) !== JSON.stringify(matchingUser)) {
+          updates.currentExaminer = matchingUser;
+        }
+        const matchingOrg = liveOrgs.find((o) => o.id === matchingUser.organizationId) || null;
+        if (JSON.stringify(currentState.currentOrganization) !== JSON.stringify(matchingOrg)) {
+          updates.currentOrganization = matchingOrg;
+        }
+        const matchingSub = liveSubs.find((sub) => sub.organizationId === matchingUser.organizationId && sub.status === "active") || null;
+        if (JSON.stringify(currentState.currentSubscription) !== JSON.stringify(matchingSub)) {
+          updates.currentSubscription = matchingSub;
+        }
         saveStorageItem(STORAGE_SESSION_EXAMINER_KEY, matchingUser);
       }
-      set(updates);
 
-      if (unsubscribeExaminerRealtime) unsubscribeExaminerRealtime();
-      unsubscribeExaminerRealtime = null;
-      if (examinerRefreshTimer) clearInterval(examinerRefreshTimer);
-      // The self-hosted reverse proxy does not currently expose Appwrite's realtime
-      // websocket endpoint. Refresh authoritative records frequently so every
-      // dashboard still receives server-side changes without stale resurrection.
-      examinerRefreshTimer = setInterval(() => {
-        void get().initAppwriteSync();
-      }, 10_000);
+      if (Object.keys(updates).length > 0) {
+        set(updates);
+      }
+
+      if (!examinerRefreshTimer) {
+        examinerRefreshTimer = setInterval(() => {
+          void get().initAppwriteSync();
+        }, 10_000);
+      }
     } catch (err) {
       console.warn("[Examiner Store] Appwrite live sync notice:", err);
+    } finally {
+      isExaminerSyncing = false;
     }
   },
 
@@ -1593,76 +1639,87 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 /* ---------------- Institution Multi-Tenant Isolation Hooks ---------------- */
 
 export function useOrgExaminations(): Examination[] {
-  return useExaminer((s) => {
-    const current = s.currentExaminer;
+  const current = useExaminer((s) => s.currentExaminer);
+  const examinations = useExaminer((s) => s.examinations);
+  return React.useMemo(() => {
     if (!current) return [];
-    if (current.role === "platform_manager") return s.examinations;
-    return s.examinations.filter((e) => e.organizationId === current.organizationId);
-  });
+    if (current.role === "platform_manager") return examinations;
+    return examinations.filter((e) => e.organizationId === current.organizationId);
+  }, [current, examinations]);
 }
 
 export function useOrgUsers(): ExaminerUser[] {
-  return useExaminer((s) => {
-    const current = s.currentExaminer;
+  const current = useExaminer((s) => s.currentExaminer);
+  const users = useExaminer((s) => s.users);
+  return React.useMemo(() => {
     if (!current) return [];
-    if (current.role === "platform_manager") return s.users;
-    return s.users.filter((u) => u.organizationId === current.organizationId);
-  });
+    if (current.role === "platform_manager") return users;
+    return users.filter((u) => u.organizationId === current.organizationId);
+  }, [current, users]);
 }
 
 export function useOrgScripts(): ExamScript[] {
-  return useExaminer((s) => {
-    const current = s.currentExaminer;
+  const current = useExaminer((s) => s.currentExaminer);
+  const examinations = useExaminer((s) => s.examinations);
+  const scripts = useExaminer((s) => s.scripts);
+  return React.useMemo(() => {
     if (!current) return [];
-    if (current.role === "platform_manager") return s.scripts;
+    if (current.role === "platform_manager") return scripts;
     const orgExamIds = new Set(
-      s.examinations.filter((e) => e.organizationId === current.organizationId).map((e) => e.id)
+      examinations.filter((e) => e.organizationId === current.organizationId).map((e) => e.id)
     );
-    return s.scripts.filter((scr) => orgExamIds.has(scr.examId));
-  });
+    return scripts.filter((scr) => orgExamIds.has(scr.examId));
+  }, [current, examinations, scripts]);
 }
 
 export function useOrgMarkingItems(): MarkingItem[] {
-  return useExaminer((s) => {
-    const current = s.currentExaminer;
+  const current = useExaminer((s) => s.currentExaminer);
+  const examinations = useExaminer((s) => s.examinations);
+  const markingItems = useExaminer((s) => s.markingItems);
+  return React.useMemo(() => {
     if (!current) return [];
-    if (current.role === "platform_manager") return s.markingItems;
+    if (current.role === "platform_manager") return markingItems;
     const orgExamIds = new Set(
-      s.examinations.filter((e) => e.organizationId === current.organizationId).map((e) => e.id)
+      examinations.filter((e) => e.organizationId === current.organizationId).map((e) => e.id)
     );
-    return s.markingItems.filter((m) => orgExamIds.has(m.examId));
-  });
+    return markingItems.filter((m) => orgExamIds.has(m.examId));
+  }, [current, examinations, markingItems]);
 }
 
 export function useOrgModerations(): ModerationRecord[] {
-  return useExaminer((s) => {
-    const current = s.currentExaminer;
+  const current = useExaminer((s) => s.currentExaminer);
+  const examinations = useExaminer((s) => s.examinations);
+  const moderations = useExaminer((s) => s.moderations);
+  return React.useMemo(() => {
     if (!current) return [];
-    if (current.role === "platform_manager") return s.moderations;
+    if (current.role === "platform_manager") return moderations;
     const orgExamIds = new Set(
-      s.examinations.filter((e) => e.organizationId === current.organizationId).map((e) => e.id)
+      examinations.filter((e) => e.organizationId === current.organizationId).map((e) => e.id)
     );
-    return s.moderations.filter((m) => orgExamIds.has(m.examId));
-  });
+    return moderations.filter((m) => orgExamIds.has(m.examId));
+  }, [current, examinations, moderations]);
 }
 
 export function useOrgResults(): ExamResult[] {
-  return useExaminer((s) => {
-    const current = s.currentExaminer;
+  const current = useExaminer((s) => s.currentExaminer);
+  const examinations = useExaminer((s) => s.examinations);
+  const results = useExaminer((s) => s.results);
+  return React.useMemo(() => {
     if (!current) return [];
-    if (current.role === "platform_manager") return s.results;
+    if (current.role === "platform_manager") return results;
     const orgExamIds = new Set(
-      s.examinations.filter((e) => e.organizationId === current.organizationId).map((e) => e.id)
+      examinations.filter((e) => e.organizationId === current.organizationId).map((e) => e.id)
     );
-    return s.results.filter((r) => orgExamIds.has(r.examId));
-  });
+    return results.filter((r) => orgExamIds.has(r.examId));
+  }, [current, examinations, results]);
 }
 
 export function useOrgAuditLogs(): ExaminerAuditLog[] {
-  return useExaminer((s) => {
-    const current = s.currentExaminer;
+  const current = useExaminer((s) => s.currentExaminer);
+  const auditLogs = useExaminer((s) => s.auditLogs);
+  return React.useMemo(() => {
     if (!current) return [];
-    if (current.role === "platform_manager") return s.auditLogs;
-    return s.auditLogs.filter((l) => l.organizationId === current.organizationId);
-  });
+    if (current.role === "platform_manager") return auditLogs;
+    return auditLogs.filter((l) => l.organizationId === current.organizationId);
+  }, [current, auditLogs]);
 }
