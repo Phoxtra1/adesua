@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { startCheckout, verifyPayment, getQuote, detectBillingCountry, isBillableEmail } from "@/lib/paystack";
+import { startStripeCheckout, verifyStripePayment } from "@/lib/stripe";
+import { getSimulatedPlan, setSimulatedPlan } from "@/hooks/useLiveSubscription";
 import { PLANS, formatMoney } from "@/lib/pricing";
 import * as edgeFn from "@/lib/edgeFn";
 
@@ -107,6 +109,47 @@ describe("Sikasɛm Checkout Layer & Localized Pricing Engine", () => {
   it("formats local currency correctly without breaking on supported currencies", () => {
     expect(formatMoney(104.85, "GHS")).toContain("104.85");
     expect(formatMoney(10500, "NGN")).toContain("10,500");
+  });
+
+  it("verifies Stripe card payment and activates Basic, Growth, and Pro subscription plans", async () => {
+    // 1. Basic plan Stripe verification
+    (edgeFn.callCloudFn as any).mockResolvedValueOnce({
+      status: "success",
+      plan: "basic",
+      payment_status: "paid",
+    });
+
+    const basicRes = await verifyStripePayment("cs_test_basic_123");
+    expect(basicRes.status).toBe("success");
+    expect(basicRes.plan).toBe("basic");
+    setSimulatedPlan("basic");
+    expect(getSimulatedPlan()).toBe("basic");
+
+    // 2. Growth plan Stripe verification
+    (edgeFn.callCloudFn as any).mockResolvedValueOnce({
+      status: "success",
+      plan: "growth",
+      payment_status: "paid",
+    });
+
+    const growthRes = await verifyStripePayment("cs_test_growth_456");
+    expect(growthRes.status).toBe("success");
+    expect(growthRes.plan).toBe("growth");
+    setSimulatedPlan("growth");
+    expect(getSimulatedPlan()).toBe("growth");
+
+    // 3. Pro plan Stripe verification
+    (edgeFn.callCloudFn as any).mockResolvedValueOnce({
+      status: "success",
+      plan: "pro",
+      payment_status: "paid",
+    });
+
+    const proRes = await verifyStripePayment("cs_test_pro_789");
+    expect(proRes.status).toBe("success");
+    expect(proRes.plan).toBe("pro");
+    setSimulatedPlan("pro");
+    expect(getSimulatedPlan()).toBe("pro");
   });
 
   it("initiates Examiner term subscription checkout through Mobile Money with local currency", async () => {

@@ -34,3 +34,20 @@ export async function startStripeCheckout(input: {
 
   throw new Error("Stripe checkout failed to return a checkout URL.");
 }
+
+export async function verifyStripePayment(sessionId: string): Promise<{
+  status: string;
+  plan?: string | null;
+  payment_status?: string;
+  error?: string;
+}> {
+  return callCloudFn<{
+    status: string;
+    plan?: string | null;
+    payment_status?: string;
+    error?: string;
+  }>("stripe-checkout", {
+    action: "verify",
+    session_id: sessionId,
+  });
+}
