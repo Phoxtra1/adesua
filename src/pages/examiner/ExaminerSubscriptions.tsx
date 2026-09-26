@@ -270,7 +270,7 @@ export default function ExaminerSubscriptions() {
               {loadingQuote ? (
                 <Loader2 className="h-4 w-4 animate-spin mx-auto" />
               ) : (
-                `Proceed to Payment (${standardFormatted})`
+                "Proceed to Payment"
               )}
             </Button>
           </div>
@@ -349,7 +349,7 @@ export default function ExaminerSubscriptions() {
               {loadingQuote ? (
                 <Loader2 className="h-4 w-4 animate-spin mx-auto" />
               ) : (
-                `Proceed to Payment (${premiumFormatted})`
+                "Proceed to Payment"
               )}
             </Button>
           </div>
