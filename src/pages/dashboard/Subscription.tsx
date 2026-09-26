@@ -148,7 +148,14 @@ function PlanCard({
       : Math.ceil(payableUsd * rate * 100) / 100
     : Math.ceil(payableUsd * defaultRate);
 
+  const originalLocalAmount = quote?.rate
+    ? displayCurrency === "NGN" || displayCurrency === "KES"
+      ? Math.ceil(plan.priceUsd * rate)
+      : Math.ceil(plan.priceUsd * rate * 100) / 100
+    : Math.ceil(plan.priceUsd * defaultRate);
+
   const formattedLocalPrice = formatMoney(displayAmount, displayCurrency);
+  const formattedOriginalLocalPrice = formatMoney(originalLocalAmount, displayCurrency);
 
   return (
     <div
@@ -172,7 +179,7 @@ function PlanCard({
           <div className="mt-3 p-3 rounded-2xl bg-orange-50/80 border border-orange-200 text-xs space-y-1">
             <div className="flex items-center justify-between text-slate-500">
               <span>Original price:</span>
-              <span className="line-through font-mono font-bold">${plan.priceUsd}</span>
+              <span className="line-through font-mono font-bold">{formattedOriginalLocalPrice}</span>
             </div>
             <div className="flex items-center justify-between text-orange-700 font-bold">
               <span>Discount:</span>
@@ -180,7 +187,7 @@ function PlanCard({
             </div>
             <div className="flex items-center justify-between pt-1 border-t border-orange-200 text-slate-900 font-extrabold text-sm">
               <span>You pay:</span>
-              <span className="text-[#E87A24] font-mono">${discount.finalAmount} ({formattedLocalPrice})</span>
+              <span className="text-[#E87A24] font-mono">{formattedLocalPrice}</span>
             </div>
           </div>
         ) : (

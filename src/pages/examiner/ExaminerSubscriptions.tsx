@@ -21,6 +21,7 @@ export default function ExaminerSubscriptions() {
   const testMode = useApp((s) => s.settings.testMode);
   const currentOrg = useExaminer((s) => s.currentOrganization);
   const currentSub = useExaminer((s) => s.currentSubscription);
+  const currentExaminer = useExaminer((s) => s.currentExaminer);
   const updateOrganizationSubscription = useExaminer((s) => s.updateOrganizationSubscription);
 
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -75,6 +76,14 @@ export default function ExaminerSubscriptions() {
     isRenewal,
   });
 
+  // Dynamic local currency conversion for Standard Original Price
+  const standardOriginalLocal = quote?.rate
+    ? currency === "NGN" || currency === "KES"
+      ? Math.ceil(STANDARD_USD * rate)
+      : Math.ceil(STANDARD_USD * rate * 100) / 100
+    : Math.ceil(STANDARD_USD * (currency === "GHS" ? 15 : 1));
+  const standardOriginalFormatted = formatMoney(standardOriginalLocal, currency);
+
   // Dynamic local currency conversion for Standard
   const standardUsdPayable = standardDiscount.applicable ? standardDiscount.finalAmount : STANDARD_USD;
   const standardLocal = quote?.rate
@@ -82,6 +91,14 @@ export default function ExaminerSubscriptions() {
       ? Math.ceil(standardUsdPayable * rate)
       : Math.ceil(standardUsdPayable * rate * 100) / 100
     : Math.ceil(standardUsdPayable * (currency === "GHS" ? 15 : 1));
+
+  // Dynamic local currency conversion for Premium Original Price
+  const premiumOriginalLocal = quote?.rate
+    ? currency === "NGN" || currency === "KES"
+      ? Math.ceil(PREMIUM_USD * rate)
+      : Math.ceil(PREMIUM_USD * rate * 100) / 100
+    : Math.ceil(PREMIUM_USD * (currency === "GHS" ? 15 : 1));
+  const premiumOriginalFormatted = formatMoney(premiumOriginalLocal, currency);
 
   // Dynamic local currency conversion for Premium
   const premiumUsdPayable = premiumDiscount.applicable ? premiumDiscount.finalAmount : PREMIUM_USD;
@@ -95,7 +112,7 @@ export default function ExaminerSubscriptions() {
   const premiumFormatted = formatMoney(premiumLocal, currency);
 
   const handleProceedToPayment = (plan: "term_standard" | "term_premium", priceUsd: number, localAmount: number) => {
-    if (!currentOrg) return;
+    const orgId = currentOrg?.id || currentExaminer?.organizationId || "ORG-SYSTEM";
 
     initiatePayment({
       amountUsd: priceUsd,
@@ -103,7 +120,7 @@ export default function ExaminerSubscriptions() {
       currency,
       itemType: "examiner_sub",
       itemId: `EXAMINER_SUB_${plan.toUpperCase()}`,
-      organizationId: currentOrg.id,
+      organizationId: orgId,
       title: `Examiner ${plan === "term_premium" ? "Term Premium Enterprise" : "Term Standard"} Subscription`,
       subtitle: "1 Academic Term Subscription",
     });
@@ -247,7 +264,7 @@ export default function ExaminerSubscriptions() {
                 <div className="p-3 rounded-2xl bg-purple-50 border border-purple-200 text-xs space-y-1">
                   <div className="flex items-center justify-between text-slate-500">
                     <span>Original price:</span>
-                    <span className="line-through font-mono font-bold">$150</span>
+                    <span className="line-through font-mono font-bold">{standardOriginalFormatted}</span>
                   </div>
                   <div className="flex items-center justify-between text-purple-700 font-bold">
                     <span>Discount:</span>
@@ -255,7 +272,7 @@ export default function ExaminerSubscriptions() {
                   </div>
                   <div className="flex items-center justify-between pt-1 border-t border-purple-200 text-slate-900 font-extrabold text-sm">
                     <span>You pay:</span>
-                    <span className="text-[#5B3E96] font-mono">${standardDiscount.finalAmount} ({standardFormatted})</span>
+                    <span className="text-[#5B3E96] font-mono">{standardFormatted}</span>
                   </div>
                 </div>
               ) : (
@@ -326,7 +343,7 @@ export default function ExaminerSubscriptions() {
                 <div className="p-3 rounded-2xl bg-purple-50/80 border border-purple-200 text-xs space-y-1">
                   <div className="flex items-center justify-between text-slate-500">
                     <span>Original price:</span>
-                    <span className="line-through font-mono font-bold">$300</span>
+                    <span className="line-through font-mono font-bold">{premiumOriginalFormatted}</span>
                   </div>
                   <div className="flex items-center justify-between text-purple-700 font-bold">
                     <span>Discount:</span>
@@ -334,7 +351,7 @@ export default function ExaminerSubscriptions() {
                   </div>
                   <div className="flex items-center justify-between pt-1 border-t border-purple-200 text-slate-900 font-extrabold text-sm">
                     <span>You pay:</span>
-                    <span className="text-[#5B3E96] font-mono">${premiumDiscount.finalAmount} ({premiumFormatted})</span>
+                    <span className="text-[#5B3E96] font-mono">{premiumFormatted}</span>
                   </div>
                 </div>
               ) : (
