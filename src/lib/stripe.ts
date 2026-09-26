@@ -1,4 +1,4 @@
-import { callAdminFn } from "@/lib/edgeFn";
+import { callCloudFn } from "@/lib/edgeFn";
 
 export interface StripeCheckoutInit {
   checkout_url: string;
@@ -17,7 +17,7 @@ export async function startStripeCheckout(input: {
   cancelUrl?: string;
   successUrl?: string;
 }): Promise<StripeCheckoutInit> {
-  const res = await callAdminFn<StripeCheckoutInit>("stripe-checkout", {
+  const res = await callCloudFn<StripeCheckoutInit>("stripe-checkout", {
     action: "init",
     plan: input.plan,
     amount_usd: input.amountUsd,
