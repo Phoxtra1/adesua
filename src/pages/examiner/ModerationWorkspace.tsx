@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useExaminer } from "@/lib/examinerStore";
+import { useExaminer, useOrgExaminations, useOrgMarkingItems, useOrgModerations } from "@/lib/examinerStore";
 import { ExaminerLayout } from "@/components/examiner/ExaminerLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,9 +18,9 @@ import {
 
 export default function ModerationWorkspace() {
   const currentExaminer = useExaminer((s) => s.currentExaminer);
-  const examinations = useExaminer((s) => s.examinations);
-  const markingItems = useExaminer((s) => s.markingItems);
-  const moderations = useExaminer((s) => s.moderations);
+  const examinations = useOrgExaminations();
+  const markingItems = useOrgMarkingItems();
+  const moderations = useOrgModerations();
   const submitModeration = useExaminer((s) => s.submitModeration);
   const approveModeration = useExaminer((s) => s.approveModeration);
 
