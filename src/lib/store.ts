@@ -147,6 +147,15 @@ async function persistRecord(collection: string, entity: string, id: string, row
     console.warn(`Appwrite edge upsert notice for ${collection}/${id}:`, e?.message || String(e));
   }
 
+  if (!saved && collection === "institutions") {
+    try {
+      await appwriteUpsertDocument("schools", id, doc);
+      saved = true;
+    } catch (e: any) {
+      console.warn(`Appwrite edge upsert fallback notice for schools/${id}:`, e?.message || String(e));
+    }
+  }
+
   if (!saved) {
     try {
       const existing = await appwrite.getDocument(collection, id);
@@ -477,6 +486,120 @@ export function removeLocalInstitution(id: string): void {
   try {
     const list = readLocalInstitutions().filter((x) => x.id !== id);
     localStorage.setItem(LOCAL_INSTITUTIONS_KEY, JSON.stringify(list));
+  } catch (e) { /* ignore */ }
+}
+
+export const LOCAL_CAREERS_KEY = "adesua_local_careers";
+
+export function readLocalCareers(): Career[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(LOCAL_CAREERS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) { /* ignore */ }
+  return [];
+}
+
+export function saveLocalCareer(c: Career): void {
+  if (typeof window === "undefined" || !c || !c.id) return;
+  try {
+    const list = readLocalCareers();
+    const existingIdx = list.findIndex((x) => x.id === c.id);
+    if (existingIdx >= 0) {
+      list[existingIdx] = c;
+    } else {
+      list.unshift(c);
+    }
+    localStorage.setItem(LOCAL_CAREERS_KEY, JSON.stringify(list));
+  } catch (e) {
+    console.warn("Failed to write career to local persistent store:", e);
+  }
+}
+
+export function removeLocalCareer(id: string): void {
+  if (typeof window === "undefined" || !id) return;
+  try {
+    const list = readLocalCareers().filter((x) => x.id !== id);
+    localStorage.setItem(LOCAL_CAREERS_KEY, JSON.stringify(list));
+  } catch (e) { /* ignore */ }
+}
+
+export const LOCAL_SCHOLARSHIPS_KEY = "adesua_local_scholarships";
+
+export function readLocalScholarships(): Scholarship[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(LOCAL_SCHOLARSHIPS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) { /* ignore */ }
+  return [];
+}
+
+export function saveLocalScholarship(s: Scholarship): void {
+  if (typeof window === "undefined" || !s || !s.id) return;
+  try {
+    const list = readLocalScholarships();
+    const existingIdx = list.findIndex((x) => x.id === s.id);
+    if (existingIdx >= 0) {
+      list[existingIdx] = s;
+    } else {
+      list.unshift(s);
+    }
+    localStorage.setItem(LOCAL_SCHOLARSHIPS_KEY, JSON.stringify(list));
+  } catch (e) {
+    console.warn("Failed to write scholarship to local persistent store:", e);
+  }
+}
+
+export function removeLocalScholarship(id: string): void {
+  if (typeof window === "undefined" || !id) return;
+  try {
+    const list = readLocalScholarships().filter((x) => x.id !== id);
+    localStorage.setItem(LOCAL_SCHOLARSHIPS_KEY, JSON.stringify(list));
+  } catch (e) { /* ignore */ }
+}
+
+export const LOCAL_OPPORTUNITIES_KEY = "adesua_local_opportunities";
+
+export function readLocalOpportunities(): Opportunity[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(LOCAL_OPPORTUNITIES_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) { /* ignore */ }
+  return [];
+}
+
+export function saveLocalOpportunity(o: Opportunity): void {
+  if (typeof window === "undefined" || !o || !o.id) return;
+  try {
+    const list = readLocalOpportunities();
+    const existingIdx = list.findIndex((x) => x.id === o.id);
+    if (existingIdx >= 0) {
+      list[existingIdx] = o;
+    } else {
+      list.unshift(o);
+    }
+    localStorage.setItem(LOCAL_OPPORTUNITIES_KEY, JSON.stringify(list));
+  } catch (e) {
+    console.warn("Failed to write opportunity to local persistent store:", e);
+  }
+}
+
+export function removeLocalOpportunity(id: string): void {
+  if (typeof window === "undefined" || !id) return;
+  try {
+    const list = readLocalOpportunities().filter((x) => x.id !== id);
+    localStorage.setItem(LOCAL_OPPORTUNITIES_KEY, JSON.stringify(list));
   } catch (e) { /* ignore */ }
 }
 
@@ -1316,9 +1439,9 @@ export const useApp = create<State>()((set, get) => ({
   currentUserId: readLastUserId(),
   notifications: [],
   books: mergeByDocId(INITIAL_BOOKS, readLocalBooks(), cachedBoot.books ?? []),
-  careers: cachedBoot.careers ?? [],
-  opportunities: cachedBoot.opportunities ?? [],
-  scholarships: cachedBoot.scholarships ?? [],
+  careers: mergeByDocId(readLocalCareers(), cachedBoot.careers ?? []),
+  opportunities: mergeByDocId(readLocalOpportunities(), cachedBoot.opportunities ?? []),
+  scholarships: mergeByDocId(readLocalScholarships(), cachedBoot.scholarships ?? []),
   institutions: mergeByDocId(INITIAL_INSTITUTIONS, readLocalInstitutions(), cachedBoot.institutions ?? []),
   scholarshipIntel: cachedBoot.scholarshipIntel ?? INITIAL_SCHOLARSHIP_INTEL,
   careerIntel: cachedBoot.careerIntel ?? INITIAL_CAREER_INTEL,
@@ -1536,14 +1659,24 @@ export const useApp = create<State>()((set, get) => ({
           return (result?.documents ?? []).map(map).filter((item) => item?.id && !deletedIds.has(item.id));
         };
 
-        const apBooksMapped = apDocsMapped(appwriteBooksRes, toBook, prev.books);
-        const localBooks = readLocalBooks();
         const deletedIds = readDeletedIds();
+        const localBooks = readLocalBooks();
+        const localCareers = readLocalCareers();
+        const localOpps = readLocalOpportunities();
+        const localSchols = readLocalScholarships();
+        const localInsts = readLocalInstitutions();
+
+        const apBooksMapped = apDocsMapped(appwriteBooksRes, toBook, prev.books);
+        const apCareersMapped = apDocsMapped(appwriteCareersRes, toCareer, prev.careers);
+        const apOppsMapped = apDocsMapped(appwriteOppsRes, toOpportunity, prev.opportunities);
+        const apScholsMapped = apDocsMapped(appwriteScholsRes, toScholarship, prev.scholarships);
+        const apInstsMapped = apDocsMapped(appwriteInstsRes, toSchool, prev.institutions);
+
         const mergedBooks = (appwriteBooksRes?.error ? prev.books : mergeByDocId(apBooksMapped, localBooks)).filter((item) => item?.id && !deletedIds.has(item.id));
-        const mergedCareers = apDocsMapped(appwriteCareersRes, toCareer, prev.careers);
-        const mergedOpps = apDocsMapped(appwriteOppsRes, toOpportunity, prev.opportunities);
-        const mergedSchols = apDocsMapped(appwriteScholsRes, toScholarship, prev.scholarships);
-        const mergedInsts = apDocsMapped(appwriteInstsRes, toSchool, prev.institutions);
+        const mergedCareers = (appwriteCareersRes?.error ? prev.careers : mergeByDocId(apCareersMapped, localCareers)).filter((item) => item?.id && !deletedIds.has(item.id));
+        const mergedOpps = (appwriteOppsRes?.error ? prev.opportunities : mergeByDocId(apOppsMapped, localOpps)).filter((item) => item?.id && !deletedIds.has(item.id));
+        const mergedSchols = (appwriteScholsRes?.error ? prev.scholarships : mergeByDocId(apScholsMapped, localSchols)).filter((item) => item?.id && !deletedIds.has(item.id));
+        const mergedInsts = (appwriteInstsRes?.error ? prev.institutions : mergeByDocId(apInstsMapped, localInsts, INITIAL_INSTITUTIONS)).filter((item) => item?.id && !deletedIds.has(item.id));
         const mergedUsersList = apDocsMapped(appwriteProfilesRes, toUser, prev.users);
 
         const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement);
@@ -2352,6 +2485,7 @@ export const useApp = create<State>()((set, get) => ({
   },
   saveCareer: async (c) => {
     unrecordDeletedId(c.id);
+    saveLocalCareer(c);
     const current = get().careers;
     const exists = current.some((x) => x.id === c.id);
     const nextCareers = exists
@@ -2367,6 +2501,7 @@ export const useApp = create<State>()((set, get) => ({
   },
   removeCareer: async (id) => {
     recordDeletedId(id);
+    removeLocalCareer(id);
     const nextCareers = get().careers.filter((x) => x.id !== id);
     set({ careers: nextCareers });
     writeCache({ ...readCache(), careers: nextCareers });
@@ -2374,6 +2509,7 @@ export const useApp = create<State>()((set, get) => ({
   },
   saveOpportunity: async (o) => {
     unrecordDeletedId(o.id);
+    saveLocalOpportunity(o);
     const opps = get().opportunities;
     const exists = opps.some((item) => item.id === o.id);
     const nextOpps = exists
@@ -2389,6 +2525,7 @@ export const useApp = create<State>()((set, get) => ({
   },
   removeOpportunity: async (id) => {
     recordDeletedId(id);
+    removeLocalOpportunity(id);
     const nextOpps = get().opportunities.filter((x) => x.id !== id);
     set({ opportunities: nextOpps });
     writeCache({ ...readCache(), opportunities: nextOpps });
@@ -2408,6 +2545,7 @@ export const useApp = create<State>()((set, get) => ({
   },
   saveScholarship: async (s) => {
     unrecordDeletedId(s.id);
+    saveLocalScholarship(s);
     const current = get().scholarships;
     const exists = current.some((x) => x.id === s.id);
     const nextSchols = exists
@@ -2422,11 +2560,12 @@ export const useApp = create<State>()((set, get) => ({
     }
   },
   removeScholarship: async (id) => {
-    await purgeRecord("scholarships", "scholarship", id);
     recordDeletedId(id);
+    removeLocalScholarship(id);
     const nextSchols = get().scholarships.filter((x) => x.id !== id);
     set({ scholarships: nextSchols });
     writeCache({ ...readCache(), scholarships: nextSchols });
+    await purgeRecord("scholarships", "scholarship", id);
   },
 
   /* ------------------------ Scholarship Intel ------------------------ */
@@ -2675,7 +2814,11 @@ export const useApp = create<State>()((set, get) => ({
     const nextInsts = get().institutions.filter((x) => x.id !== id);
     set({ institutions: nextInsts });
     writeCache({ ...readCache(), institutions: nextInsts });
-    await purgeRecord("institutions", "school", id);
+    try {
+      await purgeRecord("institutions", "school", id);
+    } catch {
+      await purgeRecord("schools", "school", id).catch(() => {});
+    }
   },
 
   /* ------------------------ Institution Intel ------------------------ */
