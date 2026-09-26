@@ -1,4 +1,4 @@
-import { callAdminFn } from "@/lib/edgeFn";
+import { callCloudFn } from "@/lib/edgeFn";
 import { cleanInline } from "@/lib/contentFormat";
 
 export interface DipaMessage {
@@ -38,7 +38,7 @@ export interface DipaResponse {
 export async function askDipa(payload: DipaPayload): Promise<DipaResponse> {
   // 1. Primary Attempt: Edge Function transport via callAdminFn
   try {
-    const res = await callAdminFn<DipaResponse>("dipa-chat", payload as unknown as Record<string, unknown>);
+    const res = await callCloudFn<DipaResponse>("dipa-chat", payload as unknown as Record<string, unknown>);
     if (res && typeof res.reply === "string" && res.reply.trim()) {
       return {
         thread_id: res.thread_id || payload.thread_id,
