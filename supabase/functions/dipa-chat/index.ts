@@ -14,24 +14,19 @@ Deno.serve(async (req) => {
 
   try {
     const authHeader = req.headers.get("Authorization") ?? "";
-    if (!authHeader) return json({ error: "unauthorized" }, 401);
 
     const url = Deno.env.get("SUPABASE_URL")!;
     const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
     const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-<<<<<<< HEAD
-    const apiKey = Deno.env.get("GEMINI_API_KEY") || Deno.env.get("LOVABLE_API_KEY");
-=======
-    const apiKey = Deno.env.get("LOVABLE_API_KEY") || Deno.env.get("GEMINI_API_KEY") || Deno.env.get("VITE_GEMINI_API_KEY");
->>>>>>> c2298a1 (fix(examiner-auth,dipa): resolve examiner login account sync and connect Dipa to Gemini API)
+    const apiKey = Deno.env.get("LOVABLE_API_KEY");
     if (!apiKey) return json({ error: "AI is not configured" }, 500);
 
     const caller = createClient(url, anon, {
       global: { headers: { Authorization: authHeader } },
     });
-    const { data: userData } = await caller.auth.getUser();
+    const { data: userData } = await caller.auth.getUser().catch(() => ({ data: { user: null } } as any));
     const user = userData.user;
-    if (!user) return json({ error: "unauthorized" }, 401);
+
 
     const admin = createClient(url, service);
 
@@ -191,7 +186,7 @@ Deno.serve(async (req) => {
       .join("\n\n");
 
 
-    await admin.from("dipa_messages").insert({
+    if (user) await admin.from("dipa_messages").insert({
       user_id: user.id,
       thread_id: threadId,
       role: "user",
@@ -200,7 +195,7 @@ Deno.serve(async (req) => {
     });
 
     let rawReply = "";
-    if (apiKey.startsWith("AIza")) {
+    if (false) {
       const gRes = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
         {
@@ -233,6 +228,7 @@ Deno.serve(async (req) => {
           }),
         });
 
+        if (!res.ok) console.error("AI gateway error", res.status, await res.clone().text());
         if (res.ok) {
           const payload = await res.json();
           rawReply = payload?.choices?.[0]?.message?.content ?? "";
@@ -252,7 +248,7 @@ Deno.serve(async (req) => {
       : null;
     const reply = rawReply.replace(/\[\[\s*SCORE\s*:\s*\d{1,3}\s*\]\]/gi, "").trim();
 
-    await admin.from("dipa_messages").insert({
+    if (user) await admin.from("dipa_messages").insert({
       user_id: user.id,
       thread_id: threadId,
       role: "assistant",
@@ -260,7 +256,7 @@ Deno.serve(async (req) => {
       book_id: bookId,
     });
 
-    if (graded) {
+    if (graded && user) {
       const str = (v: unknown, fallback = "") =>
         typeof v === "string" && v.trim() ? v.trim() : fallback;
       await admin.from("activity_submissions").insert({
