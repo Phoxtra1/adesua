@@ -172,9 +172,37 @@ export function ExaminerLayout({
                 </div>
                 <div className="flex items-center justify-between text-[10px] text-slate-400">
                   <span>Term Status:</span>
-                  <Badge className={(currentSub?.status === "active" || testMode) ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[9px]" : "bg-rose-500/20 text-rose-300 border-rose-500/40 text-[9px]"}>
-                    {(currentSub?.status === "active" || testMode) ? (testMode ? "ACTIVE (TEST MODE)" : "ACTIVE") : "EXPIRED"}
-                  </Badge>
+                  {(() => {
+                    const isSubActive =
+                      currentSub?.status === "active" ||
+                      currentOrg?.subscriptionStatus === "active";
+                    if (isSubActive) {
+                      return (
+                        <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[9px]">
+                          ACTIVE
+                        </Badge>
+                      );
+                    }
+                    if (testMode) {
+                      return (
+                        <Badge className="bg-purple-500/20 text-purple-300 border-purple-500/40 text-[9px]">
+                          TEST MODE
+                        </Badge>
+                      );
+                    }
+                    if (currentSub?.status === "expired" || currentOrg?.subscriptionStatus === "expired") {
+                      return (
+                        <Badge className="bg-rose-500/20 text-rose-300 border-rose-500/40 text-[9px]">
+                          EXPIRED
+                        </Badge>
+                      );
+                    }
+                    return (
+                      <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/40 text-[9px]">
+                        NO PLAN
+                      </Badge>
+                    );
+                  })()}
                 </div>
               </div>
             )}
