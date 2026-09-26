@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useExaminer } from "@/lib/examinerStore";
+import { useOrgAuditLogs } from "@/lib/examinerStore";
 import { ExaminerLayout } from "@/components/examiner/ExaminerLayout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { History, Search, ShieldCheck, Download, Filter } from "lucide-react";
 
 export default function ExaminerAuditTrail() {
-  const auditLogs = useExaminer((s) => s.auditLogs);
+  const auditLogs = useOrgAuditLogs();
   const [q, setQ] = useState("");
 
   const filtered = auditLogs.filter(

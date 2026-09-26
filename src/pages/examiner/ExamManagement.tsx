@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useExaminer } from "@/lib/examinerStore";
+import { useExaminer, useOrgExaminations, useOrgUsers } from "@/lib/examinerStore";
 import type { ExaminationStatus, ExamType } from "@/lib/types";
 import { ExaminerLayout } from "@/components/examiner/ExaminerLayout";
 import { CandidateQrGenerator } from "@/components/examiner/CandidateQrGenerator";
@@ -32,7 +32,7 @@ import {
 export default function ExamManagement() {
   const currentExaminer = useExaminer((s) => s.currentExaminer);
   const currentOrg = useExaminer((s) => s.currentOrganization);
-  const examinations = useExaminer((s) => s.examinations);
+  const examinations = useOrgExaminations();
   const createExamination = useExaminer((s) => s.createExamination);
   const updateExaminationStatus = useExaminer((s) => s.updateExaminationStatus);
   const addCandidatesToExam = useExaminer((s) => s.addCandidatesToExam);
@@ -40,7 +40,7 @@ export default function ExamManagement() {
   const deleteQuestionFromExam = useExaminer((s) => s.deleteQuestionFromExam);
   const assignExamStaff = useExaminer((s) => s.assignExamStaff);
   const inviteStaff = useExaminer((s) => s.inviteStaff);
-  const users = useExaminer((s) => s.users);
+  const users = useOrgUsers();
 
   // Modal dialog states
   const [createDialogOpen, setCreateDialogOpen] = useState(false);

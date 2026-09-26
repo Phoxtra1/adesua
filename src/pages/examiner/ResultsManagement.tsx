@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { useExaminer } from "@/lib/examinerStore";
+import { useExaminer, useOrgExaminations, useOrgResults, useOrgMarkingItems } from "@/lib/examinerStore";
 import type { ExamResult } from "@/lib/types";
 import { ExaminerLayout } from "@/components/examiner/ExaminerLayout";
 import { Button } from "@/components/ui/button";
@@ -24,9 +24,9 @@ import {
 export default function ResultsManagement() {
   const currentExaminer = useExaminer((s) => s.currentExaminer);
   const currentOrg = useExaminer((s) => s.currentOrganization);
-  const examinations = useExaminer((s) => s.examinations);
-  const results = useExaminer((s) => s.results);
-  const markingItems = useExaminer((s) => s.markingItems);
+  const examinations = useOrgExaminations();
+  const results = useOrgResults();
+  const markingItems = useOrgMarkingItems();
   const generateExamResults = useExaminer((s) => s.generateExamResults);
   const approveResultsRelease = useExaminer((s) => s.approveResultsRelease);
 

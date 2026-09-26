@@ -1,7 +1,7 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "@/lib/store";
-import { useExaminer } from "@/lib/examinerStore";
+import { useExaminer, useOrgExaminations, useOrgScripts, useOrgMarkingItems } from "@/lib/examinerStore";
 import { ExaminerLayout } from "@/components/examiner/ExaminerLayout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -28,9 +28,9 @@ export default function ExaminerDashboard() {
   const currentExaminer = useExaminer((s) => s.currentExaminer);
   const currentOrg = useExaminer((s) => s.currentOrganization);
   const currentSub = useExaminer((s) => s.currentSubscription);
-  const examinations = useExaminer((s) => s.examinations);
-  const scripts = useExaminer((s) => s.scripts);
-  const markingItems = useExaminer((s) => s.markingItems);
+  const examinations = useOrgExaminations();
+  const scripts = useOrgScripts();
+  const markingItems = useOrgMarkingItems();
 
   const activeExams = examinations.filter((e) => e.status !== "released" && e.status !== "completed");
   const releasedExams = examinations.filter((e) => e.status === "released");

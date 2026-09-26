@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { useExaminer } from "@/lib/examinerStore";
+import { useExaminer, useOrgExaminations } from "@/lib/examinerStore";
 import { ExaminerLayout } from "@/components/examiner/ExaminerLayout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +19,7 @@ import {
 
 export default function PhoneScanner() {
   const currentExaminer = useExaminer((s) => s.currentExaminer);
-  const examinations = useExaminer((s) => s.examinations);
+  const examinations = useOrgExaminations();
   const submitScannedScript = useExaminer((s) => s.submitScannedScript);
 
   const [selectedExamId, setSelectedExamId] = useState<string>(

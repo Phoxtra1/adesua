@@ -1,6 +1,6 @@
 import React, { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { useExaminer } from "@/lib/examinerStore";
+import { useExaminer, useOrgExaminations, useOrgMarkingItems, useOrgScripts } from "@/lib/examinerStore";
 import { isPlatformTestMode } from "@/lib/examinerStore";
 import { ExaminerLayout } from "@/components/examiner/ExaminerLayout";
 import { Button } from "@/components/ui/button";
@@ -24,9 +24,9 @@ import {
 export default function MarkingEngine() {
   const navigate = useNavigate();
   const currentExaminer = useExaminer((s) => s.currentExaminer);
-  const examinations = useExaminer((s) => s.examinations);
-  const markingItems = useExaminer((s) => s.markingItems);
-  const scripts = useExaminer((s) => s.scripts);
+  const examinations = useOrgExaminations();
+  const markingItems = useOrgMarkingItems();
+  const scripts = useOrgScripts();
   const claimMarkingItem = useExaminer((s) => s.claimMarkingItem);
   const submitExaminerMark = useExaminer((s) => s.submitExaminerMark);
   const flagUnclearHandwriting = useExaminer((s) => s.flagUnclearHandwriting);

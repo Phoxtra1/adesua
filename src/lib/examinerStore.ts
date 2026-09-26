@@ -1,3 +1,4 @@
+import React from "react";
 import { create } from "zustand";
 import { appwrite, appwriteClient, account, APPWRITE_DATABASE_ID, Query } from "./appwrite";
 import { callAdminFn } from "./edgeFn";
@@ -329,6 +330,48 @@ async function persist(collection: string, value: { id: string }, data: Record<s
 let unsubscribeExaminerRealtime: (() => void) | null = null;
 let examinerRefreshTimer: ReturnType<typeof setInterval> | null = null;
 
+/* ---------------- Initial Amineva Academy Testing Account Seed ---------------- */
+
+const INITIAL_AMINEVA_ORG: ExaminerOrganization = {
+  id: "ORG-AMINEVA-ACADEMY-01",
+  name: "Amineva Academy",
+  code: "AMINEVA",
+  country: "Ghana",
+  chiefExaminerId: "AS-AMN-1001",
+  chiefExaminerName: "Kwame Anochie",
+  subscriptionPlan: "term_premium",
+  subscriptionStatus: "active",
+  subscriptionStart: "2026-01-01T00:00:00Z",
+  subscriptionEnd: "2026-12-31T23:59:59Z",
+  createdAt: "2026-01-01T00:00:00Z",
+};
+
+const INITIAL_AMINEVA_USER: ExaminerUser = {
+  id: "usr-ex-amineva-kwame",
+  examinerId: "AS-AMN-1001",
+  name: "Kwame Anochie",
+  email: "kwame.anochie@amineva.edu.gh",
+  pin: "123456",
+  recoveryCode: "REC-AMN-1001",
+  organizationId: "ORG-AMINEVA-ACADEMY-01",
+  organizationName: "Amineva Academy",
+  role: "chief_examiner",
+  status: "active",
+  createdAt: "2026-01-01T00:00:00Z",
+};
+
+const INITIAL_AMINEVA_SUB: ExaminerSubscription = {
+  id: "SUB-AMINEVA-2026",
+  organizationId: "ORG-AMINEVA-ACADEMY-01",
+  plan: "term_premium",
+  amountUsd: 300,
+  status: "active",
+  paymentRef: "PAY-AMINEVA-INIT",
+  periodStart: "2026-01-01T00:00:00Z",
+  periodEnd: "2026-12-31T23:59:59Z",
+  createdAt: "2026-01-01T00:00:00Z",
+};
+
 /* ---------------- LocalStorage Clean Data Helper ---------------- */
 
 function loadStorageItem<T>(key: string, fallback: T): T {
@@ -337,7 +380,7 @@ function loadStorageItem<T>(key: string, fallback: T): T {
     const raw = localStorage.getItem(key);
     if (raw !== null) {
       const parsed = JSON.parse(raw);
-      // Filter out any legacy dummy records referencing St. Andrews
+      // Filter out any legacy dummy records
       if (Array.isArray(parsed)) {
         const cleaned = parsed.filter(
           (item: any) =>
@@ -345,14 +388,14 @@ function loadStorageItem<T>(key: string, fallback: T): T {
             !item.organizationName?.includes("St. Andrews") &&
             item.organizationId !== "ORG-ST-ANDREWS-01" &&
             item.id !== "ORG-ST-ANDREWS-01" &&
-            item.id !== "SUB-ST-ANDREWS-2026"
+            item.id !== "SUB-ST-ANDREWS-2026" &&
+            item.organizationId !== "ORG-DEFAULT" &&
+            item.id !== "ORG-DEFAULT"
         );
-        return cleaned as unknown as T;
+        if (cleaned.length > 0) return cleaned as unknown as T;
+      } else if (parsed && !parsed.name?.includes("St. Andrews") && parsed.id !== "ORG-ST-ANDREWS-01") {
+        return parsed as T;
       }
-      if (parsed && (parsed.name?.includes("St. Andrews") || parsed.id === "ORG-ST-ANDREWS-01")) {
-        return fallback;
-      }
-      return parsed as T;
     }
   } catch {}
   return fallback;
@@ -404,7 +447,15 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       const liveOrgs = (byCollection.examiner_organizations || []).map(orgFromDoc);
       const liveSubs = (byCollection.examiner_subscriptions || []).map(subscriptionFromDoc);
 
-      const localUsers = loadStorageItem<ExaminerUser[]>(STORAGE_USERS_KEY, []);
+      // Ensure Amineva Academy initial testing org and user are present
+      if (!liveOrgs.some((o) => o.id === INITIAL_AMINEVA_ORG.id || o.name === INITIAL_AMINEVA_ORG.name)) {
+        liveOrgs.unshift(INITIAL_AMINEVA_ORG);
+      }
+      if (!liveSubs.some((s) => s.organizationId === INITIAL_AMINEVA_ORG.id)) {
+        liveSubs.unshift(INITIAL_AMINEVA_SUB);
+      }
+
+      const localUsers = loadStorageItem<ExaminerUser[]>(STORAGE_USERS_KEY, [INITIAL_AMINEVA_USER]);
       const mergedUsers = [...liveUsers];
 
       for (const lu of localUsers) {
@@ -419,6 +470,10 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         } else {
           mergedUsers.push(lu);
         }
+      }
+
+      if (!mergedUsers.some((u) => u.examinerId === INITIAL_AMINEVA_USER.examinerId)) {
+        mergedUsers.unshift(INITIAL_AMINEVA_USER);
       }
 
       saveStorageItem(STORAGE_USERS_KEY, mergedUsers);
@@ -464,9 +519,9 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     }
   },
 
-  users: loadStorageItem<ExaminerUser[]>(STORAGE_USERS_KEY, []),
-  organizations: loadStorageItem<ExaminerOrganization[]>(STORAGE_ORGS_KEY, []),
-  subscriptions: loadStorageItem<ExaminerSubscription[]>(STORAGE_SUBS_KEY, []),
+  users: loadStorageItem<ExaminerUser[]>(STORAGE_USERS_KEY, [INITIAL_AMINEVA_USER]),
+  organizations: loadStorageItem<ExaminerOrganization[]>(STORAGE_ORGS_KEY, [INITIAL_AMINEVA_ORG]),
+  subscriptions: loadStorageItem<ExaminerSubscription[]>(STORAGE_SUBS_KEY, [INITIAL_AMINEVA_SUB]),
   examinations: loadStorageItem<Examination[]>(STORAGE_EXAMS_KEY, []),
   scripts: loadStorageItem<ExamScript[]>(STORAGE_SCRIPTS_KEY, []),
   markingItems: loadStorageItem<MarkingItem[]>(STORAGE_MARKING_KEY, []),
@@ -1534,3 +1589,80 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     get().logAction(action, details, examId);
   },
 }));
+
+/* ---------------- Institution Multi-Tenant Isolation Hooks ---------------- */
+
+export function useOrgExaminations(): Examination[] {
+  return useExaminer((s) => {
+    const current = s.currentExaminer;
+    if (!current) return [];
+    if (current.role === "platform_manager") return s.examinations;
+    return s.examinations.filter((e) => e.organizationId === current.organizationId);
+  });
+}
+
+export function useOrgUsers(): ExaminerUser[] {
+  return useExaminer((s) => {
+    const current = s.currentExaminer;
+    if (!current) return [];
+    if (current.role === "platform_manager") return s.users;
+    return s.users.filter((u) => u.organizationId === current.organizationId);
+  });
+}
+
+export function useOrgScripts(): ExamScript[] {
+  return useExaminer((s) => {
+    const current = s.currentExaminer;
+    if (!current) return [];
+    if (current.role === "platform_manager") return s.scripts;
+    const orgExamIds = new Set(
+      s.examinations.filter((e) => e.organizationId === current.organizationId).map((e) => e.id)
+    );
+    return s.scripts.filter((scr) => orgExamIds.has(scr.examId));
+  });
+}
+
+export function useOrgMarkingItems(): MarkingItem[] {
+  return useExaminer((s) => {
+    const current = s.currentExaminer;
+    if (!current) return [];
+    if (current.role === "platform_manager") return s.markingItems;
+    const orgExamIds = new Set(
+      s.examinations.filter((e) => e.organizationId === current.organizationId).map((e) => e.id)
+    );
+    return s.markingItems.filter((m) => orgExamIds.has(m.examId));
+  });
+}
+
+export function useOrgModerations(): ModerationRecord[] {
+  return useExaminer((s) => {
+    const current = s.currentExaminer;
+    if (!current) return [];
+    if (current.role === "platform_manager") return s.moderations;
+    const orgExamIds = new Set(
+      s.examinations.filter((e) => e.organizationId === current.organizationId).map((e) => e.id)
+    );
+    return s.moderations.filter((m) => orgExamIds.has(m.examId));
+  });
+}
+
+export function useOrgResults(): ExamResult[] {
+  return useExaminer((s) => {
+    const current = s.currentExaminer;
+    if (!current) return [];
+    if (current.role === "platform_manager") return s.results;
+    const orgExamIds = new Set(
+      s.examinations.filter((e) => e.organizationId === current.organizationId).map((e) => e.id)
+    );
+    return s.results.filter((r) => orgExamIds.has(r.examId));
+  });
+}
+
+export function useOrgAuditLogs(): ExaminerAuditLog[] {
+  return useExaminer((s) => {
+    const current = s.currentExaminer;
+    if (!current) return [];
+    if (current.role === "platform_manager") return s.auditLogs;
+    return s.auditLogs.filter((l) => l.organizationId === current.organizationId);
+  });
+}
