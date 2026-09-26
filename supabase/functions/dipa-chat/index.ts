@@ -18,7 +18,9 @@ Deno.serve(async (req) => {
     const url = Deno.env.get("SUPABASE_URL")!;
     const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
     const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const apiKey = Deno.env.get("LOVABLE_API_KEY");
+    const geminiKey = Deno.env.get("GEMINI_API_KEY");
+    const lovableKey = Deno.env.get("LOVABLE_API_KEY");
+    const apiKey = geminiKey || lovableKey;
     if (!apiKey) return json({ error: "AI is not configured" }, 500);
 
     const caller = createClient(url, anon, {
@@ -195,25 +197,39 @@ Deno.serve(async (req) => {
     });
 
     let rawReply = "";
-    if (false) {
-      const gRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: `${system}\n\nUser Question: ${last.content}` }] }]
-          }),
+    if (geminiKey) {
+      try {
+        const contents = [
+          {
+            role: "user",
+            parts: [{ text: `System Instructions:\n${system}\n\nUser Question: ${last.content}` }],
+          },
+        ];
+        const gRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents }),
+          }
+        );
+        if (gRes.ok) {
+          const gJson = await gRes.json();
+          rawReply = gJson?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+        } else {
+          console.error("Gemini API error:", gRes.status, await gRes.text());
         }
-      );
-      const gJson = await gRes.json();
-      rawReply = gJson?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-    } else {
+      } catch (geminiErr) {
+        console.warn("Gemini API network notice:", geminiErr);
+      }
+    }
+
+    if (!rawReply && lovableKey) {
       try {
         const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
           method: "POST",
           headers: {
-            Authorization: `Bearer ${apiKey}`,
+            Authorization: `Bearer ${lovableKey}`,
             "Content-Type": "application/json",
           },
           body: JSON.stringify({

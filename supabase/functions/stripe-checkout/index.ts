@@ -30,6 +30,75 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json().catch(() => ({}));
+    const action = String(body.action ?? "init");
+
+    if (action === "verify") {
+      const sessionId = typeof body.session_id === "string" ? body.session_id.trim() : "";
+      if (!sessionId) return json({ error: "Missing session_id." }, 400);
+
+      const res = await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`, {
+        headers: { Authorization: `Bearer ${stripeSecretKey}` },
+      });
+      const data = await res.json();
+
+      if (!res.ok || !data?.id) {
+        return json({ error: data?.error?.message || "Failed to retrieve Stripe session." }, res.status || 400);
+      }
+
+      const paymentStatus = data.payment_status;
+      const status = paymentStatus === "paid" ? "success" : "pending";
+      const plan = data.metadata?.plan || null;
+
+      if (status === "success" && plan) {
+        const url = Deno.env.get("SUPABASE_URL")!;
+        const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+        const admin = createClient(url, service);
+
+        const email = data.customer_email || data.customer_details?.email;
+        if (email) {
+          const { data: profile } = await admin
+            .from("profiles")
+            .select("id")
+            .eq("email", email)
+            .maybeSingle();
+
+          if (profile) {
+            const periodEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+            const { data: existing } = await admin
+              .from("subscriptions")
+              .select("id")
+              .eq("user_id", profile.id)
+              .maybeSingle();
+
+            const sub = {
+              user_id: profile.id,
+              plan,
+              status: "active",
+              provider: "stripe",
+              provider_ref: sessionId,
+              period_start: new Date().toISOString(),
+              period_end: periodEnd,
+              seats: 1,
+            };
+
+            if (existing) {
+              await admin.from("subscriptions").update(sub).eq("id", existing.id);
+            } else {
+              await admin.from("subscriptions").insert(sub);
+            }
+            await admin.from("profiles").update({ plan }).eq("id", profile.id);
+          }
+        }
+      }
+
+      return json({
+        status,
+        plan,
+        payment_status: paymentStatus,
+        customer_email: data.customer_email || data.customer_details?.email,
+      });
+    }
+
     const plan = typeof body.plan === "string" ? body.plan.toLowerCase() : null;
     const itemTitle = typeof body.item_title === "string" ? body.item_title : null;
     const amountUsdParam = Number(body.amount_usd);
@@ -49,7 +118,11 @@ Deno.serve(async (req) => {
 
     const email = typeof body.email === "string" && body.email.includes("@") ? body.email : undefined;
     const cancelUrl = typeof body.cancel_url === "string" ? body.cancel_url : "https://as.amineva.com/dashboard/subscription";
-    const successUrl = typeof body.success_url === "string" ? body.success_url : "https://as.amineva.com/dashboard/subscription?status=success";
+    let successUrl = typeof body.success_url === "string" ? body.success_url : "https://as.amineva.com/dashboard/subscription?status=success";
+    if (!successUrl.includes("session_id=")) {
+      const sep = successUrl.includes("?") ? "&" : "?";
+      successUrl = `${successUrl}${sep}session_id={CHECKOUT_SESSION_ID}`;
+    }
 
     const unitAmountCents = Math.round(amountUsd * 100);
 

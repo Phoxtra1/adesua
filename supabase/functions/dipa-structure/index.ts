@@ -11,7 +11,9 @@ Deno.serve(async (req) => {
   if (pre) return pre;
 
   try {
-    const apiKey = Deno.env.get("LOVABLE_API_KEY");
+    const geminiKey = Deno.env.get("GEMINI_API_KEY");
+    const lovableKey = Deno.env.get("LOVABLE_API_KEY");
+    const apiKey = geminiKey || lovableKey;
     if (!apiKey) return json({ error: "AI is not configured" }, 500);
 
     const body = await readBody<Record<string, unknown>>(req);
@@ -49,28 +51,55 @@ Deno.serve(async (req) => {
       .filter(Boolean)
       .join("\n\n");
 
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: MODEL,
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: user },
-        ],
-      }),
-    });
+    let content = "";
 
-    if (res.status === 429) return json({ error: "Dipa is busy. Please try again shortly." }, 429);
-    if (res.status === 402) return json({ error: "AI credits exhausted. Please top up." }, 402);
-    if (!res.ok) {
-      const text = await res.text();
-      console.error("gateway error", res.status, text);
-      return json({ error: "Dipa could not process this content right now." }, 502);
+    if (geminiKey) {
+      try {
+        const gRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ role: "user", parts: [{ text: `${system}\n\n${user}` }] }],
+            }),
+          }
+        );
+        if (gRes.ok) {
+          const gJson = await gRes.json();
+          content = gJson?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+        } else {
+          console.error("Gemini API error in dipa-structure:", gRes.status, await gRes.text());
+        }
+      } catch (geminiErr) {
+        console.warn("Gemini network error in dipa-structure:", geminiErr);
+      }
     }
 
-    const data = await res.json();
-    const content: string = data?.choices?.[0]?.message?.content ?? "";
+    if (!content && lovableKey) {
+      const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${lovableKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: MODEL,
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: user },
+          ],
+        }),
+      });
+
+      if (res.status === 429) return json({ error: "Dipa is busy. Please try again shortly." }, 429);
+      if (res.status === 402) return json({ error: "AI credits exhausted. Please top up." }, 402);
+      if (!res.ok) {
+        const text = await res.text();
+        console.error("gateway error", res.status, text);
+        return json({ error: "Dipa could not process this content right now." }, 502);
+      }
+
+      const data = await res.json();
+      content = data?.choices?.[0]?.message?.content ?? "";
+    }
     const cleaned = content.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
 
     let parsed: { objectives?: unknown; lessons?: unknown; summary?: unknown } = {};

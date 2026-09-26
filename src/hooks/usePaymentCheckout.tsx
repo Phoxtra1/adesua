@@ -3,7 +3,8 @@ import { toast } from "sonner";
 import { useApp } from "@/lib/store";
 import { SikasemPaymentMethod, SikasemMethod } from "@/components/sikasem/SikasemPaymentMethod";
 import { isBillableEmail, startCheckout, verifyPayment } from "@/lib/paystack";
-import { startStripeCheckout } from "@/lib/stripe";
+import { startStripeCheckout, verifyStripePayment } from "@/lib/stripe";
+import { setSimulatedPlan } from "@/hooks/useLiveSubscription";
 import type { PlanKey } from "@/lib/pricing";
 
 export interface PaymentTarget {
@@ -150,31 +151,12 @@ export function usePaymentCheckout(options?: UsePaymentCheckoutOptions) {
             })();
           };
 
-          const loaded = await ensurePaystackInlineLoaded();
-          const PaystackPopCtor = (window as any).PaystackPop;
-
-          if (loaded && PaystackPopCtor && res.access_code) {
-            try {
-              const popup = new PaystackPopCtor();
-              popup.resumeTransaction(res.access_code, {
-                onSuccess: (response: any) => confirm(response?.reference || res.reference),
-                onLoad: () => setBusy(false),
-                onCancel: () => {
-                  setBusy(false);
-                  toast.info("Payment session closed.");
-                },
-                onError: (error: any) => {
-                  setBusy(false);
-                  const msg = error?.message || "The payment window could not be opened.";
-                  setCheckoutError(msg);
-                  toast.error(msg);
-                },
-              });
-            } catch {
-              window.location.href = res.authorization_url;
-            }
-          } else {
+          // Always redirect directly to Paystack's authorization_url to prevent iframe freezes or popup blockage.
+          setSelectorOpen(false);
+          if (res.authorization_url) {
             window.location.href = res.authorization_url;
+          } else {
+            throw new Error("Could not retrieve Paystack payment link.");
           }
         } catch (err) {
           setBusy(false);
@@ -187,13 +169,45 @@ export function usePaymentCheckout(options?: UsePaymentCheckoutOptions) {
     [target, user?.email, refresh, options],
   );
 
-  /** Paystack / Stripe returns to the app with reference/trxref/status */
+  /** Paystack / Stripe returns to the app with reference/trxref/status/session_id */
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const reference = params.get("reference") ?? params.get("trxref");
+    const sessionId = params.get("session_id");
     const statusParam = params.get("status");
 
-    if (statusParam === "success") {
+    if (sessionId && !verified.current) {
+      verified.current = true;
+      setVerifying(true);
+      void (async () => {
+        try {
+          const res = await verifyStripePayment(sessionId);
+          if (res.status === "success") {
+            if (res.plan && ["basic", "growth", "pro"].includes(res.plan)) {
+              setSimulatedPlan(res.plan as "basic" | "growth" | "pro");
+            }
+            toast.success(
+              res.plan ? `Payment confirmed — ${res.plan} plan is now active.` : "Payment confirmed.",
+            );
+            options?.onSuccess?.(sessionId, null);
+          } else {
+            toast.error("Stripe payment was not completed.");
+          }
+          await refresh();
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : "Could not verify Stripe payment.");
+        } finally {
+          setVerifying(false);
+          params.delete("session_id");
+          params.delete("status");
+          const query = params.toString();
+          window.history.replaceState({}, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+        }
+      })();
+      return;
+    }
+
+    if (statusParam === "success" && !sessionId) {
       toast.success("Payment completed successfully!");
       void refresh();
       params.delete("status");
@@ -209,6 +223,9 @@ export function usePaymentCheckout(options?: UsePaymentCheckoutOptions) {
       try {
         const res = await verifyPayment(reference);
         if (res.status === "success") {
+          if (res.plan && ["basic", "growth", "pro"].includes(res.plan)) {
+            setSimulatedPlan(res.plan as "basic" | "growth" | "pro");
+          }
           toast.success(
             res.plan ? `Payment confirmed — ${res.plan} plan is now active.` : "Payment confirmed.",
           );
