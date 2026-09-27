@@ -93,9 +93,23 @@ export function ScreenSaver({ open, onUnlock }: ScreenSaverProps) {
       return;
     }
 
-    const adesuaId = user?.adesuaId;
+    // Resolve user's Adesua ID from active user object or fallback to cached state / active user ID
+    let adesuaId = user?.adesuaId;
+    if (!adesuaId && currentUserId) {
+      const matched = users.find((u) => u.id === currentUserId);
+      adesuaId = matched?.adesuaId;
+    }
     if (!adesuaId) {
-      // Fallback if profile not loaded: redirect to login to sign in or reset PIN
+      // Check stored PIN flags or last active user cached ID if user object is temporarily re-evaluating
+      const lastActiveId = localStorage.getItem("adesua_current_user_id") || localStorage.getItem("adesua-last-active-user-id");
+      if (lastActiveId) {
+        const matched = users.find((u) => u.id === lastActiveId);
+        adesuaId = matched?.adesuaId;
+      }
+    }
+
+    if (!adesuaId) {
+      // Final fallback if profile not loaded at all
       try {
         localStorage.removeItem("adesua_screen_locked");
       } catch (e) { /* ignore */ }

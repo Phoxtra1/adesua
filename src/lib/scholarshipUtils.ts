@@ -32,6 +32,40 @@ export function formatUniversalDate(isoStr?: string): string {
 }
 
 /**
+ * Checks if a given deadline or closing date string has passed.
+ * Returns true if the deadline timestamp or end-of-deadline-day (12:00am tomorrow) is in the past.
+ */
+export function isDeadlinePassed(deadlineOrClosingAt?: string, nowIso?: string): boolean {
+  if (!deadlineOrClosingAt || !deadlineOrClosingAt.trim()) return false;
+  const now = nowIso ? new Date(nowIso) : new Date();
+
+  try {
+    const rawStr = deadlineOrClosingAt.trim();
+    // Check if it's a date-only string like YYYY-MM-DD
+    if (/^\d{4}-\d{2}-\d{2}$/.test(rawStr)) {
+      // For date-only string e.g. "2025-05-20", deadline expires at end of day (23:59:59.999 UTC) i.e. 12:00am next day
+      const parts = rawStr.split("-").map((p) => parseInt(p, 10));
+      const endOfDay = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2], 23, 59, 59, 999));
+      return now.getTime() > endOfDay.getTime();
+    }
+
+    const d = new Date(rawStr);
+    if (isNaN(d.getTime())) return false;
+
+    // If time was explicitly provided in ISO string (e.g. contains 'T' or space with time)
+    if (rawStr.includes("T") || (rawStr.includes(":") && rawStr.includes(" "))) {
+      return now.getTime() > d.getTime();
+    }
+
+    // Default for date string: expire at end of the date (23:59:59)
+    const endOfDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 23, 59, 59, 999));
+    return now.getTime() > endOfDay.getTime();
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Automatically determine scholarship status based on Dipa discovered opening and closing dates.
  */
 export function getScholarshipStatus(
