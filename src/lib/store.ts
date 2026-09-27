@@ -1436,35 +1436,39 @@ export const useApp = create<State>()((set, get) => ({
   isAdmin: false,
   // Hydrated from the offline snapshot so the dashboards render real content
   // immediately - with or without a network connection.
-  users: cachedBoot.users ?? [],
+  users: (cachedBoot.users ?? []).filter((u) => !readDeletedIds().has(u.id) && !readDeletedIds().has(u.adesuaId)),
   currentUserId: readLastUserId(),
   notifications: [],
-  books: mergeByDocId(INITIAL_BOOKS, readLocalBooks(), cachedBoot.books ?? []),
-  careers: mergeByDocId(readLocalCareers(), cachedBoot.careers ?? []),
-  opportunities: mergeByDocId(readLocalOpportunities(), cachedBoot.opportunities ?? []).map((opp) => {
-    if (opp.deadline && isDeadlinePassed(opp.deadline)) {
-      return { ...opp, published: false, status: "expired" as const };
-    }
-    return opp;
-  }),
-  scholarships: mergeByDocId(readLocalScholarships(), cachedBoot.scholarships ?? []).map((schol) => {
-    if (schol.closingAt && isDeadlinePassed(schol.closingAt)) {
-      return { ...schol, published: false };
-    }
-    return schol;
-  }),
-  institutions: mergeByDocId(INITIAL_INSTITUTIONS, readLocalInstitutions(), cachedBoot.institutions ?? []),
-  scholarshipIntel: cachedBoot.scholarshipIntel ?? INITIAL_SCHOLARSHIP_INTEL,
-  careerIntel: cachedBoot.careerIntel ?? INITIAL_CAREER_INTEL,
-  opportunityIntel: cachedBoot.opportunityIntel ?? INITIAL_OPPORTUNITY_INTEL,
-  institutionIntel: cachedBoot.institutionIntel ?? INITIAL_INSTITUTION_INTEL,
-  announcements: cachedBoot.announcements ?? [],
+  books: mergeByDocId(INITIAL_BOOKS, readLocalBooks(), cachedBoot.books ?? []).filter((x) => x?.id && !readDeletedIds().has(x.id)),
+  careers: mergeByDocId(readLocalCareers(), cachedBoot.careers ?? []).filter((x) => x?.id && !readDeletedIds().has(x.id)),
+  opportunities: mergeByDocId(readLocalOpportunities(), cachedBoot.opportunities ?? [])
+    .filter((x) => x?.id && !readDeletedIds().has(x.id))
+    .map((opp) => {
+      if (opp.deadline && isDeadlinePassed(opp.deadline)) {
+        return { ...opp, published: false, status: "expired" as const };
+      }
+      return opp;
+    }),
+  scholarships: mergeByDocId(readLocalScholarships(), cachedBoot.scholarships ?? [])
+    .filter((x) => x?.id && !readDeletedIds().has(x.id))
+    .map((schol) => {
+      if (schol.closingAt && isDeadlinePassed(schol.closingAt)) {
+        return { ...schol, published: false };
+      }
+      return schol;
+    }),
+  institutions: mergeByDocId(INITIAL_INSTITUTIONS, readLocalInstitutions(), cachedBoot.institutions ?? []).filter((x) => x?.id && !readDeletedIds().has(x.id)),
+  scholarshipIntel: (cachedBoot.scholarshipIntel ?? INITIAL_SCHOLARSHIP_INTEL).filter((x) => x?.id && !readDeletedIds().has(x.id)),
+  careerIntel: (cachedBoot.careerIntel ?? INITIAL_CAREER_INTEL).filter((x) => x?.id && !readDeletedIds().has(x.id)),
+  opportunityIntel: (cachedBoot.opportunityIntel ?? INITIAL_OPPORTUNITY_INTEL).filter((x) => x?.id && !readDeletedIds().has(x.id)),
+  institutionIntel: (cachedBoot.institutionIntel ?? INITIAL_INSTITUTION_INTEL).filter((x) => x?.id && !readDeletedIds().has(x.id)),
+  announcements: (cachedBoot.announcements ?? []).filter((x) => x?.id && !readDeletedIds().has(x.id)),
   audit: [],
   metrics: cachedBoot.metrics ?? null,
   competency: null,
   progress: {},
   saved: {},
-  feedbackList: readStoredFeedback(),
+  feedbackList: readStoredFeedback().filter((x) => x?.id && !readDeletedIds().has(x.id)),
 
   submitFeedback: async (input) => {
     const user = get().currentUser();
@@ -1706,7 +1710,7 @@ export const useApp = create<State>()((set, get) => ({
         const mergedInsts = (appwriteInstsRes?.error ? prev.institutions : mergeByDocId(INITIAL_INSTITUTIONS, apInstsMapped, localInsts)).filter((item) => item?.id && !deletedIds.has(item.id));
         const mergedUsersList = apDocsMapped(appwriteProfilesRes, toUser, prev.users);
 
-        const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement);
+        const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement).filter((item) => item?.id && !deletedIds.has(item.id));
 
         const localTestModeRaw = readTestModeRaw();
         let resolvedTestMode = prev.settings.testMode;
@@ -1758,10 +1762,14 @@ export const useApp = create<State>()((set, get) => ({
         }
 
         if (!uidNow) {
-          const mergedAnns = mergeByDocId(apAnns, prev.announcements);
+          const mergedAnns = mergeByDocId(apAnns, prev.announcements).filter((a) => !deletedIds.has(a.id));
           set({
             ready: true,
             isAdmin: isEditingAdmin,
+            scholarshipIntel: prev.scholarshipIntel.filter((x) => x?.id && !deletedIds.has(x.id)),
+            careerIntel: prev.careerIntel.filter((x) => x?.id && !deletedIds.has(x.id)),
+            opportunityIntel: prev.opportunityIntel.filter((x) => x?.id && !deletedIds.has(x.id)),
+            institutionIntel: prev.institutionIntel.filter((x) => x?.id && !deletedIds.has(x.id)),
             announcements: stable(mergedAnns, prev.announcements),
             metrics: prev.metrics ?? null,
           });
@@ -1773,7 +1781,7 @@ export const useApp = create<State>()((set, get) => ({
 
         const currentUserObj = prev.users.find((u) => u.id === uidNow);
         const isAdmin = isEditingAdmin || currentUserObj?.accountType === "admin";
-        const mergedAnns = mergeByDocId(apAnns, prev.announcements);
+        const mergedAnns = mergeByDocId(apAnns, prev.announcements).filter((a) => !deletedIds.has(a.id));
 
         let learnerSaved = prev.saved;
         let learnerProgress = prev.progress;
@@ -1822,6 +1830,10 @@ export const useApp = create<State>()((set, get) => ({
         set({
           ready: true,
           isAdmin,
+          scholarshipIntel: prev.scholarshipIntel.filter((x) => x?.id && !deletedIds.has(x.id)),
+          careerIntel: prev.careerIntel.filter((x) => x?.id && !deletedIds.has(x.id)),
+          opportunityIntel: prev.opportunityIntel.filter((x) => x?.id && !deletedIds.has(x.id)),
+          institutionIntel: prev.institutionIntel.filter((x) => x?.id && !deletedIds.has(x.id)),
           announcements: stable(mergedAnns, prev.announcements),
           notifications: learnerNotifs,
           progress: learnerProgress,
@@ -1894,7 +1906,7 @@ export const useApp = create<State>()((set, get) => ({
       set((s) => ({
         metrics: stable(computedMetrics, s.metrics),
         users: ("error" in profilesRes && profilesRes.error) ? s.users : stable(usersList, s.users),
-        announcements: stable((annsRes.documents || []).map(toAnnouncement), s.announcements),
+        announcements: stable((annsRes.documents || []).map(toAnnouncement).filter((a) => !deletedIds.has(a.id)), s.announcements),
         notifications: s.currentUserId ? s.notifications : stable((notifsRes.documents || []).map(toNotification), s.notifications),
       }));
 
@@ -2653,6 +2665,7 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   removeScholarshipIntel: async (id) => {
+    recordDeletedId(id);
     const nextIntel = get().scholarshipIntel.filter((item) => item.id !== id);
     set({ scholarshipIntel: nextIntel });
     writeCache({ ...readCache(), scholarshipIntel: nextIntel });
@@ -2661,6 +2674,7 @@ export const useApp = create<State>()((set, get) => ({
   createScholarshipFromIntel: async (intelId) => {
     const intel = get().scholarshipIntel.find((x) => x.id === intelId);
     if (!intel) return null;
+    recordDeletedId(intelId);
     const newSchol = dipaScholarshipIntelService.createScholarshipFromIntelRecord(intel);
     await get().saveScholarship(newSchol);
     recordDipaLedgerAction("scholarships", "PUBLISHED", intel.scholarshipTitle);
@@ -2674,6 +2688,7 @@ export const useApp = create<State>()((set, get) => ({
   applyIntelUpdateToScholarship: async (intelId) => {
     const intel = get().scholarshipIntel.find((x) => x.id === intelId);
     if (!intel || !intel.existingScholarshipId) return null;
+    recordDeletedId(intelId);
     const existingSchol = get().scholarships.find((s) => s.id === intel.existingScholarshipId);
     if (!existingSchol) return null;
     const updatedSchol = dipaScholarshipIntelService.applyIntelUpdateToScholarship(intel, existingSchol);
@@ -2744,6 +2759,7 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   removeCareerIntel: async (id) => {
+    recordDeletedId(id);
     await purgeRecord("careerIntel", "careerIntel", id);
     const nextIntel = get().careerIntel.filter((item) => item.id !== id);
     set({ careerIntel: nextIntel });
@@ -2753,6 +2769,7 @@ export const useApp = create<State>()((set, get) => ({
   createCareerFromIntel: async (intelId) => {
     const intel = get().careerIntel.find((x) => x.id === intelId);
     if (!intel) return null;
+    recordDeletedId(intelId);
     const newCareer = dipaCareerIntelService.createCareerFromIntelRecord(intel);
     await get().saveCareer(newCareer);
     recordDipaLedgerAction("careers", "PUBLISHED", intel.careerTitle);
@@ -2766,6 +2783,7 @@ export const useApp = create<State>()((set, get) => ({
   applyIntelUpdateToCareer: async (intelId) => {
     const intel = get().careerIntel.find((x) => x.id === intelId);
     if (!intel || !intel.existingCareerId) return null;
+    recordDeletedId(intelId);
     const existing = get().careers.find((c) => c.id === intel.existingCareerId);
     if (!existing) return null;
     const updated = dipaCareerIntelService.applyIntelUpdateToCareer(intel, existing);
@@ -2917,6 +2935,7 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   removeInstitutionIntel: async (id) => {
+    recordDeletedId(id);
     const nextIntel = get().institutionIntel.filter((item) => item.id !== id);
     set({ institutionIntel: nextIntel });
     writeCache({ ...readCache(), institutionIntel: nextIntel });
@@ -2925,6 +2944,7 @@ export const useApp = create<State>()((set, get) => ({
   createInstitutionFromIntel: async (intelId) => {
     const intel = get().institutionIntel.find((x) => x.id === intelId);
     if (!intel) return null;
+    recordDeletedId(intelId);
     const existing = get().institutions.find(
       (i) => i.id === intel.existingInstitutionId || i.name.toLowerCase() === intel.institutionName.toLowerCase()
     );
@@ -2944,6 +2964,7 @@ export const useApp = create<State>()((set, get) => ({
   applyIntelUpdateToInstitution: async (intelId) => {
     const intel = get().institutionIntel.find((x) => x.id === intelId);
     if (!intel) return null;
+    recordDeletedId(intelId);
     const existing = get().institutions.find(
       (i) => i.id === intel.existingInstitutionId || i.name.toLowerCase() === intel.institutionName.toLowerCase()
     );
@@ -2990,6 +3011,7 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   removeOpportunityIntel: async (id) => {
+    recordDeletedId(id);
     const nextIntel = get().opportunityIntel.filter((item) => item.id !== id);
     set({ opportunityIntel: nextIntel });
     writeCache({ ...readCache(), opportunityIntel: nextIntel });
@@ -2998,6 +3020,7 @@ export const useApp = create<State>()((set, get) => ({
   publishOpportunityIntel: async (intelId) => {
     const intel = get().opportunityIntel.find((x) => x.id === intelId);
     if (!intel) return null;
+    recordDeletedId(intelId);
     let publishedOpp: Opportunity | null = null;
     if (intel.existingOpportunityId) {
       const existing = get().opportunities.find((o) => o.id === intel.existingOpportunityId);
