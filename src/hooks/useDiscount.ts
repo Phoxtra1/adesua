@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { evaluateDiscount, DiscountEvaluation } from "@/lib/discount";
+import { evaluateDiscount, DiscountEvaluation, PROMOTIONS_CHANGED_EVENT } from "@/lib/discount";
 import { useApp } from "@/lib/store";
 
 export function useDiscount(params: {
@@ -22,8 +22,8 @@ export function useDiscount(params: {
 
   useEffect(() => {
     let mounted = true;
-    void (async () => {
-      setLoading(true);
+    const run = async (initial: boolean) => {
+      if (initial) setLoading(true);
       try {
         const res = await evaluateDiscount({
           product: params.product,
@@ -34,23 +34,21 @@ export function useDiscount(params: {
           isRenewal: params.isRenewal,
         });
         if (mounted) setEvaluation(res);
-      } catch {
-        if (mounted) {
-          setEvaluation({
-            applicable: false,
-            originalPrice: params.originalPrice,
-            discountPercent: 0,
-            discountAmount: 0,
-            finalAmount: params.originalPrice,
-          });
-        }
       } finally {
         if (mounted) setLoading(false);
       }
-    })();
-
+    };
+    void run(true);
+    // Keep plans in step with promotions edited in /admin/discount.
+    const onChange = () => void run(false);
+    window.addEventListener(PROMOTIONS_CHANGED_EVENT, onChange);
+    window.addEventListener("focus", onChange);
+    const timer = setInterval(onChange, 30000);
     return () => {
       mounted = false;
+      window.removeEventListener(PROMOTIONS_CHANGED_EVENT, onChange);
+      window.removeEventListener("focus", onChange);
+      clearInterval(timer);
     };
   }, [params.product, params.originalPrice, params.organizationId, params.isRenewal, currentUserId, currentUser?.adesuaId]);
 
