@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { AdminLayout } from "./AdminLayout";
 import { useApp } from "@/lib/store";
-import { supabase } from "@/integrations/supabase/client";
+import { listPromotions, savePromotion, deletePromotion } from "@/lib/discount";
 import { toast } from "sonner";
 import {
   Tag,
@@ -124,8 +124,8 @@ export default function AdminDiscount() {
   const users = useApp((s) => s.users);
   const institutions = useApp((s) => s.institutions);
 
-  const [promotions, setPromotions] = useState<PromotionRecord[]>(DEFAULT_PROMOTIONS);
-  const [redemptions, setRedemptions] = useState<RedemptionRecord[]>([]);
+  const [promotions, setPromotions] = useState<PromotionRecord[]>([]);
+  const [redemptions] = useState<RedemptionRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Edit/Create Modal state
@@ -136,30 +136,12 @@ export default function AdminDiscount() {
   const [instSearch, setInstSearch] = useState("");
   const [userSearch, setUserSearch] = useState("");
 
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
-      const { data: pData, error: pErr } = await supabase
-        .from("promotions")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (!pErr && pData && pData.length > 0) {
-        setPromotions(pData as unknown as PromotionRecord[]);
-      } else {
-        setPromotions(DEFAULT_PROMOTIONS);
-      }
-
-      const { data: rData, error: rErr } = await supabase
-        .from("promotion_redemptions")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (!rErr && rData) {
-        setRedemptions(rData as unknown as RedemptionRecord[]);
-      }
-    } catch {
-      setPromotions(DEFAULT_PROMOTIONS);
+      setPromotions((await listPromotions()) as PromotionRecord[]);
+    } catch (e: any) {
+      if (!silent) toast.error(`Could not load promotions: ${e?.message || e}`);
     } finally {
       setLoading(false);
     }
@@ -167,26 +149,19 @@ export default function AdminDiscount() {
 
   useEffect(() => {
     loadData();
+    const t = setInterval(() => loadData(true), 20000);
+    return () => clearInterval(t);
   }, []);
 
   const handleToggleActive = async (promo: PromotionRecord) => {
     const nextState = !promo.is_active;
-    setPromotions((prev) =>
-      prev.map((p) => (p.id === promo.id ? { ...p, is_active: nextState } : p)),
-    );
-
     try {
-      await supabase
-        .from("promotions")
-        .update({ is_active: nextState, updated_at: new Date().toISOString() })
-        .eq("id", promo.id);
-    } catch {
-      /* fallback to local state */
+      await savePromotion({ ...promo, is_active: nextState, updated_at: new Date().toISOString() } as any);
+      setPromotions((prev) => prev.map((p) => (p.id === promo.id ? { ...p, is_active: nextState } : p)));
+      toast.success(`${promo.title} is now ${nextState ? "ON" : "OFF"}`);
+    } catch (e: any) {
+      toast.error(`Could not update promotion: ${e?.message || e}`);
     }
-
-    toast.success(
-      `${promo.title} is now ${nextState ? "ACTIVE (ON)" : "INACTIVE (OFF)"}`,
-    );
   };
 
   const handleOpenEdit = (promo?: PromotionRecord, defaultProduct?: "EXAMINER" | "CAREER_DEVELOPMENT") => {
@@ -198,7 +173,7 @@ export default function AdminDiscount() {
         title: defaultProduct === "EXAMINER" ? "Examiner Promotion" : "Career Development Promotion",
         product: defaultProduct || "CAREER_DEVELOPMENT",
         is_active: true,
-        discount_percent: defaultProduct === "EXAMINER" ? 34 : 50,
+        discount_percent: 10,
         eligibility_type: "everyone",
         target_institution_ids: [],
         target_user_ids: [],
@@ -242,42 +217,29 @@ export default function AdminDiscount() {
       current_redemptions: editingPromo.current_redemptions || 0,
       first_period_only: editingPromo.first_period_only ?? true,
       renewal_behavior: editingPromo.renewal_behavior || "normal_price",
+      created_at: editingPromo.created_at,
       updated_at: new Date().toISOString(),
     };
 
-    setPromotions((prev) => {
-      const idx = prev.findIndex((p) => p.id === payload.id);
-      if (idx >= 0) {
-        const next = [...prev];
-        next[idx] = payload;
-        return next;
-      }
-      return [payload, ...prev];
-    });
-
     try {
-      if (editingPromo.id) {
-        await supabase.from("promotions").update(payload).eq("id", editingPromo.id);
-      } else {
-        await supabase.from("promotions").insert([payload]);
-      }
-    } catch {
-      /* fallback to local state */
+      await savePromotion(payload as any);
+      await loadData(true);
+      toast.success("Promotion saved.");
+      setEditDialogOpen(false);
+    } catch (e: any) {
+      toast.error(`Could not save promotion: ${e?.message || e}`);
     }
-
-    toast.success("Promotion saved successfully.");
-    setEditDialogOpen(false);
   };
 
   const handleDeletePromo = async (id: string) => {
     if (!confirm("Are you sure you want to delete this promotion?")) return;
-    setPromotions((prev) => prev.filter((p) => p.id !== id));
     try {
-      await supabase.from("promotions").delete().eq("id", id);
-    } catch {
-      /* fallback to local state */
+      await deletePromotion(id);
+      setPromotions((prev) => prev.filter((p) => p.id !== id));
+      toast.success("Promotion deleted.");
+    } catch (e: any) {
+      toast.error(`Could not delete promotion: ${e?.message || e}`);
     }
-    toast.success("Promotion deleted.");
   };
 
   const examinerPromos = promotions.filter((p) => p.product === "EXAMINER");
