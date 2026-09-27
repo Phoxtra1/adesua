@@ -72,11 +72,19 @@ export function resolveInstitutionCategory(i: Pick<Institution, "category" | "na
     if (c === norm(cat.key) || c === norm(cat.label)) return cat.key;
   }
   for (const cat of INSTITUTION_CATEGORIES) {
-    if (cat.aliases.some((a) => c === a || c.includes(a))) return cat.key;
+    if (cat.aliases.some((a) => c === a || (a.length > 3 && c.includes(a)))) return cat.key;
   }
   for (const cat of INSTITUTION_CATEGORIES) {
-    if (cat.aliases.some((a) => name.includes(a) || desc.includes(a))) return cat.key;
+    if (cat.aliases.some((a) => a.length > 3 && (name.includes(a) || desc.includes(a)))) return cat.key;
   }
+
+  if (c.includes("train") || c.includes("bootcamp") || c.includes("program")) return "Training Programs";
+  if (c.includes("apprentice") || c.includes("artisan") || c.includes("workshop")) return "Apprenticeship";
+  if (c.includes("polytechnic") || c.includes("tech uni")) return "Technical University";
+  if (c.includes("vocat") || c.includes("tvet") || c.includes("institute")) return "TVET";
+  if (c.includes("high") || c.includes("secondary") || c.includes("shs")) return "SHS";
+  if (c.includes("univ") || c.includes("tertiary") || c.includes("college")) return "University";
+
   return "University";
 }
 

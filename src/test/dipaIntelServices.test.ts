@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { dipaCareerIntelService } from "@/services/dipaCareerIntelService";
 import { dipaOpportunityIntelService } from "@/services/dipaOpportunityIntelService";
+import { dipaInstitutionIntelService, INITIAL_INSTITUTIONS } from "@/services/dipaInstitutionIntelService";
+import { resolveInstitutionCategory } from "@/lib/institutionCategories";
 import type { Career, Opportunity, CareerIntelRecord, OpportunityIntelRecord } from "@/lib/types";
 
 describe("Dipa Career & Intel Service", () => {
@@ -127,5 +129,29 @@ describe("Dipa Opportunity & Intel Service", () => {
     expect(opp.category).toBe("Fellowship");
     expect(opp.published).toBe(true);
     expect(opp.officialApplicationUrl).toBe("https://moc.gov.gh/apply");
+  });
+});
+
+describe("Dipa Institution & Category Service", () => {
+  it("resolves institution categories correctly across all 6 targeted types", () => {
+    expect(resolveInstitutionCategory({ category: "SHS", name: "Prempeh", description: "" })).toBe("SHS");
+    expect(resolveInstitutionCategory({ category: "TVET", name: "ATTC", description: "" })).toBe("TVET");
+    expect(resolveInstitutionCategory({ category: "Technical University", name: "TTU", description: "" })).toBe("Technical University");
+    expect(resolveInstitutionCategory({ category: "University", name: "UG Legon", description: "" })).toBe("University");
+    expect(resolveInstitutionCategory({ category: "Apprenticeship", name: "GRATIS", description: "" })).toBe("Apprenticeship");
+    expect(resolveInstitutionCategory({ category: "Training Programs", name: "Soronko Bootcamp", description: "" })).toBe("Training Programs");
+  });
+
+  it("runs Dipa institution detection across categories and prevents duplicate records", async () => {
+    const currentIntel: any[] = [];
+    const result = await dipaInstitutionIntelService.runDipaDetection(INITIAL_INSTITUTIONS, currentIntel, 100);
+
+    expect(result.added.length).toBeGreaterThan(0);
+    const categoriesDiscovered = new Set(result.added.map((item: any) => item.category));
+    expect(categoriesDiscovered.size).toBeGreaterThan(1);
+
+    // Re-running detection should yield 0 new items because all were saved in memory
+    const secondResult = await dipaInstitutionIntelService.runDipaDetection(INITIAL_INSTITUTIONS, [...currentIntel, ...result.added], 100);
+    expect(secondResult.added.length).toBe(0);
   });
 });
