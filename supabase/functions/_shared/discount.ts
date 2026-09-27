@@ -1,10 +1,22 @@
-import { SupabaseClient } from "npm:@supabase/supabase-js@2";
+// deno-lint-ignore-file no-explicit-any
+/**
+ * Authoritative discount evaluation. Promotions live in the self-hosted
+ * Appwrite `promotions` collection (one `data_json` blob per promotion),
+ * managed from /admin/discount.
+ */
+
+const ENDPOINT = Deno.env.get("APPWRITE_ENDPOINT") ?? "https://cloud.phoxtra.com/v1";
+const PROJECT = Deno.env.get("APPWRITE_PROJECT_ID") ?? "adesua";
+const DATABASE = Deno.env.get("APPWRITE_DATABASE_ID") ?? "adesua-db";
+const API_KEY = Deno.env.get("APPWRITE_API_KEY") ?? "";
+
+type Product = "EXAMINER" | "CAREER_DEVELOPMENT";
 
 export interface DiscountEvalResult {
   applicable: boolean;
   promotionId?: string;
   promotionName?: string;
-  product: 'EXAMINER' | 'CAREER_DEVELOPMENT';
+  product: Product;
   originalPrice: number;
   discountPercent: number;
   discountAmount: number;
@@ -13,158 +25,96 @@ export interface DiscountEvalResult {
   reason?: string;
 }
 
-export async function evaluateBackendDiscount(
-  admin: SupabaseClient,
-  params: {
-    product: 'EXAMINER' | 'CAREER_DEVELOPMENT';
-    originalPrice: number;
-    userId?: string | null;
-    adesuaId?: string | null;
-    organizationId?: string | null;
-    isRenewal?: boolean;
-  }
-): Promise<DiscountEvalResult> {
+const docsPath = `/databases/${DATABASE}/collections/promotions/documents`;
+
+async function aw(path: string, init: RequestInit = {}) {
+  const res = await fetch(`${ENDPOINT}${path}`, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      "X-Appwrite-Project": PROJECT,
+      "X-Appwrite-Key": API_KEY,
+    },
+  });
+  const text = await res.text();
+  let payload: any = null;
+  try { payload = text ? JSON.parse(text) : null; } catch { /* ignore */ }
+  return { ok: res.ok, payload };
+}
+
+export async function loadPromotions(): Promise<any[]> {
+  const q = encodeURIComponent(JSON.stringify({ method: "limit", values: [200] }));
+  const res = await aw(`${docsPath}?queries[]=${q}`);
+  if (!res.ok) return [];
+  return (res.payload?.documents ?? []).map((d: any) => {
+    let data: any = {};
+    try { data = JSON.parse(d.data_json || "{}"); } catch { /* ignore */ }
+    return { ...data, id: d.$id };
+  });
+}
+
+export function applyPromotion(
+  promos: any[],
+  params: { product: Product; originalPrice: number; userId?: string | null; adesuaId?: string | null; organizationId?: string | null; isRenewal?: boolean },
+): DiscountEvalResult {
   const { product, originalPrice, userId, adesuaId, organizationId, isRenewal } = params;
+  const none = (reason: string): DiscountEvalResult => ({ applicable: false, product, originalPrice, discountPercent: 0, discountAmount: 0, finalAmount: originalPrice, reason });
+  const now = Date.now();
+  const eligible = promos.filter((p) => {
+    if (p.product !== product || !p.is_active) return false;
+    if (p.start_date && new Date(p.start_date).getTime() > now) return false;
+    if (p.end_date && new Date(p.end_date).getTime() < now) return false;
+    if (p.max_redemptions != null && (p.current_redemptions ?? 0) >= p.max_redemptions) return false;
+    if (p.first_period_only && isRenewal) return false;
+    if (p.eligibility_type === "selected_institutions") return !!organizationId && (p.target_institution_ids ?? []).includes(organizationId);
+    if (p.eligibility_type === "selected_users") {
+      const t = p.target_user_ids ?? [];
+      return (!!userId && t.includes(userId)) || (!!adesuaId && t.includes(adesuaId));
+    }
+    return true;
+  });
+  if (eligible.length === 0) return none("No eligible active promotion");
+  const promo = eligible.sort((a, b) => Number(b.discount_percent) - Number(a.discount_percent))[0];
+  const discountPercent = Math.min(100, Math.max(0, Number(promo.discount_percent || 0)));
+  const priceCents = Math.round(originalPrice * 100);
+  const finalCents = Math.max(0, Math.round((priceCents * (100 - discountPercent)) / 100));
+  return {
+    applicable: true,
+    promotionId: promo.id,
+    promotionName: promo.title,
+    product,
+    originalPrice,
+    discountPercent,
+    discountAmount: (priceCents - finalCents) / 100,
+    finalAmount: finalCents / 100,
+    eligibilityType: promo.eligibility_type,
+  };
+}
 
+export async function evaluateBackendDiscount(
+  _admin: unknown,
+  params: { product: Product; originalPrice: number; userId?: string | null; adesuaId?: string | null; organizationId?: string | null; isRenewal?: boolean },
+): Promise<DiscountEvalResult> {
   try {
-    const { data: promos, error } = await admin
-      .from("promotions")
-      .select("*")
-      .eq("product", product)
-      .eq("is_active", true);
-
-    if (error || !promos || promos.length === 0) {
-      return {
-        applicable: false,
-        product,
-        originalPrice,
-        discountPercent: 0,
-        discountAmount: 0,
-        finalAmount: originalPrice,
-        reason: "No active promotion",
-      };
-    }
-
-    const promo = promos[0];
-
-    // Date check
-    const now = new Date();
-    if (promo.start_date && new Date(promo.start_date) > now) {
-      return { applicable: false, product, originalPrice, discountPercent: 0, discountAmount: 0, finalAmount: originalPrice, reason: "Promotion not started" };
-    }
-    if (promo.end_date && new Date(promo.end_date) < now) {
-      return { applicable: false, product, originalPrice, discountPercent: 0, discountAmount: 0, finalAmount: originalPrice, reason: "Promotion expired" };
-    }
-
-    // Max redemptions check
-    if (promo.max_redemptions != null && (promo.current_redemptions ?? 0) >= promo.max_redemptions) {
-      return { applicable: false, product, originalPrice, discountPercent: 0, discountAmount: 0, finalAmount: originalPrice, reason: "Max redemptions reached" };
-    }
-
-    // Eligibility check
-    let isEligible = false;
-    if (promo.eligibility_type === "everyone") {
-      isEligible = true;
-    } else if (promo.eligibility_type === "selected_institutions") {
-      if (organizationId && Array.isArray(promo.target_institution_ids) && promo.target_institution_ids.includes(organizationId)) {
-        isEligible = true;
-      }
-    } else if (promo.eligibility_type === "selected_users") {
-      if (
-        (userId && Array.isArray(promo.target_user_ids) && promo.target_user_ids.includes(userId)) ||
-        (adesuaId && Array.isArray(promo.target_user_ids) && promo.target_user_ids.includes(adesuaId))
-      ) {
-        isEligible = true;
-      }
-    }
-
-    if (!isEligible) {
-      return { applicable: false, product, originalPrice, discountPercent: 0, discountAmount: 0, finalAmount: originalPrice, reason: "Not eligible" };
-    }
-
-    // First period only check
-    if (promo.first_period_only && isRenewal) {
-      return { applicable: false, product, originalPrice, discountPercent: 0, discountAmount: 0, finalAmount: originalPrice, reason: "Valid for first period only" };
-    }
-
-    const discountPercent = Number(promo.discount_percent || 0);
-    const priceCents = Math.round(originalPrice * 100);
-    const finalCents = Math.max(0, Math.round((priceCents * (100 - discountPercent)) / 100));
-    const finalAmount = finalCents / 100;
-    const discountAmount = Math.round(priceCents - finalCents) / 100;
-
-    return {
-      applicable: true,
-      promotionId: promo.id,
-      promotionName: promo.title,
-      product,
-      originalPrice,
-      discountPercent,
-      discountAmount,
-      finalAmount,
-      eligibilityType: promo.eligibility_type,
-    };
+    return applyPromotion(await loadPromotions(), params);
   } catch (err) {
-    console.error("Error evaluating discount in backend:", err);
-    return {
-      applicable: false,
-      product,
-      originalPrice,
-      discountPercent: 0,
-      discountAmount: 0,
-      finalAmount: originalPrice,
-      reason: "Error evaluating discount",
-    };
+    console.error("Error evaluating discount:", err);
+    return { applicable: false, product: params.product, originalPrice: params.originalPrice, discountPercent: 0, discountAmount: 0, finalAmount: params.originalPrice, reason: "Error evaluating discount" };
   }
 }
 
 export async function recordPromotionRedemption(
-  admin: SupabaseClient,
-  params: {
-    promotionId?: string;
-    promotionName?: string;
-    product: 'EXAMINER' | 'CAREER_DEVELOPMENT';
-    userId?: string | null;
-    schoolId?: string | null;
-    eligibilityType?: string;
-    originalPrice: number;
-    discountPercent: number;
-    discountAmount: number;
-    finalAmount: number;
-    paymentProvider?: string;
-  }
+  _admin: unknown,
+  params: { promotionId?: string; [k: string]: unknown },
 ) {
   try {
     if (!params.promotionId) return;
-
-    await admin.from("promotion_redemptions").insert({
-      promotion_id: params.promotionId,
-      promotion_name: params.promotionName || null,
-      product: params.product,
-      user_id: params.userId || null,
-      school_id: params.schoolId || null,
-      eligibility_type: params.eligibilityType || null,
-      original_price: params.originalPrice,
-      discount_percent: params.discountPercent,
-      discount_amount: params.discountAmount,
-      final_amount: params.finalAmount,
-      payment_provider: params.paymentProvider || null,
-      redemption_status: "completed",
-    });
-
-    // Increment current_redemptions
-    const { data: promo } = await admin
-      .from("promotions")
-      .select("current_redemptions")
-      .eq("id", params.promotionId)
-      .maybeSingle();
-
-    if (promo) {
-      await admin
-        .from("promotions")
-        .update({ current_redemptions: (promo.current_redemptions || 0) + 1 })
-        .eq("id", params.promotionId);
-    }
+    const res = await aw(`${docsPath}/${params.promotionId}`);
+    if (!res.ok) return;
+    let data: any = {};
+    try { data = JSON.parse(res.payload?.data_json || "{}"); } catch { /* ignore */ }
+    data.current_redemptions = (data.current_redemptions || 0) + 1;
+    await aw(`${docsPath}/${params.promotionId}`, { method: "PATCH", body: JSON.stringify({ data: { data_json: JSON.stringify(data) } }) });
   } catch (err) {
     console.error("Error recording promotion redemption:", err);
   }

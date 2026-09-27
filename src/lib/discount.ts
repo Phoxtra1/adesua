@@ -1,4 +1,4 @@
-import { supabase } from "@/integrations/supabase/client";
+import { callCloudFn } from "@/lib/edgeFn";
 
 export interface Promotion {
   id: string;
@@ -30,9 +30,51 @@ export interface DiscountEvaluation {
   reason?: string;
 }
 
+export const PROMOTIONS_CHANGED_EVENT = "adesua:promotions-changed";
+
+/** Reads promotions from the self-hosted Appwrite `promotions` collection. */
+export async function listPromotions(): Promise<Promotion[]> {
+  const res = await callCloudFn<{ documents?: any[]; error?: string }>("appwrite-admin", {
+    action: "list_documents",
+    collection: "promotions",
+  });
+  if (res?.error) throw new Error(res.error);
+  return (res?.documents ?? []).map((d) => {
+    let data: any = {};
+    try { data = JSON.parse(d.data_json || "{}"); } catch { /* ignore */ }
+    return { ...data, id: d.$id, created_at: data.created_at ?? d.$createdAt } as Promotion;
+  }).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+}
+
+export async function savePromotion(p: Promotion): Promise<void> {
+  const { id, ...rest } = p;
+  const res = await callCloudFn<{ error?: string }>("appwrite-admin", {
+    action: "upsert_document",
+    collection: "promotions",
+    id,
+    data: { data_json: JSON.stringify({ ...rest, created_at: rest.created_at ?? new Date().toISOString() }) },
+  });
+  if (res?.error) throw new Error(res.error);
+  window.dispatchEvent(new Event(PROMOTIONS_CHANGED_EVENT));
+}
+
+export async function deletePromotion(id: string): Promise<void> {
+  const res = await callCloudFn<{ error?: string }>("appwrite-admin", {
+    action: "delete_document",
+    collection: "promotions",
+    id,
+  });
+  if (res?.error) throw new Error(res.error);
+  window.dispatchEvent(new Event(PROMOTIONS_CHANGED_EVENT));
+}
+
+const none = (originalPrice: number, reason: string): DiscountEvaluation => ({
+  applicable: false, originalPrice, discountPercent: 0, discountAmount: 0, finalAmount: originalPrice, reason,
+});
+
 /**
- * Client-side evaluation helper for instant UI feedback ("Original price: $150", "Discount: 34%", "You pay: $99").
- * Note: Authoritative evaluation is ALWAYS performed on the backend before payment initialization.
+ * Client-side preview of the live promotion. The checkout functions re-check
+ * the same Appwrite promotions before charging.
  */
 export async function evaluateDiscount(params: {
   product: 'EXAMINER' | 'CAREER_DEVELOPMENT';
@@ -43,121 +85,38 @@ export async function evaluateDiscount(params: {
   isRenewal?: boolean;
 }): Promise<DiscountEvaluation> {
   const { product, originalPrice, userId, adesuaId, organizationId, isRenewal } = params;
-
+  let promos: Promotion[] = [];
   try {
-    const { data: promos, error } = await supabase
-      .from("promotions")
-      .select("*")
-      .eq("product", product)
-      .eq("is_active", true);
-
-    let promoList: Promotion[] = (promos as unknown as Promotion[]) || [];
-
-    // Fallback default promotions ONLY if query error occurred or table unreachable
-    if (error && promoList.length === 0) {
-      if (product === "EXAMINER") {
-        promoList = [
-          {
-            id: "promo-examiner-initial",
-            code: "EXAMINER_INITIAL",
-            title: "Examiner Launch Promotion",
-            product: "EXAMINER",
-            is_active: true,
-            discount_percent: 34,
-            eligibility_type: "everyone",
-            first_period_only: true,
-            renewal_behavior: "normal_price",
-          },
-        ];
-      } else if (product === "CAREER_DEVELOPMENT") {
-        promoList = [
-          {
-            id: "promo-career-initial",
-            code: "CAREER_INITIAL",
-            title: "Career Development Launch Promotion",
-            product: "CAREER_DEVELOPMENT",
-            is_active: true,
-            discount_percent: 50,
-            eligibility_type: "everyone",
-            first_period_only: true,
-            renewal_behavior: "normal_price",
-          },
-        ];
-      }
-    }
-
-    if (promoList.length === 0) {
-      return {
-        applicable: false,
-        originalPrice,
-        discountPercent: 0,
-        discountAmount: 0,
-        finalAmount: originalPrice,
-        reason: "No active promotion found",
-      };
-    }
-
-    const promo = promoList[0];
-
-    // Check date bounds
-    const now = new Date();
-    if (promo.start_date && new Date(promo.start_date) > now) {
-      return { applicable: false, originalPrice, discountPercent: 0, discountAmount: 0, finalAmount: originalPrice, reason: "Promotion not started" };
-    }
-    if (promo.end_date && new Date(promo.end_date) < now) {
-      return { applicable: false, originalPrice, discountPercent: 0, discountAmount: 0, finalAmount: originalPrice, reason: "Promotion expired" };
-    }
-
-    // Check max redemptions
-    if (promo.max_redemptions != null && (promo.current_redemptions ?? 0) >= promo.max_redemptions) {
-      return { applicable: false, originalPrice, discountPercent: 0, discountAmount: 0, finalAmount: originalPrice, reason: "Max redemptions reached" };
-    }
-
-    // Check eligibility
-    let isEligible = false;
-    if (promo.eligibility_type === "everyone") {
-      isEligible = true;
-    } else if (promo.eligibility_type === "selected_institutions") {
-      if (organizationId && promo.target_institution_ids?.includes(organizationId)) {
-        isEligible = true;
-      }
-    } else if (promo.eligibility_type === "selected_users") {
-      if ((userId && promo.target_user_ids?.includes(userId)) || (adesuaId && promo.target_user_ids?.includes(adesuaId))) {
-        isEligible = true;
-      }
-    }
-
-    if (!isEligible) {
-      return { applicable: false, originalPrice, discountPercent: 0, discountAmount: 0, finalAmount: originalPrice, reason: "Not eligible" };
-    }
-
-    // Check first period vs renewal
-    if (promo.first_period_only && isRenewal) {
-      return { applicable: false, originalPrice, discountPercent: 0, discountAmount: 0, finalAmount: originalPrice, reason: "Promotion valid for first period only" };
-    }
-
-    const discountPercent = Number(promo.discount_percent || 0);
-    const priceCents = Math.round(originalPrice * 100);
-    const finalCents = Math.max(0, Math.round((priceCents * (100 - discountPercent)) / 100));
-    const finalAmount = finalCents / 100;
-    const discountAmount = Math.round(priceCents - finalCents) / 100;
-
-    return {
-      applicable: true,
-      promotion: promo,
-      originalPrice,
-      discountPercent,
-      discountAmount,
-      finalAmount,
-    };
+    promos = await listPromotions();
   } catch (err) {
-    console.error("Discount evaluation error:", err);
-    return {
-      applicable: false,
-      originalPrice,
-      discountPercent: 0,
-      discountAmount: 0,
-      finalAmount: originalPrice,
-    };
+    console.warn("Promotions unavailable:", err);
+    return none(originalPrice, "Promotions unavailable");
   }
+  const now = Date.now();
+  const eligible = promos.filter((p) => {
+    if (p.product !== product || !p.is_active) return false;
+    if (p.start_date && new Date(p.start_date).getTime() > now) return false;
+    if (p.end_date && new Date(p.end_date).getTime() < now) return false;
+    if (p.max_redemptions != null && (p.current_redemptions ?? 0) >= p.max_redemptions) return false;
+    if (p.first_period_only && isRenewal) return false;
+    if (p.eligibility_type === "selected_institutions") return !!organizationId && !!p.target_institution_ids?.includes(organizationId);
+    if (p.eligibility_type === "selected_users") {
+      const t = p.target_user_ids ?? [];
+      return (!!userId && t.includes(userId)) || (!!adesuaId && t.includes(adesuaId));
+    }
+    return true;
+  });
+  if (eligible.length === 0) return none(originalPrice, "No active promotion");
+  const promo = eligible.sort((a, b) => Number(b.discount_percent) - Number(a.discount_percent))[0];
+  const discountPercent = Math.min(100, Math.max(0, Number(promo.discount_percent || 0)));
+  const priceCents = Math.round(originalPrice * 100);
+  const finalCents = Math.max(0, Math.round((priceCents * (100 - discountPercent)) / 100));
+  return {
+    applicable: discountPercent > 0,
+    promotion: promo,
+    originalPrice,
+    discountPercent,
+    discountAmount: (priceCents - finalCents) / 100,
+    finalAmount: finalCents / 100,
+  };
 }
