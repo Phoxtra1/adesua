@@ -1,4 +1,4 @@
-import { callCloudFn } from "@/lib/edgeFn";
+import { callAdminFn, callCloudFn } from "@/lib/edgeFn";
 
 export interface Promotion {
   id: string;
@@ -41,10 +41,13 @@ export async function listPromotions(): Promise<Promotion[]> {
     } catch { return new Set<string>(); }
   })() : new Set<string>();
 
-  const res = await callCloudFn<{ documents?: any[]; error?: string }>("appwrite-admin", {
+  const res = await callAdminFn<{ documents?: any[]; error?: string }>("discount", {
     action: "list_documents",
     collection: "promotions",
-  });
+  }).catch(() => callCloudFn<{ documents?: any[]; error?: string }>("appwrite-admin", {
+    action: "list_documents",
+    collection: "promotions",
+  }));
   if (res?.error) throw new Error(res.error);
   return (res?.documents ?? [])
     .filter((d) => !deletedIds.has(d.$id))
@@ -58,12 +61,17 @@ export async function listPromotions(): Promise<Promotion[]> {
 
 export async function savePromotion(p: Promotion): Promise<void> {
   const { id, ...rest } = p;
-  const res = await callCloudFn<{ error?: string }>("appwrite-admin", {
+  const res = await callAdminFn<{ error?: string }>("discount", {
     action: "upsert_document",
     collection: "promotions",
     id,
     data: { data_json: JSON.stringify({ ...rest, created_at: rest.created_at ?? new Date().toISOString() }) },
-  });
+  }).catch(() => callCloudFn<{ error?: string }>("appwrite-admin", {
+    action: "upsert_document",
+    collection: "promotions",
+    id,
+    data: { data_json: JSON.stringify({ ...rest, created_at: rest.created_at ?? new Date().toISOString() }) },
+  }));
   if (res?.error) throw new Error(res.error);
   window.dispatchEvent(new Event(PROMOTIONS_CHANGED_EVENT));
 }
@@ -79,11 +87,15 @@ export async function deletePromotion(id: string): Promise<void> {
       }
     } catch { /* ignore */ }
   }
-  const res = await callCloudFn<{ error?: string }>("appwrite-admin", {
+  const res = await callAdminFn<{ error?: string }>("discount", {
     action: "delete_document",
     collection: "promotions",
     id,
-  });
+  }).catch(() => callCloudFn<{ error?: string }>("appwrite-admin", {
+    action: "delete_document",
+    collection: "promotions",
+    id,
+  }));
   if (res?.error) throw new Error(res.error);
   window.dispatchEvent(new Event(PROMOTIONS_CHANGED_EVENT));
 }
