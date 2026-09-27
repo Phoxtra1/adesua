@@ -46,4 +46,34 @@ describe("Institution Catalog & Persistence", () => {
     expect(currentList[0].cover).toBe("https://images.unsplash.com/photo-new-cover");
     expect(currentList[0].description).toBe("Updated description for Accra Technical University");
   });
+
+  it("ensures saved institution edits take priority over initial starter list on refresh", async () => {
+    const customInst: Institution = {
+      id: "shs-001", // ID matching a starter item in INITIAL_INSTITUTIONS
+      name: "Achimota Senior High School (Custom Edit)",
+      location: "Accra, Greater Accra",
+      category: "Senior High School (SHS)",
+      requirements: "BECE Aggregate 6-12",
+      programs: "General Science, Agricultural Science, Visual Arts",
+      website: "https://achimota.edu.gh",
+      cover: "https://images.unsplash.com/photo-custom-achimota-cover.jpg",
+      description: "Customized description with newly uploaded cover image.",
+      fees: "Free SHS / Boarding",
+      published: true,
+      createdAt: new Date().toISOString(),
+    };
+
+    // Save edited institution
+    await useApp.getState().saveInstitution(customInst);
+
+    // Simulate store refresh
+    await useApp.getState().refresh();
+
+    // Verify user's saved edits take priority over built-in starter list
+    const instInStore = useApp.getState().institutions.find((i) => i.id === "shs-001");
+    expect(instInStore).toBeDefined();
+    expect(instInStore?.name).toBe("Achimota Senior High School (Custom Edit)");
+    expect(instInStore?.cover).toBe("https://images.unsplash.com/photo-custom-achimota-cover.jpg");
+    expect(instInStore?.description).toBe("Customized description with newly uploaded cover image.");
+  });
 });

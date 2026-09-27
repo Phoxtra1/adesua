@@ -93,10 +93,19 @@ export async function evaluateDiscount(params: {
     return none(originalPrice, "Promotions unavailable");
   }
   const now = Date.now();
-  const eligible = promos.filter((p) => {
-    if (p.product !== product || !p.is_active) return false;
+  const activeAndBounded = promos.filter((p) => {
+    if (p.product !== product) return false;
+    if (!p.is_active) return false;
     if (p.start_date && new Date(p.start_date).getTime() > now) return false;
     if (p.end_date && new Date(p.end_date).getTime() < now) return false;
+    return true;
+  });
+
+  const isExpiredOrInactive = promos.some(
+    (p) => p.product === product && p.end_date && new Date(p.end_date).getTime() < now
+  );
+
+  const eligible = activeAndBounded.filter((p) => {
     if (p.max_redemptions != null && (p.current_redemptions ?? 0) >= p.max_redemptions) return false;
     if (p.first_period_only && isRenewal) return false;
     if (p.eligibility_type === "selected_institutions") return !!organizationId && !!p.target_institution_ids?.includes(organizationId);
@@ -106,7 +115,11 @@ export async function evaluateDiscount(params: {
     }
     return true;
   });
-  if (eligible.length === 0) return none(originalPrice, "No active promotion");
+
+  if (eligible.length === 0) {
+    if (isExpiredOrInactive) return none(originalPrice, "Promotion expired or inactive");
+    return none(originalPrice, "No active promotion");
+  }
   const promo = eligible.sort((a, b) => Number(b.discount_percent) - Number(a.discount_percent))[0];
   const discountPercent = Math.min(100, Math.max(0, Number(promo.discount_percent || 0)));
   const priceCents = Math.round(originalPrice * 100);
