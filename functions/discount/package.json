@@ -1,0 +1,7 @@
+{
+  "name": "discount-function",
+  "version": "1.0.0",
+  "description": "Appwrite backend discount function for Adesua project",
+  "main": "src/main.js",
+  "dependencies": {}
+}
