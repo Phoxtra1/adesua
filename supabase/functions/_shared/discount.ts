@@ -1,15 +1,25 @@
 // deno-lint-ignore-file no-explicit-any
-declare const Deno: { env: { get(k: string): string | undefined } };
+declare const Deno: { env: { get(k: string): string | undefined } } | undefined;
 /**
  * Authoritative discount evaluation. Promotions live in the self-hosted
  * Appwrite `promotions` collection (one `data_json` blob per promotion),
  * managed from /admin/discount.
  */
 
-const ENDPOINT = Deno.env.get("APPWRITE_ENDPOINT") ?? "https://cloud.phoxtra.com/v1";
-const PROJECT = Deno.env.get("APPWRITE_PROJECT_ID") ?? "adesua";
-const DATABASE = Deno.env.get("APPWRITE_DATABASE_ID") ?? "adesua-db";
-const API_KEY = Deno.env.get("APPWRITE_API_KEY") ?? "";
+const getEnv = (key: string): string | undefined => {
+  if (typeof Deno !== "undefined" && Deno?.env?.get) {
+    return Deno.env.get(key);
+  }
+  if (typeof process !== "undefined" && process?.env) {
+    return process.env[key];
+  }
+  return undefined;
+};
+
+const ENDPOINT = getEnv("APPWRITE_ENDPOINT") ?? "https://cloud.phoxtra.com/v1";
+const PROJECT = getEnv("APPWRITE_PROJECT_ID") ?? "adesua";
+const DATABASE = getEnv("APPWRITE_DATABASE_ID") ?? "adesua-db";
+const API_KEY = getEnv("APPWRITE_API_KEY") ?? "";
 
 type Product = "EXAMINER" | "CAREER_DEVELOPMENT";
 
@@ -61,10 +71,19 @@ export function applyPromotion(
   const { product, originalPrice, userId, adesuaId, organizationId, isRenewal } = params;
   const none = (reason: string): DiscountEvalResult => ({ applicable: false, product, originalPrice, discountPercent: 0, discountAmount: 0, finalAmount: originalPrice, reason });
   const now = Date.now();
-  const eligible = promos.filter((p) => {
-    if (p.product !== product || !p.is_active) return false;
+  const activeAndBounded = promos.filter((p) => {
+    if (p.product !== product) return false;
+    if (!p.is_active) return false;
     if (p.start_date && new Date(p.start_date).getTime() > now) return false;
     if (p.end_date && new Date(p.end_date).getTime() < now) return false;
+    return true;
+  });
+
+  const isExpiredOrInactive = promos.some(
+    (p) => p.product === product && p.end_date && new Date(p.end_date).getTime() < now
+  );
+
+  const eligible = activeAndBounded.filter((p) => {
     if (p.max_redemptions != null && (p.current_redemptions ?? 0) >= p.max_redemptions) return false;
     if (p.first_period_only && isRenewal) return false;
     if (p.eligibility_type === "selected_institutions") return !!organizationId && (p.target_institution_ids ?? []).includes(organizationId);
@@ -74,13 +93,19 @@ export function applyPromotion(
     }
     return true;
   });
-  if (eligible.length === 0) return none("No eligible active promotion");
+
+  if (eligible.length === 0) {
+    if (isExpiredOrInactive) return none("Promotion expired or inactive");
+    return none("No eligible active promotion");
+  }
+
   const promo = eligible.sort((a, b) => Number(b.discount_percent) - Number(a.discount_percent))[0];
   const discountPercent = Math.min(100, Math.max(0, Number(promo.discount_percent || 0)));
   const priceCents = Math.round(originalPrice * 100);
   const finalCents = Math.max(0, Math.round((priceCents * (100 - discountPercent)) / 100));
+
   return {
-    applicable: true,
+    applicable: discountPercent > 0,
     promotionId: promo.id,
     promotionName: promo.title,
     product,

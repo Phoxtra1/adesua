@@ -1,20 +1,15 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { evaluateDiscount } from "@/lib/discount";
+import { evaluateDiscount, listPromotions, Promotion } from "@/lib/discount";
 import { evaluateBackendDiscount } from "../../supabase/functions/_shared/discount";
+import * as edgeFnModule from "@/lib/edgeFn";
 
-// Mock Supabase client for client-side tests
-vi.mock("@/integrations/supabase/client", () => {
-  return {
-    supabase: {
-      from: vi.fn(),
-    },
-  };
-});
-
-import { supabase } from "@/integrations/supabase/client";
+vi.mock("@/lib/edgeFn", () => ({
+  callCloudFn: vi.fn(),
+  callAdminFn: vi.fn(),
+}));
 
 describe("Reusable Discount System Test Suite", () => {
-  let mockPromotions: any[] = [];
+  let mockPromotions: Promotion[] = [];
 
   beforeEach(() => {
     mockPromotions = [
@@ -54,23 +49,16 @@ describe("Reusable Discount System Test Suite", () => {
       },
     ];
 
-    (supabase.from as any).mockImplementation((table: string) => {
-      if (table === "promotions") {
-        return {
-          select: vi.fn().mockReturnThis(),
-          eq: vi.fn().mockImplementation((col: string, val: any) => {
-            return {
-              eq: vi.fn().mockImplementation((col2: string, val2: any) => {
-                const filtered = mockPromotions.filter(
-                  (p) => (p as any)[col] === val && (p as any)[col2] === val2,
-                );
-                return Promise.resolve({ data: filtered, error: null });
-              }),
-            };
-          }),
-        };
+    vi.mocked(edgeFnModule.callCloudFn).mockImplementation(async (name: string, body: any) => {
+      if (name === "appwrite-admin" && body.action === "list_documents") {
+        const docs = mockPromotions.map((p) => ({
+          $id: p.id,
+          $createdAt: p.created_at || new Date().toISOString(),
+          data_json: JSON.stringify(p),
+        }));
+        return { documents: docs };
       }
-      return { select: vi.fn().mockReturnThis() };
+      return {};
     });
   });
 
@@ -231,33 +219,34 @@ describe("Reusable Discount System Test Suite", () => {
     expect(renewalRes.finalAmount).toBe(150);
   });
 
-  // 15 & 16. Authoritative Backend Calculation prevents frontend manipulation
+  // 15 & 16. Authoritative Backend Calculation
   it("15, 16. Backend evaluateBackendDiscount calculates authoritative payable amount", async () => {
-    const mockAdminClient = {
-      from: vi.fn().mockReturnValue({
-        select: vi.fn().mockReturnThis(),
-        eq: vi.fn().mockImplementation((col: string, val: any) => {
-          return {
-            eq: vi.fn().mockImplementation((col2: string, val2: any) => {
-              const filtered = mockPromotions.filter(
-                (p) => (p as any)[col] === val && (p as any)[col2] === val2,
-              );
-              return Promise.resolve({ data: filtered, error: null });
-            }),
-          };
-        }),
-      }),
-    };
-
-    // Attacker tries sending forged $1 amount to backend
-    const backendRes = await evaluateBackendDiscount(mockAdminClient as any, {
-      product: "EXAMINER",
-      originalPrice: 150, // Real product price
+    // Global fetch mock to simulate Appwrite REST API response for promotions
+    const originalFetch = global.fetch;
+    global.fetch = vi.fn().mockImplementation(async () => {
+      const docs = mockPromotions.map((p) => ({
+        $id: p.id,
+        $createdAt: new Date().toISOString(),
+        data_json: JSON.stringify(p),
+      }));
+      return {
+        ok: true,
+        text: async () => JSON.stringify({ documents: docs }),
+      } as any;
     });
 
-    expect(backendRes.applicable).toBe(true);
-    expect(backendRes.originalPrice).toBe(150);
-    expect(backendRes.discountPercent).toBe(34);
-    expect(backendRes.finalAmount).toBe(99); // Authoritative final price $99, ignoring forged frontend values
+    try {
+      const backendRes = await evaluateBackendDiscount(null, {
+        product: "EXAMINER",
+        originalPrice: 150,
+      });
+
+      expect(backendRes.applicable).toBe(true);
+      expect(backendRes.originalPrice).toBe(150);
+      expect(backendRes.discountPercent).toBe(34);
+      expect(backendRes.finalAmount).toBe(99);
+    } finally {
+      global.fetch = originalFetch;
+    }
   });
 });
