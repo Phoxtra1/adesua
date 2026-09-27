@@ -37,7 +37,53 @@ const COLLECTIONS = new Set([
   "examiner_results",
   "examiner_audit_logs",
   "user_feedback",
+  "promotions",
 ]);
+
+/** Collections stored as a single `data_json` blob (created on demand). */
+const BLOB_COLLECTIONS = new Set(["promotions"]);
+
+async function ensureBlobCollection(collection: string) {
+  const base = `/databases/${DATABASE}/collections/${collection}`;
+  const got = await aw(base);
+  if (got.ok) return;
+  await aw(`/databases/${DATABASE}/collections`, {
+    method: "POST",
+    body: JSON.stringify({
+      collectionId: collection,
+      name: collection,
+      permissions: ['read("any")'],
+      documentSecurity: false,
+    }),
+  });
+  await aw(`${base}/attributes/string`, {
+    method: "POST",
+    body: JSON.stringify({ key: "data_json", size: 100000, required: false }),
+  });
+  // Attribute creation is async in Appwrite; wait until it is available.
+  for (let i = 0; i < 20; i++) {
+    const a = await aw(`${base}/attributes/data_json`);
+    if (a.ok && a.payload?.status === "available") return;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}
+
+/** Drops keys the collection schema does not define, so writes are never rejected. */
+async function filterToSchema(collection: string, data: Record<string, unknown>) {
+  const res = await aw(`/databases/${DATABASE}/collections/${collection}/attributes?queries[]=${encodeURIComponent(JSON.stringify({ method: "limit", values: [200] }))}`);
+  const attrs: any[] = res.payload?.attributes ?? [];
+  if (!res.ok || attrs.length === 0) return data;
+  const allowed = new Map(attrs.map((a) => [a.key, a]));
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(data)) {
+    const a = allowed.get(k);
+    if (!a) continue;
+    if (a.type === "string" && v !== null && typeof v !== "string") {
+      out[k] = typeof v === "object" ? JSON.stringify(v) : String(v);
+    } else out[k] = v;
+  }
+  return out;
+}
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -207,6 +253,7 @@ Deno.serve(async (req) => {
     if (action === "list_documents") {
       const collection = String(body.collection ?? "");
       if (!COLLECTIONS.has(collection)) return json({ error: "unsupported collection" }, 400);
+      if (BLOB_COLLECTIONS.has(collection)) await ensureBlobCollection(collection);
       const all: any[] = [];
       let offset = 0;
       for (let page = 0; page < 20; page++) {
@@ -228,11 +275,15 @@ Deno.serve(async (req) => {
     if (action === "upsert_document") {
       const collection = String(body.collection ?? "");
       const id = String(body.id ?? "").trim();
-      const data: Record<string, unknown> = { ...(body.data ?? {}) };
+      let data: Record<string, unknown> = { ...(body.data ?? {}) };
       if (!COLLECTIONS.has(collection)) return json({ error: "unsupported collection" }, 400);
       if (!id) return json({ error: "id is required" }, 400);
-      if (collection === "examiner_users" || collection === "examiner_organizations") {
-        for (const k of Object.keys(data)) if (k === "id" || k.startsWith("$")) delete data[k];
+      for (const k of Object.keys(data)) if (k === "id" || k.startsWith("$")) delete data[k];
+      if (BLOB_COLLECTIONS.has(collection)) {
+        await ensureBlobCollection(collection);
+        if (typeof data.data_json !== "string") data = { data_json: JSON.stringify(data) };
+      } else {
+        data = await filterToSchema(collection, data);
       }
 
       const patch = await aw(`${docsPath(collection)}/${id}`, {
