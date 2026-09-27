@@ -457,10 +457,18 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         liveSubs.unshift(INITIAL_AMINEVA_SUB);
       }
 
+      const deletedIds = typeof window !== "undefined" ? (() => {
+        try {
+          const raw = localStorage.getItem("adesua_deleted_ids_v1");
+          return new Set<string>(raw ? JSON.parse(raw) : []);
+        } catch { return new Set<string>(); }
+      })() : new Set<string>();
+
       const localUsers = loadStorageItem<ExaminerUser[]>(STORAGE_USERS_KEY, [INITIAL_AMINEVA_USER]);
-      const mergedUsers = [...liveUsers];
+      const mergedUsers = [...liveUsers].filter((u) => !deletedIds.has(u.id) && !deletedIds.has(u.examinerId));
 
       for (const lu of localUsers) {
+        if (deletedIds.has(lu.id) || deletedIds.has(lu.examinerId)) continue;
         const idx = mergedUsers.findIndex((u) => u.id === lu.id || u.examinerId === lu.examinerId);
         if (idx >= 0) {
           if (!mergedUsers[idx].pin && lu.pin) {
@@ -474,8 +482,10 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         }
       }
 
-      if (!mergedUsers.some((u) => u.examinerId === INITIAL_AMINEVA_USER.examinerId)) {
-        mergedUsers.unshift(INITIAL_AMINEVA_USER);
+      if (!deletedIds.has(INITIAL_AMINEVA_USER.id) && !deletedIds.has(INITIAL_AMINEVA_USER.examinerId)) {
+        if (!mergedUsers.some((u) => u.examinerId === INITIAL_AMINEVA_USER.examinerId)) {
+          mergedUsers.unshift(INITIAL_AMINEVA_USER);
+        }
       }
 
       saveStorageItem(STORAGE_USERS_KEY, mergedUsers);
@@ -1565,8 +1575,19 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
   deleteExaminerAccount: async (userId) => {
     const target = get().users.find((u) => u.id === userId || u.examinerId === userId);
     if (!target) throw new Error("Examiner account was not found.");
+    if (typeof window !== "undefined") {
+      try {
+        const raw = localStorage.getItem("adesua_deleted_ids_v1");
+        const arr: string[] = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(arr)) {
+          if (!arr.includes(target.id)) arr.push(target.id);
+          if (target.examinerId && !arr.includes(target.examinerId)) arr.push(target.examinerId);
+          localStorage.setItem("adesua_deleted_ids_v1", JSON.stringify(arr));
+        }
+      } catch { /* ignore */ }
+    }
     await callAdminFn("appwrite-admin", { action: "delete_document", collection: "examiner_users", id: target.id });
-    const updatedUsers = get().users.filter((u) => u.id !== target.id);
+    const updatedUsers = get().users.filter((u) => u.id !== target.id && u.examinerId !== target.examinerId);
     saveStorageItem(STORAGE_USERS_KEY, updatedUsers);
     set({ users: updatedUsers });
   },

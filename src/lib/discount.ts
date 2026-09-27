@@ -34,16 +34,26 @@ export const PROMOTIONS_CHANGED_EVENT = "adesua:promotions-changed";
 
 /** Reads promotions from the self-hosted Appwrite `promotions` collection. */
 export async function listPromotions(): Promise<Promotion[]> {
+  const deletedIds = typeof window !== "undefined" ? (() => {
+    try {
+      const raw = localStorage.getItem("adesua_deleted_ids_v1");
+      return new Set<string>(raw ? JSON.parse(raw) : []);
+    } catch { return new Set<string>(); }
+  })() : new Set<string>();
+
   const res = await callCloudFn<{ documents?: any[]; error?: string }>("appwrite-admin", {
     action: "list_documents",
     collection: "promotions",
   });
   if (res?.error) throw new Error(res.error);
-  return (res?.documents ?? []).map((d) => {
-    let data: any = {};
-    try { data = JSON.parse(d.data_json || "{}"); } catch { /* ignore */ }
-    return { ...data, id: d.$id, created_at: data.created_at ?? d.$createdAt } as Promotion;
-  }).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  return (res?.documents ?? [])
+    .filter((d) => !deletedIds.has(d.$id))
+    .map((d) => {
+      let data: any = {};
+      try { data = JSON.parse(d.data_json || "{}"); } catch { /* ignore */ }
+      return { ...data, id: d.$id, created_at: data.created_at ?? d.$createdAt } as Promotion;
+    })
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
 }
 
 export async function savePromotion(p: Promotion): Promise<void> {
@@ -59,6 +69,16 @@ export async function savePromotion(p: Promotion): Promise<void> {
 }
 
 export async function deletePromotion(id: string): Promise<void> {
+  if (typeof window !== "undefined") {
+    try {
+      const raw = localStorage.getItem("adesua_deleted_ids_v1");
+      const arr: string[] = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(arr) && !arr.includes(id)) {
+        arr.push(id);
+        localStorage.setItem("adesua_deleted_ids_v1", JSON.stringify(arr));
+      }
+    } catch { /* ignore */ }
+  }
   const res = await callCloudFn<{ error?: string }>("appwrite-admin", {
     action: "delete_document",
     collection: "promotions",
