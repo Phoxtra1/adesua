@@ -39,6 +39,7 @@ import { dipaInstitutionIntelService, INITIAL_INSTITUTION_INTEL, INITIAL_INSTITU
 import { computeRemainingWeeklyQuota, recordDipaLedgerAction, getSuppressedSignatures } from "@/services/dipaQuotaService";
 import { detectLanguage, type LangCode } from "./i18n";
 import { generateAdesuaId, generateRecoveryId, isValidPin, normalizeAdesuaId, normalizeRecoveryCode } from "./id-generator";
+import { isDeadlinePassed } from "./scholarshipUtils";
 
 export const uid = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
@@ -1440,8 +1441,18 @@ export const useApp = create<State>()((set, get) => ({
   notifications: [],
   books: mergeByDocId(INITIAL_BOOKS, readLocalBooks(), cachedBoot.books ?? []),
   careers: mergeByDocId(readLocalCareers(), cachedBoot.careers ?? []),
-  opportunities: mergeByDocId(readLocalOpportunities(), cachedBoot.opportunities ?? []),
-  scholarships: mergeByDocId(readLocalScholarships(), cachedBoot.scholarships ?? []),
+  opportunities: mergeByDocId(readLocalOpportunities(), cachedBoot.opportunities ?? []).map((opp) => {
+    if (opp.deadline && isDeadlinePassed(opp.deadline)) {
+      return { ...opp, published: false, status: "expired" as const };
+    }
+    return opp;
+  }),
+  scholarships: mergeByDocId(readLocalScholarships(), cachedBoot.scholarships ?? []).map((schol) => {
+    if (schol.closingAt && isDeadlinePassed(schol.closingAt)) {
+      return { ...schol, published: false };
+    }
+    return schol;
+  }),
   institutions: mergeByDocId(INITIAL_INSTITUTIONS, readLocalInstitutions(), cachedBoot.institutions ?? []),
   scholarshipIntel: cachedBoot.scholarshipIntel ?? INITIAL_SCHOLARSHIP_INTEL,
   careerIntel: cachedBoot.careerIntel ?? INITIAL_CAREER_INTEL,
@@ -1674,8 +1685,23 @@ export const useApp = create<State>()((set, get) => ({
 
         const mergedBooks = (appwriteBooksRes?.error ? prev.books : mergeByDocId(apBooksMapped, localBooks)).filter((item) => item?.id && !deletedIds.has(item.id));
         const mergedCareers = (appwriteCareersRes?.error ? prev.careers : mergeByDocId(apCareersMapped, localCareers)).filter((item) => item?.id && !deletedIds.has(item.id));
-        const mergedOpps = (appwriteOppsRes?.error ? prev.opportunities : mergeByDocId(apOppsMapped, localOpps)).filter((item) => item?.id && !deletedIds.has(item.id));
-        const mergedSchols = (appwriteScholsRes?.error ? prev.scholarships : mergeByDocId(apScholsMapped, localSchols)).filter((item) => item?.id && !deletedIds.has(item.id));
+        const rawOpps = (appwriteOppsRes?.error ? prev.opportunities : mergeByDocId(apOppsMapped, localOpps)).filter((item) => item?.id && !deletedIds.has(item.id));
+        const rawSchols = (appwriteScholsRes?.error ? prev.scholarships : mergeByDocId(apScholsMapped, localSchols)).filter((item) => item?.id && !deletedIds.has(item.id));
+
+        // Automatically unpublish expired opportunities and scholarships
+        const mergedOpps = rawOpps.map((opp) => {
+          if (opp.deadline && isDeadlinePassed(opp.deadline)) {
+            return { ...opp, published: false, status: "expired" as const };
+          }
+          return opp;
+        });
+
+        const mergedSchols = rawSchols.map((schol) => {
+          if (schol.closingAt && isDeadlinePassed(schol.closingAt)) {
+            return { ...schol, published: false };
+          }
+          return schol;
+        });
         // Seed data first so it can never overwrite an admin's saved edits (the old order made edits revert).
         const mergedInsts = (appwriteInstsRes?.error ? prev.institutions : mergeByDocId(INITIAL_INSTITUTIONS, apInstsMapped, localInsts)).filter((item) => item?.id && !deletedIds.has(item.id));
         const mergedUsersList = apDocsMapped(appwriteProfilesRes, toUser, prev.users);
