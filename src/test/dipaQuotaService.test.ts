@@ -21,11 +21,24 @@ describe("Dipa Quota Service (derived from live discoveries)", () => {
       careerIntel: Array.from({ length: 3 }, () => ({ dateDiscovered: now })),
       scholarshipIntel: Array.from({ length: 4 }, () => ({ dateDiscovered: now })),
       opportunityIntel: Array.from({ length: 2 }, () => ({ dateDiscovered: now })),
+      institutionIntel: Array.from({ length: 5 }, () => ({ dateDiscovered: now })),
     };
     const quota = computeDipaWeeklyQuota(sources);
-    expect(quota.categoryCounts).toEqual({ careers: 3, opportunities: 2, scholarships: 4, institutions: 0 });
-    expect(quota.extractedThisWeek).toBe(9);
-    expect(computeRemainingWeeklyQuota(sources)).toBe(31);
+    expect(quota.categoryCounts).toEqual({ careers: 3, opportunities: 2, scholarships: 4, institutions: 5 });
+    expect(quota.extractedThisWeek).toBe(14);
+    expect(computeRemainingWeeklyQuota(sources)).toBe(26);
+  });
+
+  it("caps each category at 10 and max total at 40", () => {
+    const sources = {
+      careerIntel: Array.from({ length: 12 }, () => ({ dateDiscovered: now })),
+      scholarshipIntel: Array.from({ length: 10 }, () => ({ dateDiscovered: now })),
+      opportunityIntel: Array.from({ length: 10 }, () => ({ dateDiscovered: now })),
+      institutionIntel: Array.from({ length: 10 }, () => ({ dateDiscovered: now })),
+    };
+    const quota = computeDipaWeeklyQuota(sources);
+    expect(quota.extractedThisWeek).toBe(40);
+    expect(computeRemainingWeeklyQuota(sources)).toBe(0);
   });
 
   it("ignores discoveries made before the current week", () => {

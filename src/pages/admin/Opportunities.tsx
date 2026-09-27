@@ -57,6 +57,7 @@ import {
 } from "lucide-react";
 import type { Opportunity, OpportunityIntelRecord, OpportunityStatus, OpportunityLocationMode } from "@/lib/types";
 import { OPPORTUNITY_CATEGORIES, LOCATION_MODES, COUNTRY_OPTIONS } from "@/lib/opportunityCategories";
+import { DipaQuotaBanner } from "@/components/admin/DipaQuotaBanner";
 
 export default function AdminOpportunities() {
   const rawOpps = useApp((s) => s.opportunities);
@@ -326,6 +327,9 @@ export default function AdminOpportunities() {
   return (
     <AdminLayout activeKey="opportunities">
       <div className="space-y-6">
+      {/* Dipa Real-Time Quota Banner */}
+      <DipaQuotaBanner onRunScan={handleTriggerScan} scanning={scanning} />
+
       {/* Header & Main Actions */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
         <div>
