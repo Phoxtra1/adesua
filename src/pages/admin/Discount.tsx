@@ -246,7 +246,7 @@ export default function AdminDiscount() {
   const careerPromos = promotions.filter((p) => p.product === "CAREER_DEVELOPMENT");
 
   const filteredInstitutions = institutions.filter((i) =>
-    (i.institutionName || i.title || "").toLowerCase().includes(instSearch.toLowerCase()),
+    (i.name || "").toLowerCase().includes(instSearch.toLowerCase()),
   );
 
   const filteredUsers = users.filter(
