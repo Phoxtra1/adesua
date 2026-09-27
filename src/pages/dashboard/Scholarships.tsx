@@ -5,7 +5,7 @@ import { UserLayout } from "./UserLayout";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Bookmark, Search, MapPin, ExternalLink, GraduationCap } from "lucide-react";
+import { Bookmark, Search, MapPin, ExternalLink, GraduationCap, Globe } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/States";
 import { useEntitlement } from "@/hooks/useEntitlement";
@@ -24,9 +24,24 @@ export default function UserScholarships() {
 
   const isGated = !hasAccess("pro");
 
-  const filtered = scholarships.filter((s) =>
-    [s.name, s.category, s.description, s.location].join(" ").toLowerCase().includes(q.toLowerCase()),
-  );
+  const filtered = useMemo(() => {
+    if (!q.trim()) return scholarships;
+    const searchTerms = q.toLowerCase().split(/\s+/).filter(Boolean);
+    return scholarships.filter((s) => {
+      const combined = [
+        s.name,
+        s.category,
+        s.description,
+        s.location,
+        s.eligibility,
+        s.programsCovered,
+        s.funding,
+        s.duration
+      ].filter(Boolean).join(" ").toLowerCase();
+
+      return searchTerms.every((term) => combined.includes(term));
+    });
+  }, [scholarships, q]);
 
   const active = scholarships.find((s) => s.id === activeId);
 
@@ -45,7 +60,7 @@ export default function UserScholarships() {
         <div className="mb-6">
           <h1 className="display text-2xl font-semibold text-foreground">Scholarships Catalog</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Explore fully and partially funded opportunities (Pro Plan Only)
+            Explore fully and partially funded opportunities globally (Pro Plan Only)
           </p>
         </div>
 
@@ -78,7 +93,7 @@ export default function UserScholarships() {
       <div className="mb-6">
         <h1 className="display text-2xl font-semibold text-foreground">Scholarships Catalog</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Explore fully and partially funded opportunities (Pro Plan)
+          Explore fully and partially funded international opportunities by country, degree level, or field of study
         </p>
       </div>
 
@@ -86,7 +101,7 @@ export default function UserScholarships() {
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           className="pl-9 bg-card"
-          placeholder="Search scholarship opportunities..."
+          placeholder="Search by country, scholarship title, degree level, or programs..."
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
@@ -101,14 +116,18 @@ export default function UserScholarships() {
             return (
               <article
                 key={s.id}
-                className="group flex flex-col justify-between overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md"
+                className="group flex flex-col justify-between overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md cursor-pointer"
+                onClick={() => handleOpenScholarship(s.id)}
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <h3 className="font-bold font-serif text-foreground group-hover:text-[#5B3E96] line-clamp-1">
                       {s.name}
                     </h3>
-                    <button onClick={() => toggleSaved("scholarships", s.id)}>
+                    <button onClick={(e) => {
+                      e.stopPropagation();
+                      toggleSaved("scholarships", s.id);
+                    }}>
                       <Bookmark
                         className={`h-4 w-4 transition-colors ${
                           saved.scholarships.includes(s.id)
@@ -119,8 +138,8 @@ export default function UserScholarships() {
                     </button>
                   </div>
                   <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                    <MapPin className="h-3 w-3 shrink-0" />
-                    <span>{s.location}</span>
+                    <MapPin className="h-3 w-3 shrink-0 text-slate-500" />
+                    <span>{s.location || "Global"}</span>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     <Badge variant="secondary" className="text-[10px] uppercase font-bold tracking-wider">
@@ -139,8 +158,11 @@ export default function UserScholarships() {
                 </div>
 
                 <div className="mt-5 space-y-2">
-                  <Button variant="outline" className="w-full text-xs font-semibold" onClick={() => handleOpenScholarship(s.id)}>
-                    View Scholarship
+                  <Button variant="outline" className="w-full text-xs font-semibold" onClick={(e) => {
+                    e.stopPropagation();
+                    handleOpenScholarship(s.id);
+                  }}>
+                    View Scholarship Details
                   </Button>
                 </div>
               </article>
@@ -165,7 +187,7 @@ export default function UserScholarships() {
               </Badge>
               <div className="flex items-center gap-1 text-xs text-muted-foreground">
                 <MapPin className="h-3 w-3" />
-                <span>{active?.location}</span>
+                <span>{active?.location || "Global"}</span>
               </div>
             </div>
           </DialogHeader>
