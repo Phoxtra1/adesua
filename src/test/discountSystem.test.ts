@@ -49,8 +49,8 @@ describe("Reusable Discount System Test Suite", () => {
       },
     ];
 
-    vi.mocked(edgeFnModule.callCloudFn).mockImplementation(async (name: string, body: any) => {
-      if (name === "appwrite-admin" && body.action === "list_documents") {
+    const mockHandler = async (name: string, body: any) => {
+      if ((name === "appwrite-admin" || name === "discount") && body.action === "list_documents") {
         const docs = mockPromotions.map((p) => ({
           $id: p.id,
           $createdAt: p.created_at || new Date().toISOString(),
@@ -59,7 +59,10 @@ describe("Reusable Discount System Test Suite", () => {
         return { documents: docs };
       }
       return {};
-    });
+    };
+
+    vi.mocked(edgeFnModule.callCloudFn).mockImplementation(mockHandler);
+    vi.mocked(edgeFnModule.callAdminFn).mockImplementation(mockHandler);
   });
 
   // 1. Examiner with and without discount
