@@ -12,7 +12,10 @@ const COLLECTIONS = new Set([
   'examiner_subscriptions',
   'examiner_feedback',
   'user_feedback',
+  'promotions',
 ]);
+
+const BLOB_COLLECTIONS = new Set(['promotions']);
 
 function createDbClient(endpoint, project, apiKey, dbId) {
   let lastError = '';
