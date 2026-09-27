@@ -1,4 +1,5 @@
 // deno-lint-ignore-file no-explicit-any
+declare const Deno: { env: { get(k: string): string | undefined } };
 /**
  * Authoritative discount evaluation. Promotions live in the self-hosted
  * Appwrite `promotions` collection (one `data_json` blob per promotion),
