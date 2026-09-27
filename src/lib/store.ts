@@ -1676,7 +1676,8 @@ export const useApp = create<State>()((set, get) => ({
         const mergedCareers = (appwriteCareersRes?.error ? prev.careers : mergeByDocId(apCareersMapped, localCareers)).filter((item) => item?.id && !deletedIds.has(item.id));
         const mergedOpps = (appwriteOppsRes?.error ? prev.opportunities : mergeByDocId(apOppsMapped, localOpps)).filter((item) => item?.id && !deletedIds.has(item.id));
         const mergedSchols = (appwriteScholsRes?.error ? prev.scholarships : mergeByDocId(apScholsMapped, localSchols)).filter((item) => item?.id && !deletedIds.has(item.id));
-        const mergedInsts = (appwriteInstsRes?.error ? prev.institutions : mergeByDocId(apInstsMapped, localInsts, INITIAL_INSTITUTIONS)).filter((item) => item?.id && !deletedIds.has(item.id));
+        // Seed data first so it can never overwrite an admin's saved edits (the old order made edits revert).
+        const mergedInsts = (appwriteInstsRes?.error ? prev.institutions : mergeByDocId(INITIAL_INSTITUTIONS, apInstsMapped, localInsts)).filter((item) => item?.id && !deletedIds.has(item.id));
         const mergedUsersList = apDocsMapped(appwriteProfilesRes, toUser, prev.users);
 
         const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement);
