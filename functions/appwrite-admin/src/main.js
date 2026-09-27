@@ -172,6 +172,13 @@ export default async ({ req, res, log, error }) => {
     return res.json({ ok: true, removed_documents: removedDocs, removed_accounts: removedAccounts });
   }
 
+  if (action === 'list_documents') {
+    const collection = String(body.collection ?? '');
+    if (!COLLECTIONS.has(collection)) return res.json({ error: 'unsupported collection' }, 400);
+    const docs = await db.listDocuments(collection);
+    return res.json({ documents: docs, total: docs.length });
+  }
+
   if (action === 'reset_pin') {
     const recovery = String(body.recovery_code ?? '').trim().toUpperCase();
     const adesuaId = String(body.adesua_id ?? '').trim().toUpperCase();

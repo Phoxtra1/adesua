@@ -199,17 +199,6 @@
                 "node_modules",
                 ".git"
             ]
-        },
-        {
-            "$id": "discount",
-            "name": "discount",
-            "runtime": "node-18.0",
-            "path": "functions/discount",
-            "entrypoint": "src/main.js",
-            "ignore": [
-                "node_modules",
-                ".git"
-            ]
         }
     ]
 }
