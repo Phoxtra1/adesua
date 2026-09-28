@@ -41,13 +41,18 @@ export function useDiscount(params: {
     void run(true);
     // Keep plans in step with promotions edited in /admin/discount.
     const onChange = () => void run(false);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "adesua_promotions_ping") onChange();
+    };
     window.addEventListener(PROMOTIONS_CHANGED_EVENT, onChange);
     window.addEventListener("focus", onChange);
+    window.addEventListener("storage", onStorage);
     const timer = setInterval(onChange, 30000);
     return () => {
       mounted = false;
       window.removeEventListener(PROMOTIONS_CHANGED_EVENT, onChange);
       window.removeEventListener("focus", onChange);
+      window.removeEventListener("storage", onStorage);
       clearInterval(timer);
     };
   }, [params.product, params.originalPrice, params.organizationId, params.isRenewal, currentUserId, currentUser?.adesuaId]);

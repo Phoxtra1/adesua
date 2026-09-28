@@ -100,7 +100,7 @@ export async function deletePromotion(id: string): Promise<void> {
     id,
   });
   if (res?.error) throw new Error(res.error);
-  window.dispatchEvent(new Event(PROMOTIONS_CHANGED_EVENT));
+  broadcastPromotionsChanged();
 }
 
 const none = (originalPrice: number, reason: string): DiscountEvaluation => ({
