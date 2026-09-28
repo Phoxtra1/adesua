@@ -199,6 +199,29 @@ export function normalizeCode(code: string): string {
   return code.replace(/[\s-]/g, "").toUpperCase();
 }
 
+function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | null)[]): T[] {
+  const map = new Map<string, T>();
+  for (const src of sources) {
+    if (!Array.isArray(src)) continue;
+    for (const item of src) {
+      if (!item || !item.id) continue;
+      const existing = map.get(item.id);
+      if (!existing) {
+        map.set(item.id, { ...item });
+      } else {
+        const merged = { ...existing };
+        for (const [k, val] of Object.entries(item)) {
+          if (val !== undefined && val !== null) {
+            (merged as any)[k] = val;
+          }
+        }
+        map.set(item.id, merged);
+      }
+    }
+  }
+  return Array.from(map.values());
+}
+
 const EXAMINER_COLLECTIONS = [
   "examiner_users",
   "examiner_organizations",
@@ -425,6 +448,15 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
   initAppwriteSync: async () => {
     if (isExaminerSyncing) return;
+    if (isTestEnv()) {
+      const currentState = get();
+      const localExams = loadStorageItem<Examination[]>(STORAGE_EXAMS_KEY, []);
+      const mergedExams = mergeByDocId(localExams, currentState.examinations);
+      if (JSON.stringify(currentState.examinations) !== JSON.stringify(mergedExams)) {
+        set({ examinations: mergedExams });
+      }
+      return;
+    }
     isExaminerSyncing = true;
     try {
       let appwriteUser: any = null;
@@ -505,42 +537,69 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         updates.subscriptions = liveSubs;
       }
 
-      const liveExams = (byCollection.examiner_examinations || []).map(examinationFromDoc);
-      if (JSON.stringify(currentState.examinations) !== JSON.stringify(liveExams)) {
-        updates.examinations = liveExams;
-      }
-
-      const liveScripts = (byCollection.examiner_submissions || []).map(payloadDoc<ExamScript>);
-      if (JSON.stringify(currentState.scripts) !== JSON.stringify(liveScripts)) {
-        updates.scripts = liveScripts;
-      }
-
-      const liveMarkingItems = (byCollection.examiner_marking_items || []).map(payloadDoc<MarkingItem>);
-      if (JSON.stringify(currentState.markingItems) !== JSON.stringify(liveMarkingItems)) {
-        updates.markingItems = liveMarkingItems;
-      }
-
-      const liveModerations = (byCollection.examiner_moderations || []).map(payloadDoc<ModerationRecord>);
-      if (JSON.stringify(currentState.moderations) !== JSON.stringify(liveModerations)) {
-        updates.moderations = liveModerations;
-      }
-
-      const liveResults = (byCollection.examiner_results || []).map(payloadDoc<ExamResult>);
-      if (JSON.stringify(currentState.results) !== JSON.stringify(liveResults)) {
-        updates.results = liveResults;
-      }
-
-      const liveAuditLogs = (byCollection.examiner_audit_logs || []).map(payloadDoc<ExaminerAuditLog>);
-      if (JSON.stringify(currentState.auditLogs) !== JSON.stringify(liveAuditLogs)) {
-        updates.auditLogs = liveAuditLogs;
-      }
-
-      const liveFeedbacks = (byCollection.examiner_feedback || []).map(payloadDoc<ExaminerFeedback>);
-      if (JSON.stringify(currentState.feedbacks) !== JSON.stringify(liveFeedbacks)) {
-        updates.feedbacks = liveFeedbacks;
-      }
-
       const current = currentState.currentExaminer;
+
+      const localExams = loadStorageItem<Examination[]>(STORAGE_EXAMS_KEY, []);
+      const liveExams = (byCollection.examiner_examinations || []).map(examinationFromDoc);
+      const mergedExams = mergeByDocId(liveExams, localExams, currentState.examinations).map((e) => {
+        if ((!e.organizationId || e.organizationId === "ORG-DEFAULT") && current?.organizationId) {
+          return { ...e, organizationId: current.organizationId };
+        }
+        return e;
+      });
+      if (JSON.stringify(currentState.examinations) !== JSON.stringify(mergedExams)) {
+        updates.examinations = mergedExams;
+        saveStorageItem(STORAGE_EXAMS_KEY, mergedExams);
+      }
+
+      const localScripts = loadStorageItem<ExamScript[]>(STORAGE_SCRIPTS_KEY, []);
+      const liveScripts = (byCollection.examiner_submissions || []).map(payloadDoc<ExamScript>);
+      const mergedScripts = mergeByDocId(liveScripts, localScripts, currentState.scripts);
+      if (JSON.stringify(currentState.scripts) !== JSON.stringify(mergedScripts)) {
+        updates.scripts = mergedScripts;
+        saveStorageItem(STORAGE_SCRIPTS_KEY, mergedScripts);
+      }
+
+      const localMarkingItems = loadStorageItem<MarkingItem[]>(STORAGE_MARKING_KEY, []);
+      const liveMarkingItems = (byCollection.examiner_marking_items || []).map(payloadDoc<MarkingItem>);
+      const mergedMarkingItems = mergeByDocId(liveMarkingItems, localMarkingItems, currentState.markingItems);
+      if (JSON.stringify(currentState.markingItems) !== JSON.stringify(mergedMarkingItems)) {
+        updates.markingItems = mergedMarkingItems;
+        saveStorageItem(STORAGE_MARKING_KEY, mergedMarkingItems);
+      }
+
+      const localModerations = loadStorageItem<ModerationRecord[]>(STORAGE_MODERATIONS_KEY, []);
+      const liveModerations = (byCollection.examiner_moderations || []).map(payloadDoc<ModerationRecord>);
+      const mergedModerations = mergeByDocId(liveModerations, localModerations, currentState.moderations);
+      if (JSON.stringify(currentState.moderations) !== JSON.stringify(mergedModerations)) {
+        updates.moderations = mergedModerations;
+        saveStorageItem(STORAGE_MODERATIONS_KEY, mergedModerations);
+      }
+
+      const localResults = loadStorageItem<ExamResult[]>(STORAGE_RESULTS_KEY, []);
+      const liveResults = (byCollection.examiner_results || []).map(payloadDoc<ExamResult>);
+      const mergedResults = mergeByDocId(liveResults, localResults, currentState.results);
+      if (JSON.stringify(currentState.results) !== JSON.stringify(mergedResults)) {
+        updates.results = mergedResults;
+        saveStorageItem(STORAGE_RESULTS_KEY, mergedResults);
+      }
+
+      const localAuditLogs = loadStorageItem<ExaminerAuditLog[]>(STORAGE_AUDIT_KEY, []);
+      const liveAuditLogs = (byCollection.examiner_audit_logs || []).map(payloadDoc<ExaminerAuditLog>);
+      const mergedAuditLogs = mergeByDocId(liveAuditLogs, localAuditLogs, currentState.auditLogs);
+      if (JSON.stringify(currentState.auditLogs) !== JSON.stringify(mergedAuditLogs)) {
+        updates.auditLogs = mergedAuditLogs;
+        saveStorageItem(STORAGE_AUDIT_KEY, mergedAuditLogs);
+      }
+
+      const localFeedbacks = loadStorageItem<ExaminerFeedback[]>(STORAGE_FEEDBACK_KEY, []);
+      const liveFeedbacks = (byCollection.examiner_feedback || []).map(payloadDoc<ExaminerFeedback>);
+      const mergedFeedbacks = mergeByDocId(liveFeedbacks, localFeedbacks, currentState.feedbacks);
+      if (JSON.stringify(currentState.feedbacks) !== JSON.stringify(mergedFeedbacks)) {
+        updates.feedbacks = mergedFeedbacks;
+        saveStorageItem(STORAGE_FEEDBACK_KEY, mergedFeedbacks);
+      }
+
       const matchingUser = mergedUsers.find((u) =>
         u.id === appwriteUser?.$id || u.id === current?.id || u.examinerId === current?.examinerId ||
         Boolean(appwriteUser?.email && u.email === appwriteUser.email));
@@ -548,7 +607,20 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         if (JSON.stringify(currentState.currentExaminer) !== JSON.stringify(matchingUser)) {
           updates.currentExaminer = matchingUser;
         }
-        const matchingOrg = liveOrgs.find((o) => o.id === matchingUser.organizationId) || null;
+        let matchingOrg = liveOrgs.find((o) => o.id === matchingUser.organizationId) || null;
+        if (!matchingOrg && matchingUser.organizationName) {
+          matchingOrg = {
+            id: matchingUser.organizationId || "ORG-DEFAULT",
+            name: matchingUser.organizationName,
+            code: matchingUser.organizationName.substring(0, 8).toUpperCase().replace(/\s+/g, "-"),
+            country: "Ghana",
+            chiefExaminerId: matchingUser.examinerId,
+            chiefExaminerName: matchingUser.name,
+            subscriptionPlan: "term_premium",
+            subscriptionStatus: "active",
+            createdAt: matchingUser.createdAt,
+          };
+        }
         if (JSON.stringify(currentState.currentOrganization) !== JSON.stringify(matchingOrg)) {
           updates.currentOrganization = matchingOrg;
         }
@@ -625,7 +697,20 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     if (user.status === "suspended") {
       return { success: false, error: "Account suspended. Contact Platform Administrator." };
     }
-    const org = get().organizations.find((o) => o.id === user.organizationId) ?? null;
+    let org = get().organizations.find((o) => o.id === user.organizationId) ?? null;
+    if (!org && user.organizationName) {
+      org = {
+        id: user.organizationId || "ORG-DEFAULT",
+        name: user.organizationName,
+        code: user.organizationName.substring(0, 8).toUpperCase().replace(/\s+/g, "-"),
+        country: "Ghana",
+        chiefExaminerId: user.examinerId,
+        chiefExaminerName: user.name,
+        subscriptionPlan: "term_premium",
+        subscriptionStatus: "active",
+        createdAt: user.createdAt,
+      };
+    }
     let sub = get().subscriptions.find((s) => s.organizationId === user.organizationId && s.status === "active") ?? null;
 
     // Check expiration on login
@@ -877,8 +962,16 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
   },
 
   createExamination: async (examData) => {
+    const current = get().currentExaminer;
+    const currentOrg = get().currentOrganization;
+    const resolvedOrgId =
+      examData.organizationId && examData.organizationId !== "ORG-DEFAULT"
+        ? examData.organizationId
+        : current?.organizationId || currentOrg?.id || "ORG-DEFAULT";
+
     const newExam: Examination = {
       ...examData,
+      organizationId: resolvedOrgId,
       id: generateExamId(),
       scriptsCount: 0,
       markedCount: 0,

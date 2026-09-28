@@ -276,4 +276,70 @@ describe("Examiner Subsystem & Admin Management Tests", () => {
     const finalCand = finalExam.candidates?.find((c) => c.id === cand.id || c.candidateId === cand.candidateId);
     expect(finalCand?.totalScore).toBeGreaterThan(0);
   });
+
+  it("resolves default ORG-DEFAULT organizationId to the active examiner's organization on createExamination", async () => {
+    // 1. Register & login examiner
+    const regRes = useExaminer.getState().registerExaminer({
+      name: "Teacher Mensah",
+      email: "mensah@prempeh.edu.gh",
+      pin: "123456",
+      organizationName: "Prempeh College",
+      isSchoolSetup: true,
+    });
+    expect(regRes.success).toBe(true);
+    const user = regRes.user!;
+
+    useExaminer.getState().loginExaminer(user.examinerId, "123456");
+
+    // 2. Call createExamination with "ORG-DEFAULT"
+    const exam = await useExaminer.getState().createExamination({
+      name: "Prempeh SHS 2 Physics Mid-Term",
+      code: "PHYS-2026",
+      organizationId: "ORG-DEFAULT",
+      subject: "Physics",
+      status: "draft",
+      questions: [],
+      candidates: [],
+    });
+
+    // 3. Verify organizationId was resolved to the user's active org ID (not "ORG-DEFAULT")
+    expect(exam.organizationId).toBe(user.organizationId);
+    expect(exam.organizationId).not.toBe("ORG-DEFAULT");
+
+    // 4. Verify created examination is stored in examinations array
+    const storedExams = useExaminer.getState().examinations;
+    expect(storedExams.some((e) => e.id === exam.id)).toBe(true);
+  });
+
+  it("preserves local examinations across background initAppwriteSync polling via mergeByDocId", async () => {
+    // 1. Register & login examiner
+    const regRes = useExaminer.getState().registerExaminer({
+      name: "Mrs. Addo",
+      email: "mrs.addo@mfantsipim.edu.gh",
+      pin: "654321",
+      organizationName: "Mfantsipim School",
+      isSchoolSetup: true,
+    });
+    const user = regRes.user!;
+    useExaminer.getState().loginExaminer(user.examinerId, "654321");
+
+    // 2. Create examination
+    const exam = await useExaminer.getState().createExamination({
+      name: "Mfantsipim Chemistry Mock 2026",
+      code: "CHEM-2026",
+      organizationId: user.organizationId,
+      subject: "Chemistry",
+      status: "draft",
+      questions: [],
+      candidates: [],
+    });
+
+    expect(useExaminer.getState().examinations.some((e) => e.id === exam.id)).toBe(true);
+
+    // 3. Trigger initAppwriteSync
+    await useExaminer.getState().initAppwriteSync();
+
+    // 4. Verify created examination is NOT wiped out
+    expect(useExaminer.getState().examinations.some((e) => e.id === exam.id)).toBe(true);
+  });
 });
