@@ -33,8 +33,6 @@ describe("Admin Deletion Persistence Test Suite", () => {
           id: testIntelId,
           scholarshipTitle: "Test Intel",
           category: "STEM",
-        } as any,
-        {
           description: "Desc",
           fundingType: "Full",
           status: "PENDING_REVIEW",
@@ -42,7 +40,7 @@ describe("Admin Deletion Persistence Test Suite", () => {
           dateDiscovered: new Date().toISOString(),
           lastVerifiedDate: new Date().toISOString(),
           detectionType: "NEW",
-        },
+        } as any,
       ],
     });
 
@@ -74,7 +72,7 @@ describe("Admin Deletion Persistence Test Suite", () => {
       accountType: "individual" as const,
       status: "active" as const,
       createdAt: new Date().toISOString(),
-    };
+    } as any;
 
     useExaminer.setState({ users: [user] });
     expect(useExaminer.getState().users.some((u) => u.id === user.id)).toBe(true);
