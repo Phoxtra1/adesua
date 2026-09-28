@@ -51,7 +51,12 @@ export async function listPromotions(): Promise<Promotion[]> {
     .map((d) => {
       let data: any = {};
       try { data = JSON.parse(d.data_json || "{}"); } catch { /* ignore */ }
-      return { ...data, id: d.$id, created_at: data.created_at ?? d.$createdAt } as Promotion;
+      return {
+        title: "Untitled promotion", code: "", product: "CAREER_DEVELOPMENT", is_active: false,
+        discount_percent: 0, eligibility_type: "everyone", target_institution_ids: [], target_user_ids: [],
+        first_period_only: false, renewal_behavior: "normal_price",
+        ...data, id: d.$id, created_at: data.created_at ?? d.$createdAt,
+      } as Promotion;
     })
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
 }

@@ -376,7 +376,7 @@ export default function AdminDiscount() {
                       <div>
                         <span className="text-muted-foreground block">Eligibility:</span>
                         <span className="font-medium text-foreground capitalize">
-                          {promo.eligibility_type.replace("_", " ")}
+                          {String(promo.eligibility_type || "everyone").replace("_", " ")}
                         </span>
                       </div>
                       <div>
@@ -486,7 +486,7 @@ export default function AdminDiscount() {
                       <div>
                         <span className="text-muted-foreground block">Eligibility:</span>
                         <span className="font-medium text-foreground capitalize">
-                          {promo.eligibility_type.replace("_", " ")}
+                          {String(promo.eligibility_type || "everyone").replace("_", " ")}
                         </span>
                       </div>
                       <div>
@@ -784,7 +784,7 @@ export default function AdminDiscount() {
                                   : "hover:bg-muted text-muted-foreground"
                               }`}
                             >
-                              <span>{inst.institutionName || inst.title}</span>
+                              <span>{inst.name}</span>
                               {isSelected ? <Check className="h-3.5 w-3.5 text-purple-600" /> : <Plus className="h-3.5 w-3.5" />}
                             </div>
                           );

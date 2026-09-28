@@ -89,7 +89,7 @@ export default function UserSubscription() {
               isCurrent={isCurrent}
               quote={quote}
               loadingQuote={loadingQuote}
-              isRenewal={Boolean(activePlan && activePlan !== "none" && activePlan !== "free")}
+              isRenewal={Boolean(activePlan && (activePlan as string) !== "none" && (activePlan as string) !== "free")}
               onProceedToPayment={handleProceedToPayment}
             />
           );
