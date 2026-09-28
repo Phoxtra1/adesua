@@ -61,6 +61,16 @@ export async function listPromotions(): Promise<Promotion[]> {
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
 }
 
+/** Broadcasts a promotion change to this tab and every other open tab. */
+function broadcastPromotionsChanged() {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(PROMOTIONS_CHANGED_EVENT));
+  try {
+    // The "storage" event fires in every OTHER tab, giving instant cross-tab sync.
+    localStorage.setItem("adesua_promotions_ping", String(Date.now()));
+  } catch { /* ignore */ }
+}
+
 export async function savePromotion(p: Promotion): Promise<void> {
   const { id, ...rest } = p;
   const res = await callAdminFn<{ error?: string }>("appwrite-admin", {
@@ -70,7 +80,7 @@ export async function savePromotion(p: Promotion): Promise<void> {
     data: { data_json: JSON.stringify({ ...rest, created_at: rest.created_at ?? new Date().toISOString() }) },
   });
   if (res?.error) throw new Error(res.error);
-  window.dispatchEvent(new Event(PROMOTIONS_CHANGED_EVENT));
+  broadcastPromotionsChanged();
 }
 
 export async function deletePromotion(id: string): Promise<void> {
@@ -90,7 +100,7 @@ export async function deletePromotion(id: string): Promise<void> {
     id,
   });
   if (res?.error) throw new Error(res.error);
-  window.dispatchEvent(new Event(PROMOTIONS_CHANGED_EVENT));
+  broadcastPromotionsChanged();
 }
 
 const none = (originalPrice: number, reason: string): DiscountEvaluation => ({
