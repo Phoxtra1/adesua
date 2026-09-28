@@ -784,7 +784,7 @@ export default function AdminDiscount() {
                                   : "hover:bg-muted text-muted-foreground"
                               }`}
                             >
-                              <span>{inst.institutionName || inst.title}</span>
+                              <span>{inst.name}</span>
                               {isSelected ? <Check className="h-3.5 w-3.5 text-purple-600" /> : <Plus className="h-3.5 w-3.5" />}
                             </div>
                           );

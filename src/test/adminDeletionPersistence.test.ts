@@ -33,6 +33,8 @@ describe("Admin Deletion Persistence Test Suite", () => {
           id: testIntelId,
           scholarshipTitle: "Test Intel",
           category: "STEM",
+        } as any,
+        {
           description: "Desc",
           fundingType: "Full",
           status: "PENDING_REVIEW",

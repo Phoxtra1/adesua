@@ -172,7 +172,7 @@ export default function ExaminerSubscriptions() {
               const hasSubRecord = Boolean(
                 currentSub ||
                   (currentOrg?.subscriptionStatus &&
-                    currentOrg.subscriptionStatus !== "none" &&
+                    (currentOrg.subscriptionStatus as string) !== "none" &&
                     currentOrg.subscriptionStatus !== "pending")
               );
               const effectiveStatus = !hasSubRecord
