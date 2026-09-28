@@ -138,11 +138,15 @@ export default function MarkingEngine() {
             onChange={(e) => setSelectedExamId(e.target.value)}
             className="font-serif font-bold text-base bg-transparent text-slate-900 focus:outline-none cursor-pointer"
           >
-            {examinations.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name} ({e.code}) — {e.subject}
-              </option>
-            ))}
+            {examinations.length === 0 ? (
+              <option value="">No Examinations Available (Click Create Examination)</option>
+            ) : (
+              examinations.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name} ({e.code}) — {e.subject}
+                </option>
+              ))
+            )}
           </select>
         </div>
 
@@ -150,6 +154,13 @@ export default function MarkingEngine() {
           <Badge className="bg-purple-100 text-[#5B3E96] border-none font-bold text-xs">
             Assigned Items: {examItems.length}
           </Badge>
+          <Button
+            size="sm"
+            onClick={() => navigate("/examiner/exams")}
+            className="bg-[#5B3E96] text-white font-bold text-xs hover:bg-[#422D70]"
+          >
+            <PlusCircle className="h-3.5 w-3.5 mr-1" /> Create Examination
+          </Button>
         </div>
       </div>
 

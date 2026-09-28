@@ -396,11 +396,48 @@ const INITIAL_AMINEVA_SUB: ExaminerSubscription = {
   createdAt: "2026-01-01T00:00:00Z",
 };
 
+/* ---------------- Dummy Exam Identification Helpers ---------------- */
+
+export function isExemptedExam(exam: Partial<Examination> | null | undefined): boolean {
+  if (!exam) return false;
+  const name = String(exam.name || "").trim().toLowerCase();
+  const code = String(exam.code || "").trim().toLowerCase();
+  return (
+    name.includes("shs two first term exams") ||
+    name.includes("y2-mth1") ||
+    code.includes("y2-mth1")
+  );
+}
+
+export function isDummyExam(exam: Partial<Examination> | null | undefined): boolean {
+  if (!exam) return false;
+  if (isExemptedExam(exam)) return false;
+
+  const name = String(exam.name || "").trim().toLowerCase();
+  const code = String(exam.code || "").trim().toLowerCase();
+  const id = String(exam.id || "").trim().toLowerCase();
+
+  return (
+    id.startsWith("exam-demo-") ||
+    code === "wmath-2026-m1" ||
+    code === "math-2026-mock" ||
+    name === "wassce 2026 core mathematics mock" ||
+    name === "wassce 2026 core mathematics mock examination" ||
+    name.includes("wassce 2026 core mathematics mock") ||
+    (exam.createdBy === "EX-CHIEF" && (id.includes("demo") || code.includes("mock")))
+  );
+}
+
 /* ---------------- LocalStorage Clean Data Helper ---------------- */
 
 function loadStorageItem<T>(key: string, fallback: T): T {
   try {
-    if (typeof localStorage === "undefined") return fallback;
+    if (typeof localStorage === "undefined") {
+      if (Array.isArray(fallback)) {
+        return fallback.filter((item: any) => !isDummyExam(item)) as unknown as T;
+      }
+      return fallback;
+    }
     const raw = localStorage.getItem(key);
     if (raw !== null) {
       const parsed = JSON.parse(raw);
@@ -414,14 +451,25 @@ function loadStorageItem<T>(key: string, fallback: T): T {
             item.id !== "ORG-ST-ANDREWS-01" &&
             item.id !== "SUB-ST-ANDREWS-2026" &&
             item.organizationId !== "ORG-DEFAULT" &&
-            item.id !== "ORG-DEFAULT"
+            item.id !== "ORG-DEFAULT" &&
+            !isDummyExam(item) &&
+            !(key === STORAGE_SCRIPTS_KEY && isDummyExam({ id: item.examId })) &&
+            !(key === STORAGE_MARKING_KEY && isDummyExam({ id: item.examId }))
         );
-        if (cleaned.length > 0) return cleaned as unknown as T;
-      } else if (parsed && !parsed.name?.includes("St. Andrews") && parsed.id !== "ORG-ST-ANDREWS-01") {
+        return cleaned as unknown as T;
+      } else if (
+        parsed &&
+        !parsed.name?.includes("St. Andrews") &&
+        parsed.id !== "ORG-ST-ANDREWS-01" &&
+        !isDummyExam(parsed)
+      ) {
         return parsed as T;
       }
     }
   } catch {}
+  if (Array.isArray(fallback)) {
+    return fallback.filter((item: any) => !isDummyExam(item)) as unknown as T;
+  }
   return fallback;
 }
 
@@ -541,12 +589,14 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
       const localExams = loadStorageItem<Examination[]>(STORAGE_EXAMS_KEY, []);
       const liveExams = (byCollection.examiner_examinations || []).map(examinationFromDoc);
-      const mergedExams = mergeByDocId(liveExams, localExams, currentState.examinations).map((e) => {
-        if ((!e.organizationId || e.organizationId === "ORG-DEFAULT") && current?.organizationId) {
-          return { ...e, organizationId: current.organizationId };
-        }
-        return e;
-      });
+      const mergedExams = mergeByDocId(liveExams, localExams, currentState.examinations)
+        .filter((e) => !isDummyExam(e))
+        .map((e) => {
+          if ((!e.organizationId || e.organizationId === "ORG-DEFAULT") && current?.organizationId) {
+            return { ...e, organizationId: current.organizationId };
+          }
+          return e;
+        });
       if (JSON.stringify(currentState.examinations) !== JSON.stringify(mergedExams)) {
         updates.examinations = mergedExams;
         saveStorageItem(STORAGE_EXAMS_KEY, mergedExams);
@@ -554,7 +604,8 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
       const localScripts = loadStorageItem<ExamScript[]>(STORAGE_SCRIPTS_KEY, []);
       const liveScripts = (byCollection.examiner_submissions || []).map(payloadDoc<ExamScript>);
-      const mergedScripts = mergeByDocId(liveScripts, localScripts, currentState.scripts);
+      const mergedScripts = mergeByDocId(liveScripts, localScripts, currentState.scripts)
+        .filter((s) => !isDummyExam({ id: s.examId }));
       if (JSON.stringify(currentState.scripts) !== JSON.stringify(mergedScripts)) {
         updates.scripts = mergedScripts;
         saveStorageItem(STORAGE_SCRIPTS_KEY, mergedScripts);
@@ -562,7 +613,8 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
       const localMarkingItems = loadStorageItem<MarkingItem[]>(STORAGE_MARKING_KEY, []);
       const liveMarkingItems = (byCollection.examiner_marking_items || []).map(payloadDoc<MarkingItem>);
-      const mergedMarkingItems = mergeByDocId(liveMarkingItems, localMarkingItems, currentState.markingItems);
+      const mergedMarkingItems = mergeByDocId(liveMarkingItems, localMarkingItems, currentState.markingItems)
+        .filter((m) => !isDummyExam({ id: m.examId }));
       if (JSON.stringify(currentState.markingItems) !== JSON.stringify(mergedMarkingItems)) {
         updates.markingItems = mergedMarkingItems;
         saveStorageItem(STORAGE_MARKING_KEY, mergedMarkingItems);
@@ -1443,49 +1495,32 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
   },
 
   seedDemoMarkingQueue: () => {
-    const org = get().currentOrganization || get().organizations[0];
-    const orgId = org?.id || "ORG-DEFAULT";
-    const examId = `EXAM-DEMO-${Date.now()}`;
-    const demoExam: Examination = {
-      id: examId,
-      code: "MATH-2026-MOCK",
-      name: "WASSCE 2026 Core Mathematics Mock Examination",
-      subject: "Core Mathematics",
-      level: "SHS 3",
-      totalMarks: 100,
-      passingMarks: 50,
-      questionsCount: 2,
-      scriptsCount: 1,
-      status: "marking_in_progress",
-      createdAt: new Date().toISOString(),
-      organizationId: orgId,
-      createdBy: get().currentExaminer?.examinerId || "EX-CHIEF",
-      questions: [
-        {
-          id: `Q1-${examId}`,
-          title: "Algebraic Expansion & Quadratic Equations (Q1)",
-          maxMarks: 10,
-          rubrics: ["Formula expansion (+2m)", "Intermediate steps (+4m)", "Final answer (+4m)"],
-          markingScheme: "Step 1: Formula expansion (+2m). Step 2: Intermediate steps (+4m). Step 3: Final answer (+4m).",
-        },
-        {
-          id: `Q2-${examId}`,
-          title: "Trigonometric Ratios & Height Calculations (Q2)",
-          maxMarks: 15,
-          rubrics: ["Diagram sketch (+3m)", "Sin/Cos ratio selection (+4m)", "Final calculation (+8m)"],
-          markingScheme: "Step 1: Draw diagram (+3m). Step 2: Tan 60° formula (+4m). Step 3: Height calculation (+8m).",
-        },
-      ],
-    };
+    const activeExams = get().examinations.filter((e) => !isDummyExam(e));
+    if (activeExams.length === 0) {
+      if (typeof window !== "undefined" && typeof alert !== "undefined") {
+        alert("Please create an examination first using the 'Create Examination' button before loading test scripts.");
+      }
+      return;
+    }
+
+    const targetExam = activeExams[0];
+    const examId = targetExam.id;
+
+    if (!targetExam.questions || targetExam.questions.length === 0) {
+      if (typeof window !== "undefined" && typeof alert !== "undefined") {
+        alert("The selected examination has no questions yet. Please add questions to the examination first.");
+      }
+      return;
+    }
 
     const scriptId = `SCR-DEMO-${Date.now()}`;
-    const candidateId = "CAND-2026-001";
+    const candidateId = `CAND-2026-${String(Math.floor(Math.random() * 900 + 100))}`;
     const demoScript: ExamScript = {
       id: scriptId,
       examId,
       candidateId,
       status: "marking",
-      subject: "Core Mathematics",
+      subject: targetExam.subject || "Core Mathematics",
       pages: [
         { pageNumber: 1, imageUrl: "https://images.unsplash.com/photo-1596495578065-6e0763fa1178?auto=format&fit=crop&w=800&q=80", qrDetected: true },
       ],
@@ -1496,49 +1531,34 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       scannedBy: get().currentExaminer?.name || "Scanner Operator",
     };
 
-    const demoItems: MarkingItem[] = [
-      {
-        id: `MITEM-1-${Date.now()}`,
+    const demoItems: MarkingItem[] = targetExam.questions.map((q, idx) => {
+      const rubrics = q.rubrics && q.rubrics.length > 0 ? q.rubrics : ["Criterion matched"];
+      const maxM = q.maxMarks || 10;
+      const calculatedMark = Math.min(maxM, Math.max(1, Math.round(maxM * 0.85)));
+      return {
+        id: `MITEM-${idx + 1}-${Date.now()}`,
         examId,
         scriptId,
-        questionId: demoExam.questions[0].id,
+        questionId: q.id,
         candidateId,
-        questionTitle: demoExam.questions[0].title,
-        maxMarks: 10,
-        studentAnswerText: "x^2 + 5x + 6 = 0, so (x+2)(x+3) = 0. Therefore x = -2 or x = -3.",
-        dipaSuggestedMark: 9,
-        dipaConfidence: 95,
-        dipaReasoning: "Candidate correctly factored quadratic equation and gave accurate roots.",
-        dipaSatisfiedCriteria: ["Formula expansion matched (+2m)", "Correct factorization (+4m)", "Correct roots (+3m)"],
+        questionTitle: q.title,
+        maxMarks: maxM,
+        studentAnswerText: `Sample student response for ${q.title}. Ready for grading.`,
+        dipaSuggestedMark: calculatedMark,
+        dipaConfidence: 94,
+        dipaReasoning: `Evaluated candidate answer against uploaded marking scheme: "${q.markingScheme || q.title}". Matched ${rubrics.length}/${rubrics.length} criteria.`,
+        dipaSatisfiedCriteria: rubrics,
         status: "dipa_evaluated",
-      },
-      {
-        id: `MITEM-2-${Date.now()}`,
-        examId,
-        scriptId,
-        questionId: demoExam.questions[1].id,
-        candidateId,
-        questionTitle: demoExam.questions[1].title,
-        maxMarks: 15,
-        studentAnswerText: "Height = 50 * tan(60°) = 50 * 1.732 = 86.6 meters.",
-        dipaSuggestedMark: 14,
-        dipaConfidence: 91,
-        dipaReasoning: "Candidate used correct trigonometric ratio and computed height accurately.",
-        dipaSatisfiedCriteria: ["Diagram sketch (+3m)", "Tan formula (+4m)", "Final value accurate (+7m)"],
-        status: "dipa_evaluated",
-      },
-    ];
+      };
+    });
 
-    const updatedExams = [demoExam, ...get().examinations];
     const updatedScripts = [demoScript, ...get().scripts];
     const updatedMarking = [...demoItems, ...get().markingItems];
 
-    saveStorageItem(STORAGE_EXAMS_KEY, updatedExams);
     saveStorageItem(STORAGE_SCRIPTS_KEY, updatedScripts);
     saveStorageItem(STORAGE_MARKING_KEY, updatedMarking);
 
     set({
-      examinations: updatedExams,
       scripts: updatedScripts,
       markingItems: updatedMarking,
     });

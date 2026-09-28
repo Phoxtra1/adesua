@@ -139,15 +139,35 @@ describe("Scholarship Intel - Powered by Dipa Test Suite", () => {
   });
 
   it("Step 6: Administrator review applies verified updates to existing published scholarship", () => {
-    const intelUpdate = sampleIntel.find((item) => item.detectionType === "UPDATE");
+    const intelUpdate: ScholarshipIntelRecord = {
+      id: "intel-update-test",
+      scholarshipTitle: "Mastercard Foundation Scholars Program at KNUST 2026/2027",
+      provider: "Mastercard Foundation",
+      institution: "KNUST",
+      country: "Ghana",
+      degreeLevel: "Undergraduate",
+      academicProgrammes: "Engineering, Computer Science, Health Sciences",
+      description: "Updated description",
+      fundingCoverage: "Fully funded",
+      eligibilityRequirements: "Academically talented SHS graduates with financial hardship.",
+      officialApplicationUrl: "https://mcf.knust.edu.gh/portal/apply",
+      sourceUrl: "https://mcf.knust.edu.gh/portal/apply",
+      applicationDeadline: "2026-10-31T23:59:59Z",
+      dateDiscovered: new Date().toISOString(),
+      lastVerifiedDate: new Date().toISOString(),
+      detectionType: "UPDATE",
+      status: "PENDING_REVIEW",
+      confidence: 95,
+      existingScholarshipId: "schol_mcf_knust_legacy",
+    };
     const existingSchol = sampleScholarships[0];
 
     expect(intelUpdate).toBeDefined();
-    expect(intelUpdate?.existingScholarshipId).toBe("schol_mcf_knust_legacy");
+    expect(intelUpdate.existingScholarshipId).toBe("schol_mcf_knust_legacy");
 
-    const updatedSchol = dipaScholarshipIntelService.applyIntelUpdateToScholarship(intelUpdate!, existingSchol);
+    const updatedSchol = dipaScholarshipIntelService.applyIntelUpdateToScholarship(intelUpdate, existingSchol);
 
-    expect(updatedSchol.closingAt).toBe(intelUpdate!.applicationDeadline); // Updated deadline
+    expect(updatedSchol.closingAt).toBe(intelUpdate.applicationDeadline); // Updated deadline
     expect(updatedSchol.id).toBe(existingSchol.id);
   });
 
