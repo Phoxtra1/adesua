@@ -232,11 +232,15 @@ export default function ExamManagement() {
             onChange={(e) => setSelectedExamId(e.target.value)}
             className="font-serif font-bold text-base bg-transparent text-slate-900 focus:outline-none cursor-pointer"
           >
-            {examinations.map((exam) => (
-              <option key={exam.id} value={exam.id}>
-                {exam.name} ({exam.code}) — {exam.subject}
-              </option>
-            ))}
+            {examinations.length === 0 ? (
+              <option value="">No Examinations Available (Click Create New Exam)</option>
+            ) : (
+              examinations.map((exam) => (
+                <option key={exam.id} value={exam.id}>
+                  {exam.name} ({exam.code}) — {exam.subject}
+                </option>
+              ))
+            )}
           </select>
         </div>
 
@@ -257,6 +261,26 @@ export default function ExamManagement() {
           </div>
         )}
       </div>
+
+      {!activeExam && (
+        <div className="rounded-3xl border border-dashed border-purple-200 bg-white p-12 shadow-sm text-center space-y-4">
+          <div className="h-16 w-16 rounded-full bg-purple-50 text-[#5B3E96] flex items-center justify-center mx-auto">
+            <FileSpreadsheet className="h-8 w-8" />
+          </div>
+          <div className="space-y-1 max-w-md mx-auto">
+            <h3 className="font-serif text-lg font-bold text-slate-900">No Examinations Created Yet</h3>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Create your school's examination, define question rubrics, and import candidate rosters to get started.
+            </p>
+          </div>
+          <Button
+            className="bg-[#5B3E96] hover:bg-[#422D70] text-white font-bold text-xs py-3 px-6 rounded-xl shadow-md"
+            onClick={() => setCreateDialogOpen(true)}
+          >
+            <PlusCircle className="h-4 w-4 mr-2" /> Create First Examination
+          </Button>
+        </div>
+      )}
 
       {activeExam && (
         <div className="grid gap-6 lg:grid-cols-12 text-left">

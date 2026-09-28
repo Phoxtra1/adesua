@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { useExaminer } from "@/lib/examinerStore";
+import { useExaminer, isDummyExam, isExemptedExam } from "@/lib/examinerStore";
 import { useApp } from "@/lib/store";
 
 describe("Examiner Subsystem & Admin Management Tests", () => {
@@ -341,5 +341,46 @@ describe("Examiner Subsystem & Admin Management Tests", () => {
 
     // 4. Verify created examination is NOT wiped out
     expect(useExaminer.getState().examinations.some((e) => e.id === exam.id)).toBe(true);
+  });
+
+  it("removes dummy examinations while preserving manually created 'SHS Two First Term Exams-Core Mathematics (Y2-MTH1) Core Mathematics'", () => {
+    const dummyExam = {
+      id: "EXAM-DEMO-001",
+      code: "MATH-2026-MOCK",
+      name: "WASSCE 2026 Core Mathematics Mock Examination",
+      subject: "Core Mathematics",
+      createdBy: "EX-CHIEF",
+    };
+
+    const exemptedExam = {
+      id: "EXAM-USER-MANUAL-001",
+      code: "Y2-MTH1",
+      name: "SHS Two First Term Exams-Core Mathematics (Y2-MTH1) Core Mathematics",
+      subject: "Core Mathematics",
+      createdBy: "usr-test-account",
+    };
+
+    const userExam = {
+      id: "EXAM-[#982]-CUSTOM",
+      code: "PHYS-2026",
+      name: "Custom School Physics Exam",
+      subject: "Physics",
+      createdBy: "usr-[#982]",
+    };
+
+    expect(isDummyExam(dummyExam)).toBe(true);
+    expect(isExemptedExam(exemptedExam)).toBe(true);
+    expect(isDummyExam(exemptedExam)).toBe(false);
+    expect(isDummyExam(userExam)).toBe(false);
+
+    // Verify state filtering
+    useExaminer.setState({
+      examinations: [dummyExam as any, exemptedExam as any, userExam as any],
+    });
+
+    const filteredExams = useExaminer.getState().examinations.filter((e) => !isDummyExam(e));
+    expect(filteredExams.some((e) => e.id === dummyExam.id)).toBe(false);
+    expect(filteredExams.some((e) => e.name.includes("SHS Two First Term Exams-Core Mathematics"))).toBe(true);
+    expect(filteredExams.some((e) => e.id === userExam.id)).toBe(true);
   });
 });
