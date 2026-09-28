@@ -376,7 +376,7 @@ export default function AdminDiscount() {
                       <div>
                         <span className="text-muted-foreground block">Eligibility:</span>
                         <span className="font-medium text-foreground capitalize">
-                          {promo.eligibility_type.replace("_", " ")}
+                          {String(promo.eligibility_type || "everyone").replace("_", " ")}
                         </span>
                       </div>
                       <div>
@@ -486,7 +486,7 @@ export default function AdminDiscount() {
                       <div>
                         <span className="text-muted-foreground block">Eligibility:</span>
                         <span className="font-medium text-foreground capitalize">
-                          {promo.eligibility_type.replace("_", " ")}
+                          {String(promo.eligibility_type || "everyone").replace("_", " ")}
                         </span>
                       </div>
                       <div>
