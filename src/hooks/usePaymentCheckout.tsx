@@ -59,6 +59,31 @@ export function usePaymentCheckout(options?: UsePaymentCheckoutOptions) {
   const [verifying, setVerifying] = useState(false);
   const verified = useRef(false);
 
+  // When the learner comes back from Stripe/Paystack (browser Back or bfcache restore),
+  // the page can be restored with the "processing" state frozen. Reset it.
+  useEffect(() => {
+    const reset = () => {
+      setBusy(false);
+      setCheckoutError(null);
+    };
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) {
+        reset();
+        setSelectorOpen(false);
+      } else reset();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") reset();
+    };
+    window.addEventListener("pageshow", onPageShow);
+    document.addEventListener("visibilitychange", onVisible);
+    reset();
+    return () => {
+      window.removeEventListener("pageshow", onPageShow);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+
   const initiatePayment = useCallback((paymentTarget: PaymentTarget) => {
     setTarget(paymentTarget);
     setCheckoutError(null);
