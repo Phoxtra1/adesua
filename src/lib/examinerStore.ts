@@ -398,6 +398,21 @@ const INITIAL_AMINEVA_SUB: ExaminerSubscription = {
 
 /* ---------------- LocalStorage Clean Data Helper ---------------- */
 
+function isDummyExam(item: any): boolean {
+  if (!item) return false;
+  const name = item.name || "";
+  const code = item.code || "";
+  const id = item.id || "";
+  return (
+    name.includes("WASSCE 2026 Core Mathematics Mock") ||
+    name.includes("WASSCE Core Maths Final 2026") ||
+    code === "WMATH-2026-M1" ||
+    code === "WMATH-2026" ||
+    code === "MATH-2026-MOCK" ||
+    id.startsWith("EXAM-DEMO-")
+  );
+}
+
 function loadStorageItem<T>(key: string, fallback: T): T {
   try {
     if (typeof localStorage === "undefined") return fallback;
@@ -414,10 +429,11 @@ function loadStorageItem<T>(key: string, fallback: T): T {
             item.id !== "ORG-ST-ANDREWS-01" &&
             item.id !== "SUB-ST-ANDREWS-2026" &&
             item.organizationId !== "ORG-DEFAULT" &&
-            item.id !== "ORG-DEFAULT"
+            item.id !== "ORG-DEFAULT" &&
+            !isDummyExam(item)
         );
-        if (cleaned.length > 0) return cleaned as unknown as T;
-      } else if (parsed && !parsed.name?.includes("St. Andrews") && parsed.id !== "ORG-ST-ANDREWS-01") {
+        return cleaned as unknown as T;
+      } else if (parsed && !parsed.name?.includes("St. Andrews") && parsed.id !== "ORG-ST-ANDREWS-01" && !isDummyExam(parsed)) {
         return parsed as T;
       }
     }
@@ -541,12 +557,14 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
       const localExams = loadStorageItem<Examination[]>(STORAGE_EXAMS_KEY, []);
       const liveExams = (byCollection.examiner_examinations || []).map(examinationFromDoc);
-      const mergedExams = mergeByDocId(liveExams, localExams, currentState.examinations).map((e) => {
-        if ((!e.organizationId || e.organizationId === "ORG-DEFAULT") && current?.organizationId) {
-          return { ...e, organizationId: current.organizationId };
-        }
-        return e;
-      });
+      const mergedExams = mergeByDocId(liveExams, localExams, currentState.examinations)
+        .filter((e) => !isDummyExam(e))
+        .map((e) => {
+          if ((!e.organizationId || e.organizationId === "ORG-DEFAULT") && current?.organizationId) {
+            return { ...e, organizationId: current.organizationId };
+          }
+          return e;
+        });
       if (JSON.stringify(currentState.examinations) !== JSON.stringify(mergedExams)) {
         updates.examinations = mergedExams;
         saveStorageItem(STORAGE_EXAMS_KEY, mergedExams);
