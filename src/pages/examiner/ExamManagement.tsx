@@ -84,6 +84,12 @@ export default function ExamManagement() {
   const [assignedModerators, setAssignedModerators] = useState<string[]>([]);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  React.useEffect(() => {
+    if (examinations.length > 0 && (!selectedExamId || !examinations.some((e) => e.id === selectedExamId))) {
+      setSelectedExamId(examinations[0].id);
+    }
+  }, [examinations, selectedExamId]);
+
   const activeExam = examinations.find((e) => e.id === selectedExamId) || examinations[0];
 
   const handleCreateExam = async (e: React.FormEvent) => {
@@ -91,28 +97,29 @@ export default function ExamManagement() {
     if (!examName || !examCode) return;
 
     try {
-    const created = await createExamination({
-      name: examName,
-      code: examCode,
-      organizationId: currentOrg?.id || "ORG-DEFAULT",
-      academicYear,
-      termSemester,
-      levelClass,
-      subject,
-      examType,
-      examDate: new Date().toISOString().split("T")[0],
-      durationMinutes: 120,
-      status: "draft",
-      questions: [],
-      candidates: [],
-      assignedExaminerIds: [],
-      assignedModeratorIds: [],
-    });
+      setActionError(null);
+      const created = await createExamination({
+        name: examName,
+        code: examCode,
+        organizationId: currentOrg?.id || currentExaminer?.organizationId || "ORG-DEFAULT",
+        academicYear,
+        termSemester,
+        levelClass,
+        subject,
+        examType,
+        examDate: new Date().toISOString().split("T")[0],
+        durationMinutes: 120,
+        status: "draft",
+        questions: [],
+        candidates: [],
+        assignedExaminerIds: [],
+        assignedModeratorIds: [],
+      });
 
-    setSelectedExamId(created.id);
-    setCreateDialogOpen(false);
-    setExamName("");
-    setExamCode("");
+      setSelectedExamId(created.id);
+      setCreateDialogOpen(false);
+      setExamName("");
+      setExamCode("");
     } catch (error: any) {
       setActionError(error?.message || "The examination could not be saved.");
     }

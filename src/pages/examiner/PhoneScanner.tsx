@@ -25,6 +25,12 @@ export default function PhoneScanner() {
   const [selectedExamId, setSelectedExamId] = useState<string>(
     examinations[0]?.id || ""
   );
+
+  useEffect(() => {
+    if (examinations.length > 0 && (!selectedExamId || !examinations.some((e) => e.id === selectedExamId))) {
+      setSelectedExamId(examinations[0].id);
+    }
+  }, [examinations, selectedExamId]);
   const [selectedCandidateId, setSelectedCandidateId] = useState<string>("AD26-0047");
   const [cameraActive, setCameraActive] = useState(false);
   const [pageNumber, setPageNumber] = useState<number>(1);

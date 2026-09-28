@@ -18,6 +18,12 @@ export default function BatchUploader() {
   const submitScannedScript = useExaminer((s) => s.submitScannedScript);
 
   const [selectedExamId, setSelectedExamId] = useState<string>(examinations[0]?.id || "");
+
+  React.useEffect(() => {
+    if (examinations.length > 0 && (!selectedExamId || !examinations.some((e) => e.id === selectedExamId))) {
+      setSelectedExamId(examinations[0].id);
+    }
+  }, [examinations, selectedExamId]);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);

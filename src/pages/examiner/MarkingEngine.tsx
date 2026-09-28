@@ -36,6 +36,12 @@ export default function MarkingEngine() {
   const [selectedExamId, setSelectedExamId] = useState<string>(examinations[0]?.id || "");
   const [selectedItemId, setSelectedItemId] = useState<string>(markingItems[0]?.id || "");
 
+  React.useEffect(() => {
+    if (examinations.length > 0 && (!selectedExamId || !examinations.some((e) => e.id === selectedExamId))) {
+      setSelectedExamId(examinations[0].id);
+    }
+  }, [examinations, selectedExamId]);
+
   const activeExam = examinations.find((e) => e.id === selectedExamId) || examinations[0];
   const examItems = markingItems.filter((m) => {
     if (m.examId !== activeExam?.id) return false;
@@ -44,6 +50,13 @@ export default function MarkingEngine() {
     }
     return true;
   });
+
+  React.useEffect(() => {
+    if (examItems.length > 0 && (!selectedItemId || !examItems.some((i) => i.id === selectedItemId))) {
+      setSelectedItemId(examItems[0].id);
+    }
+  }, [examItems, selectedItemId]);
+
   const activeItem = examItems.find((m) => m.id === selectedItemId) || examItems[0];
   const activeScript = scripts.find((s) => s.id === activeItem?.scriptId);
   const activeQuestion = activeExam?.questions.find((q) => q.id === activeItem?.questionId);
