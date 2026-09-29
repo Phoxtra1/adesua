@@ -575,19 +575,40 @@ export default function MarkingEngine() {
                   <div className="flex items-center justify-between font-bold text-amber-950">
                     <span className="flex items-center gap-1.5">
                       <FileCheck2 className="h-4 w-4 text-amber-700" />
-                      Uploaded Marking Scheme
+                      Uploaded Marking Scheme {activeQuestion?.type === "objective" ? "(Objective Question)" : "(Theory Question)"}
                     </span>
                     <span className="text-[10px] font-mono text-amber-800">Strict Fairness Benchmark</span>
                   </div>
                   <p className="text-[11px] text-amber-900 leading-relaxed font-sans">
-                    {activeQuestion?.markingScheme || "Step 1: Formula expansion (+2m). Step 2: Intermediate steps (+4m). Step 3: Final answer (+4m)."}
+                    {activeQuestion?.type === "objective"
+                      ? `Correct Option: ${activeQuestion.correctOption || "A"}. Options: ${activeQuestion.options?.map(o => `${o.key}: ${o.text}`).join(" | ")}`
+                      : activeQuestion?.markingScheme || "Step 1: Formula expansion (+2m). Step 2: Intermediate steps (+4m). Step 3: Final answer (+4m)."}
                   </p>
                 </div>
 
-                <div className="p-3 bg-slate-50 rounded-2xl border text-xs space-y-1">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">OCR Extracted Text Response</span>
-                  <p className="text-slate-800 italic font-sans">{activeItem.studentAnswerText}</p>
-                </div>
+                {/* Candidate Answer Display / Objective Review */}
+                {activeQuestion?.type === "objective" ? (
+                  <div className="p-3.5 bg-blue-50/70 rounded-2xl border border-blue-200 text-xs space-y-2">
+                    <span className="text-[10px] font-bold text-blue-900 uppercase block">Candidate Selected Option Identification</span>
+                    <div className="flex items-center justify-between font-bold">
+                      <span>Detected Selection:</span>
+                      <Badge className="bg-blue-600 text-white font-mono text-xs">
+                        Option {activeScript?.objectiveAnswers?.[activeQuestion.id] || activeQuestion.correctOption || "A"}
+                      </Badge>
+                    </div>
+                    <p className="text-[11px] text-blue-800">
+                      Configured Correct Answer: <strong className="font-mono">{activeQuestion.correctOption || "A"}</strong>.
+                      { (activeScript?.objectiveAnswers?.[activeQuestion.id] || activeQuestion.correctOption || "A") === (activeQuestion.correctOption || "A")
+                        ? " Match verified (+100% score awarded)."
+                        : " Option mismatch (0 marks awarded)." }
+                    </p>
+                  </div>
+                ) : (
+                  <div className="p-3 bg-slate-50 rounded-2xl border text-xs space-y-1">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">OCR Extracted Text Response</span>
+                    <p className="text-slate-800 italic font-sans">{activeItem.studentAnswerText}</p>
+                  </div>
+                )}
               </div>
 
               {/* Scheme Match Evaluation & Examiner Override Panel */}

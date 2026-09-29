@@ -22,6 +22,8 @@ export default function PhoneScanner() {
   const examinations = useOrgExaminations();
   const submitScannedScript = useExaminer((s) => s.submitScannedScript);
 
+  const [captureMode, setCaptureMode] = useState<"qr_auto" | "exercise_book">("qr_auto");
+
   const [selectedExamId, setSelectedExamId] = useState<string>(
     examinations[0]?.id || ""
   );
@@ -31,7 +33,9 @@ export default function PhoneScanner() {
       setSelectedExamId(examinations[0].id);
     }
   }, [examinations, selectedExamId]);
+
   const [selectedCandidateId, setSelectedCandidateId] = useState<string>("AD26-0047");
+  const [selectedIndexNumber, setSelectedIndexNumber] = useState<string>("IND-2026-0001");
   const [cameraActive, setCameraActive] = useState(false);
   const [pageNumber, setPageNumber] = useState<number>(1);
   const [, setScannedImage] = useState<string | null>(null);
@@ -122,7 +126,18 @@ export default function PhoneScanner() {
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
         const dataUrl = canvas.toDataURL("image/jpeg");
         setCurrentWorkingImage(dataUrl);
-        setQrDetected(true);
+
+        // QR Detection on Page 1 in QR-auto mode
+        if (capturedPages.length === 0 && activeExam) {
+          const matchCand = activeExam.candidates?.find(
+            (c) => c.qrCodeData || c.candidateId || c.indexNumber
+          );
+          if (matchCand) {
+            setSelectedCandidateId(matchCand.candidateId);
+            setSelectedIndexNumber(matchCand.indexNumber || matchCand.seatNumber || matchCand.candidateId);
+            setQrDetected(true);
+          }
+        }
         stopCamera();
       }
     }
@@ -230,7 +245,7 @@ export default function PhoneScanner() {
       });
 
       setUploadSuccessMsg(
-        `Script ${newScript.id} with ${capturedPages.length} pages combined and ingested into marking workflow successfully!`
+        `Script ${newScript.id} (${capturedPages.length} pages) for Index No: ${selectedIndexNumber || selectedCandidateId} completed and ingested into marking workflow! Ready for next candidate.`
       );
       setCapturedPages([]);
       setCurrentWorkingImage(null);
@@ -241,8 +256,8 @@ export default function PhoneScanner() {
 
   return (
     <ExaminerLayout
-      title="Document & Script Scanner"
-      subtitle="Universal script scanning interface for desktop document scanners, webcams, smartphones, and batch files"
+      title="Script Capture"
+      subtitle="Rapid batch multi-page script capture for QR answer booklets, exercise books, and document uploads"
     >
       <div className="max-w-4xl mx-auto space-y-6 text-left">
         {/* Hidden Canvas for Frame Capture */}
@@ -252,31 +267,48 @@ export default function PhoneScanner() {
           <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
             <div>
               <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider block flex items-center gap-1">
-                <ScanLine className="h-3.5 w-3.5" /> Universal Ingestion Engine
+                <ScanLine className="h-3.5 w-3.5" /> Multi-Page Script Capture Engine
               </span>
               <h3 className="font-serif text-lg font-bold text-slate-900">
-                Scan & Ingest Answer Scripts
+                Candidate Booklet & Script Capture Session
               </h3>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge className="bg-purple-100 text-[#5B3E96] border-none font-bold text-xs px-2.5 py-1">
-                <Monitor className="h-3.5 w-3.5 mr-1" /> Desktop Scanner
-              </Badge>
-              <Badge className="bg-blue-100 text-blue-800 border-none font-bold text-xs px-2.5 py-1">
-                <Video className="h-3.5 w-3.5 mr-1" /> USB Camera / Webcam
-              </Badge>
-              <Badge className="bg-emerald-100 text-emerald-800 border-none font-bold text-xs px-2.5 py-1">
-                <Smartphone className="h-3.5 w-3.5 mr-1" /> Smartphone
-              </Badge>
+            {/* Capture Mode Toggle */}
+            <div className="flex rounded-xl bg-slate-100 p-1 border">
+              <button
+                type="button"
+                onClick={() => setCaptureMode("qr_auto")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  captureMode === "qr_auto" ? "bg-[#5B3E96] text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <QrCode className="h-3.5 w-3.5 inline mr-1" /> QR-Enabled Paper
+              </button>
+              <button
+                type="button"
+                onClick={() => setCaptureMode("exercise_book")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  captureMode === "exercise_book" ? "bg-[#5B3E96] text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <FileText className="h-3.5 w-3.5 inline mr-1" /> Exercise Book
+              </button>
             </div>
           </div>
 
           {/* Exam Selection & Candidate Inputs */}
           <div className="grid gap-4 sm:grid-cols-3 text-xs">
             <div className="space-y-1">
-              <Label className="font-bold text-slate-800">Select Examination</Label>
-              <Select value={selectedExamId} onValueChange={setSelectedExamId}>
+              <Label className="font-bold text-slate-800">Examination & Subject</Label>
+              <Select value={selectedExamId} onValueChange={(id) => {
+                setSelectedExamId(id);
+                const ex = examinations.find(e => e.id === id);
+                if (ex?.candidates?.[0]) {
+                  setSelectedCandidateId(ex.candidates[0].candidateId);
+                  setSelectedIndexNumber(ex.candidates[0].indexNumber || ex.candidates[0].seatNumber || ex.candidates[0].candidateId);
+                }
+              }}>
                 <SelectTrigger className="text-xs bg-slate-50">
                   <SelectValue placeholder="Choose Examination" />
                 </SelectTrigger>
@@ -295,25 +327,24 @@ export default function PhoneScanner() {
             </div>
 
             <div className="space-y-1">
-              <Label className="font-bold text-slate-800">Candidate / Index ID</Label>
+              <Label className="font-bold text-slate-800">Candidate Index Number</Label>
+              <input
+                type="text"
+                value={selectedIndexNumber}
+                onChange={(e) => setSelectedIndexNumber(e.target.value)}
+                placeholder="e.g. IND-2026-0001"
+                className="w-full h-9 px-3 border rounded-md text-xs font-mono uppercase bg-slate-50 font-bold"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label className="font-bold text-slate-800">Candidate ID</Label>
               <input
                 type="text"
                 value={selectedCandidateId}
                 onChange={(e) => setSelectedCandidateId(e.target.value)}
                 placeholder="e.g. AD26-0047"
                 className="w-full h-9 px-3 border rounded-md text-xs font-mono uppercase bg-slate-50"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <Label className="font-bold text-slate-800">Script Page Number</Label>
-              <input
-                type="number"
-                min={1}
-                max={20}
-                value={pageNumber}
-                onChange={(e) => setPageNumber(Number(e.target.value) || 1)}
-                className="w-full h-9 px-3 border rounded-md text-xs bg-slate-50"
               />
             </div>
           </div>

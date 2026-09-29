@@ -54,6 +54,9 @@ export default function ExamManagement() {
     examinations[0]?.id || null
   );
 
+  // Workspace Tab State
+  const [activeTab, setActiveTab] = useState<"overview" | "set_questions" | "paper_export">("overview");
+
   // Form states
   const [examName, setExamName] = useState("");
   const [examCode, setExamCode] = useState("");
@@ -65,14 +68,25 @@ export default function ExamManagement() {
 
   // Candidate Import Form
   const [candidateRawText, setCandidateRawText] = useState(
-    "Kwame Mensah, SHS 3 Science A, A-01\nAbena Osei, SHS 3 Science A, A-02\nKofi Boateng, SHS 3 Science A, A-03"
+    "Kwame Mensah, SHS 3 Science A, IND-2026-0001\nAbena Osei, SHS 3 Science A, IND-2026-0002\nKofi Boateng, SHS 3 Science A, IND-2026-0003"
   );
 
-  // Question Form
+  // Question Set Form State
+  const [qType, setQType] = useState<"objective" | "theory">("objective");
   const [qTitle, setQTitle] = useState("");
   const [qMaxMarks, setQMaxMarks] = useState("10");
   const [qScheme, setQScheme] = useState("");
   const [qRubrics, setQRubrics] = useState("");
+  // Objective fields
+  const [optA, setOptA] = useState("");
+  const [optB, setOptB] = useState("");
+  const [optC, setOptC] = useState("");
+  const [optD, setOptD] = useState("");
+  const [correctOpt, setCorrectOpt] = useState("A");
+  const [objInstructions, setObjInstructions] = useState("Circle or select the correct option for each question.");
+  // Theory fields
+  const [subQText, setSubQText] = useState("(a) State the main formula (2 marks)\n(b) Solve for x giving your answer to 2 decimal places (8 marks)");
+  const [theoryInstructions, setTheoryInstructions] = useState("Show all working clearly in the spaces provided below each question.");
 
   // Staff Invite Form
   const [inviteName, setInviteName] = useState("");
@@ -147,19 +161,42 @@ export default function ExamManagement() {
     e.preventDefault();
     if (!selectedExamId || !qTitle) return;
 
-    try { await addQuestionsToExam(selectedExamId, [
-      {
-        title: qTitle,
-        maxMarks: Number(qMaxMarks) || 10,
-        markingScheme: qScheme,
-        rubrics: qRubrics ? qRubrics.split("\n").filter((r) => r.trim().length > 0) : [],
-      },
-    ]);
+    const parsedSubQs = subQText
+      .split("\n")
+      .filter((l) => l.trim().length > 0)
+      .map((l, idx) => {
+        const label = l.match(/^\([a-z0-9]+\)/i)?.[0] || `(${String.fromCharCode(97 + idx)})`;
+        const text = l.replace(/^\([a-z0-9]+\)/i, "").trim();
+        const markMatch = l.match(/(\d+)\s*marks?/i);
+        const m = markMatch ? Number(markMatch[1]) : 2;
+        return { id: `SUB-${idx + 1}`, label, text: text || l, maxMarks: m };
+      });
 
-    setQuestionDialogOpen(false);
-    setQTitle("");
-    setQScheme("");
-    setQRubrics("");
+    try {
+      await addQuestionsToExam(selectedExamId, [
+        {
+          type: qType,
+          title: qTitle,
+          maxMarks: Number(qMaxMarks) || (qType === "objective" ? 1 : 10),
+          markingScheme: qScheme || (qType === "objective" ? `Correct option: ${correctOpt}` : "Standard theory scheme"),
+          rubrics: qRubrics ? qRubrics.split("\n").filter((r) => r.trim().length > 0) : [],
+          options: qType === "objective" ? [
+            { key: "A", text: optA },
+            { key: "B", text: optB },
+            { key: "C", text: optC },
+            { key: "D", text: optD },
+          ].filter(o => o.text.trim().length > 0) : undefined,
+          correctOption: qType === "objective" ? correctOpt : undefined,
+          subQuestions: qType === "theory" && parsedSubQs.length > 0 ? parsedSubQs : undefined,
+          sectionInstructions: qType === "objective" ? objInstructions : theoryInstructions,
+        },
+      ]);
+
+      setQuestionDialogOpen(false);
+      setQTitle("");
+      setQScheme("");
+      setQRubrics("");
+      setOptA(""); setOptB(""); setOptC(""); setOptD("");
     } catch (error: any) { setActionError(error?.message || "The question could not be saved."); }
   };
 
@@ -246,7 +283,33 @@ export default function ExamManagement() {
 
         {activeExam && (
           <div className="flex items-center gap-3">
-            <span className="text-xs font-bold text-slate-600">Lifecycle Status:</span>
+            <div className="flex rounded-xl bg-slate-100 p-1 border">
+              <button
+                onClick={() => setActiveTab("overview")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  activeTab === "overview" ? "bg-[#5B3E96] text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Overview & Roster
+              </button>
+              <button
+                onClick={() => setActiveTab("set_questions")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  activeTab === "set_questions" ? "bg-[#5B3E96] text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Set Questions ({activeExam.questions.length})
+              </button>
+              <button
+                onClick={() => setActiveTab("paper_export")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  activeTab === "paper_export" ? "bg-[#5B3E96] text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Paper Preparation & QR
+              </button>
+            </div>
+
             <select
               value={activeExam.status}
               onChange={(e) => updateExaminationStatus(activeExam.id, e.target.value as ExaminationStatus)}
@@ -282,28 +345,28 @@ export default function ExamManagement() {
         </div>
       )}
 
-      {activeExam && (
+      {activeExam && activeTab === "overview" && (
         <div className="grid gap-6 lg:grid-cols-12 text-left">
           {/* Exam Details & Rubric Config */}
           <div className="lg:col-span-7 space-y-6">
             <div className="rounded-3xl border bg-white p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between border-b pb-3">
                 <h3 className="font-serif text-base font-bold text-slate-900">
-                  Question Rubrics & Marking Scheme ({activeExam.questions.length})
+                  Examination Questions Overview ({activeExam.questions.length})
                 </h3>
                 <Button
                   size="sm"
                   variant="outline"
                   className="text-xs font-bold text-[#5B3E96] border-purple-200 bg-purple-50"
-                  onClick={() => setQuestionDialogOpen(true)}
+                  onClick={() => setActiveTab("set_questions")}
                 >
-                  + Add Question & Rubric
+                  + Open Set Questions Workspace
                 </Button>
               </div>
 
               {activeExam.questions.length === 0 ? (
                 <div className="p-8 text-center border-2 border-dashed rounded-2xl text-slate-500 text-xs">
-                  No questions configured yet. Click above to define questions and marking rubrics.
+                  No questions configured yet. Click above to open Set Questions workspace.
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -312,8 +375,8 @@ export default function ExamManagement() {
                       <div className="flex items-center justify-between font-bold text-slate-900">
                         <span>Q{q.questionNumber}. {q.title}</span>
                         <div className="flex items-center gap-2">
-                          <Badge className="bg-purple-100 text-[#5B3E96] border-none text-[10px]">
-                            Max: {q.maxMarks} Marks
+                          <Badge className={q.type === "objective" ? "bg-blue-100 text-blue-800 border-none text-[10px]" : "bg-purple-100 text-[#5B3E96] border-none text-[10px]"}>
+                            {q.type === "objective" ? "OBJECTIVE" : "THEORY"} · {q.maxMarks} Marks
                           </Badge>
                           <Button
                             size="sm"
@@ -326,15 +389,6 @@ export default function ExamManagement() {
                         </div>
                       </div>
                       <p className="text-[11px] text-slate-600 font-sans">{q.markingScheme}</p>
-                      {q.rubrics && q.rubrics.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {q.rubrics.map((r, idx) => (
-                            <Badge key={idx} variant="outline" className="text-[9px] bg-white">
-                              ✓ {r}
-                            </Badge>
-                          ))}
-                        </div>
-                      )}
                     </div>
                   ))}
                 </div>
@@ -346,32 +400,22 @@ export default function ExamManagement() {
               <div className="flex items-center justify-between border-b pb-3">
                 <div>
                   <h3 className="font-serif text-base font-bold text-slate-900">
-                    Candidate Roster ({activeExam.candidates.length})
+                    Candidate Roster ({activeExam.candidates?.length || 0})
                   </h3>
-                  <p className="text-xs text-slate-500">Each candidate is assigned a machine QR ID.</p>
+                  <p className="text-xs text-slate-500">Candidate Name and Index Number identify student papers.</p>
                 </div>
                 <div className="flex gap-2">
-                  {activeExam.candidates.length > 0 && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="text-xs font-bold text-[#5B3E96]"
-                      onClick={() => setQrDialogOpen(true)}
-                    >
-                      <QrCode className="h-4 w-4 mr-1" /> View QR Slips
-                    </Button>
-                  )}
                   <Button
                     size="sm"
                     className="bg-[#5B3E96] text-white font-bold text-xs"
                     onClick={() => setCandidateDialogOpen(true)}
                   >
-                    + Import Roster
+                    + Import Candidate Roster
                   </Button>
                 </div>
               </div>
 
-              {activeExam.candidates.length === 0 ? (
+              {(!activeExam.candidates || activeExam.candidates.length === 0) ? (
                 <div className="p-8 text-center border-2 border-dashed rounded-2xl text-slate-500 text-xs">
                   No candidates registered for this exam yet.
                 </div>
@@ -382,11 +426,11 @@ export default function ExamManagement() {
                       <div>
                         <span className="font-bold text-slate-900 block">{cand.name}</span>
                         <span className="text-[10px] text-slate-500 font-mono">
-                          ID: {cand.candidateId} · {cand.classLevel}
+                          Index No: {cand.indexNumber || cand.seatNumber || cand.candidateId} · Class: {cand.classLevel}
                         </span>
                       </div>
                       <Badge variant="outline" className="font-mono text-[10px]">
-                        Seat: {cand.seatNumber || "Unassigned"}
+                        ID: {cand.candidateId}
                       </Badge>
                     </div>
                   ))}
@@ -425,28 +469,196 @@ export default function ExamManagement() {
                   </div>
                 ))}
               </div>
-              {activeExam && (
-                <div className="border-t pt-4 space-y-3">
-                  <h4 className="text-xs font-bold text-foreground">Exam assignments</h4>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <Label className="text-xs">Markers</Label>
-                      <select multiple value={assignedMarkers.length ? assignedMarkers : activeExam.assignedExaminerIds || []} onChange={(e) => setAssignedMarkers(Array.from(e.target.selectedOptions, (option) => option.value))} className="mt-1 min-h-24 w-full rounded-md border bg-background p-2 text-xs text-foreground">
-                        {users.filter((user) => user.role === "examiner").map((user) => <option key={user.id} value={user.examinerId}>{user.name} ({user.examinerId})</option>)}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SET QUESTIONS WORKSPACE TAB */}
+      {activeExam && activeTab === "set_questions" && (
+        <div className="space-y-6 text-left">
+          <div className="p-6 rounded-3xl border bg-white shadow-sm space-y-6">
+            <div className="flex items-center justify-between border-b pb-4">
+              <div>
+                <h3 className="font-serif text-lg font-bold text-slate-900">Set Questions Workspace</h3>
+                <p className="text-xs text-slate-500">
+                  Configure Objective and Theory questions. Resulting question sets directly populate candidate papers and marking schemes.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Badge className="bg-purple-100 text-[#5B3E96] border-none text-xs font-bold">
+                  Total Marks: {activeExam.totalMarks || 0}
+                </Badge>
+              </div>
+            </div>
+
+            {/* Question Type Selection & Question Builder Form */}
+            <form onSubmit={handleAddQuestion} className="space-y-4 p-5 rounded-2xl bg-slate-50 border border-slate-200">
+              <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                <span className="font-bold text-xs text-slate-900 uppercase tracking-wider">Create New Question</span>
+                <div className="flex rounded-xl bg-white p-1 border">
+                  <button
+                    type="button"
+                    onClick={() => setQType("objective")}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold ${
+                      qType === "objective" ? "bg-[#5B3E96] text-white" : "text-slate-600"
+                    }`}
+                  >
+                    Objective Question
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQType("theory")}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold ${
+                      qType === "theory" ? "bg-[#5B3E96] text-white" : "text-slate-600"
+                    }`}
+                  >
+                    Theory Question
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 text-xs">
+                <div className="space-y-1 sm:col-span-2">
+                  <Label className="font-bold">Question Text</Label>
+                  <Textarea
+                    rows={2}
+                    placeholder="Enter question text here..."
+                    value={qTitle}
+                    onChange={(e) => setQTitle(e.target.value)}
+                    required
+                  />
+                </div>
+
+                {qType === "objective" ? (
+                  <>
+                    <div className="space-y-1">
+                      <Label className="font-bold">Option A</Label>
+                      <Input value={optA} onChange={(e) => setOptA(e.target.value)} placeholder="Option A text" required />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="font-bold">Option B</Label>
+                      <Input value={optB} onChange={(e) => setOptB(e.target.value)} placeholder="Option B text" required />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="font-bold">Option C</Label>
+                      <Input value={optC} onChange={(e) => setOptC(e.target.value)} placeholder="Option C text" />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="font-bold">Option D</Label>
+                      <Input value={optD} onChange={(e) => setOptD(e.target.value)} placeholder="Option D text" />
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label className="font-bold">Correct Option</Label>
+                      <select
+                        value={correctOpt}
+                        onChange={(e) => setCorrectOpt(e.target.value)}
+                        className="w-full h-9 rounded-md border px-3 text-xs font-bold bg-white"
+                      >
+                        <option value="A">Option A</option>
+                        <option value="B">Option B</option>
+                        <option value="C">Option C</option>
+                        <option value="D">Option D</option>
                       </select>
                     </div>
-                    <div>
-                      <Label className="text-xs">Moderators</Label>
-                      <select multiple value={assignedModerators.length ? assignedModerators : activeExam.assignedModeratorIds || []} onChange={(e) => setAssignedModerators(Array.from(e.target.selectedOptions, (option) => option.value))} className="mt-1 min-h-24 w-full rounded-md border bg-background p-2 text-xs text-foreground">
-                        {users.filter((user) => user.role === "moderator" || user.role === "chief_examiner").map((user) => <option key={user.id} value={user.examinerId}>{user.name} ({user.examinerId})</option>)}
-                      </select>
+
+                    <div className="space-y-1">
+                      <Label className="font-bold">Marks</Label>
+                      <Input type="number" value={qMaxMarks} onChange={(e) => setQMaxMarks(e.target.value)} className="h-9 font-mono" />
                     </div>
-                  </div>
-                  <Button size="sm" onClick={() => void assignExamStaff(activeExam.id, assignedMarkers.length ? assignedMarkers : activeExam.assignedExaminerIds || [], assignedModerators.length ? assignedModerators : activeExam.assignedModeratorIds || []).catch((error) => setActionError(error?.message || "Assignments could not be saved."))}>Save assignments</Button>
+                  </>
+                ) : (
+                  <>
+                    <div className="space-y-1">
+                      <Label className="font-bold">Max Marks</Label>
+                      <Input type="number" value={qMaxMarks} onChange={(e) => setQMaxMarks(e.target.value)} className="h-9 font-mono" required />
+                    </div>
+
+                    <div className="space-y-1 sm:col-span-2">
+                      <Label className="font-bold">Sub-questions (One per line: e.g. "(a) Describe process (4 marks)")</Label>
+                      <Textarea
+                        rows={3}
+                        value={subQText}
+                        onChange={(e) => setSubQText(e.target.value)}
+                        className="font-mono text-xs"
+                      />
+                    </div>
+
+                    <div className="space-y-1 sm:col-span-2">
+                      <Label className="font-bold">Marking Scheme Breakdown</Label>
+                      <Textarea rows={2} value={qScheme} onChange={(e) => setQScheme(e.target.value)} placeholder="Detailed marking scheme points..." />
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <Button type="submit" className="bg-[#5B3E96] text-white font-bold text-xs py-2.5 px-6 rounded-xl">
+                + Save Question to Exam Set
+              </Button>
+            </form>
+
+            {/* Existing Configured Questions Set */}
+            <div className="space-y-4">
+              <h4 className="font-serif font-bold text-base text-slate-900">Configured Question Set ({activeExam.questions.length})</h4>
+              {activeExam.questions.length === 0 ? (
+                <p className="text-xs text-slate-500 italic">No questions added yet. Use the form above to build the question set.</p>
+              ) : (
+                <div className="space-y-3">
+                  {activeExam.questions.map((q) => (
+                    <div key={q.id} className="p-4 rounded-2xl bg-white border border-slate-200 text-xs space-y-2 shadow-xs">
+                      <div className="flex items-center justify-between font-bold text-slate-900">
+                        <span>Q{q.questionNumber}. {q.title}</span>
+                        <div className="flex items-center gap-2">
+                          <Badge className={q.type === "objective" ? "bg-blue-100 text-blue-800" : "bg-purple-100 text-[#5B3E96]"}>
+                            {q.type === "objective" ? `OBJ (Correct: ${q.correctOption || "A"})` : "THEORY"} · {q.maxMarks}m
+                          </Badge>
+                          <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px] text-rose-600" onClick={() => setDeleteConfirmQId(q.id)}>
+                            Delete
+                          </Button>
+                        </div>
+                      </div>
+
+                      {q.type === "objective" && q.options && (
+                        <div className="grid grid-cols-2 gap-2 text-[11px] pt-1">
+                          {q.options.map(opt => (
+                            <div key={opt.key} className={`p-2 rounded-lg border ${opt.key === q.correctOption ? "bg-emerald-50 border-emerald-300 font-bold" : "bg-slate-50"}`}>
+                              {opt.key}. {opt.text}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {q.type === "theory" && q.subQuestions && (
+                        <div className="space-y-1 pl-3 border-l-2 border-slate-300 text-[11px]">
+                          {q.subQuestions.map(sq => (
+                            <div key={sq.id} className="text-slate-700">
+                              <span className="font-bold">{sq.label}</span> {sq.text} <span className="font-mono text-slate-400">[{sq.maxMarks}m]</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* QUESTION PAPER PREPARATION & EXPORT TAB */}
+      {activeExam && activeTab === "paper_export" && (
+        <div className="space-y-6">
+          <CandidateQrGenerator
+            examName={activeExam.name}
+            examCode={activeExam.code}
+            subject={activeExam.subject}
+            candidates={activeExam.candidates || []}
+            examination={activeExam}
+            paperConfig={activeExam.paperConfig}
+          />
         </div>
       )}
 

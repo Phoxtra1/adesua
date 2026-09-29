@@ -37,6 +37,25 @@ import {
   isValidPin,
 } from "./id-generator";
 
+export interface ExaminationPaperConfig {
+  schoolLogoUrl?: string;
+  schoolName?: string;
+  examTitle?: string;
+  academicYear?: string;
+  termSemester?: string;
+  subject?: string;
+  levelClass?: string;
+  examType?: ExamType;
+  examDate?: string;
+  includeCoverPage?: boolean;
+  headerText?: string;
+  footerText?: string;
+  includePageNumbers?: boolean;
+  instructions?: string[];
+  objectiveInstructions?: string;
+  theoryInstructions?: string;
+}
+
 export interface Examination {
   id: string; // e.g. EXAM-2026-01
   name: string;
@@ -57,6 +76,7 @@ export interface Examination {
   status: ExaminationStatus;
   questions: ExamQuestion[];
   candidates?: ExamCandidate[];
+  paperConfig?: ExaminationPaperConfig;
   scriptsCount?: number;
   markedCount?: number;
   moderatedCount?: number;
@@ -108,8 +128,9 @@ interface ExaminerState {
   // Exam Management Actions
   createExamination: (examData: Omit<Examination, "id" | "scriptsCount" | "markedCount" | "moderatedCount" | "createdAt" | "updatedAt">) => Promise<Examination>;
   updateExaminationStatus: (examId: string, status: ExaminationStatus) => Promise<void>;
-  addCandidatesToExam: (examId: string, candidatesList: Array<{ name: string; classLevel: string; seatNumber?: string }>) => Promise<void>;
-  addQuestionsToExam: (examId: string, questionsList: Array<{ title: string; maxMarks: number; markingScheme: string; rubrics?: string[] }>) => Promise<void>;
+  addCandidatesToExam: (examId: string, candidatesList: Array<{ name: string; classLevel: string; seatNumber?: string; indexNumber?: string }>) => Promise<void>;
+  addQuestionsToExam: (examId: string, questionsList: Array<Partial<ExamQuestion> & { title: string; maxMarks: number; markingScheme: string; rubrics?: string[] }>) => Promise<void>;
+  updateExaminationPaperConfig: (examId: string, paperConfig: ExaminationPaperConfig) => Promise<void>;
   deleteQuestionFromExam: (examId: string, questionId: string) => Promise<void>;
   assignExamStaff: (examId: string, examinerIds: string[], moderatorIds: string[]) => Promise<void>;
   saveScriptAnnotations: (scriptId: string, annotations: Record<number, any[]>) => Promise<void>;
@@ -1025,20 +1046,45 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     const idx = exams.findIndex((e) => e.id === examId);
     if (idx !== -1) {
       const updated = [...exams];
-      const newCands: ExamCandidate[] = candidatesList.map((c) => ({
-        id: generateCandidateId(),
-        examId,
-        candidateId: c.seatNumber
+      const newCands: ExamCandidate[] = candidatesList.map((c) => {
+        const candidateId = c.seatNumber
           ? `CND-${String(c.seatNumber).replace(/[^a-zA-Z0-9]/g, "").toUpperCase().padStart(7, "0").slice(-7).replace(/^(.{3})(.{4})$/, "$1-$2")}`
-          : `CND-${generateAlphanumeric(3)}-${generateAlphanumeric(4)}`,
-        name: c.name,
-        classLevel: c.classLevel,
-        seatNumber: c.seatNumber,
-      }));
+          : `CND-${generateAlphanumeric(3)}-${generateAlphanumeric(4)}`;
+        const indexNum = c.indexNumber || c.seatNumber || candidateId.replace("CND-", "IND-");
+        return {
+          id: generateCandidateId(),
+          examId,
+          candidateId,
+          indexNumber: indexNum,
+          name: c.name,
+          classLevel: c.classLevel,
+          seatNumber: c.seatNumber,
+          qrCodeData: `EXAM:${examId}|CAND:${candidateId}|IND:${indexNum}`,
+        };
+      });
 
       updated[idx] = {
         ...updated[idx],
-        candidates: [...updated[idx].candidates, ...newCands],
+        candidates: [...(updated[idx].candidates || []), ...newCands],
+        updatedAt: new Date().toISOString(),
+      };
+      saveStorageItem(STORAGE_EXAMS_KEY, updated);
+      set({ examinations: updated });
+      await persist("examiner_examinations", updated[idx], { name: updated[idx].name, code: updated[idx].code, organization_id: updated[idx].organizationId, academic_year: updated[idx].academicYear || "", subject: updated[idx].subject, status: updated[idx].status, questions_json: JSON.stringify(updated[idx].questions), candidates_json: JSON.stringify(updated[idx].candidates || []), created_at: updated[idx].createdAt, updated_at: updated[idx].updatedAt || new Date().toISOString(), data_json: JSON.stringify(updated[idx]) });
+    }
+  },
+
+  updateExaminationPaperConfig: async (examId, paperConfig) => {
+    const exams = get().examinations;
+    const idx = exams.findIndex((e) => e.id === examId);
+    if (idx !== -1) {
+      const updated = [...exams];
+      updated[idx] = {
+        ...updated[idx],
+        paperConfig: {
+          ...updated[idx].paperConfig,
+          ...paperConfig,
+        },
         updatedAt: new Date().toISOString(),
       };
       saveStorageItem(STORAGE_EXAMS_KEY, updated);
@@ -1179,15 +1225,28 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         id: `Q${currentQCount + i + 1}`,
         examId,
         questionNumber: currentQCount + i + 1,
+        type: q.type || "theory",
         title: q.title,
         maxMarks: q.maxMarks,
-        markingScheme: q.markingScheme,
-        rubrics: q.rubrics,
+        markingScheme: q.markingScheme || "",
+        rubrics: q.rubrics || [],
+        options: q.options || [],
+        correctOption: q.correctOption,
+        subQuestions: q.subQuestions || [],
+        sectionInstructions: q.sectionInstructions,
       }));
+
+      const allQuestions = [...updated[idx].questions, ...newQs];
+      const objMarks = allQuestions.filter(q => q.type === "objective").reduce((sum, q) => sum + q.maxMarks, 0);
+      const theoryMarks = allQuestions.filter(q => q.type !== "objective").reduce((sum, q) => sum + q.maxMarks, 0);
 
       updated[idx] = {
         ...updated[idx],
-        questions: [...updated[idx].questions, ...newQs],
+        questions: allQuestions,
+        questionsCount: allQuestions.length,
+        totalMarks: objMarks + theoryMarks,
+        objectiveMarks: objMarks,
+        theoryMarks: theoryMarks,
         updatedAt: new Date().toISOString(),
       };
       saveStorageItem(STORAGE_EXAMS_KEY, updated);
