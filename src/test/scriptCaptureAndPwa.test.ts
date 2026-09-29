@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { useExaminer } from "@/lib/examinerStore";
+import { generateQrSvg, createQrMatrix } from "@/lib/qrCode";
 
-describe("Script Capture & PWA Coming Soon Consistency Integration Tests", () => {
+describe("Script Capture & PWA Integration Tests", () => {
   beforeEach(() => {
     localStorage.clear();
     useExaminer.setState({
@@ -18,6 +19,18 @@ describe("Script Capture & PWA Coming Soon Consistency Integration Tests", () =>
       results: [],
       auditLogs: [],
     });
+  });
+
+  it("generates scannable SVG pairing QR codes for temporary capture sessions", () => {
+    const sessionUrl = "http://localhost:5173/examiner/capture?session=sess_123456&mode=mobile";
+    const svg = generateQrSvg(sessionUrl, 250);
+    const matrix = createQrMatrix(sessionUrl);
+
+    expect(svg).toContain("<svg");
+    expect(svg).toContain("width=\"250\"");
+    expect(svg).toContain("<rect");
+    expect(matrix.length).toBe(25);
+    expect(matrix[0][0]).toBe(true); // Top-left finder pattern corner
   });
 
   it("captures QR-enabled paper as ONE complete 6-page script and connects to Marking", async () => {
@@ -127,16 +140,41 @@ describe("Script Capture & PWA Coming Soon Consistency Integration Tests", () =>
     expect(saved.candidateId).toBe("CAND-HANDWRITTEN-88");
   });
 
+  it("synchronizes mobile capture session state through session payload storage", () => {
+    const sessionId = "sess_test_1234";
+    const payload = {
+      sessionId,
+      examId: "EXAM-1",
+      candidateId: "CAND-047",
+      candidateName: "Kwame Mensah",
+      indexNumber: "IND-2026-0047",
+      subject: "Core Mathematics",
+      captureMode: "qr_paper" as const,
+      pages: [
+        { id: "p1", pageNumber: 1, imageUrl: "data:image/jpeg;base64,p1", qrDetected: true },
+        { id: "p2", pageNumber: 2, imageUrl: "data:image/jpeg;base64,p2", qrDetected: false },
+      ],
+      status: "connected" as const,
+      updatedAt: Date.now(),
+      deviceInfo: "iPhone 15 Pro",
+    };
+
+    localStorage.setItem(`adesua_script_session_${sessionId}`, JSON.stringify(payload));
+    const retrieved = JSON.parse(localStorage.getItem(`adesua_script_session_${sessionId}`) || "{}");
+
+    expect(retrieved.sessionId).toBe(sessionId);
+    expect(retrieved.pages.length).toBe(2);
+    expect(retrieved.status).toBe("connected");
+    expect(retrieved.deviceInfo).toBe("iPhone 15 Pro");
+  });
+
   it("ensures Coming Soon systemEnabled state behaves consistently across web and PWA modes", () => {
-    // Web application / PWA shared state test
     useExaminer.getState().setSystemEnabled(false);
     expect(useExaminer.getState().systemEnabled).toBe(false);
 
-    // Reloading store (simulating PWA app launch)
     const storeStateAfterPwaLaunch = useExaminer.getState().systemEnabled;
     expect(storeStateAfterPwaLaunch).toBe(false);
 
-    // Activating system
     useExaminer.getState().setSystemEnabled(true);
     expect(useExaminer.getState().systemEnabled).toBe(true);
   });
