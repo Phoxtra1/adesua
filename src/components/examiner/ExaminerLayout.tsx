@@ -35,6 +35,8 @@ import {
   Moon,
   Sun,
   Send,
+  Menu,
+  X,
 } from "lucide-react";
 
 interface ExaminerLayoutProps {
@@ -58,6 +60,9 @@ export function ExaminerLayout({
   const currentOrg = useExaminer((s) => s.currentOrganization);
   const currentSub = useExaminer((s) => s.currentSubscription);
   const logoutExaminer = useExaminer((s) => s.logoutExaminer);
+
+  // Mobile drawer state
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // School Customization State with LocalStorage Persistence
   const [customizeOpen, setCustomizeOpen] = useState(false);
@@ -91,7 +96,7 @@ export function ExaminerLayout({
   const navItems = [
     { label: "Dashboard", path: "/examiner/workspace", icon: LayoutDashboard, roles: [] },
     { label: "Examinations", path: "/examiner/exams", icon: FileSpreadsheet, roles: ["chief_examiner", "platform_manager", "results_officer"] },
-    { label: "Script Scanner", path: "/examiner/scanner", icon: Camera, roles: ["scanner_operator", "chief_examiner", "examiner", "platform_manager"] },
+    { label: "Script Capture", path: "/examiner/capture", icon: Camera, roles: ["scanner_operator", "chief_examiner", "examiner", "platform_manager"] },
     { label: "Batch Upload", path: "/examiner/batch-upload", icon: UploadCloud, roles: ["scanner_operator", "chief_examiner", "platform_manager"] },
     { label: "Marker Portal", path: "/examiner/marker", icon: CheckSquare, roles: ["examiner", "moderator", "chief_examiner", "platform_manager"] },
     { label: "Marking Engine", path: "/examiner/marking", icon: CheckSquare, roles: ["examiner", "chief_examiner", "platform_manager"] },
@@ -131,8 +136,18 @@ export function ExaminerLayout({
         }
       `}</style>
 
+      {/* Mobile Drawer Backdrop */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 bg-slate-950/70 z-40 md:hidden backdrop-blur-xs"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
+
       {/* Sidebar Navigation */}
-      <aside className="w-64 bg-[#0F172A] text-slate-100 flex flex-col justify-between p-4 shadow-xl shrink-0">
+      <aside className={`fixed md:static inset-y-0 left-0 z-50 w-64 bg-[#0F172A] text-slate-100 flex flex-col justify-between p-4 shadow-xl shrink-0 transition-transform duration-200 md:translate-x-0 ${
+        mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
+      }`}>
         <div className="space-y-6">
           {/* Logo & Brand Header */}
           <div className="p-3 bg-slate-900/80 rounded-2xl border border-slate-800 space-y-2">
@@ -221,6 +236,7 @@ export function ExaminerLayout({
                 <Link
                   key={item.path}
                   to={item.path}
+                  onClick={() => setMobileMenuOpen(false)}
                   style={active ? { backgroundColor: themeColor } : undefined}
                   className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                     active
@@ -270,10 +286,21 @@ export function ExaminerLayout({
       {/* Main Content Workspace */}
       <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
         {/* Top bar */}
-        <header className="sticky top-0 z-30 bg-card/90 backdrop-blur-md border-b border-border px-6 py-4 flex items-center justify-between shadow-xs">
-          <div className="text-left">
-            <h1 className="text-xl font-bold font-serif text-foreground tracking-tight">{title}</h1>
-            {subtitle && <p className="text-xs text-muted-foreground mt-0.5">{subtitle}</p>}
+        <header className="sticky top-0 z-30 bg-card/90 backdrop-blur-md border-b border-border px-4 md:px-6 py-3 md:py-4 flex items-center justify-between shadow-xs">
+          <div className="flex items-center gap-3 text-left">
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="md:hidden h-9 w-9 text-foreground shrink-0"
+              title="Toggle Navigation Menu"
+            >
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </Button>
+            <div>
+              <h1 className="text-lg md:text-xl font-bold font-serif text-foreground tracking-tight">{title}</h1>
+              {subtitle && <p className="text-[11px] md:text-xs text-muted-foreground mt-0.5">{subtitle}</p>}
+            </div>
           </div>
 
           <div className="flex items-center gap-3">

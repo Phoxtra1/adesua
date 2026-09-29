@@ -77,6 +77,7 @@ export function ExaminerGuard({
   // 5. Hard Paywall Enforcement (Active when Central Test Mode is OFF)
   const isPremiumFeatureRoute =
     location.pathname.includes("/examiner/exams") ||
+    location.pathname.includes("/examiner/capture") ||
     location.pathname.includes("/examiner/scanner") ||
     location.pathname.includes("/examiner/document-scanner") ||
     location.pathname.includes("/examiner/batch-upload") ||
