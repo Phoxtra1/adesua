@@ -431,6 +431,9 @@ function loadStorageItem<T>(key: string, fallback: T): T {
             item.organizationId !== "ORG-DEFAULT" &&
             item.id !== "ORG-DEFAULT" &&
             !isDummyExam(item) &&
+            !LEGACY_SEED_IDS.has(item.id) &&
+            !LEGACY_SEED_IDS.has(item.examinerId) &&
+            !LEGACY_SEED_IDS.has(item.organizationId) &&
             !(key === STORAGE_SCRIPTS_KEY && isDummyExam({ id: item.examId })) &&
             !(key === STORAGE_MARKING_KEY && isDummyExam({ id: item.examId }))
         );
