@@ -354,47 +354,24 @@ let unsubscribeExaminerRealtime: (() => void) | null = null;
 let examinerRefreshTimer: ReturnType<typeof setInterval> | null = null;
 let isExaminerSyncing = false;
 
-/* ---------------- Initial Amineva Academy Testing Account Seed ---------------- */
+/* ---------------- No built-in accounts: every school registers its own ---------------- */
 
-const INITIAL_AMINEVA_ORG: ExaminerOrganization = {
-  id: "ORG-AMINEVA-ACADEMY-01",
-  name: "Amineva Academy",
-  code: "AMINEVA",
-  country: "Ghana",
-  chiefExaminerId: "AS-AMN-1001",
-  chiefExaminerName: "Kwame Anochie",
-  subscriptionPlan: "term_premium",
-  subscriptionStatus: "active",
-  subscriptionStart: "2026-01-01T00:00:00Z",
-  subscriptionEnd: "2026-12-31T23:59:59Z",
-  createdAt: "2026-01-01T00:00:00Z",
-};
+/** Built-in sample accounts/orgs that older versions cached in browsers. */
+const LEGACY_SEED_IDS = new Set([
+  "usr-ex-amineva-kwame",
+  "AS-AMN-1001",
+  "ORG-AMINEVA-ACADEMY-01",
+  "SUB-AMINEVA-2026",
+]);
 
-const INITIAL_AMINEVA_USER: ExaminerUser = {
-  id: "usr-ex-amineva-kwame",
-  examinerId: "AS-AMN-1001",
-  name: "Kwame Anochie",
-  email: "kwame.anochie@amineva.edu.gh",
-  pin: "123456",
-  recoveryCode: "REC-AMN-1001",
-  organizationId: "ORG-AMINEVA-ACADEMY-01",
-  organizationName: "Amineva Academy",
-  role: "chief_examiner",
-  status: "active",
-  createdAt: "2026-01-01T00:00:00Z",
-};
-
-const INITIAL_AMINEVA_SUB: ExaminerSubscription = {
-  id: "SUB-AMINEVA-2026",
-  organizationId: "ORG-AMINEVA-ACADEMY-01",
-  plan: "term_premium",
-  amountUsd: 300,
-  status: "active",
-  paymentRef: "PAY-AMINEVA-INIT",
-  periodStart: "2026-01-01T00:00:00Z",
-  periodEnd: "2026-12-31T23:59:59Z",
-  createdAt: "2026-01-01T00:00:00Z",
-};
+/** Sample examinations removed from the live database; never allow cached copies back. */
+const REMOVED_SAMPLE_EXAM_IDS = new Set([
+  "exm-w6p-r9mp",
+  "exm-g38-7ujp",
+  "exm-5kq-gdzx",
+  "exm-3g4-nb5e",
+  "exm-ep6-dr87",
+]);
 
 /* ---------------- Dummy Exam Identification Helpers ---------------- */
 
@@ -418,6 +395,7 @@ export function isDummyExam(exam: Partial<Examination> | null | undefined): bool
   const id = String(exam.id || "").trim().toLowerCase();
 
   return (
+    REMOVED_SAMPLE_EXAM_IDS.has(id) ||
     id.startsWith("exam-demo-") ||
     code === "wmath-2026-m1" ||
     code === "math-2026-mock" ||
@@ -529,14 +507,6 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       const liveOrgs = (byCollection.examiner_organizations || []).map(orgFromDoc);
       const liveSubs = (byCollection.examiner_subscriptions || []).map(subscriptionFromDoc);
 
-      // Ensure Amineva Academy initial testing org and user are present
-      if (!liveOrgs.some((o) => o.id === INITIAL_AMINEVA_ORG.id || o.name === INITIAL_AMINEVA_ORG.name)) {
-        liveOrgs.unshift(INITIAL_AMINEVA_ORG);
-      }
-      if (!liveSubs.some((s) => s.organizationId === INITIAL_AMINEVA_ORG.id)) {
-        liveSubs.unshift(INITIAL_AMINEVA_SUB);
-      }
-
       const deletedIds = typeof window !== "undefined" ? (() => {
         try {
           const raw = localStorage.getItem("adesua_deleted_ids_v1");
@@ -544,7 +514,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         } catch { return new Set<string>(); }
       })() : new Set<string>();
 
-      const localUsers = loadStorageItem<ExaminerUser[]>(STORAGE_USERS_KEY, [INITIAL_AMINEVA_USER]);
+      const localUsers = loadStorageItem<ExaminerUser[]>(STORAGE_USERS_KEY, []);
       const mergedUsers = [...liveUsers].filter((u) => !deletedIds.has(u.id) && !deletedIds.has(u.examinerId));
 
       for (const lu of localUsers) {
@@ -562,11 +532,6 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         }
       }
 
-      if (!deletedIds.has(INITIAL_AMINEVA_USER.id) && !deletedIds.has(INITIAL_AMINEVA_USER.examinerId)) {
-        if (!mergedUsers.some((u) => u.examinerId === INITIAL_AMINEVA_USER.examinerId)) {
-          mergedUsers.unshift(INITIAL_AMINEVA_USER);
-        }
-      }
 
       saveStorageItem(STORAGE_USERS_KEY, mergedUsers);
       saveStorageItem(STORAGE_ORGS_KEY, liveOrgs);
@@ -699,9 +664,9 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     }
   },
 
-  users: loadStorageItem<ExaminerUser[]>(STORAGE_USERS_KEY, [INITIAL_AMINEVA_USER]),
-  organizations: loadStorageItem<ExaminerOrganization[]>(STORAGE_ORGS_KEY, [INITIAL_AMINEVA_ORG]),
-  subscriptions: loadStorageItem<ExaminerSubscription[]>(STORAGE_SUBS_KEY, [INITIAL_AMINEVA_SUB]),
+  users: loadStorageItem<ExaminerUser[]>(STORAGE_USERS_KEY, []),
+  organizations: loadStorageItem<ExaminerOrganization[]>(STORAGE_ORGS_KEY, []),
+  subscriptions: loadStorageItem<ExaminerSubscription[]>(STORAGE_SUBS_KEY, []),
   examinations: loadStorageItem<Examination[]>(STORAGE_EXAMS_KEY, []),
   scripts: loadStorageItem<ExamScript[]>(STORAGE_SCRIPTS_KEY, []),
   markingItems: loadStorageItem<MarkingItem[]>(STORAGE_MARKING_KEY, []),
