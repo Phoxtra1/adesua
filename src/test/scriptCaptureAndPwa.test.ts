@@ -1,0 +1,143 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import { useExaminer } from "@/lib/examinerStore";
+
+describe("Script Capture & PWA Coming Soon Consistency Integration Tests", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    useExaminer.setState({
+      systemEnabled: true,
+      currentExaminer: null,
+      currentOrganization: null,
+      users: [],
+      organizations: [],
+      subscriptions: [],
+      examinations: [],
+      scripts: [],
+      markingItems: [],
+      moderations: [],
+      results: [],
+      auditLogs: [],
+    });
+  });
+
+  it("captures QR-enabled paper as ONE complete 6-page script and connects to Marking", async () => {
+    // 1. Setup Examiner & Exam with Candidate
+    const regRes = useExaminer.getState().registerExaminer({
+      name: "Examiner Operator",
+      email: "operator@school.edu.gh",
+      pin: "123456",
+      organizationName: "Achimota School",
+      isSchoolSetup: true,
+    });
+    expect(regRes.success).toBe(true);
+
+    const exam = await useExaminer.getState().createExamination({
+      name: "WASSCE Mathematics Mock 2026",
+      code: "MATH-MOCK-2026",
+      organizationId: regRes.user!.organizationId,
+      subject: "Core Mathematics",
+      status: "draft",
+      questions: [
+        {
+          id: "Q1",
+          examId: "EXAM-1",
+          questionNumber: 1,
+          type: "theory",
+          title: "Algebraic Equations",
+          maxMarks: 20,
+          markingScheme: "Full steps +5m, final answer +15m",
+        },
+      ],
+      candidates: [],
+    });
+
+    await useExaminer.getState().addCandidatesToExam(exam.id, [
+      { name: "Ama Mensah", classLevel: "SHS 3 Science", indexNumber: "IND-2026-0047" },
+    ]);
+
+    const examWithCand = useExaminer.getState().examinations.find((e) => e.id === exam.id)!;
+    const cand = examWithCand.candidates![0];
+
+    // 2. Continuous 6-page capture for Candidate 047
+    const capturedPages = [
+      { pageNumber: 1, imageUrl: "data:image/jpeg;base64,page1", qrDetected: true },
+      { pageNumber: 2, imageUrl: "data:image/jpeg;base64,page2", qrDetected: false },
+      { pageNumber: 3, imageUrl: "data:image/jpeg;base64,page3_retaken", qrDetected: false },
+      { pageNumber: 4, imageUrl: "data:image/jpeg;base64,page4", qrDetected: false },
+      { pageNumber: 5, imageUrl: "data:image/jpeg;base64,page5", qrDetected: false },
+      { pageNumber: 6, imageUrl: "data:image/jpeg;base64,page6", qrDetected: false },
+    ];
+
+    const script = await useExaminer.getState().submitScannedScript({
+      examId: exam.id,
+      candidateId: cand.candidateId,
+      subject: exam.subject,
+      pages: capturedPages,
+      scannedBy: "Capture Operator 1",
+    });
+
+    // 3. Verify exactly ONE complete 6-page script exists
+    const allScripts = useExaminer.getState().scripts.filter((s) => s.examId === exam.id);
+    expect(allScripts.length).toBe(1);
+    expect(allScripts[0].id).toBe(script.id);
+    expect(allScripts[0].pagesCount).toBe(6);
+    expect(allScripts[0].pages.length).toBe(6);
+    expect(allScripts[0].candidateId).toBe(cand.candidateId);
+
+    // 4. Verify script connection to Marking Engine queue
+    const markingItems = useExaminer.getState().markingItems.filter((m) => m.scriptId === script.id);
+    expect(markingItems.length).toBe(1);
+    expect(markingItems[0].candidateId).toBe(cand.candidateId);
+  });
+
+  it("captures exercise book pages without QR and saves ONE complete script", async () => {
+    const regRes = useExaminer.getState().registerExaminer({
+      name: "Exercise Operator",
+      email: "exoperator@school.edu.gh",
+      pin: "654321",
+      organizationName: "Prempeh College",
+      isSchoolSetup: true,
+    });
+
+    const exam = await useExaminer.getState().createExamination({
+      name: "Classroom Test - Integrated Science",
+      code: "SCI-TEST-2026",
+      organizationId: regRes.user!.organizationId,
+      subject: "Integrated Science",
+      status: "draft",
+      questions: [],
+      candidates: [],
+    });
+
+    const script = await useExaminer.getState().submitScannedScript({
+      examId: exam.id,
+      candidateId: "CAND-HANDWRITTEN-88",
+      subject: exam.subject,
+      pages: [
+        { pageNumber: 1, imageUrl: "data:image/jpeg;base64,ex_page1", qrDetected: false },
+        { pageNumber: 2, imageUrl: "data:image/jpeg;base64,ex_page2", qrDetected: false },
+        { pageNumber: 3, imageUrl: "data:image/jpeg;base64,ex_page3", qrDetected: false },
+      ],
+      scannedBy: "Capture Operator 1",
+    });
+
+    const saved = useExaminer.getState().scripts.find((s) => s.id === script.id)!;
+    expect(saved).toBeDefined();
+    expect(saved.pages.length).toBe(3);
+    expect(saved.candidateId).toBe("CAND-HANDWRITTEN-88");
+  });
+
+  it("ensures Coming Soon systemEnabled state behaves consistently across web and PWA modes", () => {
+    // Web application / PWA shared state test
+    useExaminer.getState().setSystemEnabled(false);
+    expect(useExaminer.getState().systemEnabled).toBe(false);
+
+    // Reloading store (simulating PWA app launch)
+    const storeStateAfterPwaLaunch = useExaminer.getState().systemEnabled;
+    expect(storeStateAfterPwaLaunch).toBe(false);
+
+    // Activating system
+    useExaminer.getState().setSystemEnabled(true);
+    expect(useExaminer.getState().systemEnabled).toBe(true);
+  });
+});

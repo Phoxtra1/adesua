@@ -188,15 +188,19 @@ const STORAGE_SESSION_EXAMINER_KEY = "adesua_examiner_current_user";
 
 function readInitialEnabled(): boolean {
   try {
-    const raw = localStorage.getItem(STORAGE_ENABLED_KEY);
-    if (raw !== null) return JSON.parse(raw) === true;
+    if (typeof localStorage !== "undefined") {
+      const raw = localStorage.getItem(STORAGE_ENABLED_KEY);
+      if (raw !== null) return JSON.parse(raw) === true;
+    }
   } catch {}
   return true;
 }
 
 function writeEnabled(val: boolean) {
   try {
-    localStorage.setItem(STORAGE_ENABLED_KEY, JSON.stringify(val));
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(STORAGE_ENABLED_KEY, JSON.stringify(val));
+    }
   } catch {}
 }
 

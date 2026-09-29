@@ -85,29 +85,29 @@ export default function ExaminerDashboard() {
     );
   }
 
-  // Dedicated Landing View for Scanner Operator Role
+  // Dedicated Landing View for Capture Operator Role
   if (role === "scanner_operator") {
     return (
       <ExaminerLayout
-        title="Scanner Operator Workspace"
-        subtitle={`Welcome, ${currentExaminer?.name} · Script Ingestion & Digitization`}
+        title="Script Capture Workspace"
+        subtitle={`Welcome, ${currentExaminer?.name} · Script Capture & Digitization`}
       >
         <div className="surface p-6 rounded-3xl border bg-white shadow-sm space-y-6 text-left max-w-4xl mx-auto">
           <div className="flex items-center justify-between border-b pb-4">
             <div>
               <Badge className="bg-emerald-100 text-emerald-800 border-none font-bold text-xs">
-                Scanner Operator Role
+                Capture Operator Role
               </Badge>
               <h2 className="font-serif text-xl font-bold text-slate-900 mt-1">
-                Script Scanning & Batch Ingestion
+                Script Capture & Ingestion
               </h2>
             </div>
             <div className="flex items-center gap-2">
               <Button
-                onClick={() => navigate("/examiner/scanner")}
+                onClick={() => navigate("/examiner/capture")}
                 className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl gap-1.5"
               >
-                <ScanLine className="h-4 w-4" /> Universal Scanner
+                <ScanLine className="h-4 w-4" /> Script Capture
               </Button>
               <Button
                 onClick={() => navigate("/examiner/batch-upload")}
@@ -121,7 +121,7 @@ export default function ExaminerDashboard() {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="p-4 rounded-2xl border bg-slate-50 space-y-1">
-              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Total Scanned Scripts</span>
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Total Captured Scripts</span>
               <p className="font-serif text-2xl font-bold text-slate-900">{totalScanned}</p>
               <p className="text-[11px] text-slate-500">Registered into school database</p>
             </div>
@@ -191,14 +191,14 @@ export default function ExaminerDashboard() {
 
         <div className="rounded-2xl border bg-white p-5 shadow-xs space-y-2">
           <div className="flex items-center justify-between text-xs text-slate-500 font-bold uppercase tracking-wider">
-            <span>Scanned Scripts</span>
+            <span>Captured Scripts</span>
             <Camera className="h-4 w-4 text-emerald-600" />
           </div>
           <div className="text-2xl font-serif font-extrabold text-slate-900">
             {totalScanned}
           </div>
           <p className="text-[11px] text-emerald-700 font-semibold">
-            Universal scanner queue active
+            Script capture session active
           </p>
         </div>
 
@@ -319,16 +319,16 @@ export default function ExaminerDashboard() {
           </div>
 
           <div
-            onClick={() => navigate("/examiner/scanner")}
+            onClick={() => navigate("/examiner/capture")}
             className="p-5 rounded-2xl border bg-white hover:border-emerald-600 cursor-pointer transition-all flex flex-col justify-between group shadow-xs"
           >
             <div>
               <ScanLine className="h-6 w-6 text-emerald-600 mb-2" />
-              <h4 className="font-bold text-sm text-slate-900 group-hover:text-emerald-600">Universal Scanner</h4>
-              <p className="text-[11px] text-slate-500 mt-1">Scan answer sheets via desktop scanner, webcam or smartphone</p>
+              <h4 className="font-bold text-sm text-slate-900 group-hover:text-emerald-600">Script Capture</h4>
+              <p className="text-[11px] text-slate-500 mt-1">Capture candidate scripts using smartphone camera or uploads</p>
             </div>
             <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-emerald-600">
-              <span>Start Ingestion</span> <ArrowRight className="h-3.5 w-3.5" />
+              <span>Start Capture</span> <ArrowRight className="h-3.5 w-3.5" />
             </div>
           </div>
 
