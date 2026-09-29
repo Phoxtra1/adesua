@@ -34,6 +34,7 @@ import {
   Palette,
   Moon,
   Sun,
+  Send,
 } from "lucide-react";
 
 interface ExaminerLayoutProps {
