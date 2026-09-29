@@ -31,7 +31,6 @@ export default function MarkingEngine() {
   const submitExaminerMark = useExaminer((s) => s.submitExaminerMark);
   const flagUnclearHandwriting = useExaminer((s) => s.flagUnclearHandwriting);
   const saveScriptAnnotations = useExaminer((s) => s.saveScriptAnnotations);
-  const seedDemoMarkingQueue = useExaminer((s) => s.seedDemoMarkingQueue);
 
   const [selectedExamId, setSelectedExamId] = useState<string>(examinations[0]?.id || "");
   const [selectedItemId, setSelectedItemId] = useState<string>(markingItems[0]?.id || "");
@@ -181,14 +180,7 @@ export default function MarkingEngine() {
               <div className="p-6 text-center border-2 border-dashed border-slate-200 rounded-2xl space-y-3">
                 <FileText className="h-8 w-8 text-slate-300 mx-auto" />
                 <p className="text-xs font-bold text-slate-700">No Scripts in Queue</p>
-                <p className="text-[11px] text-slate-500">Scan candidate booklets or load demo test scripts to populate this queue.</p>
-                {testMode && <Button
-                  size="sm"
-                  onClick={() => seedDemoMarkingQueue()}
-                  className="bg-purple-700 text-white font-bold text-xs hover:bg-purple-800 w-full"
-                >
-                  <PlusCircle className="h-3.5 w-3.5 mr-1" /> Load Demo Test Scripts
-                </Button>}
+                <p className="text-[11px] text-slate-500">Scan candidate booklets to populate this queue.</p>
               </div>
             ) : (
               examItems.map((item) => {
@@ -258,16 +250,10 @@ export default function MarkingEngine() {
             <div className="space-y-1 max-w-md">
               <h3 className="font-serif text-lg font-bold text-slate-900">Marking Engine Workspace Ready</h3>
               <p className="text-xs text-slate-500 leading-relaxed">
-                When examination booklets are scanned, DIPA SI automatically matches handwritten candidate responses against your uploaded marking scheme. Select an item from the queue or click below to populate test scripts.
+                When examination booklets are scanned, DIPA SI automatically matches handwritten candidate responses against your uploaded marking scheme. Select an item from the queue or scan booklets to begin.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
-              {testMode && <Button
-                onClick={() => seedDemoMarkingQueue()}
-                className="bg-[#5B3E96] text-white font-bold text-xs"
-              >
-                <PlusCircle className="h-4 w-4 mr-1.5" /> Populate Demo Test Scripts
-              </Button>}
               <Button
                 variant="outline"
                 onClick={() => navigate("/examiner/document-scanner")}
