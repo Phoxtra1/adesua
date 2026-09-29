@@ -96,6 +96,7 @@ export function ExaminerLayout({
     { label: "Marking Engine", path: "/examiner/marking", icon: CheckSquare, roles: ["examiner", "chief_examiner", "platform_manager"] },
     { label: "Moderation", path: "/examiner/moderation", icon: Sparkles, roles: ["moderator", "chief_examiner", "platform_manager"] },
     { label: "Results Release", path: "/examiner/results", icon: Award, roles: ["results_officer", "chief_examiner", "platform_manager"] },
+    { label: "Script Delivery", path: "/examiner/delivery", icon: Send, roles: [] },
     { label: "Subscriptions", path: "/examiner/subscriptions", icon: CreditCard, roles: ["chief_examiner", "platform_manager"] },
     { label: "Audit History", path: "/examiner/audit", icon: History, roles: ["chief_examiner", "platform_manager", "moderator"] },
     { label: "Platform Console", path: "/examiner/admin", icon: Settings, roles: ["platform_manager"] },

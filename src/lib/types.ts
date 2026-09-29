@@ -651,26 +651,48 @@ export type ExamType =
   | "continuous_assessment"
   | "other";
 
+export interface QuestionOption {
+  key: string; // e.g. "A", "B", "C", "D"
+  text: string;
+}
+
+export interface SubQuestion {
+  id: string;
+  label: string; // e.g. "(a)", "(b)", "(c)"
+  text: string;
+  maxMarks: number;
+  markingScheme?: string;
+  rubrics?: string[];
+}
+
 export interface ExamQuestion {
   id: string;
   examId?: string;
   questionNumber?: number;
+  type?: "objective" | "theory";
   title: string;
   maxMarks: number;
   markingScheme: string;
   rubrics?: string[];
   assignedExaminerId?: string;
+  options?: QuestionOption[];
+  correctOption?: string; // e.g. "A"
+  subQuestions?: SubQuestion[];
+  sectionInstructions?: string;
 }
 
 export interface ExamCandidate {
   id: string;
   examId: string;
   candidateId: string; // e.g. AD26-0047
+  indexNumber?: string; // Human-facing Index Number
   name: string;
   classLevel: string;
   seatNumber?: string;
   qrCodeData?: string;
   totalScore?: number;
+  objectiveScore?: number;
+  theoryScore?: number;
   score?: number;
   dipaEvaluated?: boolean;
   status?: string;
@@ -706,6 +728,7 @@ export interface ExamScript {
   id: string; // e.g. SCR-8F72K91
   examId: string;
   candidateId: string;
+  indexNumber?: string;
   subject: string;
   status: "scanned" | "processing" | "marking" | "moderated" | "completed";
   pages: ScriptPage[];
@@ -716,9 +739,12 @@ export interface ExamScript {
   scannedAt: string;
   scannedBy?: string;
   originalPages?: ScriptPage[]; // Strictly preserved original script pages
+  objectiveAnswers?: Record<string, string>; // questionId -> selected option e.g. "A"
   markedAt?: string;
   markedBy?: string;
   overallScore?: number;
+  objectiveScore?: number;
+  theoryScore?: number;
   overallGrade?: string;
   examinerComments?: string;
 }
