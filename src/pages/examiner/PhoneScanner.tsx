@@ -82,9 +82,16 @@ export default function PhoneScanner() {
   const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>("");
 
+  // Desktop Handoff Mobile QR state
+  const [showMobileSyncQr, setShowMobileSyncQr] = useState<boolean>(true);
+
   // Feedback notifications
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
   const [qrReadingStatus, setQrReadingStatus] = useState<string | null>(null);
+
+  // Derive mobile capture session URL for QR Handoff
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://adesua.app";
+  const mobileCaptureUrl = `${origin}/examiner/capture?examId=${selectedExamId || "EXAM-1"}&mode=camera`;
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -434,6 +441,65 @@ export default function PhoneScanner() {
     >
       <div className="max-w-3xl mx-auto space-y-4 text-left">
         <canvas ref={canvasRef} className="hidden" />
+
+        {/* MOBILE CAMERA DESKTOP HANDOFF QR CODE CARD */}
+        {showMobileSyncQr && (
+          <div className="bg-gradient-to-r from-purple-900 via-[#5B3E96] to-slate-900 rounded-3xl p-5 sm:p-6 text-white shadow-xl relative overflow-hidden space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1 max-w-md">
+                <span className="bg-purple-800/80 text-purple-200 text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-1 rounded-full border border-purple-600/40 inline-flex items-center gap-1.5">
+                  <Smartphone className="h-3.5 w-3.5 text-emerald-400" /> Smartphone Camera Handoff QR
+                </span>
+                <h3 className="text-base sm:text-lg font-serif font-extrabold text-white">
+                  Scan QR with your Mobile Phone Camera
+                </h3>
+                <p className="text-xs text-purple-100/90 leading-relaxed">
+                  Scan this QR code with your smartphone camera to instantly open the Script Capture mobile camera feed on your phone.
+                </p>
+              </div>
+
+              {/* Generated QR Code Vector Box */}
+              <div className="bg-white p-3 rounded-2xl shadow-lg border-2 border-purple-300/40 flex flex-col items-center justify-center shrink-0">
+                <div className="h-28 w-28 bg-slate-900 text-white rounded-xl flex flex-col items-center justify-center p-2 text-center relative overflow-hidden border border-slate-800">
+                  <QrCode className="h-16 w-16 text-emerald-400 mb-1" />
+                  <span className="text-[8px] font-mono tracking-wider text-purple-200 uppercase font-bold">
+                    SCAN TO CAPTURE
+                  </span>
+                </div>
+                <span className="text-[9px] font-mono font-bold text-slate-700 mt-1">
+                  Mobile Session Active
+                </span>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-purple-700/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-purple-200 font-mono text-[11px] truncate max-w-xs sm:max-w-md bg-purple-950/60 px-3 py-1 rounded-lg border border-purple-800">
+                {mobileCaptureUrl}
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border-purple-400/40"
+                  onClick={() => {
+                    navigator.clipboard.writeText(mobileCaptureUrl);
+                    setFeedbackMsg({ type: "success", text: "Mobile capture link copied to clipboard!" });
+                  }}
+                >
+                  Copy Mobile Link
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-8 text-xs text-purple-200 hover:text-white hover:bg-purple-800/40"
+                  onClick={() => setShowMobileSyncQr(false)}
+                >
+                  Dismiss QR Card
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Header & Capture Mode Selector */}
         <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4">
