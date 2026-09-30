@@ -371,6 +371,14 @@ export default function ScriptCapture() {
     setCameraActive(false);
   };
 
+  // Automatically request camera access and start live document capture preview on mobile scanner devices
+  useEffect(() => {
+    if (isMobileDevice) {
+      void startCamera(selectedDeviceId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isMobileDevice]);
+
   useEffect(() => {
     return () => stopCamera();
   }, []);
@@ -550,6 +558,9 @@ export default function ScriptCapture() {
       syncSessionToRemote(updatedPages);
       setCurrentWorkingImage(null);
       setRotationAngle(0);
+      if (isMobileDevice) {
+        void startCamera(selectedDeviceId);
+      }
     };
     img.src = currentWorkingImage;
   };
@@ -636,6 +647,295 @@ export default function ScriptCapture() {
       setTimeout(() => setCopiedLink(false), 2000);
     }
   };
+
+  if (isMobileDevice) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-white font-sans antialiased p-3 sm:p-6 flex flex-col space-y-4 max-w-lg mx-auto text-left">
+        <canvas ref={canvasRef} className="hidden" />
+
+        {/* Mobile Standalone Scanner Header Bar */}
+        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div className="flex items-center gap-2">
+            <div className="h-9 w-9 rounded-2xl bg-[#5B3E96]/30 border border-purple-400/40 flex items-center justify-center text-purple-300 shrink-0">
+              <Camera className="h-5 w-5 text-emerald-400" />
+            </div>
+            <div>
+              <h1 className="font-serif font-bold text-sm text-white">Adesua Document Scanner</h1>
+              <p className="text-[10px] text-slate-400 font-mono">Session: {sessionId.substring(0, 12)}</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Badge
+              className={`font-bold text-[10px] ${
+                isMobileConnected ? "bg-emerald-600 text-white" : "bg-purple-900/60 text-purple-200 border border-purple-500/40"
+              }`}
+            >
+              {isMobileConnected ? "Live Session Active" : "Scanning Camera"}
+            </Badge>
+          </div>
+        </div>
+
+        {/* Candidate / Exam Context Banner */}
+        {(candidateName || indexNumber || activeExam) && (
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 flex items-center justify-between text-xs">
+            <div>
+              <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Candidate</span>
+              <span className="font-bold text-slate-100">{candidateName || indexNumber || "Active Candidate"}</span>
+            </div>
+            <div className="text-right">
+              <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Subject</span>
+              <span className="font-mono font-bold text-purple-300">{sessionSubject || activeExam?.subject || "Examination"}</span>
+            </div>
+          </div>
+        )}
+
+        {/* Live Camera Viewfinder & Capture Interface */}
+        <div className="bg-slate-900 rounded-3xl border border-slate-800 p-3 shadow-xl space-y-3">
+          <div className="flex items-center justify-between text-xs text-slate-300 font-bold border-b border-slate-800 pb-2">
+            <span className="flex items-center gap-2">
+              <Camera className="h-4 w-4 text-emerald-400" /> Document Camera Feed
+            </span>
+
+            {videoDevices.length > 0 && (
+              <select
+                value={selectedDeviceId}
+                onChange={(e) => {
+                  setSelectedDeviceId(e.target.value);
+                  if (cameraActive) startCamera(e.target.value);
+                }}
+                className="h-7 text-[11px] bg-slate-950 border border-slate-700 rounded px-2 text-slate-200"
+              >
+                {videoDevices.map((dev, idx) => (
+                  <option key={dev.deviceId || idx} value={dev.deviceId}>
+                    {dev.label || `Camera ${idx + 1}`}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
+          {/* Camera Feed / Working Image Viewfinder */}
+          <div className="relative min-h-[300px] bg-black rounded-2xl overflow-hidden flex flex-col items-center justify-center border border-slate-800 p-2">
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              className={cameraActive && !currentWorkingImage ? "w-full max-h-[340px] object-cover rounded-xl" : "hidden"}
+            />
+
+            {currentWorkingImage ? (
+              <div className="w-full flex flex-col items-center space-y-3">
+                <div className="relative max-h-[320px] overflow-hidden flex items-center justify-center rounded-xl bg-slate-900 border border-slate-700 w-full p-2">
+                  <img
+                    src={currentWorkingImage}
+                    alt="Captured Script Page"
+                    style={{
+                      transform: `rotate(${rotationAngle}deg)`,
+                      filter:
+                        filterMode === "grayscale"
+                          ? "grayscale(100%) contrast(120%)"
+                          : filterMode === "high_contrast"
+                          ? "contrast(180%) brightness(105%)"
+                          : filterMode === "auto_enhance"
+                          ? "contrast(140%) brightness(110%) saturate(110%)"
+                          : "none",
+                    }}
+                    className="max-h-[300px] object-contain transition-all"
+                  />
+                  <Badge className="absolute top-3 left-3 bg-[#5B3E96] text-white font-bold text-[10px]">
+                    {selectedPageIndex !== null ? `Retaking Page ${selectedPageIndex + 1}` : `New Page Captured`}
+                  </Badge>
+                </div>
+
+                {/* Filter and Controls */}
+                <div className="w-full bg-slate-950 p-3 rounded-2xl border border-slate-800 text-xs flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      variant={filterMode === "auto_enhance" ? "default" : "outline"}
+                      className="h-7 text-[10px] font-bold px-2 bg-[#5B3E96]"
+                      onClick={() => setFilterMode("auto_enhance")}
+                    >
+                      Enhance
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={filterMode === "high_contrast" ? "default" : "outline"}
+                      className="h-7 text-[10px] font-bold px-2"
+                      onClick={() => setFilterMode("high_contrast")}
+                    >
+                      Contrast
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={filterMode === "grayscale" ? "default" : "outline"}
+                      className="h-7 text-[10px] font-bold px-2"
+                      onClick={() => setFilterMode("grayscale")}
+                    >
+                      Grayscale
+                    </Button>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-[10px] font-bold px-2 text-slate-300 border-slate-700"
+                      onClick={() => setRotationAngle((r) => (r + 90) % 360)}
+                    >
+                      <RotateCw className="h-3 w-3 mr-1" /> Rotate
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="h-8 text-[11px] font-bold px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl"
+                      onClick={processAndAddCurrentPage}
+                    >
+                      <Plus className="h-3.5 w-3.5 mr-1" />
+                      {selectedPageIndex !== null ? `Save Page ${selectedPageIndex + 1}` : `Send Page ${capturedPages.length + 1}`}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ) : cameraActive ? (
+              <div className="relative w-full h-full flex items-center justify-center">
+                <div className="absolute inset-4 border-2 border-dashed border-emerald-400/80 rounded-2xl pointer-events-none flex items-center justify-center">
+                  <span className="bg-slate-950/80 text-emerald-300 text-[11px] font-mono px-3 py-1 rounded-full border border-emerald-500/40">
+                    Position document inside camera frame
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="text-center p-6 space-y-3 text-slate-400">
+                <Camera className="h-12 w-12 mx-auto text-purple-400 opacity-80" />
+                <div className="space-y-1">
+                  <p className="text-xs font-bold text-slate-200">Camera Interface Ready</p>
+                  <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
+                    Point camera at physical examination script and tap capture.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Shutter / Capture Actions */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              {!currentWorkingImage && (
+                <Button
+                  onClick={cameraActive ? handleCapturePageFrame : () => startCamera(selectedDeviceId)}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-2 rounded-2xl h-11 px-6 shadow-lg flex-1 sm:flex-none"
+                >
+                  <Camera className="h-4 w-4" />
+                  {cameraActive ? `Capture Page ${capturedPages.length + 1}` : "Start Camera"}
+                </Button>
+              )}
+
+              <label className="cursor-pointer">
+                <input type="file" accept="image/*,.pdf" multiple onChange={handleFileUpload} className="hidden" />
+                <span className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors">
+                  <Upload className="h-3.5 w-3.5 text-blue-400" /> Files
+                </span>
+              </label>
+            </div>
+
+            {currentWorkingImage && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-xs font-bold text-slate-400 hover:text-white"
+                onClick={() => {
+                  setCurrentWorkingImage(null);
+                  setSelectedPageIndex(null);
+                  if (isMobileDevice) void startCamera(selectedDeviceId);
+                }}
+              >
+                Discard Frame
+              </Button>
+            )}
+          </div>
+
+          {permissionDenied && (
+            <div className="p-3 bg-rose-950/80 border border-rose-800 rounded-2xl text-xs text-rose-200 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 text-rose-400 shrink-0" />
+                <span>{cameraError || "Camera permission required."}</span>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-[10px] font-bold border-rose-700 text-rose-200 hover:bg-rose-900"
+                onClick={() => startCamera(selectedDeviceId)}
+              >
+                Grant / Retry Camera Permission
+              </Button>
+            </div>
+          )}
+        </div>
+
+        {/* Live Captured Pages Queue for Session */}
+        <div className="bg-slate-900 rounded-3xl border border-slate-800 p-4 space-y-3">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-2 text-xs">
+            <span className="font-bold text-slate-200 flex items-center gap-1.5">
+              <Layers className="h-4 w-4 text-purple-400" /> Session Pages ({capturedPages.length})
+            </span>
+            <span className="text-[11px] text-emerald-400 font-mono">Synced to Examiner</span>
+          </div>
+
+          {capturedPages.length === 0 ? (
+            <p className="text-[11px] text-slate-500 text-center py-3 font-medium">
+              No pages captured yet. Point camera at page 1 and tap Capture.
+            </p>
+          ) : (
+            <div className="grid grid-cols-3 gap-2">
+              {capturedPages.map((pg, idx) => (
+                <div key={pg.id || idx} className="relative rounded-xl border border-slate-800 bg-black p-1 space-y-1">
+                  <div className="h-20 overflow-hidden rounded-lg bg-slate-950 flex items-center justify-center">
+                    <img src={pg.imageUrl} alt={`Page ${pg.pageNumber}`} className="max-h-full object-contain" />
+                  </div>
+                  <div className="flex items-center justify-between text-[10px] text-slate-400 px-1 font-mono">
+                    <span>Page {pg.pageNumber}</span>
+                    <button
+                      onClick={() => handleRemovePage(idx)}
+                      className="text-rose-400 hover:text-rose-300"
+                      title="Remove page"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Feedback Banner */}
+        {feedbackMsg && (
+          <div
+            className={`p-3 rounded-2xl border text-xs font-semibold flex items-center justify-between gap-2 ${
+              feedbackMsg.type === "success"
+                ? "bg-emerald-950/80 border-emerald-800 text-emerald-200"
+                : feedbackMsg.type === "error"
+                ? "bg-rose-950/80 border-rose-800 text-rose-200"
+                : "bg-purple-950/80 border-purple-800 text-purple-200"
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {feedbackMsg.type === "success" ? (
+                <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+              ) : (
+                <AlertCircle className="h-4 w-4 text-rose-400 shrink-0" />
+              )}
+              <span>{feedbackMsg.text}</span>
+            </div>
+            <button onClick={() => setFeedbackMsg(null)} className="text-[10px] font-bold text-slate-400 hover:text-white">
+              Dismiss
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <ExaminerLayout

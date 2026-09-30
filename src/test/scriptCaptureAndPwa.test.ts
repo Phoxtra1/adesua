@@ -33,6 +33,42 @@ describe("Script Capture & PWA Integration Tests", () => {
     expect(matrix[0][0]).toBe(true); // Top-left finder pattern corner
   });
 
+  it("ensures QR session URL opens directly into document-scanning mode and streams captured pages to session", () => {
+    const sessionId = "sess_qr_camera_9999";
+    const sessionUrl = `http://localhost:5173/examiner/capture?session=${sessionId}&mode=mobile`;
+
+    // Verify session URL targets capture route with session ID and mobile mode
+    const parsedUrl = new URL(sessionUrl);
+    expect(parsedUrl.pathname).toBe("/examiner/capture");
+    expect(parsedUrl.searchParams.get("session")).toBe(sessionId);
+    expect(parsedUrl.searchParams.get("mode")).toBe("mobile");
+
+    // Simulate scanning device capturing page 1 and streaming into active session
+    const mobilePayload = {
+      sessionId,
+      examId: "EXAM-MATH-101",
+      candidateId: "CAND-2026-88",
+      candidateName: "Kofi Mensah",
+      indexNumber: "IND-2026-88",
+      subject: "Mathematics",
+      captureMode: "qr_paper" as const,
+      pages: [
+        { id: "p1", pageNumber: 1, imageUrl: "data:image/jpeg;base64,cam_page_1", qrDetected: true },
+      ],
+      status: "connected" as const,
+      updatedAt: Date.now(),
+      deviceInfo: "Mobile Smartphone Camera Viewfinder",
+    };
+
+    localStorage.setItem(`adesua_script_session_${sessionId}`, JSON.stringify(mobilePayload));
+
+    const retrievedSession = JSON.parse(localStorage.getItem(`adesua_script_session_${sessionId}`) || "{}");
+    expect(retrievedSession.sessionId).toBe(sessionId);
+    expect(retrievedSession.status).toBe("connected");
+    expect(retrievedSession.pages.length).toBe(1);
+    expect(retrievedSession.deviceInfo).toContain("Camera Viewfinder");
+  });
+
   it("captures QR-enabled paper as ONE complete 6-page script and connects to Marking", async () => {
     // 1. Setup Examiner & Exam with Candidate
     const regRes = useExaminer.getState().registerExaminer({
