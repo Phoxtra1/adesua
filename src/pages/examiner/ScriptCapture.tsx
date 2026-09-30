@@ -466,7 +466,7 @@ export default function ScriptCapture() {
                 pageNumber: prev.length + 1,
                 imageUrl: dataUrl,
                 qrDetected: index === 0,
-                filterMode: "normal",
+                filterMode: "normal" as const,
                 rotation: 0,
               },
             ];
