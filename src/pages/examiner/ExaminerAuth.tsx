@@ -245,15 +245,15 @@ export default function ExaminerAuth() {
                 )}
 
                 <div className="space-y-1.5 text-left">
-                  <Label className="text-xs font-bold text-slate-700">Examiner / Adesua ID</Label>
+                  <Label className="text-xs font-bold text-slate-700">Examiner ID</Label>
                   <Input
-                    placeholder="e.g. AS-9K3-M8P2"
+                    placeholder="e.g. AS-AMN-1001"
                     value={loginId}
                     onChange={(e) => setLoginId(e.target.value)}
                     className="font-mono text-sm bg-slate-50 uppercase"
                     required
                   />
-                  <p className="text-[10px] text-slate-500">Canonical Adesua ID (e.g. AS-9K3-M8P2) or Recovery Code</p>
+                  <p className="text-[10px] text-slate-500">Examiner ID (e.g. AS-AMN-1001) or Recovery Code</p>
                 </div>
 
                 <div className="space-y-1.5 text-left">
@@ -391,9 +391,9 @@ export default function ExaminerAuth() {
                 )}
 
                 <div className="space-y-1">
-                  <Label className="text-xs font-bold text-slate-700">Examiner / Adesua ID</Label>
+                  <Label className="text-xs font-bold text-slate-700">Examiner ID</Label>
                   <Input
-                    placeholder="e.g. AS-9K3-M8P2"
+                    placeholder="e.g. AS-AMN-1001"
                     value={recId}
                     onChange={(e) => setRecId(e.target.value)}
                     className="font-mono text-xs bg-slate-50 uppercase"
