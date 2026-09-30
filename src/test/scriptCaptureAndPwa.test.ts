@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { useExaminer } from "@/lib/examinerStore";
 import { generateQrSvg, createQrMatrix } from "@/lib/qrCode";
+import { analyzeDocumentFrame } from "@/lib/documentSensor";
 
 describe("Script Capture & PWA Integration Tests", () => {
   beforeEach(() => {
@@ -21,6 +22,44 @@ describe("Script Capture & PWA Integration Tests", () => {
     });
   });
 
+  it("analyzes live document frames in real-time, computing focus, lighting, boundaries, and QR identification", () => {
+    const width = 100;
+    const height = 100;
+    const pixelData = new Uint8ClampedArray(width * height * 4);
+
+    // Populate frame with bright center document rectangle
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const idx = (y * width + x) * 4;
+        const isDoc = x >= 20 && x <= 80 && y >= 20 && y <= 80;
+        const val = isDoc ? 220 : 30;
+        pixelData[idx] = val;     // R
+        pixelData[idx + 1] = val; // G
+        pixelData[idx + 2] = val; // B
+        pixelData[idx + 3] = 255; // A
+      }
+    }
+
+    const mockImageData = {
+      data: pixelData,
+      width,
+      height,
+    } as ImageData;
+
+    const mockCtx = {
+      getImageData: () => mockImageData,
+    } as unknown as CanvasRenderingContext2D;
+
+    const { docResult, qrResult } = analyzeDocumentFrame(mockCtx, width, height, null);
+
+    expect(docResult.hasDocument).toBe(true);
+    expect(docResult.boundingBox).toBeDefined();
+    expect(docResult.boundingBox?.width).toBeGreaterThan(40);
+    expect(docResult.brightness).toBeGreaterThan(30);
+    expect(docResult.overallQuality).toBeGreaterThan(0);
+    expect(qrResult.found).toBe(false);
+  });
+
   it("generates scannable SVG pairing QR codes for temporary capture sessions", () => {
     const sessionUrl = "http://localhost:5173/examiner/capture?session=sess_123456&mode=mobile";
     const svg = generateQrSvg(sessionUrl, 250);
@@ -37,13 +76,11 @@ describe("Script Capture & PWA Integration Tests", () => {
     const sessionId = "sess_qr_camera_9999";
     const sessionUrl = `http://localhost:5173/examiner/capture?session=${sessionId}&mode=mobile`;
 
-    // Verify session URL targets capture route with session ID and mobile mode
     const parsedUrl = new URL(sessionUrl);
     expect(parsedUrl.pathname).toBe("/examiner/capture");
     expect(parsedUrl.searchParams.get("session")).toBe(sessionId);
     expect(parsedUrl.searchParams.get("mode")).toBe("mobile");
 
-    // Simulate scanning device capturing page 1 and streaming into active session
     const mobilePayload = {
       sessionId,
       examId: "EXAM-MATH-101",
@@ -70,7 +107,6 @@ describe("Script Capture & PWA Integration Tests", () => {
   });
 
   it("captures QR-enabled paper as ONE complete 6-page script and connects to Marking", async () => {
-    // 1. Setup Examiner & Exam with Candidate
     const regRes = useExaminer.getState().registerExaminer({
       name: "Examiner Operator",
       email: "operator@school.edu.gh",
@@ -107,7 +143,6 @@ describe("Script Capture & PWA Integration Tests", () => {
     const examWithCand = useExaminer.getState().examinations.find((e) => e.id === exam.id)!;
     const cand = examWithCand.candidates![0];
 
-    // 2. Continuous 6-page capture for Candidate 047
     const capturedPages = [
       { pageNumber: 1, imageUrl: "data:image/jpeg;base64,page1", qrDetected: true },
       { pageNumber: 2, imageUrl: "data:image/jpeg;base64,page2", qrDetected: false },
@@ -125,7 +160,6 @@ describe("Script Capture & PWA Integration Tests", () => {
       scannedBy: "Capture Operator 1",
     });
 
-    // 3. Verify exactly ONE complete 6-page script exists
     const allScripts = useExaminer.getState().scripts.filter((s) => s.examId === exam.id);
     expect(allScripts.length).toBe(1);
     expect(allScripts[0].id).toBe(script.id);
@@ -133,7 +167,6 @@ describe("Script Capture & PWA Integration Tests", () => {
     expect(allScripts[0].pages.length).toBe(6);
     expect(allScripts[0].candidateId).toBe(cand.candidateId);
 
-    // 4. Verify script connection to Marking Engine queue
     const markingItems = useExaminer.getState().markingItems.filter((m) => m.scriptId === script.id);
     expect(markingItems.length).toBe(1);
     expect(markingItems[0].candidateId).toBe(cand.candidateId);

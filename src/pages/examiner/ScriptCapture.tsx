@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from "react";
+import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useExaminer, useOrgExaminations } from "@/lib/examinerStore";
 import { ExaminerLayout } from "@/components/examiner/ExaminerLayout";
@@ -8,6 +8,11 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { generateQrSvg } from "@/lib/qrCode";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  analyzeDocumentFrame,
+  DocumentDetectionResult,
+  QrDetectionResult,
+} from "@/lib/documentSensor";
 import {
   Camera,
   QrCode,
@@ -33,6 +38,11 @@ import {
   ExternalLink,
   Laptop,
   Check,
+  Eye,
+  Focus,
+  Sun,
+  Activity,
+  Zap,
 } from "lucide-react";
 
 export interface CapturedPageItem {
@@ -137,14 +147,27 @@ export default function ScriptCapture() {
   const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>("");
 
+  // Real-time Sensor Feedback State
+  const [autoCaptureEnabled, setAutoCaptureEnabled] = useState<boolean>(true);
+  const [sensorStatus, setSensorStatus] = useState<DocumentDetectionResult | null>(null);
+  const [detectedQrData, setDetectedQrData] = useState<QrDetectionResult | null>(null);
+  const [isBookletIdentified, setIsBookletIdentified] = useState<boolean>(false);
+  const [bookletStructureInfo, setBookletStructureInfo] = useState<{ totalQuestions: number; subject: string; examName: string } | null>(null);
+  const [sensorCountdown, setSensorCountdown] = useState<number | null>(null);
+  const [isWaitingForPageFlip, setIsWaitingForPageFlip] = useState<boolean>(false);
+
   // Feedback notifications
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
   const [qrReadingStatus, setQrReadingStatus] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const broadcastChannelRef = useRef<BroadcastChannel | null>(null);
+  const animationFrameIdRef = useRef<number | null>(null);
+  const previousFrameDataRef = useRef<ImageData | null>(null);
+  const stableFrameTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // Construct secure session URL for Mobile Pairing QR
   const mobileSessionUrl = useMemo(() => {
@@ -158,7 +181,7 @@ export default function ScriptCapture() {
     return generateQrSvg(mobileSessionUrl, 260);
   }, [mobileSessionUrl]);
 
-  // Real-time Session Sync: same-device tabs (BroadcastChannel/storage) + cross-device (Cloud realtime)
+  // Real-time Session Sync
   const remoteChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const remoteReadyRef = useRef(false);
   const sentPageIdsRef = useRef<Set<string>>(new Set());
@@ -214,7 +237,6 @@ export default function ScriptCapture() {
       try { applyIncoming(JSON.parse(stored)); } catch {}
     }
 
-    // Cross-device realtime channel keyed by session ID
     const remote = supabase.channel(`script-capture-${sessionId}`, { config: { broadcast: { self: false, ack: true } } });
     remote
       .on("broadcast", { event: "page" }, ({ payload }) => {
@@ -225,7 +247,6 @@ export default function ScriptCapture() {
       })
       .on("broadcast", { event: "state" }, ({ payload }) => applyIncoming(payload as SessionDataPayload))
       .on("broadcast", { event: "hello" }, () => {
-        // A new device joined: resend full state including every page image
         sentPageIdsRef.current = new Set();
         if (lastPayloadRef.current) void pushRemote(lastPayloadRef.current);
       })
@@ -272,7 +293,6 @@ export default function ScriptCapture() {
     const remote = remoteChannelRef.current;
     if (!remote || !remoteReadyRef.current) return;
     try {
-      // Send new page images one at a time (keeps each message small), then lightweight state
       for (const p of payload.pages) {
         if (!sentPageIdsRef.current.has(p.id) && p.imageUrl) {
           const img = await shrinkImage(p.imageUrl);
@@ -290,7 +310,6 @@ export default function ScriptCapture() {
     }
   };
 
-  // Dispatch session state updates to storage, local channel and remote devices
   const syncSessionToRemote = (updatedPages: CapturedPageItem[], statusOverride?: "waiting" | "connected" | "completed") => {
     const payload: SessionDataPayload = {
       sessionId,
@@ -311,14 +330,261 @@ export default function ScriptCapture() {
 
     try {
       localStorage.setItem(`adesua_script_session_${sessionId}`, JSON.stringify(payload));
-    } catch {
-      // Storage quota exceeded with large images — realtime channels still carry the data
-    }
+    } catch {}
     try { broadcastChannelRef.current?.postMessage(payload); } catch {}
     void pushRemote(payload);
   };
 
-  // Camera Enumerate Video Devices
+  // Helper: Extract candidate details from QR string or selection
+  const parseQrData = useCallback((qrString: string) => {
+    const examMatch = qrString.match(/EXAM:([^|]+)/);
+    const candMatch = qrString.match(/CAND:([^|]+)/);
+    const indMatch = qrString.match(/IND:([^|]+)/);
+
+    const foundExamId = examMatch ? examMatch[1] : null;
+    const foundCandId = candMatch ? candMatch[1] : null;
+    const foundIndNum = indMatch ? indMatch[1] : null;
+
+    // Locate exact examination stored in Examiner
+    let targetExam = activeExam;
+    if (foundExamId) {
+      const match = examinations.find((e) => e.id === foundExamId || e.code === foundExamId);
+      if (match) {
+        targetExam = match;
+        setSelectedExamId(match.id);
+      }
+    }
+
+    if (targetExam) {
+      const matchedCand = targetExam.candidates?.find(
+        (c) => c.candidateId === foundCandId || c.indexNumber === foundIndNum || c.id === foundCandId
+      );
+
+      const targetCandId = foundCandId || matchedCand?.candidateId || "CAND-001";
+      const targetIndNum = foundIndNum || matchedCand?.indexNumber || matchedCand?.seatNumber || "IND-001";
+      const targetName = matchedCand?.name || `Candidate ${targetIndNum}`;
+
+      setSelectedCandidateId(targetCandId);
+      setIndexNumber(targetIndNum);
+      setCandidateName(targetName);
+      setSessionSubject(targetExam.subject);
+      setCaptureMode("qr_paper");
+      setIsBookletIdentified(true);
+      setBookletStructureInfo({
+        totalQuestions: targetExam.questions?.length || 0,
+        subject: targetExam.subject,
+        examName: targetExam.name,
+      });
+
+      setQrReadingStatus(
+        `✓ Identified Examiner Booklet: ${targetExam.name} | Candidate: ${targetName} (${targetIndNum}) | ${targetExam.questions?.length || 0} Questions`
+      );
+      return true;
+    }
+    return false;
+  }, [activeExam, examinations]);
+
+  const handleIdentifyCandidateFromQr = () => {
+    if (!activeExam) return;
+    const firstCand = activeExam.candidates?.[0];
+    if (firstCand) {
+      const qrData = firstCand.qrCodeData || `EXAM:${activeExam.id}|CAND:${firstCand.candidateId}|IND:${firstCand.indexNumber || firstCand.seatNumber || "IND-01"}`;
+      parseQrData(qrData);
+    } else {
+      setSelectedCandidateId("AD26-0047");
+      setIndexNumber("IND-2026-0047");
+      setCandidateName("Kwame Mensah");
+      setSessionSubject(activeExam.subject);
+      setCaptureMode("qr_paper");
+      setIsBookletIdentified(true);
+      setBookletStructureInfo({
+        totalQuestions: activeExam.questions?.length || 0,
+        subject: activeExam.subject,
+        examName: activeExam.name,
+      });
+      setQrReadingStatus(`✓ Identified Examiner Booklet: ${activeExam.name} | Candidate: Kwame Mensah (IND-2026-0047)`);
+    }
+  };
+
+  // Capture current frame automatically or manually
+  const executeCaptureFromSensor = useCallback((dataUrl: string, qrDetected: boolean) => {
+    setCapturedPages((prev) => {
+      const newPageNum = prev.length + 1;
+      const newPageItem: CapturedPageItem = {
+        id: `page-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        pageNumber: newPageNum,
+        imageUrl: dataUrl,
+        qrDetected: qrDetected || (newPageNum === 1 && captureMode === "qr_paper"),
+        filterMode: "auto_enhance",
+        rotation: 0,
+      };
+      const updated = [...prev, newPageItem];
+      syncSessionToRemote(updated);
+      return updated;
+    });
+
+    setFeedbackMsg({
+      type: "success",
+      text: `⚡ Sensor Auto-Captured Page ${capturedPages.length + 1}! Hold position or turn to next page.`,
+    });
+
+    // Enter temporary waiting state for page flip
+    setIsWaitingForPageFlip(true);
+    setSensorCountdown(null);
+
+    // Resume detection after page flip delay (1.8s)
+    setTimeout(() => {
+      setIsWaitingForPageFlip(false);
+    }, 1800);
+  }, [capturedPages.length, captureMode]);
+
+  // Real-Time Sensor Processing Loop
+  useEffect(() => {
+    if (!cameraActive) {
+      if (animationFrameIdRef.current) cancelAnimationFrame(animationFrameIdRef.current);
+      return;
+    }
+
+    let isProcessing = false;
+
+    const processSensorFrame = () => {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      const overlayCanvas = overlayCanvasRef.current;
+
+      if (video && video.readyState === video.HAVE_ENOUGH_DATA && canvas && overlayCanvas && !isProcessing) {
+        isProcessing = true;
+        const w = video.videoWidth || 640;
+        const h = video.videoHeight || 480;
+
+        canvas.width = w;
+        canvas.height = h;
+        overlayCanvas.width = w;
+        overlayCanvas.height = h;
+
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        const overlayCtx = overlayCanvas.getContext("2d");
+
+        if (ctx && overlayCtx) {
+          ctx.drawImage(video, 0, 0, w, h);
+
+          // 1. Run Sensor Frame Analysis
+          const { docResult, qrResult } = analyzeDocumentFrame(
+            ctx,
+            w,
+            h,
+            previousFrameDataRef.current
+          );
+
+          setSensorStatus(docResult);
+          setDetectedQrData(qrResult);
+
+          // Save current frame for motion diff next tick
+          try {
+            previousFrameDataRef.current = ctx.getImageData(0, 0, w, h);
+          } catch {}
+
+          // 2. QR Examiner Identification
+          if (qrResult.found && qrResult.data) {
+            parseQrData(qrResult.data);
+          }
+
+          // 3. Draw Real-time Visual Overlay (Bounding Box, Target Reticle, Metrics)
+          overlayCtx.clearRect(0, 0, w, h);
+
+          // Reticle Guidelines
+          overlayCtx.lineWidth = 2;
+          overlayCtx.setLineDash([6, 6]);
+          overlayCtx.strokeStyle = docResult.hasDocument
+            ? docResult.isFocused && docResult.isStable
+              ? "#10B981" // Emerald sharp
+              : "#F59E0B" // Amber
+            : "rgba(255, 255, 255, 0.4)";
+          overlayCtx.strokeRect(w * 0.08, h * 0.08, w * 0.84, h * 0.84);
+          overlayCtx.setLineDash([]);
+
+          // Draw Boundary Box if Document Detected
+          if (docResult.hasDocument && docResult.boundingBox) {
+            const bb = docResult.boundingBox;
+            overlayCtx.fillStyle = docResult.isFocused && docResult.isStable ? "rgba(16, 185, 129, 0.12)" : "rgba(245, 158, 11, 0.1)";
+            overlayCtx.fillRect(bb.x, bb.y, bb.width, bb.height);
+
+            overlayCtx.strokeStyle = docResult.isFocused && docResult.isStable ? "#10B981" : "#F59E0B";
+            overlayCtx.lineWidth = 3;
+            overlayCtx.strokeRect(bb.x, bb.y, bb.width, bb.height);
+
+            // Draw Corner Anchors
+            const corners = [
+              { x: bb.x, y: bb.y },
+              { x: bb.x + bb.width, y: bb.y },
+              { x: bb.x + bb.width, y: bb.y + bb.height },
+              { x: bb.x, y: bb.y + bb.height },
+            ];
+            corners.forEach((c) => {
+              overlayCtx.fillStyle = "#10B981";
+              overlayCtx.beginPath();
+              overlayCtx.arc(c.x, c.y, 6, 0, Math.PI * 2);
+              overlayCtx.fill();
+            });
+          }
+
+          // Draw QR Location if Found
+          if (qrResult.found && qrResult.location) {
+            const loc = qrResult.location;
+            overlayCtx.strokeStyle = "#8B5CF6"; // Purple
+            overlayCtx.lineWidth = 4;
+            overlayCtx.beginPath();
+            overlayCtx.moveTo(loc.topLeftCorner.x, loc.topLeftCorner.y);
+            overlayCtx.lineTo(loc.topRightCorner.x, loc.topRightCorner.y);
+            overlayCtx.lineTo(loc.bottomRightCorner.x, loc.bottomRightCorner.y);
+            overlayCtx.lineTo(loc.bottomLeftCorner.x, loc.bottomLeftCorner.y);
+            overlayCtx.closePath();
+            overlayCtx.stroke();
+          }
+
+          // 4. Auto Capture Logic Trigger
+          // Triggers if auto-capture enabled, document detected, focused, stable, good lighting, and not waiting for page flip
+          const isCaptureReady =
+            autoCaptureEnabled &&
+            docResult.hasDocument &&
+            docResult.isFocused &&
+            docResult.isGoodLighting &&
+            docResult.isStable &&
+            !isWaitingForPageFlip &&
+            !currentWorkingImage;
+
+          if (isCaptureReady) {
+            if (!stableFrameTimerRef.current) {
+              setSensorCountdown(1);
+              stableFrameTimerRef.current = setTimeout(() => {
+                const capturedDataUrl = canvas.toDataURL("image/jpeg", 0.9);
+                executeCaptureFromSensor(capturedDataUrl, qrResult.found);
+                stableFrameTimerRef.current = null;
+              }, 400); // 400ms stability hold before auto-trigger
+            }
+          } else {
+            if (stableFrameTimerRef.current) {
+              clearTimeout(stableFrameTimerRef.current);
+              stableFrameTimerRef.current = null;
+              setSensorCountdown(null);
+            }
+          }
+        }
+        isProcessing = false;
+      }
+
+      animationFrameIdRef.current = requestAnimationFrame(processSensorFrame);
+    };
+
+    animationFrameIdRef.current = requestAnimationFrame(processSensorFrame);
+
+    return () => {
+      if (animationFrameIdRef.current) cancelAnimationFrame(animationFrameIdRef.current);
+      if (stableFrameTimerRef.current) clearTimeout(stableFrameTimerRef.current);
+    };
+  }, [cameraActive, autoCaptureEnabled, isWaitingForPageFlip, currentWorkingImage, parseQrData, executeCaptureFromSensor]);
+
+  // Camera Devices Enumeration
   useEffect(() => {
     async function getDevices() {
       try {
@@ -371,7 +637,6 @@ export default function ScriptCapture() {
     setCameraActive(false);
   };
 
-  // Automatically request camera access and start live document capture preview on mobile scanner devices
   useEffect(() => {
     if (isMobileDevice) {
       void startCamera(selectedDeviceId);
@@ -383,50 +648,7 @@ export default function ScriptCapture() {
     return () => stopCamera();
   }, []);
 
-  // Helper: Extract candidate details from QR string or selection
-  const parseQrData = (qrString: string) => {
-    if (!activeExam) return false;
-    const candMatch = qrString.match(/CAND:([^|]+)/);
-    const indMatch = qrString.match(/IND:([^|]+)/);
-
-    const foundCandId = candMatch ? candMatch[1] : null;
-    const foundIndNum = indMatch ? indMatch[1] : null;
-
-    if (foundCandId || foundIndNum) {
-      const matchedCand = activeExam.candidates?.find(
-        (c) => c.candidateId === foundCandId || c.indexNumber === foundIndNum || c.id === foundCandId
-      );
-
-      const targetCandId = foundCandId || matchedCand?.candidateId || "CAND-001";
-      const targetIndNum = foundIndNum || matchedCand?.indexNumber || matchedCand?.seatNumber || "IND-001";
-      const targetName = matchedCand?.name || `Candidate ${targetIndNum}`;
-
-      setSelectedCandidateId(targetCandId);
-      setIndexNumber(targetIndNum);
-      setCandidateName(targetName);
-      setSessionSubject(activeExam.subject);
-      setQrReadingStatus(`Verified Candidate Identity: ${targetName} (${targetIndNum})`);
-      return true;
-    }
-    return false;
-  };
-
-  const handleIdentifyCandidateFromQr = () => {
-    if (!activeExam) return;
-    const firstCand = activeExam.candidates?.[0];
-    if (firstCand) {
-      const qrData = firstCand.qrCodeData || `EXAM:${activeExam.id}|CAND:${firstCand.candidateId}|IND:${firstCand.indexNumber || firstCand.seatNumber || "IND-01"}`;
-      parseQrData(qrData);
-    } else {
-      setSelectedCandidateId("AD26-0047");
-      setIndexNumber("IND-2026-0047");
-      setCandidateName("Kwame Mensah");
-      setSessionSubject(activeExam.subject);
-      setQrReadingStatus("Verified Identity: Candidate 047 (IND-2026-0047)");
-    }
-  };
-
-  // Capture frame from video feed
+  // Capture frame manually
   const handleCapturePageFrame = () => {
     if (videoRef.current && canvasRef.current) {
       const video = videoRef.current;
@@ -438,13 +660,11 @@ export default function ScriptCapture() {
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
         const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
 
-        // Auto identify QR on Page 1 if qr_paper mode
         if (capturedPages.length === 0 && captureMode === "qr_paper" && !candidateName) {
           handleIdentifyCandidateFromQr();
         }
 
         setCurrentWorkingImage(dataUrl);
-        stopCamera();
       }
     }
   };
@@ -458,7 +678,6 @@ export default function ScriptCapture() {
       if (captureMode === "qr_paper") handleIdentifyCandidateFromQr();
     }
 
-    const newItems: CapturedPageItem[] = [];
     Array.from(files).forEach((file, index) => {
       const reader = new FileReader();
       reader.onload = (evt) => {
@@ -527,7 +746,6 @@ export default function ScriptCapture() {
 
       let updatedPages: CapturedPageItem[];
       if (selectedPageIndex !== null && selectedPageIndex < capturedPages.length) {
-        // Retake existing page
         updatedPages = [...capturedPages];
         updatedPages[selectedPageIndex] = {
           ...updatedPages[selectedPageIndex],
@@ -538,7 +756,6 @@ export default function ScriptCapture() {
         setFeedbackMsg({ type: "success", text: `Page ${selectedPageIndex + 1} retaken and updated successfully.` });
         setSelectedPageIndex(null);
       } else {
-        // Append next page
         const newPageNum = capturedPages.length + 1;
         updatedPages = [
           ...capturedPages,
@@ -612,7 +829,7 @@ export default function ScriptCapture() {
         candidateId: candIdToUse,
         subject: sessionSubject || activeExam.subject,
         pages: scriptPayload,
-        scannedBy: currentExaminer?.name || "Script Capture Operator",
+        scannedBy: currentExaminer?.name || "Script Capture Sensor",
       });
 
       setFeedbackMsg({
@@ -622,7 +839,6 @@ export default function ScriptCapture() {
 
       syncSessionToRemote(capturedPages, "completed");
 
-      // Auto Prepare Next Candidate in Batch Queue
       setTimeout(() => {
         setCapturedPages([]);
         setCurrentWorkingImage(null);
@@ -631,7 +847,8 @@ export default function ScriptCapture() {
         setSelectedCandidateId("");
         setCandidateName("");
         setIndexNumber("");
-        // Generate fresh session ID for next candidate
+        setIsBookletIdentified(false);
+        setBookletStructureInfo(null);
         const newSess = `sess_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
         setSessionId(newSess);
       }, 2500);
@@ -648,299 +865,10 @@ export default function ScriptCapture() {
     }
   };
 
-  if (isMobileDevice) {
-    return (
-      <div className="min-h-screen bg-slate-950 text-white font-sans antialiased p-3 sm:p-6 flex flex-col space-y-4 max-w-lg mx-auto text-left">
-        <canvas ref={canvasRef} className="hidden" />
-
-        {/* Mobile Standalone Scanner Header Bar */}
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-          <div className="flex items-center gap-2">
-            <div className="h-9 w-9 rounded-2xl bg-[#5B3E96]/30 border border-purple-400/40 flex items-center justify-center text-purple-300 shrink-0">
-              <Camera className="h-5 w-5 text-emerald-400" />
-            </div>
-            <div>
-              <h1 className="font-serif font-bold text-sm text-white">Adesua Document Scanner</h1>
-              <p className="text-[10px] text-slate-400 font-mono">Session: {sessionId.substring(0, 12)}</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Badge
-              className={`font-bold text-[10px] ${
-                isMobileConnected ? "bg-emerald-600 text-white" : "bg-purple-900/60 text-purple-200 border border-purple-500/40"
-              }`}
-            >
-              {isMobileConnected ? "Live Session Active" : "Scanning Camera"}
-            </Badge>
-          </div>
-        </div>
-
-        {/* Candidate / Exam Context Banner */}
-        {(candidateName || indexNumber || activeExam) && (
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 flex items-center justify-between text-xs">
-            <div>
-              <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Candidate</span>
-              <span className="font-bold text-slate-100">{candidateName || indexNumber || "Active Candidate"}</span>
-            </div>
-            <div className="text-right">
-              <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Subject</span>
-              <span className="font-mono font-bold text-purple-300">{sessionSubject || activeExam?.subject || "Examination"}</span>
-            </div>
-          </div>
-        )}
-
-        {/* Live Camera Viewfinder & Capture Interface */}
-        <div className="bg-slate-900 rounded-3xl border border-slate-800 p-3 shadow-xl space-y-3">
-          <div className="flex items-center justify-between text-xs text-slate-300 font-bold border-b border-slate-800 pb-2">
-            <span className="flex items-center gap-2">
-              <Camera className="h-4 w-4 text-emerald-400" /> Document Camera Feed
-            </span>
-
-            {videoDevices.length > 0 && (
-              <select
-                value={selectedDeviceId}
-                onChange={(e) => {
-                  setSelectedDeviceId(e.target.value);
-                  if (cameraActive) startCamera(e.target.value);
-                }}
-                className="h-7 text-[11px] bg-slate-950 border border-slate-700 rounded px-2 text-slate-200"
-              >
-                {videoDevices.map((dev, idx) => (
-                  <option key={dev.deviceId || idx} value={dev.deviceId}>
-                    {dev.label || `Camera ${idx + 1}`}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-
-          {/* Camera Feed / Working Image Viewfinder */}
-          <div className="relative min-h-[300px] bg-black rounded-2xl overflow-hidden flex flex-col items-center justify-center border border-slate-800 p-2">
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              className={cameraActive && !currentWorkingImage ? "w-full max-h-[340px] object-cover rounded-xl" : "hidden"}
-            />
-
-            {currentWorkingImage ? (
-              <div className="w-full flex flex-col items-center space-y-3">
-                <div className="relative max-h-[320px] overflow-hidden flex items-center justify-center rounded-xl bg-slate-900 border border-slate-700 w-full p-2">
-                  <img
-                    src={currentWorkingImage}
-                    alt="Captured Script Page"
-                    style={{
-                      transform: `rotate(${rotationAngle}deg)`,
-                      filter:
-                        filterMode === "grayscale"
-                          ? "grayscale(100%) contrast(120%)"
-                          : filterMode === "high_contrast"
-                          ? "contrast(180%) brightness(105%)"
-                          : filterMode === "auto_enhance"
-                          ? "contrast(140%) brightness(110%) saturate(110%)"
-                          : "none",
-                    }}
-                    className="max-h-[300px] object-contain transition-all"
-                  />
-                  <Badge className="absolute top-3 left-3 bg-[#5B3E96] text-white font-bold text-[10px]">
-                    {selectedPageIndex !== null ? `Retaking Page ${selectedPageIndex + 1}` : `New Page Captured`}
-                  </Badge>
-                </div>
-
-                {/* Filter and Controls */}
-                <div className="w-full bg-slate-950 p-3 rounded-2xl border border-slate-800 text-xs flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Button
-                      size="sm"
-                      variant={filterMode === "auto_enhance" ? "default" : "outline"}
-                      className="h-7 text-[10px] font-bold px-2 bg-[#5B3E96]"
-                      onClick={() => setFilterMode("auto_enhance")}
-                    >
-                      Enhance
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant={filterMode === "high_contrast" ? "default" : "outline"}
-                      className="h-7 text-[10px] font-bold px-2"
-                      onClick={() => setFilterMode("high_contrast")}
-                    >
-                      Contrast
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant={filterMode === "grayscale" ? "default" : "outline"}
-                      className="h-7 text-[10px] font-bold px-2"
-                      onClick={() => setFilterMode("grayscale")}
-                    >
-                      Grayscale
-                    </Button>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-7 text-[10px] font-bold px-2 text-slate-300 border-slate-700"
-                      onClick={() => setRotationAngle((r) => (r + 90) % 360)}
-                    >
-                      <RotateCw className="h-3 w-3 mr-1" /> Rotate
-                    </Button>
-                    <Button
-                      size="sm"
-                      className="h-8 text-[11px] font-bold px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl"
-                      onClick={processAndAddCurrentPage}
-                    >
-                      <Plus className="h-3.5 w-3.5 mr-1" />
-                      {selectedPageIndex !== null ? `Save Page ${selectedPageIndex + 1}` : `Send Page ${capturedPages.length + 1}`}
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            ) : cameraActive ? (
-              <div className="relative w-full h-full flex items-center justify-center">
-                <div className="absolute inset-4 border-2 border-dashed border-emerald-400/80 rounded-2xl pointer-events-none flex items-center justify-center">
-                  <span className="bg-slate-950/80 text-emerald-300 text-[11px] font-mono px-3 py-1 rounded-full border border-emerald-500/40">
-                    Position document inside camera frame
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <div className="text-center p-6 space-y-3 text-slate-400">
-                <Camera className="h-12 w-12 mx-auto text-purple-400 opacity-80" />
-                <div className="space-y-1">
-                  <p className="text-xs font-bold text-slate-200">Camera Interface Ready</p>
-                  <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
-                    Point camera at physical examination script and tap capture.
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Shutter / Capture Actions */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-              {!currentWorkingImage && (
-                <Button
-                  onClick={cameraActive ? handleCapturePageFrame : () => startCamera(selectedDeviceId)}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-2 rounded-2xl h-11 px-6 shadow-lg flex-1 sm:flex-none"
-                >
-                  <Camera className="h-4 w-4" />
-                  {cameraActive ? `Capture Page ${capturedPages.length + 1}` : "Start Camera"}
-                </Button>
-              )}
-
-              <label className="cursor-pointer">
-                <input type="file" accept="image/*,.pdf" multiple onChange={handleFileUpload} className="hidden" />
-                <span className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors">
-                  <Upload className="h-3.5 w-3.5 text-blue-400" /> Files
-                </span>
-              </label>
-            </div>
-
-            {currentWorkingImage && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-xs font-bold text-slate-400 hover:text-white"
-                onClick={() => {
-                  setCurrentWorkingImage(null);
-                  setSelectedPageIndex(null);
-                  if (isMobileDevice) void startCamera(selectedDeviceId);
-                }}
-              >
-                Discard Frame
-              </Button>
-            )}
-          </div>
-
-          {permissionDenied && (
-            <div className="p-3 bg-rose-950/80 border border-rose-800 rounded-2xl text-xs text-rose-200 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 text-rose-400 shrink-0" />
-                <span>{cameraError || "Camera permission required."}</span>
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 text-[10px] font-bold border-rose-700 text-rose-200 hover:bg-rose-900"
-                onClick={() => startCamera(selectedDeviceId)}
-              >
-                Grant / Retry Camera Permission
-              </Button>
-            </div>
-          )}
-        </div>
-
-        {/* Live Captured Pages Queue for Session */}
-        <div className="bg-slate-900 rounded-3xl border border-slate-800 p-4 space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-2 text-xs">
-            <span className="font-bold text-slate-200 flex items-center gap-1.5">
-              <Layers className="h-4 w-4 text-purple-400" /> Session Pages ({capturedPages.length})
-            </span>
-            <span className="text-[11px] text-emerald-400 font-mono">Synced to Examiner</span>
-          </div>
-
-          {capturedPages.length === 0 ? (
-            <p className="text-[11px] text-slate-500 text-center py-3 font-medium">
-              No pages captured yet. Point camera at page 1 and tap Capture.
-            </p>
-          ) : (
-            <div className="grid grid-cols-3 gap-2">
-              {capturedPages.map((pg, idx) => (
-                <div key={pg.id || idx} className="relative rounded-xl border border-slate-800 bg-black p-1 space-y-1">
-                  <div className="h-20 overflow-hidden rounded-lg bg-slate-950 flex items-center justify-center">
-                    <img src={pg.imageUrl} alt={`Page ${pg.pageNumber}`} className="max-h-full object-contain" />
-                  </div>
-                  <div className="flex items-center justify-between text-[10px] text-slate-400 px-1 font-mono">
-                    <span>Page {pg.pageNumber}</span>
-                    <button
-                      onClick={() => handleRemovePage(idx)}
-                      className="text-rose-400 hover:text-rose-300"
-                      title="Remove page"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Feedback Banner */}
-        {feedbackMsg && (
-          <div
-            className={`p-3 rounded-2xl border text-xs font-semibold flex items-center justify-between gap-2 ${
-              feedbackMsg.type === "success"
-                ? "bg-emerald-950/80 border-emerald-800 text-emerald-200"
-                : feedbackMsg.type === "error"
-                ? "bg-rose-950/80 border-rose-800 text-rose-200"
-                : "bg-purple-950/80 border-purple-800 text-purple-200"
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              {feedbackMsg.type === "success" ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-              ) : (
-                <AlertCircle className="h-4 w-4 text-rose-400 shrink-0" />
-              )}
-              <span>{feedbackMsg.text}</span>
-            </div>
-            <button onClick={() => setFeedbackMsg(null)} className="text-[10px] font-bold text-slate-400 hover:text-white">
-              Dismiss
-            </button>
-          </div>
-        )}
-      </div>
-    );
-  }
-
   return (
     <ExaminerLayout
-      title="Script Capture"
-      subtitle="Mobile-device-assisted capture system, USB external camera connection, and file upload for examination scripts."
+      title="Script Capture Sensor"
+      subtitle="Real-time document detection sensor with intelligent Examiner QR booklet recognition and automatic multi-page tracking."
     >
       <div className="max-w-4xl mx-auto space-y-5 text-left">
         <canvas ref={canvasRef} className="hidden" />
@@ -950,18 +878,31 @@ export default function ScriptCapture() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
             <div>
               <span className="text-[10px] font-extrabold text-[#5B3E96] uppercase tracking-wider flex items-center gap-1">
-                <Smartphone className="h-3.5 w-3.5" /> Script Capture System
+                <Zap className="h-3.5 w-3.5 text-emerald-600" /> Real-Time Intelligent Capture Sensor
               </span>
               <h2 className="font-serif text-lg font-bold text-slate-900">
-                {isMobileDevice ? "Smartphone Script Capture Viewfinder" : "Main Examiner Script Capture Workspace"}
+                {isMobileDevice ? "Mobile Document Sensor Viewfinder" : "Examiner Script Capture Workspace"}
               </h2>
             </div>
 
-            {/* Device Switcher Override */}
-            <div className="flex items-center gap-2">
+            {/* Sensor Auto-Capture Toggle & Device Switcher */}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant={autoCaptureEnabled ? "default" : "outline"}
+                className={`h-8 text-xs font-bold gap-1.5 ${
+                  autoCaptureEnabled ? "bg-emerald-600 hover:bg-emerald-700 text-white" : "text-slate-600"
+                }`}
+                onClick={() => setAutoCaptureEnabled(!autoCaptureEnabled)}
+              >
+                <Zap className="h-3.5 w-3.5" />
+                Auto-Sensor: {autoCaptureEnabled ? "ON" : "OFF"}
+              </Button>
+
               <Badge variant="outline" className="font-mono text-[10px] bg-slate-50 text-slate-700 font-bold border-slate-300">
                 Session: {sessionId.substring(0, 12)}
               </Badge>
+
               <Button
                 size="sm"
                 variant="ghost"
@@ -969,7 +910,7 @@ export default function ScriptCapture() {
                 onClick={() => setIsMobileDevice(!isMobileDevice)}
               >
                 {isMobileDevice ? <Laptop className="h-3 w-3 mr-1" /> : <Smartphone className="h-3 w-3 mr-1" />}
-                Switch to {isMobileDevice ? "Desktop View" : "Mobile View"}
+                {isMobileDevice ? "Desktop Mode" : "Mobile Mode"}
               </Button>
             </div>
           </div>
@@ -1033,10 +974,10 @@ export default function ScriptCapture() {
             </div>
           </div>
 
-          {/* Paper Type Toggle: QR Paper vs Exercise Book */}
+          {/* Paper Type Toggle & QR Status Indicator */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-700">Script Format:</span>
+              <span className="text-xs font-bold text-slate-700">Script Mode:</span>
               <div className="flex rounded-xl bg-slate-100 p-1 border">
                 <button
                   type="button"
@@ -1045,7 +986,7 @@ export default function ScriptCapture() {
                     captureMode === "qr_paper" ? "bg-[#5B3E96] text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  <QrCode className="h-3.5 w-3.5 inline mr-1" /> QR Answer Booklet
+                  <QrCode className="h-3.5 w-3.5 inline mr-1" /> QR Examiner Booklet
                 </button>
                 <button
                   type="button"
@@ -1054,24 +995,27 @@ export default function ScriptCapture() {
                     captureMode === "exercise_book" ? "bg-[#5B3E96] text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  <FileText className="h-3.5 w-3.5 inline mr-1" /> Exercise Book
+                  <FileText className="h-3.5 w-3.5 inline mr-1" /> Non-QR Document
                 </button>
               </div>
             </div>
 
-            {captureMode === "qr_paper" ? (
+            {isBookletIdentified && bookletStructureInfo && (
+              <Badge className="bg-purple-100 text-[#5B3E96] border border-purple-300 text-xs font-bold px-3 py-1 gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                Examiner Structure: {bookletStructureInfo.totalQuestions} Questions Known
+              </Badge>
+            )}
+
+            {captureMode === "qr_paper" && !isBookletIdentified && (
               <Button
                 size="sm"
                 variant="outline"
                 className="h-8 text-xs font-bold text-[#5B3E96] border-purple-300 hover:bg-purple-100"
                 onClick={handleIdentifyCandidateFromQr}
               >
-                Identify Candidate from QR
+                Simulate QR Booklet Read
               </Button>
-            ) : (
-              <span className="text-xs text-amber-950 font-medium bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
-                Exercise books do not contain QR code. Pages group into ONE script automatically.
-              </span>
             )}
           </div>
 
@@ -1084,261 +1028,35 @@ export default function ScriptCapture() {
         </div>
 
         {/* ========================================================================= */}
-        {/* DESKTOP / MAIN EXAMINER SYSTEM WORKSPACE */}
+        {/* LIVE CAMERA & COMPUTER VISION SENSOR VIEWFINDER */}
         {/* ========================================================================= */}
-        {!isMobileDevice && (
-          <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-5">
-            {/* Capture Option Selector Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-              <div className="space-y-0.5">
-                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
-                  Select Capture Method
-                </span>
-                <h3 className="font-serif font-bold text-base text-slate-900">
-                  Script Capture Options
-                </h3>
-              </div>
-
-              <div className="flex rounded-2xl bg-slate-100 p-1 border border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("qr_pairing")}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-                    activeTab === "qr_pairing"
-                      ? "bg-[#5B3E96] text-white shadow-sm"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  <QrCode className="h-4 w-4" /> QR Code Pairing (Mobile Device)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab("usb_camera");
-                    startCamera(selectedDeviceId);
-                  }}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-                    activeTab === "usb_camera"
-                      ? "bg-[#5B3E96] text-white shadow-sm"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  <Usb className="h-4 w-4" /> USB / External Camera
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab("file_upload");
-                    stopCamera();
-                  }}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-                    activeTab === "file_upload"
-                      ? "bg-[#5B3E96] text-white shadow-sm"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  <Upload className="h-4 w-4" /> File Upload
-                </button>
-              </div>
-            </div>
-
-            {/* TAB 1: QR CODE PAIRING (MOBILE DEVICE ASSISTED) */}
-            {activeTab === "qr_pairing" && (
-              <div className="grid gap-6 md:grid-cols-2 items-center bg-slate-50 p-6 rounded-3xl border border-slate-200">
-                {/* Left: Large Pairing QR Code */}
-                <div className="flex flex-col items-center text-center space-y-3 bg-white p-6 rounded-2xl border border-purple-100 shadow-sm">
-                  <span className="text-xs font-extrabold text-[#5B3E96] uppercase tracking-wider flex items-center gap-1">
-                    <Smartphone className="h-4 w-4 text-[#5B3E96]" /> Scan to Connect Smartphone
-                  </span>
-
-                  <div
-                    className="p-3 bg-white rounded-2xl shadow-md border-2 border-purple-200"
-                    dangerouslySetInnerHTML={{ __html: pairingQrSvg }}
-                  />
-
-                  <div className="space-y-1 max-w-xs">
-                    <p className="text-xs font-bold text-slate-800">
-                      Temporary Mobile Device Session QR
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      Scan this QR code using your smartphone or tablet camera to pair your device as the physical script capture camera.
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2 pt-2 w-full max-w-xs">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-8 text-[11px] font-bold w-full border-purple-200 text-[#5B3E96] hover:bg-purple-50"
-                      onClick={copySessionLinkToClipboard}
-                    >
-                      {copiedLink ? <Check className="h-3.5 w-3.5 mr-1 text-emerald-600" /> : <Copy className="h-3.5 w-3.5 mr-1" />}
-                      {copiedLink ? "Link Copied!" : "Copy Session Link"}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-8 text-[11px] font-bold border-slate-200 text-slate-700 hover:bg-slate-100"
-                      onClick={() => {
-                        window.open(mobileSessionUrl, "_blank");
-                      }}
-                      title="Open mobile session in new tab"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Right: Live Connection & Streaming Status */}
-                <div className="space-y-4">
-                  <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-3">
-                    <div className="flex items-center justify-between border-b pb-2">
-                      <span className="text-xs font-bold text-slate-800">Device Connection Status</span>
-                      <Badge
-                        className={`font-bold text-[10px] ${
-                          isMobileConnected ? "bg-emerald-600 text-white" : "bg-amber-100 text-amber-900 border-amber-300"
-                        }`}
-                      >
-                        {isMobileConnected ? "Mobile Camera Connected" : "Waiting for Pairing..."}
-                      </Badge>
-                    </div>
-
-                    <div className="space-y-2 text-xs text-slate-600">
-                      <div className="flex items-center gap-2">
-                        <CheckCircle2 className={`h-4 w-4 ${isMobileConnected ? "text-emerald-600" : "text-slate-300"}`} />
-                        <span>1. Scan QR code on mobile device</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <CheckCircle2 className={`h-4 w-4 ${isMobileConnected ? "text-emerald-600" : "text-slate-300"}`} />
-                        <span>2. Open secure session URL (no app needed)</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <CheckCircle2 className={`h-4 w-4 ${capturedPages.length > 0 ? "text-emerald-600" : "text-slate-300"}`} />
-                        <span>3. Capture Page 1, Page 2, Page 3 continuously</span>
-                      </div>
-                    </div>
-
-                    {isMobileConnected && (
-                      <div className="p-2.5 bg-emerald-50 rounded-xl border border-emerald-200 text-xs text-emerald-950 font-medium space-y-1">
-                        <p className="font-bold flex items-center gap-1.5 text-emerald-900">
-                          <Smartphone className="h-3.5 w-3.5" /> Connected Device: {mobileDeviceInfo || "Mobile Smartphone"}
-                        </p>
-                        <p className="text-[11px] text-emerald-800">
-                          Captured pages will stream live onto this Examiner screen in real time.
-                        </p>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="p-4 rounded-2xl bg-purple-50/70 border border-purple-200 space-y-2 text-xs">
-                    <p className="font-bold text-[#5B3E96] flex items-center gap-1.5">
-                      <Sparkles className="h-4 w-4" /> Multi-Page Script Guarantee
-                    </p>
-                    <p className="text-slate-700 leading-relaxed text-[11px]">
-                      All pages captured during this session (Page 1 through Page N) will remain grouped as <strong>ONE complete script</strong> for {candidateName || indexNumber || "the active candidate"}.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* TAB 2: USB / EXTERNAL CAMERA CONNECTION */}
-            {activeTab === "usb_camera" && (
-              <div className="bg-slate-950 rounded-3xl p-4 shadow-lg text-white space-y-3">
-                <div className="flex items-center justify-between text-xs text-slate-300 font-bold border-b border-slate-800 pb-2">
-                  <span className="flex items-center gap-2">
-                    <Usb className="h-4 w-4 text-emerald-400" /> USB / External Camera Viewfinder
-                  </span>
-
-                  {videoDevices.length > 0 && (
-                    <select
-                      value={selectedDeviceId}
-                      onChange={(e) => {
-                        setSelectedDeviceId(e.target.value);
-                        if (cameraActive) startCamera(e.target.value);
-                      }}
-                      className="h-7 text-[11px] bg-slate-900 border border-slate-700 rounded px-2 text-slate-200"
-                    >
-                      {videoDevices.map((dev, idx) => (
-                        <option key={dev.deviceId || idx} value={dev.deviceId}>
-                          {dev.label || `Camera ${idx + 1}`}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
-
-                <div className="relative min-h-[280px] bg-black rounded-2xl overflow-hidden flex flex-col items-center justify-center border border-slate-800 p-2">
-                  {cameraActive ? (
-                    <div className="relative w-full h-full flex items-center justify-center">
-                      <video ref={videoRef} autoPlay playsInline className="w-full max-h-[320px] object-cover rounded-xl" />
-                      <div className="absolute inset-6 border-2 border-dashed border-emerald-400/80 rounded-2xl pointer-events-none flex items-center justify-center">
-                        <span className="bg-slate-900/80 text-emerald-300 text-[11px] font-mono px-3 py-1 rounded-full border border-emerald-500/40">
-                          Position paper under USB / external camera
-                        </span>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="text-center p-8 space-y-3 text-slate-400">
-                      <Usb className="h-12 w-12 mx-auto text-purple-400 opacity-80" />
-                      <p className="text-xs font-bold text-slate-200">USB External Camera Ready</p>
-                      <Button
-                        onClick={() => startCamera(selectedDeviceId)}
-                        className="bg-[#5B3E96] hover:bg-[#422D70] text-white text-xs font-bold gap-1.5 rounded-xl"
-                      >
-                        <Video className="h-4 w-4" /> Start USB Camera Feed
-                      </Button>
-                    </div>
-                  )}
-                </div>
-
-                {cameraActive && (
-                  <div className="flex justify-end pt-1">
-                    <Button
-                      onClick={handleCapturePageFrame}
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold gap-1.5 rounded-xl h-10 px-5 shadow-lg"
-                    >
-                      <Camera className="h-4 w-4" /> Capture Page Frame
-                    </Button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* TAB 3: FILE UPLOAD (PDF / JPG / PNG) */}
-            {activeTab === "file_upload" && (
-              <div className="p-8 border-2 border-dashed border-slate-300 rounded-3xl text-center space-y-4 bg-slate-50">
-                <Upload className="h-12 w-12 mx-auto text-[#5B3E96]" />
-                <div className="space-y-1">
-                  <p className="font-bold text-sm text-slate-900">
-                    Upload Pre-Scanned or Photographed Examination Script
-                  </p>
-                  <p className="text-xs text-slate-500 max-w-md mx-auto">
-                    Select PDF document or multiple image files (JPG/PNG). All selected files/pages will be merged as <strong>ONE complete script</strong>.
-                  </p>
-                </div>
-
-                <label className="inline-block cursor-pointer">
-                  <input type="file" accept="image/*,.pdf" multiple onChange={handleFileUpload} className="hidden" />
-                  <span className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#5B3E96] hover:bg-[#422D70] text-white font-bold text-xs shadow-sm transition-all">
-                    <Upload className="h-4 w-4" /> Browse & Select Script Files
-                  </span>
-                </label>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ========================================================================= */}
-        {/* SMARTPHONE / TABLET MOBILE CAPTURE VIEWFINDER */}
-        {/* Opens automatically when on smartphone/tablet without needing pairing QR */}
-        {/* ========================================================================= */}
-        {isMobileDevice && (
-          <div className="bg-slate-950 rounded-3xl border border-slate-800 p-4 shadow-lg text-white space-y-3">
-            <div className="flex items-center justify-between text-xs text-slate-300 font-bold border-b border-slate-800 pb-2">
+        {(isMobileDevice || activeTab === "usb_camera") && (
+          <div className="bg-slate-950 rounded-3xl border border-slate-800 p-4 shadow-xl text-white space-y-3">
+            <div className="flex flex-wrap items-center justify-between text-xs text-slate-300 font-bold border-b border-slate-800 pb-2 gap-2">
               <span className="flex items-center gap-2">
-                <Camera className="h-4 w-4 text-emerald-400" /> Mobile Script Capture Viewfinder
+                <Camera className="h-4 w-4 text-emerald-400" /> Real-time Sensor Camera Feed
               </span>
+
+              {/* Real-time Sensor Metric Chips */}
+              {sensorStatus && cameraActive && (
+                <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono">
+                  <span className={`px-2 py-0.5 rounded-full flex items-center gap-1 border ${
+                    sensorStatus.isFocused ? "bg-emerald-950 text-emerald-300 border-emerald-700" : "bg-amber-950 text-amber-300 border-amber-700"
+                  }`}>
+                    <Focus className="h-3 w-3" /> Focus: {sensorStatus.focusScore}%
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-full flex items-center gap-1 border ${
+                    sensorStatus.isGoodLighting ? "bg-emerald-950 text-emerald-300 border-emerald-700" : "bg-rose-950 text-rose-300 border-rose-700"
+                  }`}>
+                    <Sun className="h-3 w-3" /> Lux: {sensorStatus.brightness}
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-full flex items-center gap-1 border ${
+                    sensorStatus.isStable ? "bg-emerald-950 text-emerald-300 border-emerald-700" : "bg-amber-950 text-amber-300 border-amber-700"
+                  }`}>
+                    <Activity className="h-3 w-3" /> {sensorStatus.isStable ? "Stable" : "Motion"}
+                  </span>
+                </div>
+              )}
 
               {videoDevices.length > 0 && (
                 <select
@@ -1358,14 +1076,54 @@ export default function ScriptCapture() {
               )}
             </div>
 
-            {/* Active Working Image Review OR Camera Feed */}
-            <div className="relative min-h-[280px] bg-black rounded-2xl overflow-hidden flex flex-col items-center justify-center border border-slate-800 p-2">
+            {/* Viewfinder Frame with Visual Detection Overlay */}
+            <div className="relative min-h-[300px] bg-black rounded-2xl overflow-hidden flex flex-col items-center justify-center border border-slate-800 p-2">
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                className={cameraActive && !currentWorkingImage ? "w-full max-h-[340px] object-cover rounded-xl" : "hidden"}
+              />
+
+              {/* Real-time Document Bounds Overlay Canvas */}
+              <canvas
+                ref={overlayCanvasRef}
+                className={cameraActive && !currentWorkingImage ? "absolute inset-0 w-full h-full pointer-events-none z-10" : "hidden"}
+              />
+
+              {/* Dynamic Live Sensor Guidance Banner */}
+              {cameraActive && !currentWorkingImage && sensorStatus && (
+                <div className="absolute bottom-4 left-4 right-4 z-20 flex items-center justify-between bg-slate-950/85 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-slate-700 text-xs shadow-lg">
+                  <div className="flex items-center gap-2">
+                    <span className={`h-2.5 w-2.5 rounded-full ${
+                      sensorStatus.hasDocument && sensorStatus.isFocused && sensorStatus.isStable ? "bg-emerald-400 animate-pulse" : "bg-amber-400"
+                    }`} />
+                    <span className="font-semibold text-slate-100">{sensorStatus.statusMessage}</span>
+                  </div>
+
+                  {isWaitingForPageFlip ? (
+                    <Badge className="bg-purple-900 text-purple-200 border-purple-500 text-[10px] animate-pulse">
+                      Flip to Next Page...
+                    </Badge>
+                  ) : sensorCountdown !== null ? (
+                    <Badge className="bg-emerald-600 text-white font-bold text-[10px] animate-bounce">
+                      Auto-Capturing...
+                    </Badge>
+                  ) : (
+                    <span className="text-[10px] text-slate-400 font-mono">
+                      Quality: {sensorStatus.overallQuality}%
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* Working Image Retake Preview Mode */}
               {currentWorkingImage ? (
-                <div className="w-full flex flex-col items-center space-y-3">
+                <div className="w-full flex flex-col items-center space-y-3 z-30">
                   <div className="relative max-h-[320px] overflow-hidden flex items-center justify-center rounded-xl bg-slate-900 border border-slate-700 w-full p-2">
                     <img
                       src={currentWorkingImage}
-                      alt="Captured Page Frame"
+                      alt="Captured Frame"
                       style={{
                         transform: `rotate(${rotationAngle}deg)`,
                         filter:
@@ -1380,7 +1138,7 @@ export default function ScriptCapture() {
                       className="max-h-[300px] object-contain transition-all"
                     />
                     <Badge className="absolute top-3 left-3 bg-[#5B3E96] text-white font-bold text-[10px]">
-                      {selectedPageIndex !== null ? `Retaking Page ${selectedPageIndex + 1}` : `New Page Frame`}
+                      {selectedPageIndex !== null ? `Retaking Page ${selectedPageIndex + 1}` : `Page ${capturedPages.length + 1} Review`}
                     </Badge>
                   </div>
 
@@ -1420,63 +1178,52 @@ export default function ScriptCapture() {
                         className="h-7 text-[10px] font-bold px-2 text-slate-300"
                         onClick={() => setRotationAngle((r) => (r + 90) % 360)}
                       >
-                        <RotateCw className="h-3 w-3 mr-1" /> Rotate 90°
+                        <RotateCw className="h-3 w-3 mr-1" /> Rotate
                       </Button>
                       <Button
                         size="sm"
                         className="h-8 text-[11px] font-bold px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl"
                         onClick={processAndAddCurrentPage}
                       >
-                        <Plus className="h-3.5 w-3.5 mr-1" />
-                        {selectedPageIndex !== null ? `Save Retaken Page ${selectedPageIndex + 1}` : `Add Page ${capturedPages.length + 1}`}
+                        <Plus className="h-3.5 w-3.5 mr-1" /> Save Page Frame
                       </Button>
                     </div>
                   </div>
                 </div>
-              ) : cameraActive ? (
-                <div className="relative w-full h-full flex items-center justify-center">
-                  <video ref={videoRef} autoPlay playsInline className="w-full max-h-[320px] object-cover rounded-xl" />
-                  <div className="absolute inset-6 border-2 border-dashed border-emerald-400/80 rounded-2xl pointer-events-none flex items-center justify-center">
-                    <span className="bg-slate-900/80 text-emerald-300 text-[11px] font-mono px-3 py-1 rounded-full border border-emerald-500/40">
-                      Position student answer script inside frame
-                    </span>
-                  </div>
-                </div>
-              ) : (
+              ) : !cameraActive ? (
                 <div className="text-center p-8 space-y-3 text-slate-400">
                   <Camera className="h-12 w-12 mx-auto text-purple-400 opacity-80" />
                   <div className="space-y-1">
-                    <p className="text-xs font-bold text-slate-200">Mobile Device Camera Ready</p>
+                    <p className="text-xs font-bold text-slate-200">Real-Time Sensor Ready</p>
                     <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
-                      Tap <strong className="text-emerald-400">Start Mobile Camera</strong> to capture script pages continuously.
+                      Start sensor camera feed to automatically track document boundaries and capture pages.
                     </p>
                   </div>
-                </div>
-              )}
-            </div>
-
-            {/* Camera Actions */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-              <div className="flex flex-wrap items-center gap-2">
-                {!cameraActive ? (
                   <Button
                     onClick={() => startCamera(selectedDeviceId)}
-                    className="bg-[#5B3E96] hover:bg-[#422D70] text-white text-xs font-bold gap-1.5 rounded-xl h-10 px-4"
+                    className="bg-[#5B3E96] hover:bg-[#422D70] text-white text-xs font-bold gap-1.5 rounded-xl px-5 h-9"
                   >
-                    <Video className="h-4 w-4" /> Start Mobile Camera
+                    <Video className="h-4 w-4" /> Start Sensor Camera Feed
                   </Button>
-                ) : (
+                </div>
+              ) : null}
+            </div>
+
+            {/* Manual Shutter Override & Actions */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2">
+                {cameraActive && !currentWorkingImage && (
                   <Button
                     onClick={handleCapturePageFrame}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold gap-1.5 rounded-xl h-10 px-5 shadow-lg"
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-2 rounded-xl h-10 px-5 shadow-lg"
                   >
-                    <Camera className="h-4 w-4" /> Capture Page Frame
+                    <Camera className="h-4 w-4" /> Capture Manual Snapshot
                   </Button>
                 )}
 
                 <label className="cursor-pointer">
                   <input type="file" accept="image/*,.pdf" multiple onChange={handleFileUpload} className="hidden" />
-                  <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 transition-colors">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 transition-colors">
                     <Upload className="h-3.5 w-3.5 text-blue-400" /> Files
                   </span>
                 </label>
@@ -1516,9 +1263,166 @@ export default function ScriptCapture() {
           </div>
         )}
 
-        {/* ========================================================================= */}
+        {/* DESKTOP WORKSPACE PAIRING TAB & FILE UPLOAD OPTIONS */}
+        {!isMobileDevice && (
+          <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+              <div className="space-y-0.5">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                  Desktop Connection Options
+                </span>
+                <h3 className="font-serif font-bold text-base text-slate-900">
+                  Script Capture Methods
+                </h3>
+              </div>
+
+              <div className="flex rounded-2xl bg-slate-100 p-1 border border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("qr_pairing")}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                    activeTab === "qr_pairing" ? "bg-[#5B3E96] text-white shadow-sm" : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <QrCode className="h-4 w-4" /> QR Mobile Sensor Pairing
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("usb_camera");
+                    startCamera(selectedDeviceId);
+                  }}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                    activeTab === "usb_camera" ? "bg-[#5B3E96] text-white shadow-sm" : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <Usb className="h-4 w-4" /> USB / External Sensor
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("file_upload");
+                    stopCamera();
+                  }}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                    activeTab === "file_upload" ? "bg-[#5B3E96] text-white shadow-sm" : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <Upload className="h-4 w-4" /> File Upload
+                </button>
+              </div>
+            </div>
+
+            {activeTab === "qr_pairing" && (
+              <div className="grid gap-6 md:grid-cols-2 items-center bg-slate-50 p-6 rounded-3xl border border-slate-200">
+                <div className="flex flex-col items-center text-center space-y-3 bg-white p-6 rounded-2xl border border-purple-100 shadow-sm">
+                  <span className="text-xs font-extrabold text-[#5B3E96] uppercase tracking-wider flex items-center gap-1">
+                    <Smartphone className="h-4 w-4 text-[#5B3E96]" /> Scan to Pair Mobile Camera Sensor
+                  </span>
+
+                  <div
+                    className="p-3 bg-white rounded-2xl shadow-md border-2 border-purple-200"
+                    dangerouslySetInnerHTML={{ __html: pairingQrSvg }}
+                  />
+
+                  <div className="space-y-1 max-w-xs">
+                    <p className="text-xs font-bold text-slate-800">
+                      Temporary Sensor Pairing QR Code
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Scan this code with any smartphone or tablet to use its camera as a live real-time capture sensor.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-2 w-full max-w-xs">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 text-[11px] font-bold w-full border-purple-200 text-[#5B3E96] hover:bg-purple-50"
+                      onClick={copySessionLinkToClipboard}
+                    >
+                      {copiedLink ? <Check className="h-3.5 w-3.5 mr-1 text-emerald-600" /> : <Copy className="h-3.5 w-3.5 mr-1" />}
+                      {copiedLink ? "Link Copied!" : "Copy Session Link"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 text-[11px] font-bold border-slate-200 text-slate-700 hover:bg-slate-100"
+                      onClick={() => window.open(mobileSessionUrl, "_blank")}
+                      title="Open mobile session in new tab"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-3">
+                    <div className="flex items-center justify-between border-b pb-2">
+                      <span className="text-xs font-bold text-slate-800">Sensor Session Status</span>
+                      <Badge
+                        className={`font-bold text-[10px] ${
+                          isMobileConnected ? "bg-emerald-600 text-white" : "bg-amber-100 text-amber-900 border-amber-300"
+                        }`}
+                      >
+                        {isMobileConnected ? "Mobile Sensor Connected" : "Waiting for Pairing..."}
+                      </Badge>
+                    </div>
+
+                    <div className="space-y-2 text-xs text-slate-600">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className={`h-4 w-4 ${isMobileConnected ? "text-emerald-600" : "text-slate-300"}`} />
+                        <span>1. Scan QR code on mobile camera</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className={`h-4 w-4 ${isMobileConnected ? "text-emerald-600" : "text-slate-300"}`} />
+                        <span>2. Real-time vision sensor activates automatically</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className={`h-4 w-4 ${capturedPages.length > 0 ? "text-emerald-600" : "text-slate-300"}`} />
+                        <span>3. Captured pages stream live onto desktop screen</span>
+                      </div>
+                    </div>
+
+                    {isMobileConnected && (
+                      <div className="p-2.5 bg-emerald-50 rounded-xl border border-emerald-200 text-xs text-emerald-950 font-medium space-y-1">
+                        <p className="font-bold flex items-center gap-1.5 text-emerald-900">
+                          <Smartphone className="h-3.5 w-3.5" /> Sensor Device: {mobileDeviceInfo || "Mobile Camera Sensor"}
+                        </p>
+                        <p className="text-[11px] text-emerald-800">
+                          Captured pages stream in real time and link to active examination.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === "file_upload" && (
+              <div className="p-8 border-2 border-dashed border-slate-300 rounded-3xl text-center space-y-4 bg-slate-50">
+                <Upload className="h-12 w-12 mx-auto text-[#5B3E96]" />
+                <div className="space-y-1">
+                  <p className="font-bold text-sm text-slate-900">
+                    Upload Scanned or Photographed Script Files
+                  </p>
+                  <p className="text-xs text-slate-500 max-w-md mx-auto">
+                    Select PDF document or image files. All pages will be linked to the identified candidate examination script.
+                  </p>
+                </div>
+
+                <label className="inline-block cursor-pointer">
+                  <input type="file" accept="image/*,.pdf" multiple onChange={handleFileUpload} className="hidden" />
+                  <span className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#5B3E96] hover:bg-[#422D70] text-white font-bold text-xs shadow-sm transition-all">
+                    <Upload className="h-4 w-4" /> Browse & Select Files
+                  </span>
+                </label>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* CONTINUOUS MULTI-PAGE SCRIPT BOOKLET QUEUE */}
-        {/* ========================================================================= */}
         <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b pb-3">
             <div>
@@ -1543,7 +1447,7 @@ export default function ScriptCapture() {
               <FileText className="h-8 w-8 mx-auto text-slate-300" />
               <p className="text-xs font-bold text-slate-600">No pages captured for this candidate script yet</p>
               <p className="text-[11px] text-slate-400">
-                Capture page 1, page 2, page 3 continuously. All pages remain grouped under ONE script record.
+                Point camera sensor at page 1. Sensor detects boundaries and auto-captures pages in sequence.
               </p>
             </div>
           ) : (
