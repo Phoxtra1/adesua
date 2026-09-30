@@ -156,82 +156,145 @@ export default function ScriptCapture() {
     return generateQrSvg(mobileSessionUrl, 260);
   }, [mobileSessionUrl]);
 
-  // Real-time Session Sync Broadcaster/Receiver
+  // Real-time Session Sync: same-device tabs (BroadcastChannel/storage) + cross-device (Cloud realtime)
+  const remoteChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const remoteReadyRef = useRef(false);
+  const sentPageIdsRef = useRef<Set<string>>(new Set());
+  const pageImageCacheRef = useRef<Map<string, string>>(new Map());
+  const lastPayloadRef = useRef<SessionDataPayload | null>(null);
+
+  const applyIncoming = (data: SessionDataPayload) => {
+    if (!data || data.sessionId !== sessionId) return;
+    if (data.pages) {
+      const cache = pageImageCacheRef.current;
+      const pages = data.pages.map((p) => {
+        if (p.imageUrl) cache.set(p.id, p.imageUrl);
+        return { ...p, imageUrl: p.imageUrl || cache.get(p.id) || "" };
+      });
+      pages.forEach((p) => sentPageIdsRef.current.add(p.id));
+      setCapturedPages(pages);
+    }
+    if (data.candidateName) setCandidateName(data.candidateName);
+    if (data.indexNumber) setIndexNumber(data.indexNumber);
+    if (data.selectedCandidateId) setSelectedCandidateId(data.selectedCandidateId);
+    if (data.subject) setSessionSubject(data.subject);
+    if (data.captureMode) setCaptureMode(data.captureMode);
+    if (data.status === "connected" || (data.deviceInfo && data.deviceInfo !== "Desktop Session")) {
+      setIsMobileConnected(true);
+      if (data.deviceInfo) setMobileDeviceInfo(data.deviceInfo);
+    }
+    if (data.status === "completed") {
+      setFeedbackMsg({ type: "success", text: `✅ Script completed and submitted to Marking!` });
+    }
+  };
+
   useEffect(() => {
     if (typeof window === "undefined") return;
+    sentPageIdsRef.current = new Set();
 
     try {
       const channel = new BroadcastChannel("adesua_script_capture_channel");
       broadcastChannelRef.current = channel;
-
-      channel.onmessage = (event) => {
-        const data = event.data as SessionDataPayload;
-        if (data && data.sessionId === sessionId) {
-          if (data.pages) setCapturedPages(data.pages);
-          if (data.candidateName) setCandidateName(data.candidateName);
-          if (data.indexNumber) setIndexNumber(data.indexNumber);
-          if (data.selectedCandidateId) setSelectedCandidateId(data.selectedCandidateId);
-          if (data.subject) setSessionSubject(data.subject);
-          if (data.captureMode) setCaptureMode(data.captureMode);
-          if (data.status === "connected" || data.deviceInfo) {
-            setIsMobileConnected(true);
-            if (data.deviceInfo) setMobileDeviceInfo(data.deviceInfo);
-          }
-          if (data.status === "completed") {
-            setFeedbackMsg({
-              type: "success",
-              text: `✅ Script completed on mobile device and submitted to Marking!`,
-            });
-          }
-        }
-      };
+      channel.onmessage = (event) => applyIncoming(event.data as SessionDataPayload);
     } catch (err) {
       console.warn("BroadcastChannel not supported in environment:", err);
     }
 
-    // Storage event listener fallback for cross-tab or mobile sync
     const handleStorageChange = (e: StorageEvent) => {
       if (e.key === `adesua_script_session_${sessionId}` && e.newValue) {
-        try {
-          const data: SessionDataPayload = JSON.parse(e.newValue);
-          if (data.pages) setCapturedPages(data.pages);
-          if (data.candidateName) setCandidateName(data.candidateName);
-          if (data.indexNumber) setIndexNumber(data.indexNumber);
-          if (data.subject) setSessionSubject(data.subject);
-          if (data.status === "connected" || data.deviceInfo) {
-            setIsMobileConnected(true);
-            if (data.deviceInfo) setMobileDeviceInfo(data.deviceInfo);
-          }
-        } catch {}
+        try { applyIncoming(JSON.parse(e.newValue)); } catch {}
       }
     };
-
     window.addEventListener("storage", handleStorageChange);
 
-    // Initial load from localStorage if session exists
     const stored = localStorage.getItem(`adesua_script_session_${sessionId}`);
     if (stored) {
-      try {
-        const data: SessionDataPayload = JSON.parse(stored);
-        if (data.pages) setCapturedPages(data.pages);
-        if (data.candidateName) setCandidateName(data.candidateName);
-        if (data.indexNumber) setIndexNumber(data.indexNumber);
-        if (data.status === "connected") setIsMobileConnected(true);
-      } catch {}
+      try { applyIncoming(JSON.parse(stored)); } catch {}
     }
+
+    // Cross-device realtime channel keyed by session ID
+    const remote = supabase.channel(`script-capture-${sessionId}`, { config: { broadcast: { self: false, ack: true } } });
+    remote
+      .on("broadcast", { event: "page" }, ({ payload }) => {
+        if (payload?.id && payload?.imageUrl) {
+          pageImageCacheRef.current.set(payload.id, payload.imageUrl);
+          setCapturedPages((prev) => prev.map((p) => (p.id === payload.id ? { ...p, imageUrl: payload.imageUrl } : p)));
+        }
+      })
+      .on("broadcast", { event: "state" }, ({ payload }) => applyIncoming(payload as SessionDataPayload))
+      .on("broadcast", { event: "hello" }, () => {
+        // A new device joined: resend full state including every page image
+        sentPageIdsRef.current = new Set();
+        if (lastPayloadRef.current) void pushRemote(lastPayloadRef.current);
+      })
+      .subscribe((status) => {
+        remoteReadyRef.current = status === "SUBSCRIBED";
+        if (status === "SUBSCRIBED") {
+          void remote.send({ type: "broadcast", event: "hello", payload: { at: Date.now() } });
+          if (isMobileDevice && sessionFromUrl) {
+            setIsMobileConnected(true);
+            syncSessionToRemote(capturedPages, "connected");
+          }
+        }
+      });
+    remoteChannelRef.current = remote;
 
     return () => {
       if (broadcastChannelRef.current) broadcastChannelRef.current.close();
       window.removeEventListener("storage", handleStorageChange);
+      remoteReadyRef.current = false;
+      void supabase.removeChannel(remote);
+      remoteChannelRef.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
 
-  // Dispatch session state updates to storage and channel
+  const shrinkImage = (dataUrl: string): Promise<string> =>
+    new Promise((resolve) => {
+      if (!dataUrl.startsWith("data:image")) return resolve(dataUrl);
+      const img = new Image();
+      img.onload = () => {
+        const max = 1400;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        c.getContext("2d")?.drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL("image/jpeg", 0.72));
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    });
+
+  const pushRemote = async (payload: SessionDataPayload) => {
+    const remote = remoteChannelRef.current;
+    if (!remote || !remoteReadyRef.current) return;
+    try {
+      // Send new page images one at a time (keeps each message small), then lightweight state
+      for (const p of payload.pages) {
+        if (!sentPageIdsRef.current.has(p.id) && p.imageUrl) {
+          const img = await shrinkImage(p.imageUrl);
+          await remote.send({ type: "broadcast", event: "page", payload: { id: p.id, imageUrl: img } });
+          sentPageIdsRef.current.add(p.id);
+        }
+      }
+      await remote.send({
+        type: "broadcast",
+        event: "state",
+        payload: { ...payload, pages: payload.pages.map((p) => ({ ...p, imageUrl: "" })) },
+      });
+    } catch (err) {
+      console.warn("Cross-device sync failed:", err);
+    }
+  };
+
+  // Dispatch session state updates to storage, local channel and remote devices
   const syncSessionToRemote = (updatedPages: CapturedPageItem[], statusOverride?: "waiting" | "connected" | "completed") => {
     const payload: SessionDataPayload = {
       sessionId,
       examId: activeExam?.id || "",
       candidateId: selectedCandidateId,
+      selectedCandidateId,
       candidateName,
       indexNumber,
       subject: sessionSubject || activeExam?.subject || "",
@@ -240,25 +303,18 @@ export default function ScriptCapture() {
       status: statusOverride || (isMobileConnected ? "connected" : "waiting"),
       updatedAt: Date.now(),
       deviceInfo: isMobileDevice ? (navigator.userAgent.includes("iPhone") ? "iPhone Camera" : "Android Smartphone Camera") : "Desktop Session",
-    };
+    } as SessionDataPayload;
+    lastPayloadRef.current = payload;
+    updatedPages.forEach((p) => p.imageUrl && pageImageCacheRef.current.set(p.id, p.imageUrl));
 
     try {
       localStorage.setItem(`adesua_script_session_${sessionId}`, JSON.stringify(payload));
-      if (broadcastChannelRef.current) {
-        broadcastChannelRef.current.postMessage(payload);
-      }
-    } catch (err) {
-      console.warn("Could not sync session storage:", err);
+    } catch {
+      // Storage quota exceeded with large images — realtime channels still carry the data
     }
+    try { broadcastChannelRef.current?.postMessage(payload); } catch {}
+    void pushRemote(payload);
   };
-
-  // If mobile device connects to a desktop session, notify desktop
-  useEffect(() => {
-    if (isMobileDevice && sessionFromUrl) {
-      setIsMobileConnected(true);
-      syncSessionToRemote(capturedPages, "connected");
-    }
-  }, [isMobileDevice, sessionFromUrl]);
 
   // Camera Enumerate Video Devices
   useEffect(() => {
