@@ -35,9 +35,16 @@ export function ExaminerGuard({
     return <ExaminerComingSoon />;
   }
 
+  // Mobile pairing session check via QR URL (e.g. /examiner/capture?session=sess_1234&mode=mobile)
+  const isCaptureSessionScan = location.search.includes("session=");
+
   // 2. Unauthenticated Examiner Access -> Render Examiner Login & Self-Service Registration
-  if (!currentExaminer) {
+  if (!currentExaminer && !allowUnauthenticated && !isCaptureSessionScan) {
     return <ExaminerAuth />;
+  }
+
+  if (isCaptureSessionScan) {
+    return <>{children}</>;
   }
 
   // 3. Suspended Account Check
