@@ -1,5 +1,6 @@
 import React, { useState, useRef } from "react";
-import type { ExamCandidate, Examination, ExaminationPaperConfig, ExamQuestion } from "@/lib/types";
+import type { ExamCandidate, ExamQuestion } from "@/lib/types";
+import type { Examination, ExaminationPaperConfig } from "@/lib/examinerStore";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";

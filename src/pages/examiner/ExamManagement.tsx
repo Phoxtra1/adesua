@@ -29,6 +29,20 @@ import {
   UserPlus,
 } from "lucide-react";
 
+type OptionStyle = "alpha" | "numeric" | "roman";
+const ROMAN = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"];
+function optionKey(idx: number, style: OptionStyle): string {
+  if (style === "numeric") return String(idx + 1);
+  if (style === "roman") return ROMAN[idx] || String(idx + 1);
+  let n = idx, s = "";
+  do { s = String.fromCharCode(65 + (n % 26)) + s; n = Math.floor(n / 26) - 1; } while (n >= 0);
+  return s;
+}
+function freshOptions() {
+  const t = Date.now();
+  return [0, 1, 2, 3].map((i) => ({ id: `o${t}${i}`, text: "" }));
+}
+
 export default function ExamManagement() {
   const currentExaminer = useExaminer((s) => s.currentExaminer);
   const currentOrg = useExaminer((s) => s.currentOrganization);
@@ -78,11 +92,9 @@ export default function ExamManagement() {
   const [qScheme, setQScheme] = useState("");
   const [qRubrics, setQRubrics] = useState("");
   // Objective fields
-  const [optA, setOptA] = useState("");
-  const [optB, setOptB] = useState("");
-  const [optC, setOptC] = useState("");
-  const [optD, setOptD] = useState("");
-  const [correctOpt, setCorrectOpt] = useState("A");
+  const [objOptions, setObjOptions] = useState<{ id: string; text: string }[]>(freshOptions);
+  const [optStyle, setOptStyle] = useState<OptionStyle>("alpha");
+  const [correctIdx, setCorrectIdx] = useState(0);
   const [objInstructions, setObjInstructions] = useState("Circle or select the correct option for each question.");
   // Theory fields
   const [subQText, setSubQText] = useState("(a) State the main formula (2 marks)\n(b) Solve for x giving your answer to 2 decimal places (8 marks)");
@@ -172,31 +184,38 @@ export default function ExamManagement() {
         return { id: `SUB-${idx + 1}`, label, text: text || l, maxMarks: m };
       });
 
+    let finalOptions: { key: string; text: string }[] | undefined;
+    let correctKey: string | undefined;
+    if (qType === "objective") {
+      const filled = objOptions.map((o, i) => ({ ...o, origIdx: i })).filter((o) => o.text.trim().length > 0);
+      if (filled.length < 2) { setActionError("Add at least two answer options."); return; }
+      if (!filled.some((o) => o.origIdx === correctIdx)) { setActionError("Tick the correct answer (it must have text)."); return; }
+      finalOptions = filled.map((o, i) => ({ key: optionKey(i, optStyle), text: o.text.trim() }));
+      correctKey = finalOptions[filled.findIndex((o) => o.origIdx === correctIdx)].key;
+    }
+
     try {
+      setActionError(null);
       await addQuestionsToExam(selectedExamId, [
         {
           type: qType,
           title: qTitle,
           maxMarks: Number(qMaxMarks) || (qType === "objective" ? 1 : 10),
-          markingScheme: qScheme || (qType === "objective" ? `Correct option: ${correctOpt}` : "Standard theory scheme"),
+          markingScheme: qScheme || (qType === "objective" ? `Correct option: ${correctKey}` : "Standard theory scheme"),
           rubrics: qRubrics ? qRubrics.split("\n").filter((r) => r.trim().length > 0) : [],
-          options: qType === "objective" ? [
-            { key: "A", text: optA },
-            { key: "B", text: optB },
-            { key: "C", text: optC },
-            { key: "D", text: optD },
-          ].filter(o => o.text.trim().length > 0) : undefined,
-          correctOption: qType === "objective" ? correctOpt : undefined,
+          options: finalOptions,
+          correctOption: correctKey,
           subQuestions: qType === "theory" && parsedSubQs.length > 0 ? parsedSubQs : undefined,
           sectionInstructions: qType === "objective" ? objInstructions : theoryInstructions,
         },
       ]);
 
-      setQuestionDialogOpen(false);
+      // Keep the form open for the next question, ready for consistent entry
       setQTitle("");
       setQScheme("");
       setQRubrics("");
-      setOptA(""); setOptB(""); setOptC(""); setOptD("");
+      setObjOptions(freshOptions());
+      setCorrectIdx(0);
     } catch (error: any) { setActionError(error?.message || "The question could not be saved."); }
   };
 
@@ -533,35 +552,70 @@ export default function ExamManagement() {
 
                 {qType === "objective" ? (
                   <>
-                    <div className="space-y-1">
-                      <Label className="font-bold">Option A</Label>
-                      <Input value={optA} onChange={(e) => setOptA(e.target.value)} placeholder="Option A text" required />
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="font-bold">Option B</Label>
-                      <Input value={optB} onChange={(e) => setOptB(e.target.value)} placeholder="Option B text" required />
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="font-bold">Option C</Label>
-                      <Input value={optC} onChange={(e) => setOptC(e.target.value)} placeholder="Option C text" />
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="font-bold">Option D</Label>
-                      <Input value={optD} onChange={(e) => setOptD(e.target.value)} placeholder="Option D text" />
-                    </div>
-
-                    <div className="space-y-1">
-                      <Label className="font-bold">Correct Option</Label>
-                      <select
-                        value={correctOpt}
-                        onChange={(e) => setCorrectOpt(e.target.value)}
-                        className="w-full h-9 rounded-md border px-3 text-xs font-bold bg-white"
-                      >
-                        <option value="A">Option A</option>
-                        <option value="B">Option B</option>
-                        <option value="C">Option C</option>
-                        <option value="D">Option D</option>
-                      </select>
+                    <div className="space-y-2 sm:col-span-2 rounded-xl border bg-white p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Label className="font-bold">Answer Options ({objOptions.length})</Label>
+                        <div className="flex items-center gap-1">
+                          <span className="text-[10px] text-slate-500">Numbering:</span>
+                          {(["alpha", "numeric", "roman"] as const).map((s) => (
+                            <button
+                              key={s}
+                              type="button"
+                              onClick={() => setOptStyle(s)}
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${optStyle === s ? "bg-[#5B3E96] text-white" : "text-slate-600"}`}
+                            >
+                              {s === "alpha" ? "A, B, C" : s === "numeric" ? "1, 2, 3" : "i, ii, iii"}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <p className="text-[10px] text-slate-500">Tick the circle beside the correct answer.</p>
+                      {objOptions.map((opt, idx) => {
+                        const key = optionKey(idx, optStyle);
+                        return (
+                          <div key={opt.id} className="flex items-center gap-2">
+                            <input
+                              type="radio"
+                              name="correct-option"
+                              checked={correctIdx === idx}
+                              onChange={() => setCorrectIdx(idx)}
+                              className="h-4 w-4 accent-[#5B3E96]"
+                              aria-label={`Mark option ${key} correct`}
+                            />
+                            <span className="w-7 font-mono font-bold text-slate-700">{key}.</span>
+                            <Input
+                              value={opt.text}
+                              onChange={(e) => setObjOptions((prev) => prev.map((o) => (o.id === opt.id ? { ...o, text: e.target.value } : o)))}
+                              placeholder={`Option ${idx + 1}`}
+                              className="h-9"
+                            />
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-8 px-2 text-rose-600"
+                              disabled={objOptions.length <= 2}
+                              onClick={() => {
+                                setObjOptions((prev) => prev.filter((o) => o.id !== opt.id));
+                                setCorrectIdx((c) => (c === idx ? 0 : c > idx ? c - 1 : c));
+                              }}
+                            >
+                              ✕
+                            </Button>
+                          </div>
+                        );
+                      })}
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <Button type="button" size="sm" variant="outline" className="h-8 text-xs font-bold" onClick={() => setObjOptions((p) => [...p, { id: `o${Date.now()}`, text: "" }])}>
+                          + Add option
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => setObjOptions((p) => [...p, { id: `o${Date.now()}`, text: "All of the above" }])}>
+                          + "All of the above"
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => setObjOptions((p) => [...p, { id: `o${Date.now()}`, text: "None of the above" }])}>
+                          + "None of the above"
+                        </Button>
+                      </div>
                     </div>
 
                     <div className="space-y-1">
