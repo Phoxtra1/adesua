@@ -48,7 +48,7 @@ export function ExaminerGuard({
   }
 
   // 3. Suspended Account Check
-  if (currentExaminer.status === "suspended") {
+  if (currentExaminer && currentExaminer.status === "suspended") {
     return (
       <div className="min-h-screen bg-[#FAF6F0] flex flex-col items-center justify-center p-6 text-center">
         <div className="max-w-md w-full rounded-3xl border border-rose-200 bg-white p-8 shadow-md space-y-4">
@@ -65,7 +65,7 @@ export function ExaminerGuard({
   }
 
   // 4. Role Authorization Check
-  if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(currentExaminer.role)) {
+  if (currentExaminer && allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(currentExaminer.role)) {
     return (
       <div className="min-h-screen bg-[#FAF6F0] flex flex-col items-center justify-center p-6 text-center">
         <div className="max-w-md w-full rounded-3xl border border-amber-200 bg-white p-8 shadow-md space-y-4">

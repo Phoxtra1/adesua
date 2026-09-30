@@ -145,7 +145,7 @@ export function ExaminerLayout({
       )}
 
       {/* Sidebar Navigation */}
-      <aside className={`fixed md:static inset-y-0 left-0 z-50 w-64 bg-[#0F172A] text-slate-100 flex flex-col justify-between p-4 shadow-xl shrink-0 transition-transform duration-200 md:translate-x-0 ${
+      <aside className={`fixed md:static inset-y-0 left-0 z-50 w-64 bg-[#0F172A] text-slate-100 flex flex-col justify-between p-4 shadow-xl shrink-0 overflow-y-auto max-h-screen transition-transform duration-200 md:translate-x-0 ${
         mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
       }`}>
         <div className="space-y-6">
@@ -275,9 +275,9 @@ export function ExaminerLayout({
           <Button
             variant="ghost"
             onClick={handleLogout}
-            className="w-full text-slate-400 hover:text-rose-400 hover:bg-slate-900 text-xs font-bold flex items-center justify-start gap-2 py-2.5 rounded-xl"
+            className="w-full text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 bg-slate-900/60 border border-rose-900/40 text-xs font-bold flex items-center justify-start gap-2 py-2.5 px-3 rounded-xl transition-colors shadow-xs"
           >
-            <LogOut className="h-4 w-4" />
+            <LogOut className="h-4 w-4 text-rose-400" />
             <span>Sign Out</span>
           </Button>
         </div>
@@ -306,6 +306,16 @@ export function ExaminerLayout({
           <div className="flex items-center gap-3">
             <Button variant="outline" size="icon" onClick={toggleTheme} title={isDark ? "Use light examiner theme" : "Use dark examiner theme"} className="h-9 w-9">
               {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleLogout}
+              className="md:hidden text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-bold flex items-center gap-1.5 h-9 px-3"
+              title="Sign Out"
+            >
+              <LogOut className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
+              <span className="hidden sm:inline">Sign Out</span>
             </Button>
             {actions}
           </div>
