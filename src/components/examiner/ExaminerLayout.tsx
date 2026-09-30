@@ -110,9 +110,12 @@ export function ExaminerLayout({
 
   const { theme, toggleTheme, isDark } = useDashboardTheme("examiner");
 
-  const handleLogout = () => {
+  const handleLogout = (e?: React.MouseEvent) => {
+    e?.preventDefault();
+    e?.stopPropagation();
+    setMobileMenuOpen(false);
     logoutExaminer();
-    navigate("/examiner/auth");
+    navigate("/examiner/auth", { replace: true });
   };
 
   return (
@@ -145,10 +148,10 @@ export function ExaminerLayout({
       )}
 
       {/* Sidebar Navigation */}
-      <aside className={`fixed md:static inset-y-0 left-0 z-50 w-64 bg-[#0F172A] text-slate-100 flex flex-col justify-between p-4 shadow-xl shrink-0 overflow-y-auto max-h-screen transition-transform duration-200 md:translate-x-0 ${
+      <aside className={`fixed md:sticky md:top-0 inset-y-0 left-0 z-50 w-64 bg-[#0F172A] text-slate-100 flex flex-col h-screen shadow-xl shrink-0 transition-transform duration-200 md:translate-x-0 ${
         mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
       }`}>
-        <div className="space-y-6">
+        <div className="flex-1 overflow-y-auto p-4 space-y-6 min-h-0">
           {/* Logo & Brand Header */}
           <div className="p-3 bg-slate-900/80 rounded-2xl border border-slate-800 space-y-2">
             <div className="flex items-center gap-2.5">
@@ -249,11 +252,21 @@ export function ExaminerLayout({
                 </Link>
               );
             })}
+
+            {/* Direct Navigation Panel Sign Out Tab */}
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-rose-400 hover:bg-rose-950/40 hover:text-rose-300 transition-all text-left cursor-pointer border border-rose-900/30 mt-2"
+            >
+              <LogOut className="h-4 w-4 text-rose-400 shrink-0" />
+              <span>Sign Out</span>
+            </button>
           </nav>
         </div>
 
         {/* User Operator Card & Logout */}
-        <div className="pt-4 border-t border-slate-800 text-left space-y-3">
+        <div className="p-4 border-t border-slate-800 bg-[#0F172A] shrink-0 text-left space-y-3">
           {currentExaminer && (
             <div className="p-3 bg-slate-900 rounded-xl border border-slate-800 space-y-1">
               <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">
@@ -273,11 +286,12 @@ export function ExaminerLayout({
           )}
 
           <Button
+            type="button"
             variant="ghost"
             onClick={handleLogout}
-            className="w-full text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 bg-slate-900/60 border border-rose-900/40 text-xs font-bold flex items-center justify-start gap-2 py-2.5 px-3 rounded-xl transition-colors shadow-xs"
+            className="w-full text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 bg-slate-900/60 border border-rose-900/40 text-xs font-bold flex items-center justify-start gap-2 py-2.5 px-3 rounded-xl transition-colors shadow-xs cursor-pointer"
           >
-            <LogOut className="h-4 w-4 text-rose-400" />
+            <LogOut className="h-4 w-4 text-rose-400 shrink-0" />
             <span>Sign Out</span>
           </Button>
         </div>
@@ -308,14 +322,15 @@ export function ExaminerLayout({
               {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
             <Button
+              type="button"
               variant="outline"
               size="sm"
               onClick={handleLogout}
-              className="md:hidden text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-bold flex items-center gap-1.5 h-9 px-3"
+              className="md:hidden border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-bold flex items-center gap-1.5 h-9 px-2.5 cursor-pointer z-10 shrink-0"
               title="Sign Out"
             >
-              <LogOut className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
-              <span className="hidden sm:inline">Sign Out</span>
+              <LogOut className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+              <span className="text-xs font-bold">Sign Out</span>
             </Button>
             {actions}
           </div>
