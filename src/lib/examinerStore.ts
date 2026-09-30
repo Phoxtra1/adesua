@@ -70,6 +70,8 @@ export interface Examination {
   examDate?: string;
   durationMinutes?: number;
   totalMarks?: number;
+  objectiveMarks?: number;
+  theoryMarks?: number;
   passingMarks?: number;
   questionsCount?: number;
   createdBy?: string;
