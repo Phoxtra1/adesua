@@ -29,6 +29,20 @@ import {
   UserPlus,
 } from "lucide-react";
 
+type OptionStyle = "alpha" | "numeric" | "roman";
+const ROMAN = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"];
+function optionKey(idx: number, style: OptionStyle): string {
+  if (style === "numeric") return String(idx + 1);
+  if (style === "roman") return ROMAN[idx] || String(idx + 1);
+  let n = idx, s = "";
+  do { s = String.fromCharCode(65 + (n % 26)) + s; n = Math.floor(n / 26) - 1; } while (n >= 0);
+  return s;
+}
+function freshOptions() {
+  const t = Date.now();
+  return [0, 1, 2, 3].map((i) => ({ id: `o${t}${i}`, text: "" }));
+}
+
 export default function ExamManagement() {
   const currentExaminer = useExaminer((s) => s.currentExaminer);
   const currentOrg = useExaminer((s) => s.currentOrganization);
