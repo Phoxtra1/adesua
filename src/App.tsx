@@ -64,6 +64,7 @@ import ExaminerAuth from "./pages/examiner/ExaminerAuth";
 import ExaminerLayout from "./components/examiner/ExaminerLayout";
 import ExaminerDashboard from "./pages/examiner/ExaminerDashboard";
 import ExamManagement from "./pages/examiner/ExamManagement";
+import ScriptCapture from "./pages/examiner/ScriptCapture";
 import PhoneScanner from "./pages/examiner/PhoneScanner";
 import BatchUploader from "./pages/examiner/BatchUploader";
 import MarkingEngine from "./pages/examiner/MarkingEngine";
@@ -320,9 +321,9 @@ const App = () => (
           {/* Authenticated Examiner Workspace */}
           <Route path="/examiner/workspace" element={<ExaminerGuard><ExaminerDashboard /></ExaminerGuard>} />
           <Route path="/examiner/exams" element={<ExaminerGuard allowedRoles={['chief_examiner', 'moderator', 'platform_manager']}><ExamManagement /></ExaminerGuard>} />
-          <Route path="/examiner/capture" element={<ExaminerGuard><PhoneScanner /></ExaminerGuard>} />
-          <Route path="/examiner/scanner" element={<ExaminerGuard><PhoneScanner /></ExaminerGuard>} />
-          <Route path="/examiner/document-scanner" element={<ExaminerGuard><PhoneScanner /></ExaminerGuard>} />
+          <Route path="/examiner/capture" element={<ExaminerGuard><ScriptCapture /></ExaminerGuard>} />
+          <Route path="/examiner/scanner" element={<ExaminerGuard><ScriptCapture /></ExaminerGuard>} />
+          <Route path="/examiner/document-scanner" element={<ExaminerGuard><ScriptCapture /></ExaminerGuard>} />
           <Route path="/examiner/batch-upload" element={<ExaminerGuard><BatchUploader /></ExaminerGuard>} />
           <Route path="/examiner/marking" element={<ExaminerGuard><MarkingEngine /></ExaminerGuard>} />
           <Route path="/examiner/marker" element={<ExaminerGuard><MarkerPortal /></ExaminerGuard>} />
