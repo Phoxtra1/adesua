@@ -168,6 +168,10 @@ export default function ScriptCapture() {
   const animationFrameIdRef = useRef<number | null>(null);
   const previousFrameDataRef = useRef<ImageData | null>(null);
   const stableFrameTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const readySinceRef = useRef<number | null>(null);
+  const lastCaptureSigRef = useRef<Float32Array | null>(null);
+  const [captureFlash, setCaptureFlash] = useState(false);
+  const isPhoneSession = !!sessionFromUrl && isMobileDevice;
 
   // Construct secure session URL for Mobile Pairing QR
   const mobileSessionUrl = useMemo(() => {
@@ -595,16 +599,33 @@ export default function ScriptCapture() {
     setPermissionDenied(false);
     stopCamera();
     try {
+      const size = { width: { ideal: 2560 }, height: { ideal: 1440 } };
       const constraints: MediaStreamConstraints = {
+        audio: false,
         video: deviceId
-          ? { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } }
-          : { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          ? { deviceId: { exact: deviceId }, ...size }
+          : { facingMode: { ideal: "environment" }, ...size },
       };
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" } } });
+      }
       streamRef.current = stream;
+      // Ask for continuous autofocus/exposure where the phone supports it (sharper script text)
+      try {
+        const track = stream.getVideoTracks()[0];
+        const caps: any = track.getCapabilities?.() || {};
+        const adv: any = {};
+        if (caps.focusMode?.includes?.("continuous")) adv.focusMode = "continuous";
+        if (caps.exposureMode?.includes?.("continuous")) adv.exposureMode = "continuous";
+        if (caps.whiteBalanceMode?.includes?.("continuous")) adv.whiteBalanceMode = "continuous";
+        if (Object.keys(adv).length) await track.applyConstraints({ advanced: [adv] } as any);
+      } catch {}
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        videoRef.current.play();
+        videoRef.current.play().catch(() => {});
       }
       setCameraActive(true);
     } catch (err: any) {
