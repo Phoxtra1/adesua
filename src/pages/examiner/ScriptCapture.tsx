@@ -872,6 +872,146 @@ export default function ScriptCapture() {
     }
   };
 
+  // ========================================================================
+  // PHONE SESSION (opened from the pairing QR): full-screen scanner only
+  // ========================================================================
+  if (isPhoneSession) {
+    const s = sensorStatus;
+    const ready = !!s && s.hasDocument && s.isFocused && s.isStable && s.isGoodLighting && s.isCentered;
+    const frameTone = isWaitingForPageFlip
+      ? "border-violet-400"
+      : sensorCountdown !== null || ready
+      ? "border-emerald-400"
+      : s?.hasDocument
+      ? "border-amber-400"
+      : "border-white/80";
+    const statusText = isWaitingForPageFlip
+      ? `Page ${capturedPages.length} captured — turn to the next page`
+      : sensorCountdown !== null
+      ? "Hold still… capturing"
+      : s?.statusMessage || "Point the camera at the script page";
+
+    const finishOnPhone = () => {
+      if (capturedPages.length === 0) return;
+      syncSessionToRemote(capturedPages, "completed");
+      setFeedbackMsg({ type: "success", text: `${capturedPages.length} page(s) sent to the computer.` });
+      lastCaptureSigRef.current = null;
+      setTimeout(() => setCapturedPages([]), 600);
+    };
+
+    const removePage = (id: string) => {
+      setCapturedPages((prev) => {
+        const updated = prev.filter((p) => p.id !== id).map((p, i) => ({ ...p, pageNumber: i + 1 }));
+        syncSessionToRemote(updated);
+        return updated;
+      });
+      lastCaptureSigRef.current = null;
+    };
+
+    return (
+      <div className="fixed inset-0 z-[100] bg-black text-white overflow-hidden select-none" style={{ height: "100dvh" }}>
+        <canvas ref={canvasRef} className="hidden" />
+        <video ref={videoRef} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-cover" />
+        <canvas ref={overlayCanvasRef} className="absolute inset-0 h-full w-full object-cover pointer-events-none" />
+
+        {/* Dimmed surround with clear scan window, like a QR camera */}
+        <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+          <div
+            className={`relative w-[86vw] max-w-[640px] aspect-[1/1.414] max-h-[68dvh] rounded-2xl transition-colors duration-200`}
+            style={{ boxShadow: "0 0 0 200vmax rgba(0,0,0,0.45)" }}
+          >
+            {(["top-0 left-0 border-t-4 border-l-4 rounded-tl-2xl", "top-0 right-0 border-t-4 border-r-4 rounded-tr-2xl", "bottom-0 left-0 border-b-4 border-l-4 rounded-bl-2xl", "bottom-0 right-0 border-b-4 border-r-4 rounded-br-2xl"] as const).map((c) => (
+              <span key={c} className={`absolute h-10 w-10 ${c} ${frameTone} transition-colors`} />
+            ))}
+            {cameraActive && !isWaitingForPageFlip && (
+              <span className="absolute left-3 right-3 h-0.5 bg-emerald-400/80 shadow-[0_0_12px_2px_rgba(52,211,153,0.7)] animate-[scanline_2.2s_ease-in-out_infinite]" />
+            )}
+          </div>
+        </div>
+
+        {captureFlash && <div className="absolute inset-0 bg-white/80 pointer-events-none" />}
+
+        {/* Top bar */}
+        <div className="absolute top-0 inset-x-0 p-4 pt-[max(1rem,env(safe-area-inset-top))] flex items-center justify-between bg-gradient-to-b from-black/70 to-transparent">
+          <div className="min-w-0">
+            <p className="text-sm font-bold truncate">Script Capture</p>
+            <p className="text-[11px] text-white/70 truncate">
+              {candidateName || indexNumber ? `${candidateName || ""} ${indexNumber ? `· ${indexNumber}` : ""}` : sessionSubject || activeExam?.name || "Connected to computer"}
+            </p>
+          </div>
+          <span className="rounded-full bg-white/15 backdrop-blur px-3 py-1 text-xs font-bold">
+            {capturedPages.length} page{capturedPages.length === 1 ? "" : "s"}
+          </span>
+        </div>
+
+        {/* Status pill */}
+        <div className="absolute inset-x-0 top-[calc(50%+min(36dvh,47vw*1.414))] flex justify-center px-4 pointer-events-none" style={{ top: "auto", bottom: "9.5rem" }}>
+          <span className={`rounded-full px-4 py-2 text-xs font-semibold backdrop-blur ${ready || sensorCountdown !== null ? "bg-emerald-600/90" : isWaitingForPageFlip ? "bg-violet-600/90" : "bg-black/60"}`}>
+            {statusText}
+          </span>
+        </div>
+
+        {/* Bottom: thumbnails + actions */}
+        <div className="absolute bottom-0 inset-x-0 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-gradient-to-t from-black/80 to-transparent space-y-3">
+          {capturedPages.length > 0 && (
+            <div className="flex gap-2 overflow-x-auto">
+              {capturedPages.map((p) => (
+                <button key={p.id} onClick={() => removePage(p.id)} className="relative shrink-0 h-14 w-10 rounded-md overflow-hidden border border-white/40" aria-label={`Remove page ${p.pageNumber}`}>
+                  <img src={p.imageUrl} alt={`Page ${p.pageNumber}`} className="h-full w-full object-cover" />
+                  <span className="absolute bottom-0 inset-x-0 bg-black/60 text-[9px] font-bold">{p.pageNumber}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-3">
+            <button
+              onClick={() => setAutoCaptureEnabled((v) => !v)}
+              className={`h-11 rounded-full px-4 text-xs font-bold ${autoCaptureEnabled ? "bg-emerald-600" : "bg-white/20"}`}
+            >
+              Auto {autoCaptureEnabled ? "ON" : "OFF"}
+            </button>
+            {!autoCaptureEnabled && cameraActive && (
+              <button
+                onClick={() => {
+                  const v = videoRef.current;
+                  if (!v) return;
+                  const c = document.createElement("canvas");
+                  c.width = v.videoWidth; c.height = v.videoHeight;
+                  c.getContext("2d")?.drawImage(v, 0, 0);
+                  executeCaptureFromSensor(c.toDataURL("image/jpeg", 0.92), false);
+                }}
+                aria-label="Capture page"
+                className="h-16 w-16 rounded-full border-4 border-white bg-white/30"
+              />
+            )}
+            <button
+              onClick={finishOnPhone}
+              disabled={capturedPages.length === 0}
+              className="h-11 rounded-full px-5 text-xs font-bold bg-white text-black disabled:opacity-40"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+
+        {!cameraActive && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-8 text-center bg-black/80">
+            <Camera className="h-10 w-10" />
+            <p className="text-sm">{cameraError || "Starting camera…"}</p>
+            <button onClick={() => startCamera(selectedDeviceId)} className="rounded-full bg-white text-black px-5 py-2 text-sm font-bold">
+              Allow camera
+            </button>
+          </div>
+        )}
+
+        {feedbackMsg?.type === "success" && feedbackMsg.text.includes("sent") && (
+          <div className="absolute top-20 inset-x-4 rounded-xl bg-emerald-600 p-3 text-center text-sm font-semibold">{feedbackMsg.text}</div>
+        )}
+        <style>{`@keyframes scanline{0%,100%{top:8%}50%{top:90%}}`}</style>
+      </div>
+    );
+  }
+
   return (
     <ExaminerLayout
       title="Script Capture Sensor"
