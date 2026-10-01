@@ -439,7 +439,7 @@ export default function ScriptCapture() {
     // Resume detection after page flip delay (1.8s)
     setTimeout(() => {
       setIsWaitingForPageFlip(false);
-    }, 1800);
+    }, 1200);
   }, [capturedPages.length, captureMode]);
 
   // Real-Time Sensor Processing Loop
@@ -945,7 +945,7 @@ export default function ScriptCapture() {
         </div>
 
         {/* Status pill */}
-        <div className="absolute inset-x-0 top-[calc(50%+min(36dvh,47vw*1.414))] flex justify-center px-4 pointer-events-none" style={{ top: "auto", bottom: "9.5rem" }}>
+        <div className="absolute inset-x-0 bottom-36 flex justify-center px-4 pointer-events-none">
           <span className={`rounded-full px-4 py-2 text-xs font-semibold backdrop-blur ${ready || sensorCountdown !== null ? "bg-emerald-600/90" : isWaitingForPageFlip ? "bg-violet-600/90" : "bg-black/60"}`}>
             {statusText}
           </span>
