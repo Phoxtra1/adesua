@@ -168,6 +168,10 @@ export default function ScriptCapture() {
   const animationFrameIdRef = useRef<number | null>(null);
   const previousFrameDataRef = useRef<ImageData | null>(null);
   const stableFrameTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const readySinceRef = useRef<number | null>(null);
+  const lastCaptureSigRef = useRef<Float32Array | null>(null);
+  const [captureFlash, setCaptureFlash] = useState(false);
+  const isPhoneSession = !!sessionFromUrl && isMobileDevice;
 
   // Construct secure session URL for Mobile Pairing QR
   const mobileSessionUrl = useMemo(() => {
@@ -435,7 +439,7 @@ export default function ScriptCapture() {
     // Resume detection after page flip delay (1.8s)
     setTimeout(() => {
       setIsWaitingForPageFlip(false);
-    }, 1800);
+    }, 1200);
   }, [capturedPages.length, captureMode]);
 
   // Real-Time Sensor Processing Loop
@@ -446,141 +450,127 @@ export default function ScriptCapture() {
     }
 
     let isProcessing = false;
+    let lastRun = 0;
+    const ANALYSIS_W = 480; // analyse a small copy for speed; capture from full-res video
+    const READY_HOLD_MS = 650; // page must stay sharp & still this long before auto-capture
 
-    const processSensorFrame = () => {
+    const signatureOf = (img: ImageData) => {
+      // 16x16 luminance grid used to tell whether the page has changed since last capture
+      const sig = new Float32Array(256);
+      const { width, height, data } = img;
+      for (let gy = 0; gy < 16; gy++) {
+        for (let gx = 0; gx < 16; gx++) {
+          const x = Math.floor(((gx + 0.5) / 16) * width);
+          const y = Math.floor(((gy + 0.5) / 16) * height);
+          const i = (y * width + x) * 4;
+          sig[gy * 16 + gx] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        }
+      }
+      return sig;
+    };
+    const sigDiff = (a: Float32Array, b: Float32Array) => {
+      let s = 0;
+      for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]);
+      return s / a.length;
+    };
+
+    const processSensorFrame = (ts: number) => {
+      animationFrameIdRef.current = requestAnimationFrame(processSensorFrame);
+      if (ts - lastRun < 110) return; // ~9 fps analysis keeps preview smooth
       const video = videoRef.current;
       const canvas = canvasRef.current;
       const overlayCanvas = overlayCanvasRef.current;
+      if (!video || video.readyState < 2 || !canvas || !overlayCanvas || isProcessing) return;
+      lastRun = ts;
+      isProcessing = true;
+      try {
+        const vw = video.videoWidth || 640;
+        const vh = video.videoHeight || 480;
+        const w = ANALYSIS_W;
+        const h = Math.round((vh / vw) * ANALYSIS_W);
 
-      if (video && video.readyState === video.HAVE_ENOUGH_DATA && canvas && overlayCanvas && !isProcessing) {
-        isProcessing = true;
-        const w = video.videoWidth || 640;
-        const h = video.videoHeight || 480;
-
-        canvas.width = w;
-        canvas.height = h;
-        overlayCanvas.width = w;
-        overlayCanvas.height = h;
+        if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+        if (overlayCanvas.width !== w || overlayCanvas.height !== h) { overlayCanvas.width = w; overlayCanvas.height = h; }
 
         const ctx = canvas.getContext("2d", { willReadFrequently: true });
         const overlayCtx = overlayCanvas.getContext("2d");
+        if (!ctx || !overlayCtx) return;
+        ctx.drawImage(video, 0, 0, w, h);
 
-        if (ctx && overlayCtx) {
-          ctx.drawImage(video, 0, 0, w, h);
+        const { docResult, qrResult } = analyzeDocumentFrame(ctx, w, h, previousFrameDataRef.current);
+        setSensorStatus(docResult);
+        setDetectedQrData(qrResult);
 
-          // 1. Run Sensor Frame Analysis
-          const { docResult, qrResult } = analyzeDocumentFrame(
-            ctx,
-            w,
-            h,
-            previousFrameDataRef.current
-          );
+        let frame: ImageData | null = null;
+        try { frame = ctx.getImageData(0, 0, w, h); previousFrameDataRef.current = frame; } catch {}
 
-          setSensorStatus(docResult);
-          setDetectedQrData(qrResult);
+        if (qrResult.found && qrResult.data) parseQrData(qrResult.data);
 
-          // Save current frame for motion diff next tick
-          try {
-            previousFrameDataRef.current = ctx.getImageData(0, 0, w, h);
-          } catch {}
-
-          // 2. QR Examiner Identification
-          if (qrResult.found && qrResult.data) {
-            parseQrData(qrResult.data);
-          }
-
-          // 3. Draw Real-time Visual Overlay (Bounding Box, Target Reticle, Metrics)
-          overlayCtx.clearRect(0, 0, w, h);
-
-          // Reticle Guidelines
-          overlayCtx.lineWidth = 2;
-          overlayCtx.setLineDash([6, 6]);
-          overlayCtx.strokeStyle = docResult.hasDocument
-            ? docResult.isFocused && docResult.isStable
-              ? "#10B981" // Emerald sharp
-              : "#F59E0B" // Amber
-            : "rgba(255, 255, 255, 0.4)";
-          overlayCtx.strokeRect(w * 0.08, h * 0.08, w * 0.84, h * 0.84);
-          overlayCtx.setLineDash([]);
-
-          // Draw Boundary Box if Document Detected
-          if (docResult.hasDocument && docResult.boundingBox) {
-            const bb = docResult.boundingBox;
-            overlayCtx.fillStyle = docResult.isFocused && docResult.isStable ? "rgba(16, 185, 129, 0.12)" : "rgba(245, 158, 11, 0.1)";
-            overlayCtx.fillRect(bb.x, bb.y, bb.width, bb.height);
-
-            overlayCtx.strokeStyle = docResult.isFocused && docResult.isStable ? "#10B981" : "#F59E0B";
-            overlayCtx.lineWidth = 3;
-            overlayCtx.strokeRect(bb.x, bb.y, bb.width, bb.height);
-
-            // Draw Corner Anchors
-            const corners = [
-              { x: bb.x, y: bb.y },
-              { x: bb.x + bb.width, y: bb.y },
-              { x: bb.x + bb.width, y: bb.y + bb.height },
-              { x: bb.x, y: bb.y + bb.height },
-            ];
-            corners.forEach((c) => {
-              overlayCtx.fillStyle = "#10B981";
-              overlayCtx.beginPath();
-              overlayCtx.arc(c.x, c.y, 6, 0, Math.PI * 2);
-              overlayCtx.fill();
-            });
-          }
-
-          // Draw QR Location if Found
-          if (qrResult.found && qrResult.location) {
-            const loc = qrResult.location;
-            overlayCtx.strokeStyle = "#8B5CF6"; // Purple
-            overlayCtx.lineWidth = 4;
-            overlayCtx.beginPath();
-            overlayCtx.moveTo(loc.topLeftCorner.x, loc.topLeftCorner.y);
-            overlayCtx.lineTo(loc.topRightCorner.x, loc.topRightCorner.y);
-            overlayCtx.lineTo(loc.bottomRightCorner.x, loc.bottomRightCorner.y);
-            overlayCtx.lineTo(loc.bottomLeftCorner.x, loc.bottomLeftCorner.y);
-            overlayCtx.closePath();
-            overlayCtx.stroke();
-          }
-
-          // 4. Auto Capture Logic Trigger
-          // Triggers if auto-capture enabled, document detected, focused, stable, good lighting, and not waiting for page flip
-          const isCaptureReady =
-            autoCaptureEnabled &&
-            docResult.hasDocument &&
-            docResult.isFocused &&
-            docResult.isGoodLighting &&
-            docResult.isStable &&
-            !isWaitingForPageFlip &&
-            !currentWorkingImage;
-
-          if (isCaptureReady) {
-            if (!stableFrameTimerRef.current) {
-              setSensorCountdown(1);
-              stableFrameTimerRef.current = setTimeout(() => {
-                const capturedDataUrl = canvas.toDataURL("image/jpeg", 0.9);
-                executeCaptureFromSensor(capturedDataUrl, qrResult.found);
-                stableFrameTimerRef.current = null;
-              }, 400); // 400ms stability hold before auto-trigger
-            }
-          } else {
-            if (stableFrameTimerRef.current) {
-              clearTimeout(stableFrameTimerRef.current);
-              stableFrameTimerRef.current = null;
-              setSensorCountdown(null);
-            }
-          }
+        // Overlay
+        overlayCtx.clearRect(0, 0, w, h);
+        const good = docResult.hasDocument && docResult.isFocused && docResult.isStable && docResult.isGoodLighting;
+        if (docResult.hasDocument && docResult.boundingBox) {
+          const bb = docResult.boundingBox;
+          overlayCtx.fillStyle = good ? "rgba(16,185,129,0.14)" : "rgba(245,158,11,0.10)";
+          overlayCtx.fillRect(bb.x, bb.y, bb.width, bb.height);
+          overlayCtx.strokeStyle = good ? "#10B981" : "#F59E0B";
+          overlayCtx.lineWidth = 2.5;
+          overlayCtx.strokeRect(bb.x, bb.y, bb.width, bb.height);
         }
+        if (qrResult.found && qrResult.location) {
+          const loc = qrResult.location;
+          overlayCtx.strokeStyle = "#A78BFA";
+          overlayCtx.lineWidth = 3;
+          overlayCtx.beginPath();
+          overlayCtx.moveTo(loc.topLeftCorner.x, loc.topLeftCorner.y);
+          overlayCtx.lineTo(loc.topRightCorner.x, loc.topRightCorner.y);
+          overlayCtx.lineTo(loc.bottomRightCorner.x, loc.bottomRightCorner.y);
+          overlayCtx.lineTo(loc.bottomLeftCorner.x, loc.bottomLeftCorner.y);
+          overlayCtx.closePath();
+          overlayCtx.stroke();
+        }
+
+        // Auto-capture: sharp, still, well-lit, centred, and a NEW page (not the one just captured)
+        const sig = frame ? signatureOf(frame) : null;
+        const isNewPage = !lastCaptureSigRef.current || !sig || sigDiff(sig, lastCaptureSigRef.current) > 14;
+        const isCaptureReady =
+          autoCaptureEnabled && good && docResult.isCentered && isNewPage && !isWaitingForPageFlip && !currentWorkingImage;
+
+        if (isCaptureReady) {
+          if (!readySinceRef.current) { readySinceRef.current = ts; setSensorCountdown(1); }
+          else if (ts - readySinceRef.current >= READY_HOLD_MS) {
+            readySinceRef.current = null;
+            // Full-resolution grab straight from the camera for marking accuracy
+            const full = document.createElement("canvas");
+            const maxSide = 2200;
+            const scale = Math.min(1, maxSide / Math.max(vw, vh));
+            full.width = Math.round(vw * scale);
+            full.height = Math.round(vh * scale);
+            const fctx = full.getContext("2d");
+            if (fctx) {
+              fctx.imageSmoothingQuality = "high";
+              fctx.drawImage(video, 0, 0, full.width, full.height);
+              lastCaptureSigRef.current = sig;
+              setCaptureFlash(true);
+              setTimeout(() => setCaptureFlash(false), 220);
+              try { navigator.vibrate?.(60); } catch {}
+              executeCaptureFromSensor(full.toDataURL("image/jpeg", 0.92), qrResult.found);
+            }
+          }
+        } else if (readySinceRef.current) {
+          readySinceRef.current = null;
+          setSensorCountdown(null);
+        }
+      } finally {
         isProcessing = false;
       }
-
-      animationFrameIdRef.current = requestAnimationFrame(processSensorFrame);
     };
 
     animationFrameIdRef.current = requestAnimationFrame(processSensorFrame);
 
     return () => {
       if (animationFrameIdRef.current) cancelAnimationFrame(animationFrameIdRef.current);
-      if (stableFrameTimerRef.current) clearTimeout(stableFrameTimerRef.current);
+      readySinceRef.current = null;
     };
   }, [cameraActive, autoCaptureEnabled, isWaitingForPageFlip, currentWorkingImage, parseQrData, executeCaptureFromSensor]);
 
@@ -609,16 +599,33 @@ export default function ScriptCapture() {
     setPermissionDenied(false);
     stopCamera();
     try {
+      const size = { width: { ideal: 2560 }, height: { ideal: 1440 } };
       const constraints: MediaStreamConstraints = {
+        audio: false,
         video: deviceId
-          ? { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } }
-          : { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          ? { deviceId: { exact: deviceId }, ...size }
+          : { facingMode: { ideal: "environment" }, ...size },
       };
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" } } });
+      }
       streamRef.current = stream;
+      // Ask for continuous autofocus/exposure where the phone supports it (sharper script text)
+      try {
+        const track = stream.getVideoTracks()[0];
+        const caps: any = track.getCapabilities?.() || {};
+        const adv: any = {};
+        if (caps.focusMode?.includes?.("continuous")) adv.focusMode = "continuous";
+        if (caps.exposureMode?.includes?.("continuous")) adv.exposureMode = "continuous";
+        if (caps.whiteBalanceMode?.includes?.("continuous")) adv.whiteBalanceMode = "continuous";
+        if (Object.keys(adv).length) await track.applyConstraints({ advanced: [adv] } as any);
+      } catch {}
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        videoRef.current.play();
+        videoRef.current.play().catch(() => {});
       }
       setCameraActive(true);
     } catch (err: any) {
@@ -864,6 +871,146 @@ export default function ScriptCapture() {
       setTimeout(() => setCopiedLink(false), 2000);
     }
   };
+
+  // ========================================================================
+  // PHONE SESSION (opened from the pairing QR): full-screen scanner only
+  // ========================================================================
+  if (isPhoneSession) {
+    const s = sensorStatus;
+    const ready = !!s && s.hasDocument && s.isFocused && s.isStable && s.isGoodLighting && s.isCentered;
+    const frameTone = isWaitingForPageFlip
+      ? "border-violet-400"
+      : sensorCountdown !== null || ready
+      ? "border-emerald-400"
+      : s?.hasDocument
+      ? "border-amber-400"
+      : "border-white/80";
+    const statusText = isWaitingForPageFlip
+      ? `Page ${capturedPages.length} captured — turn to the next page`
+      : sensorCountdown !== null
+      ? "Hold still… capturing"
+      : s?.statusMessage || "Point the camera at the script page";
+
+    const finishOnPhone = () => {
+      if (capturedPages.length === 0) return;
+      syncSessionToRemote(capturedPages, "completed");
+      setFeedbackMsg({ type: "success", text: `${capturedPages.length} page(s) sent to the computer.` });
+      lastCaptureSigRef.current = null;
+      setTimeout(() => setCapturedPages([]), 600);
+    };
+
+    const removePage = (id: string) => {
+      setCapturedPages((prev) => {
+        const updated = prev.filter((p) => p.id !== id).map((p, i) => ({ ...p, pageNumber: i + 1 }));
+        syncSessionToRemote(updated);
+        return updated;
+      });
+      lastCaptureSigRef.current = null;
+    };
+
+    return (
+      <div className="fixed inset-0 z-[100] bg-black text-white overflow-hidden select-none" style={{ height: "100dvh" }}>
+        <canvas ref={canvasRef} className="hidden" />
+        <video ref={videoRef} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-cover" />
+        <canvas ref={overlayCanvasRef} className="absolute inset-0 h-full w-full object-cover pointer-events-none" />
+
+        {/* Dimmed surround with clear scan window, like a QR camera */}
+        <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+          <div
+            className={`relative w-[86vw] max-w-[640px] aspect-[1/1.414] max-h-[68dvh] rounded-2xl transition-colors duration-200`}
+            style={{ boxShadow: "0 0 0 200vmax rgba(0,0,0,0.45)" }}
+          >
+            {(["top-0 left-0 border-t-4 border-l-4 rounded-tl-2xl", "top-0 right-0 border-t-4 border-r-4 rounded-tr-2xl", "bottom-0 left-0 border-b-4 border-l-4 rounded-bl-2xl", "bottom-0 right-0 border-b-4 border-r-4 rounded-br-2xl"] as const).map((c) => (
+              <span key={c} className={`absolute h-10 w-10 ${c} ${frameTone} transition-colors`} />
+            ))}
+            {cameraActive && !isWaitingForPageFlip && (
+              <span className="absolute left-3 right-3 h-0.5 bg-emerald-400/80 shadow-[0_0_12px_2px_rgba(52,211,153,0.7)] animate-[scanline_2.2s_ease-in-out_infinite]" />
+            )}
+          </div>
+        </div>
+
+        {captureFlash && <div className="absolute inset-0 bg-white/80 pointer-events-none" />}
+
+        {/* Top bar */}
+        <div className="absolute top-0 inset-x-0 p-4 pt-[max(1rem,env(safe-area-inset-top))] flex items-center justify-between bg-gradient-to-b from-black/70 to-transparent">
+          <div className="min-w-0">
+            <p className="text-sm font-bold truncate">Script Capture</p>
+            <p className="text-[11px] text-white/70 truncate">
+              {candidateName || indexNumber ? `${candidateName || ""} ${indexNumber ? `· ${indexNumber}` : ""}` : sessionSubject || activeExam?.name || "Connected to computer"}
+            </p>
+          </div>
+          <span className="rounded-full bg-white/15 backdrop-blur px-3 py-1 text-xs font-bold">
+            {capturedPages.length} page{capturedPages.length === 1 ? "" : "s"}
+          </span>
+        </div>
+
+        {/* Status pill */}
+        <div className="absolute inset-x-0 bottom-36 flex justify-center px-4 pointer-events-none">
+          <span className={`rounded-full px-4 py-2 text-xs font-semibold backdrop-blur ${ready || sensorCountdown !== null ? "bg-emerald-600/90" : isWaitingForPageFlip ? "bg-violet-600/90" : "bg-black/60"}`}>
+            {statusText}
+          </span>
+        </div>
+
+        {/* Bottom: thumbnails + actions */}
+        <div className="absolute bottom-0 inset-x-0 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-gradient-to-t from-black/80 to-transparent space-y-3">
+          {capturedPages.length > 0 && (
+            <div className="flex gap-2 overflow-x-auto">
+              {capturedPages.map((p) => (
+                <button key={p.id} onClick={() => removePage(p.id)} className="relative shrink-0 h-14 w-10 rounded-md overflow-hidden border border-white/40" aria-label={`Remove page ${p.pageNumber}`}>
+                  <img src={p.imageUrl} alt={`Page ${p.pageNumber}`} className="h-full w-full object-cover" />
+                  <span className="absolute bottom-0 inset-x-0 bg-black/60 text-[9px] font-bold">{p.pageNumber}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-3">
+            <button
+              onClick={() => setAutoCaptureEnabled((v) => !v)}
+              className={`h-11 rounded-full px-4 text-xs font-bold ${autoCaptureEnabled ? "bg-emerald-600" : "bg-white/20"}`}
+            >
+              Auto {autoCaptureEnabled ? "ON" : "OFF"}
+            </button>
+            {!autoCaptureEnabled && cameraActive && (
+              <button
+                onClick={() => {
+                  const v = videoRef.current;
+                  if (!v) return;
+                  const c = document.createElement("canvas");
+                  c.width = v.videoWidth; c.height = v.videoHeight;
+                  c.getContext("2d")?.drawImage(v, 0, 0);
+                  executeCaptureFromSensor(c.toDataURL("image/jpeg", 0.92), false);
+                }}
+                aria-label="Capture page"
+                className="h-16 w-16 rounded-full border-4 border-white bg-white/30"
+              />
+            )}
+            <button
+              onClick={finishOnPhone}
+              disabled={capturedPages.length === 0}
+              className="h-11 rounded-full px-5 text-xs font-bold bg-white text-black disabled:opacity-40"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+
+        {!cameraActive && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-8 text-center bg-black/80">
+            <Camera className="h-10 w-10" />
+            <p className="text-sm">{cameraError || "Starting camera…"}</p>
+            <button onClick={() => startCamera(selectedDeviceId)} className="rounded-full bg-white text-black px-5 py-2 text-sm font-bold">
+              Allow camera
+            </button>
+          </div>
+        )}
+
+        {feedbackMsg?.type === "success" && feedbackMsg.text.includes("sent") && (
+          <div className="absolute top-20 inset-x-4 rounded-xl bg-emerald-600 p-3 text-center text-sm font-semibold">{feedbackMsg.text}</div>
+        )}
+        <style>{`@keyframes scanline{0%,100%{top:8%}50%{top:90%}}`}</style>
+      </div>
+    );
+  }
 
   return (
     <ExaminerLayout
