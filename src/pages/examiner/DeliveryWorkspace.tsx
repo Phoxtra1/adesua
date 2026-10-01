@@ -397,7 +397,6 @@ export default function DeliveryWorkspace() {
   return (
     <ExaminerLayout
       title="Marked Script Delivery Console"
-      subtitle="Multi-channel delivery for released examinations: Amineva Suite Comms Email Queue, School Digital Access, Controlled Digital Link, and Printed Marked Scripts"
     >
       {/* Exam Selector & Status Bar */}
       <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-4 text-left no-print">
@@ -436,13 +435,24 @@ export default function DeliveryWorkspace() {
           <div className="h-14 w-14 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center mx-auto">
             <Lock className="h-7 w-7" />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-2">
             <h3 className="font-serif text-lg font-bold text-slate-900">
               Examination Not Released Yet
             </h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              In accordance with examination governance, scripts and results become visible in Delivery only AFTER marking, moderation, and official Chief Examiner release approval in the <strong>Results Release</strong> section.
+              In accordance with examination governance, multi-channel script delivery (email messaging queue, secure link sharing, school ICT access, and script printing) becomes active only AFTER marking, moderation, and official Chief Examiner release approval in the <strong>Results Release</strong> section.
             </p>
+          </div>
+
+          <div className="pt-2 grid grid-cols-2 gap-3 text-left max-w-md mx-auto text-xs">
+            <div className="p-3 rounded-2xl bg-white border border-amber-200/80 flex items-center gap-2 text-slate-700">
+              <Mail className="h-4 w-4 text-[#5B3E96] shrink-0" />
+              <span><strong>Email Dispatch:</strong> Automated message queue with student links</span>
+            </div>
+            <div className="p-3 rounded-2xl bg-white border border-amber-200/80 flex items-center gap-2 text-slate-700">
+              <LinkIcon className="h-4 w-4 text-[#5B3E96] shrink-0" />
+              <span><strong>Link Sharing:</strong> Cryptographic secure candidate URLs</span>
+            </div>
           </div>
         </div>
       ) : (
