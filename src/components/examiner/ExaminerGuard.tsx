@@ -87,7 +87,6 @@ export function ExaminerGuard({
     location.pathname.includes("/examiner/capture") ||
     location.pathname.includes("/examiner/scanner") ||
     location.pathname.includes("/examiner/document-scanner") ||
-    location.pathname.includes("/examiner/batch-upload") ||
     location.pathname.includes("/examiner/marking") ||
     location.pathname.includes("/examiner/moderation") ||
     location.pathname.includes("/examiner/results");

@@ -66,7 +66,6 @@ import ExaminerDashboard from "./pages/examiner/ExaminerDashboard";
 import ExamManagement from "./pages/examiner/ExamManagement";
 import ScriptCapture from "./pages/examiner/ScriptCapture";
 import PhoneScanner from "./pages/examiner/PhoneScanner";
-import BatchUploader from "./pages/examiner/BatchUploader";
 import MarkingEngine from "./pages/examiner/MarkingEngine";
 import MarkerPortal from "./pages/examiner/MarkerPortal";
 import ModerationWorkspace from "./pages/examiner/ModerationWorkspace";
@@ -324,7 +323,6 @@ const App = () => (
           <Route path="/examiner/capture" element={<ExaminerGuard><ScriptCapture /></ExaminerGuard>} />
           <Route path="/examiner/scanner" element={<ExaminerGuard><ScriptCapture /></ExaminerGuard>} />
           <Route path="/examiner/document-scanner" element={<ExaminerGuard><ScriptCapture /></ExaminerGuard>} />
-          <Route path="/examiner/batch-upload" element={<ExaminerGuard><BatchUploader /></ExaminerGuard>} />
           <Route path="/examiner/marking" element={<ExaminerGuard><MarkingEngine /></ExaminerGuard>} />
           <Route path="/examiner/marker" element={<ExaminerGuard><MarkerPortal /></ExaminerGuard>} />
           <Route path="/examiner/portal" element={<ExaminerGuard><MarkerPortal /></ExaminerGuard>} />

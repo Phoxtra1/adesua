@@ -109,13 +109,6 @@ export default function ExaminerDashboard() {
               >
                 <ScanLine className="h-4 w-4" /> Script Capture
               </Button>
-              <Button
-                onClick={() => navigate("/examiner/batch-upload")}
-                variant="outline"
-                className="text-xs font-bold px-4 py-2.5 rounded-xl"
-              >
-                Batch PDF Upload
-              </Button>
             </div>
           </div>
 
