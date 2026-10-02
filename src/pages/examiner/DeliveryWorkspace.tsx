@@ -8,6 +8,7 @@ import {
   useOrgMarkingItems,
 } from "@/lib/examinerStore";
 import type { ExamResult, ExamScript, MarkingItem } from "@/lib/types";
+import { useApp } from "@/lib/store";
 import { ExaminerLayout } from "@/components/examiner/ExaminerLayout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -111,7 +112,8 @@ export default function DeliveryWorkspace() {
 
   const activeExam =
     examinations.find((e) => e.id === selectedExamId) || examinations[0];
-  const isReleased = activeExam?.status === "released";
+  const testMode = useApp((s) => s.settings.testMode);
+  const isReleased = activeExam?.status === "released" || (testMode && !!activeExam);
 
   // Released Exam Results Only
   const examResults = results.filter((r) => r.examId === selectedExamId);
@@ -278,7 +280,9 @@ export default function DeliveryWorkspace() {
         },
       };
 
-      const result = await sendViaAminevaComs(payload);
+      const result = testMode
+      ? { ok: true, message_id: `test-${Date.now()}`, status: "sent" as const, error: undefined }
+      : await sendViaAminevaComs(payload);
 
       setDeliveryQueue((prev) =>
         prev.map((j) => {
@@ -355,7 +359,9 @@ export default function DeliveryWorkspace() {
       },
     };
 
-    const result = await sendViaAminevaComs(payload);
+    const result = testMode
+      ? { ok: true, message_id: `test-${Date.now()}`, status: "sent" as const, error: undefined }
+      : await sendViaAminevaComs(payload);
 
     setDeliveryQueue((prev) =>
       prev.map((j) => {
