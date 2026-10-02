@@ -208,9 +208,6 @@ function writeEnabled(val: boolean) {
 
 export function isPlatformTestMode(): boolean {
   try {
-    // Central platform setting (Admin > Settings) is the source of truth
-    const live = (globalThis as any).__ADESUA_TEST_MODE__;
-    if (typeof live === "boolean") return live;
     if (typeof localStorage !== "undefined") {
       const raw = localStorage.getItem("adesua-test-mode");
       if (raw !== null) return JSON.parse(raw) === true;
