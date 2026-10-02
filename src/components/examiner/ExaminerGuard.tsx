@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useExaminer } from "@/lib/examinerStore";
 import { useApp } from "@/lib/store";
+import { appwrite, Query } from "@/lib/appwrite";
 import type { ExaminerRole } from "@/lib/types";
 import ExaminerComingSoon from "@/pages/examiner/ComingSoon";
 import ExaminerAuth from "@/pages/examiner/ExaminerAuth";
@@ -28,6 +29,28 @@ export function ExaminerGuard({
 
   useEffect(() => {
     void useExaminer.getState().initAppwriteSync();
+  }, []);
+
+  // Keep Examiner in step with the central Test Mode switch (Admin > Settings)
+  useEffect(() => {
+    let alive = true;
+    const pull = async () => {
+      try {
+        const res: any = await appwrite.listDocuments("platform_settings", [Query.limit(1)]);
+        const v = res?.documents?.[0]?.test_mode;
+        if (!alive || v === undefined || v === null) return;
+        const next = !!v;
+        if (useApp.getState().settings.testMode !== next) {
+          useApp.setState((st) => ({ settings: { ...st.settings, testMode: next } }));
+        }
+        try { localStorage.setItem("adesua-test-mode", JSON.stringify(next)); } catch {}
+      } catch {}
+    };
+    void pull();
+    const t = setInterval(pull, 30000);
+    const onVis = () => document.visibilityState === "visible" && void pull();
+    document.addEventListener("visibilitychange", onVis);
+    return () => { alive = false; clearInterval(t); document.removeEventListener("visibilitychange", onVis); };
   }, []);
 
   // 1. Dormant System Activation Check
@@ -89,7 +112,8 @@ export function ExaminerGuard({
     location.pathname.includes("/examiner/document-scanner") ||
     location.pathname.includes("/examiner/marking") ||
     location.pathname.includes("/examiner/moderation") ||
-    location.pathname.includes("/examiner/results");
+    location.pathname.includes("/examiner/results") ||
+    location.pathname.includes("/examiner/delivery");
 
   const now = new Date();
   const orgEnd = currentOrg?.subscriptionEnd ? new Date(currentOrg.subscriptionEnd) : null;
