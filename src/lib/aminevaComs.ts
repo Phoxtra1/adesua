@@ -34,6 +34,8 @@ export interface ComsEmailPayload {
   subject: string;
   body_html?: string;
   body_text?: string;
+  /** Plain message shown to the recipient; should contain the access link. */
+  message?: string;
   variables: {
     student_name: string;
     exam_name: string;
@@ -49,7 +51,7 @@ export interface ComsEmailPayload {
     job_id: string;
     exam_id: string;
     candidate_id: string;
-    delivery_type: "script_release" | "notification";
+    delivery_type: "script_release" | "result_release" | "notification";
   };
 }
 
@@ -60,74 +62,18 @@ export interface ComsEmailResponse {
   error?: string;
 }
 
-/**
- * Resolves configuration from environment variables (supporting both Vite and Node environments).
- */
-function getComsConfig(): { endpoint: string; apiKey: string } {
-  let endpoint = "";
-  let apiKey = "";
-
-  if (typeof import.meta !== "undefined" && import.meta.env) {
-    endpoint = import.meta.env.VITE_AMINEVA_COMS_ENDPOINT || "";
-    apiKey = import.meta.env.VITE_AMINEVA_COMS_API_KEY || "";
-  }
-
-  if (!endpoint && typeof process !== "undefined" && process.env) {
-    endpoint = process.env.AMINEVA_COMS_ENDPOINT || process.env.VITE_AMINEVA_COMS_ENDPOINT || "";
-    apiKey = process.env.AMINEVA_COMS_API_KEY || process.env.VITE_AMINEVA_COMS_API_KEY || "";
-  }
-
-  return { endpoint, apiKey };
-}
+import { callCloudFn } from "@/lib/edgeFn";
 
 /**
- * Dispatches an email job to the Amineva ComsSystem endpoint.
- * Validates endpoint and credentials before dispatch.
+ * Dispatches an email to the central Amineva ComsSystem (Appwrite project "amineva",
+ * function "coms-system") via a server-side bridge, so the Amineva key never reaches the browser.
  */
-export async function sendViaAminevaComs(
-  payload: ComsEmailPayload
-): Promise<ComsEmailResponse> {
-  const { endpoint, apiKey } = getComsConfig();
-
-  if (!endpoint) {
-    return {
-      ok: false,
-      status: "failed",
-      error: "Amineva ComsSystem endpoint configuration missing (AMINEVA_COMS_ENDPOINT / VITE_AMINEVA_COMS_ENDPOINT).",
-    };
-  }
-
+export async function sendViaAminevaComs(payload: ComsEmailPayload): Promise<ComsEmailResponse> {
   try {
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(apiKey ? { "X-Amineva-Coms-Key": apiKey } : {}),
-        "X-App-ID": "adesua_examiner",
-      },
-      body: JSON.stringify(payload),
-    });
-
-    if (res.ok) {
-      const data = await res.json();
-      return {
-        ok: true,
-        message_id: data.message_id || `coms-msg-${Date.now()}`,
-        status: "sent",
-      };
-    } else {
-      const errText = await res.text().catch(() => "HTTP Error " + res.status);
-      return {
-        ok: false,
-        status: "failed",
-        error: `Amineva ComsSystem error (${res.status}): ${errText}`,
-      };
-    }
+    const res = await callCloudFn<ComsEmailResponse>("coms-send", payload as unknown as Record<string, unknown>);
+    if (res?.ok) return { ok: true, status: "sent", message_id: res.message_id };
+    return { ok: false, status: "failed", error: res?.error || "ComsSystem did not confirm the send." };
   } catch (err: any) {
-    return {
-      ok: false,
-      status: "failed",
-      error: err?.message || "Failed to reach Amineva ComsSystem endpoint",
-    };
+    return { ok: false, status: "failed", error: err?.message || "Failed to reach ComsSystem" };
   }
 }

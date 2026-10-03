@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useExaminer, useOrgExaminations, useOrgResults, useOrgMarkingItems } from "@/lib/examinerStore";
 import type { ExamResult } from "@/lib/types";
+import { sendViaAminevaComs } from "@/lib/aminevaComs";
 import { ExaminerLayout } from "@/components/examiner/ExaminerLayout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -48,6 +49,38 @@ export default function ResultsManagement() {
   const examResults = results.filter((r) => r.examId === selectedExamId);
   const isReleased = activeExam?.status === "released";
 
+  const [sendStatus, setSendStatus] = useState<Record<string, { state: "sending" | "sent" | "failed" | "no_email"; error?: string }>>({});
+
+  const sendResultsToStudents = async (examId: string) => {
+    const exam = examinations.find((e) => e.id === examId);
+    if (!exam) return;
+    const list = results.filter((r) => r.examId === examId);
+    for (const r of list) {
+      const cand: any = (exam.candidates || []).find((c: any) => c.candidateId === r.candidateId || c.indexNumber === r.candidateId);
+      const email = cand?.email?.trim();
+      if (!email) { setSendStatus((p) => ({ ...p, [r.id]: { state: "no_email" } })); continue; }
+      setSendStatus((p) => ({ ...p, [r.id]: { state: "sending" } }));
+      const link = `${window.location.origin}/examiner/delivery?examId=${encodeURIComponent(examId)}&candidateId=${encodeURIComponent(r.candidateId)}`;
+      const lines = markingItems
+        .filter((m) => m.examId === examId && m.candidateId === r.candidateId)
+        .map((m) => `- ${m.questionTitle}: ${m.examinerMark ?? m.dipaSuggestedMark ?? 0}/${m.maxMarks}`)
+        .join("\n");
+      const res = await sendViaAminevaComs({
+        app_id: "adesua_examiner",
+        recipient: { email, name: r.candidateName },
+        subject: `Your ${exam.name} result`,
+        message: `Hello ${r.candidateName},\n\nYour result for ${exam.name} (${r.subject}) has been released.\n\nScore: ${r.totalMarks}/${r.maxTotalMarks} (${r.percentage}%) — Grade ${r.grade}\n${lines ? `\nMarks per question:\n${lines}\n` : ""}\nView your marked script: ${link}\n\n${currentOrg?.name || "Adesua Examiner"}`,
+        variables: {
+          student_name: r.candidateName, exam_name: exam.name, subject: r.subject,
+          grade: r.grade, score: `${r.totalMarks}/${r.maxTotalMarks}`, access_link: link,
+          school_name: currentOrg?.name,
+        },
+        metadata: { job_id: `RES-${r.id}`, exam_id: examId, candidate_id: r.candidateId, delivery_type: "result_release" },
+      });
+      setSendStatus((p) => ({ ...p, [r.id]: res.ok ? { state: "sent" } : { state: "failed", error: res.error } }));
+    }
+  };
+
   const handlePrintTranscripts = () => {
     window.print();
   };
@@ -81,7 +114,7 @@ export default function ResultsManagement() {
             className="bg-[#5B3E96] hover:bg-[#422D70] text-white font-bold text-xs rounded-xl shadow-xs"
             onClick={() => {
               if (confirm("Are you sure you want to officially release these examination results?")) {
-                 void approveResultsRelease(selectedExamId).catch((error) => alert(error?.message || "Results could not be released."));
+                 void approveResultsRelease(selectedExamId).then(() => sendResultsToStudents(selectedExamId)).catch((error) => alert(error?.message || "Results could not be released."));
               }
             }}
           >
@@ -111,6 +144,11 @@ export default function ResultsManagement() {
         </div>
 
         <div className="flex gap-2">
+          {isReleased && (
+            <Button variant="outline" size="sm" className="text-xs font-bold rounded-xl" onClick={() => void sendResultsToStudents(selectedExamId)}>
+              <Send className="h-4 w-4 mr-1" /> Email Results to Students
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -169,6 +207,7 @@ export default function ResultsManagement() {
                   <th className="p-3 text-center">Percentage</th>
                   <th className="p-3 text-center">Grade</th>
                   <th className="p-3 text-center">Status</th>
+                  <th className="p-3 text-center no-print">Email</th>
                   <th className="p-3 text-center no-print">Review</th>
                 </tr>
               </thead>
@@ -197,6 +236,16 @@ export default function ResultsManagement() {
                       >
                         {res.status.toUpperCase()}
                       </Badge>
+                    </td>
+                    <td className="p-3 text-center no-print text-[10px] font-bold">
+                      {(() => {
+                        const st = sendStatus[res.id];
+                        if (!st) return <span className="text-slate-400">—</span>;
+                        if (st.state === "sending") return <span className="text-amber-600">Sending…</span>;
+                        if (st.state === "sent") return <span className="text-emerald-700">Sent</span>;
+                        if (st.state === "no_email") return <span className="text-slate-500">No email</span>;
+                        return <span className="text-rose-600" title={st.error}>Failed</span>;
+                      })()}
                     </td>
                     <td className="p-3 text-center no-print">
                       <Button

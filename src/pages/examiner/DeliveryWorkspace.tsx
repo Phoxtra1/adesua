@@ -263,6 +263,7 @@ export default function DeliveryWorkspace() {
           name: job.candidateName,
         },
         subject: job.subject,
+        message: `Hello ${job.candidateName},\n\nYour marked script and result for ${activeExam?.name || "your examination"} (${activeExam?.subject || ""}) are ready.\n\nOpen your secure link: ${job.accessLink}\n\n${currentOrg?.name || "Adesua Examiner"}`,
         variables: {
           student_name: job.candidateName,
           exam_name: activeExam.name,
@@ -340,6 +341,7 @@ export default function DeliveryWorkspace() {
         name: job.candidateName,
       },
       subject: job.subject,
+      message: `Hello ${job.candidateName},\n\nYour marked script and result for ${activeExam?.name || "your examination"} are ready.\n\nOpen your secure link: ${job.accessLink}\n\n${currentOrg?.name || "Adesua Examiner"}`,
       variables: {
         student_name: job.candidateName,
         exam_name: activeExam.name,
@@ -650,6 +652,12 @@ export default function DeliveryWorkspace() {
                               >
                                 {job.status.toUpperCase()}
                               </Badge>
+                              {job.status !== "sent" && job.status !== "delivered" && job.lastError && (
+                                <span className="block mt-1 text-[10px] text-rose-600 max-w-[220px] break-words">{job.lastError}</span>
+                              )}
+                              {(job.status === "sent" || job.status === "delivered") && job.processedAt && (
+                                <span className="block mt-1 text-[10px] text-emerald-700">via ComsSystem · {new Date(job.processedAt).toLocaleTimeString()}</span>
+                              )}
                             </td>
                             <td className="p-3 font-mono text-slate-500">{job.attempts} / {job.maxAttempts}</td>
                             <td className="p-3 text-[#5B3E96] font-mono text-[11px]">
