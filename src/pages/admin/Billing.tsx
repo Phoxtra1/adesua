@@ -105,14 +105,19 @@ export default function AdminBilling() {
             chiefExaminerId: au.id,
             chiefExaminerName: au.name,
             subscriptionPlan: (au.subscriptionPlan || "none") as ExaminerOrganization["subscriptionPlan"],
-            subscriptionStatus: au.subscriptionStatus === "active" ? "active" : "pending",
+            subscriptionStatus: (au.subscriptionStatus as ExaminerOrganization["subscriptionStatus"]) || "pending",
             createdAt: au.createdAt || new Date().toISOString(),
           });
         }
       }
     }
-    return list;
-  }, [rawOrganizations, appUsers]);
+    // Filter to only show institutions that actually have a real subscription record or an active/purchased subscription plan
+    return list.filter((org) => {
+      const sub = examinerSubscriptions.find((s) => s.organizationId === org.id);
+      const plan = org.subscriptionPlan || sub?.plan;
+      return Boolean(sub || (plan && plan !== "none"));
+    });
+  }, [rawOrganizations, appUsers, examinerSubscriptions]);
 
   // Manage Institution Subscription Modal State
   const [editingOrg, setEditingOrg] = useState<ExaminerOrganization | null>(null);
@@ -238,8 +243,12 @@ export default function AdminBilling() {
                           </td>
 
                           <td className="px-4 py-3">
-                            <Badge className="bg-purple-100 text-[#5B3E96] border-none font-bold uppercase text-[9px]">
-                              {(org.subscriptionPlan || sub?.plan || "Standard").replace(/_/g, " ")}
+                            <Badge className={
+                              (sub?.plan || org.subscriptionPlan) && (sub?.plan || org.subscriptionPlan) !== "none"
+                                ? "bg-purple-100 text-[#5B3E96] border-none font-bold uppercase text-[9px]"
+                                : "bg-slate-100 text-slate-600 border-none font-bold uppercase text-[9px]"
+                            }>
+                              {(sub?.plan || org.subscriptionPlan || "NONE").replace(/_/g, " ")}
                             </Badge>
                             {sub?.paymentRef && (
                               <div className="text-[10px] font-mono text-slate-500 mt-0.5">Ref: {sub.paymentRef}</div>
@@ -247,17 +256,17 @@ export default function AdminBilling() {
                           </td>
 
                           <td className="px-4 py-3 font-semibold text-slate-800">
-                            {org.allocatedSeats ?? 25} Seats Allocated
+                            {org.allocatedSeats ? `${org.allocatedSeats} Seats Allocated` : "—"}
                           </td>
 
                           <td className="px-4 py-3 text-slate-600 text-[11px]">
-                            {org.subscriptionStart ? (
+                            {org.subscriptionStart || sub?.periodStart ? (
                               <div>
-                                <div>Start: {new Date(org.subscriptionStart).toLocaleDateString()}</div>
-                                <div className="font-semibold text-slate-800">End: {org.subscriptionEnd ? new Date(org.subscriptionEnd).toLocaleDateString() : "N/A"}</div>
+                                <div>Start: {new Date(org.subscriptionStart || sub?.periodStart!).toLocaleDateString()}</div>
+                                <div className="font-semibold text-slate-800">End: {org.subscriptionEnd || sub?.periodEnd ? new Date(org.subscriptionEnd || sub?.periodEnd!).toLocaleDateString() : "N/A"}</div>
                               </div>
                             ) : (
-                              <span className="italic text-slate-400">Standard Tier</span>
+                              <span className="italic text-slate-400">No active dates</span>
                             )}
                           </td>
 
@@ -266,9 +275,13 @@ export default function AdminBilling() {
                               <Badge variant="destructive" className="text-[10px] uppercase font-bold">
                                 Suspended
                               </Badge>
-                            ) : (
+                            ) : (sub?.status === "active" || org.subscriptionStatus === "active") ? (
                               <Badge className="bg-emerald-100 text-emerald-800 border-none text-[10px] uppercase font-bold">
                                 Active
+                              </Badge>
+                            ) : (
+                              <Badge variant="secondary" className="text-[10px] uppercase font-bold">
+                                {org.subscriptionStatus || sub?.status || "Pending"}
                               </Badge>
                             )}
                           </td>
