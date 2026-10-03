@@ -652,6 +652,12 @@ export default function DeliveryWorkspace() {
                               >
                                 {job.status.toUpperCase()}
                               </Badge>
+                              {job.status !== "sent" && job.status !== "delivered" && job.lastError && (
+                                <span className="block mt-1 text-[10px] text-rose-600 max-w-[220px] break-words">{job.lastError}</span>
+                              )}
+                              {(job.status === "sent" || job.status === "delivered") && job.processedAt && (
+                                <span className="block mt-1 text-[10px] text-emerald-700">via ComsSystem · {new Date(job.processedAt).toLocaleTimeString()}</span>
+                              )}
                             </td>
                             <td className="p-3 font-mono text-slate-500">{job.attempts} / {job.maxAttempts}</td>
                             <td className="p-3 text-[#5B3E96] font-mono text-[11px]">
