@@ -530,10 +530,10 @@ export default function DeliveryWorkspace() {
                 <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
                   <div>
                     <h3 className="font-serif font-bold text-base text-slate-900 flex items-center gap-2">
-                      <Zap className="h-5 w-5 text-[#5B3E96]" /> Amineva Suite Comms Delivery Queue
+                      <Zap className="h-5 w-5 text-[#5B3E96]" /> Student Email Delivery Queue
                     </h3>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      Dispatches secure student links to Brevo transactional email engine via Amineva ComsSystem.
+                      Sends each student a secure link to their marked script from the Adesua Examiner System.
                     </p>
                   </div>
 
@@ -656,7 +656,7 @@ export default function DeliveryWorkspace() {
                                 <span className="block mt-1 text-[10px] text-rose-600 max-w-[220px] break-words">{job.lastError}</span>
                               )}
                               {(job.status === "sent" || job.status === "delivered") && job.processedAt && (
-                                <span className="block mt-1 text-[10px] text-emerald-700">via ComsSystem · {new Date(job.processedAt).toLocaleTimeString()}</span>
+                                <span className="block mt-1 text-[10px] text-emerald-700">Sent {new Date(job.processedAt).toLocaleTimeString()}{(job as any).providerMessageId ? ` · Ref ${(job as any).providerMessageId}` : ""}</span>
                               )}
                             </td>
                             <td className="p-3 font-mono text-slate-500">{job.attempts} / {job.maxAttempts}</td>

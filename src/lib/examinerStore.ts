@@ -130,7 +130,7 @@ interface ExaminerState {
   // Exam Management Actions
   createExamination: (examData: Omit<Examination, "id" | "scriptsCount" | "markedCount" | "moderatedCount" | "createdAt" | "updatedAt">) => Promise<Examination>;
   updateExaminationStatus: (examId: string, status: ExaminationStatus) => Promise<void>;
-  addCandidatesToExam: (examId: string, candidatesList: Array<{ name: string; classLevel: string; seatNumber?: string; indexNumber?: string }>) => Promise<void>;
+  addCandidatesToExam: (examId: string, candidatesList: Array<{ name: string; classLevel: string; seatNumber?: string; indexNumber?: string; email?: string }>) => Promise<void>;
   addQuestionsToExam: (examId: string, questionsList: Array<Partial<ExamQuestion> & { title: string; maxMarks: number; markingScheme: string; rubrics?: string[] }>) => Promise<void>;
   updateExaminationPaperConfig: (examId: string, paperConfig: ExaminationPaperConfig) => Promise<void>;
   deleteQuestionFromExam: (examId: string, questionId: string) => Promise<void>;
@@ -1065,6 +1065,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
           name: c.name,
           classLevel: c.classLevel,
           seatNumber: c.seatNumber,
+          email: c.email?.trim().toLowerCase() || undefined,
           qrCodeData: `EXAM:${examId}|CAND:${candidateId}|IND:${indexNum}`,
         };
       });

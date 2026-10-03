@@ -82,7 +82,7 @@ export default function ExamManagement() {
 
   // Candidate Import Form
   const [candidateRawText, setCandidateRawText] = useState(
-    "Kwame Mensah, SHS 3 Science A, IND-2026-0001\nAbena Osei, SHS 3 Science A, IND-2026-0002\nKofi Boateng, SHS 3 Science A, IND-2026-0003"
+    ""
   );
 
   // Question Set Form State
@@ -162,8 +162,11 @@ export default function ExamManagement() {
         name: parts[0] || "Student",
         classLevel: parts[1] || "SHS 3",
         seatNumber: parts[2] || undefined,
+        email: parts[3] || undefined,
       };
     });
+    const bad = candidateList.find((c) => c.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email));
+    if (bad) { setActionError(`"${bad.email}" is not a valid email address (${bad.name}).`); return; }
 
     try { await addCandidatesToExam(selectedExamId, candidateList); setCandidateDialogOpen(false); }
     catch (error: any) { setActionError(error?.message || "Candidates could not be saved."); }
@@ -445,7 +448,7 @@ export default function ExamManagement() {
                       <div>
                         <span className="font-bold text-slate-900 block">{cand.name}</span>
                         <span className="text-[10px] text-slate-500 font-mono">
-                          Index No: {cand.indexNumber || cand.seatNumber || cand.candidateId} · Class: {cand.classLevel}
+                          Index No: {cand.indexNumber || cand.seatNumber || cand.candidateId} · Class: {cand.classLevel}{cand.email ? ` · ${cand.email}` : " · No email"}
                         </span>
                       </div>
                       <Badge variant="outline" className="font-mono text-[10px]">
@@ -786,7 +789,7 @@ export default function ExamManagement() {
           <DialogHeader>
             <DialogTitle className="font-serif text-lg font-bold">Import Candidate Roster</DialogTitle>
             <DialogDescription className="text-xs text-slate-500">
-              Enter candidate details (One candidate per line: Name, Class, Seat Number)
+              Enter candidate details (One candidate per line: Name, Class, Seat Number, Email). The email is where the student receives their script link and results.
             </DialogDescription>
           </DialogHeader>
 
@@ -796,7 +799,7 @@ export default function ExamManagement() {
               value={candidateRawText}
               onChange={(e) => setCandidateRawText(e.target.value)}
               className="text-xs font-mono"
-              placeholder="Name, Class, Seat Number"
+              placeholder={"Kwame Mensah, SHS 3 Science A, IND-2026-0001, kwame@example.com"}
             />
             <Button type="submit" className="w-full bg-[#5B3E96] text-white font-bold text-xs py-3 rounded-xl">
               Import Candidates & Generate QR Codes
