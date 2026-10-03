@@ -72,8 +72,13 @@ export async function sendViaAminevaComs(payload: ComsEmailPayload): Promise<Com
   try {
     const res = await callCloudFn<ComsEmailResponse>("coms-send", payload as unknown as Record<string, unknown>);
     if (res?.ok) return { ok: true, status: "sent", message_id: res.message_id };
-    return { ok: false, status: "failed", error: res?.error || "ComsSystem did not confirm the send." };
+    return { ok: false, status: "failed", error: clean(res?.error) || "The email could not be sent. Please try again." };
   } catch (err: any) {
-    return { ok: false, status: "failed", error: err?.message || "Failed to reach ComsSystem" };
+    return { ok: false, status: "failed", error: clean(err?.message) || "The email service is unavailable. Please try again." };
   }
+}
+
+function clean(m?: string): string {
+  if (!m) return "";
+  return String(m).replace(/amineva\s*coms\s*system|coms[- ]?system|coms[- ]send|brevo|appwrite/gi, "Adesua email service");
 }

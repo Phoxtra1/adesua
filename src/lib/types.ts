@@ -689,6 +689,7 @@ export interface ExamCandidate {
   name: string;
   classLevel: string;
   seatNumber?: string;
+  email?: string;
   qrCodeData?: string;
   totalScore?: number;
   objectiveScore?: number;
