@@ -309,19 +309,36 @@ export default function DeliveryWorkspace() {
     setIsProcessingQueue(false);
   };
 
+  // Update candidate recipient email in queue
+  const handleUpdateJobEmail = (jobId: string, email: string) => {
+    const cleanEmail = email.trim();
+    setDeliveryQueue((prev) =>
+      prev.map((j) => {
+        if (j.id !== jobId) return j;
+        const isEmailValid = Boolean(cleanEmail && cleanEmail !== "No Registered Email Address" && cleanEmail.includes("@"));
+        return {
+          ...j,
+          recipientEmail: cleanEmail || "No Registered Email Address",
+          status: isEmailValid ? "pending" : "failed",
+          lastError: isEmailValid ? undefined : "Candidate does not have a registered email address.",
+        };
+      })
+    );
+  };
+
   // Single job retry / resend
   const handleRetryJob = async (jobId: string) => {
     const job = deliveryQueue.find((j) => j.id === jobId);
     if (!job) return;
 
-    if (!job.recipientEmail || job.recipientEmail === "No Registered Email Address") {
+    if (!job.recipientEmail || job.recipientEmail === "No Registered Email Address" || !job.recipientEmail.includes("@")) {
       setDeliveryQueue((prev) =>
         prev.map((j) =>
           j.id === jobId
             ? {
                 ...j,
                 status: "failed",
-                lastError: "Candidate does not have a registered email address.",
+                lastError: "Candidate does not have a valid registered email address.",
                 processedAt: new Date().toISOString(),
               }
             : j
@@ -630,33 +647,44 @@ export default function DeliveryWorkspace() {
                               </span>
                             </td>
                             <td className="p-3 font-mono text-slate-600">
-                              {job.recipientEmail === "No Registered Email Address" ? (
-                                <span className="text-rose-600 font-bold flex items-center gap-1">
-                                  <AlertTriangle className="h-3 w-3 inline" /> No Email Provided
-                                </span>
-                              ) : (
-                                job.recipientEmail
-                              )}
+                              <div className="flex items-center gap-1.5 max-w-[220px]">
+                                <Input
+                                  type="email"
+                                  placeholder="student@example.com"
+                                  value={job.recipientEmail === "No Registered Email Address" ? "" : job.recipientEmail}
+                                  onChange={(e) => handleUpdateJobEmail(job.id, e.target.value)}
+                                  className="h-7 text-[11px] font-mono border-slate-200"
+                                />
+                              </div>
                             </td>
                             <td className="p-3">
-                              <Badge
-                                className={
-                                  job.status === "sent" || job.status === "delivered"
-                                    ? "bg-emerald-100 text-emerald-800 border-none font-bold text-[10px]"
-                                    : job.status === "failed"
-                                    ? "bg-rose-100 text-rose-800 border-none font-bold text-[10px]"
-                                    : job.status === "processing"
-                                    ? "bg-purple-100 text-purple-800 border-none font-bold text-[10px]"
-                                    : "bg-amber-100 text-amber-800 border-none font-bold text-[10px]"
-                                }
-                              >
-                                {job.status.toUpperCase()}
-                              </Badge>
+                              <div className="space-y-1">
+                                <Badge
+                                  className={
+                                    job.status === "sent" || job.status === "delivered"
+                                      ? "bg-emerald-100 text-emerald-800 border-none font-bold text-[10px]"
+                                      : job.status === "failed"
+                                      ? "bg-rose-100 text-rose-800 border-none font-bold text-[10px]"
+                                      : job.status === "processing"
+                                      ? "bg-purple-100 text-purple-800 border-none font-bold text-[10px]"
+                                      : "bg-amber-100 text-amber-800 border-none font-bold text-[10px]"
+                                  }
+                                >
+                                  {job.status.toUpperCase()}
+                                </Badge>
+                                {(job.status === "sent" || job.status === "delivered") && job.providerMessageId && (
+                                  <Badge variant="outline" className="bg-purple-50 text-[#5B3E96] border-purple-200 font-mono text-[10px] font-bold block w-fit">
+                                    Ref: {job.providerMessageId}
+                                  </Badge>
+                                )}
+                              </div>
                               {job.status !== "sent" && job.status !== "delivered" && job.lastError && (
                                 <span className="block mt-1 text-[10px] text-rose-600 max-w-[220px] break-words">{job.lastError}</span>
                               )}
                               {(job.status === "sent" || job.status === "delivered") && job.processedAt && (
-                                <span className="block mt-1 text-[10px] text-emerald-700">Sent {new Date(job.processedAt).toLocaleTimeString()}{(job as any).providerMessageId ? ` · Ref ${(job as any).providerMessageId}` : ""}</span>
+                                <span className="block mt-1 text-[10px] text-emerald-700 font-medium">
+                                  Sent {new Date(job.processedAt).toLocaleTimeString()}
+                                </span>
                               )}
                             </td>
                             <td className="p-3 font-mono text-slate-500">{job.attempts} / {job.maxAttempts}</td>

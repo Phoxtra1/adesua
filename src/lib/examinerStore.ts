@@ -1891,3 +1891,7 @@ export function useOrgAuditLogs(): ExaminerAuditLog[] {
     return auditLogs.filter((l) => l.organizationId === current.organizationId);
   }, [current, auditLogs]);
 }
+
+if (typeof window !== "undefined") {
+  (window as any).useExaminer = useExaminer;
+}
