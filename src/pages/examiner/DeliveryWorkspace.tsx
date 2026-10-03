@@ -263,6 +263,7 @@ export default function DeliveryWorkspace() {
           name: job.candidateName,
         },
         subject: job.subject,
+        message: `Hello ${job.candidateName},\n\nYour marked script and result for ${activeExam?.name || "your examination"} (${activeExam?.subject || ""}) are ready.\n\nOpen your secure link: ${job.accessLink}\n\n${currentOrg?.name || "Adesua Examiner"}`,
         variables: {
           student_name: job.candidateName,
           exam_name: activeExam.name,
