@@ -247,8 +247,12 @@ export default function AdminExaminers() {
                         </td>
 
                         <td className="px-4 py-3">
-                          <Badge className="bg-purple-100 text-[#5B3E96] border-none font-bold uppercase text-[9px]">
-                            {(org?.subscriptionPlan || sub?.plan || "Standard").replace(/_/g, " ")}
+                          <Badge className={
+                            (sub?.plan || org?.subscriptionPlan) && (sub?.plan || org?.subscriptionPlan) !== "none"
+                              ? "bg-purple-100 text-[#5B3E96] border-none font-bold uppercase text-[9px]"
+                              : "bg-slate-100 text-slate-600 border-none font-bold uppercase text-[9px]"
+                          }>
+                            {(sub?.plan || org?.subscriptionPlan || "NONE").replace(/_/g, " ")}
                           </Badge>
                           {sub?.paymentRef && (
                             <div className="text-[10px] font-mono text-slate-500 mt-0.5">Ref: {sub.paymentRef}</div>
@@ -256,13 +260,13 @@ export default function AdminExaminers() {
                         </td>
 
                         <td className="px-4 py-3 text-slate-600 text-[11px]">
-                          {org?.subscriptionStart ? (
+                          {org?.subscriptionStart || sub?.periodStart ? (
                             <div>
-                              <div>Start: {new Date(org.subscriptionStart).toLocaleDateString()}</div>
-                              <div className="font-semibold text-slate-800">End: {org.subscriptionEnd ? new Date(org.subscriptionEnd).toLocaleDateString() : "N/A"}</div>
+                              <div>Start: {new Date(org?.subscriptionStart || sub?.periodStart!).toLocaleDateString()}</div>
+                              <div className="font-semibold text-slate-800">End: {org?.subscriptionEnd || sub?.periodEnd ? new Date(org?.subscriptionEnd || sub?.periodEnd!).toLocaleDateString() : "N/A"}</div>
                             </div>
                           ) : (
-                            <span className="italic text-slate-400">Registered</span>
+                            <span className="italic text-slate-400">No active dates</span>
                           )}
                         </td>
 

@@ -30,10 +30,15 @@ export default function AdminAnalytics() {
     [rawUsers],
   );
 
-  const activeInstitutionsCount = useMemo(
-    () => examinerSubscriptions.filter((s) => s.status === "active").length || organizations.filter((o) => o.subscriptionStatus === "active").length,
-    [examinerSubscriptions, organizations],
-  );
+  const activeInstitutionsCount = useMemo(() => {
+    const activeSubOrgIds = new Set(
+      examinerSubscriptions.filter((s) => s.status === "active").map((s) => s.organizationId)
+    );
+    const activeOrgs = organizations.filter(
+      (o) => activeSubOrgIds.has(o.id) || (o.subscriptionStatus === "active" && o.subscriptionPlan && o.subscriptionPlan !== "none")
+    );
+    return activeOrgs.length;
+  }, [examinerSubscriptions, organizations]);
 
   const cohorts = useMemo(() => {
     const counts = LEVELS.map((level) => ({
