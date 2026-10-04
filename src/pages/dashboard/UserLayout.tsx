@@ -77,10 +77,31 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
   };
   const signOut = useApp((s) => s.signOut);
   const updateUser = useApp((s) => s.updateUser);
+  const recordUserActivity = useApp((s) => s.recordUserActivity);
   const { theme, toggleTheme, isDark } = useDashboardTheme("dashboard");
   const { hasAccess, ready: planReady } = useEntitlement();
   const [open, setOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+
+  // Automatic timestamped activity logging for active dashboard sessions
+  useEffect(() => {
+    if (user && user.id && user.id !== "guest") {
+      const lastRecordedKey = `adesua_last_session_log_${user.id}`;
+      const lastRecorded = localStorage.getItem(lastRecordedKey);
+      const nowMs = Date.now();
+      if (!lastRecorded || nowMs - parseInt(lastRecorded, 10) > 15 * 60 * 1000) {
+        localStorage.setItem(lastRecordedKey, String(nowMs));
+        recordUserActivity({
+          userId: user.id,
+          userName: user.name,
+          userLevel: user.level,
+          type: "session",
+          action: "Active Dashboard Session",
+          details: `Active on view: ${activeKey}`,
+        });
+      }
+    }
+  }, [user?.id, activeKey, recordUserActivity]);
 
   const [screenSaverOpen, setScreenSaverOpen] = useState(() => {
     try {

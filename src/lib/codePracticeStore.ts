@@ -98,10 +98,19 @@ export const useCodePractice = create<CodePracticeState>()((set, get) => ({
       set({ completedLessons: nextCompleted });
       saveState({ ...get(), completedLessons: nextCompleted });
 
-      // Sync completed count with main Adesua progress
+      // Sync completed count with main Adesua progress and record activity log
       try {
-        const setProgress = useApp.getState().setProgress;
-        setProgress({ completedLessons: nextCompleted.length });
+        const appState = useApp.getState();
+        appState.setProgress({ completedLessons: nextCompleted.length });
+        if (appState.currentUserId) {
+          void appState.recordUserActivity({
+            userId: appState.currentUserId,
+            type: "career_activity",
+            action: "Completed Code Practice Exercise",
+            details: `Lesson ID: ${lessonId}`,
+            itemId: lessonId,
+          });
+        }
       } catch {}
     }
   },

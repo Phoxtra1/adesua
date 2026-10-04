@@ -1171,6 +1171,16 @@ export default function UserCapacity() {
       achievements: Array.from(new Set([...progress.achievements, "Capacity Master Builder"])),
     });
 
+    if (useApp.getState().currentUserId) {
+      void useApp.getState().recordUserActivity({
+        userId: useApp.getState().currentUserId!,
+        type: "career_activity",
+        action: `Completed Capacity Challenge: ${challenge.title}`,
+        details: `Saved output: ${buildTitle}`,
+        itemId: activeChallengeId,
+      });
+    }
+
     setBuildModalOpen(false);
     toast.success("Congratulations! Your Capacity Build output has been verified by Dipa SI and saved to your portfolio!");
     setActiveTab("builds");
