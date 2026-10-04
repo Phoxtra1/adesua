@@ -136,7 +136,7 @@ Deno.serve(async (req) => {
       const productCategory: 'EXAMINER' | 'CAREER_DEVELOPMENT' = itemType === "examiner_sub" ? "EXAMINER" : "CAREER_DEVELOPMENT";
 
       let discountRes = null;
-      if (originalAmountUsd > 0 && !isOneTimeItem(itemType, body)) {
+      if (originalAmountUsd > 0 && !String(itemType || "").toLowerCase().includes("book")) {
         discountRes = await evaluateBackendDiscount(admin, {
           product: productCategory,
           originalPrice: originalAmountUsd,

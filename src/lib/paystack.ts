@@ -115,7 +115,7 @@ export async function fetchLiveUsdRate(currency: string): Promise<number> {
 }
 
 /** Display-only conversion of a USD price into the buyer's local currency using real-time FX rates. */
-export async function getQuote(amountUsd = 0): Promise<Quote> {
+export async function getQuote(amountUsd = 0, itemType?: string): Promise<Quote> {
   const country = await detectBillingCountry();
   const currencyMap: Record<string, string> = { GH: "GHS", NG: "NGN", ZA: "ZAR", KE: "KES" };
   const targetCurrency = currencyMap[country] || "GHS";
@@ -125,6 +125,7 @@ export async function getQuote(amountUsd = 0): Promise<Quote> {
       action: "quote",
       amount_usd: amountUsd,
       country,
+      ...(itemType ? { item_type: itemType } : {}),
     });
     if (res && res.plan_quotes && Object.keys(res.plan_quotes).length > 0 && res.rate > 0) {
       return res;
