@@ -213,6 +213,16 @@ export default function UserAssessment() {
     const score = Object.keys(answers).length;
     await recordAssessment("Multi-Stage Profile", score, totalQuestions, answers);
 
+    if (currentUserId) {
+      void useApp.getState().recordUserActivity({
+        userId: currentUserId,
+        type: "assessment",
+        action: "Completed Aptitude & Persona Profiling Assessment",
+        details: `Answered ${score} of ${totalQuestions} items`,
+        itemId: "multi-stage-profile",
+      });
+    }
+
     setProgress({
       completedLessons: progress.completedLessons + 1,
       achievements: Array.from(new Set([...progress.achievements, "Deep Assessment Profile Complete"])),

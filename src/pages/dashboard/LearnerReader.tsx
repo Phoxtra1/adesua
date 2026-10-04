@@ -30,6 +30,7 @@ export default function LearnerReader() {
 
   const currentUserId = useApp((s) => s.currentUserId);
   const currentUser = useApp((s) => s.users.find((u) => u.id === currentUserId));
+  const recordUserActivity = useApp((s) => s.recordUserActivity);
 
   const book = books.find((b) => b.id === id);
   const userLevel = currentUser?.level || book?.level || "JHS";
@@ -167,6 +168,19 @@ export default function LearnerReader() {
     setSearchParams({ chapter: String(target + 1) }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book?.id, chapters.length, searchParams, setSearchParams]);
+
+  // Log timestamped material access automatically
+  useEffect(() => {
+    if (book && currentUserId) {
+      recordUserActivity({
+        userId: currentUserId,
+        type: "material_access",
+        action: `Accessed Material: ${book.title}`,
+        details: `Unit ${currentChapter + 1} (${currentText?.title || "Lesson"})`,
+        itemId: book.id,
+      });
+    }
+  }, [book?.id, currentChapter, currentUserId, recordUserActivity]);
 
   if (!book) {
     return (

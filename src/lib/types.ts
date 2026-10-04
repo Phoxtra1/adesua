@@ -549,6 +549,18 @@ export interface UserFeedback {
   adminNotes?: string;
 }
 
+export interface UserActivityLog {
+  id: string;
+  userId: string;
+  userName?: string;
+  userLevel?: string;
+  type: "session" | "material_access" | "material_complete" | "career_activity" | "assessment";
+  action: string;
+  details?: string;
+  itemId?: string;
+  timestamp: string;
+}
+
 /* ==========================================================================
  * ADESUA EXAMINER SYSTEM DATA TYPES
  * ========================================================================== */

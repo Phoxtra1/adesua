@@ -125,6 +125,15 @@ export default function UserPortfolio() {
     setShowAddProject(false);
     setNewProject({ title: "", description: "", kind: "tech", link: "" });
     toast.success("Project added to your portfolio showcase!");
+    if (user?.id) {
+      void useApp.getState().recordUserActivity({
+        userId: user.id,
+        type: "career_activity",
+        action: `Added Portfolio Project: ${item.title}`,
+        details: `Category: ${item.kind}`,
+        itemId: item.id,
+      });
+    }
   };
 
   const handleDeleteProject = (id: string) => {

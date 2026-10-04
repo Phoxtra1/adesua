@@ -31,6 +31,7 @@ import type {
   LeadershipActivity,
   UserFeedback,
   FeedbackCategory,
+  UserActivityLog,
 } from "./types";
 import { dipaScholarshipIntelService, INITIAL_SCHOLARSHIP_INTEL } from "@/services/dipaScholarshipIntelService";
 import { dipaCareerIntelService, INITIAL_CAREER_INTEL } from "@/services/dipaCareerIntelService";
@@ -426,6 +427,27 @@ export function readLocalBooks(): Book[] {
     }
   } catch (e) { /* ignore */ }
   return [];
+}
+
+const USER_ACTIVITY_LOGS_KEY = "adesua_user_activity_logs_v1";
+
+export function readUserActivityLogs(): UserActivityLog[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(USER_ACTIVITY_LOGS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) { /* ignore */ }
+  return [];
+}
+
+export function saveUserActivityLogs(logs: UserActivityLog[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(USER_ACTIVITY_LOGS_KEY, JSON.stringify(logs.slice(0, 2000)));
+  } catch (e) { /* ignore */ }
 }
 
 export function saveLocalBook(b: Book): void {
@@ -1130,6 +1152,8 @@ interface State {
   progress: Record<string, ProgressState>;
   saved: Record<string, SavedState>;
   feedbackList: UserFeedback[];
+  userActivityLogs: UserActivityLog[];
+  recordUserActivity: (log: Omit<UserActivityLog, "id" | "timestamp">) => Promise<void>;
   submitFeedback: (input: {
     category: FeedbackCategory;
     subject: string;
@@ -1469,6 +1493,50 @@ export const useApp = create<State>()((set, get) => ({
   progress: {},
   saved: {},
   feedbackList: readStoredFeedback().filter((x) => x?.id && !readDeletedIds().has(x.id)),
+  userActivityLogs: readUserActivityLogs(),
+
+  recordUserActivity: async (logInput) => {
+    if (!logInput.userId) return;
+    const store = get();
+    const user = store.users.find((u) => u.id === logInput.userId || u.adesuaId === logInput.userId);
+    const timestamp = new Date().toISOString();
+
+    const newLog: UserActivityLog = {
+      id: crypto.randomUUID(),
+      userId: logInput.userId,
+      userName: logInput.userName || user?.name || "Learner",
+      userLevel: logInput.userLevel || user?.level || "SHS",
+      type: logInput.type,
+      action: logInput.action,
+      details: logInput.details,
+      itemId: logInput.itemId,
+      timestamp,
+    };
+
+    const nextLogs = [newLog, ...store.userActivityLogs].slice(0, 2000);
+
+    // Update user's lastSeen timestamp
+    const updatedUsers = store.users.map((u) => {
+      if (u.id === logInput.userId || u.adesuaId === logInput.userId) {
+        return { ...u, lastSeen: timestamp, online: true };
+      }
+      return u;
+    });
+
+    set({ userActivityLogs: nextLogs, users: updatedUsers });
+    saveUserActivityLogs(nextLogs);
+    writeCache({ ...readCache(), users: updatedUsers });
+
+    // Update user last_seen in background
+    if (user?.id) {
+      try {
+        await appwrite.updateDocument("profiles", user.id, {
+          last_seen: timestamp,
+          online: true,
+        }).catch(() => {});
+      } catch (e) { /* ignore */ }
+    }
+  },
 
   submitFeedback: async (input) => {
     const user = get().currentUser();
@@ -1984,6 +2052,15 @@ export const useApp = create<State>()((set, get) => ({
       localStorage.setItem("adesua_current_user_id", docId);
     } catch (e) { /* ignore */ }
 
+    void get().recordUserActivity({
+      userId: docId,
+      userName: name,
+      userLevel: level,
+      type: "session",
+      action: "New Account Registration & Initial Session",
+      details: `Registered account as ${level} (${institution})`,
+    });
+
     setTimeout(() => void get().refresh(), 0);
     return { ok: true, adesuaId, recoveryId };
   },
@@ -2139,6 +2216,15 @@ export const useApp = create<State>()((set, get) => ({
     const nextUsers = mergeUsers([{ ...foundUser, online: true }], get().users);
     set({ users: nextUsers, currentUserId: userId, ready: true });
     writeCache({ ...readCache(), users: nextUsers });
+
+    void get().recordUserActivity({
+      userId: userId,
+      userName: foundUser.name,
+      userLevel: foundUser.level,
+      type: "session",
+      action: "User Session Login",
+      details: `Logged in via Adesua ID (${foundUser.adesuaId || rawInput})`,
+    });
 
     try {
       localStorage.setItem("adesua_current_user_id", userId);
@@ -3188,6 +3274,20 @@ export const useApp = create<State>()((set, get) => ({
     const current = get().progress[userId] ?? emptyProgress;
     const next = { ...current, ...patch };
     set({ progress: { ...get().progress, [userId]: next } });
+
+    if (patch.reading) {
+      for (const [bookId, pct] of Object.entries(patch.reading)) {
+        if (pct >= 100 && (current.reading[bookId] || 0) < 100) {
+          void get().recordUserActivity({
+            userId,
+            type: "material_complete",
+            action: "Completed Learning Material",
+            details: `Reached 100% completion on book ${bookId}`,
+            itemId: bookId,
+          });
+        }
+      }
+    }
 
     try {
       const existing = await appwrite.listDocuments("progress", [Query.equal("user_id", userId)]).catch(() => ({ documents: [] }));
