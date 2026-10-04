@@ -1,5 +1,6 @@
 import { useApp } from "@/lib/store";
-import type { AdminMetrics, UserActivityLog, User } from "@/lib/types";
+import type { UserActivityLog, User } from "@/lib/types";
+import type { AdminMetrics } from "@/lib/store";
 
 export interface AnalyticsEngagementMetrics {
   // Active Users (AU)

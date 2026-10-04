@@ -136,7 +136,7 @@ Deno.serve(async (req) => {
       const productCategory: 'EXAMINER' | 'CAREER_DEVELOPMENT' = itemType === "examiner_sub" ? "EXAMINER" : "CAREER_DEVELOPMENT";
 
       let discountRes = null;
-      if (originalAmountUsd > 0) {
+      if (originalAmountUsd > 0 && !String(itemType || "").toLowerCase().includes("book")) {
         discountRes = await evaluateBackendDiscount(admin, {
           product: productCategory,
           originalPrice: originalAmountUsd,
@@ -361,7 +361,7 @@ Deno.serve(async (req) => {
       const productCategory: 'EXAMINER' | 'CAREER_DEVELOPMENT' = itemType === "examiner_sub" ? "EXAMINER" : "CAREER_DEVELOPMENT";
 
       // Authoritative Backend Discount Evaluation
-      const discountRes = await evaluateBackendDiscount(admin, {
+      const discountRes = isOneTimeItem(itemType, body) ? NO_DISCOUNT(originalAmountUsd) : await evaluateBackendDiscount(admin, {
         product: productCategory,
         originalPrice: originalAmountUsd,
         userId: user.id,
@@ -905,3 +905,14 @@ Deno.serve(async (req) => {
     return json({ error: err instanceof Error ? err.message : "unknown error" }, 500);
   }
 });
+
+/** Books and other one-time purchases are never discounted — promotions apply to subscriptions only. */
+function isOneTimeItem(itemType: string | null | undefined, body: any): boolean {
+  const t = String(itemType || "").toLowerCase();
+  if (t === "examiner_sub") return false;
+  if (t.includes("book") || t === "one_time") return true;
+  return !body?.plan;
+}
+function NO_DISCOUNT(price: number): any {
+  return { applicable: false, finalAmount: price, discountPercent: 0, discountAmount: 0 };
+}

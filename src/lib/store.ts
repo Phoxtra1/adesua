@@ -2521,24 +2521,36 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   requestInfo: async (id, message) => {
-    await callAdminFn("approve-user", {
-      user_id: id,
-      action: "request_info",
-      note: message,
-    });
+    const now = new Date().toISOString();
+    const body = message || "Additional information required for verification.";
+    try {
+      // Appwrite IDs are not UUIDs, so write straight to the Appwrite collections.
+      await appwrite.updateDocument("profiles", id, { status: "info_requested", updated_at: now });
+      await appwrite.createDocument("notifications", {
+        user_id: id, kind: "verification", title: "Additional information required",
+        body, needs_response: true, read: false, created_at: now,
+      });
+    } catch (e: any) {
+      console.warn("Direct request-info write failed, using server function:", e?.message || e);
+      await callAdminFn("approve-user", { user_id: id, action: "request_info", note: message });
+    }
     await get().refresh();
   },
 
   sendMessage: async (userId, title, body) => {
-    await callAdminFn("admin-notify", {
-      action: "send",
-      user_id: userId ?? null,
-      audience: userId ? "user" : "all",
-      title,
-      body,
-      kind: userId ? "verification" : "system",
-      needs_response: Boolean(userId),
-    });
+    const now = new Date().toISOString();
+    try {
+      await appwrite.createDocument("notifications", {
+        user_id: userId ?? null, to_admin: false, kind: userId ? "verification" : "system",
+        title, body, needs_response: Boolean(userId), read: false, created_at: now,
+      });
+    } catch (e: any) {
+      console.warn("Direct message write failed, using server function:", e?.message || e);
+      await callAdminFn("admin-notify", {
+        action: "send", user_id: userId ?? null, audience: userId ? "user" : "all",
+        title, body, kind: userId ? "verification" : "system", needs_response: Boolean(userId),
+      });
+    }
     await get().refresh();
   },
 

@@ -76,23 +76,30 @@ function applyVoice(utterance: SpeechSynthesisUtterance) {
   }
   const voices = window.speechSynthesis.getVoices();
   if (!voices || voices.length === 0) return;
+  const en = voices.filter((v) => v.lang.toLowerCase().startsWith("en"));
+  const male = /\b(male|david|guy|mark|daniel|james|george|ryan|christopher|eric|brian|andrew|alex|fred|thomas|oliver)\b/i;
   const preferredVoice =
-    voices.find(
-      (v) =>
-        v.lang.startsWith("en") &&
-        (v.name.includes("Natural") ||
-          v.name.includes("Google") ||
-          v.name.includes("Neural") ||
-          v.name.includes("Female") ||
-          v.name.includes("Zira") ||
-          v.name.includes("Jenny"))
-    ) ||
-    voices.find((v) => v.lang.startsWith("en")) ||
+    en.find((v) => male.test(v.name) && /natural|neural|online|google/i.test(v.name)) ||
+    en.find((v) => male.test(v.name)) ||
+    en.find((v) => !/female|zira|jenny|aria|samantha|susan|hazel|karen|moira|tessa|victoria/i.test(v.name)) ||
+    en[0] ||
     voices[0];
   if (preferredVoice) {
+    // Lock one voice for the whole session so the reader never switches voices mid-reading.
     sessionVoice = preferredVoice;
     utterance.voice = preferredVoice;
+    utterance.lang = preferredVoice.lang;
   }
+}
+
+/** Waits (up to 1.5s) for the browser's voice list so the very first sentence uses the locked voice. */
+function whenVoicesReady(cb: () => void) {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return cb();
+  if (sessionVoice || window.speechSynthesis.getVoices().length > 0) return cb();
+  let done = false;
+  const finish = () => { if (done) return; done = true; window.speechSynthesis.removeEventListener?.("voiceschanged", finish); cb(); };
+  window.speechSynthesis.addEventListener?.("voiceschanged", finish);
+  setTimeout(finish, 1500);
 }
 
 export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
@@ -243,8 +250,15 @@ export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
 /**
  * Orchestrates Web Speech API Utterance Queuing and Sequential Chunk Playback
  */
-function speakSequence({ intro, startIndex }: { intro: boolean; startIndex: number }) {
+function speakSequence(opts: { intro: boolean; startIndex: number }) {
   stopBrowserSpeech();
+  whenVoicesReady(() => {
+    const st = useDipaVoice.getState();
+    if (st.isPlaying && !st.isPaused) speakSequenceNow(opts);
+  });
+}
+
+function speakSequenceNow({ intro, startIndex }: { intro: boolean; startIndex: number }) {
 
   if (typeof window === "undefined" || !("speechSynthesis" in window)) {
     console.warn("Speech Synthesis not available in this browser.");
@@ -311,7 +325,7 @@ function speakChunkAtIndex(index: number, config: ReturnType<typeof getModeVoice
 
   const utterance = new SpeechSynthesisUtterance(chunk.text);
   utterance.rate = config.rate;
-  utterance.pitch = 1.0;
+  utterance.pitch = config.pitch;
   applyVoice(utterance);
   activeUtterances.add(utterance);
 

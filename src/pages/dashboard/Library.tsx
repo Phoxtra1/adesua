@@ -90,7 +90,7 @@ export default function UserLibrary() {
     if (Number(b.price) > 0) {
       const amountUsd = Number(b.price);
       try {
-        const quote = await getQuote(amountUsd);
+        const quote = await getQuote(amountUsd, "book");
         initiatePayment({
           itemType: "book",
           itemId: String(b.id),

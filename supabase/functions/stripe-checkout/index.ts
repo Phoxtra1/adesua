@@ -143,7 +143,7 @@ Deno.serve(async (req) => {
     const productCategory: 'EXAMINER' | 'CAREER_DEVELOPMENT' = itemType === "examiner_sub" ? "EXAMINER" : "CAREER_DEVELOPMENT";
 
     // Backend Authoritative Discount Evaluation
-    const discountRes = await evaluateBackendDiscount(admin, {
+    const discountRes = isOneTimeItem(itemType, body) ? NO_DISCOUNT(originalPriceUsd) : await evaluateBackendDiscount(admin, {
       product: productCategory,
       originalPrice: originalPriceUsd,
       userId,
@@ -242,3 +242,14 @@ Deno.serve(async (req) => {
     return json({ error: err instanceof Error ? err.message : "Unknown error in stripe-checkout" }, 500);
   }
 });
+
+/** Books and other one-time purchases are never discounted — promotions apply to subscriptions only. */
+function isOneTimeItem(itemType: string | null | undefined, body: any): boolean {
+  const t = String(itemType || "").toLowerCase();
+  if (t === "examiner_sub") return false;
+  if (t.includes("book") || t === "one_time") return true;
+  return !body?.plan;
+}
+function NO_DISCOUNT(price: number): any {
+  return { applicable: false, finalAmount: price, discountPercent: 0, discountAmount: 0 };
+}

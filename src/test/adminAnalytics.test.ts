@@ -37,7 +37,7 @@ describe("Admin Real User Analytics & Engagement Tracking Test Suite", () => {
           createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
           lastSeen: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
           online: false,
-          plan: "free",
+          plan: "none",
           documents: [],
           skills: ["Design"],
           goals: ["UI/UX Designer"],
