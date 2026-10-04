@@ -81,6 +81,16 @@ export const INITIAL_OPPORTUNITY_INTEL: OpportunityIntelRecord[] = [
     status: "PENDING_REVIEW",
     confidence: 99,
     isGhanaianOpportunity: false,
+    opportunityType: "Research & Professional Fellowship",
+    eligibleCountries: "Open to CERN Member, Associate & International Partner States worldwide",
+    targetParticipants: "Graduates, Early Career Engineers & Postdoctoral Researchers",
+    qualificationRequirements: "B.Sc, M.Sc or PhD in Computer Science, Applied Physics or Engineering",
+    experienceRequirements: "0 to 6 years post-graduation technical experience",
+    benefitsOutcomes: "Monthly stipend CHF 6,700-8,000, healthcare insurance, travel allowance, hands-on particle accelerator engineering",
+    applicationProcess: "Online application via SmartRecruiters CERN portal. Upload CV, transcripts and 3 reference letters.",
+    requiredDocuments: "Curriculum Vitae, Academic Degree Certificate, Transcripts, 3 Reference Letters, Motivation Letter",
+    sourceReferences: "CERN Official Human Resources & Fellowship Portal",
+    sourceUpdateDate: "2026-08-23"
   },
   {
     id: "opintel-global-002",
@@ -109,6 +119,16 @@ export const INITIAL_OPPORTUNITY_INTEL: OpportunityIntelRecord[] = [
     status: "PENDING_REVIEW",
     confidence: 97,
     isGhanaianOpportunity: false,
+    opportunityType: "International Youth Fellowship",
+    eligibleCountries: "All UN Member States (Global)",
+    targetParticipants: "Youth Advocates & Social Entrepreneurs (Ages 18-25)",
+    qualificationRequirements: "High School Diploma / BECE or Tertiary background with verified community advocacy project",
+    experienceRequirements: "Minimum 1 year active involvement in a local youth initiative or civic org",
+    benefitsOutcomes: "Full UN travel funding, international certificate, diplomatic mentorship, project seed grants",
+    applicationProcess: "UNAOC Fellowship Portal online form + 2-minute video statement of purpose.",
+    requiredDocuments: "Government ID/Passport, Resume/CV, Recommendation Letter from Local NGO/School",
+    sourceReferences: "United Nations Alliance of Civilizations Secretariat",
+    sourceUpdateDate: "2026-08-23"
   }
 ];
 
@@ -322,6 +342,17 @@ export const dipaOpportunityIntelService = {
         existingOpportunityId: matchedOpp?.id,
         changeDetails,
         isGhanaianOpportunity: disc.isGhanaianOpportunity ?? (disc.country === "Ghana"),
+
+        opportunityType: disc.opportunityType || disc.category,
+        eligibleCountries: disc.eligibleCountries || disc.country,
+        targetParticipants: disc.targetParticipants,
+        qualificationRequirements: disc.qualificationRequirements || disc.eligibility,
+        experienceRequirements: disc.experienceRequirements,
+        benefitsOutcomes: disc.benefitsOutcomes || disc.funding,
+        applicationProcess: disc.applicationProcess,
+        requiredDocuments: disc.requiredDocuments || disc.requirements,
+        sourceReferences: disc.sourceReferences || "Official Opportunity Registry",
+        sourceUpdateDate: disc.sourceUpdateDate || timestamp.substring(0, 10),
       };
 
       if (normName) dipaOpportunityMemorySignatures.add(normName);
@@ -377,6 +408,21 @@ export const dipaOpportunityIntelService = {
       dateDiscovered: intel.dateDiscovered,
       lastVerifiedDate: intel.lastVerifiedDate,
       createdAt: new Date().toISOString(),
+
+      opportunityType: intel.opportunityType || intel.category,
+      eligibleCountries: intel.eligibleCountries || intel.country,
+      targetParticipants: intel.targetParticipants,
+      qualificationRequirements: intel.qualificationRequirements || intel.eligibility,
+      experienceRequirements: intel.experienceRequirements,
+      benefitsOutcomes: intel.benefitsOutcomes || intel.funding,
+      applicationProcess: intel.applicationProcess,
+      requiredDocuments: intel.requiredDocuments || intel.requirements,
+      sourceReferences: intel.sourceReferences || intel.sourceUrl,
+      sourceUpdateDate: intel.sourceUpdateDate || intel.lastVerifiedDate?.substring(0, 10),
+
+      relatedCareerIds: intel.relatedCareerIds || [],
+      relatedInstitutionIds: intel.relatedInstitutionIds || [],
+      relatedScholarshipIds: intel.relatedScholarshipIds || [],
     };
   },
 
@@ -402,6 +448,22 @@ export const dipaOpportunityIntelService = {
     if (intel.officialApplicationUrl) updated.officialApplicationUrl = intel.officialApplicationUrl;
     if (intel.contactEmail) updated.contactEmail = intel.contactEmail;
     if (intel.contactPage) updated.contactPage = intel.contactPage;
+
+    if (intel.opportunityType) updated.opportunityType = intel.opportunityType;
+    if (intel.eligibleCountries) updated.eligibleCountries = intel.eligibleCountries;
+    if (intel.targetParticipants) updated.targetParticipants = intel.targetParticipants;
+    if (intel.qualificationRequirements) updated.qualificationRequirements = intel.qualificationRequirements;
+    if (intel.experienceRequirements) updated.experienceRequirements = intel.experienceRequirements;
+    if (intel.benefitsOutcomes) updated.benefitsOutcomes = intel.benefitsOutcomes;
+    if (intel.applicationProcess) updated.applicationProcess = intel.applicationProcess;
+    if (intel.requiredDocuments) updated.requiredDocuments = intel.requiredDocuments;
+    if (intel.sourceReferences) updated.sourceReferences = intel.sourceReferences;
+    if (intel.sourceUpdateDate) updated.sourceUpdateDate = intel.sourceUpdateDate;
+
+    if (intel.relatedCareerIds) updated.relatedCareerIds = intel.relatedCareerIds;
+    if (intel.relatedInstitutionIds) updated.relatedInstitutionIds = intel.relatedInstitutionIds;
+    if (intel.relatedScholarshipIds) updated.relatedScholarshipIds = intel.relatedScholarshipIds;
+
     return updated;
   }
 };

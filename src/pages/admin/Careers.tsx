@@ -238,8 +238,32 @@ Jurisdiction Relevance: ${rec.jurisdictionRelevance}
 PATHWAY DESCRIPTION:
 ${rec.description}
 
+REQUIRED SKILLS & CAPABILITIES:
+${rec.requiredSkills || "N/A"}
+
+CAREER PROGRESSION:
+${rec.careerProgression || "N/A"}
+
+GEOGRAPHIC DEMAND CONTEXT:
+${rec.countryDemandContext || "N/A"}
+
+COUNTRY SALARY CONTEXT:
+${rec.countrySalaryContext || "N/A"}
+
+LICENSING REQUIREMENTS:
+${rec.licensingRequirements || "N/A"}
+
+JURISDICTION ENTRY DIFFERENCES:
+${rec.jurisdictionEntryDifferences || "N/A"}
+
 ACADEMIC TRAINING & REQUIREMENTS:
 ${rec.academicRequirements}
+
+REQUIRED SUBJECTS & GRADES:
+${rec.requiredSubjectsGrades || "N/A"}
+
+ALTERNATIVE ENTRY ROUTES:
+${rec.alternativeEntryRoutes || "N/A"}
 
 APPRENTICESHIP PATHWAY:
 ${rec.hasApprenticeshipOption}

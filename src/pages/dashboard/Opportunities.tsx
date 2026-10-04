@@ -414,6 +414,28 @@ export default function LearnerOpportunities() {
                     )}
                   </div>
 
+                  {/* Target Participants & Qualifications */}
+                  {(selectedOpp.targetParticipants || selectedOpp.qualificationRequirements) && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {selectedOpp.targetParticipants && (
+                        <div className="space-y-1">
+                          <h4 className="font-bold text-slate-900 text-xs">Target Participants</h4>
+                          <p className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-slate-900">
+                            {selectedOpp.targetParticipants}
+                          </p>
+                        </div>
+                      )}
+                      {selectedOpp.qualificationRequirements && (
+                        <div className="space-y-1">
+                          <h4 className="font-bold text-slate-900 text-xs">Qualification Requirements</h4>
+                          <p className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-slate-900">
+                            {selectedOpp.qualificationRequirements}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Skills & Relevance */}
                   {(selectedOpp.requiredSkills || selectedOpp.careerRelevance) && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -430,6 +452,28 @@ export default function LearnerOpportunities() {
                           <h4 className="font-bold text-slate-900 text-xs">Career Pathways</h4>
                           <p className="bg-purple-50/60 p-2.5 rounded-xl border border-purple-100 text-purple-950">
                             {selectedOpp.careerRelevance}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Application Process & Required Documents */}
+                  {(selectedOpp.applicationProcess || selectedOpp.requiredDocuments) && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {selectedOpp.applicationProcess && (
+                        <div className="space-y-1">
+                          <h4 className="font-bold text-slate-900 text-xs">Application Process</h4>
+                          <p className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-slate-900">
+                            {selectedOpp.applicationProcess}
+                          </p>
+                        </div>
+                      )}
+                      {selectedOpp.requiredDocuments && (
+                        <div className="space-y-1">
+                          <h4 className="font-bold text-slate-900 text-xs">Required Documents</h4>
+                          <p className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-slate-900">
+                            {selectedOpp.requiredDocuments}
                           </p>
                         </div>
                       )}

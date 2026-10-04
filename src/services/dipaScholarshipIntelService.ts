@@ -103,6 +103,15 @@ export const INITIAL_SCHOLARSHIP_INTEL: ScholarshipIntelRecord[] = [
     status: "PENDING_REVIEW",
     confidence: 98,
     isGhanaianOpportunity: false,
+    eligibleCountries: "Open to all nationalities worldwide (Partner & Programme Countries)",
+    studyDestination: "At least two European countries (France, Germany, Sweden)",
+    eligibleInstitutions: "Consortium Partner Universities (KTH Sweden, TU Berlin, Université Paris-Saclay)",
+    academicRequirements: "First Class or Second Class Upper Bachelor's degree in STEM",
+    eligibleFields: "Computer Science, Artificial Intelligence, Data Engineering, Applied Math",
+    requiredDocuments: "Degree Certificate, Academic Transcripts, Motivation Essay, 2 Academic References, IELTS/TOEFL Score Card",
+    selectionCriteria: "Academic excellence (40%), Motivation & Career Plan (30%), Recommendation Letters (20%), Diversity/Experience (10%)",
+    sourceReferences: "European Education and Culture Executive Agency (EACEA)",
+    sourceUpdateDate: "2026-08-23"
   },
   {
     id: "intel-global-002",
@@ -125,6 +134,15 @@ export const INITIAL_SCHOLARSHIP_INTEL: ScholarshipIntelRecord[] = [
     status: "PENDING_REVIEW",
     confidence: 97,
     isGhanaianOpportunity: false,
+    eligibleCountries: "Countries having diplomatic relations with Japan (Global)",
+    studyDestination: "Japan (National & Public Universities)",
+    eligibleInstitutions: "University of Tokyo, Kyoto University, Tokyo Tech, Osaka University",
+    academicRequirements: "Aggregate 12 or better in WASSCE/A-Levels for undergrad, 2:1 or First Class for research track",
+    eligibleFields: "STEM, Robotics, Engineering, Humanities, Social Sciences",
+    requiredDocuments: "Application Form, Placement Preference Form, Academic Transcripts, Recommendation Letter, Medical Certificate",
+    selectionCriteria: "Written Examinations in Math/English/Japanese + Embassy Interview",
+    sourceReferences: "Embassy of Japan & MEXT Higher Education Bureau",
+    sourceUpdateDate: "2026-08-23"
   }
 ];
 
@@ -357,6 +375,16 @@ export const dipaScholarshipIntelService = {
         existingScholarshipId: matchedScholarship?.id,
         changeDetails,
         isGhanaianOpportunity: disc.isGhanaianOpportunity ?? (disc.country === "Ghana"),
+
+        eligibleCountries: disc.eligibleCountries || disc.country,
+        studyDestination: disc.studyDestination || disc.country,
+        eligibleInstitutions: disc.eligibleInstitutions || disc.institution,
+        academicRequirements: disc.academicRequirements || disc.eligibilityRequirements,
+        eligibleFields: disc.eligibleFields || disc.academicProgrammes,
+        requiredDocuments: disc.requiredDocuments,
+        selectionCriteria: disc.selectionCriteria,
+        sourceReferences: disc.sourceReferences || "Official Scholarship Portal",
+        sourceUpdateDate: disc.sourceUpdateDate || timestamp.substring(0, 10),
       };
 
       if (normTitle) dipaMemorySignatures.add(normTitle);
@@ -425,6 +453,26 @@ export const dipaScholarshipIntelService = {
       createdAt: new Date().toISOString(),
       openingAt: intel.openingDate,
       closingAt: intel.applicationDeadline,
+
+      provider: intel.provider,
+      eligibleCountries: intel.eligibleCountries || intel.country,
+      studyDestination: intel.studyDestination || intel.country,
+      eligibleInstitutions: intel.eligibleInstitutions || intel.institution,
+      educationLevel: intel.degreeLevel,
+      academicRequirements: intel.academicRequirements || intel.eligibilityRequirements,
+      otherEligibilityRequirements: intel.eligibilityRequirements,
+      eligibleFields: intel.eligibleFields || intel.academicProgrammes,
+      fundingAmountCoverage: intel.fundingCoverage,
+      applicationProcess: intel.applicationMethod,
+      requiredDocuments: intel.requiredDocuments,
+      selectionCriteria: intel.selectionCriteria,
+      officialApplicationUrl: intel.officialApplicationUrl,
+      sourceReferences: intel.sourceReferences || intel.sourceUrl,
+      sourceUpdateDate: intel.sourceUpdateDate || intel.lastVerifiedDate?.substring(0, 10),
+
+      relatedCareerIds: intel.relatedCareerIds || [],
+      relatedInstitutionIds: intel.relatedInstitutionIds || [],
+      relatedOpportunityIds: intel.relatedOpportunityIds || [],
     };
   },
 
@@ -445,6 +493,26 @@ export const dipaScholarshipIntelService = {
     if (intel.officialApplicationUrl) updated.website = intel.officialApplicationUrl;
     if (intel.description) updated.description = enriched.description;
     if (intel.fundingCoverage) updated.funding = enriched.funding;
+
+    if (intel.provider) updated.provider = intel.provider;
+    if (intel.eligibleCountries) updated.eligibleCountries = intel.eligibleCountries;
+    if (intel.studyDestination) updated.studyDestination = intel.studyDestination;
+    if (intel.eligibleInstitutions) updated.eligibleInstitutions = intel.eligibleInstitutions;
+    if (intel.degreeLevel) updated.educationLevel = intel.degreeLevel;
+    if (intel.academicRequirements) updated.academicRequirements = intel.academicRequirements;
+    if (intel.eligibilityRequirements) updated.otherEligibilityRequirements = intel.eligibilityRequirements;
+    if (intel.eligibleFields) updated.eligibleFields = intel.eligibleFields;
+    if (intel.fundingCoverage) updated.fundingAmountCoverage = intel.fundingCoverage;
+    if (intel.applicationMethod) updated.applicationProcess = intel.applicationMethod;
+    if (intel.requiredDocuments) updated.requiredDocuments = intel.requiredDocuments;
+    if (intel.selectionCriteria) updated.selectionCriteria = intel.selectionCriteria;
+    if (intel.officialApplicationUrl) updated.officialApplicationUrl = intel.officialApplicationUrl;
+    if (intel.sourceReferences) updated.sourceReferences = intel.sourceReferences;
+    if (intel.sourceUpdateDate) updated.sourceUpdateDate = intel.sourceUpdateDate;
+
+    if (intel.relatedCareerIds) updated.relatedCareerIds = intel.relatedCareerIds;
+    if (intel.relatedInstitutionIds) updated.relatedInstitutionIds = intel.relatedInstitutionIds;
+    if (intel.relatedOpportunityIds) updated.relatedOpportunityIds = intel.relatedOpportunityIds;
 
     return updated;
   }

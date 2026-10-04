@@ -347,10 +347,66 @@ export default function UserCareers() {
               </div>
             )}
 
+            {active?.requiredSkills && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Required Skills & Capabilities</h4>
+                <p className="whitespace-pre-wrap">{active.requiredSkills}</p>
+              </div>
+            )}
+
+            {active?.careerProgression && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Career Progression & Progression Ladder</h4>
+                <p className="whitespace-pre-wrap">{active.careerProgression}</p>
+              </div>
+            )}
+
+            {active?.countryDemandContext && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Geographic & Country Demand Context</h4>
+                <p className="whitespace-pre-wrap">{active.countryDemandContext}</p>
+              </div>
+            )}
+
+            {active?.countrySalaryContext && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Country-Specific Salary Context</h4>
+                <p className="whitespace-pre-wrap text-emerald-700 font-semibold">{active.countrySalaryContext}</p>
+              </div>
+            )}
+
+            {active?.licensingRequirements && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Licensing & Professional Recognition</h4>
+                <p className="whitespace-pre-wrap">{active.licensingRequirements}</p>
+              </div>
+            )}
+
+            {active?.jurisdictionEntryDifferences && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Jurisdictional Entry Differences</h4>
+                <p className="whitespace-pre-wrap">{active.jurisdictionEntryDifferences}</p>
+              </div>
+            )}
+
             {active?.training && (
               <div>
                 <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Training & Higher Education</h4>
                 <p className="whitespace-pre-wrap">{active.training}</p>
+              </div>
+            )}
+
+            {active?.requiredSubjectsGrades && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Required Subjects & Minimum Grades</h4>
+                <p className="whitespace-pre-wrap">{active.requiredSubjectsGrades}</p>
+              </div>
+            )}
+
+            {active?.alternativeEntryRoutes && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Alternative Admission & Career-Entry Routes</h4>
+                <p className="whitespace-pre-wrap">{active.alternativeEntryRoutes}</p>
               </div>
             )}
 
