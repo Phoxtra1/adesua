@@ -33,6 +33,7 @@ import type {
   FeedbackCategory,
   UserActivityLog,
 } from "./types";
+import { useDipaVoice } from "./useDipaVoice";
 import { dipaScholarshipIntelService, INITIAL_SCHOLARSHIP_INTEL } from "@/services/dipaScholarshipIntelService";
 import { dipaCareerIntelService, INITIAL_CAREER_INTEL } from "@/services/dipaCareerIntelService";
 import { dipaOpportunityIntelService, INITIAL_OPPORTUNITY_INTEL } from "@/services/dipaOpportunityIntelService";
@@ -732,7 +733,13 @@ function mergeUsers(incoming: User[], existing: User[]): User[] {
       const isLocallyApproved =
         localStorage.getItem(`adesua_approved_user_${u.id}`) === "true" ||
         (cleanAdesuaId && localStorage.getItem(`adesua_approved_user_${cleanAdesuaId}`) === "true");
-      const finalStatus = isLocallyApproved && u.status === "pending" ? "approved" : u.status || "approved";
+      // Explicit non-pending statuses (suspended, rejected, info_requested, approved) take precedence
+      const finalStatus =
+        u.status && u.status !== "pending"
+          ? u.status
+          : isLocallyApproved
+          ? "approved"
+          : u.status || "pending";
       const userObj = { ...u, status: finalStatus };
       if (userObj.status === "approved") {
         try {
@@ -742,18 +749,29 @@ function mergeUsers(incoming: User[], existing: User[]): User[] {
       }
       mergedMap.set(key, userObj);
     } else {
+      // If either old or new record is explicitly suspended/rejected/info_requested, preserve that status!
+      const nonApprovedStatus =
+        (u.status && u.status !== "pending" && u.status !== "approved")
+          ? u.status
+          : (old.status && old.status !== "pending" && old.status !== "approved")
+          ? old.status
+          : null;
+
       const wasApproved =
-        old.status === "approved" ||
+        !nonApprovedStatus &&
+        (old.status === "approved" ||
         u.status === "approved" ||
         localStorage.getItem(`adesua_approved_user_${old.id}`) === "true" ||
         localStorage.getItem(`adesua_approved_user_${u.id}`) === "true" ||
-        (cleanAdesuaId && localStorage.getItem(`adesua_approved_user_${cleanAdesuaId}`) === "true");
+        (cleanAdesuaId && localStorage.getItem(`adesua_approved_user_${cleanAdesuaId}`) === "true"));
 
-      const finalStatus = wasApproved
+      const finalStatus = nonApprovedStatus
+        ? nonApprovedStatus
+        : wasApproved
         ? "approved"
         : u.status !== "pending"
         ? u.status
-        : old.status || "approved";
+        : old.status || "pending";
 
       const mergedUser: User = {
         ...old,
@@ -2212,6 +2230,11 @@ export const useApp = create<State>()((set, get) => ({
       return { ok: false, error: "Adesua ID or PIN is incorrect." };
     }
 
+    // Stop any active Dipa audio session when a user signs in
+    try {
+      useDipaVoice.getState().stop();
+    } catch (e) { /* ignore */ }
+
     const userId = foundUser.id;
     const nextUsers = mergeUsers([{ ...foundUser, online: true }], get().users);
     set({ users: nextUsers, currentUserId: userId, ready: true });
@@ -2297,6 +2320,11 @@ export const useApp = create<State>()((set, get) => ({
         users: state.users.map((u) => (u.id === id ? { ...u, online: false } : u)),
       }));
     }
+    // Stop audio player and reset voice session on sign-out so player is isolated per user
+    try {
+      useDipaVoice.getState().stop();
+    } catch (e) { /* ignore */ }
+
     // End the Appwrite identity session first — it is the auth authority.
     try {
       await account.deleteSession("current");
@@ -2376,14 +2404,23 @@ export const useApp = create<State>()((set, get) => ({
       note: note ?? null,
     }).catch(() => {});
 
+    // Find target user to clean up all associated approval keys (both id and adesuaId)
+    const targetUser = get().users.find((u) => u.id === id || u.adesuaId === id);
+    const targetAdesuaId = targetUser?.adesuaId || (id.startsWith("AS-") ? id : undefined);
+    const cleanAdesuaId = targetAdesuaId ? targetAdesuaId.trim().toUpperCase() : "";
+
     // 3. Update local approval storage flag
     if (confirmedStatus === "approved") {
       try {
         localStorage.setItem(`adesua_approved_user_${id}`, "true");
+        if (targetUser?.id) localStorage.setItem(`adesua_approved_user_${targetUser.id}`, "true");
+        if (cleanAdesuaId) localStorage.setItem(`adesua_approved_user_${cleanAdesuaId}`, "true");
       } catch (e) { /* ignore */ }
     } else {
       try {
         localStorage.removeItem(`adesua_approved_user_${id}`);
+        if (targetUser?.id) localStorage.removeItem(`adesua_approved_user_${targetUser.id}`);
+        if (cleanAdesuaId) localStorage.removeItem(`adesua_approved_user_${cleanAdesuaId}`);
       } catch (e) { /* ignore */ }
     }
 
