@@ -245,9 +245,10 @@ Deno.serve(async (req) => {
 
 /** Books and other one-time purchases are never discounted — promotions apply to subscriptions only. */
 function isOneTimeItem(itemType: string | null | undefined, body: any): boolean {
-  const t = String(itemType || body?.purchase_type || "").toLowerCase();
-  if (!t) return !body?.plan && Boolean(body?.item_id);
-  return ["book", "one_time", "onetime", "item", "material_purchase"].includes(t) || t.includes("book");
+  const t = String(itemType || "").toLowerCase();
+  if (t === "examiner_sub") return false;
+  if (t.includes("book") || t === "one_time") return true;
+  return !body?.plan;
 }
 function NO_DISCOUNT(price: number): any {
   return { applicable: false, finalAmount: price, discountPercent: 0, discountAmount: 0 };
