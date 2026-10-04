@@ -196,6 +196,21 @@ export default function LearnerReader() {
     setSearchParams({ chapter: String(target + 1) }, { replace: true });
     const pct = totalChapters > 1 ? Math.round((target / (totalChapters - 1)) * 100) : 0;
     setProgress({ reading: { ...progress.reading, [book.id]: pct } });
+
+    // Auto-advance Dipa Audio if player is currently active
+    const voiceState = useDipaVoice.getState();
+    if (voiceState.activeContent && (voiceState.isPlaying || voiceState.isPaused)) {
+      const nextText = chapters[target];
+      if (nextText && nextText.body) {
+        voiceState.startListening({
+          id: `${book.id}_ch${target}`,
+          title: nextText.title || book.title,
+          subtitle: `${unitLabel} ${target + 1} of ${totalChapters} · ${book.title}`,
+          category: book.category,
+          text: nextText.body,
+        });
+      }
+    }
   };
 
   const handleNext = () => {
