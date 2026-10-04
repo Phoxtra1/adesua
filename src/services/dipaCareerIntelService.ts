@@ -73,7 +73,7 @@ export const INITIAL_CAREER_INTEL: CareerIntelRecord[] = [
     benefits: "Top-tier salary ceilings, global remote employment opportunities, rapid skill transferability, and creative innovation freedom.",
     risks: "Rapid tech obsolescence requiring continuous self-learning; intense global remote candidate competition.",
     challenges: "Debugging non-deterministic SI model outputs, mitigating data hallucination risks, and ensuring strict user data privacy compliance.",
-    thinkDeeperScenario: "A international healthcare provider wants to implement an automated triage assistant. As an SI Systems Engineer, architect a RAG-backed workflow that queries verified medical guidelines while safely escalating emergency cases.",
+    thinkDeeperScenario: "An international healthcare provider wants to implement an automated triage assistant. As an SI Systems Engineer, architect a RAG-backed workflow that queries verified medical guidelines while safely escalating emergency cases.",
     coverImage: "https://images.unsplash.com/photo-1555949963-ff9fe0c870eb?w=800&auto=format&fit=crop&q=60",
     sourceUrl: "https://www.weforum.org/reports/ai-engineering-2026",
     dateDiscovered: "2026-08-20T10:00:00Z",
@@ -81,6 +81,16 @@ export const INITIAL_CAREER_INTEL: CareerIntelRecord[] = [
     detectionType: "NEW",
     status: "PENDING_REVIEW",
     confidence: 98,
+    requiredSkills: "Python, Vector Databases (Pinecone/Weaviate), RAG Architecture, LLM Fine-Tuning, API Integration, MLOps, Data Privacy Compliance",
+    careerProgression: "Junior MLOps/Data Specialist → SI Systems Engineer → Lead SI Architect → Head of SI & Automation Strategy",
+    countryDemandContext: "US/UK/Europe: Critical tech shortage ($90k-$150k); Ghana/Sub-Saharan Africa: Rapid adoption in Fintech & Telecom ($18k-$45k remote/local); Asia-Pacific: High enterprise demand ($40k-$95k).",
+    countrySalaryContext: "Ghana: GHS 180,000 - GHS 450,000 / Year | US/EU: $75,000 - $140,000 / Year | UK: £55,000 - £95,000 / Year",
+    licensingRequirements: "No state license required. Optional professional certifications: AWS Certified Machine Learning, Google Professional ML Engineer, Azure AI Engineer.",
+    jurisdictionEntryDifferences: "US/EU: Typically requires B.Sc in CS or 3+ yrs open source contribution. West Africa/Emerging Markets: High weight placed on practical GitHub portfolio, bootcamp certification, and live product demos.",
+    requiredSubjectsGrades: "Elective Mathematics (Grade B3+ or B), Physics/Integrated Science (Pass C6+), Core Mathematics, English Language.",
+    alternativeEntryRoutes: "Self-taught coding bootcamps, open-source AI project contributions, Google/AWS AI Professional Certifications, TVET ICT Software Diplomas.",
+    sourceReferences: "World Economic Forum Future of Jobs Report 2025; IEEE Computer Society Global Tech Outlook",
+    sourceUpdateDate: "2026-08-23"
   },
   {
     id: "cintel-global-002",
@@ -105,6 +115,16 @@ export const INITIAL_CAREER_INTEL: CareerIntelRecord[] = [
     detectionType: "NEW",
     status: "PENDING_REVIEW",
     confidence: 97,
+    requiredSkills: "Solar PV Simulation (PVSyst/HOMER), Electrical Wiring & High Voltage DC Safety, Lithium BESS Telemetry, Inverter Commissioning, Grid Code Compliance",
+    careerProgression: "Solar Installation Technician → Microgrid Commissioning Engineer → Renewable Energy Project Director",
+    countryDemandContext: "Ghana/West Africa: Massive commercial solar adoption driven by tariff optimization; Europe (Germany/UK): High utility-scale battery deployment; US: IRA tax credit expansion.",
+    countrySalaryContext: "Ghana: GHS 120,000 - GHS 320,000 / Year | Germany/EU: €48,000 - €85,000 / Year | US: $65,000 - $115,000 / Year",
+    licensingRequirements: "Ghana Energy Commission Certified Solar PV Installer License Class T2/T3; Certified Electrical Wiring Professional (CEWP). US: NABCEP Certification.",
+    jurisdictionEntryDifferences: "Ghana/ECOWAS: Requires Energy Commission license for commercial sign-offs. Germany: Requires Master Craftsman (Meister) or Engineering Degree.",
+    requiredSubjectsGrades: "Physics (B3+), Elective Mathematics (B3+), Chemistry/Applied Electricity, Core Mathematics, English.",
+    alternativeEntryRoutes: "National Certificate II / Master Craft TVET Solar Installation Certificate, 2-year direct EPC installer apprenticeship + EC licensing exam.",
+    sourceReferences: "ILO Green Jobs Observatory; Energy Commission Ghana Certified Installers Registry",
+    sourceUpdateDate: "2026-08-23"
   }
 ];
 
@@ -297,6 +317,16 @@ export const dipaCareerIntelService = {
         confidence: disc.confidence || 92,
         existingCareerId: matchedCareer?.id,
         changeDetails,
+        requiredSkills: disc.requiredSkills,
+        careerProgression: disc.careerProgression,
+        countryDemandContext: disc.countryDemandContext,
+        countrySalaryContext: disc.countrySalaryContext,
+        licensingRequirements: disc.licensingRequirements,
+        jurisdictionEntryDifferences: disc.jurisdictionEntryDifferences,
+        requiredSubjectsGrades: disc.requiredSubjectsGrades,
+        alternativeEntryRoutes: disc.alternativeEntryRoutes,
+        sourceReferences: disc.sourceReferences || "Official Industry & Labor Observatories",
+        sourceUpdateDate: disc.sourceUpdateDate || timestamp.substring(0, 10),
       };
 
       if (normTitle) dipaCareerMemorySignatures.add(normTitle);
@@ -396,6 +426,25 @@ export const dipaCareerIntelService = {
       published: true,
       customThinkDeeper: intel.thinkDeeperScenario,
       createdAt: new Date().toISOString(),
+
+      // Extensions
+      requiredSkills: intel.requiredSkills,
+      careerProgression: intel.careerProgression,
+      countryDemandContext: intel.countryDemandContext,
+      countrySalaryContext: intel.countrySalaryContext,
+      licensingRequirements: intel.licensingRequirements,
+      jurisdictionEntryDifferences: intel.jurisdictionEntryDifferences,
+      admissionRequirements: intel.academicRequirements,
+      requiredSubjectsGrades: intel.requiredSubjectsGrades,
+      alternativeEntryRoutes: intel.alternativeEntryRoutes,
+      sourceReferences: intel.sourceReferences || intel.sourceUrl,
+      sourceUpdateDate: intel.sourceUpdateDate || intel.lastVerifiedDate?.substring(0, 10),
+
+      // Cross-Intel Integration
+      relatedInstitutionIds: intel.relatedInstitutionIds || [],
+      relatedProgrammeNames: intel.relatedProgrammeNames || [],
+      relatedScholarshipIds: intel.relatedScholarshipIds || [],
+      relatedOpportunityIds: intel.relatedOpportunityIds || [],
     };
   },
 
@@ -418,6 +467,24 @@ export const dipaCareerIntelService = {
     if (intel.jurisdictionRelevance) updated.jurisdictions = enriched.jurisdictions;
     if (intel.thinkDeeperScenario) updated.customThinkDeeper = intel.thinkDeeperScenario;
     if (!existing.cover && intel.coverImage) updated.cover = intel.coverImage;
+
+    if (intel.requiredSkills) updated.requiredSkills = intel.requiredSkills;
+    if (intel.careerProgression) updated.careerProgression = intel.careerProgression;
+    if (intel.countryDemandContext) updated.countryDemandContext = intel.countryDemandContext;
+    if (intel.countrySalaryContext) updated.countrySalaryContext = intel.countrySalaryContext;
+    if (intel.licensingRequirements) updated.licensingRequirements = intel.licensingRequirements;
+    if (intel.jurisdictionEntryDifferences) updated.jurisdictionEntryDifferences = intel.jurisdictionEntryDifferences;
+    if (intel.academicRequirements) updated.admissionRequirements = intel.academicRequirements;
+    if (intel.requiredSubjectsGrades) updated.requiredSubjectsGrades = intel.requiredSubjectsGrades;
+    if (intel.alternativeEntryRoutes) updated.alternativeEntryRoutes = intel.alternativeEntryRoutes;
+    if (intel.sourceReferences) updated.sourceReferences = intel.sourceReferences;
+    if (intel.sourceUpdateDate) updated.sourceUpdateDate = intel.sourceUpdateDate;
+
+    if (intel.relatedInstitutionIds) updated.relatedInstitutionIds = intel.relatedInstitutionIds;
+    if (intel.relatedProgrammeNames) updated.relatedProgrammeNames = intel.relatedProgrammeNames;
+    if (intel.relatedScholarshipIds) updated.relatedScholarshipIds = intel.relatedScholarshipIds;
+    if (intel.relatedOpportunityIds) updated.relatedOpportunityIds = intel.relatedOpportunityIds;
+
     return updated;
   }
 };

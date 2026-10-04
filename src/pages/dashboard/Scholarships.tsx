@@ -198,17 +198,59 @@ export default function UserScholarships() {
               <p>{active?.description}</p>
             </div>
 
+            {active?.provider && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Scholarship Provider</h4>
+                <p className="font-semibold text-slate-900">{active.provider}</p>
+              </div>
+            )}
+
+            {active?.studyDestination && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Study Destination & Eligible Countries</h4>
+                <p>{active.studyDestination} {active.eligibleCountries ? `(${active.eligibleCountries})` : ""}</p>
+              </div>
+            )}
+
+            {active?.eligibleInstitutions && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Eligible Institutions</h4>
+                <p className="whitespace-pre-wrap">{active.eligibleInstitutions}</p>
+              </div>
+            )}
+
+            {active?.academicRequirements && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Academic & Admission Requirements</h4>
+                <p className="whitespace-pre-wrap">{active.academicRequirements}</p>
+              </div>
+            )}
+
             {active?.eligibility && (
               <div>
-                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Eligibility Criteria</h4>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">General Eligibility Criteria</h4>
                 <p className="whitespace-pre-wrap">{active.eligibility}</p>
               </div>
             )}
 
             {active?.programsCovered && (
               <div>
-                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Covered Academic Programs</h4>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Covered Academic Programs & Career Areas</h4>
                 <p className="whitespace-pre-wrap">{active.programsCovered}</p>
+              </div>
+            )}
+
+            {active?.requiredDocuments && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Required Documents</h4>
+                <p className="whitespace-pre-wrap">{active.requiredDocuments}</p>
+              </div>
+            )}
+
+            {active?.selectionCriteria && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Selection Criteria</h4>
+                <p className="whitespace-pre-wrap">{active.selectionCriteria}</p>
               </div>
             )}
 

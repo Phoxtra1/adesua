@@ -203,6 +203,25 @@ export interface Career {
   published: boolean;
   customThinkDeeper?: string;
   createdAt: string;
+
+  // Refined Dipa Career Intel Extensions
+  requiredSkills?: string;
+  careerProgression?: string;
+  countryDemandContext?: string;
+  countrySalaryContext?: string;
+  licensingRequirements?: string;
+  jurisdictionEntryDifferences?: string;
+  admissionRequirements?: string;
+  requiredSubjectsGrades?: string;
+  alternativeEntryRoutes?: string;
+  sourceReferences?: string;
+  sourceUpdateDate?: string;
+
+  // Cross-Intel Integration
+  relatedInstitutionIds?: string[];
+  relatedProgrammeNames?: string[];
+  relatedScholarshipIds?: string[];
+  relatedOpportunityIds?: string[];
 }
 
 export interface Scholarship {
@@ -221,6 +240,28 @@ export interface Scholarship {
   createdAt: string;
   openingAt?: string;
   closingAt?: string;
+
+  // Refined Dipa Scholarship Intel Extensions
+  provider?: string;
+  eligibleCountries?: string;
+  studyDestination?: string;
+  eligibleInstitutions?: string;
+  educationLevel?: string;
+  academicRequirements?: string;
+  otherEligibilityRequirements?: string;
+  eligibleFields?: string;
+  fundingAmountCoverage?: string;
+  applicationProcess?: string;
+  requiredDocuments?: string;
+  selectionCriteria?: string;
+  officialApplicationUrl?: string;
+  sourceReferences?: string;
+  sourceUpdateDate?: string;
+
+  // Cross-Intel Integration
+  relatedCareerIds?: string[];
+  relatedInstitutionIds?: string[];
+  relatedOpportunityIds?: string[];
 }
 
 export interface Institution {
@@ -238,6 +279,29 @@ export interface Institution {
   qualityRating?: string;
   published: boolean;
   createdAt: string;
+
+  // Refined Dipa Institution Intel Extensions
+  country?: string;
+  region?: string;
+  institutionType?: string;
+  programmes?: string;
+  qualificationLevels?: string;
+  admissionRequirements?: string;
+  requiredSubjectsGrades?: string;
+  applicationProcess?: string;
+  applicationDeadlinesIntake?: string;
+  tuitionFeesInfo?: string;
+  scholarshipsFundingInfo?: string;
+  studentSupportInfo?: string;
+  relatedCareerPathways?: string;
+  studentEligibility?: string;
+  sourceReferences?: string;
+  sourceUpdateDate?: string;
+
+  // Cross-Intel Integration
+  relatedCareerIds?: string[];
+  relatedScholarshipIds?: string[];
+  relatedOpportunityIds?: string[];
 }
 
 export interface InstitutionIntelRecord {
@@ -262,6 +326,25 @@ export interface InstitutionIntelRecord {
   existingInstitutionId?: string;
   changeDetails?: ChangeDetail[];
   reviewNotes?: string;
+
+  // Extended Refined Intel Fields
+  country?: string;
+  region?: string;
+  institutionType?: string;
+  qualificationLevels?: string;
+  requiredSubjectsGrades?: string;
+  applicationProcess?: string;
+  applicationDeadlinesIntake?: string;
+  scholarshipsFundingInfo?: string;
+  studentSupportInfo?: string;
+  studentEligibility?: string;
+  sourceReferences?: string;
+  sourceUpdateDate?: string;
+
+  // Cross-Intel Integration
+  relatedCareerIds?: string[];
+  relatedScholarshipIds?: string[];
+  relatedOpportunityIds?: string[];
 }
 
 export type DetectionType = "NEW" | "UPDATE" | "CLOSED" | "REOPENED" | "REVIEW";
@@ -301,6 +384,22 @@ export interface ScholarshipIntelRecord {
   reviewNotes?: string;
   isGhanaianOpportunity?: boolean;
   coverImage?: string;
+
+  // Extended Refined Intel Fields
+  eligibleCountries?: string;
+  studyDestination?: string;
+  eligibleInstitutions?: string;
+  academicRequirements?: string;
+  eligibleFields?: string;
+  requiredDocuments?: string;
+  selectionCriteria?: string;
+  sourceReferences?: string;
+  sourceUpdateDate?: string;
+
+  // Cross-Intel Integration
+  relatedCareerIds?: string[];
+  relatedInstitutionIds?: string[];
+  relatedOpportunityIds?: string[];
 }
 
 export interface CareerIntelRecord {
@@ -329,6 +428,24 @@ export interface CareerIntelRecord {
   existingCareerId?: string;
   changeDetails?: ChangeDetail[];
   reviewNotes?: string;
+
+  // Extended Refined Intel Fields
+  requiredSkills?: string;
+  careerProgression?: string;
+  countryDemandContext?: string;
+  countrySalaryContext?: string;
+  licensingRequirements?: string;
+  jurisdictionEntryDifferences?: string;
+  requiredSubjectsGrades?: string;
+  alternativeEntryRoutes?: string;
+  sourceReferences?: string;
+  sourceUpdateDate?: string;
+
+  // Cross-Intel Integration
+  relatedInstitutionIds?: string[];
+  relatedProgrammeNames?: string[];
+  relatedScholarshipIds?: string[];
+  relatedOpportunityIds?: string[];
 }
 
 export type OpportunityCategory =
@@ -389,6 +506,23 @@ export interface Opportunity {
   createdAt: string;
   updatedAt?: string;
   cover?: string;
+
+  // Refined Dipa Opportunity Intel Extensions
+  opportunityType?: string;
+  eligibleCountries?: string;
+  targetParticipants?: string;
+  qualificationRequirements?: string;
+  experienceRequirements?: string;
+  benefitsOutcomes?: string;
+  applicationProcess?: string;
+  requiredDocuments?: string;
+  sourceReferences?: string;
+  sourceUpdateDate?: string;
+
+  // Cross-Intel Integration
+  relatedCareerIds?: string[];
+  relatedInstitutionIds?: string[];
+  relatedScholarshipIds?: string[];
 }
 
 export interface OpportunityIntelRecord {
@@ -422,6 +556,23 @@ export interface OpportunityIntelRecord {
   reviewNotes?: string;
   isGhanaianOpportunity?: boolean;
   coverImage?: string;
+
+  // Extended Refined Intel Fields
+  opportunityType?: string;
+  eligibleCountries?: string;
+  targetParticipants?: string;
+  qualificationRequirements?: string;
+  experienceRequirements?: string;
+  benefitsOutcomes?: string;
+  applicationProcess?: string;
+  requiredDocuments?: string;
+  sourceReferences?: string;
+  sourceUpdateDate?: string;
+
+  // Cross-Intel Integration
+  relatedCareerIds?: string[];
+  relatedInstitutionIds?: string[];
+  relatedScholarshipIds?: string[];
 }
 
 export interface Announcement {

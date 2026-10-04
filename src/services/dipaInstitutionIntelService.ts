@@ -106,6 +106,23 @@ export const INITIAL_INSTITUTIONS: Institution[] = [
     fees: "USD $59,750 / Academic Year (Need-Blind Financial Aid available for admitted international students)",
     published: true,
     createdAt: "2026-01-01T00:00:00.000Z",
+
+    country: "United States",
+    region: "North America",
+    institutionType: "Private Research University",
+    programmes: "B.Sc, M.Sc, PhD in CS, AI, Mechanical Engineering, Aerospace Engineering, Economics",
+    qualificationLevels: "Undergraduate (B.Sc), Master's (M.Sc), Doctorate (PhD)",
+    admissionRequirements: "High school transcripts, IB 40+ or top 1% national rank, SAT/ACT, TOEFL/IELTS 100+, 2 STEM teacher recommendations.",
+    requiredSubjectsGrades: "Calculus/Advanced Math (A), Physics (A), Chemistry (A), English (A)",
+    applicationProcess: "Online application via MIT MyMIT portal (not Common App). Deadline Nov 1 (Early Action) / Jan 1 (Regular Decision).",
+    applicationDeadlinesIntake: "Fall Intake: Nov 1 (Early Action), Jan 1 (Regular Decision)",
+    tuitionFeesInfo: "USD $59,750 / Year + Housing & Board ($19,000)",
+    scholarshipsFundingInfo: "100% Need-Blind Financial Aid for ALL admitted students regardless of citizenship (covers full demonstrated need).",
+    studentSupportInfo: "International Student Office, MIT Entrepreneurship Center, Housing & Mental Health Advisory",
+    relatedCareerPathways: "SI Systems Engineer, Quantum Engineer, Aerospace Systems Lead, Tech Founder",
+    studentEligibility: "Open to international candidates from all nationalities",
+    sourceReferences: "MIT Official Admissions Registry; QS World University Rankings 2026",
+    sourceUpdateDate: "2026-08-23"
   },
   {
     id: "inst-oxford-uk",
@@ -239,6 +256,18 @@ export const INITIAL_INSTITUTION_INTEL: InstitutionIntelRecord[] = [
     detectionType: "NEW",
     status: "PENDING_REVIEW",
     confidence: 99,
+    country: "Switzerland",
+    region: "Europe",
+    institutionType: "Public Federal Technical University",
+    qualificationLevels: "B.Sc, M.Sc, PhD",
+    requiredSubjectsGrades: "Mathematics (Grade A / 6.0), Physics (A), Chemistry/Informatics (A)",
+    applicationProcess: "Direct online application via ETH Zurich admissions portal. Master's deadline Dec 15; Undergraduate Nov 30.",
+    applicationDeadlinesIntake: "Dec 15 (Master's Fall Intake), Nov 30 (B.Sc Intake)",
+    scholarshipsFundingInfo: "Excellence Scholarship & Opportunity Programme (ESOP) covering full study and living costs for top 2% Master's admits.",
+    studentSupportInfo: "Language Center, Career Center, ETH Student Project House, Housing Office",
+    studentEligibility: "Open to international candidates meeting Swiss equivalency standards",
+    sourceReferences: "ETH Zurich Official Academic Portal; Swiss Secretariat for Education",
+    sourceUpdateDate: "2026-08-23"
   },
   {
     id: "iintel-global-002",
@@ -257,6 +286,18 @@ export const INITIAL_INSTITUTION_INTEL: InstitutionIntelRecord[] = [
     detectionType: "NEW",
     status: "PENDING_REVIEW",
     confidence: 97,
+    country: "Kenya",
+    region: "East Africa",
+    institutionType: "Public National Senior High School",
+    qualificationLevels: "KCSE High School Certificate",
+    requiredSubjectsGrades: "KPSEA/KCPE Score above 380/500 in Core Subjects",
+    applicationProcess: "Ministry of Education Kenya National Secondary School Placement System (NEMIS portal).",
+    applicationDeadlinesIntake: "January Annual Intake post KCPE/KPSEA release",
+    scholarshipsFundingInfo: "Ministry of Education Capitation + Elimu / Equity Wings to Fly Bursaries",
+    studentSupportInfo: "Guidance and Counseling Center, STEM Club, Boarding House Advisory",
+    studentEligibility: "Kenyan nationals and East African Community (EAC) secondary candidates",
+    sourceReferences: "Ministry of Education Kenya Portal; Alliance High Board of Management",
+    sourceUpdateDate: "2026-08-23"
   }
 ];
 
@@ -470,6 +511,19 @@ export const dipaInstitutionIntelService = {
         confidence: disc.confidence || 95,
         existingInstitutionId: matchedInstitution?.id,
         changeDetails,
+
+        country: disc.country || disc.location?.split(",").pop()?.trim(),
+        region: disc.region,
+        institutionType: disc.institutionType,
+        qualificationLevels: disc.qualificationLevels,
+        requiredSubjectsGrades: disc.requiredSubjectsGrades,
+        applicationProcess: disc.applicationProcess,
+        applicationDeadlinesIntake: disc.applicationDeadlinesIntake,
+        scholarshipsFundingInfo: disc.scholarshipsFundingInfo,
+        studentSupportInfo: disc.studentSupportInfo,
+        studentEligibility: disc.studentEligibility,
+        sourceReferences: disc.sourceReferences || "Official Higher Education Registry",
+        sourceUpdateDate: disc.sourceUpdateDate || timestamp.substring(0, 10),
       };
 
       if (normName) dipaInstitutionMemorySignatures.add(normName);
@@ -539,6 +593,26 @@ export const dipaInstitutionIntelService = {
       qualityRating: intel.qualityRating || "4.8/5 Stars - Accredited",
       published: true,
       createdAt: new Date().toISOString(),
+
+      country: intel.country || intel.location?.split(",").pop()?.trim(),
+      region: intel.region,
+      institutionType: intel.institutionType,
+      programmes: intel.availablePrograms,
+      qualificationLevels: intel.qualificationLevels,
+      admissionRequirements: intel.entryRequirements,
+      requiredSubjectsGrades: intel.requiredSubjectsGrades,
+      applicationProcess: intel.applicationProcess,
+      applicationDeadlinesIntake: intel.applicationDeadlinesIntake,
+      tuitionFeesInfo: intel.estimatedCost,
+      scholarshipsFundingInfo: intel.scholarshipsFundingInfo,
+      studentSupportInfo: intel.studentSupportInfo,
+      studentEligibility: intel.studentEligibility,
+      sourceReferences: intel.sourceReferences || intel.sourceUrl,
+      sourceUpdateDate: intel.sourceUpdateDate || intel.lastVerifiedDate?.substring(0, 10),
+
+      relatedCareerIds: intel.relatedCareerIds || [],
+      relatedScholarshipIds: intel.relatedScholarshipIds || [],
+      relatedOpportunityIds: intel.relatedOpportunityIds || [],
     };
   },
 
@@ -562,6 +636,27 @@ export const dipaInstitutionIntelService = {
     if (intel.estimatedCost) updated.fees = enriched.fees;
     if (intel.institutionClass) updated.institutionClass = intel.institutionClass;
     if (intel.qualityRating) updated.qualityRating = intel.qualityRating;
+
+    if (intel.country) updated.country = intel.country;
+    if (intel.region) updated.region = intel.region;
+    if (intel.institutionType) updated.institutionType = intel.institutionType;
+    if (intel.availablePrograms) updated.programmes = intel.availablePrograms;
+    if (intel.qualificationLevels) updated.qualificationLevels = intel.qualificationLevels;
+    if (intel.entryRequirements) updated.admissionRequirements = intel.entryRequirements;
+    if (intel.requiredSubjectsGrades) updated.requiredSubjectsGrades = intel.requiredSubjectsGrades;
+    if (intel.applicationProcess) updated.applicationProcess = intel.applicationProcess;
+    if (intel.applicationDeadlinesIntake) updated.applicationDeadlinesIntake = intel.applicationDeadlinesIntake;
+    if (intel.estimatedCost) updated.tuitionFeesInfo = intel.estimatedCost;
+    if (intel.scholarshipsFundingInfo) updated.scholarshipsFundingInfo = intel.scholarshipsFundingInfo;
+    if (intel.studentSupportInfo) updated.studentSupportInfo = intel.studentSupportInfo;
+    if (intel.studentEligibility) updated.studentEligibility = intel.studentEligibility;
+    if (intel.sourceReferences) updated.sourceReferences = intel.sourceReferences;
+    if (intel.sourceUpdateDate) updated.sourceUpdateDate = intel.sourceUpdateDate;
+
+    if (intel.relatedCareerIds) updated.relatedCareerIds = intel.relatedCareerIds;
+    if (intel.relatedScholarshipIds) updated.relatedScholarshipIds = intel.relatedScholarshipIds;
+    if (intel.relatedOpportunityIds) updated.relatedOpportunityIds = intel.relatedOpportunityIds;
+
     return updated;
   }
 };

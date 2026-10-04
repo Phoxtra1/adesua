@@ -281,6 +281,13 @@ export default function UserInstitutions() {
               <p>{active?.description || "High-performing accredited educational institution offering career pathways, academic excellence, and skill training programs."}</p>
             </div>
 
+            {active?.qualificationLevels && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Qualification & Study Levels</h4>
+                <p>{active.qualificationLevels}</p>
+              </div>
+            )}
+
             <div>
               <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Offered Programs</h4>
               <p className="whitespace-pre-wrap">{active?.programs || "Science, Business, Arts, Vocational Training, ICT, and Applied Technical Studies."}</p>
@@ -291,10 +298,52 @@ export default function UserInstitutions() {
               <p className="whitespace-pre-wrap">{active?.requirements || "Standard WASSCE / BECE or equivalent certified qualification for entry into program cohorts."}</p>
             </div>
 
+            {active?.requiredSubjectsGrades && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Required Subjects & Minimum Grades</h4>
+                <p className="whitespace-pre-wrap">{active.requiredSubjectsGrades}</p>
+              </div>
+            )}
+
+            {active?.applicationProcess && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Application & Admission Process</h4>
+                <p className="whitespace-pre-wrap">{active.applicationProcess}</p>
+              </div>
+            )}
+
+            {active?.applicationDeadlinesIntake && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Application Deadlines & Intake Periods</h4>
+                <p className="whitespace-pre-wrap text-amber-800 font-semibold">{active.applicationDeadlinesIntake}</p>
+              </div>
+            )}
+
             <div>
               <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Estimated Yearly Expenses (USD $) & Tuition</h4>
               <p className="text-emerald-700 font-semibold">{active?.fees || "Standard Institutional Fee Structure ($1,500 - $3,500 / Academic Year)"}</p>
             </div>
+
+            {active?.scholarshipsFundingInfo && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Institutional Scholarships & Funding</h4>
+                <p className="whitespace-pre-wrap text-indigo-800 font-medium">{active.scholarshipsFundingInfo}</p>
+              </div>
+            )}
+
+            {active?.studentSupportInfo && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Student Support Services</h4>
+                <p className="whitespace-pre-wrap">{active.studentSupportInfo}</p>
+              </div>
+            )}
+
+            {active?.studentEligibility && (
+              <div>
+                <h4 className="font-bold text-slate-800 text-xs tracking-wider uppercase mb-1">Student Eligibility Context</h4>
+                <p className="whitespace-pre-wrap">{active.studentEligibility}</p>
+              </div>
+            )}
 
             {active?.website && (
               <div className="pt-3 border-t">
