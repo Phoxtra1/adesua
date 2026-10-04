@@ -729,10 +729,21 @@ function mergeUsers(incoming: User[], existing: User[]): User[] {
 
     const old = mergedMap.get(key);
     if (!old) {
-      const isLocallyApproved =
-        localStorage.getItem(`adesua_approved_user_${u.id}`) === "true" ||
-        (cleanAdesuaId && localStorage.getItem(`adesua_approved_user_${cleanAdesuaId}`) === "true");
-      const finalStatus = isLocallyApproved && u.status === "pending" ? "approved" : u.status || "approved";
+      let finalStatus: UserStatus = u.status || "pending";
+      if (finalStatus === "pending") {
+        const isLocallyApproved =
+          localStorage.getItem(`adesua_approved_user_${u.id}`) === "true" ||
+          (cleanAdesuaId && localStorage.getItem(`adesua_approved_user_${cleanAdesuaId}`) === "true");
+        if (isLocallyApproved) {
+          finalStatus = "approved";
+        }
+      } else if (finalStatus === "suspended" || finalStatus === "rejected") {
+        try {
+          localStorage.removeItem(`adesua_approved_user_${u.id}`);
+          if (cleanAdesuaId) localStorage.removeItem(`adesua_approved_user_${cleanAdesuaId}`);
+        } catch {}
+      }
+
       const userObj = { ...u, status: finalStatus };
       if (userObj.status === "approved") {
         try {
@@ -742,18 +753,26 @@ function mergeUsers(incoming: User[], existing: User[]): User[] {
       }
       mergedMap.set(key, userObj);
     } else {
-      const wasApproved =
-        old.status === "approved" ||
-        u.status === "approved" ||
-        localStorage.getItem(`adesua_approved_user_${old.id}`) === "true" ||
-        localStorage.getItem(`adesua_approved_user_${u.id}`) === "true" ||
-        (cleanAdesuaId && localStorage.getItem(`adesua_approved_user_${cleanAdesuaId}`) === "true");
+      let finalStatus: UserStatus;
+      if (u.status === "suspended" || (old.status === "suspended" && u.status !== "approved")) {
+        finalStatus = "suspended";
+      } else if (u.status === "rejected" || (old.status === "rejected" && u.status !== "approved")) {
+        finalStatus = "rejected";
+      } else if (u.status === "info_requested" || (old.status === "info_requested" && u.status !== "approved")) {
+        finalStatus = "info_requested";
+      } else if (u.status === "approved" || old.status === "approved") {
+        finalStatus = "approved";
+      } else {
+        finalStatus = u.status || old.status || "pending";
+      }
 
-      const finalStatus = wasApproved
-        ? "approved"
-        : u.status !== "pending"
-        ? u.status
-        : old.status || "approved";
+      if (finalStatus === "suspended" || finalStatus === "rejected" || finalStatus === "pending") {
+        try {
+          localStorage.removeItem(`adesua_approved_user_${old.id}`);
+          localStorage.removeItem(`adesua_approved_user_${u.id}`);
+          if (cleanAdesuaId) localStorage.removeItem(`adesua_approved_user_${cleanAdesuaId}`);
+        } catch {}
+      }
 
       const mergedUser: User = {
         ...old,
@@ -761,7 +780,7 @@ function mergeUsers(incoming: User[], existing: User[]): User[] {
         id: old.id || u.id,
         adesuaId: old.adesuaId || u.adesuaId,
         email: old.email || u.email,
-        status: finalStatus as UserStatus,
+        status: finalStatus,
         accountType: u.accountType || old.accountType,
         photo: u.photo || old.photo || getPersistentUserPhoto(u.id, u.adesuaId, u.email, old.id, old.adesuaId, old.email) || "",
         documents: u.documents?.length ? u.documents : old.documents ?? [],
@@ -1776,7 +1795,10 @@ export const useApp = create<State>()((set, get) => ({
         });
         // Seed data first so it can never overwrite an admin's saved edits (the old order made edits revert).
         const mergedInsts = (appwriteInstsRes?.error ? prev.institutions : mergeByDocId(INITIAL_INSTITUTIONS, apInstsMapped, localInsts)).filter((item) => item?.id && !deletedIds.has(item.id));
-        const mergedUsersList = apDocsMapped(appwriteProfilesRes, toUser, prev.users);
+        const rawUsersMapped = apDocsMapped(appwriteProfilesRes, toUser, prev.users);
+        const mergedUsersList = appwriteProfilesRes?.error
+          ? prev.users
+          : mergeUsers(rawUsersMapped, prev.users);
 
         const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement).filter((item) => item?.id && !deletedIds.has(item.id));
 
@@ -1928,7 +1950,8 @@ export const useApp = create<State>()((set, get) => ({
       ]);
 
       const deletedIds = readDeletedIds();
-      const usersList = (profilesRes.documents || []).map(toUser).filter((user) => !deletedIds.has(user.id) && !deletedIds.has(user.adesuaId));
+      const rawUsersList = (profilesRes.documents || []).map(toUser);
+      const usersList = mergeUsers(rawUsersList, get().users).filter((user) => !deletedIds.has(user.id) && !deletedIds.has(user.adesuaId));
       const totalUsers = usersList.length;
       const pendingUsers = usersList.filter((u) => u.status === "pending").length;
       const infoRequested = usersList.filter((u) => u.status === "info_requested").length;
@@ -2330,7 +2353,13 @@ export const useApp = create<State>()((set, get) => ({
   setUserStatus: async (id, status, note) => {
     let confirmedStatus: UserStatus = status;
 
-    // 1. Update document directly in Appwrite profiles collection via Appwrite SDK
+    const targetUser = get().users.find(
+      (u) => u.id === id || u.adesuaId === id || (u.adesuaId && u.adesuaId.trim().toUpperCase() === id.trim().toUpperCase())
+    );
+    const docId = targetUser?.id || id;
+    const cleanAdesuaId = targetUser?.adesuaId ? targetUser.adesuaId.trim().toUpperCase() : (id ? id.trim().toUpperCase() : "");
+
+    // 1. Update document directly in Appwrite profiles collection via server key bridge & SDK
     try {
       const updateData: Record<string, any> = {
         status: status,
@@ -2342,35 +2371,17 @@ export const useApp = create<State>()((set, get) => ({
       if (note) {
         updateData.notes = note;
       }
-      await appwrite.updateDocument("profiles", id, updateData);
+
+      await appwriteUpsertDocument("profiles", docId, updateData).catch(() => {});
+      await appwrite.updateDocument("profiles", docId, updateData).catch(() => {});
       confirmedStatus = status;
     } catch (aErr: any) {
-      console.warn("Appwrite updateDocument profile status notice:", aErr?.message || aErr);
-
-      // If document wasn't found by direct id, query by adesua_id
-      try {
-        const docs = await appwrite.listDocuments("profiles", [
-          Query.equal("adesua_id", id),
-        ]).catch(() => ({ documents: [] }));
-        if (docs.documents && docs.documents.length > 0) {
-          const docId = docs.documents[0].$id;
-          const updateData: Record<string, any> = {
-            status: status,
-            updated_at: new Date().toISOString(),
-          };
-          if (status === "rejected" && note) updateData.rejection_reason = note;
-          if (note) updateData.notes = note;
-          await appwrite.updateDocument("profiles", docId, updateData).catch(() => {});
-          confirmedStatus = status;
-        }
-      } catch (e2) {
-        console.warn("Appwrite list/update profile status notice:", e2);
-      }
+      console.warn("Appwrite update profile status notice:", aErr?.message || aErr);
     }
 
     // 2. Notify function asynchronously if configured
     callAdminFn<{ ok: boolean; status?: UserStatus }>("approve-user", {
-      user_id: id,
+      user_id: docId,
       status: status,
       action: status,
       note: note ?? null,
@@ -2380,10 +2391,14 @@ export const useApp = create<State>()((set, get) => ({
     if (confirmedStatus === "approved") {
       try {
         localStorage.setItem(`adesua_approved_user_${id}`, "true");
+        if (targetUser?.id) localStorage.setItem(`adesua_approved_user_${targetUser.id}`, "true");
+        if (cleanAdesuaId) localStorage.setItem(`adesua_approved_user_${cleanAdesuaId}`, "true");
       } catch (e) { /* ignore */ }
     } else {
       try {
         localStorage.removeItem(`adesua_approved_user_${id}`);
+        if (targetUser?.id) localStorage.removeItem(`adesua_approved_user_${targetUser.id}`);
+        if (cleanAdesuaId) localStorage.removeItem(`adesua_approved_user_${cleanAdesuaId}`);
       } catch (e) { /* ignore */ }
     }
 
@@ -2400,7 +2415,7 @@ export const useApp = create<State>()((set, get) => ({
 
     set((s) => ({
       users: s.users.map((u) => {
-        if (u.id === id || u.adesuaId === id) {
+        if (u.id === id || u.adesuaId === id || u.id === docId || (u.adesuaId && cleanAdesuaId && u.adesuaId.trim().toUpperCase() === cleanAdesuaId)) {
           const history = u.verificationHistory || [];
           return {
             ...u,

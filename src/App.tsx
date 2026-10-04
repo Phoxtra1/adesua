@@ -151,6 +151,11 @@ function RequireUser({ children }: { children: ReactElement }) {
     return <Navigate to="/admin" replace />;
   }
 
+  // Explicitly pending/rejected/suspended/info requested states
+  if (user && (user.status === "suspended" || user.status === "pending" || user.status === "info_requested" || user.status === "rejected")) {
+    return <Navigate to="/pending" replace />;
+  }
+
   const isLocallyApproved =
     user?.status === "approved" ||
     (currentUserId && localStorage.getItem(`adesua_approved_user_${currentUserId}`) === "true") ||
@@ -163,11 +168,6 @@ function RequireUser({ children }: { children: ReactElement }) {
       } catch {}
     }
     return children;
-  }
-
-  // Explicitly pending/rejected/info requested states
-  if (user && (user.status === "pending" || user.status === "info_requested" || user.status === "rejected")) {
-    return <Navigate to="/pending" replace />;
   }
 
   return children;
