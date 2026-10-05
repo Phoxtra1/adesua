@@ -1,7 +1,7 @@
 import { useNavigate, Navigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
-import { appwrite } from "@/lib/appwrite";
+import { appwrite, Query } from "@/lib/appwrite";
 import { Logo } from "@/components/site/Logo";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -31,6 +31,7 @@ export default function Pending() {
   // Bumped when the live watcher detects approval, forcing a re-render so the
   // cached-approval check below redirects to the dashboard.
   const [, setApprovedTick] = useState(0);
+  const [liveStatus, setLiveStatus] = useState<string | null>(null);
 
 
   useEffect(() => {
@@ -48,6 +49,40 @@ export default function Pending() {
     const checkStatus = async () => {
       const doc: any = await appwrite.getDocument("profiles", currentUserId);
       if (cancelled || !doc) return;
+      setLiveStatus(doc.status ?? null);
+      // Keep the store's copy of this learner in step with the server.
+      useApp.setState((st) => ({
+        users: st.users.some((u) => u.id === currentUserId)
+          ? st.users.map((u) => (u.id === currentUserId && u.status !== doc.status ? { ...u, status: doc.status } : u))
+          : st.users,
+      }));
+      // Pull the latest admin messages so they land here within seconds.
+      try {
+        const res: any = await appwrite.listDocuments("notifications", [
+          Query.equal("user_id", currentUserId), Query.orderDesc("$createdAt"), Query.limit(50),
+        ]);
+        if (!cancelled && res?.documents) {
+          const mine = res.documents.map((r: any) => ({
+            id: r.$id,
+            audience: r.user_id,
+            kind: r.kind,
+            title: r.title,
+            body: r.body ?? "",
+            createdAt: r.$createdAt || r.created_at,
+            read: !!r.read,
+            needsResponse: !!r.needs_response,
+            response: r.response_json ? (() => { try { return JSON.parse(r.response_json); } catch { return undefined; } })() : undefined,
+            fromUserId: r.from_user_id ?? undefined,
+          })) as Notification[];
+          useApp.setState((st) => ({
+            notifications: [...mine, ...st.notifications.filter((n) => n.audience !== currentUserId)],
+          }));
+        }
+      } catch { /* keep the current list */ }
+      if (doc.status !== "approved") {
+        try { localStorage.removeItem(`adesua_approved_user_${currentUserId}`); } catch { /* ignore */ }
+        return;
+      }
       if (doc.status === "approved") {
         try {
           localStorage.setItem(`adesua_approved_user_${currentUserId}`, "true");
@@ -57,13 +92,34 @@ export default function Pending() {
         } catch { /* ignore */ }
         toast.success("Your account has been approved! Opening your dashboard...");
         // Refresh the store so the dashboard loads with the approved profile.
-        void useApp.getState().refresh().catch(() => {});
+        try {
+        const res: any = await appwrite.listDocuments("notifications", [
+          Query.equal("user_id", currentUserId), Query.orderDesc("$createdAt"), Query.limit(50),
+        ]);
+        if (!cancelled && res?.documents) {
+          const mine = res.documents.map((r: any) => ({
+            id: r.$id,
+            audience: r.user_id,
+            kind: r.kind,
+            title: r.title,
+            body: r.body ?? "",
+            createdAt: r.$createdAt || r.created_at,
+            read: !!r.read,
+            needsResponse: !!r.needs_response,
+            response: r.response_json ? (() => { try { return JSON.parse(r.response_json); } catch { return undefined; } })() : undefined,
+            fromUserId: r.from_user_id ?? undefined,
+          })) as Notification[];
+          useApp.setState((st) => ({
+            notifications: [...mine, ...st.notifications.filter((n) => n.audience !== currentUserId)],
+          }));
+        }
+      } catch { /* keep the current list */ }
         setApprovedTick((n) => n + 1);
       }
     };
 
     void checkStatus();
-    const interval = window.setInterval(() => void checkStatus(), 5000);
+    const interval = window.setInterval(() => void checkStatus(), 8000);
     return () => {
       cancelled = true;
       window.clearInterval(interval);
@@ -103,20 +159,21 @@ export default function Pending() {
   }
 
   // 3. If user is approved (or cached as approved), redirect to dashboard or admin
-  const isLocallyApproved =
-    user?.status === "approved" ||
-    (currentUserId && localStorage.getItem(`adesua_approved_user_${currentUserId}`) === "true");
+  const isLocallyApproved = liveStatus
+    ? liveStatus === "approved"
+    : user?.status === "approved" ||
+      (currentUserId && localStorage.getItem(`adesua_approved_user_${currentUserId}`) === "true");
 
   if (isLocallyApproved) {
     return <Navigate to={user?.accountType === "admin" ? "/admin" : "/dashboard"} replace />;
   }
 
-  const learnerNotifications = notifications.filter(
-    (n) => n.audience === user?.id || n.audience === "all",
-  );
+  const learnerNotifications = notifications
+    .filter((n) => n.audience === user?.id || n.audience === currentUserId || n.audience === "all")
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const latestNotification = learnerNotifications[0];
   const request = learnerNotifications.find(
-    (n) => (n.audience === user?.id || n.audience === "all") && n.needsResponse,
+    (n) => n.audience !== "all" && n.needsResponse,
   );
 
   const onFiles = (files: FileList | null) => {
@@ -165,6 +222,17 @@ export default function Pending() {
         badgeVariant: "default" as const,
         icon: AlertCircle,
         iconBg: "bg-amber-500/20 text-amber-600 dark:bg-amber-500/30 dark:text-amber-400",
+      };
+    }
+
+    if (((liveStatus ?? user.status) as string) === "suspended") {
+      return {
+        title: "Account Suspended",
+        description: "Your account has been suspended by an administrator. Check the messages below for details.",
+        badge: "Suspended",
+        badgeVariant: "destructive" as const,
+        icon: AlertCircle,
+        iconBg: "bg-rose-500/10 text-rose-600",
       };
     }
 

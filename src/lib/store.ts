@@ -1120,7 +1120,7 @@ function toNotification(r: Row): Notification {
     createdAt: createdAt,
     read: !!r.read,
     needsResponse: !!r.needs_response,
-    response: r.response ?? undefined,
+    response: r.response ?? (r.response_json ? (() => { try { return JSON.parse(r.response_json); } catch { return undefined; } })() : undefined),
     fromUserId: r.from_user_id ?? undefined,
   };
 }
@@ -1878,7 +1878,13 @@ export const useApp = create<State>()((set, get) => ({
             const [savedRes, progressRes, notifRes] = await Promise.all([
               appwrite.listDocuments("saved_items", [Query.equal("user_id", uidNow)]).catch(() => ({ documents: [] })),
               appwrite.listDocuments("progress", [Query.equal("user_id", uidNow)]).catch(() => ({ documents: [] })),
-              appwrite.listDocuments("notifications", [Query.orderDesc("$createdAt"), Query.limit(100)]).catch(() => ({ documents: [] })),
+              Promise.all([
+                appwrite.listDocuments("notifications", [Query.equal("user_id", uidNow), Query.orderDesc("$createdAt"), Query.limit(100)]).catch(() => ({ documents: [] as any[] })),
+                appwrite.listDocuments("notifications", [Query.isNull("user_id"), Query.equal("to_admin", false), Query.orderDesc("$createdAt"), Query.limit(50)]).catch(() => ({ documents: [] as any[] })),
+              ]).then(([own, all]) => ({
+                documents: [...(own?.documents || []), ...(all?.documents || [])]
+                  .sort((a: any, b: any) => String(b.$createdAt).localeCompare(String(a.$createdAt))),
+              })),
             ]);
 
             const savedObj: SavedState = { books: [], careers: [], opportunities: [], scholarships: [], institutions: [], assessments: [] };
@@ -2356,53 +2362,42 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   setUserStatus: async (id, status, note) => {
-    let confirmedStatus: UserStatus = status;
-
-    // 1. Update document directly in Appwrite profiles collection via Appwrite SDK
+    const confirmedStatus: UserStatus = status;
+    // The profiles collection only stores `status` and `updated_at` for this
+    // change. Sending extra fields (notes, rejection reason) made the server
+    // reject the whole update, so the status silently reverted on refresh.
+    const updateData = { status, updated_at: new Date().toISOString() };
+    let docId = id;
     try {
-      const updateData: Record<string, any> = {
-        status: status,
-        updated_at: new Date().toISOString(),
-      };
-      if (status === "rejected" && note) {
-        updateData.rejection_reason = note;
-      }
-      if (note) {
-        updateData.notes = note;
-      }
-      await appwrite.updateDocument("profiles", id, updateData);
-      confirmedStatus = status;
+      await appwrite.updateDocument("profiles", docId, updateData);
     } catch (aErr: any) {
-      console.warn("Appwrite updateDocument profile status notice:", aErr?.message || aErr);
-
-      // If document wasn't found by direct id, query by adesua_id
-      try {
-        const docs = await appwrite.listDocuments("profiles", [
-          Query.equal("adesua_id", id),
-        ]).catch(() => ({ documents: [] }));
-        if (docs.documents && docs.documents.length > 0) {
-          const docId = docs.documents[0].$id;
-          const updateData: Record<string, any> = {
-            status: status,
-            updated_at: new Date().toISOString(),
-          };
-          if (status === "rejected" && note) updateData.rejection_reason = note;
-          if (note) updateData.notes = note;
-          await appwrite.updateDocument("profiles", docId, updateData).catch(() => {});
-          confirmedStatus = status;
-        }
-      } catch (e2) {
-        console.warn("Appwrite list/update profile status notice:", e2);
-      }
+      const docs = await appwrite
+        .listDocuments("profiles", [Query.equal("adesua_id", id)])
+        .catch(() => ({ documents: [] as any[] }));
+      const found = docs.documents?.[0]?.$id;
+      if (!found) throw new Error(aErr?.message || "The account status could not be saved.");
+      docId = found;
+      await appwrite.updateDocument("profiles", docId, updateData);
     }
-
-    // 2. Notify function asynchronously if configured
-    callAdminFn<{ ok: boolean; status?: UserStatus }>("approve-user", {
-      user_id: id,
-      status: status,
-      action: status,
-      note: note ?? null,
-    }).catch(() => {});
+    // Read back so the admin only sees a status the server actually holds.
+    const back: any = await appwrite.getDocument("profiles", docId).catch(() => null);
+    if (back && back.status !== status) {
+      throw new Error("The account status did not save. Please try again.");
+    }
+    if (note || status !== "approved") {
+      const titles: Record<string, string> = {
+        approved: "Account Approved", rejected: "Account Registration Rejected",
+        suspended: "Account Suspended", info_requested: "Information Requested", pending: "Account Under Review",
+      };
+      await appwrite.createDocument("notifications", {
+        user_id: docId, kind: "system", title: titles[status] || "Account Status Updated",
+        body: note || (status === "suspended" ? "Your account access has been suspended by an administrator."
+          : status === "rejected" ? "Your registration was not approved at this time."
+          : status === "approved" ? "Your account has been approved. Welcome to Adesua!"
+          : "Your account status has been updated."),
+        needs_response: false, read: false, created_at: new Date().toISOString(),
+      }).catch(() => {});
+    }
 
     // Find target user to clean up all associated approval keys (both id and adesuaId)
     const targetUser = get().users.find((u) => u.id === id || u.adesuaId === id);
@@ -2576,6 +2571,12 @@ export const useApp = create<State>()((set, get) => ({
 
   sendMessage: async (userId, title, body) => {
     const now = new Date().toISOString();
+    if (userId) {
+      const target = get().users.find((u) => u.id === userId);
+      if (target && target.status !== "approved" && target.status !== "suspended") {
+        await appwrite.updateDocument("profiles", userId, { status: "info_requested", updated_at: now }).catch(() => {});
+      }
+    }
     try {
       await appwrite.createDocument("notifications", {
         user_id: userId ?? null, to_admin: false, kind: userId ? "verification" : "system",
@@ -2594,20 +2595,35 @@ export const useApp = create<State>()((set, get) => ({
   respondToRequest: async (notificationId, message, files) => {
     const userId = get().currentUserId;
     if (!userId) throw new Error("User authentication required");
+    const now = new Date().toISOString();
 
     const uploadedDocs: { path: string; name: string }[] = [];
-
     for (const file of files) {
-      const path = `${userId}/${crypto.randomUUID()}-${file.name}`;
-      uploadedDocs.push({ path, name: file.name });
+      const uploaded: any = await appwrite.uploadFile("verification", file);
+      uploadedDocs.push({ path: `verification/${uploaded.$id}`, name: file.name });
+      await appwrite.createDocument("verification_docs", {
+        user_id: userId, file_name: file.name, file_path: `verification/${uploaded.$id}`, uploaded_at: now,
+      }).catch(() => {});
     }
 
-    // The database function records the reply, stores the documents and moves
-    // the profile back to "pending" server-side.
-    const respondError = null;
+    await appwrite.updateDocument("notifications", notificationId, {
+      needs_response: false, read: true,
+      response_json: JSON.stringify({ message, docs: uploadedDocs, at: now }),
+    });
+    // Learner has replied: move the application back into the review queue.
+    await appwrite.updateDocument("profiles", userId, { status: "pending", updated_at: now }).catch(() => {});
+    await appwrite.createDocument("notifications", {
+      user_id: null, to_admin: true, from_user_id: userId, kind: "reply",
+      title: "Verification response received", body: message || `${uploadedDocs.length} document(s) uploaded`,
+      read: false, needs_response: false, created_at: now,
+    }).catch(() => {});
+    await appwrite.createDocument("notifications", {
+      user_id: userId, kind: "system", title: "Response submitted",
+      body: "Your information was sent to the review team. Your application is back under review.",
+      read: false, needs_response: false, created_at: now,
+    }).catch(() => {});
 
-    if (respondError) throw new Error(respondError.message);
-
+    set((s) => ({ users: s.users.map((u) => (u.id === userId ? { ...u, status: "pending" as UserStatus } : u)) }));
     await get().refresh();
   },
 
@@ -2623,12 +2639,12 @@ export const useApp = create<State>()((set, get) => ({
 
 
   markRead: async (id) => {
-    /* update notification */
     set((s) => ({
       notifications: s.notifications.map((n) =>
         n.id === id ? { ...n, read: true } : n,
       ),
     }));
+    await appwrite.updateDocument("notifications", id, { read: true }).catch(() => {});
   },
 
   /* ------------------------------ content -------------------------------- */
