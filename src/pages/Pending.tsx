@@ -1,7 +1,7 @@
 import { useNavigate, Navigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
-import { appwrite } from "@/lib/appwrite";
+import { appwrite, Query } from "@/lib/appwrite";
 import { Logo } from "@/components/site/Logo";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -57,7 +57,28 @@ export default function Pending() {
           : st.users,
       }));
       // Pull the latest admin messages so they land here within seconds.
-      void useApp.getState().refresh().catch(() => {});
+      try {
+        const res: any = await appwrite.listDocuments("notifications", [
+          Query.equal("user_id", currentUserId), Query.orderDesc("$createdAt"), Query.limit(50),
+        ]);
+        if (!cancelled && res?.documents) {
+          const mine = res.documents.map((r: any) => ({
+            id: r.$id,
+            audience: r.user_id,
+            kind: r.kind,
+            title: r.title,
+            body: r.body ?? "",
+            createdAt: r.$createdAt || r.created_at,
+            read: !!r.read,
+            needsResponse: !!r.needs_response,
+            response: r.response_json ? (() => { try { return JSON.parse(r.response_json); } catch { return undefined; } })() : undefined,
+            fromUserId: r.from_user_id ?? undefined,
+          })) as Notification[];
+          useApp.setState((st) => ({
+            notifications: [...mine, ...st.notifications.filter((n) => n.audience !== currentUserId)],
+          }));
+        }
+      } catch { /* keep the current list */ }
       if (doc.status !== "approved") {
         try { localStorage.removeItem(`adesua_approved_user_${currentUserId}`); } catch { /* ignore */ }
         return;
@@ -71,7 +92,28 @@ export default function Pending() {
         } catch { /* ignore */ }
         toast.success("Your account has been approved! Opening your dashboard...");
         // Refresh the store so the dashboard loads with the approved profile.
-        void useApp.getState().refresh().catch(() => {});
+        try {
+        const res: any = await appwrite.listDocuments("notifications", [
+          Query.equal("user_id", currentUserId), Query.orderDesc("$createdAt"), Query.limit(50),
+        ]);
+        if (!cancelled && res?.documents) {
+          const mine = res.documents.map((r: any) => ({
+            id: r.$id,
+            audience: r.user_id,
+            kind: r.kind,
+            title: r.title,
+            body: r.body ?? "",
+            createdAt: r.$createdAt || r.created_at,
+            read: !!r.read,
+            needsResponse: !!r.needs_response,
+            response: r.response_json ? (() => { try { return JSON.parse(r.response_json); } catch { return undefined; } })() : undefined,
+            fromUserId: r.from_user_id ?? undefined,
+          })) as Notification[];
+          useApp.setState((st) => ({
+            notifications: [...mine, ...st.notifications.filter((n) => n.audience !== currentUserId)],
+          }));
+        }
+      } catch { /* keep the current list */ }
         setApprovedTick((n) => n + 1);
       }
     };
