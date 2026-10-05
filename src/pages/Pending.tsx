@@ -31,6 +31,7 @@ export default function Pending() {
   // Bumped when the live watcher detects approval, forcing a re-render so the
   // cached-approval check below redirects to the dashboard.
   const [, setApprovedTick] = useState(0);
+  const [liveStatus, setLiveStatus] = useState<string | null>(null);
 
 
   useEffect(() => {
@@ -48,6 +49,19 @@ export default function Pending() {
     const checkStatus = async () => {
       const doc: any = await appwrite.getDocument("profiles", currentUserId);
       if (cancelled || !doc) return;
+      setLiveStatus(doc.status ?? null);
+      // Keep the store's copy of this learner in step with the server.
+      useApp.setState((st) => ({
+        users: st.users.some((u) => u.id === currentUserId)
+          ? st.users.map((u) => (u.id === currentUserId && u.status !== doc.status ? { ...u, status: doc.status } : u))
+          : st.users,
+      }));
+      // Pull the latest admin messages so they land here within seconds.
+      void useApp.getState().refresh().catch(() => {});
+      if (doc.status !== "approved") {
+        try { localStorage.removeItem(`adesua_approved_user_${currentUserId}`); } catch { /* ignore */ }
+        return;
+      }
       if (doc.status === "approved") {
         try {
           localStorage.setItem(`adesua_approved_user_${currentUserId}`, "true");
@@ -63,7 +77,7 @@ export default function Pending() {
     };
 
     void checkStatus();
-    const interval = window.setInterval(() => void checkStatus(), 5000);
+    const interval = window.setInterval(() => void checkStatus(), 8000);
     return () => {
       cancelled = true;
       window.clearInterval(interval);
@@ -103,20 +117,21 @@ export default function Pending() {
   }
 
   // 3. If user is approved (or cached as approved), redirect to dashboard or admin
-  const isLocallyApproved =
-    user?.status === "approved" ||
-    (currentUserId && localStorage.getItem(`adesua_approved_user_${currentUserId}`) === "true");
+  const isLocallyApproved = liveStatus
+    ? liveStatus === "approved"
+    : user?.status === "approved" ||
+      (currentUserId && localStorage.getItem(`adesua_approved_user_${currentUserId}`) === "true");
 
   if (isLocallyApproved) {
     return <Navigate to={user?.accountType === "admin" ? "/admin" : "/dashboard"} replace />;
   }
 
-  const learnerNotifications = notifications.filter(
-    (n) => n.audience === user?.id || n.audience === "all",
-  );
+  const learnerNotifications = notifications
+    .filter((n) => n.audience === user?.id || n.audience === currentUserId || n.audience === "all")
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const latestNotification = learnerNotifications[0];
   const request = learnerNotifications.find(
-    (n) => (n.audience === user?.id || n.audience === "all") && n.needsResponse,
+    (n) => n.audience !== "all" && n.needsResponse,
   );
 
   const onFiles = (files: FileList | null) => {
@@ -165,6 +180,17 @@ export default function Pending() {
         badgeVariant: "default" as const,
         icon: AlertCircle,
         iconBg: "bg-amber-500/20 text-amber-600 dark:bg-amber-500/30 dark:text-amber-400",
+      };
+    }
+
+    if (((liveStatus ?? user.status) as string) === "suspended") {
+      return {
+        title: "Account Suspended",
+        description: "Your account has been suspended by an administrator. Check the messages below for details.",
+        badge: "Suspended",
+        badgeVariant: "destructive" as const,
+        icon: AlertCircle,
+        iconBg: "bg-rose-500/10 text-rose-600",
       };
     }
 
