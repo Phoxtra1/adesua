@@ -2021,6 +2021,11 @@ export const useApp = create<State>()((set, get) => ({
     if (!isValidPin(pin)) {
       return { ok: false, error: "PIN must be exactly 6 numeric digits." };
     }
+
+    // Ensure audio player is stopped and reset on new account creation
+    try {
+      useDipaVoice.getState().stop();
+    } catch (e) { /* ignore */ }
     const adesuaId = generateAdesuaId();
     const recoveryId = generateRecoveryId();
     const cleanId = adesuaId.toLowerCase().replace(/[^a-z0-9]/g, "");
