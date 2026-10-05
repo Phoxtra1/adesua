@@ -1878,7 +1878,13 @@ export const useApp = create<State>()((set, get) => ({
             const [savedRes, progressRes, notifRes] = await Promise.all([
               appwrite.listDocuments("saved_items", [Query.equal("user_id", uidNow)]).catch(() => ({ documents: [] })),
               appwrite.listDocuments("progress", [Query.equal("user_id", uidNow)]).catch(() => ({ documents: [] })),
-              appwrite.listDocuments("notifications", [Query.equal("user_id", uidNow), Query.orderDesc("$createdAt"), Query.limit(100)]).catch(() => ({ documents: [] })),
+              Promise.all([
+                appwrite.listDocuments("notifications", [Query.equal("user_id", uidNow), Query.orderDesc("$createdAt"), Query.limit(100)]).catch(() => ({ documents: [] as any[] })),
+                appwrite.listDocuments("notifications", [Query.isNull("user_id"), Query.equal("to_admin", false), Query.orderDesc("$createdAt"), Query.limit(50)]).catch(() => ({ documents: [] as any[] })),
+              ]).then(([own, all]) => ({
+                documents: [...(own?.documents || []), ...(all?.documents || [])]
+                  .sort((a: any, b: any) => String(b.$createdAt).localeCompare(String(a.$createdAt))),
+              })),
             ]);
 
             const savedObj: SavedState = { books: [], careers: [], opportunities: [], scholarships: [], institutions: [], assessments: [] };
