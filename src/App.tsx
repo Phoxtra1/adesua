@@ -151,10 +151,18 @@ function RequireUser({ children }: { children: ReactElement }) {
     return <Navigate to="/admin" replace />;
   }
 
+  const blockedStatuses = ["pending", "info_requested", "rejected", "suspended"];
+  // A loaded profile is the source of truth: an old "approved" flag on this
+  // device must never let an unapproved or suspended learner through.
+  if (user && blockedStatuses.includes(user.status as string)) {
+    try { localStorage.removeItem(`adesua_approved_user_${user.id}`); } catch {}
+    return <Navigate to="/pending" replace />;
+  }
+
   const isLocallyApproved =
     user?.status === "approved" ||
     (currentUserId && localStorage.getItem(`adesua_approved_user_${currentUserId}`) === "true") ||
-    hasSessionInStorage;
+    (!user && hasSessionInStorage);
 
   if (isLocallyApproved) {
     if (user && user.status === "approved") {
@@ -166,11 +174,37 @@ function RequireUser({ children }: { children: ReactElement }) {
   }
 
   // Explicitly pending/rejected/info requested states
-  if (user && (user.status === "pending" || user.status === "info_requested" || user.status === "rejected")) {
-    return <Navigate to="/pending" replace />;
-  }
-
   return children;
+}
+
+/**
+ * Whenever a signed-in learner opens the app (including reopening it on the
+ * homepage), check their live account status and send anyone who is not yet
+ * approved back to the waiting page, where admin messages are shown.
+ */
+function ApprovalRedirect() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const currentUserId = useApp((s) => s.currentUserId);
+
+  useEffect(() => {
+    if (!currentUserId) return;
+    const path = location.pathname;
+    const exempt = ["/pending", "/login", "/register", "/reset-pin", "/referral", "/demo"];
+    if (exempt.includes(path) || path.startsWith("/examiner") || path.startsWith("/admin")) return;
+    let cancelled = false;
+    void (async () => {
+      const doc: any = await appwrite.getDocument("profiles", currentUserId).catch(() => null);
+      if (cancelled || !doc || doc.account_type === "admin") return;
+      if (["pending", "info_requested", "rejected", "suspended"].includes(doc.status)) {
+        try { localStorage.removeItem(`adesua_approved_user_${currentUserId}`); } catch {}
+        navigate("/pending", { replace: true });
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [currentUserId, location.pathname, navigate]);
+
+  return null;
 }
 
 function RequireAdmin({ children }: { children: ReactElement }) {
@@ -186,6 +220,7 @@ const App = () => (
         <BrowserRouter>
           <SafeMount><StoreBootstrap /></SafeMount>
           <SafeMount><SessionGuard /></SafeMount>
+          <SafeMount><ApprovalRedirect /></SafeMount>
           <SafeMount><PwaInstallPrompt /></SafeMount>
         <Routes>
           {/* Public Entrance */}
