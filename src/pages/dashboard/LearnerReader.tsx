@@ -19,6 +19,7 @@ import { getMaterialUnitLabel } from "@/lib/libraryCategories";
 import { getThinkDeeperPrompts } from "@/lib/learningActivities";
 import { ListenButton } from "@/components/voice/ListenButton";
 import { AskDipa } from "@/components/AskDipa";
+import { useDipaVoice } from "@/lib/useDipaVoice";
 
 export default function LearnerReader() {
   const { id } = useParams<{ id: string }>();
