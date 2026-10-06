@@ -335,6 +335,15 @@ export default function Pending() {
                 if (!n.read) void markRead(n.id);
               }}
             />
+            {learnerNotifications.filter((n: any) => n.response?.message || n.response?.docs?.length).map((n: any) => (
+              <div key={n.id + "-reply"} className="mt-2 rounded-lg border bg-white p-3 text-xs text-slate-800">
+                <p className="text-[10px] font-semibold text-slate-500">
+                  Your reply · {n.response.at ? new Date(n.response.at).toLocaleString() : ""}
+                  {n.response.docs?.length ? ` · ${n.response.docs.length} document(s)` : ""}
+                </p>
+                <p className="whitespace-pre-wrap">{n.response.message || "Documents submitted"}</p>
+              </div>
+            ))}
             <MessageDialog notification={active} onOpenChange={(o) => !o && setActive(null)} />
           </section>
 

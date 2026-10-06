@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "@/lib/store";
 import { Logo } from "@/components/site/Logo";
-import { AuthDialog } from "@/components/site/AuthDialog";
+import { showCredentials } from "@/components/site/CredentialsModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -77,10 +77,7 @@ export default function Register() {
       // Link referral if referred
       linkLearnerReferral(res.adesuaId);
 
-      setExternalCredentials({
-        adesuaId: res.adesuaId,
-        recoveryId: res.recoveryId,
-      });
+      showCredentials({ adesuaId: res.adesuaId, recoveryId: res.recoveryId });
     } catch (err: any) {
       setBusy(false);
       setError(err?.message ?? "Could not create your account.");
@@ -226,17 +223,6 @@ export default function Register() {
         </div>
       </div>
 
-      <AuthDialog
-        open={externalCredentials !== null}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) {
-            setExternalCredentials(null);
-            navigate("/pending");
-          }
-        }}
-        externalCredentials={externalCredentials}
-        onExternalCredentialsChange={setExternalCredentials}
-      />
     </div>
   );
 }

@@ -2320,7 +2320,7 @@ export const useApp = create<State>()((set, get) => ({
     const id = get().currentUserId;
     if (id) {
       try {
-        /* update profile */
+        await appwrite.updateDocument("profiles", id, { online: false, last_seen: new Date().toISOString() }).catch(() => {});
       } catch (e) { /* ignore */ }
       set((state) => ({
         users: state.users.map((u) => (u.id === id ? { ...u, online: false } : u)),

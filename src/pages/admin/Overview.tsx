@@ -26,7 +26,7 @@ export default function AdminOverview() {
 
   const totalLearners = learners.length;
   const pendingApprovals = pendingCount;
-  const learnersOnline = onlineCount > 0 ? onlineCount : learners.filter((u) => u.status === "approved" || u.status === "active").length > 0 ? 1 : 0;
+  const learnersOnline = onlineCount;
   const totalBooks = books.length;
 
   const totalInstitutions = organizations.length;

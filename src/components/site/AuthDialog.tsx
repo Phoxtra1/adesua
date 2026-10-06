@@ -1,3 +1,4 @@
+import { showCredentials } from "./CredentialsModal";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -120,10 +121,8 @@ export function AuthDialog({
     }
 
     // Show credential modal
-    setCreatedCredentials({
-      adesuaId: res.adesuaId,
-      recoveryId: res.recoveryId,
-    });
+    showCredentials({ adesuaId: res.adesuaId, recoveryId: res.recoveryId });
+    onOpenChange(false);
   };
 
   const submitSignin = async () => {
@@ -192,7 +191,7 @@ export function AuthDialog({
   return (
     <>
       {/* Auth Dialog */}
-      <Dialog open={open && !createdCredentials} onOpenChange={onOpenChange}>
+      <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="sm:max-w-md">
           <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
             <DialogHeader className="mb-2">
@@ -418,83 +417,6 @@ export function AuthDialog({
         </DialogContent>
       </Dialog>
 
-      {/* Post-Registration Success Modal containing generated IDs */}
-      {createdCredentials && (
-        <Dialog open={true} onOpenChange={() => finishRegistration()}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle className="display flex items-center gap-2 text-xl text-emerald-600 dark:text-emerald-400 font-semibold">
-                <KeyRound className="h-5 w-5" /> Account Generated Successfully!
-              </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">
-                Copy and save both of your generated IDs below. You will need your Adesua ID to log in and your Recovery ID to reset your PIN.
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="my-2 space-y-4 rounded-xl border bg-muted/30 p-4">
-              {/* Adesua Login ID */}
-              <div className="space-y-1">
-                <span className="text-xs font-medium text-muted-foreground">Adesua Login ID (AS-XXX-XXXX)</span>
-                <div className="flex items-center justify-between rounded-lg border bg-card p-3 shadow-sm">
-                  <span className="font-mono text-lg font-bold tracking-widest text-primary">
-                    {createdCredentials.adesuaId}
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => copyText(createdCredentials.adesuaId, "adesua")}
-                    className="h-8 gap-1 text-xs"
-                  >
-                    {copiedId === "adesua" ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-emerald-500" /> Copied
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" /> Copy
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </div>
-
-              {/* Recovery ID */}
-              <div className="space-y-1">
-                <span className="text-xs font-medium text-muted-foreground">Recovery ID (RC-XXX-XXXX)</span>
-                <div className="flex items-center justify-between rounded-lg border bg-card p-3 shadow-sm">
-                  <span className="font-mono text-lg font-bold tracking-widest text-amber-600 dark:text-amber-400">
-                    {createdCredentials.recoveryId}
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => copyText(createdCredentials.recoveryId, "recovery")}
-                    className="h-8 gap-1 text-xs"
-                  >
-                    {copiedId === "recovery" ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-emerald-500" /> Copied
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" /> Copy
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </div>
-
-              <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
-                <strong>IMPORTANT:</strong> Adesua does not use email or passwords. Store these IDs in a safe place.
-              </div>
-            </div>
-
-            <Button className="w-full action-bg font-semibold" onClick={finishRegistration}>
-              I Have Saved My IDs & Continue
-            </Button>
-          </DialogContent>
-        </Dialog>
-      )}
     </>
   );
 }

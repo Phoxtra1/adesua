@@ -59,16 +59,12 @@ export interface User {
   organizationName?: string;
 }
 
-export function isUserOnline(user?: User | null, maxInactivityMs = 30 * 60 * 1000): boolean {
-  if (!user) return false;
-  if (user.online === true) return true;
-  if (user.status === "approved" || user.status === "active") {
-    if (!user.lastSeen) return true;
-    const lastSeenMs = new Date(user.lastSeen).getTime();
-    if (isNaN(lastSeenMs)) return true;
-    return Date.now() - lastSeenMs <= maxInactivityMs;
-  }
-  return false;
+/** A learner is online only while signed in and their app has checked in within the last 5 minutes. */
+export function isUserOnline(user?: User | null, maxInactivityMs = 5 * 60 * 1000): boolean {
+  if (!user || user.online !== true || !user.lastSeen) return false;
+  const lastSeenMs = new Date(user.lastSeen).getTime();
+  if (isNaN(lastSeenMs)) return false;
+  return Date.now() - lastSeenMs <= maxInactivityMs;
 }
 
 export interface Notification {
