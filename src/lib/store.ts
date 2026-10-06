@@ -1546,7 +1546,7 @@ export const useApp = create<State>()((set, get) => ({
     writeCache({ ...readCache(), users: updatedUsers });
 
     // Update user last_seen in background
-    if (user?.id) {
+    if (user?.id && import.meta.env.MODE !== "test") {
       try {
         await appwrite.updateDocument("profiles", user.id, {
           last_seen: timestamp,
