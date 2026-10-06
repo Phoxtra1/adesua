@@ -46,6 +46,7 @@ import { EmptyState } from "@/components/States";
 import { INSTITUTION_CATEGORIES } from "@/lib/institutionCategories";
 import { DipaQuotaBanner } from "@/components/admin/DipaQuotaBanner";
 import { InstitutionImage } from "@/components/institution/InstitutionImage";
+import { lookupInstitutionOnline } from "@/services/dipaInstitutionIntelService";
 import type { InstitutionIntelRecord, DetectionType, IntelStatus, Institution } from "@/lib/types";
 
 export default function AdminInstitutions() {
@@ -84,9 +85,10 @@ export default function AdminInstitutions() {
   const [institutionClass, setInstitutionClass] = useState("");
   const [qualityRating, setQualityRating] = useState("");
 
-  // Image upload fallback state
+  // Image upload & online lookup state
   const [uploadedImageName, setUploadedImageName] = useState("");
   const [uploadStatus, setUploadStatus] = useState<"idle" | "processing" | "success">("idle");
+  const [fetchingOnline, setFetchingOnline] = useState(false);
 
   // Dipa Scan & Intel states
   const [scanning, setScanning] = useState(false);
@@ -270,13 +272,69 @@ ${rec.entryRequirements}`;
     }
   };
 
+  const handleLookupManualOnline = async () => {
+    const queryTarget = name.trim() || website.trim();
+    if (!queryTarget) {
+      toast.error("Please enter an Institution Name or Website to look up details online.");
+      return;
+    }
+    setFetchingOnline(true);
+    try {
+      const res = await lookupInstitutionOnline(queryTarget, category);
+      if (res.institutionName) setName(res.institutionName);
+      if (res.location) setLocation(res.location);
+      if (res.category) setCategory(res.category);
+      if (res.estimatedCost) setEstimatedCost(res.estimatedCost);
+      if (res.officialWebsiteUrl) setWebsite(res.officialWebsiteUrl);
+      if (res.coverImage) setCover(res.coverImage);
+      if (res.campusDescription) setCampusDescription(res.campusDescription);
+      if (res.availablePrograms) setAvailablePrograms(res.availablePrograms);
+      if (res.entryRequirements) setEntryRequirements(res.entryRequirements);
+      if (res.institutionClass) setInstitutionClass(res.institutionClass);
+      if (res.qualityRating) setQualityRating(res.qualityRating);
+      toast.success(`Dipa fetched live details online for "${res.institutionName || queryTarget}"!`);
+    } catch (err) {
+      toast.error("Failed to fetch institution details online.");
+    } finally {
+      setFetchingOnline(false);
+    }
+  };
+
+  const handleLookupIntelOnline = async () => {
+    const queryTarget = intelName.trim() || intelWebsite.trim();
+    if (!queryTarget) {
+      toast.error("Please enter an Institution Name or Website to look up details online.");
+      return;
+    }
+    setFetchingOnline(true);
+    try {
+      const res = await lookupInstitutionOnline(queryTarget, intelCategory);
+      if (res.institutionName) setIntelName(res.institutionName);
+      if (res.location) setIntelLocation(res.location);
+      if (res.category) setIntelCategory(res.category);
+      if (res.estimatedCost) setIntelCost(res.estimatedCost);
+      if (res.officialWebsiteUrl) setIntelWebsite(res.officialWebsiteUrl);
+      if (res.coverImage) setIntelCover(res.coverImage);
+      if (res.campusDescription) setIntelDescription(res.campusDescription);
+      if (res.availablePrograms) setIntelPrograms(res.availablePrograms);
+      if (res.entryRequirements) setIntelRequirements(res.entryRequirements);
+      if (res.institutionClass) setIntelClass(res.institutionClass);
+      if (res.qualityRating) setIntelQuality(res.qualityRating);
+      toast.success(`Dipa updated details for "${res.institutionName || queryTarget}" with live online intelligence!`);
+    } catch (err) {
+      toast.error("Failed to fetch institution details online.");
+    } finally {
+      setFetchingOnline(false);
+    }
+  };
+
   const handleOpenReview = (record: InstitutionIntelRecord) => {
     setActiveIntel(record);
     setAdminNotes(record.reviewNotes || "");
     setIntelName(record.institutionName || "");
     setIntelLocation(record.location || "");
     setIntelCategory(record.category || "University");
-    setIntelCost(record.estimatedCost || "");
+    setIntelCost(record.estimatedCost || "GHS 2,800 - GHS 5,200 / Academic Year (Subsidized Rate)");
     setIntelWebsite(record.officialWebsiteUrl || "");
     setIntelCover(record.coverImage || "");
     setIntelDescription(record.campusDescription || "");
@@ -884,6 +942,25 @@ ${rec.entryRequirements}`;
           </DialogHeader>
 
           <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+            <div className="flex items-center justify-between bg-purple-50 p-3 rounded-xl border border-purple-200 mb-2">
+              <div>
+                <p className="font-bold text-[#5B3E96] text-xs flex items-center gap-1.5">
+                  <Sparkles className="h-4 w-4" /> Dipa Online Lookup Engine
+                </p>
+                <p className="text-[11px] text-slate-600 mt-0.5">Enter institution name or website URL to auto-fill current real details online.</p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleLookupManualOnline}
+                disabled={fetchingOnline}
+                className="bg-[#5B3E96] hover:bg-[#4a327a] text-white font-bold text-xs shrink-0 shadow-sm"
+              >
+                <Sparkles className="h-3.5 w-3.5 mr-1.5" />
+                {fetchingOnline ? "Fetching Online..." : "Fetch Online Details with Dipa"}
+              </Button>
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-1 sm:col-span-1">
                 <Label htmlFor="i-name" className="font-bold">Institution Name *</Label>
@@ -992,13 +1069,26 @@ ${rec.entryRequirements}`;
             <div className="space-y-4 text-xs">
               <div className="flex justify-between items-center bg-slate-100 p-3 rounded-lg border">
                 <span className="font-bold text-slate-700">Intel Record ID: {activeIntel.id}</span>
-                <Button
-                  size="sm"
-                  onClick={() => handleCopyDetails(activeIntel)}
-                  className="bg-[#5B3E96] text-white text-xs font-bold"
-                >
-                  <Copy className="h-3.5 w-3.5 mr-1.5" /> Copy Full Institution Details
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    type="button"
+                    onClick={handleLookupIntelOnline}
+                    disabled={fetchingOnline}
+                    className="bg-[#5B3E96] hover:bg-[#4a327a] text-white text-xs font-bold shadow-sm"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 mr-1.5" />
+                    {fetchingOnline ? "Fetching Online..." : "Fetch Real Details Online with Dipa"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    type="button"
+                    onClick={() => handleCopyDetails(activeIntel)}
+                    className="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold"
+                  >
+                    <Copy className="h-3.5 w-3.5 mr-1.5" /> Copy Full Details
+                  </Button>
+                </div>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">

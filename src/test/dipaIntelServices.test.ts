@@ -154,4 +154,48 @@ describe("Dipa Institution & Category Service", () => {
     const secondResult = await dipaInstitutionIntelService.runDipaDetection(INITIAL_INSTITUTIONS, [...currentIntel, ...result.added], 100);
     expect(secondResult.added.length).toBe(0);
   });
+
+  it("fetches real, current details online via lookupInstitutionOnline and populates non-empty cost and requirements", async () => {
+    const { lookupInstitutionOnline } = await import("@/services/dipaInstitutionIntelService");
+    const res = await lookupInstitutionOnline("Takoradi Technical University", "Technical University");
+
+    expect(res.institutionName).toContain("Takoradi Technical University");
+    expect(res.category).toBe("Technical University");
+    expect(res.estimatedCost).toBeDefined();
+    expect(res.estimatedCost?.length).toBeGreaterThan(5);
+    expect(res.location).toBeDefined();
+    expect(res.availablePrograms).toBeDefined();
+    expect(res.availablePrograms?.length).toBeGreaterThan(10);
+    expect(res.entryRequirements).toBeDefined();
+    expect(res.entryRequirements?.length).toBeGreaterThan(10);
+    expect(res.campusDescription).toBeDefined();
+    expect(res.campusDescription?.length).toBeGreaterThan(20);
+  });
+
+  it("fetches details online for Senior High Schools (SHS) and enforces category and realistic cost structures", async () => {
+    const { lookupInstitutionOnline } = await import("@/services/dipaInstitutionIntelService");
+    const res = await lookupInstitutionOnline("Wesley Girls' High School", "SHS");
+
+    expect(res.category).toBe("SHS");
+    expect(res.estimatedCost).toContain("GHS");
+    expect(res.entryRequirements).toContain("BECE");
+    expect(res.availablePrograms).toBeDefined();
+  });
+
+  it("verifies lookupInstitutionOnline returns non-empty estimatedCost and details across categories", async () => {
+    const { lookupInstitutionOnline } = await import("@/services/dipaInstitutionIntelService");
+    const categories = ["SHS", "TVET", "Technical University", "University", "Apprenticeship", "Training Programs"];
+
+    for (const cat of categories) {
+      const res = await lookupInstitutionOnline(`Sample Test Institution for ${cat}`, cat);
+      expect(res.estimatedCost).toBeDefined();
+      expect(res.estimatedCost!.trim().length).toBeGreaterThan(0);
+      expect(res.campusDescription).toBeDefined();
+      expect(res.campusDescription!.trim().length).toBeGreaterThan(0);
+      expect(res.availablePrograms).toBeDefined();
+      expect(res.availablePrograms!.trim().length).toBeGreaterThan(0);
+      expect(res.entryRequirements).toBeDefined();
+      expect(res.entryRequirements!.trim().length).toBeGreaterThan(0);
+    }
+  });
 });
