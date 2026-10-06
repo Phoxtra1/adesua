@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { LearnerThread } from "@/components/admin/LearnerThread";
 import type { User } from "@/lib/types";
 import { useApp } from "@/lib/store";
 import { AdminLayout } from "./AdminLayout";
@@ -284,6 +285,7 @@ export default function AdminUsers() {
                 </span>
               )}
             </button>
+            <LearnerThread userId={u.id} />
           </div>
 
           <div className="flex flex-col gap-3 lg:w-[430px] shrink-0">
