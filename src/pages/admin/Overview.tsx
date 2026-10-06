@@ -19,6 +19,11 @@ export default function AdminOverview() {
   const books = Array.isArray(rawBooks) ? rawBooks : [];
   const adminMetrics = useApp((s) => s.metrics);
 
+  const rawOrganizations = useExaminer((s) => s.organizations);
+  const organizations = Array.isArray(rawOrganizations) ? rawOrganizations : [];
+  const rawExaminerSubs = useExaminer((s) => s.subscriptions);
+  const examinerSubs = Array.isArray(rawExaminerSubs) ? rawExaminerSubs : [];
+
   const [realtimeReferrerCount, setRealtimeReferrerCount] = useState<number | null>(null);
 
   useEffect(() => {
