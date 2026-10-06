@@ -58,6 +58,8 @@ import { useDashboardTheme } from "@/hooks/useDashboardTheme";
 
 export default function ReferralPortal() {
   const { theme, toggleTheme, isDark } = useDashboardTheme("referral");
+  const activeUser = useApp((s) => s.user);
+
   // Referrer Auth state (Dedicated Session for Partners, Teachers, Affiliates, Students)
   const [referrer, setReferrer] = useState<ReferrerProfile | null>(() => {
     try {
@@ -67,6 +69,15 @@ export default function ReferralPortal() {
       return null;
     }
   });
+
+  const [dashboardMetrics, setDashboardMetrics] = useState<{
+    total_referrals?: number;
+    paying_referrals?: number;
+    pending_balance?: number;
+    available_balance?: number;
+    total_earned?: number;
+    total_paid_out?: number;
+  }>({});
 
   const [authTab, setAuthTab] = useState<"register" | "login">("register");
 
@@ -126,7 +137,18 @@ export default function ReferralPortal() {
     captureReferralParam();
   }, []);
 
-  // Sync dashboard data on load when referrer is present
+  // Auto-authenticate active Adesua user if no standalone referrer session exists
+  useEffect(() => {
+    if (!referrer && activeUser?.id) {
+      getOrCreateReferrerForUser(activeUser.id, activeUser.name || "Adesua Learner", activeUser.adesuaId)
+        .then((profile) => {
+          if (profile) saveSession(profile);
+        })
+        .catch(() => {});
+    }
+  }, [activeUser?.id, referrer]);
+
+  // Sync dashboard data on load & poll in real time when referrer is present
   useEffect(() => {
     if (referrer?.id) {
       try {
@@ -144,6 +166,13 @@ export default function ReferralPortal() {
 
       fetchDashboardData(referrer.id);
       fetchPaystackChannels();
+
+      // Real-time metric updates polling every 10 seconds
+      const timer = setInterval(() => {
+        fetchDashboardData(referrer.id);
+      }, 10000);
+
+      return () => clearInterval(timer);
     }
   }, [referrer?.id]);
 
@@ -171,6 +200,9 @@ export default function ReferralPortal() {
           ...prev,
           ...res.referrer,
         }));
+      }
+      if (res.metrics) {
+        setDashboardMetrics(res.metrics);
       }
       if (res.commissions) setCommissions(res.commissions);
       if (res.withdrawals) setWithdrawals(res.withdrawals);
@@ -786,71 +818,101 @@ export default function ReferralPortal() {
               </div>
             </div>
 
-            {/* Financial Metrics Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {/* Real-time Referral & Financial Metrics Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
               <Card className="border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-white shadow-xs">
                 <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-xs font-bold text-emerald-900 uppercase tracking-wider">
+                  <CardTitle className="text-[11px] font-bold text-emerald-900 uppercase tracking-wider">
                     Available Balance
                   </CardTitle>
-                  <Wallet className="h-5 w-5 text-emerald-600" />
+                  <Wallet className="h-4 w-4 text-emerald-600" />
                 </CardHeader>
                 <CardContent className="space-y-2">
-                  <div className="text-2xl md:text-3xl font-extrabold text-emerald-950 font-serif">
+                  <div className="text-xl md:text-2xl font-extrabold text-emerald-950 font-serif">
                     GHS {referrer.available_balance.toFixed(2)}
                   </div>
                   <Button
                     size="sm"
                     onClick={() => setWithdrawModalOpen(true)}
-                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1.5 shadow-2xs"
+                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] h-8 gap-1 shadow-2xs"
                   >
-                    <ArrowUpRight className="h-4 w-4" /> Withdraw Earnings
+                    <ArrowUpRight className="h-3.5 w-3.5" /> Withdraw
                   </Button>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-indigo-200 bg-indigo-50/60 shadow-xs">
+                <CardHeader className="flex flex-row items-center justify-between pb-2">
+                  <CardTitle className="text-[11px] font-bold text-indigo-900 uppercase tracking-wider">
+                    Total Referrals
+                  </CardTitle>
+                  <Share2 className="h-4 w-4 text-indigo-600" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-xl md:text-2xl font-extrabold text-indigo-950 font-serif">
+                    {dashboardMetrics.total_referrals ?? 0}
+                  </div>
+                  <p className="text-[10px] text-indigo-800 font-medium mt-1">Learners linked via code</p>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-teal-200 bg-teal-50/60 shadow-xs">
+                <CardHeader className="flex flex-row items-center justify-between pb-2">
+                  <CardTitle className="text-[11px] font-bold text-teal-900 uppercase tracking-wider">
+                    Paying Subscribers
+                  </CardTitle>
+                  <Award className="h-4 w-4 text-teal-600" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-xl md:text-2xl font-extrabold text-teal-950 font-serif">
+                    {dashboardMetrics.paying_referrals ?? 0}
+                  </div>
+                  <p className="text-[10px] text-teal-800 font-medium mt-1">Active paid subscriptions</p>
                 </CardContent>
               </Card>
 
               <Card className="border border-amber-200 bg-amber-50/60 shadow-xs">
                 <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-xs font-bold text-amber-900 uppercase tracking-wider">
+                  <CardTitle className="text-[11px] font-bold text-amber-900 uppercase tracking-wider">
                     Pending Earnings
                   </CardTitle>
-                  <Clock className="h-5 w-5 text-amber-600" />
+                  <Clock className="h-4 w-4 text-amber-600" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl md:text-3xl font-extrabold text-amber-950 font-serif">
+                  <div className="text-xl md:text-2xl font-extrabold text-amber-950 font-serif">
                     GHS {referrer.pending_balance.toFixed(2)}
                   </div>
-                  <p className="text-[11px] text-amber-800 font-medium mt-1">Settling transactions</p>
+                  <p className="text-[10px] text-amber-800 font-medium mt-1">Settling transactions</p>
                 </CardContent>
               </Card>
 
               <Card className="border border-purple-200 bg-purple-50/60 shadow-xs">
                 <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-xs font-bold text-[#5B3E96] uppercase tracking-wider">
-                    Total Lifetime Earned
+                  <CardTitle className="text-[11px] font-bold text-[#5B3E96] uppercase tracking-wider">
+                    Lifetime Earned
                   </CardTitle>
-                  <TrendingUp className="h-5 w-5 text-[#5B3E96]" />
+                  <TrendingUp className="h-4 w-4 text-[#5B3E96]" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl md:text-3xl font-extrabold text-slate-900 font-serif">
+                  <div className="text-xl md:text-2xl font-extrabold text-slate-900 font-serif">
                     GHS {referrer.total_earned.toFixed(2)}
                   </div>
-                  <p className="text-[11px] text-slate-600 font-medium mt-1">10% qualifying commissions</p>
+                  <p className="text-[10px] text-slate-600 font-medium mt-1">10% qualifying commissions</p>
                 </CardContent>
               </Card>
 
               <Card className="border border-slate-200 bg-white shadow-xs">
                 <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  <CardTitle className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
                     Total Paid Out
                   </CardTitle>
-                  <DollarSign className="h-5 w-5 text-slate-600" />
+                  <DollarSign className="h-4 w-4 text-slate-600" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl md:text-3xl font-extrabold text-slate-900 font-serif">
+                  <div className="text-xl md:text-2xl font-extrabold text-slate-900 font-serif">
                     GHS {referrer.total_paid_out.toFixed(2)}
                   </div>
-                  <p className="text-[11px] text-slate-500 font-medium mt-1">Paystack MoMo & Bank payouts</p>
+                  <p className="text-[10px] text-slate-500 font-medium mt-1">Paystack MoMo & Bank payouts</p>
                 </CardContent>
               </Card>
             </div>
