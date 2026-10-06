@@ -3377,6 +3377,29 @@ export const useApp = create<State>()((set, get) => ({
   recordAssessment: async (section, score, total, answers) => {
     const userId = get().currentUserId;
     if (!userId) return;
+
+    // Immediately update local progress array so portfolio & UI indicators update in real time
+    const currentProg = get().progress[userId] || emptyProgress;
+    const newAssessmentEntry = {
+      section,
+      score,
+      total,
+      completedAt: new Date().toISOString(),
+    };
+
+    const updatedAssessments = [newAssessmentEntry, ...(currentProg.assessments || [])];
+    const updatedProgress = {
+      ...currentProg,
+      assessments: updatedAssessments,
+    };
+
+    set((state) => ({
+      progress: {
+        ...state.progress,
+        [userId]: updatedProgress,
+      },
+    }));
+
     try {
       await appwrite.createDocument("assessments", {
         user_id: userId,
@@ -3389,6 +3412,9 @@ export const useApp = create<State>()((set, get) => ({
     } catch (e) {
       console.warn("Appwrite assessment record notice:", e);
     }
+
+    // Persist progress document with updated assessments array
+    await get().setProgress({});
     await get().refresh();
   },
 

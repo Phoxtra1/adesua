@@ -604,7 +604,7 @@ export default function UserAssessment() {
         open={certOpen}
         onOpenChange={setCertOpen}
         learnerName={currentUser?.name || "Adesua Learner"}
-        courseTitle="Aptitude Profiling & ICT Masterclass Competency"
+        courseTitle="Aptitude Profiling & Assessment Test"
       />
     </UserLayout>
   );
