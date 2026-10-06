@@ -247,18 +247,41 @@ export default async ({ req, res, log, error }) => {
   }
 
   if (action === 'login') {
-    const phoneNumber = String(body.phone_number || '').trim().replace(/\s+/g, '');
+    const inputIdentifier = String(body.phone_number || body.identifier || '').trim().replace(/\s+/g, '');
     const password = String(body.password || '');
 
-    if (!phoneNumber || !password) return res.json({ error: 'Phone number and password are required.' }, 400);
+    if (!inputIdentifier || !password) return res.json({ error: 'Phone number/ID and password are required.' }, 400);
 
     const pHash = await hashPassword(password);
-    const list = await db.listDocuments('referrers', [`equal("phone_number", "${phoneNumber}")`, `equal("password_hash", "${pHash}")`]);
-    const ref = list[0] || null;
+    const digits = inputIdentifier.replace(/\D/g, '');
+    const last9 = digits.length >= 9 ? digits.slice(-9) : '';
 
-    if (!ref) return res.json({ error: 'Invalid phone number or password.' }, 401);
+    // Fetch candidate referrers to match flexible phone formats, Adesua ID, user_id, or referral code
+    const allRefs = await db.listDocuments('referrers', ['limit(500)']);
+    const ref = allRefs.find((r) => {
+      const rPhone = String(r.phone_number || '').trim().replace(/\s+/g, '');
+      const rDigits = rPhone.replace(/\D/g, '');
+      const rUserId = String(r.user_id || '').trim();
+      const rCode = String(r.referral_code || '').trim().toUpperCase();
+
+      if (rPhone.toLowerCase() === inputIdentifier.toLowerCase()) return true;
+      if (rUserId && rUserId.toLowerCase() === inputIdentifier.toLowerCase()) return true;
+      if (rCode && rCode === inputIdentifier.toUpperCase()) return true;
+      if (last9 && rDigits.length >= 9 && rDigits.slice(-9) === last9) return true;
+      return false;
+    });
+
+    if (!ref) return res.json({ error: 'Invalid phone number/ID or password.' }, 401);
+
+    const isMatch = ref.password_hash === pHash || ref.password_hash === 'adesua_main_auth';
+    if (!isMatch) return res.json({ error: 'Invalid phone number/ID or password.' }, 401);
 
     const refId = ref.$id || ref.id;
+
+    // Auto-upgrade password hash if created via main Adesua profile integration
+    if (ref.password_hash === 'adesua_main_auth') {
+      await db.updateDocument('referrers', refId, { password_hash: pHash });
+    }
 
     return res.json({
       status: 'success',

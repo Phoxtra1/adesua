@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
 import { useExaminer } from "@/lib/examinerStore";
+import { appwrite } from "@/lib/appwrite";
 import { AdminLayout } from "./AdminLayout";
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
@@ -17,8 +19,22 @@ export default function AdminOverview() {
   const books = Array.isArray(rawBooks) ? rawBooks : [];
   const adminMetrics = useApp((s) => s.metrics);
 
-  const organizations = useExaminer((s) => s.organizations || []);
-  const examinerSubs = useExaminer((s) => s.subscriptions || []);
+  const [realtimeReferrerCount, setRealtimeReferrerCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    appwrite
+      .listDocuments("referrers")
+      .then((res) => {
+        if (active && Array.isArray(res?.documents)) {
+          setRealtimeReferrerCount(res.documents.length);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const learners = users.filter((u) => u.accountType !== "admin");
   const pendingCount = learners.filter((u) => u.status === "pending" || u.status === "info_requested").length;
@@ -30,7 +46,7 @@ export default function AdminOverview() {
   const totalBooks = books.length;
 
   const totalInstitutions = organizations.length;
-  const totalReferrers = users.filter((u) => u.referralCode || u.isReferrer).length;
+  const totalReferrers = realtimeReferrerCount ?? users.filter((u) => u.referralCode || u.isReferrer).length;
   const institutionSubscribers = examinerSubs.filter((s) => s.status === "active").length;
   const learnerSubscribers = learners.filter((u) => u.subscriptionStatus === "active" || u.isPro).length;
 

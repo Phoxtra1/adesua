@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/lib/store";
 import { useExaminer } from "@/lib/examinerStore";
+import { appwrite } from "@/lib/appwrite";
 import { analyticsService } from "@/services/analyticsService";
 import { AdminLayout } from "./AdminLayout";
 import { Button } from "@/components/ui/button";
@@ -54,9 +55,26 @@ export default function AdminAnalytics() {
     [rawUsers],
   );
 
+  const [realtimeReferrers, setRealtimeReferrers] = useState<any[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    appwrite
+      .listDocuments("referrers")
+      .then((res) => {
+        if (active && Array.isArray(res?.documents)) {
+          setRealtimeReferrers(res.documents);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const referrers = useMemo(
-    () => rawUsers.filter((u) => u.referralCode || u.isReferrer),
-    [rawUsers],
+    () => (realtimeReferrers.length > 0 ? realtimeReferrers : rawUsers.filter((u) => u.referralCode || u.isReferrer)),
+    [realtimeReferrers, rawUsers],
   );
 
   const activeInstitutionsCount = useMemo(() => {
@@ -377,7 +395,7 @@ ${JSON.stringify(tractionReport.metricsBreakdown, null, 2)}
                 </div>
                 <div>
                   <p className="text-lg font-bold text-amber-700">
-                    GH₵ {referrers.reduce((acc, u) => acc + (u.referralEarnings || 0), 0)}
+                    GH₵ {referrers.reduce((acc, u) => acc + Number(u.total_paid_out || u.referralEarnings || 0), 0).toFixed(2)}
                   </p>
                   <p className="text-[10px] text-muted-foreground">Total Paid</p>
                 </div>
