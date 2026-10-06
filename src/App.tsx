@@ -7,6 +7,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useApp } from "@/lib/store";
+import { CredentialsModal } from "@/components/site/CredentialsModal";
 import { PlatformLoader } from "@/components/ui/platform-loader";
 import { SessionGuard } from "@/components/site/SessionGuard";
 import { PwaInstallPrompt } from "@/components/site/PwaInstallPrompt";
@@ -240,6 +241,7 @@ const App = () => (
           <SafeMount><SessionGuard /></SafeMount>
           <SafeMount><ApprovalRedirect /></SafeMount>
           <SafeMount><PresenceHeartbeat /></SafeMount>
+          <SafeMount><CredentialsModal /></SafeMount>
           <SafeMount><PwaInstallPrompt /></SafeMount>
         <Routes>
           {/* Public Entrance */}
