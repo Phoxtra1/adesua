@@ -42,27 +42,64 @@ export function CertificateGenerator({
       {/* Global CSS to isolate #printable-certificate for printing */}
       <style>{`
         @media print {
-          body * {
-            visibility: hidden !important;
+          @page {
+            size: landscape;
+            margin: 0;
           }
-          #printable-certificate, #printable-certificate * {
-            visibility: visible !important;
-          }
-          #printable-certificate {
-            position: absolute !important;
-            left: 0 !important;
-            top: 0 !important;
+          html, body {
             width: 100% !important;
-            max-width: 100% !important;
+            height: 100% !important;
             margin: 0 !important;
-            padding: 24px !important;
-            box-shadow: none !important;
-            border: 8px solid #1E3A8A !important;
+            padding: 0 !important;
+            overflow: hidden !important;
             background: #FAF8F5 !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
-          .no-print {
+          body * {
+            visibility: hidden !important;
+          }
+          div[data-radix-portal], div[role="dialog"], div[data-state="open"] {
+            visibility: visible !important;
+            transform: none !important;
+            position: static !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: none !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            max-width: none !important;
+            width: 100% !important;
+            height: 100% !important;
+            filter: none !important;
+            backdrop-filter: none !important;
+          }
+          #printable-certificate {
+            visibility: visible !important;
+            position: fixed !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            margin: 0 !important;
+            padding: 2.5rem !important;
+            box-sizing: border-box !important;
+            box-shadow: none !important;
+            border: 12px solid #1E3A8A !important;
+            background: #FAF8F5 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+            z-index: 99999999 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: space-between !important;
+          }
+          #printable-certificate * {
+            visibility: visible !important;
+          }
+          .no-print, [data-radix-focus-guard], [role="dialog"] > button {
             display: none !important;
           }
         }
@@ -89,7 +126,7 @@ export function CertificateGenerator({
                   <p className="font-extrabold tracking-widest text-xs uppercase text-[#1E3A8A]">
                     ADESUA PLATFORM
                   </p>
-                  <p className="text-[10px] text-slate-500 font-medium">Amineva Global Pedagogy & Technology</p>
+                  <p className="text-[10px] text-slate-500 font-medium">Adesua Technology</p>
                 </div>
               </div>
 
@@ -146,13 +183,10 @@ export function CertificateGenerator({
               {/* Authorized Signatures */}
               <div className="flex items-center gap-8">
                 <div className="text-center space-y-1">
-                  {/* Styled Signature SVG */}
-                  <svg className="w-28 h-8 mx-auto text-[#1E3A8A]" viewBox="0 0 200 60" fill="none" stroke="currentColor" strokeWidth="2.5">
-                    <path d="M10 40 C 30 10, 50 50, 70 20 C 90 60, 110 10, 130 35 C 150 20, 170 45, 190 25" strokeLinecap="round" />
-                  </svg>
+                  <img src="/sig.png" alt="Executive Director Signature" className="h-10 mx-auto object-contain min-h-[40px]" />
                   <div className="w-32 border-t border-slate-400 mx-auto" />
-                  <p className="text-[10px] font-bold text-slate-800">Dr. K. Amineva</p>
-                  <p className="text-[9px] text-slate-500">Director of Pedagogy</p>
+                  <p className="text-[10px] font-bold text-slate-800">Executive Director</p>
+                  <p className="text-[9px] text-slate-500">Amineva Global Technology</p>
                 </div>
 
                 <div className="text-center space-y-1">
@@ -161,7 +195,8 @@ export function CertificateGenerator({
                   </svg>
                   <div className="w-32 border-t border-slate-400 mx-auto" />
                   <p className="text-[10px] font-bold text-slate-800">Board of Examiners</p>
-                  <p className="text-[9px] text-slate-500">Adesua ICT Masterclass</p>
+                  <p className="text-[9px] text-slate-500">Amineva Global Technology</p>
+                  <p className="text-[9px] text-slate-500">Adesua Career Development</p>
                 </div>
               </div>
             </div>
