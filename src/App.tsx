@@ -183,6 +183,23 @@ function RequireUser({ children }: { children: ReactElement }) {
  * homepage), check their live account status and send anyone who is not yet
  * approved back to the waiting page, where admin messages are shown.
  */
+/** Presence heartbeat: marks the signed-in learner online every 2 minutes, offline on tab close. */
+function PresenceHeartbeat() {
+  const uid = useApp((s) => s.currentUserId);
+  useEffect(() => {
+    if (!uid) return;
+    const beat = () => {
+      appwrite.updateDocument("profiles", uid, { online: true, last_seen: new Date().toISOString() }).catch(() => {});
+    };
+    beat();
+    const t = setInterval(beat, 2 * 60 * 1000);
+    const vis = () => { if (document.visibilityState === "visible") beat(); };
+    document.addEventListener("visibilitychange", vis);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", vis); };
+  }, [uid]);
+  return null;
+}
+
 function ApprovalRedirect() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -222,6 +239,7 @@ const App = () => (
           <SafeMount><StoreBootstrap /></SafeMount>
           <SafeMount><SessionGuard /></SafeMount>
           <SafeMount><ApprovalRedirect /></SafeMount>
+          <SafeMount><PresenceHeartbeat /></SafeMount>
           <SafeMount><PwaInstallPrompt /></SafeMount>
         <Routes>
           {/* Public Entrance */}
