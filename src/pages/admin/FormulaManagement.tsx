@@ -183,6 +183,7 @@ export default function FormulaManagement() {
       })),
       realWorldApplication: editingFormula.realWorldApplication || "Academic and real-world problem solving.",
       status: (editingFormula.status as "published" | "draft" | "archived") || "published",
+      principleDetail: editingFormula.principleDetail,
     };
 
     saveCustomFormula(itemToSave);
@@ -385,11 +386,12 @@ export default function FormulaManagement() {
             </DialogHeader>
 
             <Tabs defaultValue="basic" className="w-full space-y-4">
-              <TabsList className="grid grid-cols-4 text-xs">
+              <TabsList className="grid grid-cols-5 text-xs">
                 <TabsTrigger value="basic">1. Overview & Notation</TabsTrigger>
                 <TabsTrigger value="symbols">2. Symbols & Rules</TabsTrigger>
-                <TabsTrigger value="examples">3. Worked Examples</TabsTrigger>
-                <TabsTrigger value="practice">4. Practice Questions</TabsTrigger>
+                <TabsTrigger value="principle">3. Principle Framework</TabsTrigger>
+                <TabsTrigger value="examples">4. Worked Examples</TabsTrigger>
+                <TabsTrigger value="practice">5. Practice Questions</TabsTrigger>
               </TabsList>
 
               {/* TAB 1: BASIC OVERVIEW & NOTATION */}
@@ -505,6 +507,69 @@ export default function FormulaManagement() {
                   <Label htmlFor="non-math-toggle" className="text-xs font-medium cursor-pointer">
                     This is a Non-Mathematical Method Framework (e.g. English formal letter, Social Studies essay)
                   </Label>
+                </div>
+              </TabsContent>
+
+              {/* TAB 3: PRINCIPLE FRAMEWORK & EXTENSIBILITY */}
+              <TabsContent value="principle" className="space-y-4">
+                <div className="p-3.5 rounded-lg border bg-purple-50/50 dark:bg-purple-950/20 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#5B3E96] uppercase">
+                      Principle Version & Conceptual Learning Objectives
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs font-semibold">Framework Version Info</Label>
+                      <Input
+                        placeholder="e.g. Adesua Principle Framework v1.0"
+                        value={editingFormula.principleDetail?.versionInfo || ""}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setEditingFormula((p) => ({
+                            ...p,
+                            principleDetail: { ...(p.principleDetail || {}), versionInfo: val },
+                          }));
+                        }}
+                        className="text-xs"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label className="text-xs font-semibold">Learning Objectives (One per line)</Label>
+                      <Textarea
+                        placeholder="e.g. Master Knowledge, Understanding, Application, and Reflection progression"
+                        value={(editingFormula.principleDetail?.learningObjectives || []).join("\n")}
+                        onChange={(e) => {
+                          const lines = e.target.value.split("\n");
+                          setEditingFormula((p) => ({
+                            ...p,
+                            principleDetail: { ...(p.principleDetail || {}), learningObjectives: lines },
+                          }));
+                        }}
+                        rows={3}
+                        className="text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-xs font-semibold">Conceptual Explanation</Label>
+                    <Textarea
+                      placeholder="Detailed conceptual explanation of the principle or framework..."
+                      value={editingFormula.principleDetail?.conceptualExplanation || ""}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setEditingFormula((p) => ({
+                          ...p,
+                          principleDetail: { ...(p.principleDetail || {}), conceptualExplanation: val },
+                        }));
+                      }}
+                      rows={3}
+                      className="text-xs"
+                    />
+                  </div>
                 </div>
               </TabsContent>
 

@@ -178,4 +178,43 @@ describe("Formula Workspace & Academic Solvers Test Suite", () => {
     const res = dt!.calculate!({ fileMB: 50, speedMbps: 10 });
     expect(res.result).toBe(41.94);
   });
+
+  it("verifies The Adesua Principle canonical formula, variable definitions, and solver accuracy", () => {
+    const formulas = getAllFormulas();
+    const adesua = formulas.find((f) => f.id === "the-adesua-principle");
+
+    expect(adesua).toBeDefined();
+    expect(adesua?.category).toBe("Adesua Principles");
+    expect(adesua?.formulaDisplay).toContain("L = ⁴√(K × U × A × R)");
+    expect(DEFAULT_FORMULA_CATEGORIES).toContain("Adesua Principles");
+
+    // Test solver with worked example inputs: K=80%, U=70%, A=60%, R=90% -> L ≈ 74.18%
+    const res = adesua!.calculate!({ K: 0.8, U: 0.7, A: 0.6, R: 0.9 });
+    expect(res.result).toBeCloseTo(74.18, 1);
+    expect(res.unit).toBe("%");
+    expect(res.steps.length).toBeGreaterThanOrEqual(3);
+
+    // Test solver with percentage inputs (>1): K=90, U=80, A=70, R=60 -> L ≈ 74.18%
+    const resPct = adesua!.calculate!({ K: 90, U: 80, A: 70, R: 60 });
+    expect(resPct.result).toBeCloseTo(74.18, 1);
+
+    // Verify detailed mathematical explanations and practical educational scenarios
+    expect(adesua?.principleDetail).toBeDefined();
+    expect(adesua?.principleDetail?.mathematicalExplanation?.fourthRoots).toContain("⁴√x");
+    expect(adesua?.principleDetail?.practicalScenarios?.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("verifies dynamic generator for Adesua Principle including comparison mode", () => {
+    const adesua = FORMULAS_DATA.find((f) => f.id === "the-adesua-principle");
+    expect(adesua?.generateDynamicPractice).toBeDefined();
+
+    const easyQ = adesua!.generateDynamicPractice!("Easy");
+    expect(easyQ.question).toContain("Calculate the Learning Value L");
+    expect(easyQ.correctAnswer).toContain("%");
+
+    const advQ = adesua!.generateDynamicPractice!("Advanced");
+    expect(advQ.question).toContain("Learner X");
+    expect(advQ.correctAnswer).toContain("%");
+    expect(advQ.solutionSteps.some((s) => s.includes("Comparison"))).toBe(true);
+  });
 });

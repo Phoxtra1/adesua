@@ -344,7 +344,101 @@ export default function FormulaWorkspace() {
                       </div>
                     )}
 
-                    {/* SECTION 4: WHEN DO I USE IT & CONDITIONS */}
+                    {/* SECTION 4: PRINCIPLE DETAILED MATHEMATICAL & CONCEPTUAL BREAKDOWN (IF ADESUA PRINCIPLE) */}
+                    {activeFormula.principleDetail?.mathematicalExplanation && (
+                      <div className="space-y-3 p-4 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/30 dark:bg-purple-950/10">
+                        <h3 className="text-xs font-extrabold text-[#5B3E96] dark:text-purple-300 uppercase tracking-wider flex items-center gap-1.5">
+                          <BookOpen className="h-4 w-4 text-[#5B3E96]" /> Mathematical Foundations Behind The Principle
+                        </h3>
+
+                        <Accordion type="single" collapsible className="w-full text-xs">
+                          <AccordionItem value="item-1">
+                            <AccordionTrigger className="font-semibold text-xs py-2">
+                              1. Percentages & Decimal Conversion
+                            </AccordionTrigger>
+                            <AccordionContent className="text-muted-foreground space-y-1">
+                              <p>{activeFormula.principleDetail.mathematicalExplanation.percentages}</p>
+                              <p className="font-mono text-[11px] bg-background p-2 rounded border">
+                                {activeFormula.principleDetail.mathematicalExplanation.decimalConversion}
+                              </p>
+                            </AccordionContent>
+                          </AccordionItem>
+
+                          <AccordionItem value="item-2">
+                            <AccordionTrigger className="font-semibold text-xs py-2">
+                              2. Conceptual Order & Multiplication
+                            </AccordionTrigger>
+                            <AccordionContent className="text-muted-foreground space-y-1">
+                              <p>The four dimensions must strictly maintain conceptual progression: Knowledge (K) → Understanding (U) → Application (A) → Reflection (R).</p>
+                              <p className="font-mono text-[11px] bg-background p-2 rounded border">
+                                {activeFormula.principleDetail.mathematicalExplanation.multiplication}
+                              </p>
+                            </AccordionContent>
+                          </AccordionItem>
+
+                          <AccordionItem value="item-3">
+                            <AccordionTrigger className="font-semibold text-xs py-2">
+                              3. Exponents & Fourth Roots Notation
+                            </AccordionTrigger>
+                            <AccordionContent className="text-muted-foreground space-y-1">
+                              <p>{activeFormula.principleDetail.mathematicalExplanation.exponents}</p>
+                              <p>{activeFormula.principleDetail.mathematicalExplanation.fourthRoots}</p>
+                            </AccordionContent>
+                          </AccordionItem>
+
+                          <AccordionItem value="item-4">
+                            <AccordionTrigger className="font-semibold text-xs py-2">
+                              4. Why the Fourth Root Appears in the Equation
+                            </AccordionTrigger>
+                            <AccordionContent className="text-muted-foreground space-y-1">
+                              <p>{activeFormula.principleDetail.mathematicalExplanation.whyFourthRoot}</p>
+                            </AccordionContent>
+                          </AccordionItem>
+
+                          <AccordionItem value="item-5">
+                            <AccordionTrigger className="font-semibold text-xs py-2">
+                              5. Substitution, Calculation & Interpretation
+                            </AccordionTrigger>
+                            <AccordionContent className="text-muted-foreground space-y-1">
+                              <p><strong>Substitution:</strong> {activeFormula.principleDetail.mathematicalExplanation.substitution}</p>
+                              <p><strong>Calculation:</strong> {activeFormula.principleDetail.mathematicalExplanation.calculation}</p>
+                              <p><strong>Interpretation:</strong> {activeFormula.principleDetail.mathematicalExplanation.interpretation}</p>
+                            </AccordionContent>
+                          </AccordionItem>
+                        </Accordion>
+                      </div>
+                    )}
+
+                    {/* SECTION 4B: PRACTICAL EDUCATIONAL SCENARIOS */}
+                    {activeFormula.principleDetail?.practicalScenarios && (
+                      <div className="space-y-3 p-4 rounded-xl border border-border bg-card">
+                        <h3 className="text-xs font-extrabold text-[#5B3E96] dark:text-purple-300 uppercase tracking-wider flex items-center gap-1.5">
+                          <Zap className="h-4 w-4 text-[#5B3E96]" /> Practical Educational Scenarios & Domain Applications
+                        </h3>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          {activeFormula.principleDetail.practicalScenarios.map((sc, idx) => (
+                            <div key={idx} className="p-3 rounded-lg border bg-muted/20 space-y-1.5 text-xs">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold text-foreground">{sc.title}</span>
+                                <Badge variant="outline" className="text-[10px] bg-purple-50 text-[#5B3E96]">
+                                  {sc.domain}
+                                </Badge>
+                              </div>
+                              <p className="text-muted-foreground text-[11px]">{sc.description}</p>
+                              <div className="space-y-0.5 font-mono text-[11px] pt-1 border-t border-border">
+                                <div className="text-slate-700 dark:text-slate-300">• {sc.kExample}</div>
+                                <div className="text-slate-700 dark:text-slate-300">• {sc.uExample}</div>
+                                <div className="text-slate-700 dark:text-slate-300">• {sc.aExample}</div>
+                                <div className="text-slate-700 dark:text-slate-300">• {sc.rExample}</div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* SECTION 4C: WHEN DO I USE IT & CONDITIONS */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       {activeFormula.whenToUse && activeFormula.whenToUse.length > 0 && (
                         <div className="space-y-2 p-3.5 rounded-xl border bg-purple-50/40 dark:bg-purple-950/20">

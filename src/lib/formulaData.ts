@@ -91,6 +91,36 @@ export interface FormulaItem {
   prerequisiteIds?: string[];
   relatedFormulaIds?: string[];
   status?: "published" | "draft" | "archived";
+
+  principleDetail?: PrincipleDetail;
+}
+
+export interface PracticalScenario {
+  domain: string; // e.g. Mathematics, Science, Computing, Programming, Agriculture, Vocational, Classroom, Practical skills, Professional training
+  title: string;
+  description: string;
+  kExample: string;
+  uExample: string;
+  aExample: string;
+  rExample: string;
+}
+
+export interface PrincipleDetail {
+  versionInfo?: string;
+  learningObjectives?: string[];
+  conceptualExplanation?: string;
+  mathematicalExplanation?: {
+    percentages: string;
+    decimalConversion: string;
+    multiplication: string;
+    exponents: string;
+    fourthRoots: string;
+    whyFourthRoot: string;
+    substitution: string;
+    calculation: string;
+    interpretation: string;
+  };
+  practicalScenarios?: PracticalScenario[];
 }
 
 export const DEFAULT_FORMULA_CATEGORIES: FormulaCategory[] = [
@@ -101,6 +131,7 @@ export const DEFAULT_FORMULA_CATEGORIES: FormulaCategory[] = [
   "Geometry & Trigonometry",
   "Financial & Business Math",
   "Scientific Calculations",
+  "Adesua Principles",
   "English & Essay Guidance",
   "Social Studies",
   "ICT & Computer Science",
@@ -109,65 +140,95 @@ export const DEFAULT_FORMULA_CATEGORIES: FormulaCategory[] = [
 const LOCAL_STORAGE_CUSTOM_CATEGORIES_KEY = "adesua_custom_formula_categories_v1";
 const LOCAL_STORAGE_CUSTOM_FORMULAS_KEY = "adesua_custom_formulas_v1";
 
+// In-memory fallback arrays for test and non-browser environments
+let inMemoryCustomCategories: string[] = [];
+let inMemoryCustomFormulas: FormulaItem[] = [];
+
 export function getStoredCategories(): string[] {
-  if (typeof localStorage === "undefined") return DEFAULT_FORMULA_CATEGORIES;
-  try {
-    const custom = JSON.parse(localStorage.getItem(LOCAL_STORAGE_CUSTOM_CATEGORIES_KEY) || "[]");
-    const merged = new Set([...DEFAULT_FORMULA_CATEGORIES, ...custom]);
-    return Array.from(merged);
-  } catch {
-    return DEFAULT_FORMULA_CATEGORIES;
+  let custom: string[] = [];
+  if (typeof localStorage !== "undefined") {
+    try {
+      custom = JSON.parse(localStorage.getItem(LOCAL_STORAGE_CUSTOM_CATEGORIES_KEY) || "[]");
+    } catch {
+      custom = [];
+    }
   }
+  const merged = new Set([...DEFAULT_FORMULA_CATEGORIES, ...inMemoryCustomCategories, ...custom]);
+  return Array.from(merged);
 }
 
 export function saveCustomCategory(cat: string): string[] {
-  if (!cat || typeof localStorage === "undefined") return getStoredCategories();
+  if (!cat) return getStoredCategories();
   const trimmed = cat.trim();
   if (!trimmed) return getStoredCategories();
-  try {
-    const existing = JSON.parse(localStorage.getItem(LOCAL_STORAGE_CUSTOM_CATEGORIES_KEY) || "[]");
-    if (!existing.includes(trimmed)) {
-      existing.push(trimmed);
-      localStorage.setItem(LOCAL_STORAGE_CUSTOM_CATEGORIES_KEY, JSON.stringify(existing));
+
+  if (!inMemoryCustomCategories.includes(trimmed)) {
+    inMemoryCustomCategories.push(trimmed);
+  }
+
+  if (typeof localStorage !== "undefined") {
+    try {
+      const existing: string[] = JSON.parse(localStorage.getItem(LOCAL_STORAGE_CUSTOM_CATEGORIES_KEY) || "[]");
+      if (!existing.includes(trimmed)) {
+        existing.push(trimmed);
+        localStorage.setItem(LOCAL_STORAGE_CUSTOM_CATEGORIES_KEY, JSON.stringify(existing));
+      }
+    } catch (e) {
+      console.error("Failed to save custom category to localStorage", e);
     }
-  } catch (e) {
-    console.error("Failed to save custom category", e);
   }
   return getStoredCategories();
 }
 
 export function getCustomFormulas(): FormulaItem[] {
-  if (typeof localStorage === "undefined") return [];
-  try {
-    return JSON.parse(localStorage.getItem(LOCAL_STORAGE_CUSTOM_FORMULAS_KEY) || "[]");
-  } catch {
-    return [];
+  let stored: FormulaItem[] = [];
+  if (typeof localStorage !== "undefined") {
+    try {
+      stored = JSON.parse(localStorage.getItem(LOCAL_STORAGE_CUSTOM_FORMULAS_KEY) || "[]");
+    } catch {
+      stored = [];
+    }
   }
+  const map = new Map<string, FormulaItem>();
+  inMemoryCustomFormulas.forEach((f) => map.set(f.id, f));
+  stored.forEach((f) => map.set(f.id, f));
+  return Array.from(map.values());
 }
 
 export function saveCustomFormula(formula: FormulaItem): void {
-  if (typeof localStorage === "undefined") return;
-  try {
-    const list = getCustomFormulas();
-    const idx = list.findIndex((f) => f.id === formula.id);
-    if (idx >= 0) {
-      list[idx] = formula;
-    } else {
-      list.unshift(formula);
+  const memIdx = inMemoryCustomFormulas.findIndex((f) => f.id === formula.id);
+  if (memIdx >= 0) {
+    inMemoryCustomFormulas[memIdx] = formula;
+  } else {
+    inMemoryCustomFormulas.unshift(formula);
+  }
+
+  if (typeof localStorage !== "undefined") {
+    try {
+      const list = getCustomFormulas();
+      const idx = list.findIndex((f) => f.id === formula.id);
+      if (idx >= 0) {
+        list[idx] = formula;
+      } else {
+        list.unshift(formula);
+      }
+      localStorage.setItem(LOCAL_STORAGE_CUSTOM_FORMULAS_KEY, JSON.stringify(list));
+    } catch (e) {
+      console.error("Failed to save custom formula", e);
     }
-    localStorage.setItem(LOCAL_STORAGE_CUSTOM_FORMULAS_KEY, JSON.stringify(list));
-  } catch (e) {
-    console.error("Failed to save custom formula", e);
   }
 }
 
 export function deleteCustomFormula(id: string): void {
-  if (typeof localStorage === "undefined") return;
-  try {
-    const list = getCustomFormulas().filter((f) => f.id !== id);
-    localStorage.setItem(LOCAL_STORAGE_CUSTOM_FORMULAS_KEY, JSON.stringify(list));
-  } catch (e) {
-    console.error("Failed to delete formula", e);
+  inMemoryCustomFormulas = inMemoryCustomFormulas.filter((f) => f.id !== id);
+
+  if (typeof localStorage !== "undefined") {
+    try {
+      const list = getCustomFormulas().filter((f) => f.id !== id);
+      localStorage.setItem(LOCAL_STORAGE_CUSTOM_FORMULAS_KEY, JSON.stringify(list));
+    } catch (e) {
+      console.error("Failed to delete formula", e);
+    }
   }
 }
 
@@ -183,6 +244,272 @@ export function getAllFormulas(): FormulaItem[] {
 export const FORMULA_CATEGORIES = getStoredCategories();
 
 export const FORMULAS_DATA: FormulaItem[] = [
+  // ==========================================
+  // ADESUA PRINCIPLES & HOLISTIC LEARNING
+  // ==========================================
+  {
+    id: "the-adesua-principle",
+    title: "The Adesua Principle",
+    category: "Adesua Principles",
+    subject: "Adesua Principles",
+    level: "Both",
+    topic: "Holistic Learning Framework & Progression",
+    summary: "Quantifies holistic learning across Knowledge, Understanding, Application, and Reflection.",
+    formulaLatex: "L = (K \\times U \\times A \\times R)^{1/4} = \\sqrt[4]{K \\times U \\times A \\times R}",
+    formulaDisplay: "L = ⁴√(K × U × A × R)  or  L = (K × U × A × R)^(1/4)",
+    description: "The Adesua Principle provides a mathematical framework for evaluating genuine learning across four essential dimensions: Knowledge, Understanding, Application, and Reflection. Rather than treating an examination score as the sole measure of capability, this principle recognizes that mastery requires a balanced progression through all four dimensions.",
+    meaningOfSymbols: [
+      { symbol: "L", meaning: "Learning Value (overall level of holistic mastery)", unit: "Decimal (0.0 to 1.0) or Percentage (%)" },
+      { symbol: "K", meaning: "Knowledge (recall of facts, definitions, and rules)", unit: "% or decimal" },
+      { symbol: "U", meaning: "Understanding (grasping underlying logic and why concepts work)", unit: "% or decimal" },
+      { symbol: "A", meaning: "Application (executing skills and solving novel real-world problems)", unit: "% or decimal" },
+      { symbol: "R", meaning: "Reflection (analyzing mistakes, evaluating outcomes, and self-correction)", unit: "% or decimal" },
+    ],
+    units: "Decimal or Percentage (%)",
+    whenToUse: [
+      "Evaluating a learner's overall academic and practical competence beyond raw test scores.",
+      "Identifying specific weaknesses (e.g. high knowledge but low practical application).",
+      "Designing balanced curriculum plans that foster deep understanding and self-reflection.",
+    ],
+    conditions: [
+      "Maintain the conceptual progression order: Knowledge (K) → Understanding (U) → Application (A) → Reflection (R).",
+      "Input variables must be converted from percentages to decimal values between 0.0 and 1.0 prior to calculation.",
+      "All four dimension values must be non-negative. If any single dimension is 0 (0%), the overall Learning Value L becomes 0, showing that complete absence of any single dimension halts overall learning progression.",
+    ],
+    stepByStepGuide: [
+      "Step 1: Express scores for Knowledge (K), Understanding (U), Application (A), and Reflection (R) as percentages.",
+      "Step 2: Convert each percentage to a decimal by dividing by 100 (e.g., 80% = 0.80).",
+      "Step 3: Multiply the four decimal values together in conceptual order: Product = K × U × A × R.",
+      "Step 4: Calculate the fourth root of the product: L = ⁴√(Product) or L = (Product)^(1/4).",
+      "Step 5: Convert the resulting decimal L back to a percentage by multiplying by 100.",
+      "Step 6: Interpret the Learning Value L in educational terms.",
+    ],
+    variables: [
+      { symbol: "K", name: "Knowledge (K)", defaultValue: 0.80, unit: "decimal (0-1)" },
+      { symbol: "U", name: "Understanding (U)", defaultValue: 0.70, unit: "decimal (0-1)" },
+      { symbol: "A", name: "Application (A)", defaultValue: 0.60, unit: "decimal (0-1)" },
+      { symbol: "R", name: "Reflection (R)", defaultValue: 0.90, unit: "decimal (0-1)" },
+    ],
+    targetVariable: "L (Learning Value)",
+    calculate: (inputs) => {
+      let k = inputs.K ?? 0.8;
+      let u = inputs.U ?? 0.7;
+      let a = inputs.A ?? 0.6;
+      let r = inputs.R ?? 0.9;
+
+      // Normalize if user entered percentage values (>1)
+      if (k > 1) k /= 100;
+      if (u > 1) u /= 100;
+      if (a > 1) a /= 100;
+      if (r > 1) r /= 100;
+
+      const product = k * u * a * r;
+      const lDecimal = Math.pow(product, 0.25);
+      const lPct = lDecimal * 100;
+
+      return {
+        result: parseFloat(lPct.toFixed(2)),
+        unit: "%",
+        steps: [
+          `Decimal Conversion: K = ${k.toFixed(2)}, U = ${u.toFixed(2)}, A = ${a.toFixed(2)}, R = ${r.toFixed(2)}`,
+          `Multiplication: Product = ${k.toFixed(2)} × ${u.toFixed(2)} × ${a.toFixed(2)} × ${r.toFixed(2)} = ${product.toFixed(6)}`,
+          `Fourth Root Calculation: L = ⁴√(${product.toFixed(6)}) = (${product.toFixed(6)})^(1/4) = ${lDecimal.toFixed(4)}`,
+          `Percentage Conversion: L = ${lDecimal.toFixed(4)} × 100 = ${lPct.toFixed(2)}%`,
+        ],
+      };
+    },
+    workedExamples: [
+      {
+        title: "Standard Educational Evaluation Example",
+        difficulty: "Easy",
+        problem: "Calculate the Learning Value L for a learner with K = 80%, U = 70%, A = 60%, and R = 90%.",
+        solutionSteps: [
+          "1. Convert percentages to decimals: K = 0.80, U = 0.70, A = 0.60, R = 0.90.",
+          "2. Multiply the four dimensions: 0.80 × 0.70 × 0.60 × 0.90 = 0.3024.",
+          "3. Take the fourth root: L = ⁴√(0.3024) = (0.3024)^(1/4) ≈ 0.7418.",
+          "4. Convert to percentage: L ≈ 74.18%.",
+        ],
+        finalAnswer: "L ≈ 74.18%",
+      },
+      {
+        title: "Comparative Learning Analysis (Balanced vs Imbalanced)",
+        difficulty: "Medium",
+        problem: "Compare Learner A (K=90%, U=90%, A=40%, R=80%) and Learner B (K=75%, U=75%, A=75%, R=75%). Which learner achieves a higher overall Learning Value L?",
+        solutionSteps: [
+          "Learner A Calculation:",
+          "  Decimals: K=0.90, U=0.90, A=0.40, R=0.80.",
+          "  Product: 0.90 × 0.90 × 0.40 × 0.80 = 0.2592.",
+          "  L_A = ⁴√(0.2592) ≈ 0.7138 -> 71.38%.",
+          "Learner B Calculation:",
+          "  Decimals: K=0.75, U=0.75, A=0.75, R=0.75.",
+          "  Product: 0.75 × 0.75 × 0.75 × 0.75 = 0.31640625.",
+          "  L_B = ⁴√(0.31640625) = 0.75 -> 75.00%.",
+          "Conclusion: Learner B achieves a higher Learning Value (75.00% vs 71.38%) because Learner B's learning is balanced across all four dimensions, whereas Learner A's low Application score (40%) drags down their overall result.",
+        ],
+        finalAnswer: "Learner B (75.00% vs Learner A 71.38%)",
+      },
+    ],
+    practiceQuestions: [
+      {
+        id: "q-adesua-1",
+        question: "A student scores K = 90%, U = 80%, A = 70%, and R = 60%. What is their Learning Value L?",
+        difficulty: "Easy",
+        options: ["74.18%", "75.00%", "80.00%", "70.00%"],
+        correctAnswer: "74.18%",
+        explanation: "Product = 0.90 × 0.80 × 0.70 × 0.60 = 0.3024. L = ⁴√(0.3024) ≈ 0.7418 -> 74.18%.",
+        solutionSteps: [
+          "1. Decimals: K=0.90, U=0.80, A=0.70, R=0.60",
+          "2. Product = 0.90 * 0.80 * 0.70 * 0.60 = 0.3024",
+          "3. L = (0.3024)^(1/4) ≈ 0.7418 -> 74.18%",
+        ],
+      },
+      {
+        id: "q-adesua-2",
+        question: "Why does the geometric mean (fourth root) appear in The Adesua Principle equation rather than an arithmetic average?",
+        difficulty: "Medium",
+        options: [
+          "It penalizes severe imbalance and ensures no single dimension can compensate entirely for the absence of another.",
+          "It makes the calculation easier to perform manually.",
+          "It forces the final score to always be higher than the average score.",
+          "It eliminates the need to measure Application and Reflection.",
+        ],
+        correctAnswer: "It penalizes severe imbalance and ensures no single dimension can compensate entirely for the absence of another.",
+        explanation: "The fourth root (geometric mean) ensures that a deficit in any single dimension (e.g. 0% Application) pulls down the overall score, encouraging balanced growth across Knowledge, Understanding, Application, and Reflection.",
+      },
+    ],
+    generateDynamicPractice: (diff = "Easy") => {
+      if (diff === "Advanced") {
+        // Comparison question
+        const kA = 0.9;
+        const uA = 0.85;
+        const aA = 0.45;
+        const rA = 0.8;
+
+        const kB = 0.75;
+        const uB = 0.75;
+        const aB = 0.75;
+        const rB = 0.75;
+
+        const prodA = kA * uA * aA * rA;
+        const lA = Math.pow(prodA, 0.25) * 100;
+
+        const prodB = kB * uB * aB * rB;
+        const lB = Math.pow(prodB, 0.25) * 100;
+
+        return {
+          question: `Learner X scores K=90%, U=85%, A=45%, R=80%. Learner Y scores K=75%, U=75%, A=75%, R=75%. Calculate Learner X's Learning Value L.`,
+          correctAnswer: `${lA.toFixed(2)}%`,
+          explanation: `Learner X product = 0.90 × 0.85 × 0.45 × 0.80 = ${prodA.toFixed(5)}. L_X = ⁴√(${prodA.toFixed(5)}) = ${lA.toFixed(2)}%. Learner Y achieves ${lB.toFixed(2)}%.`,
+          solutionSteps: [
+            `1. Learner X product: 0.90 * 0.85 * 0.45 * 0.80 = ${prodA.toFixed(5)}`,
+            `2. Learner X L = (${prodA.toFixed(5)})^(1/4) = ${lA.toFixed(2)}%`,
+            `3. Comparison: Learner Y with balanced scores achieves ${lB.toFixed(2)}%`,
+          ],
+          difficulty: diff,
+        };
+      }
+
+      // Easy / Medium calculation
+      const k = (Math.floor(Math.random() * 3) + 7) * 10; // 70, 80, 90
+      const u = (Math.floor(Math.random() * 3) + 7) * 10;
+      const a = (Math.floor(Math.random() * 4) + 6) * 10; // 60..90
+      const r = (Math.floor(Math.random() * 3) + 7) * 10;
+
+      const decK = k / 100;
+      const decU = u / 100;
+      const decA = a / 100;
+      const decR = r / 100;
+
+      const prod = decK * decU * decA * decR;
+      const lVal = Math.pow(prod, 0.25) * 100;
+      const answerStr = `${lVal.toFixed(2)}%`;
+
+      return {
+        question: `Calculate the Learning Value L for a student with K = ${k}%, U = ${u}%, A = ${a}%, and R = ${r}%.`,
+        correctAnswer: answerStr,
+        explanation: `Product = ${decK} × ${decU} × ${decA} × ${decR} = ${prod.toFixed(6)}. L = ⁴√(${prod.toFixed(6)}) ≈ ${lVal.toFixed(2)}%.`,
+        solutionSteps: [
+          `1. Convert to decimals: K = ${decK}, U = ${decU}, A = ${decA}, R = ${decR}`,
+          `2. Multiply dimensions: ${decK} × ${decU} × ${decA} × ${decR} = ${prod.toFixed(6)}`,
+          `3. Take 4th root: L = ⁴√(${prod.toFixed(6)}) = ${lVal.toFixed(2)}%`,
+        ],
+        difficulty: diff,
+      };
+    },
+    realWorldApplication: "In educational design, workforce skill profiling, and competency-based assessment, the Adesua Principle ensures that certifications evaluate practical execution and reflective self-improvement alongside academic memory.",
+    prerequisiteIds: ["bodmas-order-of-operations", "laws-of-indices", "surds-simplification"],
+    relatedFormulaIds: ["mean-standard-deviation"],
+
+    principleDetail: {
+      versionInfo: "Adesua Principle Framework v1.0",
+      learningObjectives: [
+        "Master the four-dimensional learning progression: Knowledge, Understanding, Application, and Reflection.",
+        "Perform fourth-root mathematical conversions accurately from percentage inputs to final Learning Value L.",
+        "Analyze why balanced learning across all four pillars produces superior results compared to memorization alone.",
+        "Apply the principle across diverse domains including Mathematics, Computing, Programming, Vocational Skills, and Agriculture.",
+      ],
+      conceptualExplanation: "Traditional assessment models often focus heavily on Knowledge (recall of facts for exams) while overlooking whether a learner truly understands why concepts work, whether they can apply them to novel real-world situations, or whether they reflect on their mistakes. The Adesua Principle establishes that true learning is holistic. The four dimensions must progress sequentially and operate in harmony: Knowledge provides the raw facts; Understanding builds the cognitive mental model; Application translates knowledge into real-world action; and Reflection completes the learning cycle through critical evaluation and self-correction.",
+      mathematicalExplanation: {
+        percentages: "Percentages represent proportions out of 100 (e.g., 80% = 80 out of 100).",
+        decimalConversion: "To convert a percentage to a decimal, divide by 100 (e.g., 80% ÷ 100 = 0.80).",
+        multiplication: "Multiply the four dimension decimals in conceptual order: Product = K × U × A × R. For example, 0.80 × 0.70 × 0.60 × 0.90 = 0.3024.",
+        exponents: "An exponent indicates how many times a base is multiplied by itself. Raising a number to the power 1/4 (x^(1/4)) is the inverse of raising it to the power 4.",
+        fourthRoots: "The fourth root of x, written as ⁴√x or x^(1/4), is the number that, when multiplied by itself four times, equals x. Note: The exponent 1/4 is not the same as placing 4 under a square-root symbol.",
+        whyFourthRoot: "The fourth root is used because it represents the geometric mean of four variables. Unlike an arithmetic average (where a high score like 100% can mask a total failure like 0%), the geometric mean ensures that if any single dimension is 0, the entire Learning Value becomes 0. Furthermore, it penalizes severe imbalance and rewards consistent, well-rounded development across all four pillars.",
+        substitution: "Substitute the decimal values into the equation: L = ⁴√(0.80 × 0.70 × 0.60 × 0.90).",
+        calculation: "1) Calculate product: 0.80 × 0.70 × 0.60 × 0.90 = 0.3024. 2) Compute fourth root: ⁴√(0.3024) ≈ 0.7418.",
+        interpretation: "The result 0.7418 converts to 74.18%. This indicates that the learner has attained a 74.18% holistic learning efficiency. Even though Reflection was 90% and Knowledge was 80%, the lower Application score (60%) pulls down the overall learning value.",
+      },
+      practicalScenarios: [
+        {
+          domain: "Mathematics",
+          title: "Algebraic Problem Solving",
+          description: "Evaluating a learner's progression in solving quadratic equations.",
+          kExample: "Knowledge (85%): Recalls the quadratic formula x = (-b ± √(b² - 4ac)) / (2a).",
+          uExample: "Understanding (80%): Understands how the discriminant b² - 4ac determines the nature of roots.",
+          aExample: "Application (65%): Solves real-world parabolic trajectory problems in physics.",
+          rExample: "Reflection (90%): Analyzes sign errors in previous homework and adjusts solving strategy.",
+        },
+        {
+          domain: "Programming",
+          title: "Web Development & Software Engineering",
+          description: "Building responsive web applications using modern JavaScript/TypeScript.",
+          kExample: "Knowledge (90%): Knows syntax for async/await, promises, and array array methods.",
+          uExample: "Understanding (85%): Grasps event loop execution, state management, and scope closures.",
+          aExample: "Application (80%): Writes clean, modular code to solve real client project requirements.",
+          rExample: "Reflection (85%): Reviews pull requests, conducts performance profiling, and refactors code.",
+        },
+        {
+          domain: "Agriculture",
+          title: "Crop Yield & Soil Fertility Management",
+          description: "Managing organic soil fertility and irrigation schedule for optimal yields.",
+          kExample: "Knowledge (80%): Memorizes NPK fertilizer ratios and soil pH optimal ranges.",
+          uExample: "Understanding (75%): Explains how soil microbes convert nutrients for plant root uptake.",
+          aExample: "Application (70%): Applies correct soil amendments and irrigation timing on trial farm plots.",
+          rExample: "Reflection (85%): Evaluates harvest data against weather patterns to refine seasonal planting.",
+        },
+        {
+          domain: "Classroom Learning",
+          title: "Senior High School Physics Experimentation",
+          description: "Conducting Ohm's Law laboratory experiments.",
+          kExample: "Knowledge (95%): States V = I × R and unit definitions correctly.",
+          uExample: "Understanding (85%): Explains why resistance increases with wire temperature.",
+          aExample: "Application (75%): Sets up voltmeter and ammeter circuits accurately without burning components.",
+          rExample: "Reflection (80%): Identifies source of parallax error in meter readings and recalibrates apparatus.",
+        },
+        {
+          domain: "Vocational & Practical Skills",
+          title: "Automotive Electrical Diagnostics",
+          description: "Diagnosing vehicle charging system battery and alternator faults.",
+          kExample: "Knowledge (85%): Identifies battery cell voltage specifications and alternator wiring terminals.",
+          uExample: "Understanding (80%): Explains how diode rectifiers convert AC to DC voltage in vehicles.",
+          aExample: "Application (85%): Uses a digital multimeter to trace parasitic battery drain on a live vehicle.",
+          rExample: "Reflection (90%): Documents troubleshooting steps to speed up future diagnostic workflows.",
+        },
+      ],
+    },
+  },
+
   // ==========================================
   // MATHEMATICAL FOUNDATIONS (PROGRESSIVE)
   // ==========================================
