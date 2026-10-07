@@ -39,6 +39,7 @@ const nav = [
   { key: "users", path: "/admin/users", label: "Users & Approvals", icon: Users },
   { key: "examiners", path: "/admin/examiners", label: "Examiner System", icon: ShieldCheck },
   { key: "referrals", path: "/admin/referrals", label: "Referral & Finance", icon: Share2 },
+  { key: "formula", path: "/admin/formula", label: "Formula System", icon: BookOpen },
   { key: "feedback", path: "/admin/feedback", label: "User Feedback", icon: MessageSquare },
   { key: "demo-video", path: "/admin/demo-video", label: "Demo Video", icon: Video },
   { key: "materials", path: "/admin/learning-materials", label: "Learning Materials", icon: BookOpen },

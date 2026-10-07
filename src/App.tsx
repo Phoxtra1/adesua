@@ -60,6 +60,7 @@ import AdminFeedback from "./pages/admin/Feedback";
 import AdminDemoVideo from "./pages/admin/DemoVideo";
 import AdminExaminers from "./pages/admin/AdminExaminers";
 import AdminDiscount from "./pages/admin/Discount";
+import AdminFormulaManagement from "./pages/admin/FormulaManagement";
 
 // Examiner Subsystem pages & guards
 import { ExaminerGuard } from "./components/examiner/ExaminerGuard";
@@ -310,6 +311,8 @@ const App = () => (
           <Route path="/admin/subscriptions" element={<RequireAdmin><AdminBilling /></RequireAdmin>} />
           <Route path="/admin/discount" element={<RequireAdmin><AdminDiscount /></RequireAdmin>} />
           <Route path="/admin/discounts" element={<RequireAdmin><AdminDiscount /></RequireAdmin>} />
+          <Route path="/admin/formula" element={<RequireAdmin><AdminFormulaManagement /></RequireAdmin>} />
+          <Route path="/admin/formulas" element={<RequireAdmin><AdminFormulaManagement /></RequireAdmin>} />
           <Route path="/admin/feedback" element={<RequireAdmin><AdminFeedback /></RequireAdmin>} />
           <Route path="/admin/demo-video" element={<RequireAdmin><AdminDemoVideo /></RequireAdmin>} />
 
