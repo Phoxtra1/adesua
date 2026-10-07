@@ -1,5 +1,5 @@
-// Adesua PWA Service Worker - Full Offline App Shell & Network-First Caching Strategy
-const CACHE_NAME = "adesua-offline-v2";
+// Adesua PWA Service Worker - True Offline-First App Shell & Dynamic Cache Architecture
+const CACHE_NAME = "adesua-offline-v3";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
@@ -38,41 +38,48 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(event.request.url);
 
-  // Bypass dev server modules and HMR requests
+  // Bypass Vite HMR dev server internal requests
   if (url.pathname.startsWith("/@") || url.pathname.includes("node_modules") || url.search.includes("t=")) {
     return;
   }
 
-  // Network-First for HTML navigation / app shell
+  // SPA Navigation / App Shell route handler
   if (event.request.mode === "navigate") {
     event.respondWith(
       fetch(event.request)
         .then((response) => {
-          const resClone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put("/index.html", resClone));
+          if (response && response.status === 200) {
+            const resClone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put("/index.html", resClone));
+          }
           return response;
         })
         .catch(() => {
+          // Serve cached index.html for any SPA navigation route when offline
           return caches.match("/index.html").then((res) => res || caches.match("/"));
         })
     );
     return;
   }
 
-  // Network-First for JS, CSS, images & fonts so installed PWA displays live updated dashboard code
+  // Assets (JS, CSS, fonts, images, local static data) - Network first, fallback to cache
   event.respondWith(
     fetch(event.request)
       .then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200 && (networkResponse.type === "basic" || networkResponse.type === "cors")) {
+        if (
+          networkResponse &&
+          networkResponse.status === 200 &&
+          (networkResponse.type === "basic" || networkResponse.type === "cors")
+        ) {
           const resClone = networkResponse.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, resClone));
         }
         return networkResponse;
       })
       .catch(() => {
-        // Offline fallback to cache
         return caches.match(event.request).then((cachedResponse) => {
           if (cachedResponse) return cachedResponse;
+          // Image fallback
           if (event.request.headers.get("accept")?.includes("image")) {
             return caches.match("/favicon.png");
           }
