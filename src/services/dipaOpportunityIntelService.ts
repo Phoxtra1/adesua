@@ -1,5 +1,6 @@
 import type { Opportunity, OpportunityIntelRecord, DetectionType, ChangeDetail } from "@/lib/types";
 import { normalizeEntityName, normalizeUrl, isEntityDuplicate } from "./dipaDeduplicationUtils";
+import { verifyOfficialUrl, verifyOpportunityCandidate } from "./dipaUrlVerificationService";
 
 export interface OpportunityIntelSource {
   id: string;
@@ -287,17 +288,24 @@ export const dipaOpportunityIntelService = {
     for (const disc of dynamicDiscoveries) {
       if (added.length >= maxQuota) break;
 
+      // Rule 1: Mandatory URL and opportunity candidate verification
+      const verification = verifyOpportunityCandidate({
+        name: disc.opportunityName,
+        provider: disc.provider,
+        officialApplicationUrl: disc.officialApplicationUrl,
+        officialWebsiteUrl: disc.officialWebsiteUrl,
+        sourceUrl: disc.sourceUrl,
+        deadline: disc.applicationDeadline,
+        funding: disc.funding,
+        eligibility: disc.eligibility,
+      });
+
+      if (!verification.isVerified) {
+        continue; // Exclude unverified or invalid candidates from live detection
+      }
+
       const normName = normalizeEntityName(disc.opportunityName || "");
       const normUrl = normalizeUrl(disc.officialApplicationUrl || disc.officialWebsiteUrl || disc.sourceUrl || "");
-
-      const inMemory = dipaOpportunityMemorySignatures.has(normName) || (normUrl && dipaOpportunityMemorySignatures.has(normUrl));
-      const existsInIntel = currentIntel.some((rec) =>
-        isEntityDuplicate(disc.opportunityName || "", disc.officialApplicationUrl || "", rec.opportunityName, rec.officialApplicationUrl)
-      );
-
-      if (inMemory || existsInIntel) {
-        continue;
-      }
 
       const matchedOpp = this.matchExistingOpportunity(disc, existingOpportunities);
       let detectionType: DetectionType = "NEW";
@@ -311,6 +319,15 @@ export const dipaOpportunityIntelService = {
           continue;
         }
         detectionType = "UPDATE";
+      } else {
+        const inMemory = dipaOpportunityMemorySignatures.has(normName) || (normUrl && dipaOpportunityMemorySignatures.has(normUrl));
+        const existsInIntel = currentIntel.some((rec) =>
+          isEntityDuplicate(disc.opportunityName || "", disc.officialApplicationUrl || "", rec.opportunityName, rec.officialApplicationUrl)
+        );
+
+        if (inMemory || existsInIntel) {
+          continue;
+        }
       }
 
       const newRecord: OpportunityIntelRecord = {
