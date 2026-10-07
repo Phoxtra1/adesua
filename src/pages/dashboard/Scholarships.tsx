@@ -9,12 +9,22 @@ import { Bookmark, Search, MapPin, ExternalLink, GraduationCap, Globe } from "lu
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/States";
 import { useEntitlement } from "@/hooks/useEntitlement";
-import { getScholarshipStatus } from "@/lib/scholarshipUtils";
+import { getScholarshipStatus, isDeadlinePassed } from "@/lib/scholarshipUtils";
+import { verifyOfficialUrl } from "@/services/dipaUrlVerificationService";
 
 export default function UserScholarships() {
   const navigate = useNavigate();
   const allScholarships = useApp((s) => s.scholarships);
-  const scholarships = useMemo(() => (Array.isArray(allScholarships) ? allScholarships : []).filter((sc) => sc.published), [allScholarships]);
+  const scholarships = useMemo(() => {
+    const list = Array.isArray(allScholarships) ? allScholarships : [];
+    return list.filter((sc) => {
+      if (!sc.published) return false;
+      if (isDeadlinePassed(sc.closingAt)) return false;
+      const urlCheck = verifyOfficialUrl(sc.website || sc.officialApplicationUrl);
+      if (!urlCheck.isValid) return false;
+      return true;
+    });
+  }, [allScholarships]);
   const saved = useSaved();
   const toggleSaved = useApp((s) => s.toggleSaved);
   const { hasAccess, ready: planReady } = useEntitlement();

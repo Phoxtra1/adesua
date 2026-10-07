@@ -1,5 +1,6 @@
 import type { Scholarship, ScholarshipIntelRecord, DetectionType, IntelStatus, ChangeDetail } from "@/lib/types";
 import { normalizeEntityName, normalizeUrl, isEntityDuplicate } from "./dipaDeduplicationUtils";
+import { verifyOfficialUrl, verifyOpportunityCandidate } from "./dipaUrlVerificationService";
 
 /**
  * Approved Official Scholarship Sources catalog monitored by Dipa globally.
@@ -320,17 +321,23 @@ export const dipaScholarshipIntelService = {
     for (const disc of dynamicDiscoveries) {
       if (added.length >= maxQuota) break;
 
+      // Rule 1: Mandatory URL and opportunity candidate verification
+      const verification = verifyOpportunityCandidate({
+        name: disc.scholarshipTitle,
+        provider: disc.provider,
+        officialApplicationUrl: disc.officialApplicationUrl,
+        sourceUrl: disc.sourceUrl,
+        closingAt: disc.applicationDeadline,
+        funding: disc.fundingCoverage,
+        eligibility: disc.eligibilityRequirements,
+      });
+
+      if (!verification.isVerified) {
+        continue; // Exclude unverified or invalid candidates from live detection
+      }
+
       const normTitle = normalizeEntityName(disc.scholarshipTitle || "");
       const normUrl = normalizeUrl(disc.officialApplicationUrl || disc.sourceUrl || "");
-
-      const inMemory = dipaMemorySignatures.has(normTitle) || (normUrl && dipaMemorySignatures.has(normUrl));
-      const existsInIntel = currentIntel.some((rec) =>
-        isEntityDuplicate(disc.scholarshipTitle || "", disc.officialApplicationUrl || "", rec.scholarshipTitle, rec.officialApplicationUrl)
-      );
-
-      if (inMemory || existsInIntel) {
-        continue;
-      }
 
       const matchedScholarship = this.matchExistingScholarship(disc, existingScholarships);
       let detectionType: DetectionType = "NEW";
@@ -344,6 +351,15 @@ export const dipaScholarshipIntelService = {
           continue;
         }
         detectionType = "UPDATE";
+      } else {
+        const inMemory = dipaMemorySignatures.has(normTitle) || (normUrl && dipaMemorySignatures.has(normUrl));
+        const existsInIntel = currentIntel.some((rec) =>
+          isEntityDuplicate(disc.scholarshipTitle || "", disc.officialApplicationUrl || "", rec.scholarshipTitle, rec.officialApplicationUrl)
+        );
+
+        if (inMemory || existsInIntel) {
+          continue;
+        }
       }
 
       if ((disc.confidence || 0) < 70 && detectionType !== "UPDATE") {

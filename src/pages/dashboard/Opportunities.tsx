@@ -43,6 +43,8 @@ import {
 } from "lucide-react";
 import type { Opportunity } from "@/lib/types";
 import { OPPORTUNITY_CATEGORIES, LOCATION_MODES, COUNTRY_OPTIONS } from "@/lib/opportunityCategories";
+import { isDeadlinePassed } from "@/lib/scholarshipUtils";
+import { verifyOfficialUrl } from "@/services/dipaUrlVerificationService";
 
 export default function LearnerOpportunities() {
   const navigate = useNavigate();
@@ -98,12 +100,14 @@ export default function LearnerOpportunities() {
   // Filter only published opportunities
   const publishedOpportunities = useMemo(() => {
     return (Array.isArray(opportunities) ? opportunities : []).filter(
-      (opp) =>
-        (opp.published || opp.status === "published") &&
-        opp.status !== "draft" &&
-        opp.status !== "closed" &&
-        opp.status !== "expired" &&
-        opp.status !== "rejected"
+      (opp) => {
+        if (!(opp.published || opp.status === "published")) return false;
+        if (opp.status === "draft" || opp.status === "closed" || opp.status === "expired" || opp.status === "rejected") return false;
+        if (isDeadlinePassed(opp.deadline)) return false;
+        const urlCheck = verifyOfficialUrl(opp.officialApplicationUrl || opp.officialWebsite || opp.sourceUrl);
+        if (!urlCheck.isValid) return false;
+        return true;
+      }
     );
   }, [opportunities]);
 
