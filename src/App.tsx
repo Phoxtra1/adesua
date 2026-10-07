@@ -40,6 +40,7 @@ import UserProgress from "./pages/dashboard/Progress";
 import UserProfile from "./pages/dashboard/Profile";
 import CodePracticePage from "./pages/dashboard/CodePractice";
 import AdesuaArena from "./pages/dashboard/Arena";
+import FormulaWorkspace from "./pages/dashboard/FormulaWorkspace";
 
 // Admin pages (clean direct access, no auth blocks on /admin)
 import AdminOverview from "./pages/admin/Overview";
@@ -296,6 +297,10 @@ const App = () => (
           <Route path="/dashboard/notifications" element={<RequireUser><UserNotifications /></RequireUser>} />
           <Route path="/dashboard/code-practice" element={<RequireUser><CodePracticePage /></RequireUser>} />
           <Route path="/dashboard/code-practice/:lang" element={<RequireUser><CodePracticePage /></RequireUser>} />
+          <Route path="/formulas" element={<RequireUser><FormulaWorkspace /></RequireUser>} />
+          <Route path="/formula" element={<RequireUser><FormulaWorkspace /></RequireUser>} />
+          <Route path="/dashboard/formulas" element={<RequireUser><FormulaWorkspace /></RequireUser>} />
+          <Route path="/dashboard/formula" element={<RequireUser><FormulaWorkspace /></RequireUser>} />
 
           {/* Admin console section (Direct clean access, no auth blockers) */}
           <Route path="/admin" element={<RequireAdmin><AdminOverview /></RequireAdmin>} />
