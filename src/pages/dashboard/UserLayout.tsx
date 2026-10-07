@@ -27,6 +27,7 @@ import {
   Wallet,
   Moon,
   Sun,
+  Calculator,
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { NotificationBell } from "@/components/site/NotificationBell";
@@ -305,7 +306,16 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
       {/* Header Mobile Bar */}
       <div className="fixed top-0 left-0 right-0 z-40 flex items-center justify-between border-b bg-card px-4 py-3 md:hidden">
         <Logo />
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate("/formulas")}
+            className="h-8 px-2 text-xs font-semibold text-[#5B3E96] dark:text-purple-300 flex items-center gap-1"
+          >
+            <Calculator className="h-4 w-4" />
+            Formula
+          </Button>
           <Button variant="ghost" size="icon" onClick={toggleTheme} title={isDark ? "Use light learner theme" : "Use dark learner theme"}>
             {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
           </Button>
@@ -375,6 +385,16 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
             >
               <MessageSquare className="h-3.5 w-3.5" />
               Feedback
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("/formulas")}
+              className="h-9 text-xs font-semibold text-[#5B3E96] dark:text-purple-300 border-purple-200 dark:border-purple-800 hover:bg-purple-50 dark:hover:bg-purple-950/50 flex items-center gap-1.5 shadow-sm"
+            >
+              <Calculator className="h-3.5 w-3.5" />
+              Formula
             </Button>
 
             <NotificationBell />
