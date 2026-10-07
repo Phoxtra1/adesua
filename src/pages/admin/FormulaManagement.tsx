@@ -6,6 +6,8 @@ import {
   deleteCustomFormula,
   saveCustomCategory,
   getStoredCategories,
+  DEFAULT_SUBJECTS,
+  filterFormulas,
   type FormulaItem,
   type EducationLevel,
   type QuestionDifficulty,
@@ -29,12 +31,8 @@ import {
   Sparkles,
   Layers,
   GraduationCap,
-  Eye,
-  CheckCircle2,
-  HelpCircle,
   FolderPlus,
-  ArrowRight,
-  ListOrdered,
+  Book,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -42,6 +40,7 @@ export default function FormulaManagement() {
   const [formulas, setFormulas] = useState<FormulaItem[]>(() => getAllFormulas());
   const [categories, setCategories] = useState<string[]>(() => getStoredCategories());
   const [searchQuery, setSearchQuery] = useState("");
+  const [subjectFilter, setSubjectFilter] = useState("All");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [levelFilter, setLevelFilter] = useState("All");
 
@@ -54,8 +53,8 @@ export default function FormulaManagement() {
   const [editingFormula, setEditingFormula] = useState<Partial<FormulaItem>>({
     id: "",
     title: "",
-    category: "Mathematics",
-    subject: "Mathematics",
+    category: "Physics",
+    subject: "Physics",
     level: "JHS",
     topic: "",
     summary: "",
@@ -79,18 +78,13 @@ export default function FormulaManagement() {
   };
 
   const filteredFormulas = useMemo(() => {
-    return formulas.filter((item) => {
-      const matchSearch =
-        item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.topic.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.summary.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchCategory = categoryFilter === "All" || item.category === categoryFilter;
-      const matchLevel =
-        levelFilter === "All" || item.level === "Both" || item.level === levelFilter;
-
-      return matchSearch && matchCategory && matchLevel;
+    return filterFormulas(formulas, {
+      subject: subjectFilter,
+      level: levelFilter,
+      category: categoryFilter,
+      searchQuery,
     });
-  }, [formulas, searchQuery, categoryFilter, levelFilter]);
+  }, [formulas, searchQuery, subjectFilter, categoryFilter, levelFilter]);
 
   const handleAddCategory = () => {
     if (!newCatName.trim()) {
@@ -110,8 +104,8 @@ export default function FormulaManagement() {
     setEditingFormula({
       id: newId,
       title: "",
-      category: categories[0] || "Mathematics",
-      subject: "Mathematics",
+      category: categories[0] || "Physics",
+      subject: "Physics",
       level: "JHS",
       topic: "",
       summary: "",
@@ -145,8 +139,8 @@ export default function FormulaManagement() {
   };
 
   const handleSaveFormula = () => {
-    if (!editingFormula.title || !editingFormula.formulaDisplay || !editingFormula.summary) {
-      toast.error("Please provide Formula Title, Notation, and Short Summary.");
+    if (!editingFormula.title || !editingFormula.subject || !editingFormula.level || !editingFormula.topic || !editingFormula.formulaDisplay || !editingFormula.summary) {
+      toast.error("Please fill in mandatory fields: Subject, Educational Level, Topic, Formula Name, Notation, and Summary.");
       return;
     }
 
@@ -154,9 +148,11 @@ export default function FormulaManagement() {
       id: editingFormula.id || `custom-formula-${Date.now()}`,
       title: editingFormula.title,
       category: editingFormula.category || "Mathematics",
-      subject: editingFormula.subject || "Mathematics",
+      subject: editingFormula.subject,
+      applicableSubjects: editingFormula.applicableSubjects || [editingFormula.subject],
       level: (editingFormula.level as EducationLevel) || "JHS",
-      topic: editingFormula.topic || "General",
+      applicableLevels: editingFormula.applicableLevels || [editingFormula.level as EducationLevel],
+      topic: editingFormula.topic,
       summary: editingFormula.summary,
       formulaDisplay: editingFormula.formulaDisplay,
       description: editingFormula.description || editingFormula.summary,
@@ -168,6 +164,9 @@ export default function FormulaManagement() {
       isNonMathMethod: !!editingFormula.isNonMathMethod,
       workedExamples: (editingFormula.workedExamples || []).map((ex) => ({
         title: ex.title || "Worked Example",
+        subject: editingFormula.subject,
+        level: editingFormula.level as EducationLevel,
+        topic: editingFormula.topic,
         difficulty: ex.difficulty || "Easy",
         problem: ex.problem || "Sample Problem",
         solutionSteps: (ex.solutionSteps || []).filter((s) => s.trim() !== ""),
@@ -176,6 +175,9 @@ export default function FormulaManagement() {
       practiceQuestions: (editingFormula.practiceQuestions || []).map((q) => ({
         id: q.id || `q-${Math.random()}`,
         question: q.question || "Practice Question",
+        subject: editingFormula.subject,
+        level: editingFormula.level as EducationLevel,
+        topic: editingFormula.topic,
         difficulty: q.difficulty || "Easy",
         options: (q.options || []).filter((o) => o.trim() !== ""),
         correctAnswer: q.correctAnswer || "",
@@ -189,7 +191,7 @@ export default function FormulaManagement() {
     saveCustomFormula(itemToSave);
     refreshList();
     setEditorModalOpen(false);
-    toast.success(`Formula '${itemToSave.title}' saved successfully.`);
+    toast.success(`Formula '${itemToSave.title}' saved with Subject: ${itemToSave.subject} (${itemToSave.level}).`);
   };
 
   return (
@@ -199,13 +201,13 @@ export default function FormulaManagement() {
         <div className="rounded-2xl bg-gradient-to-r from-[#5B3E96] via-[#4A327A] to-[#2E1952] p-6 text-white shadow-lg relative overflow-hidden">
           <div className="relative z-10 max-w-3xl space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-white text-xs font-semibold backdrop-blur-md">
-              <Sparkles className="h-3.5 w-3.5 text-amber-300" /> Platform Formula & Learning System Management
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" /> Mandatory Subject & Level Metadata Enforced
             </div>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
-              Formula & Problem-Solving Method Management
+              Formula & Method System Content Management
             </h1>
             <p className="text-sm text-purple-100 leading-relaxed">
-              Add, update, and manage formulas, categories, educational levels, worked examples, step-by-step guides, and interactive practice items across Adesua.
+              Manage educational formula content. Every entry requires exact Subject, Educational Level, and Topic metadata to ensure strict filtering across learner workspaces.
             </p>
           </div>
         </div>
@@ -213,7 +215,7 @@ export default function FormulaManagement() {
         {/* Action Controls & Filters */}
         <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-card p-4 rounded-xl border border-border shadow-xs">
           <div className="flex flex-1 flex-col sm:flex-row items-center gap-3">
-            <div className="relative w-full sm:w-72">
+            <div className="relative w-full sm:w-60">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Search formulas or topics..."
@@ -223,33 +225,47 @@ export default function FormulaManagement() {
               />
             </div>
 
-            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="w-full sm:w-48 text-xs">
-                <Layers className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
-                <SelectValue placeholder="Category" />
+            <Select value={subjectFilter} onValueChange={setSubjectFilter}>
+              <SelectTrigger className="w-full sm:w-44 text-xs">
+                <Book className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
+                <SelectValue placeholder="Subject" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="All">All Categories ({categories.length})</SelectItem>
-                {categories.map((c) => (
-                  <SelectItem key={c} value={c}>
-                    {c}
+                <SelectItem value="All">All Subjects</SelectItem>
+                {DEFAULT_SUBJECTS.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {s}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
 
             <Select value={levelFilter} onValueChange={setLevelFilter}>
-              <SelectTrigger className="w-full sm:w-44 text-xs">
+              <SelectTrigger className="w-full sm:w-36 text-xs">
                 <GraduationCap className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
                 <SelectValue placeholder="Level" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="All">All Levels</SelectItem>
-                <SelectItem value="JHS">JHS</SelectItem>
-                <SelectItem value="SHS">SHS</SelectItem>
+                <SelectItem value="JHS">Basic / JHS</SelectItem>
+                <SelectItem value="SHS">Senior High (SHS)</SelectItem>
                 <SelectItem value="Tertiary">Tertiary</SelectItem>
                 <SelectItem value="Advanced">Advanced</SelectItem>
-                <SelectItem value="Both">Both (JHS & SHS)</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+              <SelectTrigger className="w-full sm:w-40 text-xs">
+                <Layers className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
+                <SelectValue placeholder="Category" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="All">All Categories</SelectItem>
+                {categories.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -279,7 +295,16 @@ export default function FormulaManagement() {
             <div className="col-span-full p-12 text-center border rounded-xl bg-card space-y-3">
               <BookOpen className="h-10 w-10 mx-auto text-muted-foreground opacity-40" />
               <p className="text-sm font-semibold text-muted-foreground">No formulas found matching your filters.</p>
-              <Button size="sm" variant="outline" onClick={() => { setSearchQuery(""); setCategoryFilter("All"); setLevelFilter("All"); }}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setSearchQuery("");
+                  setSubjectFilter("All");
+                  setCategoryFilter("All");
+                  setLevelFilter("All");
+                }}
+              >
                 Reset Filters
               </Button>
             </div>
@@ -289,7 +314,7 @@ export default function FormulaManagement() {
                 <CardHeader className="pb-3">
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-purple-100 text-[#5B3E96] dark:bg-purple-950 dark:text-purple-300">
-                      {f.category}
+                      {f.subject}
                     </span>
                     <div className="flex items-center gap-1.5">
                       <Badge variant="outline" className="text-[10px]">
@@ -346,7 +371,7 @@ export default function FormulaManagement() {
             <DialogHeader>
               <DialogTitle className="text-lg font-bold">Add Custom Formula Category</DialogTitle>
               <DialogDescription className="text-xs">
-                Create new subject/category buckets (e.g. "Advanced Calculus", "Economics", "Elective Maths").
+                Create new subject/category buckets (e.g. "Advanced Calculus", "Economics").
               </DialogDescription>
             </DialogHeader>
 
@@ -381,26 +406,76 @@ export default function FormulaManagement() {
                 {editingFormula.id ? "Edit Formula / Method" : "Add New Formula / Method"}
               </DialogTitle>
               <DialogDescription className="text-xs">
-                Configure comprehensive educational detail, symbols, worked examples, and practice questions.
+                Mandatory metadata: Subject, Educational Level, and Topic.
               </DialogDescription>
             </DialogHeader>
 
             <Tabs defaultValue="basic" className="w-full space-y-4">
               <TabsList className="grid grid-cols-5 text-xs">
-                <TabsTrigger value="basic">1. Overview & Notation</TabsTrigger>
-                <TabsTrigger value="symbols">2. Symbols & Rules</TabsTrigger>
-                <TabsTrigger value="principle">3. Principle Framework</TabsTrigger>
+                <TabsTrigger value="basic">1. Overview & Metadata</TabsTrigger>
+                <TabsTrigger value="symbols">2. Symbols & Steps</TabsTrigger>
+                <TabsTrigger value="principle">3. Framework</TabsTrigger>
                 <TabsTrigger value="examples">4. Worked Examples</TabsTrigger>
                 <TabsTrigger value="practice">5. Practice Questions</TabsTrigger>
               </TabsList>
 
-              {/* TAB 1: BASIC OVERVIEW & NOTATION */}
+              {/* TAB 1: BASIC OVERVIEW & METADATA */}
               <TabsContent value="basic" className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-3 rounded-lg border bg-muted/20">
+                  <div className="space-y-1">
+                    <Label className="text-xs font-bold text-[#5B3E96]">Subject *</Label>
+                    <Select
+                      value={editingFormula.subject || "Physics"}
+                      onValueChange={(val) => setEditingFormula((p) => ({ ...p, subject: val }))}
+                    >
+                      <SelectTrigger className="text-xs bg-background">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {DEFAULT_SUBJECTS.map((sub) => (
+                          <SelectItem key={sub} value={sub}>
+                            {sub}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-xs font-bold text-[#5B3E96]">Educational Level *</Label>
+                    <Select
+                      value={editingFormula.level || "JHS"}
+                      onValueChange={(val: EducationLevel) => setEditingFormula((p) => ({ ...p, level: val }))}
+                    >
+                      <SelectTrigger className="text-xs bg-background">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="JHS">Basic / JHS</SelectItem>
+                        <SelectItem value="SHS">Senior High (SHS)</SelectItem>
+                        <SelectItem value="Tertiary">Tertiary</SelectItem>
+                        <SelectItem value="Advanced">Advanced</SelectItem>
+                        <SelectItem value="Both">Both (JHS & SHS)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-xs font-bold text-[#5B3E96]">Topic *</Label>
+                    <Input
+                      placeholder="e.g. Measurement & Matter"
+                      value={editingFormula.topic || ""}
+                      onChange={(e) => setEditingFormula((p) => ({ ...p, topic: e.target.value }))}
+                      className="text-xs bg-background"
+                    />
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1">
                     <Label className="text-xs font-semibold">Formula Name *</Label>
                     <Input
-                      placeholder="e.g. Quadratic Formula"
+                      placeholder="e.g. Density Formula"
                       value={editingFormula.title || ""}
                       onChange={(e) => setEditingFormula((p) => ({ ...p, title: e.target.value }))}
                       className="text-xs"
@@ -408,7 +483,7 @@ export default function FormulaManagement() {
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs font-semibold">Category *</Label>
+                    <Label className="text-xs font-semibold">Category Bucket</Label>
                     <Select
                       value={editingFormula.category || categories[0]}
                       onValueChange={(val) => setEditingFormula((p) => ({ ...p, category: val }))}
@@ -425,41 +500,12 @@ export default function FormulaManagement() {
                       </SelectContent>
                     </Select>
                   </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-xs font-semibold">Educational Level *</Label>
-                    <Select
-                      value={editingFormula.level || "JHS"}
-                      onValueChange={(val: EducationLevel) => setEditingFormula((p) => ({ ...p, level: val }))}
-                    >
-                      <SelectTrigger className="text-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="JHS">Basic School / JHS</SelectItem>
-                        <SelectItem value="SHS">Senior High School / SHS</SelectItem>
-                        <SelectItem value="Tertiary">Tertiary</SelectItem>
-                        <SelectItem value="Advanced">Advanced</SelectItem>
-                        <SelectItem value="Both">Both (JHS & SHS)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-xs font-semibold">Topic *</Label>
-                    <Input
-                      placeholder="e.g. Algebra & Polynomials"
-                      value={editingFormula.topic || ""}
-                      onChange={(e) => setEditingFormula((p) => ({ ...p, topic: e.target.value }))}
-                      className="text-xs"
-                    />
-                  </div>
                 </div>
 
                 <div className="space-y-1">
                   <Label className="text-xs font-semibold">Formula Notation / Display *</Label>
                   <Input
-                    placeholder="e.g. x = (-b ± √(b² - 4ac)) / (2a)"
+                    placeholder="e.g. Density (ρ) = Mass (m) / Volume (V)"
                     value={editingFormula.formulaDisplay || ""}
                     onChange={(e) => setEditingFormula((p) => ({ ...p, formulaDisplay: e.target.value }))}
                     className="font-mono text-xs"
@@ -469,7 +515,7 @@ export default function FormulaManagement() {
                 <div className="space-y-1">
                   <Label className="text-xs font-semibold">Short Summary / What is it? *</Label>
                   <Input
-                    placeholder="e.g. Solves quadratic equations of the form ax² + bx + c = 0."
+                    placeholder="e.g. Calculates mass per unit volume of a substance."
                     value={editingFormula.summary || ""}
                     onChange={(e) => setEditingFormula((p) => ({ ...p, summary: e.target.value }))}
                     className="text-xs"
@@ -488,7 +534,7 @@ export default function FormulaManagement() {
                 </div>
 
                 <div className="space-y-1">
-                  <Label className="text-xs font-semibold">Real-World / Subject Application</Label>
+                  <Label className="text-xs font-semibold">Real-World / Career Application</Label>
                   <Textarea
                     placeholder="Where is this formula applied in real life or career fields?"
                     value={editingFormula.realWorldApplication || ""}
@@ -507,69 +553,6 @@ export default function FormulaManagement() {
                   <Label htmlFor="non-math-toggle" className="text-xs font-medium cursor-pointer">
                     This is a Non-Mathematical Method Framework (e.g. English formal letter, Social Studies essay)
                   </Label>
-                </div>
-              </TabsContent>
-
-              {/* TAB 3: PRINCIPLE FRAMEWORK & EXTENSIBILITY */}
-              <TabsContent value="principle" className="space-y-4">
-                <div className="p-3.5 rounded-lg border bg-purple-50/50 dark:bg-purple-950/20 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#5B3E96] uppercase">
-                      Principle Version & Conceptual Learning Objectives
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div className="space-y-1">
-                      <Label className="text-xs font-semibold">Framework Version Info</Label>
-                      <Input
-                        placeholder="e.g. Adesua Principle Framework v1.0"
-                        value={editingFormula.principleDetail?.versionInfo || ""}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setEditingFormula((p) => ({
-                            ...p,
-                            principleDetail: { ...(p.principleDetail || {}), versionInfo: val },
-                          }));
-                        }}
-                        className="text-xs"
-                      />
-                    </div>
-
-                    <div className="space-y-1">
-                      <Label className="text-xs font-semibold">Learning Objectives (One per line)</Label>
-                      <Textarea
-                        placeholder="e.g. Master Knowledge, Understanding, Application, and Reflection progression"
-                        value={(editingFormula.principleDetail?.learningObjectives || []).join("\n")}
-                        onChange={(e) => {
-                          const lines = e.target.value.split("\n");
-                          setEditingFormula((p) => ({
-                            ...p,
-                            principleDetail: { ...(p.principleDetail || {}), learningObjectives: lines },
-                          }));
-                        }}
-                        rows={3}
-                        className="text-xs"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-xs font-semibold">Conceptual Explanation</Label>
-                    <Textarea
-                      placeholder="Detailed conceptual explanation of the principle or framework..."
-                      value={editingFormula.principleDetail?.conceptualExplanation || ""}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setEditingFormula((p) => ({
-                          ...p,
-                          principleDetail: { ...(p.principleDetail || {}), conceptualExplanation: val },
-                        }));
-                      }}
-                      rows={3}
-                      className="text-xs"
-                    />
-                  </div>
                 </div>
               </TabsContent>
 
@@ -597,7 +580,7 @@ export default function FormulaManagement() {
                   {(editingFormula.meaningOfSymbols || []).map((sym, idx) => (
                     <div key={idx} className="flex gap-2 items-center">
                       <Input
-                        placeholder="Symbol (e.g. r)"
+                        placeholder="Symbol (e.g. ρ)"
                         value={sym.symbol}
                         onChange={(e) => {
                           const updated = [...(editingFormula.meaningOfSymbols || [])];
@@ -607,7 +590,7 @@ export default function FormulaManagement() {
                         className="w-24 text-xs font-mono"
                       />
                       <Input
-                        placeholder="Meaning (e.g. Radius of circle)"
+                        placeholder="Meaning (e.g. Density)"
                         value={sym.meaning}
                         onChange={(e) => {
                           const updated = [...(editingFormula.meaningOfSymbols || [])];
@@ -617,14 +600,14 @@ export default function FormulaManagement() {
                         className="flex-1 text-xs"
                       />
                       <Input
-                        placeholder="Unit (e.g. cm)"
+                        placeholder="Unit (e.g. g/cm³)"
                         value={sym.unit || ""}
                         onChange={(e) => {
                           const updated = [...(editingFormula.meaningOfSymbols || [])];
                           updated[idx].unit = e.target.value;
                           setEditingFormula((p) => ({ ...p, meaningOfSymbols: updated }));
                         }}
-                        className="w-24 text-xs"
+                        className="w-28 text-xs"
                       />
                     </div>
                   ))}
@@ -633,7 +616,7 @@ export default function FormulaManagement() {
                 <div className="space-y-1">
                   <Label className="text-xs font-semibold">Applicable Units</Label>
                   <Input
-                    placeholder="e.g. cm², Joules (J), Volts (V), %"
+                    placeholder="e.g. g/cm³, kg/m³, Pa, Joules (J)"
                     value={editingFormula.units || ""}
                     onChange={(e) => setEditingFormula((p) => ({ ...p, units: e.target.value }))}
                     className="text-xs"
@@ -643,7 +626,7 @@ export default function FormulaManagement() {
                 <div className="space-y-1">
                   <Label className="text-xs font-semibold">Step-by-step How to Use (One per line)</Label>
                   <Textarea
-                    placeholder="Step 1: Identify given variables&#10;Step 2: Substitute into equation&#10;Step 3: Solve for target variable"
+                    placeholder="Step 1: Identify given variables&#10;Step 2: Substitute into equation"
                     value={(editingFormula.stepByStepGuide || []).join("\n")}
                     onChange={(e) =>
                       setEditingFormula((p) => ({ ...p, stepByStepGuide: e.target.value.split("\n") }))
@@ -652,22 +635,30 @@ export default function FormulaManagement() {
                     className="text-xs font-mono"
                   />
                 </div>
+              </TabsContent>
 
-                <div className="space-y-1">
-                  <Label className="text-xs font-semibold">Conditions & Rules (One per line)</Label>
-                  <Textarea
-                    placeholder="e.g. Coefficient a cannot be zero&#10;Angle must be in degrees"
-                    value={(editingFormula.conditions || []).join("\n")}
-                    onChange={(e) =>
-                      setEditingFormula((p) => ({ ...p, conditions: e.target.value.split("\n") }))
-                    }
-                    rows={3}
-                    className="text-xs"
-                  />
+              {/* TAB 3: PRINCIPLE FRAMEWORK */}
+              <TabsContent value="principle" className="space-y-4">
+                <div className="p-3.5 rounded-lg border bg-purple-50/50 dark:bg-purple-950/20 space-y-3">
+                  <div className="space-y-1">
+                    <Label className="text-xs font-semibold">Framework Version Info</Label>
+                    <Input
+                      placeholder="e.g. Adesua Principle Framework v1.0"
+                      value={editingFormula.principleDetail?.versionInfo || ""}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setEditingFormula((p) => ({
+                          ...p,
+                          principleDetail: { ...(p.principleDetail || {}), versionInfo: val },
+                        }));
+                      }}
+                      className="text-xs"
+                    />
+                  </div>
                 </div>
               </TabsContent>
 
-              {/* TAB 3: WORKED EXAMPLES */}
+              {/* TAB 4: WORKED EXAMPLES */}
               <TabsContent value="examples" className="space-y-4">
                 <div className="flex items-center justify-between">
                   <Label className="text-xs font-bold">Worked Examples</Label>
@@ -694,7 +685,7 @@ export default function FormulaManagement() {
                   <Card key={idx} className="p-3 border-border space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <Input
-                        placeholder="Example Title (e.g. Introductory Evaluation)"
+                        placeholder="Example Title"
                         value={ex.title || ""}
                         onChange={(e) => {
                           const updated = [...(editingFormula.workedExamples || [])];
@@ -723,7 +714,7 @@ export default function FormulaManagement() {
                     </div>
 
                     <Input
-                      placeholder="Problem statement (e.g. Solve x² - 5x + 6 = 0)"
+                      placeholder="Problem statement..."
                       value={ex.problem}
                       onChange={(e) => {
                         const updated = [...(editingFormula.workedExamples || [])];
@@ -746,7 +737,7 @@ export default function FormulaManagement() {
                     />
 
                     <Input
-                      placeholder="Final answer string (e.g. x = 3 or x = 2)"
+                      placeholder="Final answer string..."
                       value={ex.finalAnswer}
                       onChange={(e) => {
                         const updated = [...(editingFormula.workedExamples || [])];
@@ -759,7 +750,7 @@ export default function FormulaManagement() {
                 ))}
               </TabsContent>
 
-              {/* TAB 4: PRACTICE QUESTIONS */}
+              {/* TAB 5: PRACTICE QUESTIONS */}
               <TabsContent value="practice" className="space-y-4">
                 <div className="flex items-center justify-between">
                   <Label className="text-xs font-bold">Interactive Practice Questions</Label>
