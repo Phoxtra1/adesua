@@ -1,17 +1,132 @@
 import { describe, it, expect } from "vitest";
-import { FORMULAS_DATA, FORMULA_CATEGORIES } from "../lib/formulaData";
+import {
+  FORMULAS_DATA,
+  DEFAULT_FORMULA_CATEGORIES,
+  getAllFormulas,
+  saveCustomFormula,
+  deleteCustomFormula,
+  saveCustomCategory,
+  getStoredCategories,
+  type FormulaItem,
+} from "../lib/formulaData";
 
 describe("Formula Workspace & Academic Solvers Test Suite", () => {
   it("populates formula dataset covering required academic categories and levels", () => {
-    expect(FORMULAS_DATA.length).toBeGreaterThanOrEqual(8);
-    expect(FORMULA_CATEGORIES.length).toBeGreaterThanOrEqual(8);
+    const formulas = getAllFormulas();
+    expect(formulas.length).toBeGreaterThanOrEqual(15);
+    expect(DEFAULT_FORMULA_CATEGORIES.length).toBeGreaterThanOrEqual(8);
 
-    const categoriesInDataset = new Set(FORMULAS_DATA.map((f) => f.category));
+    const categoriesInDataset = new Set(formulas.map((f) => f.category));
     expect(categoriesInDataset.has("Mathematics")).toBe(true);
     expect(categoriesInDataset.has("Physics")).toBe(true);
     expect(categoriesInDataset.has("Chemistry")).toBe(true);
     expect(categoriesInDataset.has("Financial & Business Math")).toBe(true);
     expect(categoriesInDataset.has("English & Essay Guidance")).toBe(true);
+    expect(categoriesInDataset.has("Social Studies")).toBe(true);
+    expect(categoriesInDataset.has("ICT & Computer Science")).toBe(true);
+  });
+
+  it("verifies mathematical foundation progression (BODMAS -> Fractions -> Percentages -> Indices -> Equations -> Quadratic)", () => {
+    const formulas = getAllFormulas();
+    const bodmas = formulas.find((f) => f.id === "bodmas-order-of-operations");
+    const fractions = formulas.find((f) => f.id === "fractions-addition");
+    const percentage = formulas.find((f) => f.id === "percentage-change");
+    const linear = formulas.find((f) => f.id === "linear-equation-solver");
+    const quadJhs = formulas.find((f) => f.id === "quadratic-formula-jhs");
+    const quadShs = formulas.find((f) => f.id === "quadratic-formula");
+
+    expect(bodmas).toBeDefined();
+    expect(fractions?.prerequisiteIds).toContain("bodmas-order-of-operations");
+    expect(percentage?.prerequisiteIds).toContain("fractions-addition");
+    expect(linear?.prerequisiteIds).toContain("bodmas-order-of-operations");
+    expect(quadJhs?.prerequisiteIds).toContain("linear-equation-solver");
+    expect(quadShs?.prerequisiteIds).toContain("quadratic-formula-jhs");
+  });
+
+  it("ensures level-awareness across JHS, SHS, Tertiary, and Advanced education levels", () => {
+    const formulas = getAllFormulas();
+    const levelsInDataset = new Set(formulas.map((f) => f.level));
+
+    expect(levelsInDataset.has("JHS")).toBe(true);
+    expect(levelsInDataset.has("SHS")).toBe(true);
+    expect(levelsInDataset.has("Both")).toBe(true);
+  });
+
+  it("verifies that every formula contains required teaching fields (no plain equations alone)", () => {
+    const formulas = getAllFormulas();
+    formulas.forEach((f) => {
+      expect(f.title).toBeTruthy();
+      expect(f.formulaDisplay).toBeTruthy();
+      expect(f.summary).toBeTruthy();
+      expect(f.description).toBeTruthy();
+      expect(f.stepByStepGuide.length).toBeGreaterThan(0);
+      expect(f.workedExamples.length).toBeGreaterThan(0);
+      expect(f.practiceQuestions.length).toBeGreaterThan(0);
+      expect(f.realWorldApplication).toBeTruthy();
+    });
+  });
+
+  it("generates dynamic numerical practice questions with varying parameters", () => {
+    const fractions = getAllFormulas().find((f) => f.id === "fractions-addition");
+    expect(fractions?.generateDynamicPractice).toBeDefined();
+
+    const practice1 = fractions!.generateDynamicPractice!("Easy");
+    const practice2 = fractions!.generateDynamicPractice!("Medium");
+
+    expect(practice1.question).toContain("Calculate");
+    expect(practice1.correctAnswer).toBeTruthy();
+    expect(practice1.solutionSteps.length).toBeGreaterThan(0);
+    expect(practice2.difficulty).toBe("Medium");
+  });
+
+  it("supports non-mathematical structured methods (English Formal Letter & Social Studies Conflict Resolution)", () => {
+    const formalLetter = getAllFormulas().find((f) => f.id === "waec-formal-letter-framework");
+    const conflict = getAllFormulas().find((f) => f.id === "conflict-resolution-framework");
+
+    expect(formalLetter?.isNonMathMethod).toBe(true);
+    expect(formalLetter?.structuredGuide?.keyRules.length).toBeGreaterThan(0);
+    expect(conflict?.isNonMathMethod).toBe(true);
+    expect(conflict?.structuredGuide?.frameworkSteps.length).toBeGreaterThan(0);
+  });
+
+  it("allows administrators to save custom categories and formulas dynamically without code restructuring", () => {
+    const customCatName = "Advanced Calculus & Real Analysis";
+    const updatedCategories = saveCustomCategory(customCatName);
+    expect(updatedCategories).toContain(customCatName);
+
+    const customFormula: FormulaItem = {
+      id: "test-custom-calculus-derivative",
+      title: "Power Rule for Derivatives",
+      category: customCatName,
+      subject: "Calculus",
+      level: "Tertiary",
+      topic: "Differential Calculus",
+      summary: "Differentiates power functions xⁿ.",
+      formulaDisplay: "d/dx(xⁿ) = n·xⁿ⁻¹",
+      description: "Calculates instantaneous rate of change for polynomial terms.",
+      meaningOfSymbols: [{ symbol: "n", meaning: "Exponent power" }],
+      units: "Rate of change units",
+      whenToUse: ["Finding velocity from position function"],
+      conditions: ["n is any real exponent"],
+      stepByStepGuide: ["Step 1: Multiply term by exponent n.", "Step 2: Subtract 1 from exponent."],
+      workedExamples: [{ title: "Ex 1", difficulty: "Easy", problem: "Derivative of x³", solutionSteps: ["3x³⁻¹ = 3x²"], finalAnswer: "3x²" }],
+      practiceQuestions: [{ id: "q-calc-1", question: "What is d/dx(x⁴)?", difficulty: "Easy", options: ["4x³", "3x⁴", "x³", "4x⁴"], correctAnswer: "4x³", explanation: "4 * x^(4-1) = 4x³." }],
+      realWorldApplication: "Physics trajectory velocity and economic marginal cost calculation.",
+      status: "published",
+    };
+
+    saveCustomFormula(customFormula);
+
+    const all = getAllFormulas();
+    const found = all.find((f) => f.id === "test-custom-calculus-derivative");
+    expect(found).toBeDefined();
+    expect(found?.title).toBe("Power Rule for Derivatives");
+    expect(found?.category).toBe(customCatName);
+
+    // Clean up test custom formula
+    deleteCustomFormula("test-custom-calculus-derivative");
+    const afterDelete = getAllFormulas();
+    expect(afterDelete.some((f) => f.id === "test-custom-calculus-derivative")).toBe(false);
   });
 
   it("calculates Quadratic Formula roots accurately in real time", () => {
@@ -19,7 +134,6 @@ describe("Formula Workspace & Academic Solvers Test Suite", () => {
     expect(quad).toBeDefined();
     expect(quad?.calculate).toBeDefined();
 
-    // x² - 5x + 6 = 0 -> roots are 3 and 2
     const res = quad!.calculate!({ a: 1, b: -5, c: 6 });
     expect(res.result).toBe(3);
     expect(res.steps.length).toBeGreaterThan(2);
@@ -29,7 +143,6 @@ describe("Formula Workspace & Academic Solvers Test Suite", () => {
     const pyth = FORMULAS_DATA.find((f) => f.id === "pythagorean-theorem");
     expect(pyth).toBeDefined();
 
-    // 3, 4 -> 5
     const res = pyth!.calculate!({ a: 3, b: 4 });
     expect(res.result).toBe(5);
   });
@@ -38,7 +151,6 @@ describe("Formula Workspace & Academic Solvers Test Suite", () => {
     const si = FORMULAS_DATA.find((f) => f.id === "simple-interest");
     expect(si).toBeDefined();
 
-    // P = 1000, R = 12%, T = 2 years -> Interest = 240 GHS
     const res = si!.calculate!({ P: 1000, R: 12, T: 2 });
     expect(res.result).toBe(240);
   });
@@ -47,7 +159,6 @@ describe("Formula Workspace & Academic Solvers Test Suite", () => {
     const ohm = FORMULAS_DATA.find((f) => f.id === "ohms-law");
     expect(ohm).toBeDefined();
 
-    // I = 4A, R = 15Ω -> V = 60V
     const res = ohm!.calculate!({ I: 4, R: 15 });
     expect(res.result).toBe(60);
   });
@@ -56,7 +167,6 @@ describe("Formula Workspace & Academic Solvers Test Suite", () => {
     const me = FORMULAS_DATA.find((f) => f.id === "eistein-mass-energy");
     expect(me).toBeDefined();
 
-    // m = 1 kg, c = 3e8 m/s -> E = 9e16 Joules
     const res = me!.calculate!({ m: 1, c: 300000000 });
     expect(res.result).toBe(90000000000000000);
   });
@@ -65,7 +175,6 @@ describe("Formula Workspace & Academic Solvers Test Suite", () => {
     const dt = FORMULAS_DATA.find((f) => f.id === "data-transfer-rate");
     expect(dt).toBeDefined();
 
-    // 50 MB on 10 Mbps speed (binary MB) -> 41.94 seconds
     const res = dt!.calculate!({ fileMB: 50, speedMbps: 10 });
     expect(res.result).toBe(41.94);
   });

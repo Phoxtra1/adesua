@@ -1,4 +1,6 @@
-export type EducationLevel = "JHS" | "SHS" | "Both";
+export type EducationLevel = "JHS" | "SHS" | "Tertiary" | "Advanced" | "Both";
+
+export type QuestionDifficulty = "Easy" | "Medium" | "Advanced";
 
 export type FormulaCategory =
   | "Mathematics"
@@ -10,7 +12,8 @@ export type FormulaCategory =
   | "Scientific Calculations"
   | "English & Essay Guidance"
   | "Social Studies"
-  | "ICT & Computer Science";
+  | "ICT & Computer Science"
+  | string;
 
 export interface FormulaVariable {
   symbol: string;
@@ -23,21 +26,40 @@ export interface FormulaVariable {
 export interface PracticeQuestion {
   id: string;
   question: string;
+  difficulty?: QuestionDifficulty;
   options?: string[];
   correctAnswer: string;
   explanation: string;
+  solutionSteps?: string[];
+}
+
+export interface DynamicGeneratedPractice {
+  question: string;
+  options?: string[];
+  correctAnswer: string;
+  explanation: string;
+  solutionSteps: string[];
+  difficulty: QuestionDifficulty;
 }
 
 export interface FormulaItem {
   id: string;
   title: string;
   category: FormulaCategory;
+  subject?: string;
   level: EducationLevel;
   topic: string;
-  summary: string;
+  summary: string; // Short explanation of what the formula is used for
   formulaLatex?: string;
   formulaDisplay: string;
   description: string;
+
+  meaningOfSymbols?: { symbol: string; meaning: string; unit?: string }[];
+  units?: string; // Applicable units
+  whenToUse: string[];
+  conditions?: string[];
+  stepByStepGuide: string[];
+
   variables?: FormulaVariable[];
   targetVariable?: string; // symbol to calculate
   calculate?: (inputs: Record<string, number>) => {
@@ -45,21 +67,33 @@ export interface FormulaItem {
     unit?: string;
     steps: string[];
   };
+
+  isNonMathMethod?: boolean;
   structuredGuide?: {
     overview: string;
     keyRules: string[];
     frameworkSteps: string[];
     sampleAnswer: string;
   };
+
   workedExamples: {
+    title?: string;
+    difficulty?: QuestionDifficulty;
     problem: string;
     solutionSteps: string[];
     finalAnswer: string;
   }[];
+
   practiceQuestions: PracticeQuestion[];
+  generateDynamicPractice?: (difficulty?: QuestionDifficulty) => DynamicGeneratedPractice;
+
+  realWorldApplication: string;
+  prerequisiteIds?: string[];
+  relatedFormulaIds?: string[];
+  status?: "published" | "draft" | "archived";
 }
 
-export const FORMULA_CATEGORIES: FormulaCategory[] = [
+export const DEFAULT_FORMULA_CATEGORIES: FormulaCategory[] = [
   "Mathematics",
   "Physics",
   "Chemistry",
@@ -72,18 +106,814 @@ export const FORMULA_CATEGORIES: FormulaCategory[] = [
   "ICT & Computer Science",
 ];
 
+const LOCAL_STORAGE_CUSTOM_CATEGORIES_KEY = "adesua_custom_formula_categories_v1";
+const LOCAL_STORAGE_CUSTOM_FORMULAS_KEY = "adesua_custom_formulas_v1";
+
+export function getStoredCategories(): string[] {
+  if (typeof localStorage === "undefined") return DEFAULT_FORMULA_CATEGORIES;
+  try {
+    const custom = JSON.parse(localStorage.getItem(LOCAL_STORAGE_CUSTOM_CATEGORIES_KEY) || "[]");
+    const merged = new Set([...DEFAULT_FORMULA_CATEGORIES, ...custom]);
+    return Array.from(merged);
+  } catch {
+    return DEFAULT_FORMULA_CATEGORIES;
+  }
+}
+
+export function saveCustomCategory(cat: string): string[] {
+  if (!cat || typeof localStorage === "undefined") return getStoredCategories();
+  const trimmed = cat.trim();
+  if (!trimmed) return getStoredCategories();
+  try {
+    const existing = JSON.parse(localStorage.getItem(LOCAL_STORAGE_CUSTOM_CATEGORIES_KEY) || "[]");
+    if (!existing.includes(trimmed)) {
+      existing.push(trimmed);
+      localStorage.setItem(LOCAL_STORAGE_CUSTOM_CATEGORIES_KEY, JSON.stringify(existing));
+    }
+  } catch (e) {
+    console.error("Failed to save custom category", e);
+  }
+  return getStoredCategories();
+}
+
+export function getCustomFormulas(): FormulaItem[] {
+  if (typeof localStorage === "undefined") return [];
+  try {
+    return JSON.parse(localStorage.getItem(LOCAL_STORAGE_CUSTOM_FORMULAS_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomFormula(formula: FormulaItem): void {
+  if (typeof localStorage === "undefined") return;
+  try {
+    const list = getCustomFormulas();
+    const idx = list.findIndex((f) => f.id === formula.id);
+    if (idx >= 0) {
+      list[idx] = formula;
+    } else {
+      list.unshift(formula);
+    }
+    localStorage.setItem(LOCAL_STORAGE_CUSTOM_FORMULAS_KEY, JSON.stringify(list));
+  } catch (e) {
+    console.error("Failed to save custom formula", e);
+  }
+}
+
+export function deleteCustomFormula(id: string): void {
+  if (typeof localStorage === "undefined") return;
+  try {
+    const list = getCustomFormulas().filter((f) => f.id !== id);
+    localStorage.setItem(LOCAL_STORAGE_CUSTOM_FORMULAS_KEY, JSON.stringify(list));
+  } catch (e) {
+    console.error("Failed to delete formula", e);
+  }
+}
+
+export function getAllFormulas(): FormulaItem[] {
+  const custom = getCustomFormulas();
+  // Merge custom over static seed if same ID, else append custom
+  const customMap = new Map(custom.map((c) => [c.id, c]));
+  const mergedStatic = FORMULAS_DATA.map((s) => customMap.get(s.id) || s);
+  const extraCustom = custom.filter((c) => !FORMULAS_DATA.some((s) => s.id === c.id));
+  return [...mergedStatic, ...extraCustom].filter((f) => f.status !== "archived");
+}
+
+export const FORMULA_CATEGORIES = getStoredCategories();
+
 export const FORMULAS_DATA: FormulaItem[] = [
-  // --- MATHEMATICS ---
+  // ==========================================
+  // MATHEMATICAL FOUNDATIONS (PROGRESSIVE)
+  // ==========================================
+
+  // 1. Order of Operations (BODMAS) - Basic Arithmetic
+  {
+    id: "bodmas-order-of-operations",
+    title: "Order of Operations (BODMAS / PEMDAS)",
+    category: "Mathematics",
+    subject: "Mathematics",
+    level: "JHS",
+    topic: "Basic Arithmetic & Foundations",
+    summary: "Determines the correct sequence for evaluating arithmetic expressions.",
+    formulaDisplay: "BODMAS: Brackets -> Orders/Exponents -> Division/Multiplication -> Addition/Subtraction",
+    description: "The order of operations ensures that every mathematical problem is evaluated consistently. Without a set rule, calculating 3 + 5 × 2 could wrongly yield 16 instead of the correct 13.",
+    meaningOfSymbols: [
+      { symbol: "B", meaning: "Brackets (perform operations inside parentheses first)" },
+      { symbol: "O", meaning: "Orders (powers, square roots, exponents)" },
+      { symbol: "D / M", meaning: "Division and Multiplication (evaluate left to right)" },
+      { symbol: "A / S", meaning: "Addition and Subtraction (evaluate left to right)" },
+    ],
+    units: "Dimensionless (pure numerical calculation)",
+    whenToUse: [
+      "Evaluating any arithmetic expression containing multiple operational signs.",
+      "Simplifying algebraic terms before solving for unknown variables.",
+    ],
+    conditions: [
+      "Operations inside parentheses/brackets must always be computed first.",
+      "Multiplication and division have equal priority and are evaluated from left to right.",
+      "Addition and subtraction have equal priority and are evaluated from left to right.",
+    ],
+    stepByStepGuide: [
+      "Step 1: Simplify all expressions inside Brackets/Parentheses.",
+      "Step 2: Calculate all Powers, Exponents, or Square Roots (Orders).",
+      "Step 3: Perform all Division and Multiplication working from left to right.",
+      "Step 4: Perform all Addition and Subtraction working from left to right.",
+    ],
+    workedExamples: [
+      {
+        title: "Introductory Evaluation",
+        difficulty: "Easy",
+        problem: "Calculate: 12 + 4 × (8 - 5) ÷ 2",
+        solutionSteps: [
+          "1. Evaluate bracket: (8 - 5) = 3 -> Expression becomes: 12 + 4 × 3 ÷ 2",
+          "2. Perform multiplication/division left to right: 4 × 3 = 12 -> Expression: 12 + 12 ÷ 2",
+          "3. Perform division: 12 ÷ 2 = 6 -> Expression: 12 + 6",
+          "4. Final addition: 12 + 6 = 18",
+        ],
+        finalAnswer: "18",
+      },
+      {
+        title: "Advanced Exponent & Bracket Evaluation",
+        difficulty: "Medium",
+        problem: "Calculate: 50 - 2 × (3² + 1)",
+        solutionSteps: [
+          "1. Evaluate order inside bracket: 3² = 9 -> Bracket becomes (9 + 1) = 10",
+          "2. Expression: 50 - 2 × 10",
+          "3. Perform multiplication: 2 × 10 = 20 -> Expression: 50 - 20",
+          "4. Final subtraction: 50 - 20 = 30",
+        ],
+        finalAnswer: "30",
+      },
+    ],
+    practiceQuestions: [
+      {
+        id: "q-bodmas-1",
+        question: "What is the result of 15 - 3 × 2 + 8 ÷ 4?",
+        difficulty: "Easy",
+        options: ["11", "26", "13", "18"],
+        correctAnswer: "11",
+        explanation: "1) 3×2=6 and 8÷4=2. 2) Expression becomes 15 - 6 + 2. 3) 15-6=9, 9+2=11.",
+        solutionSteps: ["3 × 2 = 6", "8 ÷ 4 = 2", "15 - 6 + 2 = 11"],
+      },
+    ],
+    realWorldApplication: "Software engineering, accounting systems, and financial spreadsheets rely on BODMAS to correctly compute invoices, tax subtotals, and algorithm logic.",
+    relatedFormulaIds: ["fractions-addition", "percentage-change"],
+  },
+
+  // 2. Fractions Addition & Subtraction
+  {
+    id: "fractions-addition",
+    title: "Fractions Addition & Subtraction",
+    category: "Mathematics",
+    subject: "Mathematics",
+    level: "JHS",
+    topic: "Fractions & Decimals",
+    summary: "Combines fractional parts using a Least Common Multiple (LCM) denominator.",
+    formulaDisplay: "(a/b) ± (c/d) = (a·d ± b·c) / (b·d)",
+    description: "To add or subtract fractions with different denominators, express them over a common denominator (LCM) before performing the arithmetic on the numerators.",
+    meaningOfSymbols: [
+      { symbol: "a, c", meaning: "Numerators (top numbers of the fractions)" },
+      { symbol: "b, d", meaning: "Denominators (bottom numbers of the fractions, b ≠ 0, d ≠ 0)" },
+    ],
+    units: "Fractional representation or reduced ratio",
+    whenToUse: [
+      "Combining portions of a whole quantity (e.g. sharing land, mixing recipes).",
+      "Simplifying algebraic fraction expressions in algebra.",
+    ],
+    conditions: [
+      "Denominators b and d cannot be zero.",
+      "Fractions must be converted to improper fractions if given as mixed numbers.",
+    ],
+    stepByStepGuide: [
+      "Step 1: Find the Least Common Multiple (LCM) of the denominators b and d.",
+      "Step 2: Convert each fraction to an equivalent fraction with the LCM as its denominator.",
+      "Step 3: Add or subtract the numerators while keeping the common denominator.",
+      "Step 4: Simplify the final fraction to its lowest terms or convert to a mixed number.",
+    ],
+    variables: [
+      { symbol: "a", name: "Numerator 1 (a)", defaultValue: 1 },
+      { symbol: "b", name: "Denominator 1 (b)", defaultValue: 3 },
+      { symbol: "c", name: "Numerator 2 (c)", defaultValue: 1 },
+      { symbol: "d", name: "Denominator 2 (d)", defaultValue: 4 },
+    ],
+    targetVariable: "Sum Fraction",
+    calculate: (inputs) => {
+      const a = inputs.a ?? 1;
+      const b = inputs.b || 1;
+      const c = inputs.c ?? 0;
+      const d = inputs.d || 1;
+
+      const num = a * d + c * b;
+      const den = b * d;
+
+      // Simplification via GCD
+      const gcd = (x: number, y: number): number => (y === 0 ? Math.abs(x) : gcd(y, x % y));
+      const common = gcd(num, den);
+      const simpNum = num / common;
+      const simpDen = den / common;
+
+      return {
+        result: parseFloat((simpNum / simpDen).toFixed(4)),
+        unit: `(${simpNum}/${simpDen})`,
+        steps: [
+          `Given: (${a}/${b}) + (${c}/${d})`,
+          `Common denominator (b * d) = ${b} * ${d} = ${den}`,
+          `Convert numerators: (${a} * ${d}) + (${c} * ${b}) = ${a * d} + ${c * b} = ${num}`,
+          `Raw fraction: ${num} / ${den}`,
+          `Simplify by dividing numerator & denominator by GCD (${common}): ${simpNum} / ${simpDen}`,
+        ],
+      };
+    },
+    workedExamples: [
+      {
+        title: "Adding Fractions with Different Denominators",
+        difficulty: "Easy",
+        problem: "Calculate: (1/3) + (1/4)",
+        solutionSteps: [
+          "1. LCM of 3 and 4 is 12.",
+          "2. Convert 1/3 -> 4/12 and 1/4 -> 3/12.",
+          "3. Add numerators: 4 + 3 = 7.",
+          "4. Result: 7/12.",
+        ],
+        finalAnswer: "7/12",
+      },
+    ],
+    practiceQuestions: [
+      {
+        id: "q-frac-1",
+        question: "What is 2/5 + 1/2 in simplest form?",
+        difficulty: "Easy",
+        options: ["9/10", "3/7", "7/10", "4/5"],
+        correctAnswer: "9/10",
+        explanation: "LCM of 5 and 2 is 10. 2/5 = 4/10, 1/2 = 5/10. 4/10 + 5/10 = 9/10.",
+      },
+    ],
+    generateDynamicPractice: (diff = "Easy") => {
+      const den1 = Math.floor(Math.random() * 4) + 2; // 2..5
+      const den2 = Math.floor(Math.random() * 4) + 2; // 2..5
+      const num1 = Math.floor(Math.random() * (den1 - 1)) + 1;
+      const num2 = Math.floor(Math.random() * (den2 - 1)) + 1;
+
+      const totalNum = num1 * den2 + num2 * den1;
+      const totalDen = den1 * den2;
+
+      const gcd = (x: number, y: number): number => (y === 0 ? Math.abs(x) : gcd(y, x % y));
+      const g = gcd(totalNum, totalDen);
+      const correctStr = `${totalNum / g}/${totalDen / g}`;
+
+      return {
+        question: `Calculate: (${num1}/${den1}) + (${num2}/${den2}) in simplest fractional form.`,
+        correctAnswer: correctStr,
+        explanation: `LCM is ${totalDen}. (${num1}×${den2} + ${num2}×${den1}) / ${totalDen} = ${totalNum}/${totalDen} = ${correctStr}.`,
+        solutionSteps: [
+          `1. Find common denominator: ${den1} × ${den2} = ${totalDen}`,
+          `2. Numerator = (${num1}×${den2}) + (${num2}×${den1}) = ${totalNum}`,
+          `3. Simplify fraction to lowest terms: ${correctStr}`,
+        ],
+        difficulty: diff,
+      };
+    },
+    realWorldApplication: "Architects and carpenters calculate total wood dimensions when combining fractional inch or meter timber specifications.",
+    prerequisiteIds: ["bodmas-order-of-operations"],
+    relatedFormulaIds: ["percentage-change", "ratio-sharing"],
+  },
+
+  // 3. Percentage Change Formula
+  {
+    id: "percentage-change",
+    title: "Percentage Increase & Decrease",
+    category: "Mathematics",
+    subject: "Mathematics",
+    level: "JHS",
+    topic: "Percentages & Financial Prep",
+    summary: "Measures relative change between an initial value and a final value.",
+    formulaDisplay: "Percentage Change = ((Final Value - Initial Value) / Initial Value) × 100%",
+    description: "Quantifies growth or reduction relative to the original starting amount. A positive value indicates percentage increase; a negative value indicates percentage decrease.",
+    meaningOfSymbols: [
+      { symbol: "V_i", meaning: "Initial (original) value" },
+      { symbol: "V_f", meaning: "Final (new) value" },
+    ],
+    units: "Percentage (%)",
+    whenToUse: [
+      "Calculating inflation rate, price hikes, population growth, or exam score improvements.",
+      "Determining profit/loss percentage in business.",
+    ],
+    conditions: [
+      "Initial value (V_i) must never be zero.",
+    ],
+    stepByStepGuide: [
+      "Step 1: Calculate the absolute change = Final Value - Initial Value.",
+      "Step 2: Divide the change by the Initial Value.",
+      "Step 3: Multiply the result by 100 to convert to a percentage.",
+    ],
+    variables: [
+      { symbol: "Vi", name: "Initial Value (V_i)", defaultValue: 50 },
+      { symbol: "Vf", name: "Final Value (V_f)", defaultValue: 65 },
+    ],
+    targetVariable: "Percentage Change (%)",
+    calculate: (inputs) => {
+      const Vi = inputs.Vi || 1;
+      const Vf = inputs.Vf ?? 0;
+      const diff = Vf - Vi;
+      const pct = (diff / Vi) * 100;
+      return {
+        result: parseFloat(pct.toFixed(2)),
+        unit: "%",
+        steps: [
+          `Absolute change = Final (${Vf}) - Initial (${Vi}) = ${diff}`,
+          `Relative change = ${diff} / ${Vi} = ${(diff / Vi).toFixed(4)}`,
+          `Multiply by 100% = ${(diff / Vi).toFixed(4)} × 100 = ${pct.toFixed(2)}%`,
+          `Conclusion: ${pct >= 0 ? "Increase" : "Decrease"} of ${Math.abs(pct).toFixed(2)}%`,
+        ],
+      };
+    },
+    workedExamples: [
+      {
+        title: "Calculating Price Increase Percentage",
+        difficulty: "Easy",
+        problem: "A textbook price increases from GHS 80 to GHS 100. Find the percentage increase.",
+        solutionSteps: [
+          "1. Initial value = 80, Final value = 100.",
+          "2. Difference = 100 - 80 = 20 GHS.",
+          "3. Divide by initial: 20 / 80 = 0.25.",
+          "4. Multiply by 100: 0.25 × 100 = 25%.",
+        ],
+        finalAnswer: "25% increase",
+      },
+    ],
+    practiceQuestions: [
+      {
+        id: "q-pct-1",
+        question: "If a school enrollment drops from 500 students to 450 students, what is the percentage decrease?",
+        difficulty: "Easy",
+        options: ["10%", "5%", "11.1%", "12%"],
+        correctAnswer: "10%",
+        explanation: "Decrease = 500 - 450 = 50. Percentage decrease = (50 / 500) × 100 = 10%.",
+      },
+    ],
+    generateDynamicPractice: (diff = "Easy") => {
+      const initial = Math.floor(Math.random() * 8 + 2) * 50; // 100..500
+      const mult = diff === "Easy" ? 1.2 : 1.35;
+      const finalVal = Math.round(initial * mult);
+      const pct = (((finalVal - initial) / initial) * 100).toFixed(1);
+
+      return {
+        question: `A store item increases in price from GHS ${initial} to GHS ${finalVal}. What is the percentage increase?`,
+        correctAnswer: `${pct}%`,
+        explanation: `Change = ${finalVal} - ${initial} = ${finalVal - initial}. Percentage = (${finalVal - initial}/${initial}) × 100 = ${pct}%.`,
+        solutionSteps: [
+          `Change = GHS ${finalVal} - GHS ${initial} = GHS ${finalVal - initial}`,
+          `Divide by initial: ${finalVal - initial} / ${initial} = ${((finalVal - initial) / initial).toFixed(4)}`,
+          `Multiply by 100: ${pct}%`,
+        ],
+        difficulty: diff,
+      };
+    },
+    realWorldApplication: "Economists track annual consumer price index (CPI) inflation rates using the percentage change formula.",
+    prerequisiteIds: ["fractions-addition"],
+    relatedFormulaIds: ["simple-interest", "compound-interest"],
+  },
+
+  // 4. Laws of Indices (Powers) - JHS & SHS Level-Aware
+  {
+    id: "laws-of-indices",
+    title: "Laws of Indices & Exponents",
+    category: "Mathematics",
+    subject: "Mathematics",
+    level: "Both",
+    topic: "Powers & Roots",
+    summary: "Rules governing operations on terms sharing the same exponential base.",
+    formulaDisplay: "aᵐ × aⁿ = aᵐ⁺ⁿ  |  aᵐ ÷ aⁿ = aᵐ⁻ⁿ  |  (aᵐ)ⁿ = aᵐⁿ  |  a⁰ = 1",
+    description: "Indices simplify expressions involving repeated multiplication. Knowing index rules allows rapid manipulation of algebraic equations.",
+    meaningOfSymbols: [
+      { symbol: "a", meaning: "Base number (a ≠ 0)" },
+      { symbol: "m, n", meaning: "Exponents or powers" },
+    ],
+    units: "Dimensionless exponential representation",
+    whenToUse: [
+      "Simplifying products, quotients, and powers of algebraic terms.",
+      "Solving exponential equations where bases can be matched.",
+    ],
+    conditions: [
+      "Base 'a' must be non-zero when raised to non-positive exponents.",
+      "Bases must be identical to combine exponents via multiplication or division.",
+    ],
+    stepByStepGuide: [
+      "Rule 1 (Multiplication): Add powers when multiplying identical bases: aᵐ × aⁿ = aᵐ⁺ⁿ.",
+      "Rule 2 (Division): Subtract powers when dividing identical bases: aᵐ ÷ aⁿ = aᵐ⁻ⁿ.",
+      "Rule 3 (Power of Power): Multiply powers when raising a power: (aᵐ)ⁿ = aᵐⁿ.",
+      "Rule 4 (Zero Power): Any non-zero number raised to power 0 equals 1: a⁰ = 1.",
+    ],
+    variables: [
+      { symbol: "a", name: "Base (a)", defaultValue: 2 },
+      { symbol: "m", name: "Power m", defaultValue: 3 },
+      { symbol: "n", name: "Power n", defaultValue: 4 },
+    ],
+    targetVariable: "Evaluated Result",
+    calculate: (inputs) => {
+      const a = inputs.a || 1;
+      const m = inputs.m ?? 0;
+      const n = inputs.n ?? 0;
+
+      const productPower = m + n;
+      const resultVal = Math.pow(a, productPower);
+
+      return {
+        result: resultVal,
+        unit: `(${a}^${productPower})`,
+        steps: [
+          `Base a = ${a}, m = ${m}, n = ${n}`,
+          `Multiplication Law: ${a}^${m} × ${a}^${n} = ${a}^(${m} + ${n}) = ${a}^${productPower}`,
+          `Evaluated value: ${a}^${productPower} = ${resultVal}`,
+        ],
+      };
+    },
+    workedExamples: [
+      {
+        title: "Simplifying Products of Indices",
+        difficulty: "Easy",
+        problem: "Simplify: 2³ × 2⁴",
+        solutionSteps: [
+          "1. Bases are identical (2).",
+          "2. Apply multiplication rule: add powers -> 3 + 4 = 7.",
+          "3. Expression becomes 2⁷.",
+          "4. Evaluate 2⁷ = 128.",
+        ],
+        finalAnswer: "2⁷ = 128",
+      },
+      {
+        title: "Advanced Exponential Equation (SHS Level)",
+        difficulty: "Medium",
+        problem: "Solve for x: 3^(2x - 1) = 27",
+        solutionSteps: [
+          "1. Express 27 with base 3: 27 = 3³.",
+          "2. Equation: 3^(2x - 1) = 3³.",
+          "3. Equate exponents: 2x - 1 = 3.",
+          "4. Solve: 2x = 4 -> x = 2.",
+        ],
+        finalAnswer: "x = 2",
+      },
+    ],
+    practiceQuestions: [
+      {
+        id: "q-ind-1",
+        question: "What is the simplified value of (5³) ÷ (5⁵)?",
+        difficulty: "Easy",
+        options: ["1/25", "25", "-25", "1/5"],
+        correctAnswer: "1/25",
+        explanation: "5^(3 - 5) = 5⁻² = 1 / (5²) = 1/25.",
+      },
+    ],
+    realWorldApplication: "Computer memory architectures (RAM sizes like 2GB, 4GB, 8GB, 16GB, 32GB) follow binary exponential power laws.",
+    prerequisiteIds: ["bodmas-order-of-operations"],
+    relatedFormulaIds: ["surds-simplification", "quadratic-formula"],
+  },
+
+  // 5. Surds & Square Roots (SHS Level)
+  {
+    id: "surds-simplification",
+    title: "Surds & Square Root Rationalization",
+    category: "Mathematics",
+    subject: "Mathematics",
+    level: "SHS",
+    topic: "Roots & Real Numbers",
+    summary: "Simplifies irrational square roots and rationalizes fractional denominators.",
+    formulaDisplay: "√(a × b) = √a × √b  |  Rationalize: (1 / √a) = (√a / a)",
+    description: "Surds are irrational roots of numbers that cannot be expressed as exact integers or fractions. Simplifying surds requires factoring out perfect square numbers.",
+    meaningOfSymbols: [
+      { symbol: "a, b", meaning: "Non-negative real numbers" },
+      { symbol: "√a", meaning: "Principal square root of a" },
+    ],
+    units: "Irrational radical format",
+    whenToUse: [
+      "Simplifying exact square root answers in geometry and trigonometry without decimal rounding.",
+      "Rationalizing denominators containing radical roots.",
+    ],
+    conditions: [
+      "Values under square roots must be non-negative.",
+      "A denominator is rationalized by multiplying numerator and denominator by the conjugate surd.",
+    ],
+    stepByStepGuide: [
+      "Step 1: Factor the number under the radical into a perfect square × remaining factor.",
+      "Step 2: Extract the square root of the perfect square integer.",
+      "Step 3: Keep the remaining non-square factor inside the radical sign.",
+    ],
+    workedExamples: [
+      {
+        title: "Simplifying a Surd",
+        difficulty: "Easy",
+        problem: "Simplify √72 into its simplest surd form.",
+        solutionSteps: [
+          "1. Identify highest perfect square factor of 72: 36 × 2 = 72.",
+          "2. Apply radical product rule: √72 = √(36 × 2) = √36 × √2.",
+          "3. Evaluate √36 = 6.",
+          "4. Result: 6√2.",
+        ],
+        finalAnswer: "6√2",
+      },
+    ],
+    practiceQuestions: [
+      {
+        id: "q-surd-1",
+        question: "What is √50 in simplest surd form?",
+        difficulty: "Easy",
+        options: ["5√2", "2√5", "25√2", "10√5"],
+        correctAnswer: "5√2",
+        explanation: "√50 = √(25 × 2) = √25 × √2 = 5√2.",
+      },
+    ],
+    realWorldApplication: "Electrical engineering phasor calculations and structural engineering diagonal stress calculations rely on exact surd representations.",
+    prerequisiteIds: ["laws-of-indices"],
+    relatedFormulaIds: ["pythagorean-theorem", "quadratic-formula"],
+  },
+
+  // 6. Linear Equations Solver (JHS & SHS Level)
+  {
+    id: "linear-equation-solver",
+    title: "Linear Equations in One Variable",
+    category: "Mathematics",
+    subject: "Mathematics",
+    level: "JHS",
+    topic: "Algebra & Equations",
+    summary: "Finds the unknown variable x in equations of the form ax + b = c.",
+    formulaDisplay: "ax + b = c  =>  x = (c - b) / a",
+    description: "Linear equations represent first-degree relationships where the highest power of x is 1. Solving involves isolating variable x through inverse arithmetic operations.",
+    meaningOfSymbols: [
+      { symbol: "a", meaning: "Coefficient of x (a ≠ 0)" },
+      { symbol: "b", meaning: "Constant added to left side" },
+      { symbol: "c", meaning: "Target constant on right side" },
+      { symbol: "x", meaning: "Unknown variable to isolate" },
+    ],
+    units: "Unit of variable x",
+    whenToUse: [
+      "Solving word problems involving unknown quantities, cost calculations, or age comparisons.",
+    ],
+    conditions: [
+      "Coefficient 'a' cannot be zero.",
+    ],
+    stepByStepGuide: [
+      "Step 1: Subtract constant b from both sides: ax = c - b.",
+      "Step 2: Divide both sides by coefficient a: x = (c - b) / a.",
+      "Step 3: Substitute the value of x back into the original equation to check correctness.",
+    ],
+    variables: [
+      { symbol: "a", name: "Coefficient (a)", defaultValue: 3 },
+      { symbol: "b", name: "Constant (b)", defaultValue: 7 },
+      { symbol: "c", name: "Right constant (c)", defaultValue: 22 },
+    ],
+    targetVariable: "x",
+    calculate: (inputs) => {
+      const a = inputs.a || 1;
+      const b = inputs.b ?? 0;
+      const c = inputs.c ?? 0;
+
+      const x = (c - b) / a;
+
+      return {
+        result: parseFloat(x.toFixed(4)),
+        unit: "",
+        steps: [
+          `Equation: ${a}x + ${b} = ${c}`,
+          `Subtract ${b} from both sides: ${a}x = ${c} - ${b} = ${c - b}`,
+          `Divide by ${a}: x = ${c - b} / ${a} = ${x.toFixed(4)}`,
+        ],
+      };
+    },
+    workedExamples: [
+      {
+        title: "Solving a Basic Linear Equation",
+        difficulty: "Easy",
+        problem: "Solve for x: 4x - 5 = 19",
+        solutionSteps: [
+          "1. Add 5 to both sides: 4x = 19 + 5 = 24.",
+          "2. Divide by 4: x = 24 / 4 = 6.",
+        ],
+        finalAnswer: "x = 6",
+      },
+    ],
+    practiceQuestions: [
+      {
+        id: "q-lin-1",
+        question: "What is x if 5x + 10 = 35?",
+        difficulty: "Easy",
+        options: ["5", "7", "6", "8"],
+        correctAnswer: "5",
+        explanation: "5x = 35 - 10 = 25 -> x = 25 / 5 = 5.",
+      },
+    ],
+    generateDynamicPractice: (diff = "Easy") => {
+      const a = Math.floor(Math.random() * 5) + 2; // 2..6
+      const xTrue = Math.floor(Math.random() * 8) + 1; // 1..8
+      const b = Math.floor(Math.random() * 10) + 1;
+      const c = a * xTrue + b;
+
+      return {
+        question: `Solve for x in the equation: ${a}x + ${b} = ${c}`,
+        correctAnswer: xTrue.toString(),
+        explanation: `Subtract ${b}: ${a}x = ${c - b}. Divide by ${a}: x = ${xTrue}.`,
+        solutionSteps: [
+          `1. Subtract ${b} from both sides: ${a}x = ${c} - ${b} = ${c - b}`,
+          `2. Divide by ${a}: x = ${c - b} / ${a} = ${xTrue}`,
+        ],
+        difficulty: diff,
+      };
+    },
+    realWorldApplication: "Setting target sales figures, adjusting speed-distance parameters, and balancing chemistry equations use linear equations.",
+    prerequisiteIds: ["bodmas-order-of-operations"],
+    relatedFormulaIds: ["simultaneous-equations", "quadratic-formula-jhs"],
+  },
+
+  // 7. Simultaneous Linear Equations (JHS & SHS Level)
+  {
+    id: "simultaneous-equations",
+    title: "Simultaneous Linear Equations (2 Variables)",
+    category: "Mathematics",
+    subject: "Mathematics",
+    level: "Both",
+    topic: "Algebra & Equations",
+    summary: "Solves two linear equations with two unknown variables (x and y).",
+    formulaDisplay: "a₁x + b₁y = c₁  &  a₂x + b₂y = c₂",
+    description: "Simultaneous equations represent two lines on a Cartesian plane. The solution (x, y) corresponds to their point of intersection.",
+    meaningOfSymbols: [
+      { symbol: "a₁, b₁, c₁", meaning: "Coefficients and constant of Equation 1" },
+      { symbol: "a₂, b₂, c₂", meaning: "Coefficients and constant of Equation 2" },
+      { symbol: "x, y", meaning: "Unknown variables to be solved" },
+    ],
+    units: "Coordinates (x, y)",
+    whenToUse: [
+      "Determining break-even pricing when two competing cost lines cross.",
+      "Solving word problems with two unknowns (e.g., ticket prices for adults vs children).",
+    ],
+    conditions: [
+      "Determinant Δ = (a₁b₂ - a₂b₁) must not equal zero (lines must not be parallel).",
+    ],
+    stepByStepGuide: [
+      "Method 1 (Elimination): Multiply equations so one variable has equal coefficients, then subtract equations.",
+      "Method 2 (Substitution): Express x in terms of y from Eq 1 and substitute into Eq 2.",
+      "Method 3 (Matrix / Cramer's Rule): Compute x = (c₁b₂ - c₂b₁) / Δ and y = (a₁c₂ - a₂c₁) / Δ.",
+    ],
+    variables: [
+      { symbol: "a1", name: "a1 (Eq 1 x-coeff)", defaultValue: 2 },
+      { symbol: "b1", name: "b1 (Eq 1 y-coeff)", defaultValue: 3 },
+      { symbol: "c1", name: "c1 (Eq 1 Constant)", defaultValue: 12 },
+      { symbol: "a2", name: "a2 (Eq 2 x-coeff)", defaultValue: 1 },
+      { symbol: "b2", name: "b2 (Eq 2 y-coeff)", defaultValue: -1 },
+      { symbol: "c2", name: "c2 (Eq 2 Constant)", defaultValue: 1 },
+    ],
+    targetVariable: "(x, y)",
+    calculate: (inputs) => {
+      const a1 = inputs.a1 ?? 2;
+      const b1 = inputs.b1 ?? 3;
+      const c1 = inputs.c1 ?? 12;
+      const a2 = inputs.a2 ?? 1;
+      const b2 = inputs.b2 ?? -1;
+      const c2 = inputs.c2 ?? 1;
+
+      const det = a1 * b2 - a2 * b1;
+      if (det === 0) {
+        return {
+          result: 0,
+          unit: "No unique solution (Parallel lines)",
+          steps: ["Determinant Δ = (a1*b2 - a2*b1) = 0. The system has parallel or identical lines."],
+        };
+      }
+
+      const x = (c1 * b2 - c2 * b1) / det;
+      const y = (a1 * c2 - a2 * c1) / det;
+
+      return {
+        result: parseFloat(x.toFixed(2)),
+        unit: `, y = ${y.toFixed(2)}`,
+        steps: [
+          `Determinant Δ = (${a1}×${b2}) - (${a2}×${b1}) = ${det}`,
+          `Solve x = (${c1}×${b2} - ${c2}×${b1}) / ${det} = ${x.toFixed(2)}`,
+          `Solve y = (${a1}×${c2} - ${a2}×${c1}) / ${det} = ${y.toFixed(2)}`,
+          `Solution Point: (x = ${x.toFixed(2)}, y = ${y.toFixed(2)})`,
+        ],
+      };
+    },
+    workedExamples: [
+      {
+        title: "Solving via Elimination",
+        difficulty: "Easy",
+        problem: "Solve: 2x + y = 7 and x - y = 2",
+        solutionSteps: [
+          "1. Add both equations to eliminate y: (2x + x) + (y - y) = 7 + 2.",
+          "2. 3x = 9 -> x = 3.",
+          "3. Substitute x = 3 into 2nd equation: 3 - y = 2 -> y = 1.",
+        ],
+        finalAnswer: "x = 3, y = 1",
+      },
+    ],
+    practiceQuestions: [
+      {
+        id: "q-sim-1",
+        question: "What is y if x + y = 10 and x - y = 4?",
+        difficulty: "Easy",
+        options: ["3", "7", "4", "5"],
+        correctAnswer: "3",
+        explanation: "Subtract 2nd eq from 1st: (x+y) - (x-y) = 10 - 4 -> 2y = 6 -> y = 3.",
+      },
+    ],
+    realWorldApplication: "Business supply & demand equilibrium analysis computes market-clearing price and volume using simultaneous linear equations.",
+    prerequisiteIds: ["linear-equation-solver"],
+    relatedFormulaIds: ["quadratic-formula"],
+  },
+
+  // 8. Quadratic Equations - Introductory (JHS Level)
+  {
+    id: "quadratic-formula-jhs",
+    title: "Quadratic Equations (Introductory Factorization - JHS)",
+    category: "Mathematics",
+    subject: "Mathematics",
+    level: "JHS",
+    topic: "Algebra & Polynomials",
+    summary: "Introductory resolution of quadratic equations by factoring into linear binomials.",
+    formulaDisplay: "x² + (p + q)x + pq = 0  =>  (x + p)(x + q) = 0  =>  x = -p or x = -q",
+    description: "Introductory treatment at JHS level focuses on finding two factors that multiply to give constant term c and add up to coefficient b.",
+    meaningOfSymbols: [
+      { symbol: "b", meaning: "Sum of factors (p + q)" },
+      { symbol: "c", meaning: "Product of factors (p × q)" },
+      { symbol: "x", meaning: "Variable roots" },
+    ],
+    units: "Roots of equation",
+    whenToUse: [
+      "Solving simple quadratic equations where coefficients are small integers.",
+    ],
+    conditions: [
+      "Discriminant b² - 4ac must yield a perfect square integer for integer factorization.",
+    ],
+    stepByStepGuide: [
+      "Step 1: Write equation in standard form: x² + bx + c = 0.",
+      "Step 2: Find two numbers p and q such that p × q = c and p + q = b.",
+      "Step 3: Rewrite equation as (x + p)(x + q) = 0.",
+      "Step 4: Apply zero-product property: x + p = 0 or x + q = 0.",
+    ],
+    workedExamples: [
+      {
+        title: "Solving by Factorization",
+        difficulty: "Easy",
+        problem: "Solve x² - 5x + 6 = 0 using factorization.",
+        solutionSteps: [
+          "1. Find two numbers that multiply to +6 and add to -5.",
+          "2. Factors are -2 and -3 (since -2 × -3 = +6 and -2 + -3 = -5).",
+          "3. Factorized form: (x - 2)(x - 3) = 0.",
+          "4. Roots: x = 2 or x = 3.",
+        ],
+        finalAnswer: "x = 2 or x = 3",
+      },
+    ],
+    practiceQuestions: [
+      {
+        id: "q-quad-jhs-1",
+        question: "What are the roots of x² - 7x + 12 = 0?",
+        difficulty: "Easy",
+        options: ["x = 3 or x = 4", "x = -3 or x = -4", "x = 2 or x = 6", "x = 1 or x = 12"],
+        correctAnswer: "x = 3 or x = 4",
+        explanation: "-3 × -4 = 12 and -3 + -4 = -7. So (x-3)(x-4) = 0 -> x = 3, 4.",
+      },
+    ],
+    realWorldApplication: "Calculating maximum projectile heights in basic physics sports trajectory problems.",
+    prerequisiteIds: ["linear-equation-solver"],
+    relatedFormulaIds: ["quadratic-formula"],
+  },
+
+  // 9. Quadratic Formula - Advanced (SHS Level)
   {
     id: "quadratic-formula",
-    title: "Quadratic Formula",
+    title: "Quadratic Formula & Discriminant Analysis (SHS)",
     category: "Mathematics",
+    subject: "Mathematics",
     level: "SHS",
     topic: "Algebra & Polynomials",
-    summary: "Solves quadratic equations of the form ax² + bx + c = 0.",
+    summary: "General solution for any quadratic equation ax² + bx + c = 0 using discriminant Δ.",
     formulaLatex: "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}",
     formulaDisplay: "x = (-b ± √(b² - 4ac)) / (2a)",
-    description: "Used to find the roots (solutions) of any quadratic equation given real coefficients a, b, and c.",
+    description: "Advanced SHS treatment covers non-factorizable equations, discriminant nature of roots (real, equal, complex), and graphical vertex analysis.",
+    meaningOfSymbols: [
+      { symbol: "a", meaning: "Coefficient of x² (a ≠ 0)", unit: "" },
+      { symbol: "b", meaning: "Coefficient of x", unit: "" },
+      { symbol: "c", meaning: "Constant term", unit: "" },
+      { symbol: "Δ = b² - 4ac", meaning: "Discriminant (determines nature of roots)" },
+    ],
+    units: "Numerical roots",
+    whenToUse: [
+      "Solving any quadratic equation when simple factorization is difficult or impossible.",
+      "Analyzing projectile trajectory impact points.",
+    ],
+    conditions: [
+      "Coefficient 'a' cannot be zero.",
+      "If Δ > 0: two distinct real roots.",
+      "If Δ = 0: two equal real roots.",
+      "If Δ < 0: complex conjugate roots.",
+    ],
+    stepByStepGuide: [
+      "Step 1: Identify coefficients a, b, and c from standard form ax² + bx + c = 0.",
+      "Step 2: Calculate discriminant Δ = b² - 4ac.",
+      "Step 3: Substitute values into formula x = (-b ± √Δ) / (2a).",
+      "Step 4: Evaluate both positive (+) and negative (-) root branches.",
+    ],
     variables: [
       { symbol: "a", name: "Coefficient a (x²)", defaultValue: 1 },
       { symbol: "b", name: "Coefficient b (x)", defaultValue: -5 },
@@ -139,35 +969,154 @@ export const FORMULAS_DATA: FormulaItem[] = [
     },
     workedExamples: [
       {
-        problem: "Solve x² - 5x + 6 = 0 for x.",
+        title: "Standard Quadratic Formula Resolution",
+        difficulty: "Easy",
+        problem: "Solve 2x² - 8x + 6 = 0 using the quadratic formula.",
         solutionSteps: [
-          "Identify a = 1, b = -5, c = 6",
-          "Δ = (-5)² - 4(1)(6) = 25 - 24 = 1",
-          "x₁ = (-(-5) + √1) / (2 * 1) = (5 + 1) / 2 = 3",
-          "x₂ = (-(-5) - √1) / (2 * 1) = (5 - 1) / 2 = 2",
+          "a = 2, b = -8, c = 6",
+          "Δ = (-8)² - 4(2)(6) = 64 - 48 = 16",
+          "x₁ = (-(-8) + √16) / (2 * 2) = (8 + 4) / 4 = 3",
+          "x₂ = (-(-8) - √16) / (2 * 2) = (8 - 4) / 4 = 1",
         ],
-        finalAnswer: "x = 3 or x = 2",
+        finalAnswer: "x = 3 or x = 1",
       },
     ],
     practiceQuestions: [
       {
         id: "q-quad-1",
-        question: "What are the roots of 2x² - 8x + 6 = 0?",
-        options: ["x = 1 or x = 3", "x = -1 or x = -3", "x = 2 or x = 4", "x = 0 or x = 3"],
-        correctAnswer: "x = 1 or x = 3",
-        explanation: "Divide by 2: x² - 4x + 3 = 0 -> (x-1)(x-3) = 0 -> x = 1, 3.",
+        question: "What are the roots of x² - 6x + 8 = 0?",
+        difficulty: "Easy",
+        options: ["x = 4 or x = 2", "x = -4 or x = -2", "x = 8 or x = 1", "x = 0 or x = 6"],
+        correctAnswer: "x = 4 or x = 2",
+        explanation: "Δ = 36 - 32 = 4. x = (6 ± 2)/2 -> x = 4, 2.",
       },
     ],
+    realWorldApplication: "Architects calculate parabolic bridge arches and civil engineers design highway curves using quadratic equations.",
+    prerequisiteIds: ["quadratic-formula-jhs"],
+    relatedFormulaIds: ["simultaneous-equations", "surds-simplification"],
   },
+
+  // 10. Circle Area & Circumference (Mensuration)
+  {
+    id: "circle-area-circumference",
+    title: "Circle Area & Circumference",
+    category: "Geometry & Trigonometry",
+    subject: "Mathematics",
+    level: "Both",
+    topic: "Mensuration & Geometry",
+    summary: "Calculates the area enclosed by a circle and its perimeter (circumference).",
+    formulaDisplay: "Area A = πr²  |  Circumference C = 2πr = πd",
+    description: "Relates radius r or diameter d of a circle to its surface area and perimeter using mathematical constant π (≈ 3.14159 or 22/7).",
+    meaningOfSymbols: [
+      { symbol: "r", meaning: "Radius of circle (r = d / 2)", unit: "cm, m" },
+      { symbol: "d", meaning: "Diameter of circle", unit: "cm, m" },
+      { symbol: "π", meaning: "Pi constant (≈ 22/7 or 3.14159)" },
+    ],
+    units: "Area: cm² / m² | Circumference: cm / m",
+    whenToUse: [
+      "Determining surface area of circular pipes, boreholes, water tanks, or circular farmland.",
+    ],
+    conditions: [
+      "Radius r must be non-negative.",
+    ],
+    stepByStepGuide: [
+      "Step 1: Identify radius r (if diameter d is given, divide d by 2).",
+      "Step 2: To calculate Area: Square radius (r²) and multiply by π.",
+      "Step 3: To calculate Circumference: Multiply radius by 2 and then by π.",
+    ],
+    variables: [
+      { symbol: "r", name: "Radius (r)", defaultValue: 7, unit: "cm" },
+    ],
+    targetVariable: "Area A",
+    calculate: (inputs) => {
+      const r = inputs.r ?? 0;
+      const area = Math.PI * r * r;
+      const circ = 2 * Math.PI * r;
+
+      return {
+        result: parseFloat(area.toFixed(2)),
+        unit: `cm² (Circumference = ${circ.toFixed(2)} cm)`,
+        steps: [
+          `Given radius r = ${r} cm`,
+          `Area A = π * r² = π * (${r})² = π * ${r * r} = ${area.toFixed(2)} cm²`,
+          `Circumference C = 2 * π * r = 2 * π * ${r} = ${circ.toFixed(2)} cm`,
+        ],
+      };
+    },
+    workedExamples: [
+      {
+        title: "Calculating Circle Area and Perimeter",
+        difficulty: "Easy",
+        problem: "Find the area and circumference of a circle with radius 14 cm (taking π = 22/7).",
+        solutionSteps: [
+          "1. Radius r = 14 cm.",
+          "2. Area A = (22/7) × 14 × 14 = 22 × 2 × 14 = 616 cm².",
+          "3. Circumference C = 2 × (22/7) × 14 = 2 × 22 × 2 = 88 cm.",
+        ],
+        finalAnswer: "Area = 616 cm², Circumference = 88 cm",
+      },
+    ],
+    practiceQuestions: [
+      {
+        id: "q-circ-1",
+        question: "What is the area of a circle with diameter 10 cm (taking π = 3.14)?",
+        difficulty: "Easy",
+        options: ["78.5 cm²", "314 cm²", "31.4 cm²", "157 cm²"],
+        correctAnswer: "78.5 cm²",
+        explanation: "Radius r = 10 / 2 = 5 cm. Area = 3.14 × 5² = 3.14 × 25 = 78.5 cm².",
+      },
+    ],
+    generateDynamicPractice: (diff = "Easy") => {
+      const rVal = (Math.floor(Math.random() * 6) + 1) * 7; // 7, 14, 21, 28...
+      const expectedArea = (22 / 7) * rVal * rVal;
+
+      return {
+        question: `Calculate the area of a circular water tank top with radius r = ${rVal} m (take π = 22/7).`,
+        correctAnswer: `${expectedArea} m²`,
+        explanation: `Area = (22/7) × ${rVal}² = ${expectedArea} m².`,
+        solutionSteps: [
+          `Formula: A = π × r²`,
+          `Substitute: A = (22/7) × ${rVal} × ${rVal}`,
+          `Result: ${expectedArea} m²`,
+        ],
+        difficulty: diff,
+      };
+    },
+    realWorldApplication: "Civil engineers calculate land area for circular roundabouts and volume capacity of cylindrical oil silos.",
+    prerequisiteIds: ["bodmas-order-of-operations"],
+    relatedFormulaIds: ["cylinder-volume", "pythagorean-theorem"],
+  },
+
+  // 11. Pythagorean Theorem
   {
     id: "pythagorean-theorem",
     title: "Pythagorean Theorem",
     category: "Geometry & Trigonometry",
+    subject: "Mathematics",
     level: "Both",
     topic: "Right-Angled Triangles",
     summary: "Relates the length of sides in a right-angled triangle.",
     formulaDisplay: "a² + b² = c²  =>  c = √(a² + b²)",
     description: "In any right-angled triangle, the square of the hypotenuse (c) is equal to the sum of the squares of the other two sides (a and b).",
+    meaningOfSymbols: [
+      { symbol: "a", meaning: "Opposite or adjacent side leg", unit: "cm, m" },
+      { symbol: "b", meaning: "Adjacent or opposite side leg", unit: "cm, m" },
+      { symbol: "c", meaning: "Hypotenuse (longest side opposite 90° angle)", unit: "cm, m" },
+    ],
+    units: "Linear units (cm, m)",
+    whenToUse: [
+      "Calculating missing side lengths in right-angled triangles.",
+      "Finding shortest straight-line distance (displacement) between two coordinate points.",
+    ],
+    conditions: [
+      "Triangle MUST contain one 90° right angle.",
+    ],
+    stepByStepGuide: [
+      "Step 1: Identify hypotenuse c (side facing right angle).",
+      "Step 2: Square both leg lengths: a² and b².",
+      "Step 3: Add squares together: a² + b².",
+      "Step 4: Take the square root of the sum to find hypotenuse c.",
+    ],
     variables: [
       { symbol: "a", name: "Side A", defaultValue: 3, unit: "cm" },
       { symbol: "b", name: "Side B", defaultValue: 4, unit: "cm" },
@@ -191,6 +1140,8 @@ export const FORMULAS_DATA: FormulaItem[] = [
     },
     workedExamples: [
       {
+        title: "Finding the Hypotenuse",
+        difficulty: "Easy",
         problem: "Find the hypotenuse of a right triangle with legs 6 cm and 8 cm.",
         solutionSteps: [
           "a = 6, b = 8",
@@ -204,21 +1155,210 @@ export const FORMULAS_DATA: FormulaItem[] = [
       {
         id: "q-pyth-1",
         question: "If a = 5 cm and c = 13 cm, what is side b?",
+        difficulty: "Easy",
         options: ["12 cm", "8 cm", "10 cm", "14 cm"],
         correctAnswer: "12 cm",
         explanation: "b = √(c² - a²) = √(169 - 25) = √144 = 12 cm.",
       },
     ],
+    generateDynamicPractice: (diff = "Easy") => {
+      const mult = Math.floor(Math.random() * 4) + 1;
+      const a = 3 * mult;
+      const b = 4 * mult;
+      const c = 5 * mult;
+
+      return {
+        question: `Find the hypotenuse length of a right triangle with perpendicular sides a = ${a} cm and b = ${b} cm.`,
+        correctAnswer: `${c} cm`,
+        explanation: `c = √(${a}² + ${b}²) = √(${a * a} + ${b * b}) = √${c * c} = ${c} cm.`,
+        solutionSteps: [
+          `a² = ${a * a}, b² = ${b * b}`,
+          `a² + b² = ${a * a + b * b}`,
+          `c = √${c * c} = ${c} cm`,
+        ],
+        difficulty: diff,
+      };
+    },
+    realWorldApplication: "Navigation GPS positioning and roof truss construction use Pythagorean distances.",
+    prerequisiteIds: ["surds-simplification"],
+    relatedFormulaIds: ["trig-soh-cah-toa", "coordinate-distance"],
   },
+
+  // 12. Trigonometry - SOH CAH TOA (JHS & SHS Level)
+  {
+    id: "trig-soh-cah-toa",
+    title: "Trigonometric Ratios (SOH CAH TOA)",
+    category: "Geometry & Trigonometry",
+    subject: "Mathematics",
+    level: "Both",
+    topic: "Trigonometry",
+    summary: "Relates angles to side length ratios in right-angled triangles.",
+    formulaDisplay: "sin θ = Opp / Hyp  |  cos θ = Adj / Hyp  |  tan θ = Opp / Adj",
+    description: "Trigonometric ratios connect internal angles of a right triangle with the lengths of its Opposite, Adjacent, and Hypotenuse sides.",
+    meaningOfSymbols: [
+      { symbol: "θ", meaning: "Reference angle in degrees", unit: "°" },
+      { symbol: "Opp", meaning: "Opposite side to angle θ", unit: "cm, m" },
+      { symbol: "Adj", meaning: "Adjacent side next to angle θ", unit: "cm, m" },
+      { symbol: "Hyp", meaning: "Hypotenuse side", unit: "cm, m" },
+    ],
+    units: "Dimensionless ratios or angles in degrees (°)",
+    whenToUse: [
+      "Calculating height of buildings or trees using angle of elevation.",
+      "Finding unknown angles when two triangle sides are known.",
+    ],
+    conditions: [
+      "Applies directly to right-angled triangles.",
+    ],
+    stepByStepGuide: [
+      "Step 1: Identify reference angle θ.",
+      "Step 2: Label the three sides: Hypotenuse (longest), Opposite (facing angle θ), and Adjacent (touching angle θ).",
+      "Step 3: Select appropriate ratio: SOH (sin), CAH (cos), or TOA (tan).",
+      "Step 4: Solve algebraic equation for unknown variable.",
+    ],
+    workedExamples: [
+      {
+        title: "Finding Height via Angle of Elevation",
+        difficulty: "Easy",
+        problem: "A ladder inclined at 60° reaches a vertical wall. If ladder length is 10 m, find wall height.",
+        solutionSteps: [
+          "1. Angle θ = 60°, Hypotenuse = 10 m, Wall = Opposite side.",
+          "2. Apply sin θ = Opp / Hyp => sin 60° = Height / 10.",
+          "3. sin 60° ≈ 0.8660.",
+          "4. Height = 10 × 0.8660 = 8.66 m.",
+        ],
+        finalAnswer: "8.66 m",
+      },
+    ],
+    practiceQuestions: [
+      {
+        id: "q-trig-1",
+        question: "If tan θ = 1, what is angle θ in degrees?",
+        difficulty: "Easy",
+        options: ["45°", "30°", "60°", "90°"],
+        correctAnswer: "45°",
+        explanation: "tan 45° = 1.",
+      },
+    ],
+    realWorldApplication: "Land surveying, satellite dish orientation, and aerospace flight path calculations.",
+    prerequisiteIds: ["pythagorean-theorem"],
+    relatedFormulaIds: ["sine-cosine-rule"],
+  },
+
+  // 13. Coordinate Geometry Distance Formula
+  {
+    id: "coordinate-distance",
+    title: "Distance Between Two Points",
+    category: "Geometry & Trigonometry",
+    subject: "Mathematics",
+    level: "SHS",
+    topic: "Coordinate Geometry",
+    summary: "Calculates straight-line distance d between coordinates (x₁, y₁) and (x₂, y₂).",
+    formulaDisplay: "d = √((x₂ - x₁)² + (y₂ - y₁)²)",
+    description: "Derived directly from Pythagorean Theorem by creating a right triangle between two points on a Cartesian grid.",
+    meaningOfSymbols: [
+      { symbol: "x₁, y₁", meaning: "Coordinates of Point 1" },
+      { symbol: "x₂, y₂", meaning: "Coordinates of Point 2" },
+      { symbol: "d", meaning: "Euclidean distance length" },
+    ],
+    units: "Grid units",
+    whenToUse: [
+      "Determining distance between GPS geographic coordinate markers.",
+    ],
+    conditions: [
+      "Coordinates must be defined on a 2D Cartesian plane.",
+    ],
+    stepByStepGuide: [
+      "Step 1: Compute horizontal difference Δx = x₂ - x₁.",
+      "Step 2: Compute vertical difference Δy = y₂ - y₁.",
+      "Step 3: Square both differences: (Δx)² and (Δy)².",
+      "Step 4: Take square root of sum of squares.",
+    ],
+    variables: [
+      { symbol: "x1", name: "x1", defaultValue: 1 },
+      { symbol: "y1", name: "y1", defaultValue: 2 },
+      { symbol: "x2", name: "x2", defaultValue: 4 },
+      { symbol: "y2", name: "y2", defaultValue: 6 },
+    ],
+    targetVariable: "Distance d",
+    calculate: (inputs) => {
+      const x1 = inputs.x1 ?? 0;
+      const y1 = inputs.y1 ?? 0;
+      const x2 = inputs.x2 ?? 0;
+      const y2 = inputs.y2 ?? 0;
+
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const d = Math.sqrt(dx * dx + dy * dy);
+
+      return {
+        result: parseFloat(d.toFixed(4)),
+        unit: "units",
+        steps: [
+          `Δx = ${x2} - ${x1} = ${dx}`,
+          `Δy = ${y2} - ${y1} = ${dy}`,
+          `(Δx)² = ${dx * dx}, (Δy)² = ${dy * dy}`,
+          `d = √(${dx * dx} + ${dy * dy}) = √${dx * dx + dy * dy} = ${d.toFixed(4)}`,
+        ],
+      };
+    },
+    workedExamples: [
+      {
+        title: "Calculating Distance on Cartesian Plane",
+        difficulty: "Easy",
+        problem: "Find the distance between points A(1, 2) and B(4, 6).",
+        solutionSteps: [
+          "1. Δx = 4 - 1 = 3.",
+          "2. Δy = 6 - 2 = 4.",
+          "3. d = √(3² + 4²) = √(9 + 16) = √25 = 5.",
+        ],
+        finalAnswer: "5 units",
+      },
+    ],
+    practiceQuestions: [
+      {
+        id: "q-dist-1",
+        question: "What is the distance between (0,0) and (6,8)?",
+        difficulty: "Easy",
+        options: ["10", "14", "48", "12"],
+        correctAnswer: "10",
+        explanation: "d = √(6² + 8²) = √(36 + 64) = √100 = 10.",
+      },
+    ],
+    realWorldApplication: "Geographic Information Systems (GIS) and mobile mapping apps compute driving distance vectors using coordinate geometry.",
+    prerequisiteIds: ["pythagorean-theorem"],
+    relatedFormulaIds: ["trig-soh-cah-toa"],
+  },
+
+  // 14. Simple Interest (Financial Math)
   {
     id: "simple-interest",
     title: "Simple Interest",
     category: "Financial & Business Math",
+    subject: "Mathematics",
     level: "Both",
     topic: "Interest & Investments",
     summary: "Calculates interest earned or paid over a given period.",
-    formulaDisplay: "I = (P * R * T) / 100",
+    formulaDisplay: "I = (P × R × T) / 100",
     description: "Computes simple interest on a principal amount P at an annual percentage rate R over time T in years.",
+    meaningOfSymbols: [
+      { symbol: "P", meaning: "Principal Amount (initial money)", unit: "GHS, USD" },
+      { symbol: "R", meaning: "Annual Interest Rate (%)", unit: "%" },
+      { symbol: "T", meaning: "Time duration in years", unit: "years" },
+      { symbol: "I", meaning: "Interest earned/charged", unit: "GHS, USD" },
+    ],
+    units: "Currency units (GHS, USD)",
+    whenToUse: [
+      "Determining fixed interest returns on treasury bills or simple personal loans.",
+    ],
+    conditions: [
+      "Time T must be expressed in years (e.g. 6 months = 0.5 years).",
+    ],
+    stepByStepGuide: [
+      "Step 1: Identify Principal P, Rate R, and Time T.",
+      "Step 2: Multiply P × R × T.",
+      "Step 3: Divide product by 100 to obtain Interest I.",
+      "Step 4: To find Total Accumulated Amount A, add Interest to Principal: A = P + I.",
+    ],
     variables: [
       { symbol: "P", name: "Principal Amount", defaultValue: 1000, unit: "GHS" },
       { symbol: "R", name: "Annual Interest Rate (%)", defaultValue: 12, unit: "%" },
@@ -245,6 +1385,8 @@ export const FORMULAS_DATA: FormulaItem[] = [
     },
     workedExamples: [
       {
+        title: "Calculating Investment Interest",
+        difficulty: "Easy",
         problem: "Calculate simple interest on GHS 2,500 invested at 8% per annum for 3 years.",
         solutionSteps: [
           "P = 2500, R = 8, T = 3",
@@ -258,21 +1400,65 @@ export const FORMULAS_DATA: FormulaItem[] = [
       {
         id: "q-si-1",
         question: "How long will GHS 500 take to yield GHS 100 interest at 10% per annum simple interest?",
+        difficulty: "Easy",
         options: ["2 years", "1.5 years", "3 years", "5 years"],
         correctAnswer: "2 years",
         explanation: "T = (100 * I) / (P * R) = (100 * 100) / (500 * 10) = 10000 / 5000 = 2 years.",
       },
     ],
+    generateDynamicPractice: (diff = "Easy") => {
+      const pVal = Math.floor(Math.random() * 5 + 1) * 1000;
+      const rVal = Math.floor(Math.random() * 5 + 5);
+      const tVal = Math.floor(Math.random() * 3 + 1);
+      const iVal = (pVal * rVal * tVal) / 100;
+
+      return {
+        question: `Calculate simple interest earned on GHS ${pVal} invested at ${rVal}% per annum for ${tVal} years.`,
+        correctAnswer: `GHS ${iVal}`,
+        explanation: `I = (${pVal} × ${rVal} × ${tVal}) / 100 = GHS ${iVal}.`,
+        solutionSteps: [
+          `P = GHS ${pVal}, R = ${rVal}%, T = ${tVal} yrs`,
+          `I = (${pVal} × ${rVal} × ${tVal}) / 100 = GHS ${iVal}`,
+        ],
+        difficulty: diff,
+      };
+    },
+    realWorldApplication: "Microfinance loans and short-term bank savings accounts calculate interest payouts using simple interest.",
+    prerequisiteIds: ["percentage-change"],
+    relatedFormulaIds: ["compound-interest"],
   },
+
+  // 15. Compound Interest (Financial Math)
   {
     id: "compound-interest",
     title: "Compound Interest Amount",
     category: "Financial & Business Math",
+    subject: "Mathematics",
     level: "SHS",
     topic: "Banking & Savings",
     summary: "Calculates total accumulated amount with compound interest.",
-    formulaDisplay: "A = P(1 + r/n)^(n*t)",
-    description: "Calculates the total amount accrued when interest is compounded n times per year.",
+    formulaDisplay: "A = P(1 + r/n)^(n·t)",
+    description: "Calculates the total amount accrued when interest earned in each period is reinvested to earn additional interest.",
+    meaningOfSymbols: [
+      { symbol: "P", meaning: "Principal Amount", unit: "GHS, USD" },
+      { symbol: "r", meaning: "Annual Rate as decimal (e.g. 10% = 0.10)" },
+      { symbol: "n", meaning: "Compounding frequency per year (1 = annual, 12 = monthly)" },
+      { symbol: "t", meaning: "Time duration in years", unit: "years" },
+      { symbol: "A", meaning: "Total accumulated final amount", unit: "GHS, USD" },
+    ],
+    units: "Currency units (GHS, USD)",
+    whenToUse: [
+      "Calculating long-term investment growth, wealth creation, inflation erosion, or mortgage debt.",
+    ],
+    conditions: [
+      "Rate r must be converted to decimal format by dividing percentage by 100.",
+    ],
+    stepByStepGuide: [
+      "Step 1: Divide annual rate r by frequency n.",
+      "Step 2: Add 1 to value (1 + r/n).",
+      "Step 3: Raise factor to exponent power (n × t).",
+      "Step 4: Multiply by Principal P to find final Amount A.",
+    ],
     variables: [
       { symbol: "P", name: "Principal Amount", defaultValue: 2000, unit: "GHS" },
       { symbol: "r", name: "Annual Rate (decimal e.g. 0.10 for 10%)", defaultValue: 0.1, unit: "decimal" },
@@ -303,6 +1489,8 @@ export const FORMULAS_DATA: FormulaItem[] = [
     },
     workedExamples: [
       {
+        title: "Calculating Annual Compounding",
+        difficulty: "Easy",
         problem: "Find the total amount after 2 years on GHS 1,000 at 10% compounded annually.",
         solutionSteps: [
           "P = 1000, r = 0.10, n = 1, t = 2",
@@ -316,73 +1504,51 @@ export const FORMULAS_DATA: FormulaItem[] = [
       {
         id: "q-ci-1",
         question: "What is the compound interest on GHS 4,000 at 5% per annum for 2 years compounded annually?",
+        difficulty: "Easy",
         options: ["GHS 410", "GHS 400", "GHS 4410", "GHS 200"],
         correctAnswer: "GHS 410",
         explanation: "A = 4000 * (1.05)² = 4000 * 1.1025 = GHS 4410. Interest = 4410 - 4000 = GHS 410.",
       },
     ],
+    realWorldApplication: "Pension funds, stock market investments, and national debt compounding.",
+    prerequisiteIds: ["simple-interest"],
+    relatedFormulaIds: ["laws-of-indices"],
   },
 
-  // --- PHYSICS ---
-  {
-    id: "eistein-mass-energy",
-    title: "Mass-Energy Equivalence",
-    category: "Physics",
-    level: "SHS",
-    topic: "Modern & Atomic Physics",
-    summary: "Relates mass to rest-frame energy.",
-    formulaDisplay: "E = m * c²",
-    description: "Calculates energy equivalent of mass m, where c is the speed of light in vacuum (≈ 3.0 × 10⁸ m/s).",
-    variables: [
-      { symbol: "m", name: "Mass", defaultValue: 1, unit: "kg" },
-      { symbol: "c", name: "Speed of Light", defaultValue: 299792458, unit: "m/s" },
-    ],
-    targetVariable: "E (Energy)",
-    calculate: (inputs) => {
-      const m = inputs.m ?? 1;
-      const c = inputs.c ?? 299792458;
-      const E = m * c * c;
-      return {
-        result: E,
-        unit: "Joules (J)",
-        steps: [
-          `Formula: E = m * c²`,
-          `Given m = ${m} kg, c = ${c} m/s`,
-          `c² = (${c})² = ${(c * c).toExponential(4)} m²/s²`,
-          `E = ${m} * ${(c * c).toExponential(4)} = ${E.toExponential(6)} Joules`,
-        ],
-      };
-    },
-    workedExamples: [
-      {
-        problem: "Calculate the energy released if 0.001 kg (1 gram) of matter is completely converted to energy.",
-        solutionSteps: [
-          "m = 0.001 kg, c = 3.0 × 10⁸ m/s",
-          "E = 0.001 * (3.0 × 10⁸)²",
-          "E = 10⁻³ * 9.0 × 10¹⁶ = 9.0 × 10¹³ Joules",
-        ],
-        finalAnswer: "9.0 × 10¹³ J",
-      },
-    ],
-    practiceQuestions: [
-      {
-        id: "q-me-1",
-        question: "In atomic units, if 2 kg of mass is converted into energy, how much energy is generated (c = 3×10⁸ m/s)?",
-        options: ["1.8 × 10¹⁷ J", "6.0 × 10⁸ J", "9.0 × 10¹⁶ J", "3.6 × 10¹⁷ J"],
-        correctAnswer: "1.8 × 10¹⁷ J",
-        explanation: "E = 2 * (3×10⁸)² = 2 * 9×10¹⁶ = 1.8 × 10¹⁷ J.",
-      },
-    ],
-  },
+  // ==========================================
+  // PHYSICS & SCIENTIFIC CALCULATIONS
+  // ==========================================
+
+  // 16. Ohm's Law
   {
     id: "ohms-law",
     title: "Ohm's Law",
     category: "Physics",
+    subject: "Physics",
     level: "Both",
     topic: "Electricity & Circuits",
     summary: "Relates Voltage, Current, and Resistance in electrical circuits.",
-    formulaDisplay: "V = I * R",
+    formulaDisplay: "V = I × R",
     description: "Voltage (V) across a conductor is proportional to current (I) flowing through it at constant temperature.",
+    meaningOfSymbols: [
+      { symbol: "V", meaning: "Potential Difference / Voltage", unit: "Volts (V)" },
+      { symbol: "I", meaning: "Electrical Current", unit: "Amperes (A)" },
+      { symbol: "R", meaning: "Resistance", unit: "Ohms (Ω)" },
+    ],
+    units: "Volts (V), Amperes (A), Ohms (Ω)",
+    whenToUse: [
+      "Calculating required resistor values in electronic circuit design.",
+      "Determining current draw of electrical appliances.",
+    ],
+    conditions: [
+      "Temperature and physical condition of conductor must remain constant (Ohmic conductor).",
+    ],
+    stepByStepGuide: [
+      "Step 1: Identify given variables among V, I, and R.",
+      "Step 2: To calculate Voltage: Multiply Current by Resistance (V = I × R).",
+      "Step 3: To calculate Current: Divide Voltage by Resistance (I = V / R).",
+      "Step 4: To calculate Resistance: Divide Voltage by Current (R = V / I).",
+    ],
     variables: [
       { symbol: "I", name: "Current", defaultValue: 2, unit: "A" },
       { symbol: "R", name: "Resistance", defaultValue: 10, unit: "Ω" },
@@ -407,6 +1573,8 @@ export const FORMULAS_DATA: FormulaItem[] = [
     },
     workedExamples: [
       {
+        title: "Calculating Circuit Voltage",
+        difficulty: "Easy",
         problem: "Find the potential difference across a 15 Ω resistor carrying 4 A current.",
         solutionSteps: [
           "I = 4 A, R = 15 Ω",
@@ -419,21 +1587,45 @@ export const FORMULAS_DATA: FormulaItem[] = [
       {
         id: "q-ohm-1",
         question: "What resistance allows 0.5 A current under a 12 V potential difference?",
+        difficulty: "Easy",
         options: ["24 Ω", "6 Ω", "12.5 Ω", "48 Ω"],
         correctAnswer: "24 Ω",
         explanation: "R = V / I = 12 / 0.5 = 24 Ω.",
       },
     ],
+    realWorldApplication: "Electrical grid safety fuses, smartphone chargers, and home wiring circuit breakers.",
+    prerequisiteIds: ["linear-equation-solver"],
+    relatedFormulaIds: ["eistein-mass-energy"],
   },
+
+  // 17. Newton's Second Law
   {
     id: "newtons-second-law",
     title: "Newton's Second Law of Motion",
     category: "Physics",
+    subject: "Physics",
     level: "Both",
     topic: "Mechanics & Forces",
-    summary: "Force equals mass times acceleration.",
-    formulaDisplay: "F = m * a",
-    description: "The rate of change of momentum is directly proportional to the applied force in the direction of force.",
+    summary: "Relates net force to mass and acceleration.",
+    formulaDisplay: "F = m × a",
+    description: "The rate of change of momentum of a body is directly proportional to the applied force in the direction of force.",
+    meaningOfSymbols: [
+      { symbol: "F", meaning: "Net Force", unit: "Newtons (N)" },
+      { symbol: "m", meaning: "Mass", unit: "Kilograms (kg)" },
+      { symbol: "a", meaning: "Acceleration", unit: "m/s²" },
+    ],
+    units: "Newtons (N = kg·m/s²)",
+    whenToUse: [
+      "Calculating braking force needed to stop vehicles, rocket thrust requirements, or elevator tension.",
+    ],
+    conditions: [
+      "Mass m is assumed constant during motion.",
+    ],
+    stepByStepGuide: [
+      "Step 1: Identify net force F, mass m, and acceleration a.",
+      "Step 2: Ensure mass is in kg and acceleration in m/s².",
+      "Step 3: Multiply mass by acceleration: F = m × a.",
+    ],
     variables: [
       { symbol: "m", name: "Mass", defaultValue: 50, unit: "kg" },
       { symbol: "a", name: "Acceleration", defaultValue: 9.8, unit: "m/s²" },
@@ -456,6 +1648,8 @@ export const FORMULAS_DATA: FormulaItem[] = [
     },
     workedExamples: [
       {
+        title: "Vehicle Acceleration Force",
+        difficulty: "Easy",
         problem: "Calculate the force required to accelerate a 1200 kg car at 2.5 m/s².",
         solutionSteps: [
           "m = 1200 kg, a = 2.5 m/s²",
@@ -468,23 +1662,125 @@ export const FORMULAS_DATA: FormulaItem[] = [
       {
         id: "q-newt-1",
         question: "If a 50 N force accelerates an object at 5 m/s², what is its mass?",
+        difficulty: "Easy",
         options: ["10 kg", "250 kg", "0.1 kg", "25 kg"],
         correctAnswer: "10 kg",
         explanation: "m = F / a = 50 / 5 = 10 kg.",
       },
     ],
+    realWorldApplication: "Automotive crash test engineering and rocket propulsion trajectory calculations.",
+    prerequisiteIds: ["linear-equation-solver"],
+    relatedFormulaIds: ["eistein-mass-energy"],
   },
 
-  // --- CHEMISTRY ---
+  // 18. Mass-Energy Equivalence
+  {
+    id: "eistein-mass-energy",
+    title: "Mass-Energy Equivalence (Einstein)",
+    category: "Physics",
+    subject: "Physics",
+    level: "SHS",
+    topic: "Modern & Atomic Physics",
+    summary: "Relates rest mass to equivalent energy content.",
+    formulaDisplay: "E = m × c²",
+    description: "Calculates energy equivalent of mass m, where c is the speed of light in vacuum (≈ 3.0 × 10⁸ m/s).",
+    meaningOfSymbols: [
+      { symbol: "E", meaning: "Rest Energy", unit: "Joules (J)" },
+      { symbol: "m", meaning: "Mass defect / rest mass", unit: "Kilograms (kg)" },
+      { symbol: "c", meaning: "Speed of Light in vacuum (299,792,458 m/s)", unit: "m/s" },
+    ],
+    units: "Joules (J)",
+    whenToUse: [
+      "Calculating energy released in nuclear fission, fusion, and radioactive decay reactions.",
+    ],
+    conditions: [
+      "Applies to rest mass in relativistic physics.",
+    ],
+    stepByStepGuide: [
+      "Step 1: Express mass m in kilograms (kg).",
+      "Step 2: Square speed of light c² = (3.0 × 10⁸)² = 9.0 × 10¹⁶ m²/s².",
+      "Step 3: Multiply mass by c² to calculate Joules of energy.",
+    ],
+    variables: [
+      { symbol: "m", name: "Mass", defaultValue: 1, unit: "kg" },
+      { symbol: "c", name: "Speed of Light", defaultValue: 299792458, unit: "m/s" },
+    ],
+    targetVariable: "E (Energy)",
+    calculate: (inputs) => {
+      const m = inputs.m ?? 1;
+      const c = inputs.c ?? 299792458;
+      const E = m * c * c;
+      return {
+        result: E,
+        unit: "Joules (J)",
+        steps: [
+          `Formula: E = m * c²`,
+          `Given m = ${m} kg, c = ${c} m/s`,
+          `c² = (${c})² = ${(c * c).toExponential(4)} m²/s²`,
+          `E = ${m} * ${(c * c).toExponential(4)} = ${E.toExponential(6)} Joules`,
+        ],
+      };
+    },
+    workedExamples: [
+      {
+        title: "Nuclear Energy Conversion",
+        difficulty: "Easy",
+        problem: "Calculate the energy released if 0.001 kg (1 gram) of matter is completely converted to energy.",
+        solutionSteps: [
+          "m = 0.001 kg, c = 3.0 × 10⁸ m/s",
+          "E = 0.001 * (3.0 × 10⁸)²",
+          "E = 10⁻³ * 9.0 × 10¹⁶ = 9.0 × 10¹³ Joules",
+        ],
+        finalAnswer: "9.0 × 10¹³ J",
+      },
+    ],
+    practiceQuestions: [
+      {
+        id: "q-me-1",
+        question: "In atomic units, if 2 kg of mass is converted into energy, how much energy is generated (c = 3×10⁸ m/s)?",
+        difficulty: "Easy",
+        options: ["1.8 × 10¹⁷ J", "6.0 × 10⁸ J", "9.0 × 10¹⁶ J", "3.6 × 10¹⁷ J"],
+        correctAnswer: "1.8 × 10¹⁷ J",
+        explanation: "E = 2 * (3×10⁸)² = 2 * 9×10¹⁶ = 1.8 × 10¹⁷ J.",
+      },
+    ],
+    realWorldApplication: "Nuclear power plants and stellar nucleosynthesis in sun/star energy generation.",
+    prerequisiteIds: ["newtons-second-law"],
+    relatedFormulaIds: ["ohms-law"],
+  },
+
+  // ==========================================
+  // CHEMISTRY
+  // ==========================================
+
+  // 19. Moles, Mass & Molar Mass
   {
     id: "moles-mass-molar",
     title: "Moles, Mass and Molar Mass",
     category: "Chemistry",
+    subject: "Chemistry",
     level: "Both",
-    topic: "Stoichiometry",
+    topic: "Stoichiometry & Mole Concept",
     summary: "Relates chemical amount in moles to mass and molar mass.",
     formulaDisplay: "n = m / M",
     description: "Number of moles (n) equals mass in grams (m) divided by molar mass in g/mol (M).",
+    meaningOfSymbols: [
+      { symbol: "n", meaning: "Amount of substance in Moles", unit: "mol" },
+      { symbol: "m", meaning: "Mass of sample", unit: "grams (g)" },
+      { symbol: "M", meaning: "Molar Mass of element/compound", unit: "g/mol" },
+    ],
+    units: "Moles (mol), grams (g), g/mol",
+    whenToUse: [
+      "Converting measured laboratory mass into chemical mole quantities for balanced reaction stoichiometry.",
+    ],
+    conditions: [
+      "Mass m must be in grams (g). Convert kg to g before applying formula.",
+    ],
+    stepByStepGuide: [
+      "Step 1: Calculate atomic/molar mass M from periodic table values.",
+      "Step 2: Weigh mass m in grams.",
+      "Step 3: Divide mass by molar mass: n = m / M.",
+    ],
     variables: [
       { symbol: "m", name: "Mass in grams", defaultValue: 18, unit: "g" },
       { symbol: "M", name: "Molar Mass", defaultValue: 18, unit: "g/mol" },
@@ -510,6 +1806,8 @@ export const FORMULAS_DATA: FormulaItem[] = [
     },
     workedExamples: [
       {
+        title: "Calculating Moles of Water",
+        difficulty: "Easy",
         problem: "Find the number of moles in 36 g of water (H₂O, M = 18 g/mol).",
         solutionSteps: [
           "m = 36 g, M = 18 g/mol",
@@ -522,21 +1820,45 @@ export const FORMULAS_DATA: FormulaItem[] = [
       {
         id: "q-mol-1",
         question: "How many grams are in 0.5 moles of NaCl (Molar mass = 58.5 g/mol)?",
+        difficulty: "Easy",
         options: ["29.25 g", "117 g", "58.5 g", "14.62 g"],
         correctAnswer: "29.25 g",
         explanation: "m = n * M = 0.5 * 58.5 = 29.25 g.",
       },
     ],
+    realWorldApplication: "Pharmaceutical drug formulation and industrial chemical synthesis manufacturing.",
+    prerequisiteIds: ["linear-equation-solver"],
+    relatedFormulaIds: ["molarity-concentration"],
   },
+
+  // 20. Molarity & Concentration
   {
     id: "molarity-concentration",
-    title: "Molarity & Concentration",
+    title: "Molarity & Solution Concentration",
     category: "Chemistry",
+    subject: "Chemistry",
     level: "SHS",
     topic: "Solutions & Volumetric Analysis",
     summary: "Calculates molar concentration of a solute in volume of solution.",
-    formulaDisplay: "C = n / V  =  m / (M * V)",
+    formulaDisplay: "C = n / V  =  m / (M × V)",
     description: "Concentration C (mol/dm³) equals moles of solute n divided by volume V in dm³ (or liters).",
+    meaningOfSymbols: [
+      { symbol: "C", meaning: "Molar Concentration", unit: "mol/dm³ (M)" },
+      { symbol: "n", meaning: "Moles of solute", unit: "mol" },
+      { symbol: "V", meaning: "Volume of solution", unit: "dm³ or Liters (L)" },
+    ],
+    units: "mol/dm³, mol/L",
+    whenToUse: [
+      "Preparing standard laboratory titration solutions.",
+    ],
+    conditions: [
+      "Volume V must be converted to cubic decimeters (dm³) or Liters (1 dm³ = 1000 cm³).",
+    ],
+    stepByStepGuide: [
+      "Step 1: Convert volume from cm³ to dm³ by dividing by 1000.",
+      "Step 2: Find solute moles n.",
+      "Step 3: Divide moles by volume: C = n / V.",
+    ],
     variables: [
       { symbol: "n", name: "Moles of solute", defaultValue: 0.5, unit: "mol" },
       { symbol: "V", name: "Volume of solution", defaultValue: 0.25, unit: "dm³ (L)" },
@@ -559,6 +1881,8 @@ export const FORMULAS_DATA: FormulaItem[] = [
     },
     workedExamples: [
       {
+        title: "Calculating Molarity",
+        difficulty: "Easy",
         problem: "Calculate the molarity of NaOH when 0.1 mol is dissolved in 0.5 dm³ solution.",
         solutionSteps: [
           "n = 0.1 mol, V = 0.5 dm³",
@@ -571,23 +1895,50 @@ export const FORMULAS_DATA: FormulaItem[] = [
       {
         id: "q-conc-1",
         question: "What volume of solution is required to prepare a 0.5 mol/dm³ solution using 2.0 moles of solute?",
+        difficulty: "Easy",
         options: ["4.0 dm³", "1.0 dm³", "2.5 dm³", "0.25 dm³"],
         correctAnswer: "4.0 dm³",
         explanation: "V = n / C = 2.0 / 0.5 = 4.0 dm³.",
       },
     ],
+    realWorldApplication: "Water treatment plant chemical dosing and intravenous (IV) medical saline solution preparation.",
+    prerequisiteIds: ["moles-mass-molar"],
+    relatedFormulaIds: ["moles-mass-molar"],
   },
 
-  // --- STATISTICS & PROBABILITY ---
+  // ==========================================
+  // STATISTICS & PROBABILITY
+  // ==========================================
+
+  // 21. Arithmetic Mean & Variance
   {
     id: "mean-standard-deviation",
     title: "Arithmetic Mean & Variance",
     category: "Statistics & Probability",
+    subject: "Statistics",
     level: "Both",
     topic: "Descriptive Statistics",
     summary: "Calculates central tendency and dispersion measure.",
-    formulaDisplay: "x̄ = (Σx) / N  ,  σ² = Σ(x - x̄)² / N",
+    formulaDisplay: "x̄ = (Σx) / N  |  σ² = Σ(x - x̄)² / N",
     description: "Calculates the mean (average) of a dataset and sample/population variance.",
+    meaningOfSymbols: [
+      { symbol: "x̄", meaning: "Arithmetic Mean (average)" },
+      { symbol: "Σx", meaning: "Sum of all individual sample values" },
+      { symbol: "N", meaning: "Total number of observations" },
+      { symbol: "σ²", meaning: "Variance (average squared deviation from mean)" },
+    ],
+    units: "Units of sample data",
+    whenToUse: [
+      "Summarizing student exam score averages and analyzing data variance.",
+    ],
+    conditions: [
+      "Number of observations N must be greater than zero.",
+    ],
+    stepByStepGuide: [
+      "Step 1: Sum all data values Σx.",
+      "Step 2: Divide sum by count N to get mean x̄.",
+      "Step 3: Subtract mean from each data point, square results, sum them, and divide by N for variance.",
+    ],
     variables: [
       { symbol: "sumX", name: "Sum of values (Σx)", defaultValue: 150 },
       { symbol: "N", name: "Total count (N)", defaultValue: 5 },
@@ -610,6 +1961,8 @@ export const FORMULAS_DATA: FormulaItem[] = [
     },
     workedExamples: [
       {
+        title: "Calculating Mean Exam Score",
+        difficulty: "Easy",
         problem: "Find the mean score of 5 students: 60, 70, 80, 90, 100.",
         solutionSteps: [
           "Σx = 60 + 70 + 80 + 90 + 100 = 400",
@@ -623,128 +1976,49 @@ export const FORMULAS_DATA: FormulaItem[] = [
       {
         id: "q-stat-1",
         question: "If the mean of 4 numbers is 15, what is their sum?",
+        difficulty: "Easy",
         options: ["60", "30", "45", "15"],
         correctAnswer: "60",
         explanation: "Σx = Mean * N = 15 * 4 = 60.",
       },
     ],
+    realWorldApplication: "Quality control manufacturing, weather pattern analysis, and financial risk measurement.",
+    prerequisiteIds: ["bodmas-order-of-operations"],
+    relatedFormulaIds: ["percentage-change"],
   },
 
-  // --- ENGLISH & ESSAY GUIDANCE ---
-  {
-    id: "waec-formal-letter-framework",
-    title: "WAEC Formal Letter Framework & Structure",
-    category: "English & Essay Guidance",
-    level: "Both",
-    topic: "Essay & Continuous Writing",
-    summary: "Standard 2-address layout, formal salutation, title, body, and subscription rules.",
-    formulaDisplay: "Format: [Sender's Addr] -> [Date] -> [Recipient Addr] -> [Salutation] -> [Title] -> [Body (4-5 paragraphs)] -> [Yours faithfully, Sign + Name]",
-    description: "Complete formal letter blueprint required by WASSCE and BECE examination rubrics.",
-    structuredGuide: {
-      overview: "Formal letters require strict compliance with layout conventions. Marks are awarded for Format (4 marks), Content (10 marks), Organisation (10 marks), and Expression/Mechanical Accuracy (26 marks).",
-      keyRules: [
-        "Include TWO addresses: Sender's top-right, Recipient's left-aligned below date.",
-        "Include a formal date (e.g., 24th October, 2025).",
-        "Salutation must be formal: 'Dear Sir,' or 'Dear Madam,'.",
-        "Title/Heading must be centered or left-aligned, UPPERCASE or Title Case (underlined if Title Case).",
-        "Subscription MUST be 'Yours faithfully,' with capital 'Y', small 'f', followed by signature and full name.",
-      ],
-      frameworkSteps: [
-        "Paragraph 1: Introduction - State clear purpose of letter directly without personal pleasantries.",
-        "Paragraph 2: Point 1 - State main argument with evidence and practical examples.",
-        "Paragraph 3: Point 2 - Elaborate second major reason/point with impact.",
-        "Paragraph 4: Point 3 - Offer actionable solutions or recommendations.",
-        "Paragraph 5: Conclusion - Summary statement requesting prompt official attention.",
-      ],
-      sampleAnswer:
-        "Sender Address\nDate\n\nThe District Chief Executive,\n... Address ...\n\nDear Sir,\n\nAN APPEAL FOR THE REHABILITATION OF COMMUNITY ROAD NETWORK\n\nI am writing on behalf of the youth...",
-    },
-    workedExamples: [
-      {
-        problem: "Draft an outline for a letter to the Municipal Education Director requesting computer lab facilities.",
-        solutionSteps: [
-          "Format: Sender address (right), Date, Recipient address (left).",
-          "Salutation: Dear Sir,",
-          "Title: REQUEST FOR PROVISION OF MODERN COMPUTER LABORATORY FACILITIES",
-          "Body P1: Purpose - Requesting IT facilities for JHS/SHS digital literacy.",
-          "Body P2: Current challenge - Lack of computers hinders practical ICT performance.",
-          "Body P3: Benefits - Prepares learners for WASSCE practicals and technical workforce.",
-          "Conclusion: Polite call to action and appreciation.",
-          "Subscription: Yours faithfully, [Signature], Full Name (e.g. Kwame Mensah).",
-        ],
-        finalAnswer: "Compliant Formal Letter Outline",
-      },
-    ],
-    practiceQuestions: [
-      {
-        id: "q-eng-1",
-        question: "Which subscription is correct for a formal letter where the recipient is addressed as 'Dear Sir,'?",
-        options: ["Yours faithfully,", "Yours sincerely,", "Your's faithfully,", "Yours Faithfully,"],
-        correctAnswer: "Yours faithfully,",
-        explanation: "'Yours faithfully,' with capital Y, lowercase f, and comma is mandatory for formal letters.",
-      },
-    ],
-  },
+  // ==========================================
+  // ICT & COMPUTER SCIENCE
+  // ==========================================
 
-  // --- SOCIAL STUDIES ---
-  {
-    id: "conflict-resolution-framework",
-    title: "Conflict Resolution & Negotiation Method",
-    category: "Social Studies",
-    level: "Both",
-    topic: "Governance & Social Cohesion",
-    summary: "Structured steps for analyzing and resolving social, communal, and political conflicts.",
-    formulaDisplay: "Identify Root Cause -> Mediation/Dialogue -> Consensus Building -> Agreement Implementation -> Monitoring",
-    description: "Standard Social Studies analytical framework for answering questions on conflict resolution in Ghana and Africa.",
-    structuredGuide: {
-      overview: "Conflict resolution in Social Studies emphasizes peaceful, democratic, and traditional mechanisms to restore community harmony.",
-      keyRules: [
-        "Distinguish between internal causes (poverty, chieftaincy, land) and external factors.",
-        "Highlight non-violent dispute resolution mechanisms (ADR, chieftaincy courts, arbitration).",
-        "Emphasize mutual win-win outcomes over adversarial punishment.",
-      ],
-      frameworkSteps: [
-        "Step 1: Fact-Finding & Root Cause Identification (Land boundary, chieftaincy succession, political rivalry).",
-        "Step 2: Engagement of Neutral Mediators (Peace Council, Traditional Chiefs, Religious Leaders).",
-        "Step 3: Open Dialogue & Stakeholder Representation.",
-        "Step 4: Formulation of Binding Memorandum of Understanding (MOU).",
-        "Step 5: Post-Conflict Peacebuilding & Social Reintegration.",
-      ],
-      sampleAnswer: "To resolve a land boundary dispute between two neighboring farming communities...",
-    },
-    workedExamples: [
-      {
-        problem: "Explain four measures to prevent chieftaincy conflicts in a traditional area.",
-        solutionSteps: [
-          "1. Codification of lines of succession by the House of Chiefs.",
-          "2. Transparent selection process adhering strictly to customary norms.",
-          "3. Resorting to Alternative Dispute Resolution (ADR) rather than litigation.",
-          "4. Community sensitization on youth non-violence.",
-        ],
-        finalAnswer: "4-point Conflict Prevention Strategy",
-      },
-    ],
-    practiceQuestions: [
-      {
-        id: "q-soc-1",
-        question: "Which statutory body in Ghana is primarily responsible for national peace building and conflict mediation?",
-        options: ["National Peace Council", "Electoral Commission", "National Youth Authority", "CHRAG"],
-        correctAnswer: "National Peace Council",
-        explanation: "The National Peace Council (NPC) is established by law to facilitate peace and resolve conflict in Ghana.",
-      },
-    ],
-  },
-
-  // --- ICT & COMPUTER SCIENCE ---
+  // 22. Data Transfer Rate
   {
     id: "data-transfer-rate",
     title: "Data Transfer Rate & Download Time",
     category: "ICT & Computer Science",
+    subject: "ICT",
     level: "Both",
     topic: "Networking & Data Communication",
     summary: "Calculates download time based on file size and internet bandwidth.",
-    formulaDisplay: "Time (s) = File Size (Bytes) / Speed (Bytes/sec)",
+    formulaDisplay: "Time (s) = File Size (Bits) / Speed (Bits/sec)",
     description: "Remember to convert bits to Bytes (1 Byte = 8 bits) and Megabytes to Bytes when performing network calculations.",
+    meaningOfSymbols: [
+      { symbol: "File Size", meaning: "Total data file volume in Megabytes (MB)", unit: "MB" },
+      { symbol: "Speed", meaning: "Bandwidth speed in Megabits per second (Mbps)", unit: "Mbps" },
+      { symbol: "Time", meaning: "Estimated transfer duration in seconds", unit: "seconds" },
+    ],
+    units: "Seconds (s) or Minutes (mins)",
+    whenToUse: [
+      "Estimating software update download times and server data transfer requirements.",
+    ],
+    conditions: [
+      "File size in MB must be multiplied by 8 to convert to Megabits (Mb) before dividing by Mbps bandwidth.",
+    ],
+    stepByStepGuide: [
+      "Step 1: Convert file size from Megabytes (MB) to Megabits (Mb) by multiplying by 8.",
+      "Step 2: Divide Megabits by bandwidth speed in Mbps.",
+      "Step 3: Convert resulting seconds to minutes by dividing by 60 if needed.",
+    ],
     variables: [
       { symbol: "fileMB", name: "File Size in Megabytes (MB)", defaultValue: 100, unit: "MB" },
       { symbol: "speedMbps", name: "Internet Speed in Mbps (Megabits/sec)", defaultValue: 20, unit: "Mbps" },
@@ -769,6 +2043,8 @@ export const FORMULAS_DATA: FormulaItem[] = [
     },
     workedExamples: [
       {
+        title: "Video Download Time Calculation",
+        difficulty: "Easy",
         problem: "How long will it take to download a 50 MB video on a 10 Mbps internet connection?",
         solutionSteps: [
           "File size in bits = 50 MB * 8 = 400 Mb",
@@ -782,10 +2058,166 @@ export const FORMULAS_DATA: FormulaItem[] = [
       {
         id: "q-ict-1",
         question: "How many Bytes are in 1 Kilobyte (KB) in binary standard?",
+        difficulty: "Easy",
         options: ["1024 Bytes", "1000 Bytes", "8000 Bytes", "512 Bytes"],
         correctAnswer: "1024 Bytes",
         explanation: "1 KB = 2¹⁰ Bytes = 1024 Bytes.",
       },
     ],
+    realWorldApplication: "Cloud data backup systems, streaming video buffering estimation, and network infrastructure planning.",
+    prerequisiteIds: ["bodmas-order-of-operations"],
+    relatedFormulaIds: ["laws-of-indices"],
+  },
+
+  // ==========================================
+  // STRUCTURED NON-MATHEMATICAL METHODS
+  // (ENGLISH, SOCIAL STUDIES, CRITICAL THINKING)
+  // ==========================================
+
+  // 23. WAEC Formal Letter Framework (English)
+  {
+    id: "waec-formal-letter-framework",
+    title: "WAEC Formal Letter Framework & Layout Structure",
+    category: "English & Essay Guidance",
+    subject: "English Language",
+    level: "Both",
+    topic: "Essay & Continuous Writing",
+    summary: "Standard 2-address layout, formal salutation, title, body, and subscription rules.",
+    formulaDisplay: "[Sender's Addr] -> [Date] -> [Recipient Addr] -> [Salutation] -> [Title] -> [Body (4-5 Paras)] -> [Yours faithfully, Sign + Name]",
+    description: "Complete formal letter blueprint required by WASSCE and BECE examination rubrics.",
+    isNonMathMethod: true,
+    whenToUse: [
+      "Writing official letters to directors, ministers, editors, traditional rulers, or school heads in examination or career environments.",
+    ],
+    conditions: [
+      "Do NOT use informal contractions (e.g. write 'cannot' instead of 'can't').",
+      "Must include TWO distinct addresses.",
+    ],
+    stepByStepGuide: [
+      "Step 1: Write Sender's Address at top-right, ending with date.",
+      "Step 2: Write Recipient's Address on left margin below date level.",
+      "Step 3: Add formal Salutation ('Dear Sir,' or 'Dear Madam,').",
+      "Step 4: Write Topic/Title centered or left-aligned in UPPERCASE or Title Case (underlined).",
+      "Step 5: Write Body in 4-5 paragraphs (Introduction, Points 1-3 with evidence, Conclusion).",
+      "Step 6: End with Subscription: 'Yours faithfully,', Signature, and Full Name in block capitals.",
+    ],
+    structuredGuide: {
+      overview: "Formal letters require strict compliance with layout conventions. Marks are awarded for Format (4 marks), Content (10 marks), Organisation (10 marks), and Expression/Mechanical Accuracy (26 marks).",
+      keyRules: [
+        "Include TWO addresses: Sender's top-right, Recipient's left-aligned below date.",
+        "Include a formal date (e.g., 24th October, 2025).",
+        "Salutation must be formal: 'Dear Sir,' or 'Dear Madam,'.",
+        "Title/Heading must be centered or left-aligned, UPPERCASE or Title Case (underlined if Title Case).",
+        "Subscription MUST be 'Yours faithfully,' with capital 'Y', small 'f', followed by signature and full name.",
+      ],
+      frameworkSteps: [
+        "Paragraph 1: Introduction - State clear purpose of letter directly without personal pleasantries.",
+        "Paragraph 2: Point 1 - State main argument with evidence and practical examples.",
+        "Paragraph 3: Point 2 - Elaborate second major reason/point with impact.",
+        "Paragraph 4: Point 3 - Offer actionable solutions or recommendations.",
+        "Paragraph 5: Conclusion - Summary statement requesting prompt official attention.",
+      ],
+      sampleAnswer:
+        "Sender Address\nDate\n\nThe District Chief Executive,\n... Address ...\n\nDear Sir,\n\nAN APPEAL FOR THE REHABILITATION OF COMMUNITY ROAD NETWORK\n\nI am writing on behalf of the youth...",
+    },
+    workedExamples: [
+      {
+        title: "Formal Letter Outline Construction",
+        difficulty: "Easy",
+        problem: "Draft an outline for a letter to the Municipal Education Director requesting computer lab facilities.",
+        solutionSteps: [
+          "Format: Sender address (right), Date, Recipient address (left).",
+          "Salutation: Dear Sir,",
+          "Title: REQUEST FOR PROVISION OF MODERN COMPUTER LABORATORY FACILITIES",
+          "Body P1: Purpose - Requesting IT facilities for JHS/SHS digital literacy.",
+          "Body P2: Current challenge - Lack of computers hinders practical ICT performance.",
+          "Body P3: Benefits - Prepares learners for WASSCE practicals and technical workforce.",
+          "Conclusion: Polite call to action and appreciation.",
+          "Subscription: Yours faithfully, [Signature], Full Name (e.g. Kwame Mensah).",
+        ],
+        finalAnswer: "Compliant Formal Letter Outline",
+      },
+    ],
+    practiceQuestions: [
+      {
+        id: "q-eng-1",
+        question: "Which subscription is correct for a formal letter where the recipient is addressed as 'Dear Sir,'?",
+        difficulty: "Easy",
+        options: ["Yours faithfully,", "Yours sincerely,", "Your's faithfully,", "Yours Faithfully,"],
+        correctAnswer: "Yours faithfully,",
+        explanation: "'Yours faithfully,' with capital Y, lowercase f, and comma is mandatory for formal letters.",
+      },
+    ],
+    realWorldApplication: "Official government petitions, job application cover letters, and corporate correspondence.",
+    relatedFormulaIds: ["conflict-resolution-framework"],
+  },
+
+  // 24. Conflict Resolution Framework (Social Studies)
+  {
+    id: "conflict-resolution-framework",
+    title: "Conflict Resolution & Negotiation Method",
+    category: "Social Studies",
+    subject: "Social Studies",
+    level: "Both",
+    topic: "Governance & Social Cohesion",
+    summary: "Structured steps for analyzing and resolving social, communal, and political conflicts.",
+    formulaDisplay: "Identify Root Cause -> Mediation/Dialogue -> Consensus Building -> Agreement Implementation -> Monitoring",
+    description: "Standard Social Studies analytical framework for answering questions on conflict resolution in Ghana and Africa.",
+    isNonMathMethod: true,
+    whenToUse: [
+      "Analyzing community dispute resolution, chieftaincy arbitration, or international peacebuilding scenarios.",
+    ],
+    conditions: [
+      "Emphasize non-violent mechanisms and mutual win-win dialogue.",
+    ],
+    stepByStepGuide: [
+      "Step 1: Fact-Finding & Root Cause Analysis (Identify trigger e.g. land boundary, political succession).",
+      "Step 2: Selection of Neutral Mediators (Chieftaincy Council, Peace Council, Religious Leaders).",
+      "Step 3: Stakeholder Consultation & Open Dialogue.",
+      "Step 4: Drafting Binding Memorandum of Understanding (MOU).",
+      "Step 5: Post-Conflict Peacebuilding & Social Integration.",
+    ],
+    structuredGuide: {
+      overview: "Conflict resolution in Social Studies emphasizes peaceful, democratic, and traditional mechanisms to restore community harmony.",
+      keyRules: [
+        "Distinguish between internal causes (poverty, chieftaincy, land) and external factors.",
+        "Highlight non-violent dispute resolution mechanisms (ADR, chieftaincy courts, arbitration).",
+        "Emphasize mutual win-win outcomes over adversarial punishment.",
+      ],
+      frameworkSteps: [
+        "Step 1: Fact-Finding & Root Cause Identification (Land boundary, chieftaincy succession, political rivalry).",
+        "Step 2: Engagement of Neutral Mediators (Peace Council, Traditional Chiefs, Religious Leaders).",
+        "Step 3: Open Dialogue & Stakeholder Representation.",
+        "Step 4: Formulation of Binding Memorandum of Understanding (MOU).",
+        "Step 5: Post-Conflict Peacebuilding & Social Reintegration.",
+      ],
+      sampleAnswer: "To resolve a land boundary dispute between two neighboring farming communities...",
+    },
+    workedExamples: [
+      {
+        title: "Chieftaincy Conflict Resolution Strategy",
+        difficulty: "Easy",
+        problem: "Explain four measures to prevent chieftaincy conflicts in a traditional area.",
+        solutionSteps: [
+          "1. Codification of lines of succession by the House of Chiefs.",
+          "2. Transparent selection process adhering strictly to customary norms.",
+          "3. Resorting to Alternative Dispute Resolution (ADR) rather than litigation.",
+          "4. Community sensitization on youth non-violence.",
+        ],
+        finalAnswer: "4-point Conflict Prevention Strategy",
+      },
+    ],
+    practiceQuestions: [
+      {
+        id: "q-soc-1",
+        question: "Which statutory body in Ghana is primarily responsible for national peace building and conflict mediation?",
+        difficulty: "Easy",
+        options: ["National Peace Council", "Electoral Commission", "National Youth Authority", "CHRAG"],
+        correctAnswer: "National Peace Council",
+        explanation: "The National Peace Council (NPC) is established by law to facilitate peace and resolve conflict in Ghana.",
+      },
+    ],
+    realWorldApplication: "Community chieftaincy dispute settlement, labor union collective bargaining, and national elections peace pacts.",
+    relatedFormulaIds: ["waec-formal-letter-framework"],
   },
 ];
