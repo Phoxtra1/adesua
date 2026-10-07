@@ -1,4 +1,4 @@
-import { describe, it, expect } from "bun:test";
+import { describe, it, expect } from "vitest";
 import { FORMULAS_DATA, FORMULA_CATEGORIES } from "../lib/formulaData";
 
 describe("Formula Workspace & Academic Solvers Test Suite", () => {

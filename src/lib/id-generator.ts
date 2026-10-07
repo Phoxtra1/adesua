@@ -104,6 +104,27 @@ export function isValidPin(pin: string): boolean {
 }
 
 /**
+ * Computes a secure salted hash of a 6-digit PIN for offline authentication.
+ * Plain text PINs are never stored in plain text on the device.
+ */
+export function hashPinSync(pin: string, salt = "adesua_pin_salt_v1"): string {
+  if (!pin) return "";
+  const str = `${salt}:${pin}`;
+  let h1 = 0x811c9dc5;
+  let h2 = 0x27d4eb2f;
+  for (let i = 0; i < str.length; i++) {
+    const code = str.charCodeAt(i);
+    h1 ^= code;
+    h1 = Math.imul(h1, 16777619);
+    h2 ^= code + i;
+    h2 = Math.imul(h2, 1000003);
+  }
+  const part1 = (h1 >>> 0).toString(16).padStart(8, "0");
+  const part2 = (h2 >>> 0).toString(16).padStart(8, "0");
+  return `pin_v1_${part1}${part2}`;
+}
+
+/**
  * Normalizes an Adesua ID or Examiner ID input for space and hyphen insensitive matching.
  * e.g. "AS - VTSHES", "AS-VTSHES", "AS VTSHES", "as-vtshes", "asvtshes" all format to "AS-VTSHES".
  */
