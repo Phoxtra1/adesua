@@ -8,7 +8,6 @@ import {
   isFormulaMatchingFilter,
   type FormulaItem,
   type QuestionDifficulty,
-  type PracticeQuestion,
   type DynamicGeneratedPractice,
 } from "@/lib/formulaData";
 import { ScientificCalculator } from "@/components/formula/ScientificCalculator";
@@ -44,14 +43,13 @@ import {
   FilterX,
   Book,
 } from "lucide-react";
-import { toast } from "sonner";
 
 export default function FormulaWorkspace() {
   const [allFormulas] = useState<FormulaItem[]>(() => getAllFormulas());
   const [categories] = useState<string[]>(() => getStoredCategories());
 
-  // Mandatory Context Filter States
-  const [selectedSubject, setSelectedCategorySubject] = useState<string>("Physics");
+  // Mandatory Context Filter States (Educational Level -> Subject -> Topic -> Formula)
+  const [selectedSubject, setSelectedCategorySubject] = useState<string>("Mathematics");
   const [selectedLevel, setSelectedLevel] = useState<string>("JHS");
   const [selectedTopic, setSelectedTopic] = useState<string>("All");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
@@ -179,24 +177,48 @@ export default function FormulaWorkspace() {
         <div className="rounded-2xl bg-gradient-to-r from-[#5B3E96] via-[#4A327A] to-[#3B2563] p-6 text-white shadow-lg relative overflow-hidden">
           <div className="relative z-10 max-w-3xl space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-white text-xs font-semibold backdrop-blur-md">
-              <Sparkles className="h-3.5 w-3.5 text-amber-300" /> Exact Context Learning: Selected Subject + Level = Strict Content
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" /> Educational Level → Subject → Topic → Formula Hierarchy
             </div>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
-              Adesua Level & Subject-Aware Formula System
+              Adesua Formula System & Interactive Solvers
             </h1>
             <p className="text-sm text-purple-100 leading-relaxed">
-              Select a Subject and Educational Level. Content, explanations, worked examples, practice questions, and solvers strictly match your chosen learning context.
+              Select Educational Level, Subject, and Topic. Formula explanations, worked examples, practice questions, and solvers strictly match your chosen context.
             </p>
           </div>
         </div>
 
-        {/* Primary Control Bar: Strict Context Filters (Subject + Level + Topic + Search) */}
+        {/* Primary Control Bar: Strict Context Filters (Level + Subject + Topic + Search) */}
         <div className="bg-card p-4 rounded-xl border border-border shadow-xs space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-            {/* 1. SUBJECT FILTER */}
+            {/* 1. EDUCATIONAL LEVEL FILTER */}
             <div className="space-y-1">
               <label className="text-xs font-bold text-muted-foreground flex items-center gap-1 uppercase tracking-wider">
-                <Book className="h-3.5 w-3.5 text-[#5B3E96]" /> 1. Subject *
+                <GraduationCap className="h-3.5 w-3.5 text-[#5B3E96]" /> 1. Educational Level *
+              </label>
+              <Select
+                value={selectedLevel}
+                onValueChange={(val) => {
+                  setSelectedLevel(val);
+                  setIsGlobalSearchMode(false);
+                }}
+              >
+                <SelectTrigger className="text-xs font-semibold bg-background">
+                  <SelectValue placeholder="Select Level" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="JHS">JHS / Basic</SelectItem>
+                  <SelectItem value="SHS">SHS</SelectItem>
+                  <SelectItem value="Tertiary">Tertiary</SelectItem>
+                  <SelectItem value="Advanced">Advanced</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* 2. SUBJECT FILTER */}
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-muted-foreground flex items-center gap-1 uppercase tracking-wider">
+                <Book className="h-3.5 w-3.5 text-[#5B3E96]" /> 2. Subject *
               </label>
               <Select
                 value={selectedSubject}
@@ -214,30 +236,6 @@ export default function FormulaWorkspace() {
                       {sub}
                     </SelectItem>
                   ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* 2. EDUCATIONAL LEVEL FILTER */}
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-muted-foreground flex items-center gap-1 uppercase tracking-wider">
-                <GraduationCap className="h-3.5 w-3.5 text-[#5B3E96]" /> 2. Educational Level *
-              </label>
-              <Select
-                value={selectedLevel}
-                onValueChange={(val) => {
-                  setSelectedLevel(val);
-                  setIsGlobalSearchMode(false);
-                }}
-              >
-                <SelectTrigger className="text-xs font-semibold bg-background">
-                  <SelectValue placeholder="Select Level" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="JHS">Basic / JHS</SelectItem>
-                  <SelectItem value="SHS">Senior High School (SHS)</SelectItem>
-                  <SelectItem value="Tertiary">Tertiary</SelectItem>
-                  <SelectItem value="Advanced">Advanced</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -293,13 +291,13 @@ export default function FormulaWorkspace() {
           {/* Active Context Status Indicator Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t text-xs">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-bold text-muted-foreground">Active Context:</span>
+              <span className="font-bold text-muted-foreground">Active Hierarchy:</span>
+              <Badge variant="secondary" className="font-bold">{selectedLevel}</Badge>
               <Badge className="bg-[#5B3E96] text-white font-bold">{selectedSubject}</Badge>
-              <Badge variant="secondary" className="font-bold">{selectedLevel} Level</Badge>
               {selectedTopic !== "All" && <Badge variant="outline">{selectedTopic}</Badge>}
               {isGlobalSearchMode && (
                 <Badge variant="destructive" className="flex items-center gap-1">
-                  <Globe className="h-3 w-3" /> Global Search Override Active
+                  <Globe className="h-3 w-3" /> Global Search Mode Active
                 </Badge>
               )}
             </div>
@@ -324,7 +322,7 @@ export default function FormulaWorkspace() {
                   }}
                   className="text-xs gap-1.5"
                 >
-                  <FilterX className="h-3.5 w-3.5" /> Back to Filtered Context View
+                  <FilterX className="h-3.5 w-3.5" /> Back to Context View
                 </Button>
               )}
             </div>
@@ -337,7 +335,7 @@ export default function FormulaWorkspace() {
           <div className="lg:col-span-4 space-y-3">
             <div className="flex items-center justify-between px-1">
               <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                Matching Content ({filteredFormulas.length})
+                Matching Formulas ({filteredFormulas.length})
               </span>
             </div>
 
@@ -348,7 +346,7 @@ export default function FormulaWorkspace() {
                   <div className="space-y-1">
                     <h4 className="text-sm font-bold text-foreground">No formulas available</h4>
                     <p className="text-xs text-muted-foreground leading-relaxed">
-                      No formula is currently available for{" "}
+                      No content is currently available for{" "}
                       <strong>{selectedSubject} ({selectedLevel})</strong>
                       {selectedTopic !== "All" ? ` under topic "${selectedTopic}"` : ""}.
                     </p>
@@ -438,7 +436,7 @@ export default function FormulaWorkspace() {
                 <Info className="h-12 w-10 mx-auto text-muted-foreground opacity-40" />
                 <h3 className="text-base font-bold text-foreground">No Formula Selected</h3>
                 <p className="text-xs text-muted-foreground max-w-md mx-auto">
-                  Select a subject, level, or search term to load matching formula content, explanations, worked examples, and solvers.
+                  Select an educational level, subject, or topic to load matching formula content, explanations, worked examples, and solvers.
                 </p>
               </Card>
             ) : (
@@ -476,7 +474,7 @@ export default function FormulaWorkspace() {
                       {/* SECTION 1: WHAT IS IT? */}
                       <div className="space-y-1.5">
                         <h3 className="text-xs font-extrabold text-[#5B3E96] dark:text-purple-300 uppercase tracking-wider flex items-center gap-1.5">
-                          <Info className="h-4 w-4 text-[#5B3E96]" /> What is it?
+                          <Info className="h-4 w-4 text-[#5B3E96]" /> What the Formula Tells Us
                         </h3>
                         <p className="text-sm text-foreground leading-relaxed font-medium">
                           {activeFormula.summary}
@@ -489,7 +487,7 @@ export default function FormulaWorkspace() {
                       {/* SECTION 2: FORMULA NOTATION DISPLAY */}
                       <div className="space-y-1.5">
                         <h3 className="text-xs font-extrabold text-[#5B3E96] dark:text-purple-300 uppercase tracking-wider flex items-center gap-1.5">
-                          <FileText className="h-4 w-4 text-[#5B3E96]" /> Formula Notation
+                          <FileText className="h-4 w-4 text-[#5B3E96]" /> Formula
                         </h3>
                         <div className="p-4 rounded-xl bg-slate-900 text-amber-300 font-mono text-center text-lg md:text-xl font-bold tracking-wide shadow-inner">
                           {activeFormula.formulaDisplay}
@@ -501,7 +499,7 @@ export default function FormulaWorkspace() {
                         activeFormula.units) && (
                         <div className="space-y-2 p-4 rounded-xl bg-muted/40 border border-border">
                           <h3 className="text-xs font-extrabold text-[#5B3E96] dark:text-purple-300 uppercase tracking-wider flex items-center gap-1.5">
-                            <Lightbulb className="h-4 w-4 text-[#5B3E96]" /> Variable Symbols & Units
+                            <Lightbulb className="h-4 w-4 text-[#5B3E96]" /> Meaning of Symbols & Units
                           </h3>
 
                           {activeFormula.meaningOfSymbols && (
@@ -527,7 +525,7 @@ export default function FormulaWorkspace() {
 
                           {activeFormula.units && (
                             <div className="text-xs text-muted-foreground pt-1">
-                              <strong>Applicable Units:</strong> {activeFormula.units}
+                              <strong>Units:</strong> {activeFormula.units}
                             </div>
                           )}
                         </div>
@@ -537,7 +535,7 @@ export default function FormulaWorkspace() {
                       {activeFormula.principleDetail?.mathematicalExplanation && (
                         <div className="space-y-3 p-4 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/30 dark:bg-purple-950/10">
                           <h3 className="text-xs font-extrabold text-[#5B3E96] dark:text-purple-300 uppercase tracking-wider flex items-center gap-1.5">
-                            <BookOpen className="h-4 w-4 text-[#5B3E96]" /> Mathematical Foundations Behind The Principle
+                            <BookOpen className="h-4 w-4 text-[#5B3E96]" /> Mathematical Foundations
                           </h3>
 
                           <Accordion type="single" collapsible className="w-full text-xs">
@@ -566,12 +564,12 @@ export default function FormulaWorkspace() {
                         </div>
                       )}
 
-                      {/* SECTION 5: WHEN DO I USE IT & CONDITIONS */}
+                      {/* SECTION 5: WHEN TO USE & CONDITIONS */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         {activeFormula.whenToUse && activeFormula.whenToUse.length > 0 && (
                           <div className="space-y-2 p-3.5 rounded-xl border bg-purple-50/40 dark:bg-purple-950/20">
                             <h4 className="text-xs font-bold text-[#5B3E96] dark:text-purple-300 uppercase tracking-wider flex items-center gap-1">
-                              <Compass className="h-3.5 w-3.5 text-[#5B3E96]" /> When do I use it?
+                              <Compass className="h-3.5 w-3.5 text-[#5B3E96]" /> When to Use It
                             </h4>
                             <ul className="list-disc list-inside text-xs space-y-1 text-muted-foreground">
                               {activeFormula.whenToUse.map((w, idx) => (
@@ -584,7 +582,7 @@ export default function FormulaWorkspace() {
                         {activeFormula.conditions && activeFormula.conditions.length > 0 && (
                           <div className="space-y-2 p-3.5 rounded-xl border bg-amber-50/40 dark:bg-amber-950/20">
                             <h4 className="text-xs font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider flex items-center gap-1">
-                              <AlertCircle className="h-3.5 w-3.5 text-amber-600" /> Conditions & Rules
+                              <AlertCircle className="h-3.5 w-3.5 text-amber-600" /> Conditions / Rules
                             </h4>
                             <ul className="list-disc list-inside text-xs space-y-1 text-muted-foreground">
                               {activeFormula.conditions.map((c, idx) => (
@@ -595,10 +593,10 @@ export default function FormulaWorkspace() {
                         )}
                       </div>
 
-                      {/* SECTION 6: HOW DOES IT WORK / STEP-BY-STEP SOLVER */}
+                      {/* SECTION 6: HOW TO APPLY IT & INTERACTIVE SOLVER */}
                       <div className="space-y-3">
                         <h3 className="text-xs font-extrabold text-[#5B3E96] dark:text-purple-300 uppercase tracking-wider flex items-center gap-1.5">
-                          <ListOrdered className="h-4 w-4 text-[#5B3E96]" /> How does it work? (Process & Guide)
+                          <ListOrdered className="h-4 w-4 text-[#5B3E96]" /> How to Apply It
                         </h3>
 
                         {activeFormula.stepByStepGuide && activeFormula.stepByStepGuide.length > 0 && (
@@ -618,7 +616,7 @@ export default function FormulaWorkspace() {
                         {activeFormula.calculate && activeFormula.variables && (
                           <div className="p-4 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/50 dark:bg-purple-950/20 space-y-4 mt-3">
                             <div className="flex items-center gap-2 text-xs font-bold text-[#5B3E96] dark:text-purple-300 uppercase">
-                              <Calculator className="h-4 w-4" /> Live Interactive Solver
+                              <Calculator className="h-4 w-4" /> Live Interactive Calculation Solver
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
@@ -664,7 +662,7 @@ export default function FormulaWorkspace() {
 
                                 <div className="space-y-1">
                                   <span className="text-xs font-bold text-foreground">
-                                    Calculation Steps:
+                                    Given → Formula → Substitution → Calculation → Final Answer → Unit
                                   </span>
                                   <ol className="list-decimal list-inside text-xs space-y-1 text-muted-foreground font-mono bg-muted/50 p-2.5 rounded-lg">
                                     {calculationResult.steps.map((st, idx) => (
@@ -678,11 +676,11 @@ export default function FormulaWorkspace() {
                         )}
                       </div>
 
-                      {/* SECTION 7: WORKED EXAMPLES */}
+                      {/* SECTION 7: WORKED EXAMPLE */}
                       {activeFormula.workedExamples && activeFormula.workedExamples.length > 0 && (
                         <div className="space-y-3 border-t pt-4">
                           <h3 className="text-xs font-extrabold text-foreground uppercase tracking-wider flex items-center gap-1.5">
-                            <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Worked Examples ({activeFormula.workedExamples.length})
+                            <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Worked Examples
                           </h3>
 
                           <div className="space-y-3">
@@ -700,6 +698,9 @@ export default function FormulaWorkspace() {
                                     )}
                                   </div>
                                   <div className="text-xs space-y-1 text-muted-foreground font-mono bg-background p-2.5 rounded border">
+                                    <div className="text-[11px] font-sans font-bold text-muted-foreground pb-1">
+                                      Given → Formula → Substitution → Calculation → Final Answer → Unit
+                                    </div>
                                     {ex.solutionSteps.map((s, sIdx) => (
                                       <div key={sIdx}>• {s}</div>
                                     ))}
@@ -714,11 +715,11 @@ export default function FormulaWorkspace() {
                         </div>
                       )}
 
-                      {/* SECTION 8: INTERACTIVE PRACTICE & QUESTION GENERATOR */}
+                      {/* SECTION 8: TRY IT YOURSELF & MORE PRACTICE */}
                       <div className="space-y-4 border-t pt-4">
                         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
                           <h3 className="text-xs font-extrabold text-foreground uppercase tracking-wider flex items-center gap-1.5">
-                            <HelpCircle className="h-4 w-4 text-[#5B3E96]" /> Practice Questions & Generator
+                            <HelpCircle className="h-4 w-4 text-[#5B3E96]" /> Try It Yourself & More Practice
                           </h3>
 
                           <div className="flex items-center gap-2">
@@ -756,13 +757,13 @@ export default function FormulaWorkspace() {
                           </div>
                         </div>
 
-                        {/* DYNAMIC GENERATED QUESTION */}
+                        {/* DYNAMIC GENERATED PRACTICE */}
                         {dynamicQuestion && (
                           <Card className="border-purple-200 dark:border-purple-800 bg-purple-50/30 dark:bg-purple-950/10">
                             <CardContent className="p-4 space-y-3">
                               <div className="flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-1.5">
-                                  <Badge className="bg-[#5B3E96]">Context Question Generator</Badge>
+                                  <Badge className="bg-[#5B3E96]">Dynamic Practice</Badge>
                                   <Badge variant="outline" className="text-[10px]">
                                     {activeFormula.subject} ({activeFormula.level})
                                   </Badge>
@@ -822,7 +823,7 @@ export default function FormulaWorkspace() {
                           </Card>
                         )}
 
-                        {/* STATIC CURATED PRACTICE QUESTIONS */}
+                        {/* STATIC PRACTICE QUESTIONS */}
                         {activeFormula.practiceQuestions && activeFormula.practiceQuestions.length > 0 && (
                           <div className="space-y-3">
                             {activeFormula.practiceQuestions.map((q) => {
@@ -911,7 +912,7 @@ export default function FormulaWorkspace() {
                       {activeFormula.realWorldApplication && (
                         <div className="space-y-1.5 p-4 rounded-xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-900">
                           <h3 className="text-xs font-extrabold text-[#5B3E96] dark:text-purple-300 uppercase tracking-wider flex items-center gap-1.5">
-                            <Zap className="h-4 w-4 text-[#5B3E96]" /> Real-World & Subject Application
+                            <Zap className="h-4 w-4 text-[#5B3E96]" /> Real-World Application
                           </h3>
                           <p className="text-xs text-foreground leading-relaxed">
                             {activeFormula.realWorldApplication}
@@ -919,51 +920,27 @@ export default function FormulaWorkspace() {
                         </div>
                       )}
 
-                      {/* SECTION 10: CONTEXT-AWARE RELATED FORMULAS LINKING */}
+                      {/* SECTION 10: RELATED FORMULAS */}
                       {(activeFormula.prerequisiteIds || activeFormula.relatedFormulaIds) && (
                         <div className="space-y-2 border-t pt-4">
                           <h3 className="text-xs font-extrabold text-foreground uppercase tracking-wider flex items-center gap-1.5">
-                            <LinkIcon className="h-4 w-4 text-[#5B3E96]" /> Related Formulas in this Learning Context
+                            <LinkIcon className="h-4 w-4 text-[#5B3E96]" /> Related Formulas
                           </h3>
 
                           <div className="flex flex-wrap gap-2">
                             {activeFormula.prerequisiteIds?.map((preId) => {
                               const pre = allFormulas.find((f) => f.id === preId);
                               if (!pre) return null;
-                              // Check if prerequisite matches current context
-                              const matchesContext = isFormulaMatchingFilter(pre, {
-                                subject: selectedSubject,
-                                level: selectedLevel,
-                              });
                               return (
                                 <Button
                                   key={preId}
                                   variant="outline"
                                   size="sm"
-                                  onClick={() => {
-                                    if (!matchesContext) {
-                                      // If prerequisite belongs to another subject/level, ask user
-                                      if (
-                                        confirm(
-                                          `Prerequisite "${pre.title}" belongs to ${pre.subject} (${pre.level}). Switch context to ${pre.subject} (${pre.level})?`
-                                        )
-                                      ) {
-                                        setSelectedCategorySubject(pre.subject);
-                                        setSelectedLevel(pre.level);
-                                        handleSelectFormula(pre);
-                                      }
-                                    } else {
-                                      handleSelectFormula(pre);
-                                    }
-                                  }}
-                                  className={`text-xs gap-1.5 ${
-                                    matchesContext
-                                      ? "bg-amber-50/50 dark:bg-amber-950/20"
-                                      : "opacity-75"
-                                  }`}
+                                  onClick={() => handleSelectFormula(pre)}
+                                  className="text-xs gap-1.5 bg-amber-50/50 dark:bg-amber-950/20"
                                 >
                                   <span className="font-bold text-amber-700">Prerequisite:</span>{" "}
-                                  {pre.title} {!matchesContext && `(${pre.subject} ${pre.level})`}
+                                  {pre.title}
                                 </Button>
                               );
                             })}
@@ -971,34 +948,16 @@ export default function FormulaWorkspace() {
                             {activeFormula.relatedFormulaIds?.map((relId) => {
                               const rel = allFormulas.find((f) => f.id === relId);
                               if (!rel) return null;
-                              const matchesContext = isFormulaMatchingFilter(rel, {
-                                subject: selectedSubject,
-                                level: selectedLevel,
-                              });
                               return (
                                 <Button
                                   key={relId}
                                   variant="outline"
                                   size="sm"
-                                  onClick={() => {
-                                    if (!matchesContext) {
-                                      if (
-                                        confirm(
-                                          `Related item "${rel.title}" belongs to ${rel.subject} (${rel.level}). Switch context to ${rel.subject} (${rel.level})?`
-                                        )
-                                      ) {
-                                        setSelectedCategorySubject(rel.subject);
-                                        setSelectedLevel(rel.level);
-                                        handleSelectFormula(rel);
-                                      }
-                                    } else {
-                                      handleSelectFormula(rel);
-                                    }
-                                  }}
+                                  onClick={() => handleSelectFormula(rel)}
                                   className="text-xs gap-1.5"
                                 >
                                   <span className="font-bold text-[#5B3E96]">Related:</span>{" "}
-                                  {rel.title} {!matchesContext && `(${rel.subject} ${rel.level})`}
+                                  {rel.title}
                                 </Button>
                               );
                             })}

@@ -144,15 +144,23 @@ export default function FormulaManagement() {
       return;
     }
 
+    // Enforce Adesua Principle Subject = Mathematics, Topic = Holistic Learning and Progression
+    let finalSubject = editingFormula.subject;
+    let finalTopic = editingFormula.topic;
+    if (editingFormula.title?.toLowerCase().includes("adesua principle")) {
+      finalSubject = "Mathematics";
+      finalTopic = "Holistic Learning and Progression";
+    }
+
     const itemToSave: FormulaItem = {
       id: editingFormula.id || `custom-formula-${Date.now()}`,
       title: editingFormula.title,
       category: editingFormula.category || "Mathematics",
-      subject: editingFormula.subject,
-      applicableSubjects: editingFormula.applicableSubjects || [editingFormula.subject],
+      subject: finalSubject,
+      applicableSubjects: [finalSubject],
       level: (editingFormula.level as EducationLevel) || "JHS",
       applicableLevels: editingFormula.applicableLevels || [editingFormula.level as EducationLevel],
-      topic: editingFormula.topic,
+      topic: finalTopic,
       summary: editingFormula.summary,
       formulaDisplay: editingFormula.formulaDisplay,
       description: editingFormula.description || editingFormula.summary,
@@ -164,9 +172,9 @@ export default function FormulaManagement() {
       isNonMathMethod: !!editingFormula.isNonMathMethod,
       workedExamples: (editingFormula.workedExamples || []).map((ex) => ({
         title: ex.title || "Worked Example",
-        subject: editingFormula.subject,
+        subject: finalSubject,
         level: editingFormula.level as EducationLevel,
-        topic: editingFormula.topic,
+        topic: finalTopic,
         difficulty: ex.difficulty || "Easy",
         problem: ex.problem || "Sample Problem",
         solutionSteps: (ex.solutionSteps || []).filter((s) => s.trim() !== ""),
@@ -175,9 +183,9 @@ export default function FormulaManagement() {
       practiceQuestions: (editingFormula.practiceQuestions || []).map((q) => ({
         id: q.id || `q-${Math.random()}`,
         question: q.question || "Practice Question",
-        subject: editingFormula.subject,
+        subject: finalSubject,
         level: editingFormula.level as EducationLevel,
-        topic: editingFormula.topic,
+        topic: finalTopic,
         difficulty: q.difficulty || "Easy",
         options: (q.options || []).filter((o) => o.trim() !== ""),
         correctAnswer: q.correctAnswer || "",
@@ -247,8 +255,8 @@ export default function FormulaManagement() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="All">All Levels</SelectItem>
-                <SelectItem value="JHS">Basic / JHS</SelectItem>
-                <SelectItem value="SHS">Senior High (SHS)</SelectItem>
+                <SelectItem value="JHS">JHS / Basic</SelectItem>
+                <SelectItem value="SHS">SHS</SelectItem>
                 <SelectItem value="Tertiary">Tertiary</SelectItem>
                 <SelectItem value="Advanced">Advanced</SelectItem>
               </SelectContent>
@@ -451,8 +459,8 @@ export default function FormulaManagement() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="JHS">Basic / JHS</SelectItem>
-                        <SelectItem value="SHS">Senior High (SHS)</SelectItem>
+                        <SelectItem value="JHS">JHS / Basic</SelectItem>
+                        <SelectItem value="SHS">SHS</SelectItem>
                         <SelectItem value="Tertiary">Tertiary</SelectItem>
                         <SelectItem value="Advanced">Advanced</SelectItem>
                         <SelectItem value="Both">Both (JHS & SHS)</SelectItem>

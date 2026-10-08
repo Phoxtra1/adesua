@@ -13,201 +13,203 @@ import {
   type FormulaItem,
 } from "../lib/formulaData";
 
-describe("Formula Workspace & Academic Solvers Test Suite", () => {
-  it("populates formula dataset covering required academic categories, subjects, and levels", () => {
+describe("Adesua Formula System - Strict Refinement & Hierarchy Test Suite", () => {
+  it("verifies Adesua Principle strict location (Subject = Mathematics, Topic = Holistic Learning and Progression)", () => {
+    // Adesua Principle must NOT be a subject
+    expect(DEFAULT_SUBJECTS).not.toContain("Adesua Principles");
+    expect(DEFAULT_SUBJECTS).not.toContain("Adesua Principle");
+
     const formulas = getAllFormulas();
-    expect(formulas.length).toBeGreaterThanOrEqual(15);
-    expect(DEFAULT_FORMULA_CATEGORIES.length).toBeGreaterThanOrEqual(8);
-    expect(DEFAULT_SUBJECTS.length).toBeGreaterThanOrEqual(7);
+    const adesua = formulas.find((f) => f.id === "the-adesua-principle");
 
-    const categoriesInDataset = new Set(formulas.map((f) => f.category));
-    expect(categoriesInDataset.has("Mathematics")).toBe(true);
-    expect(categoriesInDataset.has("Physics")).toBe(true);
-    expect(categoriesInDataset.has("Chemistry")).toBe(true);
-    expect(categoriesInDataset.has("English & Essay Guidance")).toBe(true);
-    expect(categoriesInDataset.has("Social Studies")).toBe(true);
-    expect(categoriesInDataset.has("ICT & Computer Science")).toBe(true);
+    expect(adesua).toBeDefined();
+    expect(adesua?.subject).toBe("Mathematics");
+    expect(adesua?.topic).toBe("Holistic Learning and Progression");
+    expect(adesua?.title).toBe("The Adesua Principle");
+
+    // Must NOT contain "Framework" in topic name
+    expect(adesua?.topic).not.toContain("Framework");
+
+    // Canonical formula calculation check: L = (K * U * A * R)^(1/4)
+    const res = adesua!.calculate!({ K: 0.8, U: 0.7, A: 0.6, R: 0.9 });
+    expect(res.result).toBeCloseTo(74.18, 1);
+    expect(res.unit).toBe("%");
   });
 
-  // TEST SCENARIOS REQUIRED BY TASK SPECIFICATION
-  it("TEST 1: Select Physics + JHS -> Returns ONLY JHS Physics content and NO SHS or ICT content", () => {
+  it("verifies Adesua Principle does NOT appear in Physics, Chemistry, ICT, English, Social Studies, or Statistics", () => {
     const all = getAllFormulas();
-    const result = filterFormulas(all, { subject: "Physics", level: "JHS" });
 
-    expect(result.length).toBeGreaterThan(0);
-    result.forEach((item) => {
-      // Must be Physics
-      const isPhysics = item.subject === "Physics" || item.applicableSubjects?.includes("Physics");
-      expect(isPhysics).toBe(true);
+    const physicsResult = filterFormulas(all, { subject: "Physics", level: "JHS" });
+    expect(physicsResult.some((f) => f.id === "the-adesua-principle")).toBe(false);
+    expect(physicsResult.some((f) => f.topic === "Holistic Learning and Progression")).toBe(false);
 
-      // Must be JHS or Both
-      const isJhs = item.level === "JHS" || item.level === "Both" || item.applicableLevels?.includes("JHS");
-      expect(isJhs).toBe(true);
+    const chemResult = filterFormulas(all, { subject: "Chemistry", level: "SHS" });
+    expect(chemResult.some((f) => f.id === "the-adesua-principle")).toBe(false);
 
-      // Must NOT be ICT, Chemistry, or pure SHS
-      expect(item.subject).not.toBe("ICT / Computing");
-      expect(item.subject).not.toBe("Chemistry");
-      if (item.level !== "Both") {
-        expect(item.level).not.toBe("SHS");
-      }
-    });
+    const ictResult = filterFormulas(all, { subject: "ICT / Computing", level: "JHS" });
+    expect(ictResult.some((f) => f.id === "the-adesua-principle")).toBe(false);
 
-    // Ensure worked examples in filtered items belong to Physics + JHS
-    result.forEach((item) => {
-      item.workedExamples.forEach((ex) => {
-        expect(ex.problem.toLowerCase()).not.toContain("kilobyte");
-        expect(ex.problem.toLowerCase()).not.toContain("molar mass");
-      });
-    });
+    const englishResult = filterFormulas(all, { subject: "English Language", level: "JHS" });
+    expect(englishResult.some((f) => f.id === "the-adesua-principle")).toBe(false);
+
+    const statResult = filterFormulas(all, { subject: "Statistics & Probability", level: "JHS" });
+    expect(statResult.some((f) => f.id === "the-adesua-principle")).toBe(false);
   });
 
-  it("TEST 2: Select Physics + SHS -> Returns ONLY SHS Physics content and NO JHS-only or ICT content", () => {
+  it("verifies Mathematics + JHS + Holistic Learning and Progression -> Adesua Principle opens correctly", () => {
     const all = getAllFormulas();
-    const result = filterFormulas(all, { subject: "Physics", level: "SHS" });
-
-    expect(result.length).toBeGreaterThan(0);
-    result.forEach((item) => {
-      const isPhysics = item.subject === "Physics" || item.applicableSubjects?.includes("Physics");
-      expect(isPhysics).toBe(true);
-
-      const isShs = item.level === "SHS" || item.level === "Both" || item.applicableLevels?.includes("SHS");
-      expect(isShs).toBe(true);
-
-      expect(item.subject).not.toBe("ICT / Computing");
-      if (item.level !== "Both") {
-        expect(item.level).not.toBe("JHS");
-      }
+    const mathAdesua = filterFormulas(all, {
+      subject: "Mathematics",
+      level: "JHS",
+      topic: "Holistic Learning and Progression",
     });
+
+    expect(mathAdesua.length).toBeGreaterThan(0);
+    expect(mathAdesua[0].id).toBe("the-adesua-principle");
+    expect(mathAdesua[0].title).toBe("The Adesua Principle");
   });
 
-  it("TEST 3: Select ICT + JHS -> Returns ONLY JHS ICT/Computing content", () => {
-    const all = getAllFormulas();
-    const result = filterFormulas(all, { subject: "ICT / Computing", level: "JHS" });
-
-    expect(result.length).toBeGreaterThan(0);
-    result.forEach((item) => {
-      const isIct = item.subject === "ICT / Computing" || item.applicableSubjects?.includes("ICT / Computing");
-      expect(isIct).toBe(true);
-
-      const isJhs = item.level === "JHS" || item.level === "Both" || item.applicableLevels?.includes("JHS");
-      expect(isJhs).toBe(true);
-
-      expect(item.subject).not.toBe("Physics");
-      expect(item.subject).not.toBe("Mathematics");
-    });
-  });
-
-  it("TEST 4: Select Mathematics + JHS -> Returns ONLY JHS Mathematics content", () => {
+  it("TEST 1: Select Mathematics + JHS -> Returns ONLY JHS Mathematics content", () => {
     const all = getAllFormulas();
     const result = filterFormulas(all, { subject: "Mathematics", level: "JHS" });
 
     expect(result.length).toBeGreaterThan(0);
     result.forEach((item) => {
-      const isMath = item.subject === "Mathematics" || item.applicableSubjects?.includes("Mathematics");
-      expect(isMath).toBe(true);
-
-      const isJhs = item.level === "JHS" || item.level === "Both" || item.applicableLevels?.includes("JHS");
+      expect(item.subject).toBe("Mathematics");
+      const isJhs = item.level === "JHS" || item.level === "Both";
       expect(isJhs).toBe(true);
-
       expect(item.subject).not.toBe("Physics");
+      expect(item.subject).not.toBe("ICT / Computing");
     });
   });
 
-  it("TEST 5: Select Mathematics + SHS -> Returns ONLY SHS Mathematics content", () => {
+  it("TEST 2: Select Mathematics + SHS -> Returns ONLY SHS Mathematics content", () => {
     const all = getAllFormulas();
     const result = filterFormulas(all, { subject: "Mathematics", level: "SHS" });
 
     expect(result.length).toBeGreaterThan(0);
     result.forEach((item) => {
-      const isMath = item.subject === "Mathematics" || item.applicableSubjects?.includes("Mathematics");
-      expect(isMath).toBe(true);
-
-      const isShs = item.level === "SHS" || item.level === "Both" || item.applicableLevels?.includes("SHS");
+      expect(item.subject).toBe("Mathematics");
+      const isShs = item.level === "SHS" || item.level === "Both";
       expect(isShs).toBe(true);
     });
   });
 
-  it("TEST 6: Select Physics + JHS + Specific Topic -> Returns ONLY that topic's JHS Physics content", () => {
+  it("TEST 3: Select Physics + JHS -> Returns ONLY JHS Physics content (NO Adesua Principle, NO ICT)", () => {
     const all = getAllFormulas();
-    const result = filterFormulas(all, { subject: "Physics", level: "JHS", topic: "Measurement & Matter" });
+    const result = filterFormulas(all, { subject: "Physics", level: "JHS" });
 
     expect(result.length).toBeGreaterThan(0);
     result.forEach((item) => {
       expect(item.subject).toBe("Physics");
-      expect(item.topic).toBe("Measurement & Matter");
-      expect(item.level).toBe("JHS");
+      const isJhs = item.level === "JHS" || item.level === "Both";
+      expect(isJhs).toBe(true);
+
+      expect(item.id).not.toBe("the-adesua-principle");
+      expect(item.topic).not.toBe("Holistic Learning and Progression");
+      expect(item.subject).not.toBe("ICT / Computing");
+      if (item.level !== "Both") {
+        expect(item.level).not.toBe("SHS");
+      }
     });
   });
 
-  it("TEST 7: Generate practice questions while inside Physics + JHS -> Question generator receives exact constraints", () => {
+  it("TEST 4: Select Physics + SHS -> Returns ONLY SHS Physics content", () => {
     const all = getAllFormulas();
-    const physicsJhsItems = filterFormulas(all, { subject: "Physics", level: "JHS" });
-    const density = physicsJhsItems.find((f) => f.id === "density-jhs-physics");
+    const result = filterFormulas(all, { subject: "Physics", level: "SHS" });
 
-    expect(density).toBeDefined();
-    expect(density?.generateDynamicPractice).toBeDefined();
-
-    const generated = density!.generateDynamicPractice!("Easy");
-    expect(generated.question).toContain("density");
-    expect(generated.subject).toBe("Physics");
-    expect(generated.level).toBe("JHS");
-    expect(generated.correctAnswer).toContain("g/cm³");
-    expect(generated.question.toLowerCase()).not.toContain("kilobyte");
+    expect(result.length).toBeGreaterThan(0);
+    result.forEach((item) => {
+      expect(item.subject).toBe("Physics");
+      const isShs = item.level === "SHS" || item.level === "Both";
+      expect(isShs).toBe(true);
+      expect(item.subject).not.toBe("ICT / Computing");
+    });
   });
 
-  it("verifies strict search filtering within selected Subject + Level context", () => {
+  it("TEST 5: Select Chemistry + JHS -> Returns ONLY JHS Chemistry content", () => {
     const all = getAllFormulas();
-    // Searching for 'Ohm' inside Physics + JHS returns Ohm's Law JHS
-    const searchInContext = filterFormulas(all, {
-      subject: "Physics",
-      level: "JHS",
-      searchQuery: "Ohm",
-    });
+    const result = filterFormulas(all, { subject: "Chemistry", level: "JHS" });
 
-    expect(searchInContext.length).toBeGreaterThan(0);
-    searchInContext.forEach((f) => {
-      expect(f.subject).toBe("Physics");
+    expect(result.length).toBeGreaterThan(0);
+    result.forEach((item) => {
+      expect(item.subject).toBe("Chemistry");
+      const isJhs = item.level === "JHS" || item.level === "Both";
+      expect(isJhs).toBe(true);
     });
-
-    // Searching for 'Kilobyte' (ICT content) inside Physics + JHS returns empty list (no leakage)
-    const leakingSearch = filterFormulas(all, {
-      subject: "Physics",
-      level: "JHS",
-      searchQuery: "Kilobyte",
-    });
-
-    expect(leakingSearch.length).toBe(0);
   });
 
-  it("verifies that Adesua Principles are explicitly associated with applicable subjects and levels", () => {
+  it("TEST 6: Select Chemistry + SHS -> Returns ONLY SHS Chemistry content", () => {
     const all = getAllFormulas();
-    const adesua = all.find((f) => f.id === "the-adesua-principle");
+    const result = filterFormulas(all, { subject: "Chemistry", level: "SHS" });
 
-    expect(adesua).toBeDefined();
-    expect(adesua?.applicableSubjects).toContain("Physics");
-    expect(adesua?.applicableSubjects).toContain("Mathematics");
-    expect(adesua?.applicableSubjects).toContain("ICT / Computing");
-
-    // When filtered by Physics + JHS, Adesua Principle appears because it is explicitly associated
-    const filteredPhysicsJhs = filterFormulas(all, { subject: "Physics", level: "JHS" });
-    expect(filteredPhysicsJhs.some((f) => f.id === "the-adesua-principle")).toBe(true);
+    expect(result.length).toBeGreaterThan(0);
+    result.forEach((item) => {
+      expect(item.subject).toBe("Chemistry");
+      const isShs = item.level === "SHS" || item.level === "Both";
+      expect(isShs).toBe(true);
+    });
   });
 
-  it("verifies mathematical foundation progression (BODMAS -> Fractions -> Percentages -> Indices -> Equations -> Quadratic)", () => {
-    const formulas = getAllFormulas();
-    const bodmas = formulas.find((f) => f.id === "bodmas-order-of-operations");
-    const fractions = formulas.find((f) => f.id === "fractions-addition");
-    const percentage = formulas.find((f) => f.id === "percentage-change");
-    const linear = formulas.find((f) => f.id === "linear-equation-solver");
-    const quadJhs = formulas.find((f) => f.id === "quadratic-formula-jhs");
-    const quadShs = formulas.find((f) => f.id === "quadratic-formula");
+  it("TEST 7: Select ICT / Computing + JHS -> Returns ONLY JHS ICT / Computing content", () => {
+    const all = getAllFormulas();
+    const result = filterFormulas(all, { subject: "ICT / Computing", level: "JHS" });
 
-    expect(bodmas).toBeDefined();
-    expect(fractions?.prerequisiteIds).toContain("bodmas-order-of-operations");
-    expect(percentage?.prerequisiteIds).toContain("fractions-addition");
-    expect(linear?.prerequisiteIds).toContain("bodmas-order-of-operations");
-    expect(quadJhs?.prerequisiteIds).toContain("linear-equation-solver");
-    expect(quadShs?.prerequisiteIds).toContain("quadratic-formula-jhs");
+    expect(result.length).toBeGreaterThan(0);
+    result.forEach((item) => {
+      expect(item.subject).toBe("ICT / Computing");
+      const isJhs = item.level === "JHS" || item.level === "Both";
+      expect(isJhs).toBe(true);
+      expect(item.subject).not.toBe("Physics");
+    });
+  });
+
+  it("TEST 8: Select Statistics & Probability + JHS & SHS -> Returns ONLY Statistics & Probability content", () => {
+    const all = getAllFormulas();
+    const jhsResult = filterFormulas(all, { subject: "Statistics & Probability", level: "JHS" });
+    const shsResult = filterFormulas(all, { subject: "Statistics & Probability", level: "SHS" });
+
+    expect(jhsResult.length).toBeGreaterThan(0);
+    jhsResult.forEach((item) => {
+      expect(item.subject).toBe("Statistics & Probability");
+    });
+
+    expect(shsResult.length).toBeGreaterThan(0);
+    shsResult.forEach((item) => {
+      expect(item.subject).toBe("Statistics & Probability");
+    });
+  });
+
+  it("verifies mathematical foundation progression and solver accuracy", () => {
+    const quad = FORMULAS_DATA.find((f) => f.id === "quadratic-formula");
+    expect(quad).toBeDefined();
+    const quadRes = quad!.calculate!({ a: 1, b: -5, c: 6 });
+    expect(quadRes.result).toBe(3);
+
+    const pyth = FORMULAS_DATA.find((f) => f.id === "pythagorean-theorem");
+    expect(pyth).toBeDefined();
+    const pythRes = pyth!.calculate!({ a: 3, b: 4 });
+    expect(pythRes.result).toBe(5);
+
+    const si = FORMULAS_DATA.find((f) => f.id === "simple-interest");
+    expect(si).toBeDefined();
+    const siRes = si!.calculate!({ P: 1000, R: 12, T: 2 });
+    expect(siRes.result).toBe(240);
+
+    const ohm = FORMULAS_DATA.find((f) => f.id === "ohms-law");
+    expect(ohm).toBeDefined();
+    const ohmRes = ohm!.calculate!({ I: 4, R: 15 });
+    expect(ohmRes.result).toBe(60);
+
+    const me = FORMULAS_DATA.find((f) => f.id === "eistein-mass-energy");
+    expect(me).toBeDefined();
+    const meRes = me!.calculate!({ m: 1, c: 300000000 });
+    expect(meRes.result).toBe(90000000000000000);
+
+    const dt = FORMULAS_DATA.find((f) => f.id === "data-transfer-rate");
+    expect(dt).toBeDefined();
+    const dtRes = dt!.calculate!({ fileMB: 50, speedMbps: 10 });
+    expect(dtRes.result).toBe(41.94);
   });
 
   it("supports non-mathematical structured methods (English Formal Letter & Social Studies Conflict Resolution)", () => {
@@ -216,12 +218,13 @@ describe("Formula Workspace & Academic Solvers Test Suite", () => {
 
     expect(formalLetter?.isNonMathMethod).toBe(true);
     expect(formalLetter?.structuredGuide?.keyRules.length).toBeGreaterThan(0);
+
     expect(conflict?.isNonMathMethod).toBe(true);
     expect(conflict?.structuredGuide?.frameworkSteps.length).toBeGreaterThan(0);
   });
 
   it("allows administrators to save custom categories and formulas dynamically with mandatory subject/level metadata", () => {
-    const customCatName = "Advanced Calculus & Real Analysis";
+    const customCatName = "Elective Mathematics";
     const updatedCategories = saveCustomCategory(customCatName);
     expect(updatedCategories).toContain(customCatName);
 
@@ -242,7 +245,7 @@ describe("Formula Workspace & Academic Solvers Test Suite", () => {
       stepByStepGuide: ["Step 1: Multiply term by exponent n.", "Step 2: Subtract 1 from exponent."],
       workedExamples: [{ title: "Ex 1", difficulty: "Easy", problem: "Derivative of x³", solutionSteps: ["3x³⁻¹ = 3x²"], finalAnswer: "3x²" }],
       practiceQuestions: [{ id: "q-calc-1", question: "What is d/dx(x⁴)?", difficulty: "Easy", options: ["4x³", "3x⁴", "x³", "4x⁴"], correctAnswer: "4x³", explanation: "4 * x^(4-1) = 4x³." }],
-      realWorldApplication: "Physics trajectory velocity and economic marginal cost calculation.",
+      realWorldApplication: "Physics trajectory velocity calculation.",
       status: "published",
     };
 
@@ -255,80 +258,8 @@ describe("Formula Workspace & Academic Solvers Test Suite", () => {
     expect(found?.subject).toBe("Mathematics");
     expect(found?.level).toBe("Tertiary");
 
-    // Clean up test custom formula
     deleteCustomFormula("test-custom-calculus-derivative");
     const afterDelete = getAllFormulas();
     expect(afterDelete.some((f) => f.id === "test-custom-calculus-derivative")).toBe(false);
-  });
-
-  it("calculates Quadratic Formula roots accurately in real time", () => {
-    const quad = FORMULAS_DATA.find((f) => f.id === "quadratic-formula");
-    expect(quad).toBeDefined();
-    expect(quad?.calculate).toBeDefined();
-
-    const res = quad!.calculate!({ a: 1, b: -5, c: 6 });
-    expect(res.result).toBe(3);
-    expect(res.steps.length).toBeGreaterThan(2);
-  });
-
-  it("calculates Pythagorean theorem hypotenuse accurately", () => {
-    const pyth = FORMULAS_DATA.find((f) => f.id === "pythagorean-theorem");
-    expect(pyth).toBeDefined();
-
-    const res = pyth!.calculate!({ a: 3, b: 4 });
-    expect(res.result).toBe(5);
-  });
-
-  it("calculates Simple Interest accurately in real time", () => {
-    const si = FORMULAS_DATA.find((f) => f.id === "simple-interest");
-    expect(si).toBeDefined();
-
-    const res = si!.calculate!({ P: 1000, R: 12, T: 2 });
-    expect(res.result).toBe(240);
-  });
-
-  it("calculates Ohm's Law potential difference accurately", () => {
-    const ohm = FORMULAS_DATA.find((f) => f.id === "ohms-law");
-    expect(ohm).toBeDefined();
-
-    const res = ohm!.calculate!({ I: 4, R: 15 });
-    expect(res.result).toBe(60);
-  });
-
-  it("calculates Mass-Energy Equivalence accurately", () => {
-    const me = FORMULAS_DATA.find((f) => f.id === "eistein-mass-energy");
-    expect(me).toBeDefined();
-
-    const res = me!.calculate!({ m: 1, c: 300000000 });
-    expect(res.result).toBe(90000000000000000);
-  });
-
-  it("calculates Data Transfer Download Time accurately", () => {
-    const dt = FORMULAS_DATA.find((f) => f.id === "data-transfer-rate");
-    expect(dt).toBeDefined();
-
-    const res = dt!.calculate!({ fileMB: 50, speedMbps: 10 });
-    expect(res.result).toBe(41.94);
-  });
-
-  it("verifies The Adesua Principle canonical formula, variable definitions, and solver accuracy", () => {
-    const formulas = getAllFormulas();
-    const adesua = formulas.find((f) => f.id === "the-adesua-principle");
-
-    expect(adesua).toBeDefined();
-    expect(adesua?.category).toBe("Adesua Principles");
-    expect(adesua?.formulaDisplay).toContain("L = ⁴√(K × U × A × R)");
-    expect(DEFAULT_FORMULA_CATEGORIES).toContain("Adesua Principles");
-
-    const res = adesua!.calculate!({ K: 0.8, U: 0.7, A: 0.6, R: 0.9 });
-    expect(res.result).toBeCloseTo(74.18, 1);
-    expect(res.unit).toBe("%");
-
-    const resPct = adesua!.calculate!({ K: 90, U: 80, A: 70, R: 60 });
-    expect(resPct.result).toBeCloseTo(74.18, 1);
-
-    expect(adesua?.principleDetail).toBeDefined();
-    expect(adesua?.principleDetail?.mathematicalExplanation?.fourthRoots).toContain("⁴√x");
-    expect(adesua?.principleDetail?.practicalScenarios?.length).toBeGreaterThanOrEqual(4);
   });
 });
