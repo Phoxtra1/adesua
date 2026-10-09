@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useDashboardTheme } from "@/hooks/useDashboardTheme";
+import { SyncStatusBadge } from "@/components/site/SyncStatusBadge";
 
 const nav = [
   { key: "overview", path: "/admin", label: "Overview", icon: LayoutDashboard },
@@ -162,6 +163,7 @@ export function AdminLayout({ children, activeKey }: { children: React.ReactNode
       <div className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b bg-card px-4 md:hidden">
         <Logo size={30} to="/admin" />
         <div className="flex items-center gap-2">
+          <SyncStatusBadge />
           <Button variant="ghost" size="icon" onClick={toggleTheme} title={isDark ? "Use light admin theme" : "Use dark admin theme"}>
             {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
           </Button>
@@ -209,6 +211,7 @@ export function AdminLayout({ children, activeKey }: { children: React.ReactNode
           </div>
 
           <div className="flex items-center gap-3">
+            <SyncStatusBadge />
             <Button variant="outline" size="icon" onClick={toggleTheme} title={isDark ? "Use light admin theme" : "Use dark admin theme"} className="h-9 w-9">
               {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>

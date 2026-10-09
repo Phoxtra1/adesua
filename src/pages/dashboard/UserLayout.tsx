@@ -31,7 +31,6 @@ import {
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { NotificationBell } from "@/components/site/NotificationBell";
-import { SyncStatusBadge } from "@/components/site/SyncStatusBadge";
 import { FeedbackModal } from "@/components/FeedbackModal";
 import { useEntitlement } from "@/hooks/useEntitlement";
 import { ScreenSaver } from "@/components/ScreenSaver";
@@ -397,8 +396,6 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
               <Calculator className="h-3.5 w-3.5" />
               Formula
             </Button>
-
-            <SyncStatusBadge />
 
             <NotificationBell />
 
