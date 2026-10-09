@@ -2,6 +2,8 @@ export type EducationLevel = "JHS" | "SHS" | "Tertiary" | "Advanced" | "Both";
 
 export type QuestionDifficulty = "Easy" | "Medium" | "Advanced";
 
+export type ContentType = "calculative" | "non-calculative" | "hybrid";
+
 export type FormulaCategory =
   | "Mathematics"
   | "Physics"
@@ -88,6 +90,10 @@ export interface FormulaItem {
   };
 
   isNonMathMethod?: boolean;
+  contentType?: ContentType;
+  ruleOrPrinciple?: string;
+  frameworkSteps?: string[];
+  modelExample?: string;
   structuredGuide?: {
     overview: string;
     keyRules: string[];
@@ -139,12 +145,159 @@ export const DEFAULT_SUBJECTS: string[] = [
   "Mathematics",
   "Physics",
   "Chemistry",
+  "Biology",
+  "Agricultural Science",
+  "Geography",
   "ICT / Computing",
-  "Statistics & Probability",
   "English Language",
+  "History",
   "Social Studies",
+  "Statistics & Probability",
   "General Studies",
 ];
+
+export const TOPICS_BY_SUBJECT: Record<string, { name: string; defaultContentType: ContentType }[]> = {
+  "Mathematics": [
+    { name: "Number and Numeration", defaultContentType: "calculative" },
+    { name: "Fractions, Decimals and Percentages", defaultContentType: "calculative" },
+    { name: "Ratio, Proportion and Rates", defaultContentType: "calculative" },
+    { name: "Indices and Logarithms", defaultContentType: "calculative" },
+    { name: "Linear Equations", defaultContentType: "calculative" },
+    { name: "Simultaneous Equations", defaultContentType: "calculative" },
+    { name: "Quadratic Equations", defaultContentType: "calculative" },
+    { name: "Mensuration", defaultContentType: "calculative" },
+    { name: "Geometry", defaultContentType: "calculative" },
+    { name: "Trigonometry", defaultContentType: "calculative" },
+    { name: "Coordinate Geometry", defaultContentType: "calculative" },
+    { name: "Financial Mathematics", defaultContentType: "calculative" },
+    { name: "Commercial Mathematics", defaultContentType: "calculative" },
+    { name: "Holistic Learning and Progression", defaultContentType: "hybrid" },
+  ],
+  "Physics": [
+    { name: "Measurement & Matter", defaultContentType: "calculative" },
+    { name: "Speed, Velocity and Acceleration", defaultContentType: "calculative" },
+    { name: "Simple Circuits", defaultContentType: "calculative" },
+    { name: "Force", defaultContentType: "calculative" },
+    { name: "Work, Energy and Power", defaultContentType: "calculative" },
+    { name: "Energy", defaultContentType: "calculative" },
+    { name: "Thermodynamics & Heat", defaultContentType: "hybrid" },
+    { name: "Waves & Optics", defaultContentType: "hybrid" },
+    { name: "Quantum & Atomic Physics", defaultContentType: "hybrid" },
+  ],
+  "Chemistry": [
+    { name: "Mole Concept", defaultContentType: "calculative" },
+    { name: "Concentration", defaultContentType: "calculative" },
+    { name: "Stoichiometry & Equations", defaultContentType: "calculative" },
+    { name: "Gas Laws", defaultContentType: "calculative" },
+    { name: "Atomic Structure", defaultContentType: "non-calculative" },
+    { name: "Periodic Table & Periodicity", defaultContentType: "non-calculative" },
+    { name: "Chemical Bonding & Structure", defaultContentType: "non-calculative" },
+    { name: "Organic Chemistry", defaultContentType: "non-calculative" },
+    { name: "Thermodynamics & Energetics", defaultContentType: "hybrid" },
+    { name: "Chemical Equilibrium & Kinetics", defaultContentType: "hybrid" },
+    { name: "Acids, Bases and Salts", defaultContentType: "hybrid" },
+  ],
+  "Biology": [
+    { name: "Cell Structure & Function", defaultContentType: "non-calculative" },
+    { name: "Human Physiology", defaultContentType: "non-calculative" },
+    { name: "Plant Physiology & Photosynthesis", defaultContentType: "non-calculative" },
+    { name: "Ecology & Ecosystems", defaultContentType: "non-calculative" },
+    { name: "Classification of Living Things", defaultContentType: "non-calculative" },
+    { name: "Genetics & Inheritance", defaultContentType: "hybrid" },
+    { name: "Enzyme Kinetics", defaultContentType: "hybrid" },
+  ],
+  "Agricultural Science": [
+    { name: "Crop Production & Management", defaultContentType: "non-calculative" },
+    { name: "Animal Husbandry & Nutrition", defaultContentType: "non-calculative" },
+    { name: "Soil Science & Fertility", defaultContentType: "hybrid" },
+    { name: "Agricultural Economics & Farm Management", defaultContentType: "hybrid" },
+    { name: "Farm Mechanization & Engineering", defaultContentType: "hybrid" },
+  ],
+  "Geography": [
+    { name: "Physical Geography & Landforms", defaultContentType: "non-calculative" },
+    { name: "Human & Economic Geography", defaultContentType: "non-calculative" },
+    { name: "Climatology & Weather", defaultContentType: "non-calculative" },
+    { name: "Map Reading & Scaled Calculations", defaultContentType: "calculative" },
+    { name: "Surveying & GIS", defaultContentType: "hybrid" },
+  ],
+  "ICT / Computing": [
+    { name: "Bits and Bytes", defaultContentType: "calculative" },
+    { name: "Data Transfer", defaultContentType: "calculative" },
+    { name: "Algorithm Analysis & Time Complexity", defaultContentType: "hybrid" },
+    { name: "Computer Hardware & System Software", defaultContentType: "non-calculative" },
+    { name: "Cybersecurity & Data Privacy", defaultContentType: "non-calculative" },
+    { name: "Networking & Internet Infrastructure", defaultContentType: "non-calculative" },
+  ],
+  "English Language": [
+    { name: "Essay Structures", defaultContentType: "non-calculative" },
+    { name: "Grammar & Syntax Rules", defaultContentType: "non-calculative" },
+    { name: "Reading Comprehension Strategies", defaultContentType: "non-calculative" },
+    { name: "Summary & Précis Writing", defaultContentType: "non-calculative" },
+    { name: "Literary Devices & Analysis", defaultContentType: "non-calculative" },
+  ],
+  "History": [
+    { name: "African History & Civilizations", defaultContentType: "non-calculative" },
+    { name: "World History & International Relations", defaultContentType: "non-calculative" },
+    { name: "Governance & Political Movements", defaultContentType: "non-calculative" },
+    { name: "Historical Methodologies & Historiography", defaultContentType: "non-calculative" },
+  ],
+  "Social Studies": [
+    { name: "Governance & Social Cohesion", defaultContentType: "non-calculative" },
+    { name: "Culture & National Identity", defaultContentType: "non-calculative" },
+    { name: "Socio-Economic Development", defaultContentType: "non-calculative" },
+    { name: "Environmental Conservation", defaultContentType: "non-calculative" },
+  ],
+  "Statistics & Probability": [
+    { name: "Mean", defaultContentType: "calculative" },
+    { name: "Permutations", defaultContentType: "calculative" },
+    { name: "Probability Theory", defaultContentType: "calculative" },
+    { name: "Regression & Correlation", defaultContentType: "hybrid" },
+  ],
+};
+
+export function resolveDefaultContentType(subject: string, topic: string): ContentType {
+  const normSubj = normalizeSubject(subject);
+  const normTopic = (topic || "").trim().toLowerCase();
+
+  for (const [subjKey, topicList] of Object.entries(TOPICS_BY_SUBJECT)) {
+    if (normalizeSubject(subjKey) === normSubj) {
+      const found = topicList.find((t) => t.name.toLowerCase() === normTopic);
+      if (found) return found.defaultContentType;
+    }
+  }
+
+  if (normSubj === "english language" || normSubj.includes("english") || normSubj.includes("history") || normSubj === "social studies") {
+    return "non-calculative";
+  }
+  if (normSubj === "mathematics" || normSubj === "statistics & probability" || normSubj === "physics") {
+    return "calculative";
+  }
+
+  if (/formula|calc|math|speed|ratio|density|mole|area|volume|distance|interest|equation|solve|vector|scale|capacity/i.test(topic)) {
+    return "calculative";
+  }
+  if (/essay|letter|grammar|history|rule|governance|social|policy|concept|theory|principle|structure|framework/i.test(topic)) {
+    return "non-calculative";
+  }
+
+  return "hybrid";
+}
+
+export function getTopicsForSubject(subject: string): { name: string; defaultContentType: ContentType }[] {
+  const normSubj = normalizeSubject(subject);
+  for (const [subjKey, topicList] of Object.entries(TOPICS_BY_SUBJECT)) {
+    if (normalizeSubject(subjKey) === normSubj) {
+      return topicList;
+    }
+  }
+  return [];
+}
+
+export function getEffectiveContentType(item: { subject?: string; topic?: string; contentType?: ContentType; isNonMathMethod?: boolean }): ContentType {
+  if (item.contentType) return item.contentType;
+  if (item.isNonMathMethod) return "non-calculative";
+  return resolveDefaultContentType(item.subject || "", item.topic || "");
+}
 
 export const DEFAULT_FORMULA_CATEGORIES: FormulaCategory[] = [
   "Mathematics",
