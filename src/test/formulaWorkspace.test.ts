@@ -8,6 +8,10 @@ import {
   deleteCustomFormula,
   saveCustomCategory,
   getStoredCategories,
+  deleteStoredCategory,
+  saveCustomSubject,
+  getStoredSubjects,
+  deleteStoredSubject,
   filterFormulas,
   isFormulaMatchingFilter,
   type FormulaItem,
@@ -261,5 +265,42 @@ describe("Adesua Formula System - Strict Refinement & Hierarchy Test Suite", () 
     deleteCustomFormula("test-custom-calculus-derivative");
     const afterDelete = getAllFormulas();
     expect(afterDelete.some((f) => f.id === "test-custom-calculus-derivative")).toBe(false);
+  });
+
+  it("verifies Agric and Agriculture are removed from Categories and Subjects, and supports manual deletion and addition", () => {
+    // 1. Agric/Agriculture strictly excluded by default
+    const currentCats = getStoredCategories();
+    const currentSubjs = getStoredSubjects();
+
+    expect(currentCats).not.toContain("Agric");
+    expect(currentCats).not.toContain("Agriculture");
+    expect(currentCats).not.toContain("Agricultural Science");
+
+    expect(currentSubjs).not.toContain("Agric");
+    expect(currentSubjs).not.toContain("Agriculture");
+    expect(currentSubjs).not.toContain("Agricultural Science");
+
+    // 2. Add custom subject and custom category manually
+    saveCustomSubject("Agricultural Science");
+    saveCustomCategory("Agribusiness & Farm Tech");
+
+    expect(getStoredSubjects()).toContain("Agricultural Science");
+    expect(getStoredCategories()).toContain("Agribusiness & Farm Tech");
+
+    // 3. Manually delete/remove custom subject and category
+    deleteStoredSubject("Agricultural Science");
+    deleteStoredCategory("Agribusiness & Farm Tech");
+
+    expect(getStoredSubjects()).not.toContain("Agricultural Science");
+    expect(getStoredCategories()).not.toContain("Agribusiness & Farm Tech");
+
+    // 4. Test deleting a standard subject/category
+    saveCustomSubject("Social Studies"); // Ensure present
+    deleteStoredSubject("Social Studies");
+    expect(getStoredSubjects()).not.toContain("Social Studies");
+
+    // Restore standard subject for other tests
+    saveCustomSubject("Social Studies");
+    expect(getStoredSubjects()).toContain("Social Studies");
   });
 });
