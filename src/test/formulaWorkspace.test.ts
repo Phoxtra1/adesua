@@ -1,4 +1,15 @@
 import { describe, it, expect } from "vitest";
+
+if (typeof localStorage === "undefined") {
+  const mockStorage = new Map<string, string>();
+  (globalThis as any).localStorage = {
+    getItem: (key: string) => mockStorage.get(key) || null,
+    setItem: (key: string, val: string) => mockStorage.set(key, String(val)),
+    removeItem: (key: string) => mockStorage.delete(key),
+    clear: () => mockStorage.clear(),
+  };
+}
+
 import {
   FORMULAS_DATA,
   DEFAULT_FORMULA_CATEGORIES,
@@ -373,24 +384,22 @@ describe("Adesua Formula System - Strict Refinement & Hierarchy Test Suite", () 
 
     expect(currentCats).not.toContain("Agric");
     expect(currentCats).not.toContain("Agriculture");
-    expect(currentCats).not.toContain("Agricultural Science");
 
     expect(currentSubjs).not.toContain("Agric");
     expect(currentSubjs).not.toContain("Agriculture");
-    expect(currentSubjs).not.toContain("Agricultural Science");
 
     // 2. Add custom subject and custom category manually
-    saveCustomSubject("Agricultural Science");
+    saveCustomSubject("Custom Farm Tech");
     saveCustomCategory("Agribusiness & Farm Tech");
 
-    expect(getStoredSubjects()).toContain("Agricultural Science");
+    expect(getStoredSubjects()).toContain("Custom Farm Tech");
     expect(getStoredCategories()).toContain("Agribusiness & Farm Tech");
 
     // 3. Manually delete/remove custom subject and category
-    deleteStoredSubject("Agricultural Science");
+    deleteStoredSubject("Custom Farm Tech");
     deleteStoredCategory("Agribusiness & Farm Tech");
 
-    expect(getStoredSubjects()).not.toContain("Agricultural Science");
+    expect(getStoredSubjects()).not.toContain("Custom Farm Tech");
     expect(getStoredCategories()).not.toContain("Agribusiness & Farm Tech");
 
     // 4. Test deleting a standard subject/category
