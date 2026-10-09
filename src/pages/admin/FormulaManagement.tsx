@@ -22,6 +22,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -36,6 +44,7 @@ import {
   GraduationCap,
   FolderPlus,
   Book,
+  ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -319,30 +328,35 @@ export default function FormulaManagement() {
             </Select>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setManageSubjModalOpen(true)}
-              className="text-xs font-semibold gap-1.5"
-            >
-              <Book className="h-4 w-4" /> Manage Subjects
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setManageCatModalOpen(true)}
-              className="text-xs font-semibold gap-1.5"
-            >
-              <FolderPlus className="h-4 w-4" /> Manage Categories
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleOpenCreateModal}
-              className="bg-[#5B3E96] hover:bg-[#4A327A] text-white text-xs font-semibold gap-1.5 shadow-sm"
-            >
-              <Plus className="h-4 w-4" /> Add Formula
-            </Button>
+          <div className="flex items-center gap-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  size="sm"
+                  className="bg-[#5B3E96] hover:bg-[#4A327A] text-white text-xs font-semibold gap-1.5 shadow-sm"
+                >
+                  <Plus className="h-4 w-4" /> Management Actions <ChevronDown className="h-3.5 w-3.5 opacity-80" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48 text-xs">
+                <DropdownMenuLabel className="text-[11px] text-muted-foreground uppercase font-bold">
+                  Management Actions
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={handleOpenCreateModal} className="cursor-pointer gap-2 py-2">
+                  <Plus className="h-3.5 w-3.5 text-[#5B3E96]" />
+                  <span>Add Formula</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setManageSubjModalOpen(true)} className="cursor-pointer gap-2 py-2">
+                  <Book className="h-3.5 w-3.5 text-[#5B3E96]" />
+                  <span>Manage Subjects</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setManageCatModalOpen(true)} className="cursor-pointer gap-2 py-2">
+                  <FolderPlus className="h-3.5 w-3.5 text-[#5B3E96]" />
+                  <span>Manage Categories</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
 
