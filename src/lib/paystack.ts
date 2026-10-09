@@ -120,6 +120,24 @@ export async function getQuote(amountUsd = 0, itemType?: string): Promise<Quote>
   const currencyMap: Record<string, string> = { GH: "GHS", NG: "NGN", ZA: "ZAR", KE: "KES" };
   const targetCurrency = currencyMap[country] || "GHS";
 
+  const saveCachedQuote = (q: Quote) => {
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem("adesua_cached_quote_v1", JSON.stringify(q));
+      } catch { /* ignore */ }
+    }
+  };
+
+  const loadCachedQuote = (): Quote | null => {
+    if (typeof window !== "undefined") {
+      try {
+        const raw = localStorage.getItem("adesua_cached_quote_v1");
+        if (raw) return JSON.parse(raw);
+      } catch { /* ignore */ }
+    }
+    return null;
+  };
+
   try {
     const res = await callAdminFn<Quote>("sikasem-checkout", {
       action: "quote",
@@ -128,27 +146,50 @@ export async function getQuote(amountUsd = 0, itemType?: string): Promise<Quote>
       ...(itemType ? { item_type: itemType } : {}),
     });
     if (res && res.plan_quotes && Object.keys(res.plan_quotes).length > 0 && res.rate > 0) {
+      saveCachedQuote(res);
       return res;
     }
   } catch (err) {
     console.warn("Edge function FX quote notice, utilizing live client FX resolver:", err);
   }
 
-  const liveRate = await fetchLiveUsdRate(targetCurrency);
-  const roundLocal = (val: number) => Math.ceil(val * 100) / 100;
+  try {
+    const liveRate = await fetchLiveUsdRate(targetCurrency);
+    const roundLocal = (val: number) => Math.ceil(val * 100) / 100;
 
-  return {
-    country,
-    currency: targetCurrency,
-    rate: liveRate,
-    amount_usd: amountUsd,
-    amount_local: roundLocal(amountUsd * liveRate),
-    plan_quotes: {
-      basic: roundLocal(6.99 * liveRate),
-      growth: roundLocal(12.99 * liveRate),
-      pro: roundLocal(19.99 * liveRate),
-    },
-  };
+    const q: Quote = {
+      country,
+      currency: targetCurrency,
+      rate: liveRate,
+      amount_usd: amountUsd,
+      amount_local: roundLocal(amountUsd * liveRate),
+      plan_quotes: {
+        basic: roundLocal(6.99 * liveRate),
+        growth: roundLocal(12.99 * liveRate),
+        pro: roundLocal(19.99 * liveRate),
+      },
+    };
+    saveCachedQuote(q);
+    return q;
+  } catch (err) {
+    const cached = loadCachedQuote();
+    if (cached) return cached;
+
+    const defaultRate = targetCurrency === "GHS" ? 15.8 : targetCurrency === "NGN" ? 1620 : targetCurrency === "KES" ? 129 : 18.2;
+    const roundLocal = (val: number) => Math.ceil(val * 100) / 100;
+    return {
+      country,
+      currency: targetCurrency,
+      rate: defaultRate,
+      amount_usd: amountUsd,
+      amount_local: roundLocal(amountUsd * defaultRate),
+      plan_quotes: {
+        basic: roundLocal(6.99 * defaultRate),
+        growth: roundLocal(12.99 * defaultRate),
+        pro: roundLocal(19.99 * defaultRate),
+      },
+    };
+  }
 }
 
 /** Fetch supported banks list from Paystack API / Edge function. */

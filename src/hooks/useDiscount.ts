@@ -11,12 +11,22 @@ export function useDiscount(params: {
   const currentUserId = useApp((s) => s.currentUserId);
   const currentUser = useApp((s) => s.users.find((u) => u.id === currentUserId));
 
-  const [evaluation, setEvaluation] = useState<DiscountEvaluation>({
-    applicable: false,
-    originalPrice: params.originalPrice,
-    discountPercent: 0,
-    discountAmount: 0,
-    finalAmount: params.originalPrice,
+  const cacheKey = `adesua_cached_disc_eval_v1_${params.product}_${params.originalPrice}`;
+
+  const [evaluation, setEvaluation] = useState<DiscountEvaluation>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const raw = localStorage.getItem(cacheKey);
+        if (raw) return JSON.parse(raw);
+      } catch { /* ignore */ }
+    }
+    return {
+      applicable: false,
+      originalPrice: params.originalPrice,
+      discountPercent: 0,
+      discountAmount: 0,
+      finalAmount: params.originalPrice,
+    };
   });
   const [loading, setLoading] = useState(true);
 
@@ -33,7 +43,14 @@ export function useDiscount(params: {
           organizationId: params.organizationId,
           isRenewal: params.isRenewal,
         });
-        if (mounted) setEvaluation(res);
+        if (mounted) {
+          setEvaluation(res);
+          if (typeof window !== "undefined") {
+            try {
+              localStorage.setItem(cacheKey, JSON.stringify(res));
+            } catch { /* ignore */ }
+          }
+        }
       } finally {
         if (mounted) setLoading(false);
       }

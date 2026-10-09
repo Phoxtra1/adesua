@@ -64,6 +64,20 @@ export interface AnalyticsEngagementMetrics {
     day30Rate: number;
     cohorts: Array<{ cohort: string; registered: number; activeLater: number; retentionRate: number }>;
   };
+  // Formula Engagement & Real-Time Frequent Users
+  formulaEngagement: {
+    totalAccesses: number;
+    activeRealtimeCount: number;
+    frequentUsers: Array<{
+      userId: string;
+      userName: string;
+      userLevel: string;
+      accessCount: number;
+      lastAccessed: string;
+      isRealtime: boolean;
+    }>;
+    topFormulas: Array<{ title: string; count: number }>;
+  };
 }
 
 export const analyticsService = {
@@ -264,6 +278,63 @@ export const analyticsService = {
       },
     ];
 
+    // 9. Formula Engagement & Real-Time Frequent Users
+    const formulaLogs = logs.filter(
+      (l) =>
+        l.type === "formula_access" ||
+        (l.action && l.action.toLowerCase().includes("formula")) ||
+        (l.details && l.details.toLowerCase().includes("formula"))
+    );
+
+    const userFormulaMap = new Map<string, { count: number; lastAccessed: string; name: string; level: string }>();
+    const formulaTitleMap = new Map<string, number>();
+
+    formulaLogs.forEach((l) => {
+      if (l.userId) {
+        const existing = userFormulaMap.get(l.userId) || {
+          count: 0,
+          lastAccessed: l.timestamp || new Date().toISOString(),
+          name: l.userName || "Learner",
+          level: l.userLevel || "SHS",
+        };
+        existing.count += 1;
+        if (l.timestamp && new Date(l.timestamp).getTime() > new Date(existing.lastAccessed).getTime()) {
+          existing.lastAccessed = l.timestamp;
+        }
+        userFormulaMap.set(l.userId, existing);
+      }
+
+      if (l.details && l.details.includes("Active formula: ")) {
+        const title = l.details.replace("Active formula: ", "").trim();
+        formulaTitleMap.set(title, (formulaTitleMap.get(title) || 0) + 1);
+      } else if (l.action && l.action.includes("Accessed Formula:")) {
+        const title = l.action.replace("Accessed Formula:", "").trim();
+        formulaTitleMap.set(title, (formulaTitleMap.get(title) || 0) + 1);
+      }
+    });
+
+    const frequentFormulaUsers = Array.from(userFormulaMap.entries())
+      .map(([userId, data]) => {
+        const lastMs = new Date(data.lastAccessed).getTime();
+        const diffMs = isNaN(lastMs) ? oneDayMs * 2 : nowMs - lastMs;
+        return {
+          userId,
+          userName: data.name,
+          userLevel: data.level,
+          accessCount: data.count,
+          lastAccessed: data.lastAccessed,
+          isRealtime: diffMs <= oneDayMs,
+        };
+      })
+      .sort((a, b) => b.accessCount - a.accessCount);
+
+    const activeRealtimeFormulaUsers = frequentFormulaUsers.filter((u) => u.isRealtime).length;
+
+    const topFormulas = Array.from(formulaTitleMap.entries())
+      .map(([title, count]) => ({ title, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+
     return {
       activeUsers: {
         dau,
@@ -312,6 +383,12 @@ export const analyticsService = {
         day30Rate,
         cohorts,
       },
+      formulaEngagement: {
+        totalAccesses: formulaLogs.length,
+        activeRealtimeCount: activeRealtimeFormulaUsers,
+        frequentUsers: frequentFormulaUsers,
+        topFormulas,
+      },
     };
   },
 
@@ -336,6 +413,8 @@ export const analyticsService = {
         totalSessionActivity_SA: data.sessionActivity.totalSessionsLogged,
         materialsCompleted_ME: data.materialsEngagement.completedCount,
         careerMilestones_CM: data.careerMilestones.totalCompleted,
+        formulaAccesses_FE: data.formulaEngagement.totalAccesses,
+        realtimeFormulaUsers_FE: data.formulaEngagement.activeRealtimeCount,
         publishedCatalogCount: (metrics?.books_published || 0) + (metrics?.careers_published || 0) + (metrics?.scholarships_published || 0),
       },
       metricsBreakdown: data,

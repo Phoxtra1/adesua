@@ -41,24 +41,44 @@ export async function listPromotions(): Promise<Promotion[]> {
     } catch { return new Set<string>(); }
   })() : new Set<string>();
 
-  const res = await callAdminFn<{ documents?: any[]; error?: string }>("appwrite-admin", {
-    action: "list_documents",
-    collection: "promotions",
-  });
-  if (res?.error) throw new Error(res.error);
-  return (res?.documents ?? [])
-    .filter((d) => !deletedIds.has(d.$id))
-    .map((d) => {
-      let data: any = {};
-      try { data = JSON.parse(d.data_json || "{}"); } catch { /* ignore */ }
-      return {
-        title: "Untitled promotion", code: "", product: "CAREER_DEVELOPMENT", is_active: false,
-        discount_percent: 0, eligibility_type: "everyone", target_institution_ids: [], target_user_ids: [],
-        first_period_only: false, renewal_behavior: "normal_price",
-        ...data, id: d.$id, created_at: data.created_at ?? d.$createdAt,
-      } as Promotion;
-    })
-    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  try {
+    const res = await callAdminFn<{ documents?: any[]; error?: string }>("appwrite-admin", {
+      action: "list_documents",
+      collection: "promotions",
+    });
+    if (res?.error) throw new Error(res.error);
+    const list = (res?.documents ?? [])
+      .filter((d) => !deletedIds.has(d.$id))
+      .map((d) => {
+        let data: any = {};
+        try { data = JSON.parse(d.data_json || "{}"); } catch { /* ignore */ }
+        return {
+          title: "Untitled promotion", code: "", product: "CAREER_DEVELOPMENT", is_active: false,
+          discount_percent: 0, eligibility_type: "everyone", target_institution_ids: [], target_user_ids: [],
+          first_period_only: false, renewal_behavior: "normal_price",
+          ...data, id: d.$id, created_at: data.created_at ?? d.$createdAt,
+        } as Promotion;
+      })
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem("adesua_cached_promotions_v1", JSON.stringify(list));
+      } catch { /* ignore */ }
+    }
+    return list;
+  } catch (err) {
+    if (typeof window !== "undefined") {
+      try {
+        const cached = localStorage.getItem("adesua_cached_promotions_v1");
+        if (cached) {
+          const list: Promotion[] = JSON.parse(cached);
+          return list.filter((p) => !deletedIds.has(p.id));
+        }
+      } catch { /* ignore */ }
+    }
+    throw err;
+  }
 }
 
 /** Broadcasts a promotion change to this tab and every other open tab. */

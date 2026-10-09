@@ -1,5 +1,8 @@
 import { useState, useMemo, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { UserLayout } from "@/pages/dashboard/UserLayout";
+import { useEntitlement } from "@/hooks/useEntitlement";
+import { useApp } from "@/lib/store";
 import {
   getAllFormulas,
   getStoredCategories,
@@ -42,9 +45,17 @@ import {
   Globe,
   FilterX,
   Book,
+  Lock,
 } from "lucide-react";
 
 export default function FormulaWorkspace() {
+  const navigate = useNavigate();
+  const { hasAccess, ready: planReady } = useEntitlement();
+  const isGated = !hasAccess("growth");
+
+  const recordUserActivity = useApp((s) => s.recordUserActivity);
+  const currentUser = useApp((s) => s.currentUser());
+
   const [allFormulas, setAllFormulas] = useState<FormulaItem[]>(() => getAllFormulas());
   const [categories, setCategories] = useState<string[]>(() => getStoredCategories());
   const [subjects, setSubjects] = useState<string[]>(() => getStoredSubjects());
@@ -115,6 +126,20 @@ export default function FormulaWorkspace() {
 
   // Active formula selection state
   const [activeFormula, setActiveFormula] = useState<FormulaItem | null>(() => filteredFormulas[0] || null);
+
+  // Activity logging for Formula access
+  useEffect(() => {
+    if (currentUser && currentUser.id && currentUser.id !== "guest" && !isGated) {
+      recordUserActivity({
+        userId: currentUser.id,
+        userName: currentUser.name || "Learner",
+        userLevel: currentUser.level || "SHS",
+        type: "formula_access",
+        action: "Accessed Formula System",
+        details: activeFormula ? `Active formula: ${activeFormula.title}` : "Browsing formulas",
+      });
+    }
+  }, [currentUser?.id, isGated, activeFormula?.id, recordUserActivity]);
 
   // Ensure activeFormula stays synchronized with filtered dataset
   useEffect(() => {
@@ -190,6 +215,38 @@ export default function FormulaWorkspace() {
   const handleVerifyQuizOption = (qId: string) => {
     setQuizSubmitted((prev) => ({ ...prev, [qId]: true }));
   };
+
+  if (isGated && planReady) {
+    return (
+      <UserLayout activeKey="formulas">
+        <div className="mb-6">
+          <h1 className="display text-2xl font-semibold text-foreground">Adesua Formula System</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Interactive Solvers, Step-by-Step Step Guides & Concept Learning (Growth Plan)
+          </p>
+        </div>
+
+        <div className="surface p-8 sm:p-10 rounded-2xl border bg-card max-w-xl mx-auto text-center space-y-5 shadow-sm">
+          <div className="w-16 h-16 rounded-full bg-purple-100 flex items-center justify-center mx-auto text-[#5B3E96]">
+            <Calculator className="h-8 w-8 text-[#5B3E96]" />
+          </div>
+          <div className="space-y-2">
+            <Badge className="bg-[#5B3E96] text-white">Growth Plan Required</Badge>
+            <h2 className="text-xl font-bold text-foreground">Unlock Formula System & Solvers</h2>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Adesua Formula System and interactive scientific solvers require a <strong>Growth</strong> plan or above. Upgrade today to access interactive step-by-step math, science, and technical solvers, worked examples, and dynamic practice questions.
+            </p>
+          </div>
+          <Button
+            onClick={() => navigate("/dashboard/subscription")}
+            className="w-full bg-[#5B3E96] hover:bg-[#473076] text-white font-bold text-xs py-3 rounded-xl shadow-xs"
+          >
+            Upgrade to Growth Plan
+          </Button>
+        </div>
+      </UserLayout>
+    );
+  }
 
   return (
     <UserLayout activeKey="formulas">
