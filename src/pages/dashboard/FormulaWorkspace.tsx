@@ -3,7 +3,7 @@ import { UserLayout } from "@/pages/dashboard/UserLayout";
 import {
   getAllFormulas,
   getStoredCategories,
-  DEFAULT_SUBJECTS,
+  getStoredSubjects,
   filterFormulas,
   isFormulaMatchingFilter,
   type FormulaItem,
@@ -45,8 +45,9 @@ import {
 } from "lucide-react";
 
 export default function FormulaWorkspace() {
-  const [allFormulas] = useState<FormulaItem[]>(() => getAllFormulas());
-  const [categories] = useState<string[]>(() => getStoredCategories());
+  const [allFormulas, setAllFormulas] = useState<FormulaItem[]>(() => getAllFormulas());
+  const [categories, setCategories] = useState<string[]>(() => getStoredCategories());
+  const [subjects, setSubjects] = useState<string[]>(() => getStoredSubjects());
 
   // Mandatory Context Filter States (Educational Level -> Subject -> Topic -> Formula)
   const [selectedSubject, setSelectedCategorySubject] = useState<string>("Mathematics");
@@ -54,6 +55,26 @@ export default function FormulaWorkspace() {
   const [selectedTopic, setSelectedTopic] = useState<string>("All");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState("");
+
+  // Listen for admin changes so user interface reflects modifications instantly
+  useEffect(() => {
+    const handleDataChange = () => {
+      setAllFormulas(getAllFormulas());
+      setCategories(getStoredCategories());
+      const updatedSubjs = getStoredSubjects();
+      setSubjects(updatedSubjs);
+      if (!updatedSubjs.includes(selectedSubject) && updatedSubjs.length > 0) {
+        setSelectedCategorySubject(updatedSubjs[0]);
+      }
+    };
+
+    window.addEventListener("adesua_formula_data_changed", handleDataChange);
+    window.addEventListener("storage", handleDataChange);
+    return () => {
+      window.removeEventListener("adesua_formula_data_changed", handleDataChange);
+      window.removeEventListener("storage", handleDataChange);
+    };
+  }, [selectedSubject]);
 
   // Toggle between filtered context view and global search view
   const [isGlobalSearchMode, setIsGlobalSearchMode] = useState<boolean>(false);
@@ -231,7 +252,7 @@ export default function FormulaWorkspace() {
                   <SelectValue placeholder="Select Subject" />
                 </SelectTrigger>
                 <SelectContent>
-                  {DEFAULT_SUBJECTS.map((sub) => (
+                  {subjects.map((sub) => (
                     <SelectItem key={sub} value={sub}>
                       {sub}
                     </SelectItem>

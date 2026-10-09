@@ -6,7 +6,10 @@ import {
   deleteCustomFormula,
   saveCustomCategory,
   getStoredCategories,
-  DEFAULT_SUBJECTS,
+  deleteStoredCategory,
+  getStoredSubjects,
+  saveCustomSubject,
+  deleteStoredSubject,
   filterFormulas,
   type FormulaItem,
   type EducationLevel,
@@ -39,14 +42,18 @@ import { toast } from "sonner";
 export default function FormulaManagement() {
   const [formulas, setFormulas] = useState<FormulaItem[]>(() => getAllFormulas());
   const [categories, setCategories] = useState<string[]>(() => getStoredCategories());
+  const [subjects, setSubjects] = useState<string[]>(() => getStoredSubjects());
   const [searchQuery, setSearchQuery] = useState("");
   const [subjectFilter, setSubjectFilter] = useState("All");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [levelFilter, setLevelFilter] = useState("All");
 
-  // New Category Modal State
-  const [newCatModalOpen, setNewCatModalOpen] = useState(false);
+  // Category & Subject Management Modal States
+  const [manageCatModalOpen, setManageCatModalOpen] = useState(false);
   const [newCatName, setNewCatName] = useState("");
+
+  const [manageSubjModalOpen, setManageSubjModalOpen] = useState(false);
+  const [newSubjName, setNewSubjName] = useState("");
 
   // Formula Editor Modal State
   const [editorModalOpen, setEditorModalOpen] = useState(false);
@@ -75,6 +82,7 @@ export default function FormulaManagement() {
   const refreshList = () => {
     setFormulas(getAllFormulas());
     setCategories(getStoredCategories());
+    setSubjects(getStoredSubjects());
   };
 
   const filteredFormulas = useMemo(() => {
@@ -95,8 +103,41 @@ export default function FormulaManagement() {
     setCategories(updated);
     setCategoryFilter(newCatName.trim());
     setNewCatName("");
-    setNewCatModalOpen(false);
     toast.success(`Category '${newCatName.trim()}' added successfully.`);
+  };
+
+  const handleDeleteCategory = (catName: string) => {
+    if (confirm(`Are you sure you want to remove category '${catName}'?`)) {
+      const updated = deleteStoredCategory(catName);
+      setCategories(updated);
+      if (categoryFilter === catName) {
+        setCategoryFilter("All");
+      }
+      toast.success(`Category '${catName}' removed successfully.`);
+    }
+  };
+
+  const handleAddSubject = () => {
+    if (!newSubjName.trim()) {
+      toast.error("Please enter a valid subject name.");
+      return;
+    }
+    const updated = saveCustomSubject(newSubjName.trim());
+    setSubjects(updated);
+    setSubjectFilter(newSubjName.trim());
+    setNewSubjName("");
+    toast.success(`Subject '${newSubjName.trim()}' added successfully.`);
+  };
+
+  const handleDeleteSubject = (subjName: string) => {
+    if (confirm(`Are you sure you want to remove subject '${subjName}'?`)) {
+      const updated = deleteStoredSubject(subjName);
+      setSubjects(updated);
+      if (subjectFilter === subjName) {
+        setSubjectFilter("All");
+      }
+      toast.success(`Subject '${subjName}' removed successfully.`);
+    }
   };
 
   const handleOpenCreateModal = () => {
@@ -240,7 +281,7 @@ export default function FormulaManagement() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="All">All Subjects</SelectItem>
-                {DEFAULT_SUBJECTS.map((s) => (
+                {subjects.map((s) => (
                   <SelectItem key={s} value={s}>
                     {s}
                   </SelectItem>
@@ -278,14 +319,22 @@ export default function FormulaManagement() {
             </Select>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setNewCatModalOpen(true)}
+              onClick={() => setManageSubjModalOpen(true)}
               className="text-xs font-semibold gap-1.5"
             >
-              <FolderPlus className="h-4 w-4" /> Add Category
+              <Book className="h-4 w-4" /> Manage Subjects
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setManageCatModalOpen(true)}
+              className="text-xs font-semibold gap-1.5"
+            >
+              <FolderPlus className="h-4 w-4" /> Manage Categories
             </Button>
             <Button
               size="sm"
@@ -373,34 +422,99 @@ export default function FormulaManagement() {
           )}
         </div>
 
-        {/* MODAL 1: ADD CUSTOM CATEGORY */}
-        <Dialog open={newCatModalOpen} onOpenChange={setNewCatModalOpen}>
+        {/* MODAL 1: MANAGE CATEGORIES */}
+        <Dialog open={manageCatModalOpen} onOpenChange={setManageCatModalOpen}>
           <DialogContent className="max-w-md">
             <DialogHeader>
-              <DialogTitle className="text-lg font-bold">Add Custom Formula Category</DialogTitle>
+              <DialogTitle className="text-lg font-bold">Manage Formula Categories</DialogTitle>
               <DialogDescription className="text-xs">
-                Create new subject/category buckets (e.g. "Advanced Calculus", "Economics").
+                Add new categories or manually remove unwanted categories. Deletions persist permanently.
               </DialogDescription>
             </DialogHeader>
 
-            <div className="space-y-3 py-2">
-              <div className="space-y-1">
-                <Label className="text-xs font-semibold">Category Name</Label>
+            <div className="space-y-4 py-2">
+              <div className="flex gap-2 items-center">
                 <Input
-                  placeholder="e.g. Elective Mathematics"
+                  placeholder="New Category Name (e.g. Elective Mathematics)"
                   value={newCatName}
                   onChange={(e) => setNewCatName(e.target.value)}
                   className="text-xs"
                 />
+                <Button size="sm" onClick={handleAddCategory} className="bg-[#5B3E96] text-white text-xs shrink-0">
+                  <Plus className="h-3.5 w-3.5 mr-1" /> Add
+                </Button>
+              </div>
+
+              <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+                <Label className="text-xs font-bold text-muted-foreground uppercase">Current Active Categories</Label>
+                {categories.map((cat) => (
+                  <div key={cat} className="flex items-center justify-between p-2 rounded bg-muted/40 border text-xs">
+                    <span className="font-semibold text-foreground">{cat}</span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => handleDeleteCategory(cat)}
+                      className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                ))}
               </div>
             </div>
 
             <DialogFooter>
-              <Button variant="outline" size="sm" onClick={() => setNewCatModalOpen(false)}>
-                Cancel
+              <Button size="sm" onClick={() => setManageCatModalOpen(false)} className="bg-[#5B3E96] hover:bg-[#4A327A] text-white">
+                Done
               </Button>
-              <Button size="sm" onClick={handleAddCategory} className="bg-[#5B3E96] hover:bg-[#4A327A] text-white">
-                Save Category
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* MODAL 1B: MANAGE SUBJECTS */}
+        <Dialog open={manageSubjModalOpen} onOpenChange={setManageSubjModalOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-lg font-bold">Manage Formula Subjects</DialogTitle>
+              <DialogDescription className="text-xs">
+                Add new subjects or manually remove unwanted subjects. Deletions persist permanently across the entire system.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 py-2">
+              <div className="flex gap-2 items-center">
+                <Input
+                  placeholder="New Subject Name (e.g. Agricultural Science)"
+                  value={newSubjName}
+                  onChange={(e) => setNewSubjName(e.target.value)}
+                  className="text-xs"
+                />
+                <Button size="sm" onClick={handleAddSubject} className="bg-[#5B3E96] text-white text-xs shrink-0">
+                  <Plus className="h-3.5 w-3.5 mr-1" /> Add
+                </Button>
+              </div>
+
+              <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+                <Label className="text-xs font-bold text-muted-foreground uppercase">Current Active Subjects</Label>
+                {subjects.map((subj) => (
+                  <div key={subj} className="flex items-center justify-between p-2 rounded bg-muted/40 border text-xs">
+                    <span className="font-semibold text-foreground">{subj}</span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => handleDeleteSubject(subj)}
+                      className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <DialogFooter>
+              <Button size="sm" onClick={() => setManageSubjModalOpen(false)} className="bg-[#5B3E96] hover:bg-[#4A327A] text-white">
+                Done
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -440,7 +554,7 @@ export default function FormulaManagement() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {DEFAULT_SUBJECTS.map((sub) => (
+                        {subjects.map((sub) => (
                           <SelectItem key={sub} value={sub}>
                             {sub}
                           </SelectItem>

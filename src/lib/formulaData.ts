@@ -160,22 +160,41 @@ export const DEFAULT_FORMULA_CATEGORIES: FormulaCategory[] = [
 ];
 
 const LOCAL_STORAGE_CUSTOM_CATEGORIES_KEY = "adesua_custom_formula_categories_v1";
+const LOCAL_STORAGE_DELETED_CATEGORIES_KEY = "adesua_deleted_formula_categories_v1";
+const LOCAL_STORAGE_CUSTOM_SUBJECTS_KEY = "adesua_custom_formula_subjects_v1";
+const LOCAL_STORAGE_DELETED_SUBJECTS_KEY = "adesua_deleted_formula_subjects_v1";
 const LOCAL_STORAGE_CUSTOM_FORMULAS_KEY = "adesua_custom_formulas_v1";
 
 let inMemoryCustomCategories: string[] = [];
+let inMemoryDeletedCategories: string[] = ["Agric", "Agriculture"];
+let inMemoryCustomSubjects: string[] = [];
+let inMemoryDeletedSubjects: string[] = ["Agric", "Agriculture"];
 let inMemoryCustomFormulas: FormulaItem[] = [];
+
+function notifyFormulaDataChanged() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("adesua_formula_data_changed"));
+  }
+}
 
 export function getStoredCategories(): string[] {
   let custom: string[] = [];
+  let deleted: string[] = [];
   if (typeof localStorage !== "undefined") {
     try {
       custom = JSON.parse(localStorage.getItem(LOCAL_STORAGE_CUSTOM_CATEGORIES_KEY) || "[]");
+      deleted = JSON.parse(localStorage.getItem(LOCAL_STORAGE_DELETED_CATEGORIES_KEY) || "[]");
     } catch {
       custom = [];
+      deleted = [];
     }
   }
+  const deletedSet = new Set([...inMemoryDeletedCategories, ...deleted]);
   const merged = new Set([...DEFAULT_FORMULA_CATEGORIES, ...inMemoryCustomCategories, ...custom]);
-  return Array.from(merged);
+
+  return Array.from(merged).filter(
+    (cat) => !deletedSet.has(cat)
+  );
 }
 
 export function saveCustomCategory(cat: string): string[] {
@@ -183,6 +202,7 @@ export function saveCustomCategory(cat: string): string[] {
   const trimmed = cat.trim();
   if (!trimmed) return getStoredCategories();
 
+  inMemoryDeletedCategories = inMemoryDeletedCategories.filter((c) => c !== trimmed);
   if (!inMemoryCustomCategories.includes(trimmed)) {
     inMemoryCustomCategories.push(trimmed);
   }
@@ -194,11 +214,121 @@ export function saveCustomCategory(cat: string): string[] {
         existing.push(trimmed);
         localStorage.setItem(LOCAL_STORAGE_CUSTOM_CATEGORIES_KEY, JSON.stringify(existing));
       }
+      const deleted: string[] = JSON.parse(localStorage.getItem(LOCAL_STORAGE_DELETED_CATEGORIES_KEY) || "[]");
+      const newDeleted = deleted.filter((d) => d !== trimmed);
+      localStorage.setItem(LOCAL_STORAGE_DELETED_CATEGORIES_KEY, JSON.stringify(newDeleted));
     } catch (e) {
       console.error("Failed to save custom category to localStorage", e);
     }
   }
+  notifyFormulaDataChanged();
   return getStoredCategories();
+}
+
+export function deleteStoredCategory(cat: string): string[] {
+  if (!cat) return getStoredCategories();
+  const trimmed = cat.trim();
+  if (!trimmed) return getStoredCategories();
+
+  inMemoryCustomCategories = inMemoryCustomCategories.filter((c) => c !== trimmed);
+  if (!inMemoryDeletedCategories.includes(trimmed)) {
+    inMemoryDeletedCategories.push(trimmed);
+  }
+
+  if (typeof localStorage !== "undefined") {
+    try {
+      const custom: string[] = JSON.parse(localStorage.getItem(LOCAL_STORAGE_CUSTOM_CATEGORIES_KEY) || "[]");
+      const newCustom = custom.filter((c) => c !== trimmed);
+      localStorage.setItem(LOCAL_STORAGE_CUSTOM_CATEGORIES_KEY, JSON.stringify(newCustom));
+
+      const deleted: string[] = JSON.parse(localStorage.getItem(LOCAL_STORAGE_DELETED_CATEGORIES_KEY) || "[]");
+      if (!deleted.includes(trimmed)) {
+        deleted.push(trimmed);
+        localStorage.setItem(LOCAL_STORAGE_DELETED_CATEGORIES_KEY, JSON.stringify(deleted));
+      }
+    } catch (e) {
+      console.error("Failed to delete category from localStorage", e);
+    }
+  }
+  notifyFormulaDataChanged();
+  return getStoredCategories();
+}
+
+export function getStoredSubjects(): string[] {
+  let custom: string[] = [];
+  let deleted: string[] = [];
+  if (typeof localStorage !== "undefined") {
+    try {
+      custom = JSON.parse(localStorage.getItem(LOCAL_STORAGE_CUSTOM_SUBJECTS_KEY) || "[]");
+      deleted = JSON.parse(localStorage.getItem(LOCAL_STORAGE_DELETED_SUBJECTS_KEY) || "[]");
+    } catch {
+      custom = [];
+      deleted = [];
+    }
+  }
+  const deletedSet = new Set([...inMemoryDeletedSubjects, ...deleted]);
+  const merged = new Set([...DEFAULT_SUBJECTS, ...inMemoryCustomSubjects, ...custom]);
+
+  return Array.from(merged).filter(
+    (subj) => !deletedSet.has(subj)
+  );
+}
+
+export function saveCustomSubject(subj: string): string[] {
+  if (!subj) return getStoredSubjects();
+  const trimmed = subj.trim();
+  if (!trimmed) return getStoredSubjects();
+
+  inMemoryDeletedSubjects = inMemoryDeletedSubjects.filter((s) => s !== trimmed);
+  if (!inMemoryCustomSubjects.includes(trimmed)) {
+    inMemoryCustomSubjects.push(trimmed);
+  }
+
+  if (typeof localStorage !== "undefined") {
+    try {
+      const existing: string[] = JSON.parse(localStorage.getItem(LOCAL_STORAGE_CUSTOM_SUBJECTS_KEY) || "[]");
+      if (!existing.includes(trimmed)) {
+        existing.push(trimmed);
+        localStorage.setItem(LOCAL_STORAGE_CUSTOM_SUBJECTS_KEY, JSON.stringify(existing));
+      }
+      const deleted: string[] = JSON.parse(localStorage.getItem(LOCAL_STORAGE_DELETED_SUBJECTS_KEY) || "[]");
+      const newDeleted = deleted.filter((d) => d !== trimmed);
+      localStorage.setItem(LOCAL_STORAGE_DELETED_SUBJECTS_KEY, JSON.stringify(newDeleted));
+    } catch (e) {
+      console.error("Failed to save custom subject to localStorage", e);
+    }
+  }
+  notifyFormulaDataChanged();
+  return getStoredSubjects();
+}
+
+export function deleteStoredSubject(subj: string): string[] {
+  if (!subj) return getStoredSubjects();
+  const trimmed = subj.trim();
+  if (!trimmed) return getStoredSubjects();
+
+  inMemoryCustomSubjects = inMemoryCustomSubjects.filter((s) => s !== trimmed);
+  if (!inMemoryDeletedSubjects.includes(trimmed)) {
+    inMemoryDeletedSubjects.push(trimmed);
+  }
+
+  if (typeof localStorage !== "undefined") {
+    try {
+      const custom: string[] = JSON.parse(localStorage.getItem(LOCAL_STORAGE_CUSTOM_SUBJECTS_KEY) || "[]");
+      const newCustom = custom.filter((s) => s !== trimmed);
+      localStorage.setItem(LOCAL_STORAGE_CUSTOM_SUBJECTS_KEY, JSON.stringify(newCustom));
+
+      const deleted: string[] = JSON.parse(localStorage.getItem(LOCAL_STORAGE_DELETED_SUBJECTS_KEY) || "[]");
+      if (!deleted.includes(trimmed)) {
+        deleted.push(trimmed);
+        localStorage.setItem(LOCAL_STORAGE_DELETED_SUBJECTS_KEY, JSON.stringify(deleted));
+      }
+    } catch (e) {
+      console.error("Failed to delete subject from localStorage", e);
+    }
+  }
+  notifyFormulaDataChanged();
+  return getStoredSubjects();
 }
 
 export function getCustomFormulas(): FormulaItem[] {
