@@ -27,6 +27,7 @@ import {
   CheckCircle2,
   Calendar,
   Sparkles,
+  Calculator,
 } from "lucide-react";
 import { CompetencyHeatmap } from "@/components/admin/CompetencyHeatmap";
 
@@ -414,6 +415,106 @@ ${JSON.stringify(tractionReport.metricsBreakdown, null, 2)}
                     {learners.length > 0 ? `${Math.round((rawUsers.filter((u) => u.referredBy).length / learners.length) * 100)}%` : "0%"}
                   </Badge>
                 </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Formula System Usage & Real-Time Frequent Users Indicator */}
+          <div className="surface p-6 rounded-2xl border bg-card space-y-4 shadow-xs">
+            <div className="flex items-center justify-between border-b pb-3">
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-xl bg-purple-100 text-[#5B3E96]">
+                  <Calculator className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="font-serif text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                    Formula System Analytics & Real-Time Frequent Users
+                  </h3>
+                  <p className="text-[10px] text-muted-foreground">
+                    Live tracking of frequent learners accessing Adesua Formula System and interactive solvers
+                  </p>
+                </div>
+              </div>
+              <Badge className="bg-[#5B3E96] text-white font-bold text-[10px]">
+                FE · Formula
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center py-2 bg-slate-50 rounded-xl border">
+              <div>
+                <p className="text-lg font-bold text-slate-900">{engagementMetrics.formulaEngagement.totalAccesses}</p>
+                <p className="text-[10px] text-muted-foreground font-semibold">Total Formula Accesses</p>
+              </div>
+              <div>
+                <p className="text-lg font-bold text-purple-700">{engagementMetrics.formulaEngagement.activeRealtimeCount}</p>
+                <p className="text-[10px] text-muted-foreground font-semibold">Real-Time Active Users Today</p>
+              </div>
+              <div>
+                <p className="text-lg font-bold text-amber-700">{engagementMetrics.formulaEngagement.frequentUsers.length}</p>
+                <p className="text-[10px] text-muted-foreground font-semibold">Frequent Learner Solvers</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2">
+              {/* Left 7 cols: Frequent Users Table */}
+              <div className="lg:col-span-7 space-y-2">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Frequent Learner Solvers (Real-Time Users)
+                </p>
+                {engagementMetrics.formulaEngagement.frequentUsers.length === 0 ? (
+                  <p className="text-xs text-muted-foreground italic py-3">
+                    No formula activity recorded yet. Logs update automatically as learners solve formulas.
+                  </p>
+                ) : (
+                  <div className="max-h-[220px] overflow-y-auto divide-y pr-1">
+                    {engagementMetrics.formulaEngagement.frequentUsers.map((u) => (
+                      <div key={u.userId} className="flex items-center justify-between py-2 text-xs">
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-slate-800">{u.userName}</span>
+                            <Badge variant="outline" className="text-[9px] font-mono">
+                              {u.userLevel}
+                            </Badge>
+                            {u.isRealtime && (
+                              <Badge className="bg-emerald-100 text-emerald-800 border-none text-[9px] font-bold">
+                                ▲ Active Now
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-[10px] text-slate-500">
+                            Last solver activity: {new Date(u.lastAccessed).toLocaleString()}
+                          </p>
+                        </div>
+                        <Badge className="bg-purple-100 text-[#5B3E96] border-none font-bold text-[10px]">
+                          {u.accessCount} Formula Accesses
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Right 5 cols: Top Accessed Formulas */}
+              <div className="lg:col-span-5 space-y-2">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Top Accessed Formulas
+                </p>
+                {engagementMetrics.formulaEngagement.topFormulas.length === 0 ? (
+                  <p className="text-xs text-muted-foreground italic py-3">
+                    Formula concepts will populate as learners open interactive solvers.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {engagementMetrics.formulaEngagement.topFormulas.map((item) => (
+                      <div key={item.title} className="flex justify-between items-center text-xs p-2 rounded-lg bg-slate-50 border">
+                        <span className="font-bold text-slate-800 truncate max-w-[180px]">{item.title}</span>
+                        <Badge variant="outline" className="font-mono text-[10px]">
+                          {item.count} Solves
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>

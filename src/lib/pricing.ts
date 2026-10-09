@@ -39,6 +39,7 @@ export const PLANS: PlanDef[] = [
     tagline: "Career pathways & live tutoring",
     features: [
       "Everything in Basic",
+      "Adesua Formula System & Interactive Solvers",
       "Comprehensive career pathways",
       "Dipa SI live study tutoring",
       "Capacity (8-stage challenge framework & problem-solving engine)",
@@ -75,6 +76,8 @@ export const FEATURE_TIER = {
   institutions: "free",
   portfolio: "pro",
   capacity: "growth",
+  formula: "growth",
+  formulas: "growth",
 } as const satisfies Record<string, Tier>;
 
 export type FeatureKey = keyof typeof FEATURE_TIER;

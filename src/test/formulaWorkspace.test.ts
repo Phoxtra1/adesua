@@ -15,7 +15,12 @@ import {
   filterFormulas,
   isFormulaMatchingFilter,
   type FormulaItem,
-} from "../lib/formulaData";
+} from "@/lib/formulaData";
+import { FEATURE_TIER, PLANS } from "@/lib/pricing";
+import { listPromotions, evaluateDiscount } from "@/lib/discount";
+import { getQuote } from "@/lib/paystack";
+import { analyticsService } from "@/services/analyticsService";
+import { useApp } from "@/lib/store";
 
 describe("Adesua Formula System - Strict Refinement & Hierarchy Test Suite", () => {
   it("verifies Adesua Principle strict location (Subject = Mathematics, Topic = Holistic Learning and Progression)", () => {
@@ -265,6 +270,100 @@ describe("Adesua Formula System - Strict Refinement & Hierarchy Test Suite", () 
     deleteCustomFormula("test-custom-calculus-derivative");
     const afterDelete = getAllFormulas();
     expect(afterDelete.some((f) => f.id === "test-custom-calculus-derivative")).toBe(false);
+  });
+
+  it("verifies Formula System alignment with Growth Plan in pricing and entitlement definitions", () => {
+    expect(FEATURE_TIER.formula).toBe("growth");
+    expect(FEATURE_TIER.formulas).toBe("growth");
+
+    const growthPlan = PLANS.find((p) => p.key === "growth");
+    expect(growthPlan).toBeDefined();
+    expect(growthPlan?.features).toContain("Adesua Formula System & Interactive Solvers");
+  });
+
+  it("verifies promotions and FX quotes persist in localStorage and work offline without price distortion", async () => {
+    // Mock cached promotions and quote
+    const mockPromos = [
+      {
+        id: "PROMO-TEST-50",
+        code: "HALF50",
+        title: "50% Off Special",
+        product: "CAREER_DEVELOPMENT",
+        is_active: true,
+        discount_percent: 50,
+        eligibility_type: "everyone",
+        first_period_only: false,
+        renewal_behavior: "normal_price",
+      },
+    ];
+    localStorage.setItem("adesua_cached_promotions_v1", JSON.stringify(mockPromos));
+
+    const mockQuote = {
+      country: "GH",
+      currency: "GHS",
+      rate: 15.8,
+      amount_usd: 12.99,
+      amount_local: 205.25,
+      plan_quotes: {
+        basic: 110.45,
+        growth: 205.25,
+        pro: 315.85,
+      },
+    };
+    localStorage.setItem("adesua_cached_quote_v1", JSON.stringify(mockQuote));
+
+    // Evaluate discount offline
+    const evalRes = await evaluateDiscount({ product: "CAREER_DEVELOPMENT", originalPrice: 12.99 });
+    expect(evalRes.applicable).toBe(true);
+    expect(evalRes.discountPercent).toBe(50);
+    expect(evalRes.finalAmount).toBe(6.5);
+
+    // Evaluate quote offline by simulating network failure
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = () => Promise.reject(new Error("Offline Network Error")) as any;
+
+    try {
+      const quoteRes = await getQuote(12.99);
+      expect(quoteRes.currency).toBe("GHS");
+      expect(quoteRes.rate).toBe(15.8);
+      expect(quoteRes.plan_quotes.growth).toBe(205.25);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  it("verifies analyticsService calculates Formula Engagement and real-time frequent user metrics accurately", async () => {
+    const store = useApp.getState();
+    await store.recordUserActivity({
+      userId: "USER_SOLVER_123",
+      userName: "Kofi Mensah",
+      userLevel: "SHS",
+      type: "formula_access",
+      action: "Accessed Formula System",
+      details: "Active formula: Quadratic Formula & Discriminant Analysis",
+    });
+
+    await store.recordUserActivity({
+      userId: "USER_SOLVER_123",
+      userName: "Kofi Mensah",
+      userLevel: "SHS",
+      type: "formula_access",
+      action: "Accessed Formula System",
+      details: "Active formula: Quadratic Formula & Discriminant Analysis",
+    });
+
+    const data = analyticsService.getAnalyticsData();
+    expect(data.formulaEngagement).toBeDefined();
+    expect(data.formulaEngagement.totalAccesses).toBeGreaterThanOrEqual(2);
+
+    const user = data.formulaEngagement.frequentUsers.find((u) => u.userId === "USER_SOLVER_123");
+    expect(user).toBeDefined();
+    expect(user?.userName).toBe("Kofi Mensah");
+    expect(user?.accessCount).toBeGreaterThanOrEqual(2);
+    expect(user?.isRealtime).toBe(true);
+
+    const topQuad = data.formulaEngagement.topFormulas.find((f) => f.title.includes("Quadratic"));
+    expect(topQuad).toBeDefined();
   });
 
   it("verifies Agric and Agriculture are removed from Categories and Subjects, and supports manual deletion and addition", () => {
