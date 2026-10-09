@@ -2,9 +2,10 @@ import { useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Download, QrCode, ShieldCheck, Printer, CheckCircle2 } from "lucide-react";
+import { ShieldCheck, Printer, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { Logo } from "@/components/site/Logo";
+import { generateQrSvg } from "@/lib/qrCode";
 
 interface CertificateGeneratorProps {
   open: boolean;
@@ -121,12 +122,14 @@ export function CertificateGenerator({
             {/* Header Branding */}
             <div className="flex items-center justify-between border-b-2 border-[#1E3A8A]/20 pb-5">
               <div className="flex items-center gap-3">
-                <Logo size={42} />
-                <div>
-                  <p className="font-extrabold tracking-widest text-xs uppercase text-[#1E3A8A]">
-                    ADESUA PLATFORM
-                  </p>
-                  <p className="text-[10px] text-slate-500 font-medium">Adesua Technology</p>
+                <Logo size={42} withText={false} />
+                <div className="flex flex-col justify-center leading-tight">
+                  <span className="display text-2xl font-bold text-slate-900 tracking-tight leading-none">
+                    Adesua
+                  </span>
+                  <span className="text-[11px] text-slate-600 font-medium tracking-wide mt-0.5">
+                    Amineva Technology
+                  </span>
                 </div>
               </div>
 
@@ -168,9 +171,15 @@ export function CertificateGenerator({
             <div className="border-t-2 border-[#1E3A8A]/20 pt-6 flex flex-wrap items-end justify-between gap-6 text-xs">
               {/* QR Verification */}
               <div className="flex items-center gap-3">
-                <div className="w-14 h-14 bg-white p-1 rounded-xl border border-slate-200 flex items-center justify-center shadow-xs">
-                  <QrCode className="h-12 w-12 text-slate-800" />
-                </div>
+                <div
+                  className="w-16 h-16 bg-white p-1 rounded-lg border border-slate-200 flex items-center justify-center shadow-xs overflow-hidden"
+                  dangerouslySetInnerHTML={{
+                    __html: generateQrSvg(
+                      `https://aminevaglobal.com/verify?id=${certId}&hash=${verifyHash}`,
+                      60
+                    ),
+                  }}
+                />
                 <div>
                   <p className="font-mono text-[10px] font-bold text-slate-800 flex items-center gap-1">
                     <CheckCircle2 className="h-3 w-3 text-emerald-600" /> Cryptographic Verification
@@ -182,20 +191,49 @@ export function CertificateGenerator({
 
               {/* Authorized Signatures */}
               <div className="flex items-center gap-8">
+                {/* Executive Director Signature */}
                 <div className="text-center space-y-1">
-                  <img src="/sig.png" alt="Executive Director Signature" className="h-10 mx-auto object-contain min-h-[40px]" />
-                  <div className="w-32 border-t border-slate-400 mx-auto" />
+                  <div className="h-12 w-36 mx-auto flex items-center justify-center">
+                    <svg className="w-36 h-12 text-[#1E3A8A]" viewBox="0 0 160 50" fill="none" stroke="currentColor">
+                      {/* Fluid, natural cursive pen signature */}
+                      <path
+                        d="M 12 34 C 18 10, 24 8, 28 28 C 30 38, 38 12, 44 26 C 48 34, 52 28, 58 28 C 64 28, 68 36, 74 24 C 80 12, 86 42, 92 28 C 98 14, 104 32, 110 26 C 118 18, 128 12, 138 22 C 146 30, 110 44, 80 42 C 60 40, 120 46, 150 40"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                      <path
+                        d="M 22 18 Q 35 14 55 16"
+                        strokeWidth="1.4"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </div>
+                  <div className="w-36 border-t border-slate-400 mx-auto" />
                   <p className="text-[10px] font-bold text-slate-800">Executive Director</p>
                   <p className="text-[9px] text-slate-500">Amineva Global Technology</p>
                 </div>
 
+                {/* Board of Examiners Signature */}
                 <div className="text-center space-y-1">
-                  <svg className="w-28 h-8 mx-auto text-[#1E3A8A]" viewBox="0 0 200 60" fill="none" stroke="currentColor" strokeWidth="2.5">
-                    <path d="M10 25 C 40 45, 60 10, 90 35 C 120 15, 140 50, 180 20" strokeLinecap="round" />
-                  </svg>
-                  <div className="w-32 border-t border-slate-400 mx-auto" />
+                  <div className="h-12 w-36 mx-auto flex items-center justify-center">
+                    <svg className="w-36 h-12 text-[#1E3A8A]" viewBox="0 0 160 50" fill="none" stroke="currentColor">
+                      {/* Detailed human pen signature for Board of Examiners */}
+                      <path
+                        d="M 10 28 C 15 8, 22 6, 26 22 C 30 36, 36 16, 42 24 C 48 30, 52 20, 58 26 C 64 32, 70 18, 76 28 C 82 38, 88 12, 96 22 C 102 30, 110 16, 118 24 C 124 30, 132 18, 142 22 C 148 26, 154 20, 158 24"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                      <path
+                        d="M 18 38 C 45 44, 95 43, 145 38"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </div>
+                  <div className="w-36 border-t border-slate-400 mx-auto" />
                   <p className="text-[10px] font-bold text-slate-800">Board of Examiners</p>
-                  <p className="text-[9px] text-slate-500">Amineva Global Technology</p>
                   <p className="text-[9px] text-slate-500">Adesua Career Development</p>
                 </div>
               </div>
