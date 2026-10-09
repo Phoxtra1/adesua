@@ -26,6 +26,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   Plus,
   Search,
   BookOpen,
@@ -36,6 +42,7 @@ import {
   GraduationCap,
   FolderPlus,
   Book,
+  ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -320,29 +327,39 @@ export default function FormulaManagement() {
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setManageSubjModalOpen(true)}
-              className="text-xs font-semibold gap-1.5"
-            >
-              <Book className="h-4 w-4" /> Manage Subjects
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setManageCatModalOpen(true)}
-              className="text-xs font-semibold gap-1.5"
-            >
-              <FolderPlus className="h-4 w-4" /> Manage Categories
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleOpenCreateModal}
-              className="bg-[#5B3E96] hover:bg-[#4A327A] text-white text-xs font-semibold gap-1.5 shadow-sm"
-            >
-              <Plus className="h-4 w-4" /> Add Formula
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  size="sm"
+                  className="bg-[#5B3E96] hover:bg-[#4A327A] text-white text-xs font-semibold gap-1.5 shadow-sm"
+                >
+                  Actions <ChevronDown className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem
+                  onClick={handleOpenCreateModal}
+                  className="cursor-pointer text-xs font-semibold gap-2 py-2"
+                >
+                  <Plus className="h-4 w-4 text-[#5B3E96]" />
+                  Add Formula
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => setManageSubjModalOpen(true)}
+                  className="cursor-pointer text-xs font-semibold gap-2 py-2"
+                >
+                  <Book className="h-4 w-4 text-[#5B3E96]" />
+                  Manage Subjects
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => setManageCatModalOpen(true)}
+                  className="cursor-pointer text-xs font-semibold gap-2 py-2"
+                >
+                  <FolderPlus className="h-4 w-4 text-[#5B3E96]" />
+                  Manage Categories
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
 
