@@ -58,10 +58,10 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
   const currentUser = useApp((s) => s.currentUser());
   const user = currentUser || {
     id: "guest",
-    adesuaId: "ADS-GUEST",
+    adesuaId: "",
     email: "guest@adesua.app",
     name: "Learner",
-    institution: "General Learner",
+    institution: "",
     level: "SHS" as const,
     accountType: "individual" as const,
     status: "approved" as const,
@@ -270,7 +270,7 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
           {!collapsed ? (
             <>
               <p className="truncate px-3 text-xs text-muted-foreground font-medium">
-                {user?.name} · <span className="font-mono">{user?.adesuaId}</span>
+                {user?.name}{user?.adesuaId ? <> · <span className="font-mono">{user.adesuaId}</span></> : ""}
               </p>
               <Button
                 variant="ghost"

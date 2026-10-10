@@ -5,7 +5,7 @@ import { BookOpen, Flame, Trophy, Star } from "lucide-react";
 
 export default function UserOverview() {
   const currentUser = useApp((s) => s.currentUser());
-  const user = currentUser || { name: "Learner", level: "SHS", institution: "Adesua Academy" };
+  const user = currentUser || { name: "Learner", level: "SHS", institution: "" };
   const allBooks = useApp((s) => s.books);
   const allCareers = useApp((s) => s.careers);
   const allScholarships = useApp((s) => s.scholarships);
@@ -27,8 +27,8 @@ export default function UserOverview() {
     <UserLayout activeKey="overview">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="display text-2xl font-semibold">Welcome back, {user?.name?.split(" ")[0]}</h1>
-          <p className="text-sm text-muted-foreground mt-1">{user?.level} · {user?.institution}</p>
+          <h1 className="display text-2xl font-semibold">Akwaaba, {user?.name?.split(" ")[0]}</h1>
+          <p className="text-sm text-muted-foreground mt-1">{user?.level}{user?.institution ? ` · ${user.institution}` : ""}</p>
         </div>
       </div>
 

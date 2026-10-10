@@ -46,7 +46,7 @@ export default function ExaminerDashboard() {
     return (
       <ExaminerLayout
         title="Subject Examiner Workspace"
-        subtitle={`Welcome, ${currentExaminer?.name} · Isolated Marking Queue`}
+        subtitle={`Akwaaba, ${currentExaminer?.name} · Isolated Marking Queue`}
       >
         <div className="surface p-6 rounded-3xl border bg-white shadow-sm space-y-6 text-left max-w-4xl mx-auto">
           <div className="flex items-center justify-between border-b pb-4">
@@ -90,7 +90,7 @@ export default function ExaminerDashboard() {
     return (
       <ExaminerLayout
         title="Script Capture Workspace"
-        subtitle={`Welcome, ${currentExaminer?.name} · Script Capture & Digitization`}
+        subtitle={`Akwaaba, ${currentExaminer?.name} · Script Capture & Digitization`}
       >
         <div className="surface p-6 rounded-3xl border bg-white shadow-sm space-y-6 text-left max-w-4xl mx-auto">
           <div className="flex items-center justify-between border-b pb-4">

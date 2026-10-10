@@ -11,7 +11,7 @@ import { Camera, User as UserIcon, Upload, Check } from "lucide-react";
 
 export default function UserProfile() {
   const currentUser = useApp((s) => s.currentUser());
-  const user = currentUser || { id: "guest", name: "Learner", institution: "Adesua Academy", bio: "", photo: "", adesuaId: "ADS-GUEST", accountType: "individual", plan: "free", status: "active", recoveryCode: "" };
+  const user = currentUser || { id: "guest", name: "Learner", institution: "", bio: "", photo: "", adesuaId: "", accountType: "individual", plan: "free", status: "active", recoveryCode: "" };
   const updateProfile = useApp((s) => s.updateUser);
 
   const [name, setName] = useState(user?.name || "");

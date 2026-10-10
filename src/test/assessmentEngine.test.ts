@@ -1,4 +1,4 @@
-import { describe, test, expect } from "bun:test";
+import { describe, test, expect } from "vitest";
 import { buildAssessmentInsight } from "../lib/assessmentInsights";
 
 describe("Career Assessment Refinement Test Suite", () => {

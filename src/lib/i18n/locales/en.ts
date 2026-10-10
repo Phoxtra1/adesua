@@ -44,7 +44,7 @@ export const enLocale: TranslationNamespaces = {
     announcements: "Announcements",
   },
   dashboard: {
-    welcomeTitle: "Welcome back",
+    welcomeTitle: "Akwaaba",
     subtitle: "Adesua Career & Skills Development Portal",
     recentActivity: "Recent Activity",
     quickStats: "Quick Stats",
