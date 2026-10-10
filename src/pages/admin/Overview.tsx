@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
 import { useExaminer } from "@/lib/examinerStore";
 import { appwrite } from "@/lib/appwrite";
+import { callAdminFn } from "@/lib/edgeFn";
 import { AdminLayout } from "./AdminLayout";
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
@@ -38,22 +39,28 @@ export default function AdminOverview() {
     let active = true;
     const fetchReferrers = async () => {
       try {
+        const data = await callAdminFn("referral-admin", { action: "get-admin-referral-data" });
+        if (active && data) {
+          if (Array.isArray(data.referrers)) {
+            setRealtimeReferrerCount(data.referrers.length);
+            localStorage.setItem("adesua_cached_referrer_count_v1", JSON.stringify(data.referrers.length));
+            localStorage.setItem("adesua_cached_referrers_v1", JSON.stringify(data.referrers));
+          }
+          if (data.metrics) {
+            localStorage.setItem("adesua_cached_referral_metrics_v1", JSON.stringify(data.metrics));
+          }
+          return;
+        }
+      } catch {}
+
+      try {
         const res = await appwrite.listDocuments("referrers");
         if (active && Array.isArray(res?.documents)) {
           setRealtimeReferrerCount(res.documents.length);
           localStorage.setItem("adesua_cached_referrer_count_v1", JSON.stringify(res.documents.length));
+          localStorage.setItem("adesua_cached_referrers_v1", JSON.stringify(res.documents));
         }
-      } catch {
-        // Edge function or database fallback
-        try {
-          const res = await appwrite.functions.createExecution("referral-admin", JSON.stringify({ action: "get-admin-referral-data" }));
-          const data = res.responseBody ? JSON.parse(res.responseBody) : null;
-          if (active && data?.referrers) {
-            setRealtimeReferrerCount(data.referrers.length);
-            localStorage.setItem("adesua_cached_referrer_count_v1", JSON.stringify(data.referrers.length));
-          }
-        } catch { /* ignore fallback errors */ }
-      }
+      } catch {}
     };
 
     void fetchReferrers();
