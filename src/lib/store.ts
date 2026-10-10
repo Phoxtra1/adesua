@@ -406,14 +406,19 @@ export function unrecordDeletedId(id: string): void {
 const LAST_USER_KEY = "adesua-last-active-user-id";
 function readLastUserId(): string | null {
   try {
-    return localStorage.getItem(LAST_USER_KEY);
+    return localStorage.getItem(LAST_USER_KEY) || localStorage.getItem("adesua_current_user_id");
   } catch (e) { /* ignore */ }
   return null;
 }
 function writeLastUserId(uid: string | null) {
   try {
-    if (uid) localStorage.setItem(LAST_USER_KEY, uid);
-    else localStorage.removeItem(LAST_USER_KEY);
+    if (uid) {
+      localStorage.setItem(LAST_USER_KEY, uid);
+      localStorage.setItem("adesua_current_user_id", uid);
+    } else {
+      localStorage.removeItem(LAST_USER_KEY);
+      localStorage.removeItem("adesua_current_user_id");
+    }
   } catch (e) { /* ignore */ }
 }
 
@@ -743,6 +748,16 @@ function mergeUsers(incoming: User[], existing: User[]): User[] {
           if (cleanAdesuaId) localStorage.setItem(`adesua_approved_user_${cleanAdesuaId}`, "true");
         } catch (e) { /* ignore */ }
       }
+      if (userObj.id) {
+        try {
+          localStorage.setItem(`adesua_user_${userObj.id}`, JSON.stringify(userObj));
+          if (cleanAdesuaId) {
+            const cleanAId = cleanAdesuaId.toLowerCase().replace(/[^a-z0-9]/g, "");
+            localStorage.setItem(`adesua_user_${cleanAdesuaId}`, JSON.stringify(userObj));
+            localStorage.setItem(`adesua_user_${cleanAId}`, JSON.stringify(userObj));
+          }
+        } catch (e) { /* ignore */ }
+      }
       mergedMap.set(key, userObj);
     } else {
       // If either old or new record is explicitly suspended/rejected/info_requested, preserve that status!
@@ -810,6 +825,16 @@ function mergeUsers(incoming: User[], existing: User[]): User[] {
         try {
           localStorage.setItem(`adesua_approved_user_${mergedUser.id}`, "true");
           if (cleanAdesuaId) localStorage.setItem(`adesua_approved_user_${cleanAdesuaId}`, "true");
+        } catch (e) { /* ignore */ }
+      }
+      if (mergedUser.id) {
+        try {
+          localStorage.setItem(`adesua_user_${mergedUser.id}`, JSON.stringify(mergedUser));
+          if (cleanAdesuaId) {
+            const cleanAId = cleanAdesuaId.toLowerCase().replace(/[^a-z0-9]/g, "");
+            localStorage.setItem(`adesua_user_${cleanAdesuaId}`, JSON.stringify(mergedUser));
+            localStorage.setItem(`adesua_user_${cleanAId}`, JSON.stringify(mergedUser));
+          }
         } catch (e) { /* ignore */ }
       }
 
@@ -2128,6 +2153,7 @@ export const useApp = create<State>()((set, get) => ({
     }
 
     const nextUsers = mergeUsers([newUser], get().users);
+    writeLastUserId(docId);
     set({ users: nextUsers, currentUserId: docId, ready: true });
     writeCache({ ...readCache(), users: nextUsers });
 
@@ -2340,6 +2366,7 @@ export const useApp = create<State>()((set, get) => ({
 
     const userId = foundUser.id;
     const nextUsers = mergeUsers([{ ...foundUser, online: true }], get().users);
+    writeLastUserId(userId);
     set({ users: nextUsers, currentUserId: userId, ready: true });
     writeCache({ ...readCache(), users: nextUsers });
 
