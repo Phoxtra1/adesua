@@ -266,6 +266,11 @@ const App = () => (
           <Route path="/assessment/history" element={<RequireUser><UserProgress /></RequireUser>} />
           <Route path="/assessment/results/:id" element={<RequireUser><UserProgress /></RequireUser>} />
           <Route path="/career-pathways" element={<RequireUser><UserCareers /></RequireUser>} />
+          <Route path="/career-pathway" element={<RequireUser><UserCareers /></RequireUser>} />
+          <Route path="/dashboard/career-pathway" element={<RequireUser><UserCareers /></RequireUser>} />
+          <Route path="/dashboard/career-pathways" element={<RequireUser><UserCareers /></RequireUser>} />
+          <Route path="/dashboard/careers" element={<RequireUser><UserCareers /></RequireUser>} />
+          <Route path="/dashboard/career" element={<RequireUser><UserCareers /></RequireUser>} />
           <Route path="/institutions" element={<RequireUser><UserInstitutions /></RequireUser>} />
           <Route path="/institutions-intel" element={<RequireUser><UserInstitutions /></RequireUser>} />
           <Route path="/institution-intel" element={<RequireUser><UserInstitutions /></RequireUser>} />

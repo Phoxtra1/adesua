@@ -9,7 +9,7 @@ import {
   Sparkles,
   X,
   Music,
-  FolderAudio,
+  Folder,
 } from "lucide-react";
 
 const SPEED_OPTIONS = [0.75, 1.0, 1.25, 1.5, 2.0];
@@ -44,7 +44,10 @@ export function DipaVoicePlayerBar() {
 
   const progressPct = isAudioFile
     ? audioDuration > 0
-      ? Math.min(100, Math.round((audioCurrentTime / audioDuration) * 100))
+      ? Math.min(
+          100,
+          Math.round((audioCurrentTime / audioDuration) * 100)
+        )
       : 0
     : chunks.length > 0
     ? Math.round(((currentIndex + 1) / chunks.length) * 100)
@@ -62,20 +65,22 @@ export function DipaVoicePlayerBar() {
     else play();
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const file = e.target.files?.[0];
+
     if (file) {
       playLocalAudioFile(file);
     }
-    if (e.target) {
-      e.target.value = "";
-    }
+
+    e.target.value = "";
   };
 
   return (
     <div className="fixed bottom-4 right-4 z-50 animate-in slide-in-from-bottom-3 duration-200">
       <div className="relative flex items-center gap-1.5 bg-slate-950/90 backdrop-blur-md text-white border border-slate-800 shadow-xl rounded-2xl px-3 py-2 max-w-xs sm:max-w-sm select-none">
-        {/* Hidden File Input for Fetching Music / Audio from Machine */}
+        {/* Hidden file input for local audio */}
         <input
           ref={fileInputRef}
           type="file"
@@ -84,7 +89,7 @@ export function DipaVoicePlayerBar() {
           onChange={handleFileChange}
         />
 
-        {/* Progress Line Bar at Bottom of Pill */}
+        {/* Progress bar */}
         <div className="absolute bottom-0 left-3 right-3 h-[2px] bg-slate-800 rounded-full overflow-hidden">
           <div
             className="h-full bg-[#E87A24] transition-all duration-300"
@@ -92,7 +97,7 @@ export function DipaVoicePlayerBar() {
           />
         </div>
 
-        {/* Icon & Title */}
+        {/* Icon and title */}
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <div className="w-7 h-7 rounded-full bg-[#E87A24] text-white flex items-center justify-center shrink-0 shadow-xs">
             {isAudioFile ? (
@@ -101,29 +106,33 @@ export function DipaVoicePlayerBar() {
               <Sparkles className="h-3.5 w-3.5" />
             )}
           </div>
+
           <div className="min-w-0">
             <p className="text-xs font-bold text-slate-100 truncate max-w-[90px] sm:max-w-[130px]">
               {activeContent.title}
             </p>
+
             <p className="text-[10px] text-slate-400 truncate max-w-[100px] sm:max-w-[140px] italic">
               {isAudioFile
                 ? activeContent.subtitle || "Local Machine Music"
-                : currentChunk?.text || activeContent.subtitle || "Dipa Voice"}
+                : currentChunk?.text ||
+                  activeContent.subtitle ||
+                  "Dipa Voice"}
             </p>
           </div>
         </div>
 
-        {/* Transport Controls */}
+        {/* Transport controls */}
         <div className="flex items-center gap-0.5 shrink-0 border-l border-slate-700/70 pl-1.5">
-          {/* Machine Audio File Fetch Button */}
+          {/* Select local audio file */}
           <Button
             variant="ghost"
             size="icon"
             className="h-7 w-7 text-slate-300 hover:text-white hover:bg-slate-800 rounded-full"
             onClick={() => fileInputRef.current?.click()}
-            title="Fetch local music/audio file from machine"
+            title="Select local music or audio file"
           >
-            <FolderAudio className="h-3.5 w-3.5 text-amber-400" />
+            <Folder className="h-3.5 w-3.5 text-amber-400" />
           </Button>
 
           <Button
@@ -159,7 +168,7 @@ export function DipaVoicePlayerBar() {
             <RotateCw className="h-3.5 w-3.5" />
           </Button>
 
-          {/* Speed Toggle Pill */}
+          {/* Playback speed */}
           <button
             onClick={cycleSpeed}
             className="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded bg-slate-800 hover:bg-slate-700 text-amber-400 transition-colors"
@@ -168,12 +177,12 @@ export function DipaVoicePlayerBar() {
             {rate}x
           </button>
 
-          {/* Counter / Progress % */}
+          {/* Progress percentage */}
           <span className="text-[10px] font-mono text-slate-400 min-w-[26px] text-center hidden sm:inline-block">
             {progressPct}%
           </span>
 
-          {/* Close Button */}
+          {/* Close player */}
           <Button
             variant="ghost"
             size="icon"
