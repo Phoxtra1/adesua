@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "bun:test";
+import { describe, it, expect, beforeEach } from "vitest";
 import { useApp } from "../lib/store";
 
 // Mock localStorage for node/bun test runtime if undefined
