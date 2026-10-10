@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { EmptyState } from "@/components/States";
 import { AskDipa } from "@/components/AskDipa";
+import { ListenButton } from "@/components/voice/ListenButton";
 
 export default function BookReader() {
   const { id } = useParams<{ id: string }>();
@@ -468,11 +469,21 @@ export default function BookReader() {
             </div>
           )}
 
-          {/* Ask Dipa Literature Assistant */}
+          {/* Audio Listening & Literature Assistant */}
           <div className="border-t pt-4 space-y-2">
             <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-              Literature Assistant
+              Audiobook & Assistant
             </p>
+            <ListenButton
+              contentId={currentLesson ? `book_${book.id}_ch${activeChapterIdx}` : `book_${book.id}`}
+              title={currentLesson ? `${currentLesson.title}` : book.title}
+              subtitle={currentLesson ? `Chapter ${activeChapterIdx + 1} · ${book.title}` : book.author || "Audiobook"}
+              category={book.category}
+              text={currentLesson ? currentLesson.body : (book.raw || book.description || book.title)}
+              variant="amber"
+              size="sm"
+              className="w-full justify-start text-xs"
+            />
             <AskDipa
               book={book}
               topic={`${book.title} — Literary Terms, Stanzas & Analysis`}
