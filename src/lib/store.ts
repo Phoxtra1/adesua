@@ -644,10 +644,6 @@ export function getPersistentUserPhoto(...keys: (string | undefined)[]): string 
       if (rawLower) return rawLower;
     } catch {}
   }
-  try {
-    const globalRaw = localStorage.getItem("adesua_user_photo");
-    if (globalRaw) return globalRaw;
-  } catch {}
   return undefined;
 }
 
@@ -666,7 +662,6 @@ export function savePersistentUserPhoto(userId: string, photoUrl: string, adesua
       localStorage.setItem(`adesua_user_photo_${email}`, photoUrl);
       localStorage.setItem(`adesua_user_photo_${email.toLowerCase()}`, photoUrl);
     }
-    localStorage.setItem("adesua_user_photo", photoUrl);
   } catch {}
 }
 
@@ -688,7 +683,7 @@ function toUser(r: Row): User {
     recoveryCode: r.recovery_code ?? r.recovery_id ?? "",
     email,
     name: r.name ?? "",
-    institution: r.institution_name ?? "",
+    institution: r.institution_name ?? r.institution ?? "",
     level: r.level || "SHS",
     accountType: r.account_type || "individual",
     status: r.status || "pending",
@@ -774,12 +769,28 @@ function mergeUsers(incoming: User[], existing: User[]): User[] {
         ? u.status
         : old.status || "pending";
 
+      // Prefer meaningful non-"Learner" / non-empty name
+      const incName = (u.name || "").trim();
+      const oldName = (old.name || "").trim();
+      let mergedName = incName;
+      if (!incName || incName === "Learner") {
+        mergedName = (oldName && oldName !== "Learner") ? oldName : (incName || oldName || "Learner");
+      }
+
+      // Prefer meaningful non-empty institution
+      const incInst = (u.institution || "").trim();
+      const oldInst = (old.institution || "").trim();
+      const mergedInst = incInst || oldInst || "";
+
       const mergedUser: User = {
         ...old,
         ...u,
         id: old.id || u.id,
         adesuaId: old.adesuaId || u.adesuaId,
         email: old.email || u.email,
+        name: mergedName,
+        institution: mergedInst,
+        bio: u.bio !== undefined ? u.bio : old.bio,
         status: finalStatus as UserStatus,
         accountType: u.accountType || old.accountType,
         photo: u.photo || old.photo || getPersistentUserPhoto(u.id, u.adesuaId, u.email, old.id, old.adesuaId, old.email) || "",
@@ -1748,7 +1759,7 @@ export const useApp = create<State>()((set, get) => ({
 
         const prefs = readPrefs();
         const s = (appwriteSettingsRes?.documents?.[0] as any) ?? null;
-        const isEditingAdmin = window.location.pathname.startsWith("/admin");
+        const isEditingAdmin = typeof window !== "undefined" && window.location?.pathname?.startsWith("/admin");
         const prev = get();
 
         const apDocsMapped = <T extends { id: string }>(
@@ -1795,7 +1806,8 @@ export const useApp = create<State>()((set, get) => ({
         });
         // Seed data first so it can never overwrite an admin's saved edits (the old order made edits revert).
         const mergedInsts = (appwriteInstsRes?.error ? prev.institutions : mergeByDocId(INITIAL_INSTITUTIONS, apInstsMapped, localInsts)).filter((item) => item?.id && !deletedIds.has(item.id));
-        const mergedUsersList = apDocsMapped(appwriteProfilesRes, toUser, prev.users);
+        const apUsersMapped = apDocsMapped(appwriteProfilesRes, toUser, prev.users);
+        const mergedUsersList = mergeUsers(apUsersMapped, prev.users);
 
         const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement).filter((item) => item?.id && !deletedIds.has(item.id));
 
@@ -1953,7 +1965,8 @@ export const useApp = create<State>()((set, get) => ({
       ]);
 
       const deletedIds = readDeletedIds();
-      const usersList = (profilesRes.documents || []).map(toUser).filter((user) => !deletedIds.has(user.id) && !deletedIds.has(user.adesuaId));
+      const apUsers = (profilesRes.documents || []).map(toUser).filter((user) => !deletedIds.has(user.id) && !deletedIds.has(user.adesuaId));
+      const usersList = mergeUsers(apUsers, get().users);
       const totalUsers = usersList.length;
       const pendingUsers = usersList.filter((u) => u.status === "pending").length;
       const infoRequested = usersList.filter((u) => u.status === "info_requested").length;
@@ -2477,17 +2490,50 @@ export const useApp = create<State>()((set, get) => ({
   /* ------------------------------- users --------------------------------- */
 
   updateUser: async (id, patch) => {
+    const currentUsers = get().users;
+    const targetUser = currentUsers.find((u) => u.id === id || u.adesuaId === id);
+    const resolvedId = targetUser?.id || id;
+    const resolvedAdesuaId = targetUser?.adesuaId;
+    const resolvedEmail = targetUser?.email;
+
     if (patch.photo) {
-      savePersistentUserPhoto(id, patch.photo);
+      savePersistentUserPhoto(resolvedId, patch.photo, resolvedAdesuaId, resolvedEmail);
     }
-    const row = fromUser(patch);
+
     set((s) => ({
-      users: s.users.map((u) => (u.id === id ? { ...u, ...patch } : u)),
+      users: s.users.map((u) => (u.id === id || u.id === resolvedId || (resolvedAdesuaId && u.adesuaId === resolvedAdesuaId) ? { ...u, ...patch } : u)),
     }));
-    writeCache({ ...readCache(), users: get().users });
+
+    const snapUsers = get().users;
+    writeCache({ ...readCache(), users: snapUsers });
+
+    const updated = snapUsers.find((u) => u.id === resolvedId || (resolvedAdesuaId && u.adesuaId === resolvedAdesuaId));
+    if (updated) {
+      try {
+        if (updated.id) localStorage.setItem(`adesua_user_${updated.id}`, JSON.stringify(updated));
+        if (updated.adesuaId) {
+          const cleanA = normalizeAdesuaId(updated.adesuaId);
+          const cleanAId = cleanA.toLowerCase().replace(/[^a-z0-9]/g, "");
+          localStorage.setItem(`adesua_user_${cleanA}`, JSON.stringify(updated));
+          localStorage.setItem(`adesua_user_${cleanAId}`, JSON.stringify(updated));
+        }
+      } catch { /* ignore */ }
+    }
+
+    const row = fromUser(patch);
     if (Object.keys(row).length > 0) {
       try {
-        await appwrite.updateDocument("profiles", id, toAppwriteDoc(row)).catch(() => {});
+        await appwrite.updateDocument("profiles", resolvedId, toAppwriteDoc(row)).catch(async () => {
+          if (resolvedAdesuaId) {
+            const docs = await appwrite
+              .listDocuments("profiles", [Query.equal("adesua_id", resolvedAdesuaId)])
+              .catch(() => ({ documents: [] as any[] }));
+            const foundId = docs.documents?.[0]?.$id;
+            if (foundId) {
+              await appwrite.updateDocument("profiles", foundId, toAppwriteDoc(row)).catch(() => {});
+            }
+          }
+        });
       } catch (e) {
         console.warn("Appwrite user profile update notice:", e);
       }
