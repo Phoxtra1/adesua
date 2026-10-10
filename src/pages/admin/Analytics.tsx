@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/lib/store";
 import { useExaminer } from "@/lib/examinerStore";
 import { appwrite } from "@/lib/appwrite";
+import { callAdminFn } from "@/lib/edgeFn";
 import { analyticsService } from "@/services/analyticsService";
 import { AdminLayout } from "./AdminLayout";
 import { Button } from "@/components/ui/button";
@@ -66,26 +67,43 @@ export default function AdminAnalytics() {
     return [];
   });
 
+  const [realtimeReferralMetrics, setRealtimeReferralMetrics] = useState<any>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const cached = localStorage.getItem("adesua_cached_referral_metrics_v1");
+        if (cached) return JSON.parse(cached);
+      } catch { /* ignore */ }
+    }
+    return null;
+  });
+
   useEffect(() => {
     let active = true;
     const fetchReferrers = async () => {
+      try {
+        const data = await callAdminFn("referral-admin", { action: "get-admin-referral-data" });
+        if (active && data) {
+          if (Array.isArray(data.referrers)) {
+            setRealtimeReferrers(data.referrers);
+            localStorage.setItem("adesua_cached_referrers_v1", JSON.stringify(data.referrers));
+            localStorage.setItem("adesua_cached_referrer_count_v1", JSON.stringify(data.referrers.length));
+          }
+          if (data.metrics) {
+            setRealtimeReferralMetrics(data.metrics);
+            localStorage.setItem("adesua_cached_referral_metrics_v1", JSON.stringify(data.metrics));
+          }
+          return;
+        }
+      } catch {}
+
       try {
         const res = await appwrite.listDocuments("referrers");
         if (active && Array.isArray(res?.documents)) {
           setRealtimeReferrers(res.documents);
           localStorage.setItem("adesua_cached_referrers_v1", JSON.stringify(res.documents));
+          localStorage.setItem("adesua_cached_referrer_count_v1", JSON.stringify(res.documents.length));
         }
-      } catch {
-        // Fallback to referral admin function
-        try {
-          const res = await appwrite.functions.createExecution("referral-admin", JSON.stringify({ action: "get-admin-referral-data" }));
-          const data = res.responseBody ? JSON.parse(res.responseBody) : null;
-          if (active && Array.isArray(data?.referrers)) {
-            setRealtimeReferrers(data.referrers);
-            localStorage.setItem("adesua_cached_referrers_v1", JSON.stringify(data.referrers));
-          }
-        } catch { /* ignore fallback error */ }
-      }
+      } catch {}
     };
 
     void fetchReferrers();
@@ -403,7 +421,7 @@ ${JSON.stringify(tractionReport.metricsBreakdown, null, 2)}
                 <h3 className="font-bold font-serif text-sm text-slate-900 flex items-center gap-1.5">
                   <Share2 className="h-4 w-4 text-[#E87A24]" /> Referrer & Affiliate Analytics
                 </h3>
-                <p className="text-[10px] text-muted-foreground mt-0.5">Overview of affiliate referrers and commission payouts</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">Overview of affiliate referrers, real-time commissions, and payouts</p>
               </div>
 
               <div className="grid grid-cols-3 gap-3 text-center py-2 bg-slate-50 rounded-xl border">
@@ -419,7 +437,10 @@ ${JSON.stringify(tractionReport.metricsBreakdown, null, 2)}
                 </div>
                 <div>
                   <p className="text-lg font-bold text-amber-700">
-                    GH₵ {referrers.reduce((acc, u) => acc + Number(u.total_paid_out || u.referralEarnings || 0), 0).toFixed(2)}
+                    GH₵ {(
+                      realtimeReferralMetrics?.total_paid_out ??
+                      referrers.reduce((acc, u) => acc + Number(u.total_paid_out || u.referralEarnings || 0), 0)
+                    ).toFixed(2)}
                   </p>
                   <p className="text-[10px] text-muted-foreground">Total Paid</p>
                 </div>
@@ -430,6 +451,15 @@ ${JSON.stringify(tractionReport.metricsBreakdown, null, 2)}
                   <span className="text-slate-600 font-medium">Registered Affiliates</span>
                   <Badge className="bg-teal-100 text-teal-800 border-none font-bold">
                     {referrers.length} Active
+                  </Badge>
+                </div>
+                <div className="flex justify-between items-center text-[11px]">
+                  <span className="text-slate-600 font-medium">Network Liability</span>
+                  <Badge className="bg-purple-100 text-[#5B3E96] border-none font-bold">
+                    GH₵ {(
+                      realtimeReferralMetrics?.total_liabilities ??
+                      referrers.reduce((acc, u) => acc + Number(u.available_balance || 0) + Number(u.pending_balance || 0), 0)
+                    ).toFixed(2)}
                   </Badge>
                 </div>
                 <div className="flex justify-between items-center text-[11px]">
