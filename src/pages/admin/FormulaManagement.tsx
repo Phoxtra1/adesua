@@ -101,10 +101,6 @@ export default function FormulaManagement() {
   const [isGeneratingDipa, setIsGeneratingDipa] = useState(false);
   const [activeDifficulty, setActiveDifficulty] = useState<QuestionDifficulty>("Easy");
 
-  const availableTopics = useMemo(() => {
-    return getTopicsForSubject(editingFormula.subject || "");
-  }, [editingFormula.subject]);
-
   const effectiveContentType = useMemo(() => {
     return getEffectiveContentType({
       subject: editingFormula.subject,
@@ -178,8 +174,7 @@ export default function FormulaManagement() {
   const handleOpenCreateModal = () => {
     const newId = `custom-formula-${Date.now()}`;
     const initialSubject = subjects[0] || "Physics";
-    const topics = getTopicsForSubject(initialSubject);
-    const initialTopic = topics[0]?.name || "";
+    const initialTopic = "";
     const defaultType = resolveDefaultContentType(initialSubject, initialTopic);
 
     setEditingFormula({
@@ -196,13 +191,13 @@ export default function FormulaManagement() {
       summary: "",
       formulaDisplay: "",
       description: "",
-      meaningOfSymbols: [{ symbol: "x", meaning: "Variable x", unit: "" }],
+      meaningOfSymbols: [{ symbol: "", meaning: "", unit: "" }],
       units: "",
       whenToUse: [""],
       conditions: [""],
       stepByStepGuide: [""],
       isNonMathMethod: defaultType === "non-calculative",
-      workedExamples: [{ title: "Worked Example (Easy)", difficulty: "Easy", problem: "", solutionSteps: [""], finalAnswer: "" }],
+      workedExamples: [{ title: "Working Example", difficulty: "Easy", problem: "", solutionSteps: [""], finalAnswer: "" }],
       practiceQuestions: [{ id: `q-${Date.now()}`, question: "", difficulty: "Easy", options: ["", "", "", ""], correctAnswer: "", explanation: "" }],
       realWorldApplication: "",
       status: "published",
@@ -514,7 +509,7 @@ Return ONLY raw JSON matching this structure (no markdown fences):
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="All">All Levels</SelectItem>
-                <SelectItem value="JHS">JHS / Basic</SelectItem>
+                <SelectItem value="JHS">JHS</SelectItem>
                 <SelectItem value="SHS">SHS</SelectItem>
                 <SelectItem value="Tertiary">Tertiary</SelectItem>
                 <SelectItem value="Advanced">Advanced</SelectItem>
@@ -616,9 +611,9 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                   <p className="text-xs text-muted-foreground line-clamp-2">{f.summary}</p>
 
                   <div className="flex items-center gap-3 text-[11px] text-muted-foreground pt-1 border-t">
-                    <span>{f.workedExamples?.length || 0} Worked Examples</span>
+                    <span>{f.workedExamples?.length || 0} Working Examples</span>
                     <span>•</span>
-                    <span>{f.practiceQuestions?.length || 0} Practice Qs</span>
+                    <span>{f.practiceQuestions?.length || 0} Practical Questions</span>
                   </div>
                 </CardContent>
 
@@ -748,37 +743,34 @@ Return ONLY raw JSON matching this structure (no markdown fences):
           <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="text-xl font-bold">
-                {editingFormula.id ? "Edit Formula / Method" : "Add New Formula / Method"}
+                {editingFormula.id ? "Edit Formula" : "Add Formula"}
               </DialogTitle>
               <DialogDescription className="text-xs">
-                Mandatory metadata: Subject, Educational Level, and Topic.
+                Subject, Level, and Topic.
               </DialogDescription>
             </DialogHeader>
 
             <Tabs defaultValue="basic" className="w-full space-y-4">
               <TabsList className="grid grid-cols-5 text-xs">
-                <TabsTrigger value="basic">1. Overview & Metadata</TabsTrigger>
-                <TabsTrigger value="symbols">2. Symbols & Steps</TabsTrigger>
-                <TabsTrigger value="principle">3. Framework</TabsTrigger>
-                <TabsTrigger value="examples">4. Worked Examples</TabsTrigger>
-                <TabsTrigger value="practice">5. Practice Questions</TabsTrigger>
+                <TabsTrigger value="basic">Overview & Metadata</TabsTrigger>
+                <TabsTrigger value="symbols">Symbols & Steps</TabsTrigger>
+                <TabsTrigger value="principle">Framework</TabsTrigger>
+                <TabsTrigger value="examples">Working Examples</TabsTrigger>
+                <TabsTrigger value="practice">Practical Questions</TabsTrigger>
               </TabsList>
 
               {/* TAB 1: BASIC OVERVIEW & METADATA */}
               <TabsContent value="basic" className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-3 rounded-lg border bg-muted/20">
                   <div className="space-y-1">
-                    <Label className="text-xs font-bold text-[#5B3E96]">Subject *</Label>
+                    <Label className="text-xs font-bold text-[#5B3E96]">Subject</Label>
                     <Select
                       value={editingFormula.subject || "Physics"}
                       onValueChange={(val) => {
-                        const newTopics = getTopicsForSubject(val);
-                        const firstTopic = newTopics[0]?.name || "";
-                        const newDefaultType = resolveDefaultContentType(val, firstTopic);
+                        const newDefaultType = resolveDefaultContentType(val, editingFormula.topic || "");
                         setEditingFormula((p) => ({
                           ...p,
                           subject: val,
-                          topic: firstTopic,
                           contentType: newDefaultType,
                           isNonMathMethod: newDefaultType === "non-calculative",
                         }));
@@ -798,7 +790,7 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs font-bold text-[#5B3E96]">Educational Level *</Label>
+                    <Label className="text-xs font-bold text-[#5B3E96]">Level</Label>
                     <Select
                       value={editingFormula.level || "JHS"}
                       onValueChange={(val: EducationLevel) => setEditingFormula((p) => ({ ...p, level: val }))}
@@ -807,46 +799,39 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="JHS">JHS / Basic</SelectItem>
+                        <SelectItem value="JHS">JHS</SelectItem>
                         <SelectItem value="SHS">SHS</SelectItem>
                         <SelectItem value="Tertiary">Tertiary</SelectItem>
                         <SelectItem value="Advanced">Advanced</SelectItem>
-                        <SelectItem value="Both">Both (JHS & SHS)</SelectItem>
+                        <SelectItem value="Both">Both</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs font-bold text-[#5B3E96]">Topic *</Label>
-                    <Select
+                    <Label className="text-xs font-bold text-[#5B3E96]">Topic</Label>
+                    <Input
+                      placeholder="Enter topic..."
                       value={editingFormula.topic || ""}
-                      onValueChange={(val) => {
-                        const newDefaultType = resolveDefaultContentType(editingFormula.subject || "", val);
+                      onChange={(e) => {
+                        const newTopic = e.target.value;
+                        setHasUnsavedManualEdits(true);
+                        const newDefaultType = resolveDefaultContentType(editingFormula.subject || "", newTopic);
                         setEditingFormula((p) => ({
                           ...p,
-                          topic: val,
+                          topic: newTopic,
                           contentType: newDefaultType,
                           isNonMathMethod: newDefaultType === "non-calculative",
                         }));
                       }}
-                    >
-                      <SelectTrigger className="text-xs bg-background">
-                        <SelectValue placeholder="Select or type topic..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {availableTopics.map((t) => (
-                          <SelectItem key={t.name} value={t.name}>
-                            {t.name} ({t.defaultContentType})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      className="text-xs bg-background"
+                    />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-3 rounded-lg border bg-purple-50/50 dark:bg-purple-950/20">
                   <div className="space-y-1">
-                    <Label className="text-xs font-bold text-[#5B3E96]">Content Type Override</Label>
+                    <Label className="text-xs font-bold text-[#5B3E96]">Content Type</Label>
                     <Select
                       value={effectiveContentType}
                       onValueChange={(val: ContentType) => {
@@ -861,34 +846,26 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="calculative">Calculative (Math, formulas, units, steps)</SelectItem>
-                        <SelectItem value="non-calculative">Non-calculative (Rules, principles, models)</SelectItem>
-                        <SelectItem value="hybrid">Hybrid (Calculations & theoretical explanation)</SelectItem>
+                        <SelectItem value="calculative">Calculative</SelectItem>
+                        <SelectItem value="non-calculative">Non-calculative</SelectItem>
+                        <SelectItem value="hybrid">Hybrid</SelectItem>
                       </SelectContent>
                     </Select>
-                    <p className="text-[11px] text-muted-foreground">
-                      Default for current topic: <span className="font-semibold">{resolveDefaultContentType(editingFormula.subject || "", editingFormula.topic || "")}</span>
-                    </p>
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs font-bold text-[#5B3E96]">Active Content Type Status</Label>
+                    <Label className="text-xs font-bold text-[#5B3E96]">Content Type Status</Label>
                     <div className="p-2 rounded bg-background border text-xs flex items-center gap-2">
                       <Badge variant="outline" className="uppercase text-[10px] bg-purple-100 text-[#5B3E96] dark:bg-purple-900 dark:text-purple-200">
                         {effectiveContentType}
                       </Badge>
-                      <span className="text-[11px] text-muted-foreground">
-                        {effectiveContentType === "calculative" && "Calculative fields active."}
-                        {effectiveContentType === "non-calculative" && "Non-calculative fields active."}
-                        {effectiveContentType === "hybrid" && "Both calculative and non-calculative fields active."}
-                      </span>
                     </div>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1">
-                    <Label className="text-xs font-semibold">Formula Name *</Label>
+                    <Label className="text-xs font-semibold">Formula Name</Label>
                     <Input
                       placeholder="e.g. Density Formula"
                       value={editingFormula.title || ""}
@@ -898,7 +875,7 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs font-semibold">Category Bucket</Label>
+                    <Label className="text-xs font-semibold">Category</Label>
                     <Select
                       value={editingFormula.category || categories[0]}
                       onValueChange={(val) => setEditingFormula((p) => ({ ...p, category: val }))}
@@ -919,7 +896,7 @@ Return ONLY raw JSON matching this structure (no markdown fences):
 
                 {(effectiveContentType === "calculative" || effectiveContentType === "hybrid") && (
                   <div className="space-y-1">
-                    <Label className="text-xs font-semibold">Formula Notation / Display *</Label>
+                    <Label className="text-xs font-semibold">Formula Notation</Label>
                     <Input
                       placeholder="e.g. Density (ρ) = Mass (m) / Volume (V)"
                       value={editingFormula.formulaDisplay || ""}
@@ -934,9 +911,9 @@ Return ONLY raw JSON matching this structure (no markdown fences):
 
                 {(effectiveContentType === "non-calculative" || effectiveContentType === "hybrid") && (
                   <div className="space-y-1">
-                    <Label className="text-xs font-semibold">Rule, Principle or Framework *</Label>
+                    <Label className="text-xs font-semibold">Rule or Principle</Label>
                     <Textarea
-                      placeholder="e.g. WAEC formal letter 2-address rule, or Principle of Conservation of Energy..."
+                      placeholder="Rule or principle description..."
                       value={editingFormula.ruleOrPrinciple || ""}
                       onChange={(e) => {
                         setHasUnsavedManualEdits(true);
@@ -949,9 +926,9 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                 )}
 
                 <div className="space-y-1">
-                  <Label className="text-xs font-semibold">Short Summary / What is it? *</Label>
+                  <Label className="text-xs font-semibold">Summary</Label>
                   <Input
-                    placeholder="e.g. Calculates mass per unit volume or outlines formal letter rules."
+                    placeholder="Short summary..."
                     value={editingFormula.summary || ""}
                     onChange={(e) => {
                       setHasUnsavedManualEdits(true);
@@ -962,11 +939,9 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                 </div>
 
                 <div className="space-y-1">
-                  <Label className="text-xs font-semibold">
-                    {effectiveContentType === "non-calculative" ? "Detailed Explanation & Context *" : "Detailed Teaching Explanation"}
-                  </Label>
+                  <Label className="text-xs font-semibold">Detailed Teaching Explanation</Label>
                   <Textarea
-                    placeholder="Explain the concept in simple, level-appropriate terms..."
+                    placeholder="Explain the concept in simple terms..."
                     value={editingFormula.description || ""}
                     onChange={(e) => {
                       setHasUnsavedManualEdits(true);
@@ -979,9 +954,9 @@ Return ONLY raw JSON matching this structure (no markdown fences):
 
                 {(effectiveContentType === "non-calculative" || effectiveContentType === "hybrid") && (
                   <div className="space-y-1">
-                    <Label className="text-xs font-semibold">Model Example / Standard Sample</Label>
+                    <Label className="text-xs font-semibold">Model Example</Label>
                     <Textarea
-                      placeholder="Provide a standard model example or template response..."
+                      placeholder="Standard model example or template response..."
                       value={editingFormula.modelExample || ""}
                       onChange={(e) => {
                         setHasUnsavedManualEdits(true);
@@ -994,7 +969,7 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                 )}
 
                 <div className="space-y-1">
-                  <Label className="text-xs font-semibold">Real-World / Career Application</Label>
+                  <Label className="text-xs font-semibold">Real-World/Career Application</Label>
                   <Textarea
                     placeholder="Where is this formula applied in real life or career fields?"
                     value={editingFormula.realWorldApplication || ""}
@@ -1017,7 +992,7 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                     }}
                   />
                   <Label htmlFor="non-math-toggle" className="text-xs font-medium cursor-pointer">
-                    Treat as Non-Mathematical Method Framework (e.g. English formal letter, Social Studies essay)
+                    Treat as Non-Mathematical Method Framework
                   </Label>
                 </div>
               </TabsContent>
@@ -1028,7 +1003,7 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                   <>
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <Label className="text-xs font-bold">Meaning of Symbols & Variables</Label>
+                        <Label className="text-xs font-bold">Meaning of Symbols</Label>
                         <Button
                           size="sm"
                           variant="outline"
@@ -1049,7 +1024,7 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                       {(editingFormula.meaningOfSymbols || []).map((sym, idx) => (
                         <div key={idx} className="flex gap-2 items-center">
                           <Input
-                            placeholder="Symbol (e.g. ρ)"
+                            placeholder="Symbol"
                             value={sym.symbol}
                             onChange={(e) => {
                               setHasUnsavedManualEdits(true);
@@ -1060,7 +1035,7 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                             className="w-24 text-xs font-mono"
                           />
                           <Input
-                            placeholder="Meaning (e.g. Density)"
+                            placeholder="Meaning"
                             value={sym.meaning}
                             onChange={(e) => {
                               setHasUnsavedManualEdits(true);
@@ -1071,7 +1046,7 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                             className="flex-1 text-xs"
                           />
                           <Input
-                            placeholder="Unit (e.g. g/cm³)"
+                            placeholder="Unit"
                             value={sym.unit || ""}
                             onChange={(e) => {
                               setHasUnsavedManualEdits(true);
@@ -1086,7 +1061,7 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                     </div>
 
                     <div className="space-y-1">
-                      <Label className="text-xs font-semibold">Applicable Units</Label>
+                      <Label className="text-xs font-semibold">Units</Label>
                       <Input
                         placeholder="e.g. g/cm³, kg/m³, Pa, Joules (J)"
                         value={editingFormula.units || ""}
@@ -1101,15 +1076,9 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                 )}
 
                 <div className="space-y-1">
-                  <Label className="text-xs font-semibold">
-                    {effectiveContentType === "non-calculative" ? "Framework Execution Steps (One per line)" : "Step-by-step How to Use (One per line)"}
-                  </Label>
+                  <Label className="text-xs font-semibold">Step-by-step Guide</Label>
                   <Textarea
-                    placeholder={
-                      effectiveContentType === "non-calculative"
-                        ? "Step 1: Top-right sender address and date&#10;Step 2: Recipient title and address..."
-                        : "Step 1: Identify given variables&#10;Step 2: Substitute into equation"
-                    }
+                    placeholder="Enter steps, one per line..."
                     value={(editingFormula.stepByStepGuide || []).join("\n")}
                     onChange={(e) => {
                       setHasUnsavedManualEdits(true);
@@ -1127,7 +1096,7 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                   <div className="space-y-1">
                     <Label className="text-xs font-semibold">Framework Version Info</Label>
                     <Input
-                      placeholder="e.g. Adesua Principle Framework v1.0"
+                      placeholder="e.g. Framework v1.0"
                       value={editingFormula.principleDetail?.versionInfo || ""}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -1146,9 +1115,9 @@ Return ONLY raw JSON matching this structure (no markdown fences):
               <TabsContent value="examples" className="space-y-4">
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3 rounded-lg border bg-purple-50/50 dark:bg-purple-950/20">
                   <div className="space-y-0.5">
-                    <Label className="text-xs font-bold text-[#5B3E96]">Dipa AI Dynamic Worked Example Generator</Label>
+                    <Label className="text-xs font-bold text-[#5B3E96]">Dipa Working Example Generator</Label>
                     <p className="text-[11px] text-muted-foreground">
-                      Switch difficulty to automatically generate appropriately challenging examples for {editingFormula.subject} ({editingFormula.level}).
+                      Switch difficulty to automatically generate examples for {editingFormula.subject} ({editingFormula.level}).
                     </p>
                   </div>
 
@@ -1163,7 +1132,7 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                         disabled={isGeneratingDipa}
                         className={`text-xs ${activeDifficulty === level ? "bg-[#5B3E96] text-white" : ""}`}
                       >
-                        {level} {level === "Easy" ? "(Basic/JHS)" : level === "Medium" ? "(SHS)" : "(Tertiary)"}
+                        {level}
                       </Button>
                     ))}
                     <Button
@@ -1180,7 +1149,7 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                 </div>
 
                 <div className="flex items-center justify-between pt-2">
-                  <Label className="text-xs font-bold">Worked Examples List</Label>
+                  <Label className="text-xs font-bold">Working Examples</Label>
                   <Button
                     size="sm"
                     variant="outline"
@@ -1191,13 +1160,13 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                         ...p,
                         workedExamples: [
                           ...(p.workedExamples || []),
-                          { title: `Worked Example (${activeDifficulty})`, difficulty: activeDifficulty, problem: "", solutionSteps: [""], finalAnswer: "" },
+                          { title: `Working Example (${activeDifficulty})`, difficulty: activeDifficulty, problem: "", solutionSteps: [""], finalAnswer: "" },
                         ],
                       }));
                     }}
                     className="text-xs"
                   >
-                    + Add Worked Example
+                    + Add Working Example
                   </Button>
                 </div>
 
@@ -1205,7 +1174,7 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                   <Card key={idx} className="p-3 border-border space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <Input
-                        placeholder="Example Title"
+                        placeholder="Working Example Title"
                         value={ex.title || ""}
                         onChange={(e) => {
                           setHasUnsavedManualEdits(true);
@@ -1248,7 +1217,7 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                     />
 
                     <Textarea
-                      placeholder="Solution or explanation steps (One step per line)"
+                      placeholder="Solution or explanation steps..."
                       value={(ex.solutionSteps || []).join("\n")}
                       onChange={(e) => {
                         setHasUnsavedManualEdits(true);
@@ -1261,7 +1230,7 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                     />
 
                     <Input
-                      placeholder="Final answer or solution conclusion..."
+                      placeholder="Final answer..."
                       value={ex.finalAnswer}
                       onChange={(e) => {
                         setHasUnsavedManualEdits(true);
@@ -1278,7 +1247,7 @@ Return ONLY raw JSON matching this structure (no markdown fences):
               {/* TAB 5: PRACTICE QUESTIONS */}
               <TabsContent value="practice" className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs font-bold">Interactive Practice Questions</Label>
+                  <Label className="text-xs font-bold">Practical Questions</Label>
                   <Button
                     size="sm"
                     variant="outline"
@@ -1302,7 +1271,7 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                     }}
                     className="text-xs"
                   >
-                    + Add Practice Question
+                    + Add Practical Question
                   </Button>
                 </div>
 
@@ -1361,7 +1330,7 @@ Return ONLY raw JSON matching this structure (no markdown fences):
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <Input
-                        placeholder="Exact Correct Answer string..."
+                        placeholder="Correct Answer"
                         value={q.correctAnswer}
                         onChange={(e) => {
                           setHasUnsavedManualEdits(true);
@@ -1372,7 +1341,7 @@ Return ONLY raw JSON matching this structure (no markdown fences):
                         className="text-xs font-bold text-emerald-600"
                       />
                       <Input
-                        placeholder="Solution Explanation or Assessment Working..."
+                        placeholder="Explanation"
                         value={q.explanation}
                         onChange={(e) => {
                           setHasUnsavedManualEdits(true);
