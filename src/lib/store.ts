@@ -695,6 +695,8 @@ function toUser(r: Row): User {
     createdAt: createdAt,
     lastSeen: r.last_seen || createdAt,
     plan: r.plan || "free",
+    pinHash: r.pin_hash ?? r.pinHash ?? r.pin_hash_v1 ?? undefined,
+    pin: r.pin ?? undefined,
     photo: (photoFromDb && typeof photoFromDb === "string" && photoFromDb.trim()) ? photoFromDb : (persistentPhoto || ""),
     bio: r.bio ?? undefined,
     skills: r.skills ?? [],
@@ -2204,16 +2206,34 @@ export const useApp = create<State>()((set, get) => ({
     const storedPinHash =
       localStorage.getItem(`adesua_pinhash_${cleanId}`) ||
       localStorage.getItem(`adesua_pinhash_by_id_${clean}`) ||
-      localStorage.getItem(`adesua_pinhash_by_id_${rawInput.toUpperCase()}`);
+      localStorage.getItem(`adesua_pinhash_by_id_${rawInput.toUpperCase()}`) ||
+      localStorage.getItem(`adesua_pinhash_by_id_${clean.replace(/-/g, "")}`);
 
     const legacyPlainPin =
       localStorage.getItem(`adesua_pin_${cleanId}`) ||
       localStorage.getItem(`adesua_pin_by_id_${clean}`) ||
-      localStorage.getItem(`adesua_pin_by_id_${rawInput.toUpperCase()}`);
+      localStorage.getItem(`adesua_pin_by_id_${rawInput.toUpperCase()}`) ||
+      localStorage.getItem(`adesua_pin_by_id_${clean.replace(/-/g, "")}`);
+
+    let snapshotPinHash: string | undefined;
+    let snapshotPin: string | undefined;
+    try {
+      const rawSnap =
+        localStorage.getItem(`adesua_user_${cleanId}`) ||
+        localStorage.getItem(`adesua_user_${clean}`) ||
+        localStorage.getItem(`adesua_user_${rawInput.toUpperCase()}`);
+      if (rawSnap) {
+        const parsed = JSON.parse(rawSnap);
+        snapshotPinHash = parsed.pinHash || parsed.pin_hash;
+        snapshotPin = parsed.pin;
+      }
+    } catch {}
 
     const isLocalPinValid = Boolean(
       (storedPinHash && storedPinHash === enteredHash) ||
-      (legacyPlainPin && legacyPlainPin === pin)
+      (legacyPlainPin && legacyPlainPin === pin) ||
+      (snapshotPinHash && snapshotPinHash === enteredHash) ||
+      (snapshotPin && snapshotPin === pin)
     );
 
     let verified = false;
