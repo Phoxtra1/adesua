@@ -1,15 +1,6 @@
 import React, { useState, useRef } from "react";
 import { useDipaVoice } from "@/lib/useDipaVoice";
-import { Button } from "@/components/ui/button";
-import {
-  Play,
-  Pause,
-  RotateCcw,
-  RotateCw,
-  Sparkles,
-  X,
-  GripVertical,
-} from "lucide-react";
+import { Play, Pause, RotateCcw, RotateCw, Sparkles, X, Music, Folder } from "lucide-react";
 
 const SPEED_OPTIONS = [0.75, 1.0, 1.25, 1.5, 2.0];
 const STORAGE_POS_KEY = "dipa_voice_player_pos";
