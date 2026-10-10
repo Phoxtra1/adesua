@@ -63,4 +63,18 @@ describe("Dynamic Formula Form Content Type & Dipa Integration Tests", () => {
     expect(historyTopics.length).toBeGreaterThan(0);
     expect(historyTopics.every((t) => t.defaultContentType === "non-calculative")).toBe(true);
   });
+
+  it("handles free-text topics dynamically and resolves content types", () => {
+    // Custom free-text calculative topic
+    const customCalcTopic = "Advanced Quantum Field Calculations";
+    expect(resolveDefaultContentType("Physics", customCalcTopic)).toBe("calculative");
+
+    // Custom free-text non-calculative topic
+    const customEssayTopic = "Formal Argumentative Essay Writing Rules";
+    expect(resolveDefaultContentType("English Language", customEssayTopic)).toBe("non-calculative");
+
+    // Custom free-text hybrid topic
+    const customHybridTopic = "Bio-statistical Analysis";
+    expect(getEffectiveContentType({ subject: "Biology", topic: customHybridTopic })).toBe("hybrid");
+  });
 });
