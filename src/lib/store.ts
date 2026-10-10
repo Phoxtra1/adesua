@@ -1982,16 +1982,19 @@ export const useApp = create<State>()((set, get) => ({
 
   refreshAdmin: async () => {
     try {
+      const snapNow = get();
       const [profilesRes, booksRes, annsRes, notifsRes] = await Promise.all([
-        appwrite.listDocuments("profiles", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
-        appwrite.listDocuments("books", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
-        appwrite.listDocuments("announcements", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
-        appwrite.listDocuments("notifications", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch(() => ({ documents: [] })),
+        appwrite.listDocuments("profiles", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ error, documents: undefined })),
+        appwrite.listDocuments("books", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ error, documents: undefined })),
+        appwrite.listDocuments("announcements", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ error, documents: undefined })),
+        appwrite.listDocuments("notifications", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ error, documents: undefined })),
       ]);
 
       const deletedIds = readDeletedIds();
-      const apUsers = (profilesRes.documents || []).map(toUser).filter((user) => !deletedIds.has(user.id) && !deletedIds.has(user.adesuaId));
-      const usersList = mergeUsers(apUsers, get().users);
+      const apUsers = profilesRes.documents
+        ? profilesRes.documents.map(toUser).filter((user) => !deletedIds.has(user.id) && !deletedIds.has(user.adesuaId))
+        : [];
+      const usersList = mergeUsers(apUsers, snapNow.users);
       const totalUsers = usersList.length;
       const pendingUsers = usersList.filter((u) => u.status === "pending").length;
       const infoRequested = usersList.filter((u) => u.status === "info_requested").length;
@@ -2007,9 +2010,11 @@ export const useApp = create<State>()((set, get) => ({
         const created = (u as any).createdAt ? Date.parse((u as any).createdAt) : NaN;
         return !Number.isNaN(created) && created >= weekAgo;
       }).length;
-      const bookDocs = booksRes.documents || [];
-      const totalBooks = bookDocs.length;
-      const snapNow = get();
+
+      const resolvedBooks = booksRes.documents
+        ? booksRes.documents.map(toBook).filter((b) => !deletedIds.has(b.id))
+        : snapNow.books;
+      const totalBooks = resolvedBooks.length;
       const publishedCount = (list: any[] | undefined) =>
         (list || []).filter((r: any) => r?.published !== false).length;
 
@@ -2022,12 +2027,14 @@ export const useApp = create<State>()((set, get) => ({
         online_users: onlineUsers,
         new_users_7d: newUsers7d,
         books_total: totalBooks,
-        books_published: publishedCount(bookDocs as any[]),
+        books_published: publishedCount(resolvedBooks as any[]),
         careers_published: publishedCount(snapNow.careers as any[]),
         schools_published: publishedCount(snapNow.institutions as any[]),
         scholarships_published: publishedCount(snapNow.scholarships as any[]),
-        announcements_published: (annsRes.documents || []).length,
-        unread_admin_notifications: (notifsRes.documents || []).filter((n: any) => !n?.read).length,
+        announcements_published: annsRes.documents ? annsRes.documents.length : snapNow.metrics?.announcements_published ?? snapNow.announcements.length,
+        unread_admin_notifications: notifsRes.documents
+          ? notifsRes.documents.filter((n: any) => !n?.read).length
+          : snapNow.metrics?.unread_admin_notifications ?? 0,
         assessments_taken: snapNow.metrics?.assessments_taken ?? 0,
         lessons_completed: snapNow.metrics?.lessons_completed ?? 0,
         institutions_total: (snapNow.institutions || []).length,
@@ -2036,9 +2043,9 @@ export const useApp = create<State>()((set, get) => ({
 
       set((s) => ({
         metrics: stable(computedMetrics, s.metrics),
-        users: ("error" in profilesRes && profilesRes.error) ? s.users : stable(usersList, s.users),
-        announcements: stable((annsRes.documents || []).map(toAnnouncement).filter((a) => !deletedIds.has(a.id)), s.announcements),
-        notifications: s.currentUserId ? s.notifications : stable((notifsRes.documents || []).map(toNotification), s.notifications),
+        users: profilesRes.documents ? stable(usersList, s.users) : s.users,
+        announcements: annsRes.documents ? stable(annsRes.documents.map(toAnnouncement).filter((a) => !deletedIds.has(a.id)), s.announcements) : s.announcements,
+        notifications: notifsRes.documents ? (s.currentUserId ? s.notifications : stable(notifsRes.documents.map(toNotification), s.notifications)) : s.notifications,
       }));
 
       const snap = get();
@@ -2127,6 +2134,7 @@ export const useApp = create<State>()((set, get) => ({
       createdAt: new Date().toISOString(),
       lastSeen: new Date().toISOString(),
       plan: "free",
+      pinHash: hashedPin,
       online: true,
       skills: [],
       goals: [],
@@ -2214,22 +2222,31 @@ export const useApp = create<State>()((set, get) => ({
     const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
 
     if (!isOffline) {
-      // 1. Check Appwrite profile document
-      try {
-        let appwriteRes = await appwrite.listDocuments("profiles", [
-          Query.equal("adesua_id", clean),
-        ]);
-        if (!appwriteRes.documents.length && clean !== rawInput.toUpperCase()) {
-          appwriteRes = await appwrite.listDocuments("profiles", [
-            Query.equal("adesua_id", rawInput.toUpperCase()),
+      // 1. Check Appwrite profile document across multiple candidate ID queries
+      const idQueries = Array.from(
+        new Set([
+          clean,
+          rawInput.toUpperCase(),
+          clean.replace(/-/g, ""),
+          rawInput.replace(/[^a-zA-Z0-9]/g, "").toUpperCase(),
+        ])
+      ).filter(Boolean);
+
+      for (const qId of idQueries) {
+        try {
+          const appwriteRes = await appwrite.listDocuments("profiles", [
+            Query.equal("adesua_id", qId),
           ]);
+          if (appwriteRes.documents.length > 0) {
+            appwriteDoc = appwriteRes.documents[0];
+            break;
+          }
+        } catch (aErr) {
+          console.warn(`Appwrite profile lookup notice for ${qId}:`, aErr);
         }
-        appwriteDoc = appwriteRes.documents[0] ?? null;
-      } catch (aErr) {
-        console.warn("Appwrite profile lookup notice:", aErr);
       }
 
-      // 2. Verify PIN against Appwrite Auth
+      // 2. Verify PIN against Appwrite Auth with increased timeout guard
       const primaryEmail: string = appwriteDoc?.email || derivedEmail;
 
       try {
@@ -2251,6 +2268,7 @@ export const useApp = create<State>()((set, get) => ({
       ];
       if (appwriteDoc?.email && appwriteDoc.email !== derivedEmail) {
         candidates.push({ email: derivedEmail, pass: `PIN_${pin}` });
+        candidates.push({ email: derivedEmail, pass: pin });
       }
       candidates.push({ email: `adesua_${cleanId}@adesua.internal`, pass: `PIN_${pin}` });
 
@@ -2258,11 +2276,22 @@ export const useApp = create<State>()((set, get) => ({
         try {
           await Promise.race([
             account.createEmailPasswordSession(cand.email, cand.pass),
-            new Promise<null>((_, reject) => setTimeout(() => reject(new Error("Timeout")), 1500)),
+            new Promise<null>((_, reject) => setTimeout(() => reject(new Error("Timeout")), 6000)),
           ]);
           verified = true;
           break;
         } catch { /* try next candidate */ }
+      }
+    }
+
+    // Check remote profile document pin_hash if Auth session timed out or failed
+    if (!verified && appwriteDoc) {
+      const docPinHash = appwriteDoc.pin_hash || appwriteDoc.pinHash;
+      if (
+        (docPinHash && docPinHash === enteredHash) ||
+        (appwriteDoc.pin && appwriteDoc.pin === pin)
+      ) {
+        verified = true;
       }
     }
 
@@ -2286,6 +2315,7 @@ export const useApp = create<State>()((set, get) => ({
         createdAt: appwriteDoc.created_at || new Date().toISOString(),
         lastSeen: new Date().toISOString(),
         plan: appwriteDoc.plan || "none",
+        pinHash: appwriteDoc.pin_hash || appwriteDoc.pinHash || undefined,
         online: true,
         skills: [],
         goals: [],
@@ -2298,7 +2328,11 @@ export const useApp = create<State>()((set, get) => ({
     if (!foundUser) {
       const allKnownUsers = get().users.length > 0 ? get().users : readCache().users;
       const localMatch = allKnownUsers.find(
-        (u) => u.adesuaId && (normalizeAdesuaId(u.adesuaId) === clean || u.adesuaId.trim().toUpperCase() === rawInput.toUpperCase())
+        (u) =>
+          u.adesuaId &&
+          (normalizeAdesuaId(u.adesuaId) === clean ||
+            u.adesuaId.trim().toUpperCase() === rawInput.toUpperCase() ||
+            u.adesuaId.replace(/[^a-zA-Z0-9]/g, "").toUpperCase() === clean.replace(/[^a-zA-Z0-9]/g, ""))
       );
       if (localMatch) foundUser = localMatch;
     }
@@ -2313,7 +2347,7 @@ export const useApp = create<State>()((set, get) => ({
     }
 
     if (!verified && foundUser) {
-      const userPinHash = (foundUser as any).pin ? hashPinSync((foundUser as any).pin) : "";
+      const userPinHash = (foundUser as any).pinHash || (foundUser as any).pin_hash || ((foundUser as any).pin ? hashPinSync((foundUser as any).pin) : "");
       if (
         (foundUser as any).pin === pin ||
         isLocalPinValid ||
