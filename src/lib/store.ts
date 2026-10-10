@@ -2119,6 +2119,8 @@ export const useApp = create<State>()((set, get) => ({
 
     try {
       localStorage.setItem("adesua_current_user_id", docId);
+      localStorage.setItem(`adesua_user_${cleanId}`, JSON.stringify(newUser));
+      localStorage.setItem(`adesua_user_${clean}`, JSON.stringify(newUser));
       localStorage.setItem(`adesua_pinhash_${cleanId}`, hashedPin);
       localStorage.setItem(`adesua_pinhash_by_id_${adesuaId}`, hashedPin);
       localStorage.removeItem(`adesua_pin_${cleanId}`);
@@ -2261,8 +2263,22 @@ export const useApp = create<State>()((set, get) => ({
       if (localMatch) foundUser = localMatch;
     }
 
+    if (!foundUser) {
+      try {
+        const rawLocalUser =
+          localStorage.getItem(`adesua_user_${cleanId}`) ||
+          localStorage.getItem(`adesua_user_${clean}`);
+        if (rawLocalUser) foundUser = JSON.parse(rawLocalUser);
+      } catch { /* ignore */ }
+    }
+
     if (!verified && foundUser) {
-      if (foundUser.pin === pin || isLocalPinValid) {
+      const userPinHash = (foundUser as any).pin ? hashPinSync((foundUser as any).pin) : "";
+      if (
+        (foundUser as any).pin === pin ||
+        isLocalPinValid ||
+        (userPinHash && userPinHash === enteredHash)
+      ) {
         verified = true;
       }
     }
