@@ -56,20 +56,43 @@ export default function AdminAnalytics() {
     [rawUsers],
   );
 
-  const [realtimeReferrers, setRealtimeReferrers] = useState<any[]>([]);
+  const [realtimeReferrers, setRealtimeReferrers] = useState<any[]>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const cached = localStorage.getItem("adesua_cached_referrers_v1");
+        if (cached) return JSON.parse(cached);
+      } catch { /* ignore */ }
+    }
+    return [];
+  });
 
   useEffect(() => {
     let active = true;
-    appwrite
-      .listDocuments("referrers")
-      .then((res) => {
+    const fetchReferrers = async () => {
+      try {
+        const res = await appwrite.listDocuments("referrers");
         if (active && Array.isArray(res?.documents)) {
           setRealtimeReferrers(res.documents);
+          localStorage.setItem("adesua_cached_referrers_v1", JSON.stringify(res.documents));
         }
-      })
-      .catch(() => {});
+      } catch {
+        // Fallback to referral admin function
+        try {
+          const res = await appwrite.functions.createExecution("referral-admin", JSON.stringify({ action: "get-admin-referral-data" }));
+          const data = res.responseBody ? JSON.parse(res.responseBody) : null;
+          if (active && Array.isArray(data?.referrers)) {
+            setRealtimeReferrers(data.referrers);
+            localStorage.setItem("adesua_cached_referrers_v1", JSON.stringify(data.referrers));
+          }
+        } catch { /* ignore fallback error */ }
+      }
+    };
+
+    void fetchReferrers();
+    const timer = setInterval(() => void fetchReferrers(), 10000);
     return () => {
       active = false;
+      clearInterval(timer);
     };
   }, []);
 

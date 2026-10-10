@@ -24,20 +24,43 @@ export default function AdminOverview() {
   const rawExaminerSubs = useExaminer((s) => s.subscriptions);
   const examinerSubs = Array.isArray(rawExaminerSubs) ? rawExaminerSubs : [];
 
-  const [realtimeReferrerCount, setRealtimeReferrerCount] = useState<number | null>(null);
+  const [realtimeReferrerCount, setRealtimeReferrerCount] = useState<number | null>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const cached = localStorage.getItem("adesua_cached_referrer_count_v1");
+        if (cached) return JSON.parse(cached);
+      } catch { /* ignore */ }
+    }
+    return null;
+  });
 
   useEffect(() => {
     let active = true;
-    appwrite
-      .listDocuments("referrers")
-      .then((res) => {
+    const fetchReferrers = async () => {
+      try {
+        const res = await appwrite.listDocuments("referrers");
         if (active && Array.isArray(res?.documents)) {
           setRealtimeReferrerCount(res.documents.length);
+          localStorage.setItem("adesua_cached_referrer_count_v1", JSON.stringify(res.documents.length));
         }
-      })
-      .catch(() => {});
+      } catch {
+        // Edge function or database fallback
+        try {
+          const res = await appwrite.functions.createExecution("referral-admin", JSON.stringify({ action: "get-admin-referral-data" }));
+          const data = res.responseBody ? JSON.parse(res.responseBody) : null;
+          if (active && data?.referrers) {
+            setRealtimeReferrerCount(data.referrers.length);
+            localStorage.setItem("adesua_cached_referrer_count_v1", JSON.stringify(data.referrers.length));
+          }
+        } catch { /* ignore fallback errors */ }
+      }
+    };
+
+    void fetchReferrers();
+    const timer = setInterval(() => void fetchReferrers(), 10000);
     return () => {
       active = false;
+      clearInterval(timer);
     };
   }, []);
 
@@ -51,7 +74,8 @@ export default function AdminOverview() {
   const totalBooks = books.length;
 
   const totalInstitutions = organizations.length;
-  const totalReferrers = realtimeReferrerCount ?? users.filter((u) => u.referralCode || u.isReferrer).length;
+  const fallbackReferrerCount = users.filter((u) => u.referralCode || u.isReferrer).length;
+  const totalReferrers = realtimeReferrerCount ?? fallbackReferrerCount;
   const institutionSubscribers = examinerSubs.filter((s) => s.status === "active").length;
   const learnerSubscribers = learners.filter((u) => u.subscriptionStatus === "active" || u.isPro).length;
 
