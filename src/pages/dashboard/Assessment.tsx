@@ -281,7 +281,14 @@ export default function UserAssessment() {
             {/* Official Certificate Action Button */}
             <div className="pt-2 flex justify-center">
               <Button
-                onClick={() => setCertOpen(true)}
+                onClick={() => {
+                  if (!canSeeResults) {
+                    toast.error("Subscribe to Basic plan to view and print your official certificate.");
+                    navigate("/dashboard/subscription");
+                    return;
+                  }
+                  setCertOpen(true);
+                }}
                 className="bg-[#1E3A8A] hover:bg-[#1E293B] text-white font-bold text-xs px-6 py-2.5 rounded-xl shadow-md gap-2"
               >
                 <Award className="h-4 w-4 text-amber-400" /> View & Print Official Certificate
@@ -315,7 +322,7 @@ export default function UserAssessment() {
                     </p>
                   </div>
                   <Button
-                    onClick={() => navigate("/dashboard/careers")}
+                    onClick={() => navigate("/dashboard/career-pathway")}
                     className="bg-[#1E3A8A] hover:bg-[#1E293B] text-white text-xs font-bold px-4 py-2 gap-1.5"
                   >
                     Explore Career Catalog <ArrowRight className="h-3.5 w-3.5" />
@@ -463,7 +470,7 @@ export default function UserAssessment() {
                           variant="outline"
                           size="sm"
                           className="h-7 text-[10px] font-semibold text-[#1E3A8A]"
-                          onClick={() => navigate("/dashboard/careers")}
+                          onClick={() => navigate("/dashboard/career-pathway")}
                         >
                           Explore Pathway
                         </Button>
