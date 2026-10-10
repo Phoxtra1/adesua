@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApp, useSaved, useProgress } from "@/lib/store";
 import { appwrite, BUCKET_COVERS } from "@/lib/appwrite";
@@ -10,7 +10,8 @@ import { Progress } from "@/components/ui/progress";
 import { Bookmark, Search, ExternalLink, ArrowLeft, ChevronRight, Library as LibraryIcon, Code2 } from "lucide-react";
 import { EmptyState } from "@/components/States";
 import { useEntitlement } from "@/hooks/useEntitlement";
-import { getQuote } from "@/lib/paystack";
+import { formatMoney } from "@/lib/pricing";
+import { getQuote, Quote } from "@/lib/paystack";
 import { usePaymentCheckout } from "@/hooks/usePaymentCheckout";
 import { AskDipa } from "@/components/AskDipa";
 import { ListenButton } from "@/components/voice/ListenButton";
@@ -45,6 +46,35 @@ export default function UserLibrary() {
 
   const [category, setCategory] = useState<LibraryCategoryKey | null>(null);
   const [ictLevel, setIctLevel] = useState<IctLevel | null>(null);
+  const [quote, setQuote] = useState<Quote | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    void (async () => {
+      try {
+        const q = await getQuote(0);
+        if (mounted) setQuote(q);
+      } catch (err) {
+        console.error("Failed to load FX quote for library books:", err);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const formatBookPrice = (amountUsd: number) => {
+    const displayCurrency = quote?.currency ?? "GHS";
+    const defaultRate =
+      displayCurrency === "GHS" ? 15.8 : displayCurrency === "NGN" ? 1620 : displayCurrency === "KES" ? 129 : displayCurrency === "ZAR" ? 18.2 : 1;
+    const rate = quote?.rate ?? defaultRate;
+    const localAmount = quote?.rate
+      ? displayCurrency === "NGN" || displayCurrency === "KES"
+        ? Math.ceil(amountUsd * rate)
+        : Math.ceil(amountUsd * rate * 100) / 100
+      : Math.ceil(amountUsd * defaultRate);
+    return formatMoney(localAmount, displayCurrency);
+  };
 
   /** Counts per category / ICT level, derived from existing book metadata. */
   const grouped = useMemo(() => {
@@ -217,7 +247,7 @@ export default function UserLibrary() {
                       External Resource <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
                     </>
                   ) : Number(b.price) > 0 ? (
-                    `$${b.price} Pay Now`
+                    `${formatBookPrice(Number(b.price))} Pay Now`
                   ) : progress.reading[b.id] !== undefined ? (
                     "Continue Reading"
                   ) : (

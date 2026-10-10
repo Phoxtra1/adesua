@@ -57,7 +57,7 @@ export default function UserCareers() {
   const careers = useMemo(() => (Array.isArray(allCareers) ? allCareers : []).filter((c) => c.published), [allCareers]);
   const saved = useSaved();
   const toggleSaved = useApp((s) => s.toggleSaved);
-  const { hasAccess, ready: planReady } = useEntitlement();
+  const { hasAccess, ready: planReady, testMode } = useEntitlement();
 
   const [q, setQ] = useState("");
   const [category, setCategory] = useState<CareerCategoryKey | null>(null);
@@ -230,7 +230,7 @@ export default function UserCareers() {
                       <IconComp className="h-4 w-4" />
                     </div>
                     <Badge variant="outline" className="border-purple-200 bg-purple-50 text-[#5B3E96] text-[10px] font-bold">
-                      Growth · $12.99/mo
+                      {testMode ? "Test Mode" : "Growth Plan"}
                     </Badge>
                   </div>
                   <h3 className="font-serif text-base font-bold text-slate-900 group-hover:text-[#5B3E96]">

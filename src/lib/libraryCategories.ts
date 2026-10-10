@@ -134,7 +134,7 @@ export function categoryPriceLabel(cat: LibraryCategory): { text: string; premiu
   if (cat.pricing === "plan") {
     const plan = PLANS.find((p) => p.key === cat.planKey);
     return {
-      text: plan ? `${plan.name} plan · ${formatMoney(plan.priceUsd, "USD")}/mo` : "Premium plan",
+      text: plan ? `${plan.name} Plan` : "Premium Plan",
       premium: true,
     };
   }
