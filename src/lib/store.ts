@@ -2030,7 +2030,8 @@ export const useApp = create<State>()((set, get) => ({
     }
     const adesuaId = generateAdesuaId();
     const recoveryId = generateRecoveryId();
-    const cleanId = adesuaId.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const clean = normalizeAdesuaId(adesuaId);
+    const cleanId = clean.toLowerCase().replace(/[^a-z0-9]/g, "");
     const syntheticEmail = `adesua_${cleanId}@adesua.app`;
     const authPassword = `PIN_${pin}`;
     const docId = ID.unique();
@@ -2424,7 +2425,54 @@ export const useApp = create<State>()((set, get) => ({
     set({ currentUserId: null, isAdmin: false });
   },
 
-  currentUser: () => get().users.find((u) => u.id === get().currentUserId),
+  currentUser: () => {
+    const uid = get().currentUserId;
+    if (!uid) return undefined;
+    const cleanUid = normalizeAdesuaId(uid);
+    const cleanId = cleanUid.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+    let found = get().users.find(
+      (u) =>
+        u.id === uid ||
+        u.adesuaId === uid ||
+        (u.adesuaId && normalizeAdesuaId(u.adesuaId) === cleanUid) ||
+        u.email === uid
+    );
+
+    if (!found) {
+      const cachedUsers = readCache().users || [];
+      found = cachedUsers.find(
+        (u) =>
+          u.id === uid ||
+          u.adesuaId === uid ||
+          (u.adesuaId && normalizeAdesuaId(u.adesuaId) === cleanUid) ||
+          u.email === uid
+      );
+    }
+
+    if (!found && typeof localStorage !== "undefined") {
+      try {
+        const rawLocal =
+          localStorage.getItem(`adesua_user_${cleanId}`) ||
+          localStorage.getItem(`adesua_user_${cleanUid}`) ||
+          localStorage.getItem(`adesua_user_${uid}`);
+        if (rawLocal) {
+          found = JSON.parse(rawLocal);
+        }
+      } catch (e) {
+        /* ignore */
+      }
+    }
+
+    if (found) {
+      const existingInState = get().users.some((u) => u.id === found!.id || u.adesuaId === found!.adesuaId);
+      if (!existingInState) {
+        set((s) => ({ users: mergeUsers([found!], s.users) }));
+      }
+    }
+
+    return found;
+  },
 
   /* ------------------------------- users --------------------------------- */
 
@@ -2478,7 +2526,7 @@ export const useApp = create<State>()((set, get) => ({
         user_id: docId, kind: "system", title: titles[status] || "Account Status Updated",
         body: note || (status === "suspended" ? "Your account access has been suspended by an administrator."
           : status === "rejected" ? "Your registration was not approved at this time."
-          : status === "approved" ? "Your account has been approved. Welcome to Adesua!"
+          : status === "approved" ? "Your account has been approved. Akwaaba to Adesua!"
           : "Your account status has been updated."),
         needs_response: false, read: false, created_at: new Date().toISOString(),
       }).catch(() => {});

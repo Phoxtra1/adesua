@@ -43,11 +43,11 @@ import type { User, PortfolioProject, Certificate } from "@/lib/types";
 
 const defaultUser: User = {
   id: "guest-user",
-  adesuaId: "ADS-GUEST",
+  adesuaId: "",
   recoveryCode: "",
-  email: "learner@adesua.org",
+  email: "",
   name: "Learner",
-  institution: "Adesua Academy",
+  institution: "",
   level: "SHS",
   accountType: "individual",
   status: "approved",

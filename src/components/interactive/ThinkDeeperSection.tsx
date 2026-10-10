@@ -15,8 +15,8 @@ export function ThinkDeeperSection({ career }: ThinkDeeperProps) {
     {
       role: "assistant",
       content: career.customThinkDeeper
-        ? `Welcome to Dipa for ${career.name}.\n\n${career.customThinkDeeper}\n\nShare your thoughts or decisions on this scenario below!`
-        : `Welcome to Dipa for ${career.name}!\n\nHere is a real-life case study & scenario to consider:\n"Imagine you are working as a ${career.name}. You face an urgent technical and ethical challenge with limited budget and automated tools rapidly changing industry standards. How would you prioritize your decision-making and handle the risks involved?"\n\nHow would you solve this, and what factors guide your choices?`,
+        ? `Akwaaba to Dipa for ${career.name}.\n\n${career.customThinkDeeper}\n\nShare your thoughts or decisions on this scenario below!`
+        : `Akwaaba to Dipa for ${career.name}!\n\nHere is a real-life case study & scenario to consider:\n"Imagine you are working as a ${career.name}. You face an urgent technical and ethical challenge with limited budget and automated tools rapidly changing industry standards. How would you prioritize your decision-making and handle the risks involved?"\n\nHow would you solve this, and what factors guide your choices?`,
     },
   ]);
   const [input, setInput] = useState("");

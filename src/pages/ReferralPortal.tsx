@@ -254,7 +254,7 @@ export default function ReferralPortal() {
       setBusy(false);
       if (res.referrer) {
         saveSession(res.referrer);
-        toast.success("Referrer Partner Account Created! Welcome to Adesua Earnings.");
+        toast.success("Referrer Partner Account Created! Akwaaba to Adesua Earnings.");
       }
     } catch (err: any) {
       setBusy(false);
@@ -277,7 +277,7 @@ export default function ReferralPortal() {
       setBusy(false);
       if (res.referrer) {
         saveSession(res.referrer);
-        toast.success("Welcome back to your Referrer Dashboard!");
+        toast.success("Akwaaba to your Referrer Dashboard!");
       }
     } catch (err: any) {
       setBusy(false);
@@ -310,7 +310,7 @@ export default function ReferralPortal() {
 
         if (res.referrer) {
           saveSession(res.referrer);
-          toast.success("Passkey authentication successful! Welcome back.");
+          toast.success("Passkey authentication successful! Akwaaba.");
         }
       }
     } catch (err: any) {
