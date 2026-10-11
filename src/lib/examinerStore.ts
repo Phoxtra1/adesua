@@ -1168,72 +1168,29 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     }
   },
 
-  updateQuestionMarkingScheme: async (examId, questionId, scheme) => {
-    const exams = get().examinations;
-    const idx = exams.findIndex((e) => e.id === examId);
-    if (idx !== -1) {
-      const updatedExams = [...exams];
-      const targetExam = { ...updatedExams[idx] };
-      const qIdx = targetExam.questions.findIndex((q) => q.id === questionId);
-      if (qIdx !== -1) {
-        const existingQ = targetExam.questions[qIdx];
-        const updatedQ: ExamQuestion = {
-          ...existingQ,
-          title: scheme.title !== undefined ? scheme.title : existingQ.title,
-          maxMarks: scheme.maxMarks !== undefined ? scheme.maxMarks : existingQ.maxMarks,
-          markingScheme: scheme.markingScheme !== undefined ? scheme.markingScheme : (scheme.markingDescription !== undefined ? scheme.markingDescription : existingQ.markingScheme),
-          markingDescription: scheme.markingDescription !== undefined ? scheme.markingDescription : (scheme.markingScheme !== undefined ? scheme.markingScheme : existingQ.markingDescription),
-          markingInstructions: scheme.markingInstructions !== undefined ? scheme.markingInstructions : existingQ.markingInstructions,
-          rubrics: scheme.rubrics !== undefined ? scheme.rubrics : existingQ.rubrics,
-        };
+  // Compatibility adapter: older callers may still use this action name, but
+  // all marking-scheme edits now write to markingSchemes, never to paper questions.
+  updateQuestionMarkingScheme: async (examId, questionId, fields) => {
+    const exam = get().examinations.find((entry) => entry.id === examId);
+    if (!exam) throw new Error("Examination not found.");
 
-        const updatedQuestions = [...targetExam.questions];
-        updatedQuestions[qIdx] = updatedQ;
+    const existingScheme = (exam.markingSchemes || []).find((scheme) => scheme.id === questionId);
+    const paperQuestion = exam.questions.find((question) => question.id === questionId);
+    const schemeFields = {
+      type: existingScheme?.type || paperQuestion?.type || "theory" as const,
+      title: fields.title ?? existingScheme?.title ?? paperQuestion?.title ?? questionId,
+      maxMarks: fields.maxMarks ?? existingScheme?.maxMarks ?? paperQuestion?.maxMarks ?? 10,
+      markingDescription: fields.markingDescription ?? fields.markingScheme ?? existingScheme?.markingDescription ?? "",
+      markingInstructions: fields.markingInstructions ?? existingScheme?.markingInstructions ?? "",
+      rubrics: fields.rubrics ?? existingScheme?.rubrics ?? [],
+      correctOption: existingScheme?.correctOption ?? paperQuestion?.correctOption,
+    };
 
-        const objMarks = updatedQuestions.filter((q) => q.type === "objective").reduce((sum, q) => sum + q.maxMarks, 0);
-        const theoryMarks = updatedQuestions.filter((q) => q.type !== "objective").reduce((sum, q) => sum + q.maxMarks, 0);
-
-        targetExam.questions = updatedQuestions;
-        targetExam.totalMarks = objMarks + theoryMarks;
-        targetExam.objectiveMarks = objMarks;
-        targetExam.theoryMarks = theoryMarks;
-        targetExam.updatedAt = new Date().toISOString();
-
-        updatedExams[idx] = targetExam;
-
-        // Also update existing marking items for this question so marking engine / portal pick it up immediately
-        const markingItems = get().markingItems.map((item) => {
-          if (item.examId === examId && item.questionId === questionId) {
-            return {
-              ...item,
-              questionTitle: updatedQ.title,
-              maxMarks: updatedQ.maxMarks,
-              markingDescription: updatedQ.markingDescription || updatedQ.markingScheme,
-              markingInstructions: updatedQ.markingInstructions,
-            };
-          }
-          return item;
-        });
-
-        saveStorageItem(STORAGE_EXAMS_KEY, updatedExams);
-        saveStorageItem(STORAGE_MARKING_KEY, markingItems);
-        set({ examinations: updatedExams, markingItems });
-
-        await persist("examiner_examinations", targetExam, {
-          name: targetExam.name,
-          code: targetExam.code,
-          organization_id: targetExam.organizationId,
-          academic_year: targetExam.academicYear || "",
-          subject: targetExam.subject,
-          status: targetExam.status,
-          questions_json: JSON.stringify(targetExam.questions),
-          candidates_json: JSON.stringify(targetExam.candidates || []),
-          created_at: targetExam.createdAt,
-          updated_at: targetExam.updatedAt || new Date().toISOString(),
-          data_json: JSON.stringify(targetExam),
-        });
-      }
+    if (existingScheme) {
+      await get().updateMarkingScheme(examId, existingScheme.id, schemeFields);
+      return;
     }
+    await get().addMarkingSchemesToExam(examId, [schemeFields]);
   },
 
   updateExaminationPaperConfig: async (examId, paperConfig) => {
@@ -1271,12 +1228,9 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         updatedAt: new Date().toISOString(),
       };
 
-      // Also clean up or flag related marking items
-      const updatedMarking = get().markingItems.filter((m) => !(m.examId === examId && m.questionId === questionId));
-
+      // Paper-question deletion must not delete independent marking schemes or script queue items.
       saveStorageItem(STORAGE_EXAMS_KEY, updated);
-      saveStorageItem(STORAGE_MARKING_KEY, updatedMarking);
-      set({ examinations: updated, markingItems: updatedMarking });
+      set({ examinations: updated });
       await persist("examiner_examinations", updated[idx], { name: updated[idx].name, code: updated[idx].code, organization_id: updated[idx].organizationId, academic_year: updated[idx].academicYear || "", subject: updated[idx].subject, status: updated[idx].status, questions_json: JSON.stringify(updated[idx].questions), candidates_json: JSON.stringify(updated[idx].candidates || []), created_at: updated[idx].createdAt, updated_at: updated[idx].updatedAt || new Date().toISOString(), data_json: JSON.stringify(updated[idx]) });
     }
   },
