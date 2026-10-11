@@ -103,6 +103,7 @@ export default function ExamManagement() {
   // Marking Scheme Setup Editing Form State
   const [schemeEditingQId, setSchemeEditingQId] = useState<string | null>(null);
   const [schemeQuestionTitle, setSchemeQuestionTitle] = useState("");
+  const [schemeQuestionNumber, setSchemeQuestionNumber] = useState("1");
   const [schemeQuestionMaxMarks, setSchemeQuestionMaxMarks] = useState("10");
   const [schemeDescriptionText, setSchemeDescriptionText] = useState("");
   const [schemeInstructionsText, setSchemeInstructionsText] = useState("");
@@ -135,6 +136,7 @@ export default function ExamManagement() {
     const selectedScheme = schemes.find((scheme) => scheme.id === schemeEditingQId) || schemes[0];
     if (selectedScheme) {
       setSchemeQuestionTitle(selectedScheme.title);
+      setSchemeQuestionNumber(String(selectedScheme.questionNumber || 1));
       setSchemeQuestionMaxMarks(String(selectedScheme.maxMarks));
       setSchemeDescriptionText(
         selectedScheme.type === "objective" && /^correct option:\s*[^.]+\.?$/i.test(selectedScheme.markingDescription || "")
@@ -148,6 +150,7 @@ export default function ExamManagement() {
       if (!schemeEditingQId) setSchemeEditingQId(selectedScheme.id);
     } else {
       setSchemeQuestionTitle("");
+      setSchemeQuestionNumber(String((activeExam.markingSchemes || []).length + 1));
       setSchemeQuestionMaxMarks("10");
       setSchemeDescriptionText("");
       setSchemeInstructionsText("");
@@ -279,6 +282,7 @@ export default function ExamManagement() {
     const fields = {
       type: schemeType,
       title: schemeQuestionTitle.trim(),
+      questionNumber: Math.max(1, Number(schemeQuestionNumber) || (activeExam.markingSchemes || []).length + 1),
       maxMarks,
       markingDescription: schemeDescriptionText.trim(),
       markingInstructions: schemeInstructionsText.trim(),
@@ -291,10 +295,11 @@ export default function ExamManagement() {
         await updateMarkingScheme(activeExam.id, schemeEditingQId, fields);
         setSchemeSuccessMsg("Marking scheme updated. Existing marking items now use these saved criteria.");
       } else {
-        await addMarkingSchemesToExam(activeExam.id, [{ ...fields, questionNumber: (activeExam.markingSchemes || []).length + 1 }]);
+        await addMarkingSchemesToExam(activeExam.id, [fields]);
         setSchemeSuccessMsg("Marking scheme saved separately from the candidate examination paper.");
         setSchemeEditingQId("new");
         setSchemeQuestionTitle("");
+        setSchemeQuestionNumber(String((Number(schemeQuestionNumber) || (activeExam.markingSchemes || []).length + 1) + 1));
         setSchemeQuestionMaxMarks("10");
         setSchemeDescriptionText("");
         setSchemeInstructionsText("");
@@ -314,6 +319,7 @@ export default function ExamManagement() {
       setSchemeSuccessMsg("Marking scheme deleted. Previously captured marking records have been retained.");
       setSchemeEditingQId("new");
       setSchemeQuestionTitle("");
+      setSchemeQuestionNumber("1");
       setSchemeQuestionMaxMarks("10");
       setSchemeDescriptionText("");
       setSchemeInstructionsText("");
@@ -710,6 +716,10 @@ export default function ExamManagement() {
                   <button type="button" onClick={() => setSchemeType("theory")} className={`rounded-xl border p-2.5 text-xs font-bold ${schemeType === "theory" ? "border-amber-500 bg-amber-50 text-amber-900" : "border-slate-200 text-slate-600"}`}>Theory</button>
                 </div>
               </div>
+              <div className="space-y-1.5 max-w-48">
+                <Label className="text-xs font-bold">Question Number</Label>
+                <Input type="number" min={1} step={1} value={schemeQuestionNumber} onChange={(e) => setSchemeQuestionNumber(e.target.value)} className="text-sm" required />
+              </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold">Question / Scheme Reference</Label>
                 <Textarea rows={2} value={schemeQuestionTitle} onChange={(e) => setSchemeQuestionTitle(e.target.value)} placeholder="Enter the exact question text or question number being marked." className="text-sm" required />
@@ -739,7 +749,7 @@ export default function ExamManagement() {
               </div>
               <div className="flex gap-2">
                 <Button type="submit" className="flex-1 bg-[#5B3E96] text-white font-bold text-sm py-3 rounded-xl">{schemeEditingQId && schemeEditingQId !== "new" ? "Update Marking Scheme" : "Save Marking Scheme"}</Button>
-                <Button type="button" variant="outline" onClick={() => { setSchemeEditingQId("new"); setSchemeQuestionTitle(""); setSchemeQuestionMaxMarks("10"); setSchemeDescriptionText(""); setSchemeInstructionsText(""); setSchemeType("theory"); setSchemeCorrectOption("A"); setSchemeRubricsText(""); setSchemeSuccessMsg(null); setActionError(null); }}>New</Button>
+                <Button type="button" variant="outline" onClick={() => { setSchemeEditingQId("new"); setSchemeQuestionTitle(""); setSchemeQuestionNumber(String((activeExam.markingSchemes || []).length + 1)); setSchemeQuestionMaxMarks("10"); setSchemeDescriptionText(""); setSchemeInstructionsText(""); setSchemeType("theory"); setSchemeCorrectOption("A"); setSchemeRubricsText(""); setSchemeSuccessMsg(null); setActionError(null); }}>New</Button>
               </div>
             </form>
           </section>
