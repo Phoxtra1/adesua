@@ -929,7 +929,10 @@ export default function ExamManagement() {
               examName={activeExam.name}
               examCode={activeExam.code}
               subject={activeExam.subject}
-              candidates={activeExam.candidates}
+              candidates={activeExam.candidates || []}
+              examination={activeExam}
+              paperConfig={activeExam.paperConfig}
+              onUpdatePaperConfig={(config) => updateExaminationPaperConfig(activeExam.id, config)}
             />
           )}
         </DialogContent>
