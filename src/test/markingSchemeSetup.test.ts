@@ -3,7 +3,7 @@ import { useExaminer } from "../lib/examinerStore";
 
 describe("Independent candidate paper questions and marking schemes", () => {
   beforeEach(() => {
-    localStorage.clear();
+    if (typeof localStorage !== "undefined") localStorage.clear();
     useExaminer.setState({
       currentExaminer: null,
       currentOrganization: null,
