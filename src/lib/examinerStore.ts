@@ -234,7 +234,11 @@ function createMarkingItemsForScript(
   schemes: ExamMarkingScheme[],
 ): MarkingItem[] {
   return schemes.map((scheme, index) => {
-    const rubrics = scheme.rubrics?.length ? scheme.rubrics : ["Criterion matched"];
+    const rubrics = scheme.rubrics?.length
+      ? scheme.rubrics
+      : scheme.type === "objective" && scheme.correctOption
+        ? [`Correct option: ${scheme.correctOption}`]
+        : ["Criterion matched"];
     const maxMarks = scheme.maxMarks || 10;
     const suggestedMark = Math.min(maxMarks, Math.max(1, Math.round(maxMarks * 0.85)));
     return {
@@ -1746,8 +1750,12 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
       const rubrics = markingEntry?.rubrics && markingEntry.rubrics.length > 0
         ? markingEntry.rubrics
-        : ["Formula expansion (+2m)", "Intermediate steps (+4m)", "Final answer (+4m)"];
-      const markingScheme = scheme?.markingDescription || legacyQuestion?.markingDescription || legacyQuestion?.markingScheme || scheme?.title || "Institution-defined marking scheme";
+        : scheme?.type === "objective" && scheme.correctOption
+          ? [`Correct option: ${scheme.correctOption}`]
+          : ["Formula expansion (+2m)", "Intermediate steps (+4m)", "Final answer (+4m)"];
+      const markingScheme = scheme?.markingDescription ||
+        (scheme?.type === "objective" && scheme.correctOption ? `Correct option: ${scheme.correctOption}` : "") ||
+        legacyQuestion?.markingDescription || legacyQuestion?.markingScheme || scheme?.title || "Institution-defined marking scheme";
       const markingInstructions = scheme?.markingInstructions || legacyQuestion?.markingInstructions || "Step-by-step criteria applied.";
 
       const maxM = item.maxMarks || markingEntry?.maxMarks || 10;
