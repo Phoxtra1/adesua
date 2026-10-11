@@ -223,7 +223,9 @@ export default function MarkerPortal() {
                 const activeExam = examinations.find((e) => e.id === active.examId);
                 const activeScheme = activeExam?.markingSchemes?.find((scheme) => scheme.id === active.questionId);
                 const activeQ = activeExam?.questions.find((q) => q.id === active.questionId);
-                const desc = activeScheme?.markingDescription || (activeScheme?.type === "objective" ? `Correct option: ${activeScheme.correctOption || "Not set"}` : "") || activeQ?.markingDescription || activeQ?.markingScheme || active.markingDescription;
+                const desc = activeScheme?.type === "objective"
+                  ? [`Correct option: ${activeScheme.correctOption || "Not set"}`, activeScheme.markingDescription].filter(Boolean).join(". ")
+                  : activeScheme?.markingDescription || activeQ?.markingDescription || activeQ?.markingScheme || active.markingDescription;
                 const inst = activeScheme?.markingInstructions || activeQ?.markingInstructions || active.markingInstructions;
 
                 return (
