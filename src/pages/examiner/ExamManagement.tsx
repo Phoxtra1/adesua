@@ -63,7 +63,6 @@ export default function ExamManagement() {
   // Modal dialog states
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [candidateDialogOpen, setCandidateDialogOpen] = useState(false);
-  const [questionDialogOpen, setQuestionDialogOpen] = useState(false);
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [deleteConfirmQId, setDeleteConfirmQId] = useState<string | null>(null);
@@ -93,8 +92,6 @@ export default function ExamManagement() {
   const [qType, setQType] = useState<"objective" | "theory">("objective");
   const [qTitle, setQTitle] = useState("");
   const [qMaxMarks, setQMaxMarks] = useState("10");
-  const [qScheme, setQScheme] = useState("");
-  const [qRubrics, setQRubrics] = useState("");
   // Objective fields
   const [objOptions, setObjOptions] = useState<{ id: string; text: string }[]>(freshOptions);
   const [optStyle, setOptStyle] = useState<OptionStyle>("alpha");
@@ -253,8 +250,6 @@ export default function ExamManagement() {
 
       // Keep the form open for the next question, ready for consistent entry
       setQTitle("");
-      setQScheme("");
-      setQRubrics("");
       setSubQText("");
       setObjOptions(freshOptions());
       setCorrectIdx(0);
@@ -892,139 +887,6 @@ export default function ExamManagement() {
               Import Candidates & Generate QR Codes
             </Button>
           </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* DIALOG 3: ADD QUESTION */}
-      <Dialog open={questionDialogOpen} onOpenChange={setQuestionDialogOpen}>
-        <DialogContent className="sm:max-w-md bg-white p-6 rounded-3xl text-left">
-          <DialogHeader>
-            <DialogTitle className="font-serif text-lg font-bold">Define Question & Rubric</DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
-              Specify maximum marks and rubric constraints for DIPA-matched scheme evaluation.
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleAddQuestion} className="space-y-3 pt-2">
-            <div className="space-y-1">
-              <Label className="text-xs font-bold">Question Title / Topic</Label>
-              <Input
-                placeholder="e.g. Quadratic Equation Roots"
-                value={qTitle}
-                onChange={(e) => setQTitle(e.target.value)}
-                className="text-xs"
-                required
-              />
-            </div>
-
-            <div className="space-y-1">
-              <Label className="text-xs font-bold">Maximum Marks</Label>
-              <Input
-                type="number"
-                value={qMaxMarks}
-                onChange={(e) => setQMaxMarks(e.target.value)}
-                className="text-xs font-mono"
-                required
-              />
-            </div>
-
-            <div className="space-y-1">
-              <Label className="text-xs font-bold">Marking Scheme Instructions</Label>
-              <Textarea
-                rows={3}
-                placeholder="Detail breakdown of marks..."
-                value={qScheme}
-                onChange={(e) => setQScheme(e.target.value)}
-                className="text-xs"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <Label className="text-xs font-bold">Rubric Constraints (One per line)</Label>
-              <Textarea
-                rows={3}
-                placeholder="Correct expansion (2 marks)&#10;Correct roots (4 marks)"
-                value={qRubrics}
-                onChange={(e) => setQRubrics(e.target.value)}
-                className="text-xs font-mono"
-              />
-            </div>
-
-            <Button type="submit" className="w-full bg-[#5B3E96] text-white font-bold text-xs py-3 rounded-xl">
-              Save Question Rubric
-            </Button>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* DIALOG 4: INVITE STAFF */}
-      <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
-        <DialogContent className="sm:max-w-md bg-white p-6 rounded-3xl text-left">
-          <DialogHeader>
-            <DialogTitle className="font-serif text-lg font-bold">Invite Teacher / Examiner</DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
-              Teachers do not pay individually. The Chief Examiner invites them into the school workspace.
-            </DialogDescription>
-          </DialogHeader>
-
-          {inviteSuccessMsg ? (
-            <div className="p-4 rounded-2xl bg-emerald-50 text-emerald-900 text-xs space-y-3">
-              <p className="font-bold">{inviteSuccessMsg}</p>
-              <div className="p-2.5 bg-white border border-emerald-200 rounded-xl text-[11px] font-mono space-y-1">
-                <p className="text-slate-500 font-sans font-bold text-[10px] uppercase">Staff Access Link:</p>
-                 <p className="truncate text-emerald-800 font-bold">{window.location.origin}/examiner/auth?examinerId={users.find((user) => user.id === invitedUserId)?.examinerId}</p>
-              </div>
-              <Button
-                onClick={() => {
-                   const lastUser = users.find((user) => user.id === invitedUserId);
-                  const textToCopy = `Examiner Workspace Invitation\nName: ${lastUser?.name}\nExaminer ID: ${lastUser?.examinerId}\nPIN: ${lastUser?.pin}\nLink: ${window.location.origin}/examiner/auth?examinerId=${lastUser?.examinerId}`;
-                  navigator.clipboard?.writeText(textToCopy);
-                  alert("Invitation link & credentials copied to clipboard!");
-                }}
-                variant="outline"
-                className="w-full text-xs font-bold py-2 border-emerald-300 text-emerald-800 hover:bg-emerald-100"
-              >
-                Copy Invitation Link & Credentials
-              </Button>
-              <Button
-                onClick={() => setInviteSuccessMsg(null)}
-                className="w-full bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs py-2 rounded-xl"
-              >
-                Invite Another Teacher
-              </Button>
-            </div>
-          ) : (
-            <form onSubmit={handleInviteStaff} className="space-y-3 pt-2">
-              <div className="space-y-1">
-                <Label className="text-xs font-bold">Teacher Name</Label>
-                <Input
-                  placeholder="e.g. Mrs. Grace Addo"
-                  value={inviteName}
-                  onChange={(e) => setInviteName(e.target.value)}
-                  className="text-xs"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1">
-                <Label className="text-xs font-bold">Assigned Examiner Role</Label>
-                <select
-                  value={inviteRole}
-                  onChange={(e) => setInviteRole(e.target.value as any)}
-                  className="w-full text-xs font-bold border rounded-xl p-2.5 bg-slate-50"
-                >
-                  <option value="examiner">Subject Examiner (Teacher)</option>
-                  <option value="scanner_operator">Scanner Operator</option>
-                  <option value="moderator">Senior Moderator</option>
-                  <option value="results_officer">Results Officer</option>
-                </select>
-              </div>
-
-              <Button type="submit" className="w-full bg-[#5B3E96] text-white font-bold text-xs py-3 rounded-xl">
-                Generate Examiner Credentials
-              </Button>
-            </form>
-          )}
         </DialogContent>
       </Dialog>
 
