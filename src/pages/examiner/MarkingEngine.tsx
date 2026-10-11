@@ -564,7 +564,7 @@ export default function MarkingEngine() {
                       <FileCheck2 className="h-4 w-4 text-amber-700" />
                       Saved Marking Scheme {(activeScheme?.type || activeQuestion?.type) === "objective" ? "(Objective Question)" : "(Theory Question)"}
                     </span>
-                    <span className="text-[10px] font-mono text-amber-800">Max Score: {activeQuestion?.maxMarks || activeItem.maxMarks}m</span>
+                    <span className="text-[10px] font-mono text-amber-800">Max Score: {activeScheme?.maxMarks || activeQuestion?.maxMarks || activeItem.maxMarks}m</span>
                   </div>
 
                   <div className="space-y-1.5 text-[11px] text-amber-900 leading-relaxed">
