@@ -26,7 +26,7 @@ describe("Independent candidate paper questions and marking schemes", () => {
       termSemester: "Term 1",
       levelClass: "SHS 2",
       subject: "Core Mathematics",
-      examType: "term",
+      examType: "terminal",
       status: "draft",
       questions: [],
       markingSchemes: [],
@@ -125,7 +125,7 @@ describe("Independent candidate paper questions and marking schemes", () => {
     const queue = useExaminer.getState().markingItems.filter((item) => item.examId === exam.id);
     expect(queue).toHaveLength(1);
     expect(queue[0].questionTitle).toBe("What is 3 × 3?");
-    expect(queue[0].markingDescription).toContain("Correct option: C");
+    expect(queue[0].markingDescription).toContain("Correct option C.");
     expect(queue[0].questionId).toBe(useExaminer.getState().examinations.find((entry) => entry.id === exam.id)!.markingSchemes![0].id);
   });
 
