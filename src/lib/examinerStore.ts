@@ -1791,12 +1791,13 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       return;
     }
 
-    const targetExam = activeExams[0];
+    const targetExam = ensureLegacyMarkingSchemes(activeExams[0]);
     const examId = targetExam.id;
+    const schemes = targetExam.markingSchemes || [];
 
-    if (!targetExam.questions || targetExam.questions.length === 0) {
+    if (schemes.length === 0) {
       if (typeof window !== "undefined" && typeof alert !== "undefined") {
-        alert("The selected examination has no questions yet. Please add questions to the examination first.");
+        alert("The selected examination has no marking schemes yet. Add a marking scheme before loading a demo marking queue.");
       }
       return;
     }
@@ -1819,22 +1820,28 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       scannedBy: get().currentExaminer?.name || "Scanner Operator",
     };
 
-    const demoItems: MarkingItem[] = targetExam.questions.map((q, idx) => {
-      const rubrics = q.rubrics && q.rubrics.length > 0 ? q.rubrics : ["Criterion matched"];
-      const maxM = q.maxMarks || 10;
-      const calculatedMark = Math.min(maxM, Math.max(1, Math.round(maxM * 0.85)));
+    const demoItems: MarkingItem[] = schemes.map((scheme, idx) => {
+      const rubrics = scheme.rubrics && scheme.rubrics.length > 0
+        ? scheme.rubrics
+        : scheme.type === "objective"
+          ? [`Correct option: ${scheme.correctOption || "Not configured"}`]
+          : ["Criterion matched"];
+      const maxM = scheme.maxMarks || 10;
+      const calculatedMark = Math.min(maxM, Math.max(0, Math.round(maxM * 0.85)));
       return {
         id: `MITEM-${idx + 1}-${Date.now()}`,
         examId,
         scriptId,
-        questionId: q.id,
+        questionId: scheme.id,
         candidateId,
-        questionTitle: q.title,
+        questionTitle: `${scheme.questionLabel}. ${scheme.title}`,
         maxMarks: maxM,
-        studentAnswerText: `Sample student response for ${q.title}. Ready for grading.`,
+        markingDescription: scheme.markingDescription || scheme.markingScheme,
+        markingInstructions: scheme.markingInstructions || "",
+        studentAnswerText: `Sample student response for ${scheme.title}. Ready for grading.`,
         dipaSuggestedMark: calculatedMark,
         dipaConfidence: 94,
-        dipaReasoning: `Evaluated candidate answer against uploaded marking scheme: "${q.markingScheme || q.title}". Matched ${rubrics.length}/${rubrics.length} criteria.`,
+        dipaReasoning: `Evaluated candidate answer against the independent marking scheme: "${scheme.markingDescription || scheme.markingScheme || scheme.title}". Matched ${rubrics.length}/${rubrics.length} criteria.`,
         dipaSatisfiedCriteria: rubrics,
         status: "dipa_evaluated",
       };
