@@ -68,9 +68,11 @@ export default function MarkingEngine() {
   const activePaperQuestion = activeExam?.questions.find((question, index) =>
     String(question.questionNumber || index + 1) === String(activeScheme?.questionLabel || "")
   );
+  // Do not treat the configured answer key as the candidate's detected response.
+  // An unrecognised/uncaptured response must be reviewed rather than marked correct by default.
   const activeObjectiveAnswer = activeScript?.objectiveAnswers?.[
     activePaperQuestion?.id || activeQuestion?.id || ""
-  ] || activeQuestion?.correctOption || "A";
+  ];
 
   // Form states for examiner override
   const [overrideMark, setOverrideMark] = useState<string>(
@@ -611,14 +613,16 @@ export default function MarkingEngine() {
                     <div className="flex items-center justify-between font-bold">
                       <span>Detected Selection:</span>
                       <Badge className="bg-blue-600 text-white font-mono text-xs">
-                        Option {activeObjectiveAnswer}
+                        Option {activeObjectiveAnswer || "Not detected"}
                       </Badge>
                     </div>
                     <p className="text-[11px] text-blue-800">
-                      Configured Correct Answer: <strong className="font-mono">{activeQuestion.correctOption || "A"}</strong>.
-                      { activeObjectiveAnswer === (activeQuestion.correctOption || "A")
-                        ? " Match verified (+100% score awarded)."
-                        : " Option mismatch (0 marks awarded)." }
+                      Configured Correct Answer: <strong className="font-mono">{activeQuestion.correctOption || "Not configured"}</strong>.
+                      {!activeObjectiveAnswer
+                        ? " Candidate response was not detected; manual review is required."
+                        : activeObjectiveAnswer === activeQuestion.correctOption
+                          ? " Match verified."
+                          : " Option mismatch; review the response before finalising marks."}
                     </p>
                   </div>
                 ) : (
