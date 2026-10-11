@@ -58,7 +58,7 @@ describe("Independent candidate paper questions and marking schemes", () => {
     expect(saved.questions).toHaveLength(1);
     expect(saved.questions[0].type).toBe("objective");
     expect(saved.questions[0].options).toHaveLength(4);
-    expect(saved.questions[0].correctOption).toBe("C");
+    expect(saved.questions[0].correctOption).toBeUndefined();
     expect(saved.questions[0].markingDescription).toBe("");
     expect(saved.markingSchemes).toEqual([]);
   });
