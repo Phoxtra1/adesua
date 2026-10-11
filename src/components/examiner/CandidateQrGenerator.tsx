@@ -68,7 +68,7 @@ export function CandidateQrGenerator({
     paperConfig?.headerText || `${schoolName} — ${customTitle}`
   );
   const [footerText, setFooterText] = useState<string>(
-    paperConfig?.footerText || "© 2026 Adesua. Powered by Amineva Global. All rights reserved."
+    paperConfig?.footerText && paperConfig.footerText !== "Confidential — Adesua Examiner Paper" ? paperConfig.footerText : "© 2026 Adesua. Powered by Amineva Global. All rights reserved."
   );
   const [includePageNumbers, setIncludePageNumbers] = useState<boolean>(
     paperConfig?.includePageNumbers ?? true
@@ -88,8 +88,8 @@ export function CandidateQrGenerator({
     setExamType(paperConfig?.examType || examination?.examType || "Mock Examination");
     setExamDate(paperConfig?.examDate || examination?.examDate || new Date().toISOString().split("T")[0]);
     setIncludeCoverPage(paperConfig?.includeCoverPage ?? true);
-    setHeaderText(paperConfig?.headerText || `${paperConfig?.schoolName || schoolName} — ${paperConfig?.examTitle || examName}`);
-    setFooterText(paperConfig?.footerText || "© 2026 Adesua. Powered by Amineva Global. All rights reserved.");
+    setHeaderText(paperConfig?.headerText || `${paperConfig?.schoolName || localStorage.getItem("adesua_examiner_school_name") || "Adesua Academy"} — ${paperConfig?.examTitle || examName}`);
+    setFooterText(paperConfig?.footerText && paperConfig.footerText !== "Confidential — Adesua Examiner Paper" ? paperConfig.footerText : "© 2026 Adesua. Powered by Amineva Global. All rights reserved.");
     setIncludePageNumbers(paperConfig?.includePageNumbers ?? true);
     setGeneralInstructions(
       paperConfig?.instructions?.join("\n") ||
@@ -122,6 +122,8 @@ export function CandidateQrGenerator({
           setConfigSaveError("Logo processing is not supported in this browser.");
           return;
         }
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
         context.drawImage(source, 0, 0, canvas.width, canvas.height);
         setLogoUrl(canvas.toDataURL("image/jpeg", 0.82));
       };
@@ -164,6 +166,8 @@ export function CandidateQrGenerator({
   const questions = examination?.questions || [];
   const objectiveQuestions = questions.filter((q) => q.type === "objective");
   const theoryQuestions = questions.filter((q) => q.type !== "objective");
+  const objectiveQuestionInstructions = Array.from(new Set(objectiveQuestions.map((q) => q.sectionInstructions?.trim()).filter((instruction): instruction is string => Boolean(instruction))));
+  const theoryQuestionInstructions = Array.from(new Set(theoryQuestions.map((q) => q.sectionInstructions?.trim()).filter((instruction): instruction is string => Boolean(instruction))));
 
   const displayCandidates = candidates.length > 0 ? candidates : [
     {
@@ -499,6 +503,9 @@ export function CandidateQrGenerator({
                         {examination.paperConfig.objectiveInstructions}
                       </p>
                     )}
+                    {objectiveQuestionInstructions.map((instruction, index) => (
+                      <p key={`objective-instruction-${index}`} className="text-xs text-slate-600 italic">{instruction}</p>
+                    ))}
 
                     <div className="space-y-6">
                       {objectiveQuestions.map((q, idx) => (
@@ -551,6 +558,9 @@ export function CandidateQrGenerator({
                         {examination.paperConfig.theoryInstructions}
                       </p>
                     )}
+                    {theoryQuestionInstructions.map((instruction, index) => (
+                      <p key={`theory-instruction-${index}`} className="text-xs text-slate-600 italic">{instruction}</p>
+                    ))}
 
                     <div className="space-y-8">
                       {theoryQuestions.map((q, idx) => (
