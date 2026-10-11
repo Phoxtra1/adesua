@@ -832,6 +832,8 @@ export interface ExamQuestion {
   title: string;
   maxMarks: number;
   markingScheme: string;
+  markingDescription?: string;
+  markingInstructions?: string;
   rubrics?: string[];
   assignedExaminerId?: string;
   options?: QuestionOption[];
@@ -917,6 +919,8 @@ export interface MarkingItem {
   candidateId: string;
   questionTitle: string;
   maxMarks: number;
+  markingDescription?: string;
+  markingInstructions?: string;
   studentAnswerText?: string;
   studentAnswerImage?: string;
   dipaSuggestedMark?: number;

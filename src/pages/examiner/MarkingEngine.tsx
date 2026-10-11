@@ -557,19 +557,39 @@ export default function MarkingEngine() {
                 </div>
 
                 {/* Uploaded Marking Scheme Reference Card */}
-                <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 text-xs space-y-1.5">
+                <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 text-xs space-y-2">
                   <div className="flex items-center justify-between font-bold text-amber-950">
                     <span className="flex items-center gap-1.5">
                       <FileCheck2 className="h-4 w-4 text-amber-700" />
-                      Uploaded Marking Scheme {activeQuestion?.type === "objective" ? "(Objective Question)" : "(Theory Question)"}
+                      Saved Marking Scheme {activeQuestion?.type === "objective" ? "(Objective Question)" : "(Theory Question)"}
                     </span>
-                    <span className="text-[10px] font-mono text-amber-800">Strict Fairness Benchmark</span>
+                    <span className="text-[10px] font-mono text-amber-800">Max Score: {activeQuestion?.maxMarks || activeItem.maxMarks}m</span>
                   </div>
-                  <p className="text-[11px] text-amber-900 leading-relaxed font-sans">
-                    {activeQuestion?.type === "objective"
-                      ? `Correct Option: ${activeQuestion.correctOption || "A"}. Options: ${activeQuestion.options?.map(o => `${o.key}: ${o.text}`).join(" | ")}`
-                      : activeQuestion?.markingScheme || "Step 1: Formula expansion (+2m). Step 2: Intermediate steps (+4m). Step 3: Final answer (+4m)."}
-                  </p>
+
+                  <div className="space-y-1.5 text-[11px] text-amber-900 leading-relaxed">
+                    <div>
+                      <span className="font-bold uppercase tracking-wider text-[10px] text-amber-800 block">Question:</span>
+                      <p className="font-medium text-amber-950">{activeQuestion?.title || activeItem.questionTitle}</p>
+                    </div>
+
+                    <div>
+                      <span className="font-bold uppercase tracking-wider text-[10px] text-amber-800 block">Marking Description:</span>
+                      <p className="font-sans">
+                        {activeQuestion?.type === "objective"
+                          ? `Correct Option: ${activeQuestion.correctOption || "A"}. Options: ${activeQuestion.options?.map(o => `${o.key}: ${o.text}`).join(" | ")}`
+                          : activeQuestion?.markingDescription || activeQuestion?.markingScheme || activeItem.markingDescription || "Standard theory scheme"}
+                      </p>
+                    </div>
+
+                    {(activeQuestion?.markingInstructions || activeItem.markingInstructions) && (
+                      <div className="pt-1 border-t border-amber-200/80">
+                        <span className="font-bold uppercase tracking-wider text-[10px] text-amber-800 block">Step-by-step Instructions & Partial Credit:</span>
+                        <p className="font-mono text-[10px] whitespace-pre-line text-amber-950 bg-amber-100/50 p-2 rounded-lg mt-0.5">
+                          {activeQuestion?.markingInstructions || activeItem.markingInstructions}
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {/* Candidate Answer Display / Objective Review */}

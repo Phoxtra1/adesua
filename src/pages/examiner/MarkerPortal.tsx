@@ -218,6 +218,44 @@ export default function MarkerPortal() {
                 </div>
               )}
 
+              {/* Saved Marking Scheme Details Card */}
+              {(() => {
+                const activeExam = examinations.find((e) => e.id === active.examId);
+                const activeQ = activeExam?.questions.find((q) => q.id === active.questionId);
+                const desc = activeQ?.markingDescription || activeQ?.markingScheme || active.markingDescription;
+                const inst = activeQ?.markingInstructions || active.markingInstructions;
+
+                return (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-xs space-y-2">
+                    <div className="flex items-center justify-between font-bold text-amber-950">
+                      <span>Saved Marking Scheme Criteria</span>
+                      <span className="font-mono text-[10px]">Max Marks: {activeQ?.maxMarks || active.maxMarks}</span>
+                    </div>
+
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-amber-800 block">Question:</span>
+                      <p className="font-medium text-amber-900">{activeQ?.title || active.questionTitle}</p>
+                    </div>
+
+                    {desc && (
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-amber-800 block">Assessment Description:</span>
+                        <p className="text-amber-900 leading-relaxed font-sans">{desc}</p>
+                      </div>
+                    )}
+
+                    {inst && (
+                      <div className="pt-1 border-t border-amber-200/80">
+                        <span className="text-[10px] uppercase font-bold text-amber-800 block">Step Instructions & Mark Allocation:</span>
+                        <p className="font-mono text-[10px] text-amber-950 whitespace-pre-line bg-amber-100/50 p-2 rounded-lg mt-0.5">
+                          {inst}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
               {active.dipaSuggestedMark !== undefined && (
                 <div className="rounded-xl border border-border p-4 text-sm">
                   <p className="font-medium text-foreground">
