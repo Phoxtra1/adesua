@@ -324,7 +324,7 @@ export function ExaminerLayout({
 
         {/* Footer */}
         <footer className="border-t border-border bg-card py-4 px-6 text-xs text-muted-foreground text-left flex justify-between items-center">
-          <span>© 2026 Adesua Examiner System. Confidential Examination Subsystem.</span>
+          <span>© 2026 Adesua. Powered by Amineva Global. All rights reserved.</span>
           <span>School Code: {currentOrg?.code || "INSTITUTION-ORG"}</span>
         </footer>
       </div>
