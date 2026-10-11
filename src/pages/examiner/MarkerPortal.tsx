@@ -221,7 +221,8 @@ export default function MarkerPortal() {
               {/* Saved Marking Scheme Details Card */}
               {(() => {
                 const activeExam = examinations.find((e) => e.id === active.examId);
-                const activeQ = activeExam?.questions.find((q) => q.id === active.questionId);
+                const activeQ = activeExam?.markingSchemes?.find((q) => q.id === active.questionId)
+                  || activeExam?.questions.find((q) => q.id === active.questionId);
                 const desc = activeQ?.markingDescription || activeQ?.markingScheme || active.markingDescription;
                 const inst = activeQ?.markingInstructions || active.markingInstructions;
 
