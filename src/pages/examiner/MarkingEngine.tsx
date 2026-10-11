@@ -58,7 +58,10 @@ export default function MarkingEngine() {
 
   const activeItem = examItems.find((m) => m.id === selectedItemId) || examItems[0];
   const activeScript = scripts.find((s) => s.id === activeItem?.scriptId);
-  const activeQuestion = activeExam?.questions.find((q) => q.id === activeItem?.questionId);
+  // The marking queue references marking-scheme IDs. The fallback keeps old
+  // marking queues readable until all pre-separation records have rolled over.
+  const activeQuestion = activeExam?.markingSchemes?.find((q) => q.id === activeItem?.questionId)
+    || activeExam?.questions.find((q) => q.id === activeItem?.questionId);
 
   // Form states for examiner override
   const [overrideMark, setOverrideMark] = useState<string>(
