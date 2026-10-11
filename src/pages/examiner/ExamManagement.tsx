@@ -95,7 +95,6 @@ export default function ExamManagement() {
   // Objective fields
   const [objOptions, setObjOptions] = useState<{ id: string; text: string }[]>(freshOptions);
   const [optStyle, setOptStyle] = useState<OptionStyle>("alpha");
-  const [correctIdx, setCorrectIdx] = useState(0);
   const [objInstructions, setObjInstructions] = useState("Circle or select the correct option for each question.");
   // Theory fields
   const [subQText, setSubQText] = useState("");
@@ -225,13 +224,10 @@ export default function ExamManagement() {
       });
 
     let finalOptions: { key: string; text: string }[] | undefined;
-    let correctKey: string | undefined;
     if (qType === "objective") {
-      const filled = objOptions.map((o, i) => ({ ...o, origIdx: i })).filter((o) => o.text.trim().length > 0);
+      const filled = objOptions.filter((o) => o.text.trim().length > 0);
       if (filled.length < 2) { setActionError("Add at least two answer options."); return; }
-      if (!filled.some((o) => o.origIdx === correctIdx)) { setActionError("Tick the correct answer (it must have text)."); return; }
       finalOptions = filled.map((o, i) => ({ key: optionKey(i, optStyle), text: o.text.trim() }));
-      correctKey = finalOptions[filled.findIndex((o) => o.origIdx === correctIdx)].key;
     }
 
     try {
@@ -242,7 +238,6 @@ export default function ExamManagement() {
           title: qTitle,
           maxMarks: Number(qMaxMarks) || (qType === "objective" ? 1 : 10),
           options: finalOptions,
-          correctOption: correctKey,
           subQuestions: qType === "theory" && parsedSubQs.length > 0 ? parsedSubQs : undefined,
           sectionInstructions: qType === "objective" ? objInstructions : theoryInstructions,
         },
@@ -252,7 +247,6 @@ export default function ExamManagement() {
       setQTitle("");
       setSubQText("");
       setObjOptions(freshOptions());
-      setCorrectIdx(0);
     } catch (error: any) { setActionError(error?.message || "The question could not be saved."); }
   };
 
@@ -613,12 +607,11 @@ export default function ExamManagement() {
                 <div className="space-y-3 rounded-2xl border border-blue-100 bg-blue-50/50 p-4">
                   <div>
                     <Label className="text-xs font-bold text-blue-950">Answer Options</Label>
-                    <p className="text-[11px] text-blue-800 mt-1">Enter at least two options and select the correct answer for assessment. The selected answer key is not printed on the candidate paper.</p>
+                    <p className="text-[11px] text-blue-800 mt-1">Enter the options that candidates will see. Set the correct answer separately in the Marking Scheme tab; no answer key is stored on this paper question.</p>
                   </div>
                   <div className="space-y-2">
                     {objOptions.map((option, index) => (
                       <div key={option.id} className="flex items-center gap-2">
-                        <input type="radio" name="correct-paper-answer" checked={correctIdx === index} onChange={() => setCorrectIdx(index)} aria-label={`Set option ${optionKey(index, optStyle)} as correct answer`} className="h-4 w-4 accent-[#5B3E96]" />
                         <span className="w-6 text-xs font-bold text-slate-600">{optionKey(index, optStyle)}.</span>
                         <Input value={option.text} onChange={(e) => setObjOptions((prev) => prev.map((item) => item.id === option.id ? { ...item, text: e.target.value } : item))} placeholder={`Option ${optionKey(index, optStyle)}`} className="h-9 text-xs bg-white" />
                       </div>
