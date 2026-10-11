@@ -1226,6 +1226,41 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       created_at: updatedExam.createdAt, updated_at: updatedExam.updatedAt || new Date().toISOString(),
       data_json: JSON.stringify(updatedExam),
     });
+
+    // If scripts were captured or uploaded before this scheme was created,
+    // make them available for marking now. Avoid duplicate queue rows.
+    const existingItems = get().markingItems;
+    const existingKeys = new Set(existingItems.filter((item) => item.examId === examId).map((item) => `${item.scriptId}:${item.questionId}`));
+    const scriptsForExam = get().scripts.filter((script) => script.examId === examId);
+    const newItems: MarkingItem[] = scriptsForExam
+      .filter((script) => !existingKeys.has(`${script.id}:${scheme.id}`))
+      .map((script, index) => ({
+        id: generateMarkingItemId(),
+        examId,
+        scriptId: script.id,
+        questionId: scheme.id,
+        candidateId: script.candidateId,
+        questionTitle: `${scheme.questionLabel}. ${scheme.title}`,
+        maxMarks: scheme.maxMarks,
+        markingDescription: scheme.markingDescription || scheme.markingScheme,
+        markingInstructions: scheme.markingInstructions || "",
+        studentAnswerText: "Review the uploaded or captured script pages and mark against this saved scheme.",
+        examinerId: updatedExam.assignedExaminerIds?.[index % Math.max(updatedExam.assignedExaminerIds?.length || 1, 1)],
+        status: "pending",
+      }));
+    if (newItems.length > 0) {
+      const updatedItems = [...newItems, ...existingItems];
+      saveStorageItem(STORAGE_MARKING_KEY, updatedItems);
+      set({ markingItems: updatedItems });
+      await Promise.all(newItems.map((item) =>
+        persist("examiner_marking_items", item, toPayloadData(item, {
+          organization_id: updatedExam.organizationId || "ORG-DEFAULT",
+          exam_id: item.examId,
+          script_id: item.scriptId,
+          status: item.status,
+        }))
+      ));
+    }
     get().logAction("ADD_MARKING_SCHEME", `Added marking scheme for ${scheme.questionLabel} — ${scheme.title}`, examId);
   },
 
