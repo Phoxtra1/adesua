@@ -60,8 +60,17 @@ export default function MarkingEngine() {
   const activeScript = scripts.find((s) => s.id === activeItem?.scriptId);
   // The marking queue references marking-scheme IDs. The fallback keeps old
   // marking queues readable until all pre-separation records have rolled over.
-  const activeQuestion = activeExam?.markingSchemes?.find((q) => q.id === activeItem?.questionId)
+  const activeScheme = activeExam?.markingSchemes?.find((q) => q.id === activeItem?.questionId);
+  const activeQuestion = activeScheme
     || activeExam?.questions.find((q) => q.id === activeItem?.questionId);
+  // The scheme stays independent, but objective response capture is associated
+  // with the printed paper's question ID. Match by question number/label.
+  const activePaperQuestion = activeExam?.questions.find((question, index) =>
+    String(question.questionNumber || index + 1) === String(activeScheme?.questionLabel || "")
+  );
+  const activeObjectiveAnswer = activeScript?.objectiveAnswers?.[
+    activePaperQuestion?.id || activeQuestion?.id || ""
+  ] || activeQuestion?.correctOption || "A";
 
   // Form states for examiner override
   const [overrideMark, setOverrideMark] = useState<string>(
@@ -602,12 +611,12 @@ export default function MarkingEngine() {
                     <div className="flex items-center justify-between font-bold">
                       <span>Detected Selection:</span>
                       <Badge className="bg-blue-600 text-white font-mono text-xs">
-                        Option {activeScript?.objectiveAnswers?.[activeQuestion.id] || activeQuestion.correctOption || "A"}
+                        Option {activeObjectiveAnswer}
                       </Badge>
                     </div>
                     <p className="text-[11px] text-blue-800">
                       Configured Correct Answer: <strong className="font-mono">{activeQuestion.correctOption || "A"}</strong>.
-                      { (activeScript?.objectiveAnswers?.[activeQuestion.id] || activeQuestion.correctOption || "A") === (activeQuestion.correctOption || "A")
+                      { activeObjectiveAnswer === (activeQuestion.correctOption || "A")
                         ? " Match verified (+100% score awarded)."
                         : " Option mismatch (0 marks awarded)." }
                     </p>
