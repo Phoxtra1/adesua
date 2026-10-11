@@ -51,6 +51,7 @@ export default function ExamManagement() {
   const updateExaminationStatus = useExaminer((s) => s.updateExaminationStatus);
   const addCandidatesToExam = useExaminer((s) => s.addCandidatesToExam);
   const addQuestionsToExam = useExaminer((s) => s.addQuestionsToExam);
+  const updateQuestionMarkingScheme = useExaminer((s) => s.updateQuestionMarkingScheme);
   const deleteQuestionFromExam = useExaminer((s) => s.deleteQuestionFromExam);
   const assignExamStaff = useExaminer((s) => s.assignExamStaff);
   const inviteStaff = useExaminer((s) => s.inviteStaff);
@@ -69,7 +70,7 @@ export default function ExamManagement() {
   );
 
   // Workspace Tab State
-  const [activeTab, setActiveTab] = useState<"overview" | "set_questions" | "paper_export">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "set_questions" | "marking_scheme" | "paper_export">("overview");
 
   // Form states
   const [examName, setExamName] = useState("");
@@ -99,6 +100,14 @@ export default function ExamManagement() {
   // Theory fields
   const [subQText, setSubQText] = useState("(a) State the main formula (2 marks)\n(b) Solve for x giving your answer to 2 decimal places (8 marks)");
   const [theoryInstructions, setTheoryInstructions] = useState("Show all working clearly in the spaces provided below each question.");
+
+  // Marking Scheme Setup Editing Form State
+  const [schemeEditingQId, setSchemeEditingQId] = useState<string | null>(null);
+  const [schemeQuestionTitle, setSchemeQuestionTitle] = useState("");
+  const [schemeQuestionMaxMarks, setSchemeQuestionMaxMarks] = useState("10");
+  const [schemeDescriptionText, setSchemeDescriptionText] = useState("");
+  const [schemeInstructionsText, setSchemeInstructionsText] = useState("");
+  const [schemeSuccessMsg, setSchemeSuccessMsg] = useState<string | null>(null);
 
   // Staff Invite Form
   const [inviteName, setInviteName] = useState("");
@@ -321,6 +330,14 @@ export default function ExamManagement() {
                 }`}
               >
                 Set Questions ({activeExam.questions.length})
+              </button>
+              <button
+                onClick={() => setActiveTab("marking_scheme")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  activeTab === "marking_scheme" ? "bg-[#5B3E96] text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Marking Scheme Setup
               </button>
               <button
                 onClick={() => setActiveTab("paper_export")}
@@ -701,6 +718,203 @@ export default function ExamManagement() {
                 </div>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* MARKING SCHEME SETUP TAB */}
+      {activeExam && activeTab === "marking_scheme" && (
+        <div className="space-y-6 text-left">
+          <div className="p-6 rounded-3xl border bg-white shadow-sm space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
+              <div>
+                <h3 className="font-serif text-lg font-bold text-slate-900 flex items-center gap-2">
+                  <CheckCircle2 className="h-5 w-5 text-[#5B3E96]" />
+                  Marking Scheme Setup — {activeExam.name}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Configure the four marking scheme fields for each examination question. Saved marking schemes connect directly to the Marking Engine without affecting candidate question papers.
+                </p>
+              </div>
+
+              <Badge className="bg-purple-100 text-[#5B3E96] border-none text-xs font-bold px-3 py-1">
+                {activeExam.questions.length} Questions Configured
+              </Badge>
+            </div>
+
+            {schemeSuccessMsg && (
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                <span>{schemeSuccessMsg}</span>
+              </div>
+            )}
+
+            {activeExam.questions.length === 0 ? (
+              <div className="p-8 text-center border-2 border-dashed border-slate-200 rounded-2xl space-y-3">
+                <p className="text-xs text-slate-500">No questions available for this examination.</p>
+                <Button
+                  size="sm"
+                  onClick={() => setActiveTab("set_questions")}
+                  className="bg-[#5B3E96] text-white font-bold text-xs"
+                >
+                  + Add Questions First
+                </Button>
+              </div>
+            ) : (
+              <div className="grid gap-6 lg:grid-cols-12">
+                {/* Left side: Question Selector List */}
+                <div className="lg:col-span-4 space-y-3">
+                  <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
+                    Select Question to Setup Scheme
+                  </span>
+                  <div className="space-y-2">
+                    {activeExam.questions.map((q) => {
+                      const isEditing = schemeEditingQId === q.id || (!schemeEditingQId && activeExam.questions[0]?.id === q.id);
+                      return (
+                        <button
+                          key={q.id}
+                          type="button"
+                          onClick={() => {
+                            setSchemeEditingQId(q.id);
+                            setSchemeQuestionTitle(q.title);
+                            setSchemeQuestionMaxMarks(String(q.maxMarks));
+                            setSchemeDescriptionText(q.markingDescription || q.markingScheme || "");
+                            setSchemeInstructionsText(q.markingInstructions || "");
+                            setSchemeSuccessMsg(null);
+                          }}
+                          className={`w-full p-3.5 rounded-2xl border text-left transition-all space-y-1 ${
+                            isEditing
+                              ? "border-[#5B3E96] bg-purple-50/70 shadow-xs"
+                              : "border-slate-200 bg-slate-50/50 hover:bg-slate-100"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-xs text-slate-900 truncate">
+                              Q{q.questionNumber}. {q.title}
+                            </span>
+                            <Badge variant="outline" className="text-[10px] shrink-0 font-mono">
+                              {q.maxMarks} Marks
+                            </Badge>
+                          </div>
+                          <p className="text-[10px] text-slate-500 truncate font-sans">
+                            {q.markingDescription || q.markingScheme || "No scheme description set"}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Right side: 4-Field Marking Scheme Editor Form */}
+                <div className="lg:col-span-8 p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+                  {(() => {
+                    const currentQ = activeExam.questions.find((q) => q.id === (schemeEditingQId || activeExam.questions[0]?.id));
+                    if (!currentQ) return null;
+
+                    const handleSaveScheme = async (e: React.FormEvent) => {
+                      e.preventDefault();
+                      try {
+                        setActionError(null);
+                        await updateQuestionMarkingScheme(activeExam.id, currentQ.id, {
+                          title: schemeQuestionTitle || currentQ.title,
+                          maxMarks: Number(schemeQuestionMaxMarks) || currentQ.maxMarks,
+                          markingDescription: schemeDescriptionText,
+                          markingScheme: schemeDescriptionText,
+                          markingInstructions: schemeInstructionsText,
+                        });
+                        setSchemeSuccessMsg(`Marking scheme saved for Q${currentQ.questionNumber}! Connected to Marking Engine.`);
+                        setTimeout(() => setSchemeSuccessMsg(null), 4000);
+                      } catch (err: any) {
+                        setActionError(err?.message || "Failed to save marking scheme.");
+                      }
+                    };
+
+                    return (
+                      <form onSubmit={handleSaveScheme} className="space-y-4 text-xs">
+                        <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                          <span className="font-bold text-xs text-slate-900 uppercase tracking-wider">
+                            Configure Scheme for Q{currentQ.questionNumber}
+                          </span>
+                          <Badge className="bg-purple-100 text-[#5B3E96] border-none text-[10px] font-bold">
+                            Type: {currentQ.type?.toUpperCase() || "THEORY"}
+                          </Badge>
+                        </div>
+
+                        {/* Field 1: Question */}
+                        <div className="space-y-1">
+                          <Label className="font-bold text-slate-800">1. Question (The exact examination question)</Label>
+                          <Textarea
+                            rows={2}
+                            value={schemeQuestionTitle || currentQ.title}
+                            onChange={(e) => setSchemeQuestionTitle(e.target.value)}
+                            placeholder="Exact examination question text..."
+                            className="bg-white text-xs font-medium"
+                            required
+                          />
+                        </div>
+
+                        {/* Field 2: Marks */}
+                        <div className="space-y-1">
+                          <Label className="font-bold text-slate-800">2. Marks (The maximum marks for the question)</Label>
+                          <Input
+                            type="number"
+                            min={1}
+                            value={schemeQuestionMaxMarks || String(currentQ.maxMarks)}
+                            onChange={(e) => setSchemeQuestionMaxMarks(e.target.value)}
+                            className="bg-white text-xs font-mono w-36"
+                            required
+                          />
+                        </div>
+
+                        {/* Field 3: Marking Scheme Description */}
+                        <div className="space-y-1">
+                          <Label className="font-bold text-slate-800">
+                            3. Marking Scheme Description (An explanation of how the question should be assessed)
+                          </Label>
+                          <Textarea
+                            rows={3}
+                            value={schemeDescriptionText}
+                            onChange={(e) => setSchemeDescriptionText(e.target.value)}
+                            placeholder="e.g. Assess integration skills, application of boundary limits, and algebraic accuracy. Award full marks for clear logical steps."
+                            className="bg-white text-xs font-sans"
+                            required
+                          />
+                        </div>
+
+                        {/* Field 4: Marking Instructions */}
+                        <div className="space-y-1">
+                          <Label className="font-bold text-slate-800">
+                            4. Marking Instructions (The step-by-step criteria for awarding marks, including partial credit and mark allocations)
+                          </Label>
+                          <Textarea
+                            rows={5}
+                            value={schemeInstructionsText}
+                            onChange={(e) => setSchemeInstructionsText(e.target.value)}
+                            placeholder={
+                              "e.g. Step 1: Correct formula expansion and integration setup (+3 marks).\n" +
+                              "Step 2: Correct substitution of boundary limits (+3 marks).\n" +
+                              "Step 3: Final simplified answer with units (+4 marks).\n" +
+                              "Partial Credit: Award +2 marks if formula is stated correctly but calculation contains arithmetic error."
+                            }
+                            className="bg-white text-xs font-mono"
+                            required
+                          />
+                        </div>
+
+                        <div className="pt-2 flex justify-end">
+                          <Button
+                            type="submit"
+                            className="bg-[#5B3E96] hover:bg-[#422D70] text-white font-bold text-xs py-2.5 px-6 rounded-xl shadow-xs"
+                          >
+                            Save & Retrieve Scheme for Marking
+                          </Button>
+                        </div>
+                      </form>
+                    );
+                  })()}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
