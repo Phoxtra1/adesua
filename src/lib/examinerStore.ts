@@ -1506,9 +1506,11 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       markingDescription: fields.markingDescription !== undefined ? fields.markingDescription : previous.markingDescription,
       markingInstructions: fields.markingInstructions !== undefined ? fields.markingInstructions : previous.markingInstructions,
       rubrics: fields.rubrics !== undefined ? fields.rubrics : previous.rubrics,
-      correctOption: fields.correctOption !== undefined
-        ? (fields.type === "objective" || previous.type === "objective" ? fields.correctOption.trim().toUpperCase() : undefined)
-        : previous.correctOption,
+      correctOption: fields.type === "theory"
+        ? undefined
+        : fields.correctOption !== undefined
+          ? (fields.type === "objective" || previous.type === "objective" ? fields.correctOption.trim().toUpperCase() : undefined)
+          : previous.correctOption,
     };
     const updatedExam: Examination = {
       ...exam,
