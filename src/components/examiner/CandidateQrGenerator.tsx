@@ -95,7 +95,17 @@ export function CandidateQrGenerator({
       paperConfig?.instructions?.join("\n") ||
       "1. Answer all questions in Section A.\n2. Answer all questions in Section B in the spaces provided.\n3. Write your Index Number clearly in the space provided on the cover."
     );
-  }, [examination?.id, paperConfig]);
+  }, [
+    examination?.id,
+    examination?.academicYear,
+    examination?.termSemester,
+    examination?.levelClass,
+    examination?.examType,
+    examination?.examDate,
+    paperConfig,
+    examName,
+    schoolName,
+  ]);
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
