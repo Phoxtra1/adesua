@@ -225,7 +225,16 @@ function migrateLegacyMarkingSchemes(exam: Examination): Examination {
       rubrics: question.rubrics || [],
       correctOption: question.correctOption,
     }));
-  return { ...exam, markingSchemes };
+  const paperQuestions = legacyQuestions.map((question) => ({
+    ...question,
+    markingScheme: "",
+    markingDescription: "",
+    markingInstructions: "",
+    rubrics: [],
+    correctOption: undefined,
+    assignedExaminerId: undefined,
+  }));
+  return { ...exam, questions: paperQuestions, markingSchemes };
 }
 
 function createMarkingItemsForScript(
