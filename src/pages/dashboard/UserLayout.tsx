@@ -310,18 +310,12 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => {
-              if (planReady && !hasAccess("growth")) {
-                navigate("/dashboard/subscription");
-              } else {
-                navigate("/formulas");
-              }
-            }}
-            className="h-8 px-2 text-xs font-semibold text-[#5B3E96] dark:text-purple-300 flex items-center gap-1"
+            disabled
+            title="Formula system is temporarily unavailable"
+            className="h-8 px-2 text-xs font-semibold text-[#5B3E96] dark:text-purple-300 flex items-center gap-1 opacity-50 cursor-not-allowed pointer-events-none"
           >
             <Calculator className="h-4 w-4" />
             Formula
-            {planReady && !hasAccess("growth") && <Lock className="h-3 w-3 opacity-70 ml-0.5" />}
           </Button>
           <Button variant="ghost" size="icon" onClick={toggleTheme} title={isDark ? "Use light learner theme" : "Use dark learner theme"}>
             {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
@@ -397,18 +391,12 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
             <Button
               variant="outline"
               size="sm"
-              onClick={() => {
-                if (planReady && !hasAccess("growth")) {
-                  navigate("/dashboard/subscription");
-                } else {
-                  navigate("/formulas");
-                }
-              }}
-              className="h-9 text-xs font-semibold text-[#5B3E96] dark:text-purple-300 border-purple-200 dark:border-purple-800 hover:bg-purple-50 dark:hover:bg-purple-950/50 flex items-center gap-1.5 shadow-sm"
+              disabled
+              title="Formula system is temporarily unavailable"
+              className="h-9 text-xs font-semibold text-[#5B3E96] dark:text-purple-300 border-purple-200 dark:border-purple-800 flex items-center gap-1.5 shadow-sm opacity-50 cursor-not-allowed pointer-events-none"
             >
               <Calculator className="h-3.5 w-3.5" />
               Formula
-              {planReady && !hasAccess("growth") && <Lock className="h-3 w-3 opacity-70" />}
             </Button>
 
             <NotificationBell />
