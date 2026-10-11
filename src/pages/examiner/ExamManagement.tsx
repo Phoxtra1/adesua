@@ -778,6 +778,7 @@ export default function ExamManagement() {
             candidates={activeExam.candidates || []}
             examination={activeExam}
             paperConfig={activeExam.paperConfig}
+            onUpdatePaperConfig={(config) => updateExaminationPaperConfig(activeExam.id, config)}
           />
         </div>
       )}
