@@ -16,19 +16,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import {
-  FileSpreadsheet,
-  PlusCircle,
-  Users,
-  QrCode,
-  CheckCircle2,
-  AlertCircle,
-  Calendar,
-  Clock,
-  BookOpen,
-  ArrowRight,
-  UserPlus,
-} from "lucide-react";
+import { FileSpreadsheet, PlusCircle, UserPlus } from "lucide-react";
 
 type OptionStyle = "alpha" | "numeric" | "roman";
 const ROMAN = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"];
@@ -760,7 +748,18 @@ export default function ExamManagement() {
                 <Textarea rows={3} value={schemeRubricsText} onChange={(e) => setSchemeRubricsText(e.target.value)} placeholder={"Correct method (2 marks)\nAccurate working (3 marks)\nCorrect final answer (5 marks)"} className="text-xs" />
               </div>
               <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" onClick={() => setSchemeEditingQId("new")}>Clear Form</Button>
+                <Button type="button" variant="outline" onClick={() => {
+                  setSchemeEditingQId("new");
+                  setSchemeQuestionTitle("");
+                  setSchemeQuestionLabel(String((activeExam.markingSchemes?.length || 0) + 1));
+                  setSchemeQuestionType("theory");
+                  setSchemeQuestionMaxMarks("10");
+                  setSchemeDescriptionText("");
+                  setSchemeInstructionsText("");
+                  setSchemeCorrectOption("A");
+                  setSchemeOptionsText("");
+                  setSchemeRubricsText("");
+                }}>Clear Form</Button>
                 <Button type="submit" className="bg-[#5B3E96] text-white font-bold text-xs">Save Marking Scheme</Button>
               </div>
             </form>
