@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useExaminer, useOrgExaminations, useOrgUsers } from "@/lib/examinerStore";
 import type { ExaminationStatus, ExamType } from "@/lib/types";
+import type { ExamMarkingScheme } from "@/lib/examinerStore";
 import { ExaminerLayout } from "@/components/examiner/ExaminerLayout";
 import { CandidateQrGenerator } from "@/components/examiner/CandidateQrGenerator";
 import { Button } from "@/components/ui/button";
@@ -51,7 +52,10 @@ export default function ExamManagement() {
   const updateExaminationStatus = useExaminer((s) => s.updateExaminationStatus);
   const addCandidatesToExam = useExaminer((s) => s.addCandidatesToExam);
   const addQuestionsToExam = useExaminer((s) => s.addQuestionsToExam);
-  const updateQuestionMarkingScheme = useExaminer((s) => s.updateQuestionMarkingScheme);
+  const addMarkingSchemeToExam = useExaminer((s) => s.addMarkingSchemeToExam);
+  const updateMarkingScheme = useExaminer((s) => s.updateMarkingScheme);
+  const deleteMarkingSchemeFromExam = useExaminer((s) => s.deleteMarkingSchemeFromExam);
+  const updateExaminationPaperConfig = useExaminer((s) => s.updateExaminationPaperConfig);
   const deleteQuestionFromExam = useExaminer((s) => s.deleteQuestionFromExam);
   const assignExamStaff = useExaminer((s) => s.assignExamStaff);
   const inviteStaff = useExaminer((s) => s.inviteStaff);
@@ -60,7 +64,6 @@ export default function ExamManagement() {
   // Modal dialog states
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [candidateDialogOpen, setCandidateDialogOpen] = useState(false);
-  const [questionDialogOpen, setQuestionDialogOpen] = useState(false);
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [deleteConfirmQId, setDeleteConfirmQId] = useState<string | null>(null);
@@ -70,7 +73,7 @@ export default function ExamManagement() {
   );
 
   // Workspace Tab State
-  const [activeTab, setActiveTab] = useState<"overview" | "set_questions" | "paper_export">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "set_questions" | "marking_scheme" | "paper_export">("overview");
 
   // Form states
   const [examName, setExamName] = useState("");
@@ -90,12 +93,9 @@ export default function ExamManagement() {
   const [qType, setQType] = useState<"objective" | "theory">("objective");
   const [qTitle, setQTitle] = useState("");
   const [qMaxMarks, setQMaxMarks] = useState("10");
-  const [qScheme, setQScheme] = useState("");
-  const [qRubrics, setQRubrics] = useState("");
-  // Objective fields
+  // Candidate-paper options contain no answer key; answer keys belong to the marking scheme.
   const [objOptions, setObjOptions] = useState<{ id: string; text: string }[]>(freshOptions);
   const [optStyle, setOptStyle] = useState<OptionStyle>("alpha");
-  const [correctIdx, setCorrectIdx] = useState(0);
   const [objInstructions, setObjInstructions] = useState("Circle or select the correct option for each question.");
   // Theory fields
   const [subQText, setSubQText] = useState("(a) State the main formula (2 marks)\n(b) Solve for x giving your answer to 2 decimal places (8 marks)");
@@ -104,9 +104,14 @@ export default function ExamManagement() {
   // Marking Scheme Setup Editing Form State
   const [schemeEditingQId, setSchemeEditingQId] = useState<string | null>(null);
   const [schemeQuestionTitle, setSchemeQuestionTitle] = useState("");
+  const [schemeQuestionLabel, setSchemeQuestionLabel] = useState("1");
+  const [schemeQuestionType, setSchemeQuestionType] = useState<"objective" | "theory">("theory");
   const [schemeQuestionMaxMarks, setSchemeQuestionMaxMarks] = useState("10");
   const [schemeDescriptionText, setSchemeDescriptionText] = useState("");
   const [schemeInstructionsText, setSchemeInstructionsText] = useState("");
+  const [schemeCorrectOption, setSchemeCorrectOption] = useState("A");
+  const [schemeOptionsText, setSchemeOptionsText] = useState("");
+  const [schemeRubricsText, setSchemeRubricsText] = useState("");
   const [schemeSuccessMsg, setSchemeSuccessMsg] = useState<string | null>(null);
 
   // Staff Invite Form
@@ -130,19 +135,30 @@ export default function ExamManagement() {
   React.useEffect(() => {
     if (!activeExam) return;
     if (schemeEditingQId === "new") return;
-    const qToEdit = activeExam.questions.find((q) => q.id === schemeEditingQId) || activeExam.questions[0];
-    if (qToEdit) {
+    const qToEdit = activeExam.markingSchemes?.find((q) => q.id === schemeEditingQId)
+      || activeExam.markingSchemes?.[0];
+    if (qToEdit && schemeEditingQId !== "new") {
       setSchemeQuestionTitle(qToEdit.title);
+      setSchemeQuestionLabel(qToEdit.questionLabel);
+      setSchemeQuestionType(qToEdit.type);
       setSchemeQuestionMaxMarks(String(qToEdit.maxMarks));
       setSchemeDescriptionText(qToEdit.markingDescription || qToEdit.markingScheme || "");
       setSchemeInstructionsText(qToEdit.markingInstructions || "");
+      setSchemeCorrectOption(qToEdit.correctOption || "A");
+      setSchemeOptionsText((qToEdit.options || []).map((option) => `${option.key}. ${option.text}`).join("\n"));
+      setSchemeRubricsText((qToEdit.rubrics || []).join("\n"));
     } else {
       setSchemeQuestionTitle("");
+      setSchemeQuestionLabel(String((activeExam.markingSchemes?.length || 0) + 1));
+      setSchemeQuestionType("theory");
       setSchemeQuestionMaxMarks("10");
       setSchemeDescriptionText("");
       setSchemeInstructionsText("");
+      setSchemeCorrectOption("A");
+      setSchemeOptionsText("");
+      setSchemeRubricsText("");
     }
-  }, [schemeEditingQId, activeExam?.id, activeExam?.questions.length]);
+  }, [schemeEditingQId, activeExam?.id, activeExam?.markingSchemes?.length]);
 
   const handleCreateExam = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -214,13 +230,10 @@ export default function ExamManagement() {
       });
 
     let finalOptions: { key: string; text: string }[] | undefined;
-    let correctKey: string | undefined;
     if (qType === "objective") {
-      const filled = objOptions.map((o, i) => ({ ...o, origIdx: i })).filter((o) => o.text.trim().length > 0);
+      const filled = objOptions.filter((o) => o.text.trim().length > 0);
       if (filled.length < 2) { setActionError("Add at least two answer options."); return; }
-      if (!filled.some((o) => o.origIdx === correctIdx)) { setActionError("Tick the correct answer (it must have text)."); return; }
       finalOptions = filled.map((o, i) => ({ key: optionKey(i, optStyle), text: o.text.trim() }));
-      correctKey = finalOptions[filled.findIndex((o) => o.origIdx === correctIdx)].key;
     }
 
     try {
@@ -230,10 +243,8 @@ export default function ExamManagement() {
           type: qType,
           title: qTitle,
           maxMarks: Number(qMaxMarks) || (qType === "objective" ? 1 : 10),
-          markingScheme: qScheme || (qType === "objective" ? `Correct option: ${correctKey}` : "Standard theory scheme"),
-          rubrics: qRubrics ? qRubrics.split("\n").filter((r) => r.trim().length > 0) : [],
+          markingScheme: "",
           options: finalOptions,
-          correctOption: correctKey,
           subQuestions: qType === "theory" && parsedSubQs.length > 0 ? parsedSubQs : undefined,
           sectionInstructions: qType === "objective" ? objInstructions : theoryInstructions,
         },
@@ -241,10 +252,7 @@ export default function ExamManagement() {
 
       // Keep the form open for the next question, ready for consistent entry
       setQTitle("");
-      setQScheme("");
-      setQRubrics("");
       setObjOptions(freshOptions());
-      setCorrectIdx(0);
     } catch (error: any) { setActionError(error?.message || "The question could not be saved."); }
   };
 
@@ -349,6 +357,14 @@ export default function ExamManagement() {
                 Set Questions ({activeExam.questions.length})
               </button>
               <button
+                onClick={() => setActiveTab("marking_scheme")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  activeTab === "marking_scheme" ? "bg-[#5B3E96] text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Marking Scheme ({activeExam.markingSchemes?.length || 0})
+              </button>
+              <button
                 onClick={() => setActiveTab("paper_export")}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                   activeTab === "paper_export" ? "bg-[#5B3E96] text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
@@ -395,344 +411,26 @@ export default function ExamManagement() {
 
       {activeExam && activeTab === "overview" && (
         <div className="space-y-6 text-left">
-          {/* MARKING SCHEME SETUP SECTION */}
-          <div className="p-6 rounded-3xl border bg-white shadow-sm space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
-              <div>
-                <h3 className="font-serif text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <CheckCircle2 className="h-5 w-5 text-[#5B3E96]" />
-                  Marking Scheme Setup — {activeExam.name}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Configure the four marking scheme fields for each examination question. Saved marking schemes connect directly to the Marking Engine without affecting candidate question papers.
-                </p>
-              </div>
-
-              <Badge className="bg-purple-100 text-[#5B3E96] border-none text-xs font-bold px-3 py-1">
-                {activeExam.questions.length} Questions Configured
-              </Badge>
+          {/* OVERVIEW SUMMARY — candidate questions and grading schemes have separate storage. */}
+          <div className="grid gap-4 md:grid-cols-3">
+            <div className="rounded-2xl border bg-white p-5 shadow-sm">
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Candidate Paper Questions</p>
+              <p className="mt-2 text-3xl font-bold text-slate-900">{activeExam.questions.length}</p>
+              <p className="mt-1 text-xs text-slate-500">Objective and theory questions printed for candidates.</p>
+              <Button size="sm" variant="outline" className="mt-4 text-xs" onClick={() => setActiveTab("set_questions")}>Manage Paper Questions</Button>
             </div>
-
-            {schemeSuccessMsg && (
-              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                <span>{schemeSuccessMsg}</span>
-              </div>
-            )}
-
-            {activeExam.questions.length === 0 ? (
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
-                <div className="border-b border-slate-200 pb-2">
-                  <span className="font-bold text-xs text-slate-900 uppercase tracking-wider">
-                    Add First Marking Scheme Question
-                  </span>
-                </div>
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (!schemeQuestionTitle.trim()) return;
-                    try {
-                      setActionError(null);
-                      await addQuestionsToExam(activeExam.id, [
-                        {
-                          type: "theory",
-                          title: schemeQuestionTitle,
-                          maxMarks: Number(schemeQuestionMaxMarks) || 10,
-                          markingScheme: schemeDescriptionText,
-                          markingDescription: schemeDescriptionText,
-                          markingInstructions: schemeInstructionsText,
-                        },
-                      ]);
-                      setSchemeSuccessMsg("First marking scheme question added successfully!");
-                      setSchemeQuestionTitle("");
-                      setSchemeQuestionMaxMarks("10");
-                      setSchemeDescriptionText("");
-                      setSchemeInstructionsText("");
-                      setTimeout(() => setSchemeSuccessMsg(null), 4000);
-                    } catch (err: any) {
-                      setActionError(err?.message || "Failed to add question.");
-                    }
-                  }}
-                  className="space-y-4 text-xs"
-                >
-                  <div className="space-y-1">
-                    <Label className="font-bold text-slate-800">1. Question (The exact examination question)</Label>
-                    <Textarea
-                      rows={2}
-                      value={schemeQuestionTitle}
-                      onChange={(e) => setSchemeQuestionTitle(e.target.value)}
-                      placeholder="Exact examination question text..."
-                      className="bg-white text-xs font-medium"
-                      required
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label className="font-bold text-slate-800">2. Marks (The maximum marks for the question)</Label>
-                    <Input
-                      type="number"
-                      min={1}
-                      value={schemeQuestionMaxMarks}
-                      onChange={(e) => setSchemeQuestionMaxMarks(e.target.value)}
-                      className="bg-white text-xs font-mono w-36"
-                      required
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label className="font-bold text-slate-800">
-                      3. Marking Scheme Description (An explanation of how the question should be assessed)
-                    </Label>
-                    <Textarea
-                      rows={3}
-                      value={schemeDescriptionText}
-                      onChange={(e) => setSchemeDescriptionText(e.target.value)}
-                      placeholder="e.g. Assess integration skills, application of boundary limits, and algebraic accuracy."
-                      className="bg-white text-xs font-sans"
-                      required
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label className="font-bold text-slate-800">
-                      4. Marking Instructions (The step-by-step criteria for awarding marks, including partial credit)
-                    </Label>
-                    <Textarea
-                      rows={4}
-                      value={schemeInstructionsText}
-                      onChange={(e) => setSchemeInstructionsText(e.target.value)}
-                      placeholder="e.g. Step 1: Formula setup (+3m).\nStep 2: Substitution (+3m).\nStep 3: Final answer (+4m)."
-                      className="bg-white text-xs font-mono"
-                      required
-                    />
-                  </div>
-
-                  <div className="pt-2 flex justify-end">
-                    <Button
-                      type="submit"
-                      className="bg-[#5B3E96] hover:bg-[#422D70] text-white font-bold text-xs py-2.5 px-6 rounded-xl shadow-xs"
-                    >
-                      Save Question Marking Scheme
-                    </Button>
-                  </div>
-                </form>
-              </div>
-            ) : (
-              <div className="grid gap-6 lg:grid-cols-12">
-                <div className="lg:col-span-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
-                      Questions List ({activeExam.questions.length})
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="text-[11px] font-bold text-[#5B3E96] border-purple-200 bg-purple-50 h-7"
-                      onClick={() => {
-                        setSchemeEditingQId("new");
-                        setSchemeQuestionTitle("");
-                        setSchemeQuestionMaxMarks("10");
-                        setSchemeDescriptionText("");
-                        setSchemeInstructionsText("");
-                        setSchemeSuccessMsg(null);
-                      }}
-                    >
-                      + Add New Question
-                    </Button>
-                  </div>
-
-                  <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
-                    {activeExam.questions.map((q) => {
-                      const isEditing =
-                        schemeEditingQId === q.id ||
-                        (!schemeEditingQId && activeExam.questions[0]?.id === q.id);
-                      return (
-                        <div
-                          key={q.id}
-                          className={`p-3.5 rounded-2xl border transition-all space-y-1 ${
-                            isEditing
-                              ? "border-[#5B3E96] bg-purple-50/70 shadow-xs"
-                              : "border-slate-200 bg-slate-50/50 hover:bg-slate-100"
-                          }`}
-                        >
-                          <div
-                            className="cursor-pointer"
-                            onClick={() => {
-                              setSchemeEditingQId(q.id);
-                              setSchemeQuestionTitle(q.title);
-                              setSchemeQuestionMaxMarks(String(q.maxMarks));
-                              setSchemeDescriptionText(q.markingDescription || q.markingScheme || "");
-                              setSchemeInstructionsText(q.markingInstructions || "");
-                              setSchemeSuccessMsg(null);
-                            }}
-                          >
-                            <div className="flex items-center justify-between">
-                              <span className="font-bold text-xs text-slate-900 truncate">
-                                Q{q.questionNumber}. {q.title}
-                              </span>
-                              <Badge variant="outline" className="text-[10px] shrink-0 font-mono">
-                                {q.maxMarks} Marks
-                              </Badge>
-                            </div>
-                            <p className="text-[10px] text-slate-500 truncate font-sans">
-                              {q.markingDescription || q.markingScheme || "No scheme description set"}
-                            </p>
-                          </div>
-                          <div className="flex justify-end pt-1">
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-5 px-1.5 text-[10px] text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDeleteConfirmQId(q.id);
-                              }}
-                            >
-                              Delete Question
-                            </Button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="lg:col-span-8 p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
-                  {(() => {
-                    const isNewMode = schemeEditingQId === "new";
-                    const currentQ = activeExam.questions.find(
-                      (q) => q.id === (schemeEditingQId || activeExam.questions[0]?.id)
-                    );
-
-                    const handleSaveScheme = async (e: React.FormEvent) => {
-                      e.preventDefault();
-                      if (!schemeQuestionTitle.trim()) return;
-
-                      try {
-                        setActionError(null);
-                        if (isNewMode) {
-                          await addQuestionsToExam(activeExam.id, [
-                            {
-                              type: "theory",
-                              title: schemeQuestionTitle,
-                              maxMarks: Number(schemeQuestionMaxMarks) || 10,
-                              markingScheme: schemeDescriptionText,
-                              markingDescription: schemeDescriptionText,
-                              markingInstructions: schemeInstructionsText,
-                            },
-                          ]);
-                          setSchemeSuccessMsg("New marking scheme question added successfully!");
-                          setSchemeQuestionTitle("");
-                          setSchemeQuestionMaxMarks("10");
-                          setSchemeDescriptionText("");
-                          setSchemeInstructionsText("");
-                          setSchemeEditingQId(null);
-                        } else if (currentQ) {
-                          await updateQuestionMarkingScheme(activeExam.id, currentQ.id, {
-                            title: schemeQuestionTitle || currentQ.title,
-                            maxMarks: Number(schemeQuestionMaxMarks) || currentQ.maxMarks,
-                            markingDescription: schemeDescriptionText,
-                            markingScheme: schemeDescriptionText,
-                            markingInstructions: schemeInstructionsText,
-                          });
-                          setSchemeSuccessMsg(
-                            `Marking scheme saved for Q${currentQ.questionNumber}! Connected to Marking Engine.`
-                          );
-                        }
-                        setTimeout(() => setSchemeSuccessMsg(null), 4000);
-                      } catch (err: any) {
-                        setActionError(err?.message || "Failed to save marking scheme.");
-                      }
-                    };
-
-                    return (
-                      <form onSubmit={handleSaveScheme} className="space-y-4 text-xs">
-                        <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                          <span className="font-bold text-xs text-slate-900 uppercase tracking-wider">
-                            {isNewMode
-                              ? "Add New Marking Scheme Question"
-                              : `Configure Scheme for Q${currentQ?.questionNumber || 1}`}
-                          </span>
-                          <Badge className="bg-purple-100 text-[#5B3E96] border-none text-[10px] font-bold">
-                            {isNewMode ? "NEW QUESTION" : `Type: ${currentQ?.type?.toUpperCase() || "THEORY"}`}
-                          </Badge>
-                        </div>
-
-                        <div className="space-y-1">
-                          <Label className="font-bold text-slate-800">
-                            1. Question (The exact examination question)
-                          </Label>
-                          <Textarea
-                            rows={2}
-                            value={schemeQuestionTitle}
-                            onChange={(e) => setSchemeQuestionTitle(e.target.value)}
-                            placeholder="Exact examination question text..."
-                            className="bg-white text-xs font-medium"
-                            required
-                          />
-                        </div>
-
-                        <div className="space-y-1">
-                          <Label className="font-bold text-slate-800">
-                            2. Marks (The maximum marks for the question)
-                          </Label>
-                          <Input
-                            type="number"
-                            min={1}
-                            value={schemeQuestionMaxMarks}
-                            onChange={(e) => setSchemeQuestionMaxMarks(e.target.value)}
-                            className="bg-white text-xs font-mono w-36"
-                            required
-                          />
-                        </div>
-
-                        <div className="space-y-1">
-                          <Label className="font-bold text-slate-800">
-                            3. Marking Scheme Description (An explanation of how the question should be assessed)
-                          </Label>
-                          <Textarea
-                            rows={3}
-                            value={schemeDescriptionText}
-                            onChange={(e) => setSchemeDescriptionText(e.target.value)}
-                            placeholder="e.g. Assess integration skills, application of boundary limits, and algebraic accuracy. Award full marks for clear logical steps."
-                            className="bg-white text-xs font-sans"
-                            required
-                          />
-                        </div>
-
-                        <div className="space-y-1">
-                          <Label className="font-bold text-slate-800">
-                            4. Marking Instructions (The step-by-step criteria for awarding marks, including partial credit and mark allocations)
-                          </Label>
-                          <Textarea
-                            rows={5}
-                            value={schemeInstructionsText}
-                            onChange={(e) => setSchemeInstructionsText(e.target.value)}
-                            placeholder={
-                              "e.g. Step 1: Correct formula expansion and integration setup (+3 marks).\n" +
-                              "Step 2: Correct substitution of boundary limits (+3 marks).\n" +
-                              "Step 3: Final simplified answer with units (+4 marks).\n" +
-                              "Partial Credit: Award +2 marks if formula is stated correctly but calculation contains arithmetic error."
-                            }
-                            className="bg-white text-xs font-mono"
-                            required
-                          />
-                        </div>
-
-                        <div className="pt-2 flex justify-end">
-                          <Button
-                            type="submit"
-                            className="bg-[#5B3E96] hover:bg-[#422D70] text-white font-bold text-xs py-2.5 px-6 rounded-xl shadow-xs"
-                          >
-                            {isNewMode ? "Add Question to Marking Scheme" : "Save & Retrieve Scheme for Marking"}
-                          </Button>
-                        </div>
-                      </form>
-                    );
-                  })()}
-                </div>
-              </div>
-            )}
+            <div className="rounded-2xl border bg-white p-5 shadow-sm">
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Marking Schemes</p>
+              <p className="mt-2 text-3xl font-bold text-slate-900">{activeExam.markingSchemes?.length || 0}</p>
+              <p className="mt-1 text-xs text-slate-500">Independent criteria used to mark captured or uploaded scripts.</p>
+              <Button size="sm" variant="outline" className="mt-4 text-xs" onClick={() => setActiveTab("marking_scheme")}>Manage Marking Schemes</Button>
+            </div>
+            <div className="rounded-2xl border bg-white p-5 shadow-sm">
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Candidate Roster</p>
+              <p className="mt-2 text-3xl font-bold text-slate-900">{activeExam.candidates?.length || 0}</p>
+              <p className="mt-1 text-xs text-slate-500">Candidates registered for this examination.</p>
+              <Button size="sm" variant="outline" className="mt-4 text-xs" onClick={() => setCandidateDialogOpen(true)}>Import Candidates</Button>
+            </div>
           </div>
 
           {/* LOWER SECTION: CANDIDATE ROSTER & STAFF MANAGEMENT */}
@@ -809,6 +507,264 @@ export default function ExamManagement() {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* CANDIDATE QUESTION SETUP — these questions are printed/exported, never scheme records. */}
+      {activeExam && activeTab === "set_questions" && (
+        <div className="grid gap-6 xl:grid-cols-12 text-left">
+          <section className="xl:col-span-7 rounded-3xl border bg-white p-6 shadow-sm space-y-5">
+            <div className="border-b pb-3">
+              <h3 className="font-serif text-lg font-bold text-slate-900">Examination Paper Questions</h3>
+              <p className="mt-1 text-xs text-slate-500">Create the questions candidates see on exported papers. Answer keys and marking guidance are saved separately in the Marking Scheme tab.</p>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex gap-2">
+                <Button type="button" variant={qType === "objective" ? "default" : "outline"} size="sm" onClick={() => setQType("objective")} className={qType === "objective" ? "bg-[#5B3E96] text-white" : ""}>Objective</Button>
+                <Button type="button" variant={qType === "theory" ? "default" : "outline"} size="sm" onClick={() => setQType("theory")} className={qType === "theory" ? "bg-[#5B3E96] text-white" : ""}>Theory</Button>
+              </div>
+              <Badge variant="outline">{qType === "objective" ? "Multiple-choice question" : "Written-response question"}</Badge>
+            </div>
+            <form onSubmit={handleAddQuestion} className="space-y-4">
+              <div className="space-y-1">
+                <Label className="text-xs font-bold">Question Text</Label>
+                <Textarea rows={3} value={qTitle} onChange={(e) => setQTitle(e.target.value)} placeholder="Enter the question candidates must answer…" required className="text-sm" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold">Maximum Marks</Label>
+                <Input type="number" min={1} value={qMaxMarks} onChange={(e) => setQMaxMarks(e.target.value)} required className="text-xs" />
+              </div>
+              {qType === "objective" ? (
+                <div className="space-y-2 rounded-2xl border bg-slate-50 p-4">
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-900">Answer Options</h4>
+                    <p className="text-[11px] text-slate-500">Only option labels and text are printed. The correct answer belongs in the separate marking scheme.</p>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-bold">Option Label Style</Label>
+                    <select value={optStyle} onChange={(e) => setOptStyle(e.target.value as OptionStyle)} className="w-full rounded-md border bg-background px-3 py-2 text-xs">
+                      <option value="alpha">A, B, C, D</option>
+                      <option value="numeric">1, 2, 3, 4</option>
+                      <option value="roman">i, ii, iii, iv</option>
+                    </select>
+                  </div>
+                  {objOptions.map((option, index) => (
+                    <div key={option.id} className="flex items-center gap-2">
+                      <Badge variant="outline" className="min-w-8 justify-center">{optionKey(index, optStyle)}</Badge>
+                      <Input value={option.text} onChange={(e) => setObjOptions((prev) => prev.map((item) => item.id === option.id ? { ...item, text: e.target.value } : item))} placeholder={`Option ${optionKey(index, optStyle)}`} className="text-xs" />
+                      {objOptions.length > 2 && <Button type="button" size="sm" variant="ghost" className="text-rose-600" onClick={() => setObjOptions((prev) => prev.filter((item) => item.id !== option.id))}>Remove</Button>}
+                    </div>
+                  ))}
+                  <Button type="button" size="sm" variant="outline" onClick={() => setObjOptions((prev) => [...prev, { id: `o${Date.now()}`, text: "" }])}>+ Add Option</Button>
+                  <Textarea rows={2} value={objInstructions} onChange={(e) => setObjInstructions(e.target.value)} placeholder="Instructions printed above objective questions" className="text-xs" />
+                </div>
+              ) : (
+                <div className="space-y-2 rounded-2xl border bg-slate-50 p-4">
+                  <Label className="text-xs font-bold">Sub-questions / parts (one per line)</Label>
+                  <Textarea rows={5} value={subQText} onChange={(e) => setSubQText(e.target.value)} placeholder={"(a) First part (2 marks)\n(b) Second part (8 marks)"} className="text-xs font-mono" />
+                  <Textarea rows={2} value={theoryInstructions} onChange={(e) => setTheoryInstructions(e.target.value)} placeholder="Candidate instructions printed with theory questions" className="text-xs" />
+                </div>
+              )}
+              <div className="flex justify-end">
+                <Button type="submit" className="bg-[#5B3E96] text-white font-bold text-xs">Save Paper Question</Button>
+              </div>
+            </form>
+          </section>
+          <section className="xl:col-span-5 rounded-3xl border bg-white p-6 shadow-sm space-y-4">
+            <div className="border-b pb-3">
+              <h3 className="font-serif text-lg font-bold text-slate-900">Saved Paper Questions ({activeExam.questions.length})</h3>
+              <p className="mt-1 text-xs text-slate-500">This list controls the content exported for candidates.</p>
+            </div>
+            {activeExam.questions.length === 0 ? (
+              <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-slate-500">
+                <FileSpreadsheet className="mx-auto mb-3 h-8 w-8 text-slate-400" />
+                No paper questions have been added yet. Choose Objective or Theory and enter the first question.
+              </div>
+            ) : (
+              <div className="max-h-[720px] space-y-3 overflow-y-auto pr-1">
+                {activeExam.questions.map((question, index) => (
+                  <div key={question.id} className="rounded-2xl border p-4 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Question {question.questionNumber || index + 1} · {question.type || "theory"}</p>
+                        <p className="mt-1 whitespace-pre-wrap text-sm font-semibold text-slate-900">{question.title}</p>
+                      </div>
+                      <Badge variant="outline" className="shrink-0">{question.maxMarks} marks</Badge>
+                    </div>
+                    {question.type === "objective" && (
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {(question.options || []).map((option) => <p key={option.key} className="rounded-lg bg-slate-50 p-2 text-xs"><strong>{option.key}.</strong> {option.text}</p>)}
+                      </div>
+                    )}
+                    {question.type === "theory" && (question.subQuestions || []).length > 0 && (
+                      <div className="space-y-1 text-xs text-slate-600">
+                        {(question.subQuestions || []).map((part) => <p key={part.id}>{part.label} {part.text} ({part.maxMarks} marks)</p>)}
+                      </div>
+                    )}
+                    <div className="flex justify-end">
+                      <Button type="button" size="sm" variant="ghost" className="text-xs text-rose-600" onClick={() => setDeleteConfirmQId(question.id)}>Delete Question</Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* INDEPENDENT MARKING SCHEME WORKSPACE — never writes to candidate paper questions. */}
+      {activeExam && activeTab === "marking_scheme" && (
+        <div className="grid gap-6 xl:grid-cols-12 text-left">
+          <section className="xl:col-span-5 rounded-3xl border bg-white p-6 shadow-sm space-y-4">
+            <div className="border-b pb-3">
+              <h3 className="font-serif text-lg font-bold text-slate-900">Saved Marking Schemes ({activeExam.markingSchemes?.length || 0})</h3>
+              <p className="mt-1 text-xs text-slate-500">These records guide marking of captured or uploaded answer scripts. Editing them does not change the printed question paper.</p>
+              <Button type="button" size="sm" className="mt-3 bg-[#5B3E96] text-white" onClick={() => {
+                setSchemeEditingQId("new");
+                setSchemeQuestionTitle("");
+                setSchemeQuestionLabel(String((activeExam.markingSchemes?.length || 0) + 1));
+                setSchemeQuestionType("theory");
+                setSchemeQuestionMaxMarks("10");
+                setSchemeDescriptionText("");
+                setSchemeInstructionsText("");
+                setSchemeCorrectOption("A");
+                setSchemeOptionsText("");
+                setSchemeRubricsText("");
+                setSchemeSuccessMsg(null);
+              }}>+ Add Marking Scheme</Button>
+            </div>
+            {schemeSuccessMsg && <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">{schemeSuccessMsg}</p>}
+            {(activeExam.markingSchemes || []).length === 0 ? (
+              <div className="rounded-2xl border border-dashed p-7 text-center text-sm text-slate-500">
+                No marking schemes have been saved. Add a scheme here independently of the candidate question paper.
+              </div>
+            ) : (
+              <div className="max-h-[660px] space-y-2 overflow-y-auto pr-1">
+                {(activeExam.markingSchemes || []).map((scheme) => (
+                  <div key={scheme.id} className={`rounded-2xl border p-3.5 ${schemeEditingQId === scheme.id ? "border-[#5B3E96] bg-purple-50" : "bg-white"}`}>
+                    <button type="button" className="w-full text-left" onClick={() => setSchemeEditingQId(scheme.id)}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase text-slate-500">Question {scheme.questionLabel} · {scheme.type}</p>
+                          <p className="mt-1 text-sm font-semibold text-slate-900">{scheme.title}</p>
+                        </div>
+                        <Badge variant="outline">{scheme.maxMarks} marks</Badge>
+                      </div>
+                      <p className="mt-2 whitespace-pre-wrap text-xs text-slate-600">{scheme.markingDescription || scheme.markingScheme || "No description saved."}</p>
+                    </button>
+                    <div className="flex justify-end pt-2">
+                      <Button type="button" size="sm" variant="ghost" className="text-xs text-rose-600" onClick={async () => {
+                        try {
+                          setActionError(null);
+                          await deleteMarkingSchemeFromExam(activeExam.id, scheme.id);
+                          if (schemeEditingQId === scheme.id) setSchemeEditingQId("new");
+                          setSchemeSuccessMsg("Marking scheme deleted.");
+                        } catch (error: any) { setActionError(error?.message || "The marking scheme could not be deleted."); }
+                      }}>Delete Scheme</Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+          <section className="xl:col-span-7 rounded-3xl border bg-white p-6 shadow-sm space-y-5">
+            <div className="border-b pb-3">
+              <h3 className="font-serif text-lg font-bold text-slate-900">{schemeEditingQId && schemeEditingQId !== "new" ? "Edit Marking Scheme" : "Create Marking Scheme"}</h3>
+              <p className="mt-1 text-xs text-slate-500">Use the question number/label to keep the scheme organized. This is an independent marking record, not a printable paper question.</p>
+            </div>
+            <form onSubmit={async (e) => {
+              e.preventDefault();
+              if (!schemeQuestionTitle.trim()) { setActionError("Enter a question reference or title for this marking scheme."); return; }
+              const maxMarks = Number(schemeQuestionMaxMarks);
+              if (!Number.isFinite(maxMarks) || maxMarks <= 0) { setActionError("Maximum marks must be greater than zero."); return; }
+              const options = schemeOptionsText.split("\n").map((line) => line.trim()).filter(Boolean).map((line, index) => {
+                const match = line.match(/^([A-Za-z0-9]+)[.)\-:]?\s+(.*)$/);
+                return match ? { key: match[1].toUpperCase(), text: match[2].trim() } : { key: optionKey(index, "alpha"), text: line };
+              });
+              const payload: Omit<ExamMarkingScheme, "id" | "examId"> = {
+                questionLabel: schemeQuestionLabel.trim() || String((activeExam.markingSchemes?.length || 0) + 1),
+                type: schemeQuestionType,
+                title: schemeQuestionTitle.trim(),
+                maxMarks,
+                markingScheme: schemeDescriptionText.trim(),
+                markingDescription: schemeDescriptionText.trim(),
+                markingInstructions: schemeInstructionsText.trim(),
+                rubrics: schemeRubricsText.split("\n").map((line) => line.trim()).filter(Boolean),
+                options: schemeQuestionType === "objective" ? options : undefined,
+                correctOption: schemeQuestionType === "objective" ? schemeCorrectOption.trim().toUpperCase() : undefined,
+              };
+              try {
+                setActionError(null);
+                if (schemeEditingQId && schemeEditingQId !== "new" && (activeExam.markingSchemes || []).some((scheme) => scheme.id === schemeEditingQId)) {
+                  await updateMarkingScheme(activeExam.id, schemeEditingQId, payload);
+                  setSchemeSuccessMsg("Marking scheme saved. It remains separate from the candidate paper.");
+                } else {
+                  await addMarkingSchemeToExam(activeExam.id, payload);
+                  setSchemeSuccessMsg("Marking scheme added and saved for script marking.");
+                }
+                setSchemeEditingQId("new");
+                setSchemeQuestionTitle("");
+                setSchemeQuestionLabel(String((activeExam.markingSchemes?.length || 0) + 2));
+                setSchemeQuestionType("theory");
+                setSchemeQuestionMaxMarks("10");
+                setSchemeDescriptionText("");
+                setSchemeInstructionsText("");
+                setSchemeCorrectOption("A");
+                setSchemeOptionsText("");
+                setSchemeRubricsText("");
+              } catch (error: any) { setActionError(error?.message || "The marking scheme could not be saved."); }
+            }} className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label className="text-xs font-bold">Question Number / Label</Label>
+                  <Input value={schemeQuestionLabel} onChange={(e) => setSchemeQuestionLabel(e.target.value)} placeholder="e.g. 1, 2(a), Section B-1" required className="text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs font-bold">Scheme Type</Label>
+                  <select value={schemeQuestionType} onChange={(e) => setSchemeQuestionType(e.target.value as "objective" | "theory")} className="w-full rounded-md border bg-background px-3 py-2 text-xs">
+                    <option value="objective">Objective</option>
+                    <option value="theory">Theory</option>
+                  </select>
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold">Question Reference / Title</Label>
+                <Textarea rows={2} value={schemeQuestionTitle} onChange={(e) => setSchemeQuestionTitle(e.target.value)} placeholder="Question text or a clear reference for the marker…" required className="text-sm" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold">Maximum Marks</Label>
+                <Input type="number" min={1} value={schemeQuestionMaxMarks} onChange={(e) => setSchemeQuestionMaxMarks(e.target.value)} required className="text-xs" />
+              </div>
+              {schemeQuestionType === "objective" && (
+                <div className="space-y-3 rounded-2xl border bg-slate-50 p-4">
+                  <div className="space-y-1">
+                    <Label className="text-xs font-bold">Correct Option Key</Label>
+                    <Input value={schemeCorrectOption} onChange={(e) => setSchemeCorrectOption(e.target.value)} placeholder="A" required className="text-xs" />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-bold">Option Reference (one per line; optional)</Label>
+                    <Textarea rows={3} value={schemeOptionsText} onChange={(e) => setSchemeOptionsText(e.target.value)} placeholder={"A. First option\nB. Second option\nC. Third option\nD. Fourth option"} className="text-xs font-mono" />
+                  </div>
+                </div>
+              )}
+              <div className="space-y-1">
+                <Label className="text-xs font-bold">Marking Scheme Description</Label>
+                <Textarea rows={3} value={schemeDescriptionText} onChange={(e) => setSchemeDescriptionText(e.target.value)} placeholder="Explain the correct response or assessment criteria." className="text-xs" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold">Marking Instructions / Step Marks</Label>
+                <Textarea rows={4} value={schemeInstructionsText} onChange={(e) => setSchemeInstructionsText(e.target.value)} placeholder={"Step 1: Correct formula (2 marks)\nStep 2: Correct substitution (3 marks)\nStep 3: Final answer (5 marks)"} className="text-xs font-mono" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold">Rubric Criteria (one per line, optional)</Label>
+                <Textarea rows={3} value={schemeRubricsText} onChange={(e) => setSchemeRubricsText(e.target.value)} placeholder={"Correct method (2 marks)\nAccurate working (3 marks)\nCorrect final answer (5 marks)"} className="text-xs" />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setSchemeEditingQId("new")}>Clear Form</Button>
+                <Button type="submit" className="bg-[#5B3E96] text-white font-bold text-xs">Save Marking Scheme</Button>
+              </div>
+            </form>
+          </section>
         </div>
       )}
 
@@ -910,68 +866,6 @@ export default function ExamManagement() {
             />
             <Button type="submit" className="w-full bg-[#5B3E96] text-white font-bold text-xs py-3 rounded-xl">
               Import Candidates & Generate QR Codes
-            </Button>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* DIALOG 3: ADD QUESTION */}
-      <Dialog open={questionDialogOpen} onOpenChange={setQuestionDialogOpen}>
-        <DialogContent className="sm:max-w-md bg-white p-6 rounded-3xl text-left">
-          <DialogHeader>
-            <DialogTitle className="font-serif text-lg font-bold">Define Question & Rubric</DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
-              Specify maximum marks and rubric constraints for DIPA-matched scheme evaluation.
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleAddQuestion} className="space-y-3 pt-2">
-            <div className="space-y-1">
-              <Label className="text-xs font-bold">Question Title / Topic</Label>
-              <Input
-                placeholder="e.g. Quadratic Equation Roots"
-                value={qTitle}
-                onChange={(e) => setQTitle(e.target.value)}
-                className="text-xs"
-                required
-              />
-            </div>
-
-            <div className="space-y-1">
-              <Label className="text-xs font-bold">Maximum Marks</Label>
-              <Input
-                type="number"
-                value={qMaxMarks}
-                onChange={(e) => setQMaxMarks(e.target.value)}
-                className="text-xs font-mono"
-                required
-              />
-            </div>
-
-            <div className="space-y-1">
-              <Label className="text-xs font-bold">Marking Scheme Instructions</Label>
-              <Textarea
-                rows={3}
-                placeholder="Detail breakdown of marks..."
-                value={qScheme}
-                onChange={(e) => setQScheme(e.target.value)}
-                className="text-xs"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <Label className="text-xs font-bold">Rubric Constraints (One per line)</Label>
-              <Textarea
-                rows={3}
-                placeholder="Correct expansion (2 marks)&#10;Correct roots (4 marks)"
-                value={qRubrics}
-                onChange={(e) => setQRubrics(e.target.value)}
-                className="text-xs font-mono"
-              />
-            </div>
-
-            <Button type="submit" className="w-full bg-[#5B3E96] text-white font-bold text-xs py-3 rounded-xl">
-              Save Question Rubric
             </Button>
           </form>
         </DialogContent>
