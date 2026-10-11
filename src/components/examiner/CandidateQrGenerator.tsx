@@ -89,7 +89,7 @@ export function CandidateQrGenerator({
     setExamType(paperConfig?.examType || examination?.examType || "Mock Examination");
     setExamDate(paperConfig?.examDate || examination?.examDate || new Date().toISOString().split("T")[0]);
     setIncludeCoverPage(paperConfig?.includeCoverPage ?? true);
-    setHeaderText(paperConfig?.headerText || `${paperConfig?.schoolName || schoolName} — ${paperConfig?.examTitle || examName}`);
+    setHeaderText(paperConfig?.headerText || `${paperConfig?.schoolName || "Adesua Academy"} — ${paperConfig?.examTitle || examName}`);
     setFooterText(paperConfig?.footerText || "Confidential — Adesua");
     setIncludePageNumbers(paperConfig?.includePageNumbers ?? true);
     setGeneralInstructions(paperConfig?.instructions?.join("\n") ||
