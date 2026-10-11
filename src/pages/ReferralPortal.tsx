@@ -42,6 +42,7 @@ import {
   Award,
   Moon,
   Sun,
+  Globe,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -52,13 +53,21 @@ import {
   type WithdrawalRecord,
   captureReferralParam,
   getOrCreateReferrerForUser,
+  getCurrencyForCountry,
+  getPayoutThresholdsForCurrency,
+  PAYSTACK_SUPPORTED_CURRENCIES,
 } from "@/lib/referral";
+import { detectBillingCountry } from "@/lib/paystack";
 import { useApp } from "@/lib/store";
 import { useDashboardTheme } from "@/hooks/useDashboardTheme";
 
 export default function ReferralPortal() {
   const { theme, toggleTheme, isDark } = useDashboardTheme("referral");
   const activeUser = useApp((s) => s.user);
+
+  // User location & currency resolution
+  const [userCountry, setUserCountry] = useState<string>("GH");
+  const [selectedPayoutCountry, setSelectedPayoutCountry] = useState<string>("GH");
 
   // Referrer Auth state (Dedicated Session for Partners, Teachers, Affiliates, Students)
   const [referrer, setReferrer] = useState<ReferrerProfile | null>(() => {
@@ -133,8 +142,17 @@ export default function ReferralPortal() {
   const [withdrawAmount, setWithdrawAmount] = useState("");
   const [requestingWithdraw, setRequestingWithdraw] = useState(false);
 
+  const activeCurrency = payoutDetails?.currency || getCurrencyForCountry(selectedPayoutCountry || userCountry);
+  const payoutThresholds = getPayoutThresholdsForCurrency(activeCurrency);
+
   useEffect(() => {
     captureReferralParam();
+    detectBillingCountry().then((c) => {
+      if (c) {
+        setUserCountry(c);
+        setSelectedPayoutCountry(c);
+      }
+    });
   }, []);
 
   // Auto-authenticate active Adesua user if no standalone referrer session exists
@@ -161,11 +179,12 @@ export default function ReferralPortal() {
           if (parsed.account_number) setPayoutNumber(parsed.account_number);
           if (parsed.bank_or_network_code) setPayoutBankOrNetworkCode(parsed.bank_or_network_code);
           if (parsed.bank_or_network_name) setPayoutBankOrNetworkName(parsed.bank_or_network_name);
+          if (parsed.country) setSelectedPayoutCountry(parsed.country);
         }
       } catch {}
 
       fetchDashboardData(referrer.id);
-      fetchPaystackChannels();
+      fetchPaystackChannels(selectedPayoutCountry || userCountry);
 
       // Real-time metric updates polling every 10 seconds
       const timer = setInterval(() => {
@@ -213,6 +232,7 @@ export default function ReferralPortal() {
         setPayoutNumber(res.payout_details.account_number);
         setPayoutBankOrNetworkCode(res.payout_details.bank_or_network_code);
         setPayoutBankOrNetworkName(res.payout_details.bank_or_network_name);
+        if (res.payout_details.country) setSelectedPayoutCountry(res.payout_details.country);
         try {
           localStorage.setItem(`adesua_referrer_payout_${refId}`, JSON.stringify(res.payout_details));
         } catch {}
@@ -224,9 +244,13 @@ export default function ReferralPortal() {
     }
   };
 
-  const fetchPaystackChannels = async () => {
+  const fetchPaystackChannels = async (countryCode?: string) => {
     try {
-      const res = await callReferralApi("get-paystack-channels");
+      const targetCountry = countryCode || selectedPayoutCountry || userCountry;
+      const res = await callReferralApi("get-paystack-channels", {
+        country: targetCountry,
+        currency: getCurrencyForCountry(targetCountry),
+      });
       if (res.mobile_money_networks && res.mobile_money_networks.length > 0) {
         setMomoNetworks(res.mobile_money_networks);
       }
@@ -249,6 +273,7 @@ export default function ReferralPortal() {
         full_name: regFullName,
         phone_number: regPhone,
         password: regPassword,
+        country: userCountry,
       });
 
       setBusy(false);
@@ -300,7 +325,7 @@ export default function ReferralPortal() {
         publicKey: {
           challenge,
           userVerification: "preferred",
-          timeout: 15000, // Fast 15s timeout
+          timeout: 15000,
         },
       })) as PublicKeyCredential;
 
@@ -347,7 +372,7 @@ export default function ReferralPortal() {
           authenticatorSelection: {
             userVerification: "preferred",
           },
-          timeout: 15000, // Fast 15s timeout
+          timeout: 15000,
         },
       })) as PublicKeyCredential;
 
@@ -384,6 +409,7 @@ export default function ReferralPortal() {
         : bankList.find((b) => b.code === payoutBankOrNetworkCode);
 
     const netName = selectedObj?.name || payoutBankOrNetworkName || payoutBankOrNetworkCode;
+    const targetCurrency = getCurrencyForCountry(selectedPayoutCountry);
 
     const fallbackDetails: PayoutDetails = {
       payout_type: payoutType,
@@ -391,12 +417,16 @@ export default function ReferralPortal() {
       account_number: payoutNumber.trim(),
       bank_or_network_code: payoutBankOrNetworkCode,
       bank_or_network_name: netName,
+      country: selectedPayoutCountry,
+      currency: targetCurrency,
       is_verified: true,
     };
 
     try {
       const res = await callReferralApi("save-payout-details", {
         referrer_id: referrer?.id,
+        country: selectedPayoutCountry,
+        currency: targetCurrency,
         payout_type: payoutType,
         account_name: payoutName.trim(),
         account_number: payoutNumber.trim(),
@@ -445,11 +475,17 @@ export default function ReferralPortal() {
       return;
     }
 
+    if (amt < payoutThresholds.min) {
+      toast.error(`Minimum withdrawal request for ${activeCurrency} is ${payoutThresholds.min}.`);
+      return;
+    }
+
     setRequestingWithdraw(true);
     try {
       const res = await callReferralApi("request-withdrawal", {
         referrer_id: referrer?.id,
         amount: amt,
+        currency: activeCurrency,
       });
 
       setRequestingWithdraw(false);
@@ -560,14 +596,14 @@ export default function ReferralPortal() {
                   Earn <span className="text-amber-400">10% Commission</span> on Every Learner Subscription
                 </h1>
                 <p className="text-slate-200 text-sm md:text-base leading-relaxed">
-                  Partner with Adesua to empower students across Africa while earning lifetime referral rewards. Receive instant, automated payouts directly to your Mobile Money or Ghanaian Bank Account via Paystack Transfers.
+                  Partner with Adesua to empower students across Africa while earning lifetime referral rewards. Receive instant, automated payouts directly to your Mobile Money or Bank Account via Paystack Transfers across supported currencies, with USD fallback worldwide.
                 </p>
                 <div className="pt-2 flex flex-wrap gap-4 items-center text-xs text-amber-200 font-semibold">
                   <span className="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-full">
                     <CheckCircle2 className="h-4 w-4 text-emerald-400" /> Instant Paystack Transfers
                   </span>
                   <span className="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-full">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400" /> MoMo (MTN, Telecel, AirtelTigo)
+                    <Globe className="h-4 w-4 text-emerald-400" /> Location-Based Currency (GHS, NGN, KES, ZAR, EGP, USD)
                   </span>
                   <span className="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-full">
                     <CheckCircle2 className="h-4 w-4 text-emerald-400" /> Transparent Real-time Ledger
@@ -598,7 +634,7 @@ export default function ReferralPortal() {
                   <CardTitle className="text-base font-bold">Learners Subscribe</CardTitle>
                 </CardHeader>
                 <CardContent className="text-xs text-slate-600 leading-relaxed">
-                  When learners register via your link and pay for basic, growth, or pro subscriptions, your 10% commission is immediately credited.
+                  When learners register via your link and pay for basic, growth, or pro subscriptions, your 10% commission is immediately credited in your location currency.
                 </CardContent>
               </Card>
 
@@ -610,7 +646,7 @@ export default function ReferralPortal() {
                   <CardTitle className="text-base font-bold">Withdraw to MoMo or Bank</CardTitle>
                 </CardHeader>
                 <CardContent className="text-xs text-slate-600 leading-relaxed">
-                  Request payout whenever you want. Paystack Transfers sends money directly to your verified Mobile Money or Ghanaian bank account.
+                  Request payout whenever you want. Paystack Transfers sends money directly to your verified Mobile Money, bank account, or USD account.
                 </CardContent>
               </Card>
             </div>
@@ -757,6 +793,9 @@ export default function ReferralPortal() {
                     <Badge className="bg-emerald-500 text-white text-[10px] font-bold">
                       Verified Referrer
                     </Badge>
+                    <Badge className="bg-purple-500/30 text-purple-200 border-purple-400/40 text-[10px] font-bold">
+                      {activeCurrency}
+                    </Badge>
                   </div>
                   <p className="text-xs text-slate-300 mt-1">
                     Phone: {referrer.phone_number.slice(0, 4)}***{referrer.phone_number.slice(-3)} (Private)
@@ -846,7 +885,7 @@ export default function ReferralPortal() {
                 </CardHeader>
                 <CardContent className="space-y-2">
                   <div className="text-xl md:text-2xl font-extrabold text-emerald-950 font-serif">
-                    GHS {referrer.available_balance.toFixed(2)}
+                    {activeCurrency} {referrer.available_balance.toFixed(2)}
                   </div>
                   <Button
                     size="sm"
@@ -897,7 +936,7 @@ export default function ReferralPortal() {
                 </CardHeader>
                 <CardContent>
                   <div className="text-xl md:text-2xl font-extrabold text-amber-950 font-serif">
-                    GHS {referrer.pending_balance.toFixed(2)}
+                    {activeCurrency} {referrer.pending_balance.toFixed(2)}
                   </div>
                   <p className="text-[10px] text-amber-800 font-medium mt-1">Settling transactions</p>
                 </CardContent>
@@ -912,7 +951,7 @@ export default function ReferralPortal() {
                 </CardHeader>
                 <CardContent>
                   <div className="text-xl md:text-2xl font-extrabold text-slate-900 font-serif">
-                    GHS {referrer.total_earned.toFixed(2)}
+                    {activeCurrency} {referrer.total_earned.toFixed(2)}
                   </div>
                   <p className="text-[10px] text-slate-600 font-medium mt-1">10% qualifying commissions</p>
                 </CardContent>
@@ -927,9 +966,9 @@ export default function ReferralPortal() {
                 </CardHeader>
                 <CardContent>
                   <div className="text-xl md:text-2xl font-extrabold text-slate-900 font-serif">
-                    GHS {referrer.total_paid_out.toFixed(2)}
+                    {activeCurrency} {referrer.total_paid_out.toFixed(2)}
                   </div>
-                  <p className="text-[10px] text-slate-500 font-medium mt-1">Paystack MoMo & Bank payouts</p>
+                  <p className="text-[10px] text-slate-500 font-medium mt-1">Paystack MoMo, Bank & USD payouts</p>
                 </CardContent>
               </Card>
             </div>
@@ -951,14 +990,17 @@ export default function ReferralPortal() {
                     </h3>
                     <p className="text-xs text-slate-500">
                       {payoutDetails
-                        ? `${payoutDetails.account_name} (${payoutDetails.account_number})`
-                        : "Add your Mobile Money or Ghanaian Bank details to enable instant withdrawals."}
+                        ? `${payoutDetails.account_name} (${payoutDetails.account_number}) — Currency: ${activeCurrency}`
+                        : "Add your Mobile Money, Bank, or USD account details to enable instant withdrawals."}
                     </p>
                   </div>
                 </div>
 
                 <Button
-                  onClick={() => setPayoutModalOpen(true)}
+                  onClick={() => {
+                    setPayoutModalOpen(true);
+                    fetchPaystackChannels(selectedPayoutCountry);
+                  }}
                   variant={payoutDetails ? "outline" : "default"}
                   className={
                     payoutDetails
@@ -1014,7 +1056,7 @@ export default function ReferralPortal() {
                                 {c.commission_reference || `COM-${c.id.slice(0, 8)}`}
                               </td>
                               <td className="py-3 px-4 font-extrabold text-emerald-700 text-sm">
-                                +{c.currency || "GHS"} {Number(c.commission_amount || 0).toFixed(2)}
+                                +{c.currency || activeCurrency} {Number(c.commission_amount || 0).toFixed(2)}
                               </td>
                               <td className="py-3 px-4">
                                 <Badge
@@ -1072,7 +1114,7 @@ export default function ReferralPortal() {
                                 {w.bank_or_network_name} - {w.account_name} ({w.account_number})
                               </td>
                               <td className="py-3 px-4 font-extrabold text-slate-900">
-                                GHS {w.amount.toFixed(2)}
+                                {w.currency || activeCurrency} {w.amount.toFixed(2)}
                               </td>
                               <td className="py-3 px-4">
                                 <Badge
@@ -1113,11 +1155,34 @@ export default function ReferralPortal() {
               <Building2 className="h-5 w-5 text-[#5B3E96]" /> Setup Payout Destination
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-500">
-              Configure your verified Mobile Money or Ghanaian Bank details. This creates a secure Paystack Transfer Recipient.
+              Configure your verified Mobile Money, Bank, or USD account details. This creates a secure Paystack Transfer Recipient.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleSavePayoutDetails} className="space-y-4 pt-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold">Payout Country / Currency Location</Label>
+              <Select
+                value={selectedPayoutCountry}
+                onValueChange={(v) => {
+                  setSelectedPayoutCountry(v);
+                  setPayoutBankOrNetworkCode("");
+                  fetchPaystackChannels(v);
+                }}
+              >
+                <SelectTrigger className="h-10 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(PAYSTACK_SUPPORTED_CURRENCIES).map(([cCode, item]) => (
+                    <SelectItem key={cCode} value={cCode}>
+                      {item.name} ({item.code})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
             <div className="space-y-1.5">
               <Label className="text-xs font-bold">Payout Method Type</Label>
               <Select
@@ -1131,8 +1196,8 @@ export default function ReferralPortal() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="mobile_money">Mobile Money (Primary / Default)</SelectItem>
-                  <SelectItem value="bank">Ghanaian Bank Account</SelectItem>
+                  <SelectItem value="mobile_money">Mobile Money / Digital Wallet</SelectItem>
+                  <SelectItem value="bank">Bank Account</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -1151,7 +1216,7 @@ export default function ReferralPortal() {
             {payoutType === "mobile_money" ? (
               <>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold">Mobile Money Network *</Label>
+                  <Label className="text-xs font-bold">Mobile Money Network / Wallet Provider *</Label>
                   <Select
                     value={payoutBankOrNetworkCode}
                     onValueChange={(v) => {
@@ -1161,7 +1226,7 @@ export default function ReferralPortal() {
                     }}
                   >
                     <SelectTrigger className="h-10 text-xs">
-                      <SelectValue placeholder="Select network" />
+                      <SelectValue placeholder="Select network or wallet" />
                     </SelectTrigger>
                     <SelectContent>
                       {momoNetworks.map((net) => (
@@ -1174,12 +1239,12 @@ export default function ReferralPortal() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold">Mobile Money Phone Number *</Label>
+                  <Label className="text-xs font-bold">Mobile Money Number / Wallet ID *</Label>
                   <Input
-                    type="tel"
+                    type="text"
                     value={payoutNumber}
                     onChange={(e) => setPayoutNumber(e.target.value)}
-                    placeholder="e.g. 0241234567"
+                    placeholder="e.g. Phone number or Account ID"
                     className="h-10 text-xs"
                     required
                   />
@@ -1188,7 +1253,7 @@ export default function ReferralPortal() {
             ) : (
               <>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold">Select Ghanaian Bank *</Label>
+                  <Label className="text-xs font-bold">Select Bank / Financial Institution *</Label>
                   <Select
                     value={payoutBankOrNetworkCode}
                     onValueChange={(v) => {
@@ -1211,11 +1276,11 @@ export default function ReferralPortal() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold">Bank Account Number *</Label>
+                  <Label className="text-xs font-bold">Bank Account Number / IBAN *</Label>
                   <Input
                     value={payoutNumber}
                     onChange={(e) => setPayoutNumber(e.target.value)}
-                    placeholder="e.g. 100293848123"
+                    placeholder="e.g. Account number or IBAN"
                     className="h-10 text-xs"
                     required
                   />
@@ -1254,7 +1319,7 @@ export default function ReferralPortal() {
                 Available for Payout
               </span>
               <div className="text-2xl font-extrabold text-emerald-950 font-serif">
-                GHS {referrer?.available_balance.toFixed(2) || "0.00"}
+                {activeCurrency} {referrer?.available_balance.toFixed(2) || "0.00"}
               </div>
             </div>
 
@@ -1264,7 +1329,7 @@ export default function ReferralPortal() {
                 <div className="rounded-xl border p-3 bg-slate-50 text-xs space-y-0.5">
                   <p className="font-bold text-slate-900">{payoutDetails.bank_or_network_name}</p>
                   <p className="text-slate-600">
-                    {payoutDetails.account_name} ({payoutDetails.account_number})
+                    {payoutDetails.account_name} ({payoutDetails.account_number}) — Currency: {activeCurrency}
                   </p>
                 </div>
               ) : (
@@ -1276,6 +1341,7 @@ export default function ReferralPortal() {
                     onClick={() => {
                       setWithdrawModalOpen(false);
                       setPayoutModalOpen(true);
+                      fetchPaystackChannels(selectedPayoutCountry);
                     }}
                     className="bg-amber-600 text-white font-bold text-xs h-7"
                   >
@@ -1286,16 +1352,16 @@ export default function ReferralPortal() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="wAmt" className="text-xs font-bold">Enter Amount (GHS) *</Label>
+              <Label htmlFor="wAmt" className="text-xs font-bold">Enter Amount ({activeCurrency}) *</Label>
               <Input
                 id="wAmt"
                 type="number"
                 step="0.01"
-                min="1"
-                max={referrer?.available_balance || 0}
+                min={payoutThresholds.min}
+                max={Math.min(payoutThresholds.max, referrer?.available_balance || 0)}
                 value={withdrawAmount}
                 onChange={(e) => setWithdrawAmount(e.target.value)}
-                placeholder="e.g. 50.00"
+                placeholder={`Min ${payoutThresholds.min} ${activeCurrency}`}
                 className="h-10 text-xs"
                 required
               />

@@ -31,12 +31,12 @@ async function callReferralAdmin(action: string, payload: Record<string, any> = 
   // 1. Attempt Supabase Edge Function call
   try {
     let data = null, error = null;
-      try {
-        const res = await appwrite.functions.createExecution("referral-admin", JSON.stringify({ action, ...payload },));
-        data = res.responseBody ? JSON.parse(res.responseBody) : {};
-      } catch (err: any) {
-        error = err;
-      }
+    try {
+      const res = await appwrite.functions.createExecution("referral-admin", JSON.stringify({ action, ...payload }));
+      data = res.responseBody ? JSON.parse(res.responseBody) : {};
+    } catch (err: any) {
+      error = err;
+    }
     if (!error && data && !data.error) {
       return data;
     }
@@ -106,7 +106,7 @@ async function callReferralAdmin(action: string, payload: Record<string, any> = 
         payment_reference: c.payment_reference,
         qualifying_amount: Number(c.qualifying_amount || 0),
         commission_amount: Number(c.commission_amount || 0),
-        currency: c.currency || "GHS",
+        currency: c.currency || "USD",
         status: String(c.status || "AVAILABLE").toUpperCase(),
         payment_date: c.payment_date || (c as any).created_at,
       })),
@@ -123,7 +123,7 @@ async function callReferralAdmin(action: string, payload: Record<string, any> = 
           available_balance: Number(ref?.available_balance || 0),
           reserved_balance: Number(ref?.reserved_balance || 0),
           amount: Number(w.amount || 0),
-          currency: w.currency || "GHS",
+          currency: w.currency || "USD",
           payout_type: w.payout_type,
           account_name: w.account_name,
           account_number: w.account_number,
@@ -138,7 +138,7 @@ async function callReferralAdmin(action: string, payload: Record<string, any> = 
             payment_reference: c.payment_reference,
             qualifying_amount: Number(c.qualifying_amount || 0),
             commission_amount: Number(c.commission_amount || 0),
-            currency: c.currency || "GHS",
+            currency: c.currency || "USD",
             status: String(c.status || "AVAILABLE").toUpperCase(),
             payment_date: c.payment_date || (c as any).created_at,
           })),
@@ -150,16 +150,16 @@ async function callReferralAdmin(action: string, payload: Record<string, any> = 
   if (action === "reject-payout") {
     const withdrawalId = String(payload.withdrawal_id || "");
     const reason = String(payload.reason || "Rejected by administrator.").trim();
-        let wRecord = null;
+    let wRecord = null;
     try {
       wRecord = await appwrite.getDocument("referral_withdrawals", withdrawalId);
     } catch (e) {}
     if (wRecord) {
       const withdrawAmount = Number(wRecord.amount || 0);
-          let ref = null;
-    try {
-      ref = await appwrite.getDocument("referrers", wRecord.referrer_id);
-    } catch (e) {}
+      let ref = null;
+      try {
+        ref = await appwrite.getDocument("referrers", wRecord.referrer_id);
+      } catch (e) {}
       if (ref) {
         await appwrite.updateDocument("referrers", ref.$id, {
           available_balance: Number(ref.available_balance || 0) + withdrawAmount,
@@ -176,16 +176,16 @@ async function callReferralAdmin(action: string, payload: Record<string, any> = 
 
   if (action === "approve-payout") {
     const withdrawalId = String(payload.withdrawal_id || "");
-        let wRecord = null;
+    let wRecord = null;
     try {
       wRecord = await appwrite.getDocument("referral_withdrawals", withdrawalId);
     } catch (e) {}
     if (wRecord) {
       const withdrawAmount = Number(wRecord.amount || 0);
-          let ref = null;
-    try {
-      ref = await appwrite.getDocument("referrers", wRecord.referrer_id);
-    } catch (e) {}
+      let ref = null;
+      try {
+        ref = await appwrite.getDocument("referrers", wRecord.referrer_id);
+      } catch (e) {}
       if (ref) {
         await appwrite.updateDocument("referrers", ref.$id, {
           reserved_balance: Math.max(0, Number(ref.reserved_balance || 0) - withdrawAmount),
@@ -202,16 +202,16 @@ async function callReferralAdmin(action: string, payload: Record<string, any> = 
 
   if (action === "reverse-commission") {
     const commissionId = String(payload.commission_id || "");
-        let comm = null;
+    let comm = null;
     try {
       comm = await appwrite.getDocument("referral_commissions", commissionId);
     } catch (e) {}
     if (comm) {
       const commAmount = Number(comm.commission_amount || 0);
-          let ref = null;
-    try {
-      ref = await appwrite.getDocument("referrers", comm.referrer_id);
-    } catch (e) {}
+      let ref = null;
+      try {
+        ref = await appwrite.getDocument("referrers", comm.referrer_id);
+      } catch (e) {}
       if (ref) {
         await appwrite.updateDocument("referrers", ref.$id, {
           available_balance: Math.max(0, Number(ref.available_balance || 0) - commAmount),
@@ -269,7 +269,7 @@ export default function AdminReferrals() {
   };
 
   const handleApprovePayout = async (w: any) => {
-    if (!confirm(`Approve payout request of ${w.currency || "GHS"} ${w.amount.toFixed(2)} to ${w.account_name}? This will execute a Paystack transfer.`)) return;
+    if (!confirm(`Approve payout request of ${w.currency || "USD"} ${w.amount.toFixed(2)} to ${w.account_name}? This will execute a Paystack transfer.`)) return;
 
     setBusyMap((prev) => ({ ...prev, [w.id]: true }));
     try {
@@ -315,7 +315,7 @@ export default function AdminReferrals() {
   };
 
   const handleReverseCommission = async (c: any) => {
-    if (!confirm(`Are you sure you want to reverse commission of ${c.currency || "GHS"} ${c.commission_amount.toFixed(2)}?`)) return;
+    if (!confirm(`Are you sure you want to reverse commission of ${c.currency || "USD"} ${c.commission_amount.toFixed(2)}?`)) return;
 
     setBusyMap((prev) => ({ ...prev, [c.id]: true }));
     try {
@@ -355,7 +355,7 @@ export default function AdminReferrals() {
           <div>
             <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Referral Payout Management</h1>
             <p className="text-sm text-slate-500">
-              Review and verify referrer payout requests, audit contributing commissions, and approve Paystack transfers.
+              Review and verify referrer payout requests, audit contributing commissions across supported currencies, and approve Paystack transfers.
             </p>
           </div>
           <Button variant="outline" onClick={loadData} disabled={loading} className="gap-2 self-start sm:self-auto">
@@ -367,11 +367,11 @@ export default function AdminReferrals() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Card className="border shadow-sm">
             <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Network Liability</CardDescription>
-              <CardTitle className="text-2xl font-bold text-slate-900">GHS {(metrics.total_liabilities || 0).toFixed(2)}</CardTitle>
+              <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Network Liabilities</CardDescription>
+              <CardTitle className="text-2xl font-bold text-slate-900">{(metrics.total_liabilities || 0).toFixed(2)}</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-xs text-slate-500">Total accumulated referrer network obligations</p>
+              <p className="text-xs text-slate-500">Total accumulated referrer obligations (Multi-currency ledger)</p>
             </CardContent>
           </Card>
 
@@ -452,7 +452,7 @@ export default function AdminReferrals() {
                             <div className="font-medium text-slate-800">{w.account_name}</div>
                             <div className="text-[11px] text-slate-500">{w.bank_or_network_name} ({w.account_number})</div>
                           </TableCell>
-                          <TableCell className="text-xs font-bold text-slate-900">{w.currency || "GHS"} {w.amount.toFixed(2)}</TableCell>
+                          <TableCell className="text-xs font-bold text-slate-900">{w.currency || "USD"} {w.amount.toFixed(2)}</TableCell>
                           <TableCell>{statusBadge(w.status)}</TableCell>
                           <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-2">
@@ -516,8 +516,8 @@ export default function AdminReferrals() {
                       commissions.map((c) => (
                         <TableRow key={c.id}>
                           <TableCell className="font-mono text-xs font-semibold text-slate-900">{c.payment_reference}</TableCell>
-                          <TableCell className="text-xs text-slate-700">{c.currency || "GHS"} {c.qualifying_amount.toFixed(2)}</TableCell>
-                          <TableCell className="text-xs font-bold text-emerald-700">{c.currency || "GHS"} {c.commission_amount.toFixed(2)}</TableCell>
+                          <TableCell className="text-xs text-slate-700">{c.currency || "USD"} {c.qualifying_amount.toFixed(2)}</TableCell>
+                          <TableCell className="text-xs font-bold text-emerald-700">{c.currency || "USD"} {c.commission_amount.toFixed(2)}</TableCell>
                           <TableCell className="text-xs text-slate-500">{new Date(c.payment_date).toLocaleDateString()}</TableCell>
                           <TableCell>{statusBadge(c.status)}</TableCell>
                           <TableCell className="text-right">
@@ -571,9 +571,9 @@ export default function AdminReferrals() {
                           <div className="text-[11px] text-slate-500">{r.phone_number}</div>
                         </TableCell>
                         <TableCell className="font-mono text-xs font-bold text-purple-700">{r.referral_code}</TableCell>
-                        <TableCell className="text-xs font-bold text-emerald-600">GHS {r.available_balance.toFixed(2)}</TableCell>
-                        <TableCell className="text-xs font-medium text-amber-600">GHS {r.reserved_balance.toFixed(2)}</TableCell>
-                        <TableCell className="text-xs font-semibold text-slate-700">GHS {r.total_paid_out.toFixed(2)}</TableCell>
+                        <TableCell className="text-xs font-bold text-emerald-600">{r.available_balance.toFixed(2)}</TableCell>
+                        <TableCell className="text-xs font-medium text-amber-600">{r.reserved_balance.toFixed(2)}</TableCell>
+                        <TableCell className="text-xs font-semibold text-slate-700">{r.total_paid_out.toFixed(2)}</TableCell>
                         <TableCell>{statusBadge(r.status)}</TableCell>
                       </TableRow>
                     ))}
@@ -608,10 +608,10 @@ export default function AdminReferrals() {
                   <div>
                     <span className="text-[10px] uppercase font-bold text-slate-500 block">Requested Payout</span>
                     <p className="font-extrabold text-emerald-700 text-sm">
-                      {reviewingWithdrawal.currency || "GHS"} {reviewingWithdrawal.amount.toFixed(2)}
+                      {reviewingWithdrawal.currency || "USD"} {reviewingWithdrawal.amount.toFixed(2)}
                     </p>
                     <p className="text-[11px] text-slate-500">
-                      Available Balance: GHS {(reviewingWithdrawal.available_balance || 0).toFixed(2)}
+                      Available Balance: {reviewingWithdrawal.currency || "USD"} {(reviewingWithdrawal.available_balance || 0).toFixed(2)}
                     </p>
                   </div>
                 </div>
@@ -654,8 +654,8 @@ export default function AdminReferrals() {
                           reviewingWithdrawal.contributing_commissions.map((c: any) => (
                             <TableRow key={c.id}>
                               <TableCell className="font-mono text-[11px] py-1.5 font-medium">{c.payment_reference}</TableCell>
-                              <TableCell className="py-1.5 text-slate-700">{c.currency || "GHS"} {c.qualifying_amount.toFixed(2)}</TableCell>
-                              <TableCell className="py-1.5 font-bold text-emerald-700">{c.currency || "GHS"} {c.commission_amount.toFixed(2)}</TableCell>
+                              <TableCell className="py-1.5 text-slate-700">{c.currency || "USD"} {c.qualifying_amount.toFixed(2)}</TableCell>
+                              <TableCell className="py-1.5 font-bold text-emerald-700">{c.currency || "USD"} {c.commission_amount.toFixed(2)}</TableCell>
                               <TableCell className="py-1.5 text-slate-500">{new Date(c.payment_date).toLocaleDateString()}</TableCell>
                               <TableCell className="py-1.5">{statusBadge(c.status)}</TableCell>
                             </TableRow>
@@ -703,7 +703,7 @@ export default function AdminReferrals() {
             <DialogHeader>
               <DialogTitle className="text-base font-bold text-slate-900">Reject Payout Request</DialogTitle>
               <DialogDescription className="text-xs">
-                Rejecting will return GHS {selectedWithdrawal?.amount?.toFixed(2)} back to the referrer's available balance.
+                Rejecting will return {selectedWithdrawal?.currency || "USD"} {selectedWithdrawal?.amount?.toFixed(2)} back to the referrer's available balance.
               </DialogDescription>
             </DialogHeader>
 

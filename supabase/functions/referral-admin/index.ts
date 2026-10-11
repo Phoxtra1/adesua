@@ -91,7 +91,7 @@ Deno.serve(async (req) => {
           payment_reference: c.payment_reference,
           qualifying_amount: Number(c.qualifying_amount || 0),
           commission_amount: Number(c.commission_amount || 0),
-          currency: c.currency || "GHS",
+          currency: c.currency || "USD",
           status: String(c.status || "AVAILABLE").toUpperCase(),
           payment_date: c.payment_date || c.created_at,
         })),
@@ -108,7 +108,7 @@ Deno.serve(async (req) => {
             available_balance: Number(ref?.available_balance || 0),
             reserved_balance: Number(ref?.reserved_balance || 0),
             amount: Number(w.amount || 0),
-            currency: w.currency || "GHS",
+            currency: w.currency || "USD",
             payout_type: w.payout_type,
             account_name: w.account_name,
             account_number: w.account_number,
@@ -123,7 +123,7 @@ Deno.serve(async (req) => {
               payment_reference: c.payment_reference,
               qualifying_amount: Number(c.qualifying_amount || 0),
               commission_amount: Number(c.commission_amount || 0),
-              currency: c.currency || "GHS",
+              currency: c.currency || "USD",
               status: String(c.status || "AVAILABLE").toUpperCase(),
               payment_date: c.payment_date || c.created_at,
             })),
@@ -224,7 +224,7 @@ Deno.serve(async (req) => {
 
       return json({
         status: "success",
-        message: `Payout of ${wRecord.currency || "GHS"} ${withdrawAmount.toFixed(2)} approved & transfer initiated via Paystack!`,
+        message: `Payout of ${wRecord.currency || "USD"} ${withdrawAmount.toFixed(2)} approved & transfer initiated via Paystack!`,
       });
     }
 
@@ -281,7 +281,7 @@ Deno.serve(async (req) => {
 
       return json({
         status: "success",
-        message: `Payout request rejected. Funds (GHS ${withdrawAmount.toFixed(2)}) returned to referrer's available balance.`,
+        message: `Payout request rejected. Funds (${wRecord.currency || "USD"} ${withdrawAmount.toFixed(2)}) returned to referrer's available balance.`,
       });
     }
 
@@ -332,7 +332,7 @@ Deno.serve(async (req) => {
 
       return json({
         status: "success",
-        message: `Commission reversed successfully. GHS ${commAmount.toFixed(2)} deducted from referrer's balance.`,
+        message: `Commission reversed successfully. ${comm.currency || "USD"} ${commAmount.toFixed(2)} deducted from referrer's balance.`,
       });
     }
 

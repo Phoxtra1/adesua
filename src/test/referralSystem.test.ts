@@ -1,4 +1,9 @@
 import { describe, test, expect } from "vitest";
+import {
+  getCurrencyForCountry,
+  getPayoutThresholdsForCurrency,
+  PAYSTACK_SUPPORTED_CURRENCIES,
+} from "@/lib/referral";
 
 // WebCrypto SHA-256 helper used in referral auth
 async function hashPassword(password: string): Promise<string> {
@@ -163,5 +168,51 @@ describe("Referrer Authentication & Real-Time Metrics Test Suite", () => {
     expect(totalReferrers).toBe(2);
     expect(totalAvailable).toBe(450.5);
     expect(totalPaidOut).toBe(150.0);
+  });
+});
+
+describe("Location-Based Paystack Referrer Currency Determination Suite", () => {
+  test("resolves Paystack approved currencies by country location", () => {
+    expect(getCurrencyForCountry("GH")).toBe("GHS");
+    expect(getCurrencyForCountry("NG")).toBe("NGN");
+    expect(getCurrencyForCountry("KE")).toBe("KES");
+    expect(getCurrencyForCountry("ZA")).toBe("ZAR");
+    expect(getCurrencyForCountry("EG")).toBe("EGP");
+  });
+
+  test("falls back to USD for countries Paystack does not support natively for local payouts", () => {
+    expect(getCurrencyForCountry("US")).toBe("USD");
+    expect(getCurrencyForCountry("GB")).toBe("USD");
+    expect(getCurrencyForCountry("CA")).toBe("USD");
+    expect(getCurrencyForCountry("DE")).toBe("USD");
+    expect(getCurrencyForCountry("JP")).toBe("USD");
+    expect(getCurrencyForCountry("AU")).toBe("USD");
+    expect(getCurrencyForCountry("")).toBe("USD");
+    expect(getCurrencyForCountry(undefined)).toBe("USD");
+  });
+
+  test("resolves minimum and maximum payout thresholds per location currency", () => {
+    expect(getPayoutThresholdsForCurrency("GHS")).toEqual({ min: 50, max: 5000 });
+    expect(getPayoutThresholdsForCurrency("NGN")).toEqual({ min: 5000, max: 500000 });
+    expect(getPayoutThresholdsForCurrency("KES")).toEqual({ min: 500, max: 50000 });
+    expect(getPayoutThresholdsForCurrency("ZAR")).toEqual({ min: 100, max: 10000 });
+    expect(getPayoutThresholdsForCurrency("EGP")).toEqual({ min: 250, max: 25000 });
+    expect(getPayoutThresholdsForCurrency("USD")).toEqual({ min: 5, max: 500 });
+  });
+
+  test("validates Paystack transfer recipient type and currency binding", () => {
+    function getRecipientType(payoutType: string, currency: string): string {
+      if (payoutType === "mobile_money") return "mobile_money";
+      if (currency === "NGN") return "nuban";
+      if (currency === "GHS") return "ghipss";
+      return "bank_account";
+    }
+
+    expect(getRecipientType("mobile_money", "GHS")).toBe("mobile_money");
+    expect(getRecipientType("mobile_money", "KES")).toBe("mobile_money");
+    expect(getRecipientType("bank", "NGN")).toBe("nuban");
+    expect(getRecipientType("bank", "GHS")).toBe("ghipss");
+    expect(getRecipientType("bank", "ZAR")).toBe("bank_account");
+    expect(getRecipientType("bank", "USD")).toBe("bank_account");
   });
 });

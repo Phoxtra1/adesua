@@ -117,7 +117,7 @@ export default async ({ req, res, log, error }) => {
         payment_reference: c.payment_reference,
         qualifying_amount: Number(c.qualifying_amount || 0),
         commission_amount: Number(c.commission_amount || 0),
-        currency: c.currency || 'GHS',
+        currency: c.currency || 'USD',
         status: String(c.status || 'AVAILABLE').toUpperCase(),
         payment_date: c.payment_date || c.created_at || c.$createdAt,
       })),
@@ -133,7 +133,7 @@ export default async ({ req, res, log, error }) => {
           available_balance: Number(ref?.available_balance || 0),
           reserved_balance: Number(ref?.reserved_balance || 0),
           amount: Number(w.amount || 0),
-          currency: w.currency || 'GHS',
+          currency: w.currency || 'USD',
           payout_type: w.payout_type,
           account_name: w.account_name,
           account_number: w.account_number,
@@ -148,7 +148,7 @@ export default async ({ req, res, log, error }) => {
             payment_reference: c.payment_reference,
             qualifying_amount: Number(c.qualifying_amount || 0),
             commission_amount: Number(c.commission_amount || 0),
-            currency: c.currency || 'GHS',
+            currency: c.currency || 'USD',
             status: String(c.status || 'AVAILABLE').toUpperCase(),
             payment_date: c.payment_date || c.created_at || c.$createdAt,
           })),
@@ -220,7 +220,7 @@ export default async ({ req, res, log, error }) => {
 
     return res.json({
       status: 'success',
-      message: `Payout of ${wRecord.currency || 'GHS'} ${withdrawAmount.toFixed(2)} approved & transfer initiated via Paystack!`,
+      message: `Payout of ${wRecord.currency || 'USD'} ${withdrawAmount.toFixed(2)} approved & transfer initiated via Paystack!`,
     });
   }
 
@@ -255,7 +255,7 @@ export default async ({ req, res, log, error }) => {
 
     return res.json({
       status: 'success',
-      message: `Payout request rejected. Funds (GHS ${withdrawAmount.toFixed(2)}) returned to referrer available balance.`,
+      message: `Payout request rejected. Funds (${wRecord.currency || 'USD'} ${withdrawAmount.toFixed(2)}) returned to referrer available balance.`,
     });
   }
 
@@ -285,7 +285,7 @@ export default async ({ req, res, log, error }) => {
 
     return res.json({
       status: 'success',
-      message: `Commission reversed successfully. GHS ${commAmount.toFixed(2)} deducted.`,
+      message: `Commission reversed successfully. ${comm.currency || 'USD'} ${commAmount.toFixed(2)} deducted.`,
     });
   }
 
