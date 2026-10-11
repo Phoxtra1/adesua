@@ -91,7 +91,7 @@ export default function ExamManagement() {
   // Question Set Form State
   const [qType, setQType] = useState<"objective" | "theory">("objective");
   const [qTitle, setQTitle] = useState("");
-  const [qMaxMarks, setQMaxMarks] = useState("10");
+  const [qMaxMarks, setQMaxMarks] = useState("1");
   // Objective fields
   const [objOptions, setObjOptions] = useState<{ id: string; text: string }[]>(freshOptions);
   const [optStyle, setOptStyle] = useState<OptionStyle>("alpha");
@@ -136,7 +136,11 @@ export default function ExamManagement() {
     if (selectedScheme) {
       setSchemeQuestionTitle(selectedScheme.title);
       setSchemeQuestionMaxMarks(String(selectedScheme.maxMarks));
-      setSchemeDescriptionText(selectedScheme.markingDescription || "");
+      setSchemeDescriptionText(
+        selectedScheme.type === "objective" && /^correct option:\s*[^.]+\.?$/i.test(selectedScheme.markingDescription || "")
+          ? ""
+          : selectedScheme.markingDescription || ""
+      );
       setSchemeInstructionsText(selectedScheme.markingInstructions || "");
       setSchemeType(selectedScheme.type);
       setSchemeCorrectOption(selectedScheme.correctOption || "A");
@@ -584,10 +588,10 @@ export default function ExamManagement() {
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold">Question Format</Label>
                 <div className="grid grid-cols-2 gap-2">
-                  <button type="button" onClick={() => setQType("objective")} className={`rounded-xl border p-3 text-sm font-bold ${qType === "objective" ? "border-[#5B3E96] bg-purple-50 text-[#5B3E96]" : "border-slate-200 text-slate-600"}`}>
+                  <button type="button" onClick={() => { setQType("objective"); setQMaxMarks("1"); }} className={`rounded-xl border p-3 text-sm font-bold ${qType === "objective" ? "border-[#5B3E96] bg-purple-50 text-[#5B3E96]" : "border-slate-200 text-slate-600"}`}>
                     Objective / Multiple Choice
                   </button>
-                  <button type="button" onClick={() => setQType("theory")} className={`rounded-xl border p-3 text-sm font-bold ${qType === "theory" ? "border-[#5B3E96] bg-purple-50 text-[#5B3E96]" : "border-slate-200 text-slate-600"}`}>
+                  <button type="button" onClick={() => { setQType("theory"); setQMaxMarks("10"); }} className={`rounded-xl border p-3 text-sm font-bold ${qType === "theory" ? "border-[#5B3E96] bg-purple-50 text-[#5B3E96]" : "border-slate-200 text-slate-600"}`}>
                     Theory / Written
                   </button>
                 </div>
