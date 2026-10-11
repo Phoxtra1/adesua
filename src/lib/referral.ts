@@ -26,7 +26,43 @@ export interface PayoutDetails {
   account_number: string;
   bank_or_network_code: string;
   bank_or_network_name: string;
+  currency?: string;
+  country?: string;
   is_verified?: boolean;
+}
+
+export const PAYSTACK_SUPPORTED_CURRENCIES: Record<
+  string,
+  { code: string; name: string; symbol: string; minPayout: number; maxPayout: number }
+> = {
+  GH: { code: "GHS", name: "Ghanaian Cedi", symbol: "GHS", minPayout: 50, maxPayout: 5000 },
+  NG: { code: "NGN", name: "Nigerian Naira", symbol: "₦", minPayout: 5000, maxPayout: 500000 },
+  KE: { code: "KES", name: "Kenyan Shilling", symbol: "KSh", minPayout: 500, maxPayout: 50000 },
+  ZA: { code: "ZAR", name: "South African Rand", symbol: "R", minPayout: 100, maxPayout: 10000 },
+  EG: { code: "EGP", name: "Egyptian Pound", symbol: "E£", minPayout: 250, maxPayout: 25000 },
+  US: { code: "USD", name: "US Dollar (Fallback)", symbol: "$", minPayout: 5, maxPayout: 500 },
+};
+
+/**
+ * Resolves the Paystack-approved payout currency for a given country code.
+ * Falls back to USD for countries that Paystack does not support locally.
+ */
+export function getCurrencyForCountry(countryCode?: string): string {
+  if (!countryCode) return "USD";
+  const clean = countryCode.trim().toUpperCase();
+  return PAYSTACK_SUPPORTED_CURRENCIES[clean]?.code || "USD";
+}
+
+/**
+ * Resolves the minimum and maximum payout thresholds for a specific currency.
+ */
+export function getPayoutThresholdsForCurrency(currency?: string): { min: number; max: number } {
+  const clean = (currency || "USD").trim().toUpperCase();
+  const entry = Object.values(PAYSTACK_SUPPORTED_CURRENCIES).find((c) => c.code === clean);
+  return {
+    min: entry?.minPayout || 5,
+    max: entry?.maxPayout || 500000,
+  };
 }
 
 export interface CommissionRecord {

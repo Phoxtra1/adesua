@@ -32,6 +32,139 @@ function generateReferralCode(): string {
   return code;
 }
 
+const PAYSTACK_COUNTRY_CURRENCY: Record<string, { currency: string; name: string }> = {
+  GH: { currency: "GHS", name: "ghana" },
+  NG: { currency: "NGN", name: "nigeria" },
+  KE: { currency: "KES", name: "kenya" },
+  ZA: { currency: "ZAR", name: "south africa" },
+  EG: { currency: "EGP", name: "egypt" },
+  US: { currency: "USD", name: "united states" },
+};
+
+function resolveCountryCurrency(inputCountry?: string, inputCurrency?: string): { country: string; currency: string; paystackCountryName: string } {
+  const cClean = (inputCountry || "").trim().toUpperCase();
+  const currClean = (inputCurrency || "").trim().toUpperCase();
+
+  if (cClean && PAYSTACK_COUNTRY_CURRENCY[cClean]) {
+    return {
+      country: cClean,
+      currency: PAYSTACK_COUNTRY_CURRENCY[cClean].currency,
+      paystackCountryName: PAYSTACK_COUNTRY_CURRENCY[cClean].name,
+    };
+  }
+
+  for (const [code, info] of Object.entries(PAYSTACK_COUNTRY_CURRENCY)) {
+    if (info.currency === currClean) {
+      return { country: code, currency: currClean, paystackCountryName: info.name };
+    }
+  }
+
+  return { country: cClean || "US", currency: "USD", paystackCountryName: "united states" };
+}
+
+function getCurrencyThresholds(currency: string): { min: number; max: number } {
+  switch (currency) {
+    case "GHS": return { min: 50, max: 50000 };
+    case "NGN": return { min: 5000, max: 50000000 };
+    case "KES": return { min: 500, max: 5000000 };
+    case "ZAR": return { min: 100, max: 1000000 };
+    case "EGP": return { min: 250, max: 2500000 };
+    case "USD":
+    default: return { min: 5, max: 50000 };
+  }
+}
+
+function getFallbackChannels(currency: string) {
+  switch (currency) {
+    case "NGN":
+      return {
+        mobile_money_networks: [
+          { code: "kuda", name: "Kuda Microfinance Bank", type: "mobile_money" },
+          { code: "opay", name: "OPay Digital Services", type: "mobile_money" },
+          { code: "palmpay", name: "PalmPay Nigeria", type: "mobile_money" },
+          { code: "paga", name: "Paga Mobile Money", type: "mobile_money" },
+        ],
+        banks: [
+          { code: "058", name: "Guaranty Trust Bank (GTBank)" },
+          { code: "044", name: "Access Bank Nigeria" },
+          { code: "057", name: "Zenith Bank Nigeria" },
+          { code: "011", name: "First Bank of Nigeria" },
+          { code: "033", name: "United Bank for Africa (UBA)" },
+        ],
+      };
+    case "KES":
+      return {
+        mobile_money_networks: [
+          { code: "mpesa", name: "M-Pesa Mobile Money", type: "mobile_money" },
+          { code: "airtel", name: "Airtel Money Kenya", type: "mobile_money" },
+        ],
+        banks: [
+          { code: "068", name: "Equity Bank Kenya" },
+          { code: "001", name: "KCB Bank Kenya" },
+          { code: "011", name: "Co-operative Bank of Kenya" },
+          { code: "007", name: "NCBA Bank Kenya" },
+        ],
+      };
+    case "ZAR":
+      return {
+        mobile_money_networks: [
+          { code: "capitec_pay", name: "Capitec Pay", type: "mobile_money" },
+        ],
+        banks: [
+          { code: "470010", name: "Capitec Bank South Africa" },
+          { code: "632005", name: "Absa Bank South Africa" },
+          { code: "250655", name: "First National Bank (FNB)" },
+          { code: "198765", name: "Nedbank South Africa" },
+          { code: "051001", name: "Standard Bank South Africa" },
+        ],
+      };
+    case "EGP":
+      return {
+        mobile_money_networks: [
+          { code: "vodafone_cash", name: "Vodafone Cash Egypt", type: "mobile_money" },
+          { code: "orange_cash", name: "Orange Cash Egypt", type: "mobile_money" },
+          { code: "etisalat_cash", name: "Etisalat Cash Egypt", type: "mobile_money" },
+        ],
+        banks: [
+          { code: "NBE", name: "National Bank of Egypt" },
+          { code: "CIB", name: "Commercial International Bank (CIB)" },
+          { code: "BM", name: "Banque Misr" },
+        ],
+      };
+    case "USD":
+      return {
+        mobile_money_networks: [
+          { code: "wise", name: "Wise USD Direct Account", type: "mobile_money" },
+          { code: "payoneer", name: "Payoneer USD Account", type: "mobile_money" },
+          { code: "paypal", name: "PayPal USD Account", type: "mobile_money" },
+        ],
+        banks: [
+          { code: "USD_ACH", name: "US Bank Account (ACH / Routing & Account No)" },
+          { code: "USD_WIRE", name: "International USD Bank Direct Wire / SWIFT" },
+        ],
+      };
+    case "GHS":
+    default:
+      return {
+        mobile_money_networks: [
+          { code: "MTN", name: "MTN Mobile Money", type: "mobile_money" },
+          { code: "VOD", name: "Telecel (Vodafone) Cash", type: "mobile_money" },
+          { code: "ATL", name: "AirtelTigo Money", type: "mobile_money" },
+        ],
+        banks: [
+          { code: "040100", name: "GCB Bank" },
+          { code: "130100", name: "Ecobank Ghana" },
+          { code: "240100", name: "Fidelity Bank Ghana" },
+          { code: "120100", name: "Stanbic Bank Ghana" },
+          { code: "030100", name: "Absa Bank Ghana" },
+          { code: "180100", name: "Zenith Bank Ghana" },
+          { code: "190100", name: "CalBank" },
+          { code: "280100", name: "United Bank for Africa (UBA)" },
+        ],
+      };
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -389,7 +522,7 @@ Deno.serve(async (req) => {
       // Payout details
       const { data: payoutDetails } = await admin
         .from("referrer_payout_details")
-        .select("payout_type, account_name, account_number, bank_or_network_name, bank_or_network_code, is_verified")
+        .select("payout_type, account_name, account_number, bank_or_network_name, bank_or_network_code, currency, is_verified")
         .eq("referrer_id", referrerId)
         .maybeSingle();
 
@@ -427,7 +560,7 @@ Deno.serve(async (req) => {
           id: c.id,
           commission_reference: `COM-${c.id.slice(0, 8)}`,
           commission_amount: Number(c.commission_amount),
-          currency: c.currency || "GHS",
+          currency: c.currency || "USD",
           status: String(c.status || "AVAILABLE").toUpperCase(),
           earned_at: c.payment_date || c.created_at,
         })),
@@ -435,7 +568,7 @@ Deno.serve(async (req) => {
           id: w.id,
           withdrawal_reference: w.withdrawal_reference,
           amount: Number(w.amount),
-          currency: w.currency || "GHS",
+          currency: w.currency || "USD",
           payout_type: w.payout_type,
           account_name: w.account_name,
           account_number: w.account_number,
@@ -453,54 +586,42 @@ Deno.serve(async (req) => {
     // 5. FETCH PAYSTACK BANKS & MOBILE MONEY NETWORKS
     // ------------------------------------------------------------------------
     if (action === "get-paystack-channels") {
-      if (!paystackKey) {
-        return json({ error: "Paystack secret key is missing." }, 500);
+      const { country, currency, paystackCountryName } = resolveCountryCurrency(body.country, body.currency);
+      const fallbacks = getFallbackChannels(currency);
+
+      if (paystackKey) {
+        try {
+          const res = await fetch(`https://api.paystack.co/bank?country=${encodeURIComponent(paystackCountryName)}`, {
+            headers: { Authorization: `Bearer ${paystackKey}` },
+          });
+          const payload = await res.json().catch(() => null);
+
+          if (res.ok && payload?.status && Array.isArray(payload?.data) && payload.data.length > 0) {
+            const rawBanks = payload.data;
+            const mobileMoneyNetworks = rawBanks
+              .filter((b: any) => b.type === "mobile_money" || (b.currency === currency && (b.name.includes("Mobile") || b.name.includes("Vodafone") || b.name.includes("MTN") || b.name.includes("Airtel") || b.name.includes("M-Pesa") || b.name.includes("Cash"))))
+              .map((b: any) => ({ code: String(b.code), name: String(b.name), type: "mobile_money" }));
+
+            const banks = rawBanks
+              .filter((b: any) => b.type !== "mobile_money" && !b.name.includes("Mobile Money"))
+              .map((b: any) => ({ code: String(b.code), name: String(b.name), type: "bank" }));
+
+            return json({
+              status: "success",
+              country,
+              currency,
+              mobile_money_networks: mobileMoneyNetworks.length > 0 ? mobileMoneyNetworks : fallbacks.mobile_money_networks,
+              banks: banks.length > 0 ? banks : fallbacks.banks,
+            });
+          }
+        } catch (_) {}
       }
-
-      const res = await fetch("https://api.paystack.co/bank?country=ghana", {
-        headers: { Authorization: `Bearer ${paystackKey}` },
-      });
-      const payload = await res.json().catch(() => null);
-
-      if (!res.ok || !payload?.status || !Array.isArray(payload?.data)) {
-        // Fallback default list of Paystack supported Ghanaian channels
-        return json({
-          status: "success",
-          mobile_money_networks: [
-            { code: "MTN", name: "MTN Mobile Money", type: "mobile_money" },
-            { code: "VOD", name: "Telecel (Vodafone) Cash", type: "mobile_money" },
-            { code: "ATL", name: "AirtelTigo Money", type: "mobile_money" },
-          ],
-          banks: [
-            { code: "040100", name: "GCB Bank" },
-            { code: "130100", name: "Ecobank Ghana" },
-            { code: "240100", name: "Fidelity Bank Ghana" },
-            { code: "120100", name: "Stanbic Bank Ghana" },
-            { code: "030100", name: "Absa Bank Ghana" },
-            { code: "180100", name: "Zenith Bank Ghana" },
-            { code: "190100", name: "CalBank" },
-            { code: "280100", name: "United Bank for Africa (UBA)" },
-          ],
-        });
-      }
-
-      const rawBanks = payload.data;
-      const mobileMoneyNetworks = rawBanks
-        .filter((b: any) => b.type === "mobile_money" || b.currency === "GHS" && (b.name.includes("Mobile") || b.name.includes("Vodafone") || b.name.includes("MTN") || b.name.includes("Airtel")))
-        .map((b: any) => ({ code: b.code, name: b.name, type: "mobile_money" }));
-
-      const banks = rawBanks
-        .filter((b: any) => b.type !== "mobile_money" && !b.name.includes("Mobile Money"))
-        .map((b: any) => ({ code: b.code, name: b.name, type: "bank" }));
 
       return json({
         status: "success",
-        mobile_money_networks: mobileMoneyNetworks.length > 0 ? mobileMoneyNetworks : [
-          { code: "MTN", name: "MTN Mobile Money", type: "mobile_money" },
-          { code: "VOD", name: "Telecel (Vodafone) Cash", type: "mobile_money" },
-          { code: "ATL", name: "AirtelTigo Money", type: "mobile_money" },
-        ],
-        banks,
+        country,
+        currency,
+        ...fallbacks,
       });
     }
 
@@ -515,6 +636,8 @@ Deno.serve(async (req) => {
       const bankOrNetworkCode = String(body.bank_or_network_code || "").trim();
       const bankOrNetworkName = String(body.bank_or_network_name || "").trim();
 
+      const { country, currency } = resolveCountryCurrency(body.country, body.currency);
+
       if (!referrerId || !accountName || !accountNumber || !bankOrNetworkCode) {
         return json({ error: "Please complete all required payout account fields." }, 400);
       }
@@ -524,13 +647,22 @@ Deno.serve(async (req) => {
 
       if (paystackKey) {
         try {
+          let recipientType = "bank_account";
+          if (payoutType === "mobile_money") {
+            recipientType = "mobile_money";
+          } else if (currency === "NGN") {
+            recipientType = "nuban";
+          } else if (currency === "GHS") {
+            recipientType = "ghipss";
+          }
+
           const recipientPayload: Record<string, any> = {
-            type: payoutType === "mobile_money" ? "mobile_money" : "ghipss",
+            type: recipientType,
             name: accountName,
             account_number: accountNumber,
             bank_code: bankOrNetworkCode,
-            currency: "GHS",
-            description: `Adesua Referrer: ${accountName}`,
+            currency,
+            description: `Adesua Referrer (${currency}): ${accountName}`,
           };
 
           const pRes = await fetch("https://api.paystack.co/transferrecipient", {
@@ -567,6 +699,7 @@ Deno.serve(async (req) => {
         bank_or_network_code: bankOrNetworkCode,
         bank_or_network_name: bankOrNetworkName,
         paystack_recipient_code: recipientCode,
+        currency,
         is_verified: isVerified,
         updated_at: new Date().toISOString(),
       };
@@ -595,16 +728,25 @@ Deno.serve(async (req) => {
         return json({ error: "Please enter a valid withdrawal amount." }, 400);
       }
 
-      // Fetch admin payout limits or use production defaults
-      const MIN_PAYOUT = 50;
-      const MAX_PAYOUT = 5000;
+      const { data: payoutDetails } = await admin
+        .from("referrer_payout_details")
+        .select("*")
+        .eq("referrer_id", referrerId)
+        .maybeSingle();
 
-      if (withdrawAmount < MIN_PAYOUT) {
-        return json({ error: `Minimum payout request threshold is GHS ${MIN_PAYOUT}.` }, 400);
+      if (!payoutDetails || !payoutDetails.paystack_recipient_code) {
+        return json({ error: "Please save your Mobile Money or Bank payout details before requesting withdrawal." }, 400);
       }
 
-      if (withdrawAmount > MAX_PAYOUT) {
-        return json({ error: `Maximum single payout request limit is GHS ${MAX_PAYOUT}.` }, 400);
+      const currency = String(payoutDetails.currency || body.currency || "USD").toUpperCase();
+      const thresholds = getCurrencyThresholds(currency);
+
+      if (withdrawAmount < thresholds.min) {
+        return json({ error: `Minimum payout request threshold is ${currency} ${thresholds.min}.` }, 400);
+      }
+
+      if (withdrawAmount > thresholds.max) {
+        return json({ error: `Maximum single payout request limit is ${currency} ${thresholds.max}.` }, 400);
       }
 
       // Fetch referrer balance & saved payout recipient
@@ -619,19 +761,9 @@ Deno.serve(async (req) => {
       const availableBalance = Number(ref.available_balance || 0);
       if (withdrawAmount > availableBalance) {
         return json(
-          { error: `Insufficient Available Balance. Your available balance is GHS ${availableBalance.toFixed(2)}.` },
+          { error: `Insufficient Available Balance. Your available balance is ${currency} ${availableBalance.toFixed(2)}.` },
           400
         );
-      }
-
-      const { data: payoutDetails } = await admin
-        .from("referrer_payout_details")
-        .select("*")
-        .eq("referrer_id", referrerId)
-        .maybeSingle();
-
-      if (!payoutDetails || !payoutDetails.paystack_recipient_code) {
-        return json({ error: "Please save your Mobile Money or Bank payout details before requesting withdrawal." }, 400);
       }
 
       // Move funds from available_balance to reserved_balance
@@ -654,7 +786,7 @@ Deno.serve(async (req) => {
           withdrawal_reference: withdrawalRef,
           referrer_id: referrerId,
           amount: withdrawAmount,
-          currency: payoutDetails.currency || "GHS",
+          currency,
           payout_type: payoutDetails.payout_type,
           account_name: payoutDetails.account_name,
           account_number: payoutDetails.account_number,
@@ -683,6 +815,7 @@ Deno.serve(async (req) => {
         withdrawal: {
           reference: withdrawalRef,
           amount: withdrawAmount,
+          currency,
           status: "PAYOUT_REQUESTED",
         },
       });
