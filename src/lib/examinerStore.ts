@@ -206,6 +206,28 @@ const STORAGE_MODERATIONS_KEY = "adesua_examiner_moderations";
 const STORAGE_RESULTS_KEY = "adesua_examiner_results";
 const STORAGE_SESSION_EXAMINER_KEY = "adesua_examiner_current_user";
 
+function migrateLegacyMarkingSchemes(exam: Examination): Examination {
+  // Only older records without this property are migrated. New exams explicitly store [].
+  if (Array.isArray(exam.markingSchemes)) return exam;
+  const markingSchemes: ExamMarkingScheme[] = (exam.questions || [])
+    .filter((question) =>
+      Boolean(question.markingScheme || question.markingDescription || question.markingInstructions || question.rubrics?.length),
+    )
+    .map((question, index) => ({
+      id: question.id, // Preserve references from existing marking queue items.
+      examId: exam.id,
+      questionNumber: question.questionNumber || index + 1,
+      type: question.type || "theory",
+      title: question.title,
+      maxMarks: question.maxMarks,
+      markingDescription: question.markingDescription || question.markingScheme || "",
+      markingInstructions: question.markingInstructions || "",
+      rubrics: question.rubrics || [],
+      correctOption: question.correctOption,
+    }));
+  return { ...exam, markingSchemes };
+}
+
 function createMarkingItemsForScript(
   exam: Examination,
   script: ExamScript,
@@ -223,7 +245,7 @@ function createMarkingItemsForScript(
       candidateId: script.candidateId,
       questionTitle: scheme.title,
       maxMarks,
-      markingDescription: scheme.markingDescription || "",
+      markingDescription: scheme.markingDescription || (scheme.type === "objective" && scheme.correctOption ? `Correct option: ${scheme.correctOption}` : ""),
       markingInstructions: scheme.markingInstructions || "",
       studentAnswerText: "Captured script ready for review against the saved marking scheme.",
       dipaSuggestedMark: suggestedMark,
@@ -386,7 +408,7 @@ function subscriptionFromDoc(doc: any): ExaminerSubscription {
 
 function examinationFromDoc(doc: any): Examination {
   const data = parseJson<Partial<Examination>>(doc.data_json, {});
-  return {
+  const exam = {
     ...data,
     id: doc.$id || data.id,
     name: doc.name || data.name || "Examination",
@@ -400,6 +422,7 @@ function examinationFromDoc(doc: any): Examination {
     createdAt: doc.created_at || data.createdAt || doc.$createdAt,
     updatedAt: doc.updated_at || data.updatedAt || doc.$updatedAt,
   } as Examination;
+  return migrateLegacyMarkingSchemes(exam);
 }
 
 function toPayloadData(value: { id: string }, extras: Record<string, unknown> = {}) {
@@ -554,8 +577,8 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     if (isExaminerSyncing) return;
     if (isTestEnv()) {
       const currentState = get();
-      const localExams = loadStorageItem<Examination[]>(STORAGE_EXAMS_KEY, []);
-      const mergedExams = mergeByDocId(localExams, currentState.examinations);
+      const localExams = loadStorageItem<Examination[]>(STORAGE_EXAMS_KEY, []).map(migrateLegacyMarkingSchemes);
+      const mergedExams = mergeByDocId(localExams, currentState.examinations.map(migrateLegacyMarkingSchemes));
       if (JSON.stringify(currentState.examinations) !== JSON.stringify(mergedExams)) {
         set({ examinations: mergedExams });
       }
@@ -630,9 +653,9 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
       const current = currentState.currentExaminer;
 
-      const localExams = loadStorageItem<Examination[]>(STORAGE_EXAMS_KEY, []);
+      const localExams = loadStorageItem<Examination[]>(STORAGE_EXAMS_KEY, []).map(migrateLegacyMarkingSchemes);
       const liveExams = (byCollection.examiner_examinations || []).map(examinationFromDoc);
-      const mergedExams = mergeByDocId(liveExams, localExams, currentState.examinations)
+      const mergedExams = mergeByDocId(liveExams, localExams, currentState.examinations.map(migrateLegacyMarkingSchemes))
         .filter((e) => !isDummyExam(e))
         .map((e) => {
           if ((!e.organizationId || e.organizationId === "ORG-DEFAULT") && current?.organizationId) {
@@ -745,7 +768,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
   users: loadStorageItem<ExaminerUser[]>(STORAGE_USERS_KEY, []),
   organizations: loadStorageItem<ExaminerOrganization[]>(STORAGE_ORGS_KEY, []),
   subscriptions: loadStorageItem<ExaminerSubscription[]>(STORAGE_SUBS_KEY, []),
-  examinations: loadStorageItem<Examination[]>(STORAGE_EXAMS_KEY, []),
+  examinations: loadStorageItem<Examination[]>(STORAGE_EXAMS_KEY, []).map(migrateLegacyMarkingSchemes),
   scripts: loadStorageItem<ExamScript[]>(STORAGE_SCRIPTS_KEY, []),
   markingItems: loadStorageItem<MarkingItem[]>(STORAGE_MARKING_KEY, []),
   moderations: loadStorageItem<ModerationRecord[]>(STORAGE_MODERATIONS_KEY, []),
@@ -1067,6 +1090,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     const newExam: Examination = {
       ...examData,
       organizationId: resolvedOrgId,
+      markingSchemes: examData.markingSchemes || [],
       id: generateExamId(),
       scriptsCount: 0,
       markedCount: 0,
@@ -1351,10 +1375,12 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         type: q.type || "theory",
         title: q.title,
         maxMarks: q.maxMarks,
-        markingScheme: q.markingScheme || q.markingDescription || "",
-        markingDescription: q.markingDescription || q.markingScheme || "",
-        markingInstructions: q.markingInstructions || "",
-        rubrics: q.rubrics || [],
+        // Candidate paper questions intentionally carry no marking criteria.
+        // Legacy fields stay empty for backward-compatible reads only.
+        markingScheme: "",
+        markingDescription: "",
+        markingInstructions: "",
+        rubrics: [],
         options: q.options || [],
         correctOption: q.correctOption,
         subQuestions: q.subQuestions || [],
@@ -1393,7 +1419,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       type: scheme.type,
       title: scheme.title,
       maxMarks: scheme.maxMarks,
-      markingDescription: scheme.markingDescription || "",
+      markingDescription: scheme.markingDescription || (scheme.type === "objective" && scheme.correctOption ? `Correct option: ${scheme.correctOption.trim().toUpperCase()}` : ""),
       markingInstructions: scheme.markingInstructions || "",
       rubrics: scheme.rubrics || [],
       correctOption: scheme.type === "objective" ? scheme.correctOption?.trim().toUpperCase() : undefined,
