@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import type { ExamCandidate, ExamQuestion } from "@/lib/types";
 import type { Examination, ExaminationPaperConfig } from "@/lib/examinerStore";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ interface CandidateQrGeneratorProps {
   candidates: ExamCandidate[];
   examination?: Examination;
   paperConfig?: ExaminationPaperConfig;
-  onUpdatePaperConfig?: (config: ExaminationPaperConfig) => void;
+  onUpdatePaperConfig?: (config: ExaminationPaperConfig) => Promise<void> | void;
 }
 
 export function CandidateQrGenerator({
@@ -75,21 +75,71 @@ export function CandidateQrGenerator({
     paperConfig?.instructions?.join("\n") ||
       "1. Answer all questions in Section A.\n2. Answer all questions in Section B in the spaces provided.\n3. Write your Index Number clearly in the space provided on the cover."
   );
+  const [savingConfig, setSavingConfig] = useState(false);
+  const [configSaveError, setConfigSaveError] = useState<string | null>(null);
+
+  // Rehydrate the customizer whenever the active exam or its saved config changes.
+  useEffect(() => {
+    setSchoolName(paperConfig?.schoolName || localStorage.getItem("adesua_examiner_school_name") || "Adesua Academy");
+    setLogoUrl(paperConfig?.schoolLogoUrl || localStorage.getItem("adesua_examiner_school_logo") || "");
+    setCustomTitle(paperConfig?.examTitle || examName);
+    setAcademicYear(paperConfig?.academicYear || examination?.academicYear || "2025/2026");
+    setTermSemester(paperConfig?.termSemester || examination?.termSemester || "Term 2");
+    setLevelClass(paperConfig?.levelClass || examination?.levelClass || "SHS 3");
+    setExamType(paperConfig?.examType || examination?.examType || "Mock Examination");
+    setExamDate(paperConfig?.examDate || examination?.examDate || new Date().toISOString().split("T")[0]);
+    setIncludeCoverPage(paperConfig?.includeCoverPage ?? true);
+    setHeaderText(paperConfig?.headerText || `${paperConfig?.schoolName || schoolName} — ${paperConfig?.examTitle || examName}`);
+    setFooterText(paperConfig?.footerText || "Confidential — Adesua");
+    setIncludePageNumbers(paperConfig?.includePageNumbers ?? true);
+    setGeneralInstructions(paperConfig?.instructions?.join("\n") ||
+      "1. Answer all questions in Section A.\n2. Answer all questions in Section B in the spaces provided.\n3. Write your Index Number clearly in the space provided on the cover.");
+    setConfigSaveError(null);
+  }, [examination?.id, examName, paperConfig]);
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (evt) => {
-        const url = evt.target?.result as string;
-        setLogoUrl(url);
-        try { localStorage.setItem("adesua_examiner_school_logo", url); } catch {}
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setConfigSaveError("Choose an image file for the school logo.");
+      return;
     }
+
+    // Store a small compressed image in the examination record instead of a
+    // large data URL in localStorage, which can fail silently due to quota limits.
+    const reader = new FileReader();
+    reader.onerror = () => setConfigSaveError("The selected logo could not be read.");
+    reader.onload = (evt) => {
+      const image = new Image();
+      image.onerror = () => setConfigSaveError("The selected logo is not a supported image.");
+      image.onload = () => {
+        const maxDimension = 360;
+        const scale = Math.min(1, maxDimension / Math.max(image.width, image.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        const context = canvas.getContext("2d");
+        if (!context) {
+          setConfigSaveError("The logo could not be prepared for saving.");
+          return;
+        }
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const compressed = canvas.toDataURL("image/jpeg", 0.78);
+        if (compressed.length > 700_000) {
+          setConfigSaveError("This logo is still too large after compression. Choose a smaller image.");
+          return;
+        }
+        setLogoUrl(compressed);
+        setConfigSaveError(null);
+      };
+      image.src = evt.target?.result as string;
+    };
+    reader.readAsDataURL(file);
   };
 
-  const handleSaveConfig = () => {
+  const handleSaveConfig = async () => {
     const newConfig: ExaminationPaperConfig = {
       schoolLogoUrl: logoUrl,
       schoolName,
@@ -107,10 +157,19 @@ export function CandidateQrGenerator({
       instructions: generalInstructions.split("\n").filter((l) => l.trim().length > 0),
     };
 
-    if (onUpdatePaperConfig) {
-      onUpdatePaperConfig(newConfig);
+    setSavingConfig(true);
+    setConfigSaveError(null);
+    try {
+      await onUpdatePaperConfig?.(newConfig);
+      setSchoolName(newConfig.schoolName || "");
+      setLogoUrl(newConfig.schoolLogoUrl || "");
+      try { localStorage.setItem("adesua_examiner_school_name", newConfig.schoolName || ""); } catch {}
+      setShowCustomizer(false);
+    } catch (error) {
+      setConfigSaveError(error instanceof Error ? error.message : "Paper customization could not be saved.");
+    } finally {
+      setSavingConfig(false);
     }
-    setShowCustomizer(false);
   };
 
   const questions = examination?.questions || [];
@@ -270,9 +329,12 @@ export function CandidateQrGenerator({
             <Button size="sm" variant="outline" onClick={() => setShowCustomizer(false)}>
               Cancel
             </Button>
-            <Button size="sm" onClick={handleSaveConfig} className="bg-[#5B3E96] text-white font-bold">
-              Save Paper Customization
-            </Button>
+            <div className="space-y-1 text-right">
+              {configSaveError && <p className="text-[11px] text-rose-600">{configSaveError}</p>}
+              <Button size="sm" onClick={handleSaveConfig} disabled={savingConfig} className="bg-[#5B3E96] text-white font-bold">
+                {savingConfig ? "Saving…" : "Save Paper Customization"}
+              </Button>
+            </div>
           </div>
         </div>
       )}
