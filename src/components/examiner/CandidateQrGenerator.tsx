@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import type { ExamCandidate, ExamQuestion } from "@/lib/types";
 import type { Examination, ExaminationPaperConfig } from "@/lib/examinerStore";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ interface CandidateQrGeneratorProps {
   candidates: ExamCandidate[];
   examination?: Examination;
   paperConfig?: ExaminationPaperConfig;
-  onUpdatePaperConfig?: (config: ExaminationPaperConfig) => void;
+  onUpdatePaperConfig?: (config: ExaminationPaperConfig) => Promise<void> | void;
 }
 
 export function CandidateQrGenerator({
@@ -33,13 +33,15 @@ export function CandidateQrGenerator({
   // Mode: "paper" (Full Question Paper) vs "slips" (QR Cover Slips Only)
   const [viewMode, setViewMode] = useState<"paper" | "slips">("paper");
   const [showCustomizer, setShowCustomizer] = useState<boolean>(false);
+  const [configSaving, setConfigSaving] = useState(false);
+  const [configSaveError, setConfigSaveError] = useState<string | null>(null);
 
   // Paper Customization Form States
   const [schoolName, setSchoolName] = useState<string>(
     paperConfig?.schoolName || localStorage.getItem("adesua_examiner_school_name") || "Adesua Academy"
   );
   const [logoUrl, setLogoUrl] = useState<string>(
-    paperConfig?.schoolLogoUrl || localStorage.getItem("adesua_examiner_school_logo") || ""
+    paperConfig?.schoolLogoUrl || ""
   );
   const [customTitle, setCustomTitle] = useState<string>(
     paperConfig?.examTitle || examName
@@ -66,7 +68,7 @@ export function CandidateQrGenerator({
     paperConfig?.headerText || `${schoolName} — ${customTitle}`
   );
   const [footerText, setFooterText] = useState<string>(
-    paperConfig?.footerText || "Confidential — Adesua Examiner Paper"
+    paperConfig?.footerText || "© 2026 Adesua. Powered by Amineva Global. All rights reserved."
   );
   const [includePageNumbers, setIncludePageNumbers] = useState<boolean>(
     paperConfig?.includePageNumbers ?? true
@@ -76,20 +78,59 @@ export function CandidateQrGenerator({
       "1. Answer all questions in Section A.\n2. Answer all questions in Section B in the spaces provided.\n3. Write your Index Number clearly in the space provided on the cover."
   );
 
+  useEffect(() => {
+    setSchoolName(paperConfig?.schoolName || localStorage.getItem("adesua_examiner_school_name") || "Adesua Academy");
+    setLogoUrl(paperConfig?.schoolLogoUrl || "");
+    setCustomTitle(paperConfig?.examTitle || examName);
+    setAcademicYear(paperConfig?.academicYear || examination?.academicYear || "2025/2026");
+    setTermSemester(paperConfig?.termSemester || examination?.termSemester || "Term 2");
+    setLevelClass(paperConfig?.levelClass || examination?.levelClass || "SHS 3");
+    setExamType(paperConfig?.examType || examination?.examType || "Mock Examination");
+    setExamDate(paperConfig?.examDate || examination?.examDate || new Date().toISOString().split("T")[0]);
+    setIncludeCoverPage(paperConfig?.includeCoverPage ?? true);
+    setHeaderText(paperConfig?.headerText || `${paperConfig?.schoolName || schoolName} — ${paperConfig?.examTitle || examName}`);
+    setFooterText(paperConfig?.footerText || "© 2026 Adesua. Powered by Amineva Global. All rights reserved.");
+    setIncludePageNumbers(paperConfig?.includePageNumbers ?? true);
+    setGeneralInstructions(
+      paperConfig?.instructions?.join("\n") ||
+      "1. Answer all questions in Section A.\n2. Answer all questions in Section B in the spaces provided.\n3. Write your Index Number clearly in the space provided on the cover."
+    );
+  }, [examination?.id, paperConfig]);
+
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (evt) => {
-        const url = evt.target?.result as string;
-        setLogoUrl(url);
-        try { localStorage.setItem("adesua_examiner_school_logo", url); } catch {}
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setConfigSaveError("Choose an image file for the institution logo.");
+      return;
     }
+    setConfigSaveError(null);
+    const reader = new FileReader();
+    reader.onerror = () => setConfigSaveError("The logo image could not be read. Please try another image.");
+    reader.onload = (evt) => {
+      const source = new Image();
+      source.onerror = () => setConfigSaveError("The selected logo image could not be processed.");
+      source.onload = () => {
+        // Store a compressed data URL inside this examination's saved paper configuration.
+        const maxSize = 480;
+        const scale = Math.min(1, maxSize / Math.max(source.naturalWidth || source.width, source.naturalHeight || source.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round((source.naturalWidth || source.width) * scale));
+        canvas.height = Math.max(1, Math.round((source.naturalHeight || source.height) * scale));
+        const context = canvas.getContext("2d");
+        if (!context) {
+          setConfigSaveError("Logo processing is not supported in this browser.");
+          return;
+        }
+        context.drawImage(source, 0, 0, canvas.width, canvas.height);
+        setLogoUrl(canvas.toDataURL("image/jpeg", 0.82));
+      };
+      source.src = String(evt.target?.result || "");
+    };
+    reader.readAsDataURL(file);
   };
 
-  const handleSaveConfig = () => {
+  const handleSaveConfig = async () => {
     const newConfig: ExaminationPaperConfig = {
       schoolLogoUrl: logoUrl,
       schoolName,
@@ -107,10 +148,17 @@ export function CandidateQrGenerator({
       instructions: generalInstructions.split("\n").filter((l) => l.trim().length > 0),
     };
 
-    if (onUpdatePaperConfig) {
-      onUpdatePaperConfig(newConfig);
+    setConfigSaving(true);
+    setConfigSaveError(null);
+    try {
+      if (!onUpdatePaperConfig) throw new Error("Paper settings are not connected to the examination save action.");
+      await onUpdatePaperConfig(newConfig);
+      setShowCustomizer(false);
+    } catch (error: any) {
+      setConfigSaveError(error?.message || "Paper settings could not be saved. Please try again.");
+    } finally {
+      setConfigSaving(false);
     }
-    setShowCustomizer(false);
   };
 
   const questions = examination?.questions || [];
@@ -266,12 +314,13 @@ export function CandidateQrGenerator({
             />
           </div>
 
+          {configSaveError && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{configSaveError}</div>}
           <div className="flex justify-end gap-2 pt-2">
-            <Button size="sm" variant="outline" onClick={() => setShowCustomizer(false)}>
+            <Button size="sm" variant="outline" disabled={configSaving} onClick={() => setShowCustomizer(false)}>
               Cancel
             </Button>
-            <Button size="sm" onClick={handleSaveConfig} className="bg-[#5B3E96] text-white font-bold">
-              Save Paper Customization
+            <Button size="sm" disabled={configSaving} onClick={handleSaveConfig} className="bg-[#5B3E96] text-white font-bold">
+              {configSaving ? "Saving..." : "Save Paper Customization"}
             </Button>
           </div>
         </div>
