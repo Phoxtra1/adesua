@@ -282,7 +282,7 @@ export default function ExamManagement() {
       type: schemeType,
       title: schemeQuestionTitle.trim(),
       maxMarks,
-      markingDescription: schemeDescriptionText.trim() || (schemeType === "objective" ? `Correct option: ${schemeCorrectOption.trim().toUpperCase()}` : ""),
+      markingDescription: schemeDescriptionText.trim(),
       markingInstructions: schemeInstructionsText.trim(),
       rubrics: schemeRubricsText.split("\n").map((line) => line.trim()).filter(Boolean),
       correctOption: schemeType === "objective" ? schemeCorrectOption.trim().toUpperCase() : undefined,
