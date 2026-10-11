@@ -249,7 +249,9 @@ function createMarkingItemsForScript(
       candidateId: script.candidateId,
       questionTitle: scheme.title,
       maxMarks,
-      markingDescription: scheme.markingDescription || (scheme.type === "objective" && scheme.correctOption ? `Correct option: ${scheme.correctOption}` : ""),
+      markingDescription: scheme.type === "objective" && scheme.correctOption
+        ? [`Correct option: ${scheme.correctOption}`, scheme.markingDescription].filter(Boolean).join(". ")
+        : scheme.markingDescription || "",
       markingInstructions: scheme.markingInstructions || "",
       studentAnswerText: "Captured script ready for review against the saved marking scheme.",
       dipaSuggestedMark: suggestedMark,
@@ -1423,7 +1425,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       type: scheme.type,
       title: scheme.title,
       maxMarks: scheme.maxMarks,
-      markingDescription: scheme.markingDescription || (scheme.type === "objective" && scheme.correctOption ? `Correct option: ${scheme.correctOption.trim().toUpperCase()}` : ""),
+      markingDescription: scheme.markingDescription || "",
       markingInstructions: scheme.markingInstructions || "",
       rubrics: scheme.rubrics || [],
       correctOption: scheme.type === "objective" ? scheme.correctOption?.trim().toUpperCase() : undefined,
@@ -1511,7 +1513,9 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
             ...item,
             questionTitle: updatedScheme.title,
             maxMarks: updatedScheme.maxMarks,
-            markingDescription: updatedScheme.markingDescription || "",
+            markingDescription: updatedScheme.type === "objective" && updatedScheme.correctOption
+              ? [`Correct option: ${updatedScheme.correctOption}`, updatedScheme.markingDescription].filter(Boolean).join(". ")
+              : updatedScheme.markingDescription || "",
             markingInstructions: updatedScheme.markingInstructions || "",
           }
         : item,
@@ -1753,9 +1757,9 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         : scheme?.type === "objective" && scheme.correctOption
           ? [`Correct option: ${scheme.correctOption}`]
           : ["Formula expansion (+2m)", "Intermediate steps (+4m)", "Final answer (+4m)"];
-      const markingScheme = scheme?.markingDescription ||
-        (scheme?.type === "objective" && scheme.correctOption ? `Correct option: ${scheme.correctOption}` : "") ||
-        legacyQuestion?.markingDescription || legacyQuestion?.markingScheme || scheme?.title || "Institution-defined marking scheme";
+      const markingScheme = scheme?.type === "objective"
+        ? [scheme.correctOption ? `Correct option: ${scheme.correctOption}` : "Correct option not set", scheme.markingDescription].filter(Boolean).join(". ")
+        : scheme?.markingDescription || legacyQuestion?.markingDescription || legacyQuestion?.markingScheme || scheme?.title || "Institution-defined marking scheme";
       const markingInstructions = scheme?.markingInstructions || legacyQuestion?.markingInstructions || "Step-by-step criteria applied.";
 
       const maxM = item.maxMarks || markingEntry?.maxMarks || 10;
