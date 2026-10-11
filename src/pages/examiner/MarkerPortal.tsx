@@ -221,20 +221,21 @@ export default function MarkerPortal() {
               {/* Saved Marking Scheme Details Card */}
               {(() => {
                 const activeExam = examinations.find((e) => e.id === active.examId);
+                const activeScheme = activeExam?.markingSchemes?.find((scheme) => scheme.id === active.questionId);
                 const activeQ = activeExam?.questions.find((q) => q.id === active.questionId);
-                const desc = activeQ?.markingDescription || activeQ?.markingScheme || active.markingDescription;
-                const inst = activeQ?.markingInstructions || active.markingInstructions;
+                const desc = activeScheme?.markingDescription || (activeScheme?.type === "objective" ? `Correct option: ${activeScheme.correctOption || "Not set"}` : "") || activeQ?.markingDescription || activeQ?.markingScheme || active.markingDescription;
+                const inst = activeScheme?.markingInstructions || activeQ?.markingInstructions || active.markingInstructions;
 
                 return (
                   <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-xs space-y-2">
                     <div className="flex items-center justify-between font-bold text-amber-950">
-                      <span>Saved Marking Scheme Criteria</span>
-                      <span className="font-mono text-[10px]">Max Marks: {activeQ?.maxMarks || active.maxMarks}</span>
+                      <span>Saved Marking Scheme Criteria{activeScheme?.type === "objective" ? " (Objective)" : activeScheme?.type === "theory" ? " (Theory)" : ""}</span>
+                      <span className="font-mono text-[10px]">Max Marks: {activeScheme?.maxMarks || activeQ?.maxMarks || active.maxMarks}</span>
                     </div>
 
                     <div>
                       <span className="text-[10px] uppercase font-bold text-amber-800 block">Question:</span>
-                      <p className="font-medium text-amber-900">{activeQ?.title || active.questionTitle}</p>
+                      <p className="font-medium text-amber-900">{activeScheme?.title || activeQ?.title || active.questionTitle}</p>
                     </div>
 
                     {desc && (
