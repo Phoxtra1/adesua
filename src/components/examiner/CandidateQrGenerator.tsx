@@ -104,7 +104,6 @@ export function CandidateQrGenerator({
     examination?.examDate,
     paperConfig,
     examName,
-    schoolName,
   ]);
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
