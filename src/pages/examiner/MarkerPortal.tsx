@@ -221,12 +221,10 @@ export default function MarkerPortal() {
               {/* Saved Marking Scheme Details Card */}
               {(() => {
                 const activeExam = examinations.find((e) => e.id === active.examId);
-                const activeScheme = activeExam?.markingSchemes?.find((scheme) => scheme.id === active.questionId);
-                const activeQ = activeExam?.questions.find((q) => q.id === active.questionId);
-                const desc = activeScheme?.type === "objective"
-                  ? [`Correct option: ${activeScheme.correctOption || "Not set"}`, activeScheme.markingDescription].filter(Boolean).join(". ")
-                  : activeScheme?.markingDescription || activeQ?.markingDescription || activeQ?.markingScheme || active.markingDescription;
-                const inst = activeScheme?.markingInstructions || activeQ?.markingInstructions || active.markingInstructions;
+                const activeQ = activeExam?.markingSchemes?.find((q) => q.id === active.questionId)
+                  || activeExam?.questions.find((q) => q.id === active.questionId);
+                const desc = activeQ?.markingDescription || activeQ?.markingScheme || active.markingDescription;
+                const inst = activeQ?.markingInstructions || active.markingInstructions;
 
                 return (
                   <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-xs space-y-2">
