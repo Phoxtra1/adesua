@@ -56,6 +56,19 @@ export interface ExaminationPaperConfig {
   theoryInstructions?: string;
 }
 
+export interface ExamMarkingScheme {
+  id: string;
+  examId: string;
+  questionNumber: number;
+  type: "objective" | "theory";
+  title: string;
+  maxMarks: number;
+  markingDescription?: string;
+  markingInstructions?: string;
+  rubrics?: string[];
+  correctOption?: string;
+}
+
 export interface Examination {
   id: string; // e.g. EXAM-2026-01
   name: string;
@@ -76,7 +89,8 @@ export interface Examination {
   questionsCount?: number;
   createdBy?: string;
   status: ExaminationStatus;
-  questions: ExamQuestion[];
+  questions: ExamQuestion[]; // Candidate-facing question paper content only.
+  markingSchemes?: ExamMarkingScheme[]; // Independent criteria used to mark captured/uploaded scripts.
   candidates?: ExamCandidate[];
   paperConfig?: ExaminationPaperConfig;
   scriptsCount?: number;
@@ -131,8 +145,11 @@ interface ExaminerState {
   createExamination: (examData: Omit<Examination, "id" | "scriptsCount" | "markedCount" | "moderatedCount" | "createdAt" | "updatedAt">) => Promise<Examination>;
   updateExaminationStatus: (examId: string, status: ExaminationStatus) => Promise<void>;
   addCandidatesToExam: (examId: string, candidatesList: Array<{ name: string; classLevel: string; seatNumber?: string; indexNumber?: string; email?: string }>) => Promise<void>;
-  addQuestionsToExam: (examId: string, questionsList: Array<Partial<ExamQuestion> & { title: string; maxMarks: number; markingScheme: string; markingDescription?: string; markingInstructions?: string; rubrics?: string[] }>) => Promise<void>;
+  addQuestionsToExam: (examId: string, questionsList: Array<Partial<ExamQuestion> & { title: string; maxMarks: number; markingScheme?: string; markingDescription?: string; markingInstructions?: string; rubrics?: string[] }>) => Promise<void>;
   updateQuestionMarkingScheme: (examId: string, questionId: string, scheme: { title?: string; maxMarks?: number; markingScheme?: string; markingDescription?: string; markingInstructions?: string; rubrics?: string[] }) => Promise<void>;
+  addMarkingSchemesToExam: (examId: string, schemes: Array<Partial<ExamMarkingScheme> & { title: string; maxMarks: number; type: "objective" | "theory" }>) => Promise<void>;
+  updateMarkingScheme: (examId: string, schemeId: string, fields: Partial<Pick<ExamMarkingScheme, "title" | "questionNumber" | "type" | "maxMarks" | "markingDescription" | "markingInstructions" | "rubrics" | "correctOption">>) => Promise<void>;
+  deleteMarkingScheme: (examId: string, schemeId: string) => Promise<void>;
   updateExaminationPaperConfig: (examId: string, paperConfig: ExaminationPaperConfig) => Promise<void>;
   deleteQuestionFromExam: (examId: string, questionId: string) => Promise<void>;
   assignExamStaff: (examId: string, examinerIds: string[], moderatorIds: string[]) => Promise<void>;
@@ -188,6 +205,73 @@ const STORAGE_FEEDBACK_KEY = "adesua_examiner_feedback";
 const STORAGE_MODERATIONS_KEY = "adesua_examiner_moderations";
 const STORAGE_RESULTS_KEY = "adesua_examiner_results";
 const STORAGE_SESSION_EXAMINER_KEY = "adesua_examiner_current_user";
+
+function migrateLegacyMarkingSchemes(exam: Examination): Examination {
+  // Only older records without this property are migrated. New exams explicitly store [].
+  if (Array.isArray(exam.markingSchemes)) return exam;
+  const markingSchemes: ExamMarkingScheme[] = (exam.questions || [])
+    .filter((question) =>
+      Boolean(question.markingScheme || question.markingDescription || question.markingInstructions || question.rubrics?.length),
+    )
+    .map((question, index) => ({
+      id: question.id, // Preserve references from existing marking queue items.
+      examId: exam.id,
+      questionNumber: question.questionNumber || index + 1,
+      type: question.type || "theory",
+      title: question.title,
+      maxMarks: question.maxMarks,
+      markingDescription: question.markingDescription || question.markingScheme || "",
+      markingInstructions: question.markingInstructions || "",
+      rubrics: question.rubrics || [],
+      correctOption: question.correctOption,
+    }));
+  const paperQuestions = legacyQuestions.map((question) => ({
+    ...question,
+    markingScheme: "",
+    markingDescription: "",
+    markingInstructions: "",
+    rubrics: [],
+    correctOption: undefined,
+    assignedExaminerId: undefined,
+  }));
+  return { ...exam, questions: paperQuestions, markingSchemes };
+}
+
+function createMarkingItemsForScript(
+  exam: Examination,
+  script: ExamScript,
+  schemes: ExamMarkingScheme[],
+): MarkingItem[] {
+  return schemes.map((scheme, index) => {
+    const rubrics = scheme.rubrics?.length
+      ? scheme.rubrics
+      : scheme.type === "objective" && scheme.correctOption
+        ? [`Correct option: ${scheme.correctOption}`]
+        : ["Criterion matched"];
+    const maxMarks = scheme.maxMarks || 10;
+    const suggestedMark = Math.min(maxMarks, Math.max(1, Math.round(maxMarks * 0.85)));
+    return {
+      id: generateMarkingItemId(),
+      examId: exam.id,
+      scriptId: script.id,
+      questionId: scheme.id,
+      candidateId: script.candidateId,
+      questionTitle: scheme.title,
+      maxMarks,
+      markingDescription: scheme.type === "objective" && scheme.correctOption
+        ? [`Correct option: ${scheme.correctOption}`, scheme.markingDescription].filter(Boolean).join(". ")
+        : scheme.markingDescription || "",
+      markingInstructions: scheme.markingInstructions || "",
+      studentAnswerText: "Captured script ready for review against the saved marking scheme.",
+      dipaSuggestedMark: suggestedMark,
+      dipaConfidence: 94,
+      dipaReasoning: `Prepared marking item for ${scheme.type} question ${scheme.questionNumber} using the institution's saved marking scheme.`,
+      dipaSatisfiedCriteria: rubrics,
+      examinerId: exam.assignedExaminerIds?.[index % Math.max(exam.assignedExaminerIds?.length || 1, 1)],
+      status: "dipa_evaluated",
+    };
+  });
+}
 
 function readInitialEnabled(): boolean {
   try {
@@ -339,7 +423,7 @@ function subscriptionFromDoc(doc: any): ExaminerSubscription {
 
 function examinationFromDoc(doc: any): Examination {
   const data = parseJson<Partial<Examination>>(doc.data_json, {});
-  return {
+  const exam = {
     ...data,
     id: doc.$id || data.id,
     name: doc.name || data.name || "Examination",
@@ -353,6 +437,7 @@ function examinationFromDoc(doc: any): Examination {
     createdAt: doc.created_at || data.createdAt || doc.$createdAt,
     updatedAt: doc.updated_at || data.updatedAt || doc.$updatedAt,
   } as Examination;
+  return migrateLegacyMarkingSchemes(exam);
 }
 
 function toPayloadData(value: { id: string }, extras: Record<string, unknown> = {}) {
@@ -507,8 +592,8 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     if (isExaminerSyncing) return;
     if (isTestEnv()) {
       const currentState = get();
-      const localExams = loadStorageItem<Examination[]>(STORAGE_EXAMS_KEY, []);
-      const mergedExams = mergeByDocId(localExams, currentState.examinations);
+      const localExams = loadStorageItem<Examination[]>(STORAGE_EXAMS_KEY, []).map(migrateLegacyMarkingSchemes);
+      const mergedExams = mergeByDocId(localExams, currentState.examinations.map(migrateLegacyMarkingSchemes));
       if (JSON.stringify(currentState.examinations) !== JSON.stringify(mergedExams)) {
         set({ examinations: mergedExams });
       }
@@ -583,9 +668,9 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
 
       const current = currentState.currentExaminer;
 
-      const localExams = loadStorageItem<Examination[]>(STORAGE_EXAMS_KEY, []);
+      const localExams = loadStorageItem<Examination[]>(STORAGE_EXAMS_KEY, []).map(migrateLegacyMarkingSchemes);
       const liveExams = (byCollection.examiner_examinations || []).map(examinationFromDoc);
-      const mergedExams = mergeByDocId(liveExams, localExams, currentState.examinations)
+      const mergedExams = mergeByDocId(liveExams, localExams, currentState.examinations.map(migrateLegacyMarkingSchemes))
         .filter((e) => !isDummyExam(e))
         .map((e) => {
           if ((!e.organizationId || e.organizationId === "ORG-DEFAULT") && current?.organizationId) {
@@ -698,7 +783,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
   users: loadStorageItem<ExaminerUser[]>(STORAGE_USERS_KEY, []),
   organizations: loadStorageItem<ExaminerOrganization[]>(STORAGE_ORGS_KEY, []),
   subscriptions: loadStorageItem<ExaminerSubscription[]>(STORAGE_SUBS_KEY, []),
-  examinations: loadStorageItem<Examination[]>(STORAGE_EXAMS_KEY, []),
+  examinations: loadStorageItem<Examination[]>(STORAGE_EXAMS_KEY, []).map(migrateLegacyMarkingSchemes),
   scripts: loadStorageItem<ExamScript[]>(STORAGE_SCRIPTS_KEY, []),
   markingItems: loadStorageItem<MarkingItem[]>(STORAGE_MARKING_KEY, []),
   moderations: loadStorageItem<ModerationRecord[]>(STORAGE_MODERATIONS_KEY, []),
@@ -1020,6 +1105,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     const newExam: Examination = {
       ...examData,
       organizationId: resolvedOrgId,
+      markingSchemes: examData.markingSchemes || [],
       id: generateExamId(),
       scriptsCount: 0,
       markedCount: 0,
@@ -1082,72 +1168,29 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     }
   },
 
-  updateQuestionMarkingScheme: async (examId, questionId, scheme) => {
-    const exams = get().examinations;
-    const idx = exams.findIndex((e) => e.id === examId);
-    if (idx !== -1) {
-      const updatedExams = [...exams];
-      const targetExam = { ...updatedExams[idx] };
-      const qIdx = targetExam.questions.findIndex((q) => q.id === questionId);
-      if (qIdx !== -1) {
-        const existingQ = targetExam.questions[qIdx];
-        const updatedQ: ExamQuestion = {
-          ...existingQ,
-          title: scheme.title !== undefined ? scheme.title : existingQ.title,
-          maxMarks: scheme.maxMarks !== undefined ? scheme.maxMarks : existingQ.maxMarks,
-          markingScheme: scheme.markingScheme !== undefined ? scheme.markingScheme : (scheme.markingDescription !== undefined ? scheme.markingDescription : existingQ.markingScheme),
-          markingDescription: scheme.markingDescription !== undefined ? scheme.markingDescription : (scheme.markingScheme !== undefined ? scheme.markingScheme : existingQ.markingDescription),
-          markingInstructions: scheme.markingInstructions !== undefined ? scheme.markingInstructions : existingQ.markingInstructions,
-          rubrics: scheme.rubrics !== undefined ? scheme.rubrics : existingQ.rubrics,
-        };
+  // Compatibility adapter: older callers may still use this action name, but
+  // all marking-scheme edits now write to markingSchemes, never to paper questions.
+  updateQuestionMarkingScheme: async (examId, questionId, fields) => {
+    const exam = get().examinations.find((entry) => entry.id === examId);
+    if (!exam) throw new Error("Examination not found.");
 
-        const updatedQuestions = [...targetExam.questions];
-        updatedQuestions[qIdx] = updatedQ;
+    const existingScheme = (exam.markingSchemes || []).find((scheme) => scheme.id === questionId);
+    const paperQuestion = exam.questions.find((question) => question.id === questionId);
+    const schemeFields = {
+      type: existingScheme?.type || paperQuestion?.type || "theory" as const,
+      title: fields.title ?? existingScheme?.title ?? paperQuestion?.title ?? questionId,
+      maxMarks: fields.maxMarks ?? existingScheme?.maxMarks ?? paperQuestion?.maxMarks ?? 10,
+      markingDescription: fields.markingDescription ?? fields.markingScheme ?? existingScheme?.markingDescription ?? "",
+      markingInstructions: fields.markingInstructions ?? existingScheme?.markingInstructions ?? "",
+      rubrics: fields.rubrics ?? existingScheme?.rubrics ?? [],
+      correctOption: existingScheme?.correctOption ?? paperQuestion?.correctOption,
+    };
 
-        const objMarks = updatedQuestions.filter((q) => q.type === "objective").reduce((sum, q) => sum + q.maxMarks, 0);
-        const theoryMarks = updatedQuestions.filter((q) => q.type !== "objective").reduce((sum, q) => sum + q.maxMarks, 0);
-
-        targetExam.questions = updatedQuestions;
-        targetExam.totalMarks = objMarks + theoryMarks;
-        targetExam.objectiveMarks = objMarks;
-        targetExam.theoryMarks = theoryMarks;
-        targetExam.updatedAt = new Date().toISOString();
-
-        updatedExams[idx] = targetExam;
-
-        // Also update existing marking items for this question so marking engine / portal pick it up immediately
-        const markingItems = get().markingItems.map((item) => {
-          if (item.examId === examId && item.questionId === questionId) {
-            return {
-              ...item,
-              questionTitle: updatedQ.title,
-              maxMarks: updatedQ.maxMarks,
-              markingDescription: updatedQ.markingDescription || updatedQ.markingScheme,
-              markingInstructions: updatedQ.markingInstructions,
-            };
-          }
-          return item;
-        });
-
-        saveStorageItem(STORAGE_EXAMS_KEY, updatedExams);
-        saveStorageItem(STORAGE_MARKING_KEY, markingItems);
-        set({ examinations: updatedExams, markingItems });
-
-        await persist("examiner_examinations", targetExam, {
-          name: targetExam.name,
-          code: targetExam.code,
-          organization_id: targetExam.organizationId,
-          academic_year: targetExam.academicYear || "",
-          subject: targetExam.subject,
-          status: targetExam.status,
-          questions_json: JSON.stringify(targetExam.questions),
-          candidates_json: JSON.stringify(targetExam.candidates || []),
-          created_at: targetExam.createdAt,
-          updated_at: targetExam.updatedAt || new Date().toISOString(),
-          data_json: JSON.stringify(targetExam),
-        });
-      }
+    if (existingScheme) {
+      await get().updateMarkingScheme(examId, existingScheme.id, schemeFields);
+      return;
     }
+    await get().addMarkingSchemesToExam(examId, [schemeFields]);
   },
 
   updateExaminationPaperConfig: async (examId, paperConfig) => {
@@ -1185,12 +1228,9 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         updatedAt: new Date().toISOString(),
       };
 
-      // Also clean up or flag related marking items
-      const updatedMarking = get().markingItems.filter((m) => !(m.examId === examId && m.questionId === questionId));
-
+      // Paper-question deletion must not delete independent marking schemes or script queue items.
       saveStorageItem(STORAGE_EXAMS_KEY, updated);
-      saveStorageItem(STORAGE_MARKING_KEY, updatedMarking);
-      set({ examinations: updated, markingItems: updatedMarking });
+      set({ examinations: updated });
       await persist("examiner_examinations", updated[idx], { name: updated[idx].name, code: updated[idx].code, organization_id: updated[idx].organizationId, academic_year: updated[idx].academicYear || "", subject: updated[idx].subject, status: updated[idx].status, questions_json: JSON.stringify(updated[idx].questions), candidates_json: JSON.stringify(updated[idx].candidates || []), created_at: updated[idx].createdAt, updated_at: updated[idx].updatedAt || new Date().toISOString(), data_json: JSON.stringify(updated[idx]) });
     }
   },
@@ -1304,10 +1344,12 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         type: q.type || "theory",
         title: q.title,
         maxMarks: q.maxMarks,
-        markingScheme: q.markingScheme || q.markingDescription || "",
-        markingDescription: q.markingDescription || q.markingScheme || "",
-        markingInstructions: q.markingInstructions || "",
-        rubrics: q.rubrics || [],
+        // Candidate paper questions intentionally carry no marking criteria.
+        // Legacy fields stay empty for backward-compatible reads only.
+        markingScheme: "",
+        markingDescription: "",
+        markingInstructions: "",
+        rubrics: [],
         options: q.options || [],
         correctOption: q.correctOption,
         subQuestions: q.subQuestions || [],
@@ -1331,6 +1373,170 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       set({ examinations: updated });
       await persist("examiner_examinations", updated[idx], { name: updated[idx].name, code: updated[idx].code, organization_id: updated[idx].organizationId, academic_year: updated[idx].academicYear || "", subject: updated[idx].subject, status: updated[idx].status, questions_json: JSON.stringify(updated[idx].questions), candidates_json: JSON.stringify(updated[idx].candidates || []), created_at: updated[idx].createdAt, updated_at: updated[idx].updatedAt || new Date().toISOString(), data_json: JSON.stringify(updated[idx]) });
     }
+  },
+
+  addMarkingSchemesToExam: async (examId, schemesList) => {
+    const exam = get().examinations.find((entry) => entry.id === examId);
+    if (!exam) throw new Error("Examination not found.");
+
+    const existingSchemes = exam.markingSchemes || [];
+    const now = Date.now();
+    const newSchemes: ExamMarkingScheme[] = schemesList.map((scheme, index) => ({
+      id: `MS-${now}-${index + 1}`,
+      examId,
+      questionNumber: scheme.questionNumber ?? existingSchemes.length + index + 1,
+      type: scheme.type,
+      title: scheme.title,
+      maxMarks: scheme.maxMarks,
+      markingDescription: scheme.markingDescription || "",
+      markingInstructions: scheme.markingInstructions || "",
+      rubrics: scheme.rubrics || [],
+      correctOption: scheme.type === "objective" ? scheme.correctOption?.trim().toUpperCase() : undefined,
+    }));
+
+    const updatedExam: Examination = {
+      ...exam,
+      markingSchemes: [...existingSchemes, ...newSchemes],
+      updatedAt: new Date().toISOString(),
+    };
+    const updatedExams = get().examinations.map((entry) => entry.id === examId ? updatedExam : entry);
+
+    // A script may have been captured before its marking scheme was entered.
+    // Backfill missing scheme-specific queue items without changing paper questions.
+    const currentItems = get().markingItems;
+    const missingItems: MarkingItem[] = [];
+    for (const script of get().scripts.filter((entry) => entry.examId === examId)) {
+      for (const scheme of newSchemes) {
+        const exists = currentItems.some(
+          (item) => item.examId === examId && item.scriptId === script.id && item.questionId === scheme.id,
+        );
+        if (!exists) missingItems.push(...createMarkingItemsForScript(updatedExam, script, [scheme]));
+      }
+    }
+    const updatedItems = [...missingItems, ...currentItems];
+
+    saveStorageItem(STORAGE_EXAMS_KEY, updatedExams);
+    saveStorageItem(STORAGE_MARKING_KEY, updatedItems);
+    set({ examinations: updatedExams, markingItems: updatedItems });
+
+    await persist("examiner_examinations", updatedExam, {
+      name: updatedExam.name,
+      code: updatedExam.code,
+      organization_id: updatedExam.organizationId,
+      academic_year: updatedExam.academicYear || "",
+      subject: updatedExam.subject,
+      status: updatedExam.status,
+      questions_json: JSON.stringify(updatedExam.questions),
+      candidates_json: JSON.stringify(updatedExam.candidates || []),
+      created_at: updatedExam.createdAt,
+      updated_at: updatedExam.updatedAt || new Date().toISOString(),
+      data_json: JSON.stringify(updatedExam),
+    });
+    await Promise.all(missingItems.map((item) =>
+      persist("examiner_marking_items", item, toPayloadData(item, {
+        organization_id: updatedExam.organizationId || "ORG-DEFAULT",
+        exam_id: item.examId,
+        script_id: item.scriptId,
+        status: item.status,
+      })),
+    ));
+  },
+
+  updateMarkingScheme: async (examId, schemeId, fields) => {
+    const exam = get().examinations.find((entry) => entry.id === examId);
+    if (!exam) throw new Error("Examination not found.");
+    const schemes = exam.markingSchemes || [];
+    const index = schemes.findIndex((scheme) => scheme.id === schemeId);
+    if (index === -1) throw new Error("Marking scheme not found.");
+
+    const previous = schemes[index];
+    const updatedScheme: ExamMarkingScheme = {
+      ...previous,
+      ...fields,
+      type: fields.type || previous.type,
+      title: fields.title !== undefined ? fields.title : previous.title,
+      questionNumber: fields.questionNumber !== undefined ? fields.questionNumber : previous.questionNumber,
+      maxMarks: fields.maxMarks !== undefined ? fields.maxMarks : previous.maxMarks,
+      markingDescription: fields.markingDescription !== undefined ? fields.markingDescription : previous.markingDescription,
+      markingInstructions: fields.markingInstructions !== undefined ? fields.markingInstructions : previous.markingInstructions,
+      rubrics: fields.rubrics !== undefined ? fields.rubrics : previous.rubrics,
+      correctOption: fields.type === "theory"
+        ? undefined
+        : fields.correctOption !== undefined
+          ? (fields.type === "objective" || previous.type === "objective" ? fields.correctOption.trim().toUpperCase() : undefined)
+          : previous.correctOption,
+    };
+    const updatedExam: Examination = {
+      ...exam,
+      markingSchemes: schemes.map((scheme) => scheme.id === schemeId ? updatedScheme : scheme),
+      updatedAt: new Date().toISOString(),
+    };
+    const updatedExams = get().examinations.map((entry) => entry.id === examId ? updatedExam : entry);
+    const updatedItems = get().markingItems.map((item) =>
+      item.examId === examId && item.questionId === schemeId
+        ? {
+            ...item,
+            questionTitle: updatedScheme.title,
+            maxMarks: updatedScheme.maxMarks,
+            markingDescription: updatedScheme.type === "objective" && updatedScheme.correctOption
+              ? [`Correct option: ${updatedScheme.correctOption}`, updatedScheme.markingDescription].filter(Boolean).join(". ")
+              : updatedScheme.markingDescription || "",
+            markingInstructions: updatedScheme.markingInstructions || "",
+          }
+        : item,
+    );
+
+    saveStorageItem(STORAGE_EXAMS_KEY, updatedExams);
+    saveStorageItem(STORAGE_MARKING_KEY, updatedItems);
+    set({ examinations: updatedExams, markingItems: updatedItems });
+    await persist("examiner_examinations", updatedExam, {
+      name: updatedExam.name,
+      code: updatedExam.code,
+      organization_id: updatedExam.organizationId,
+      academic_year: updatedExam.academicYear || "",
+      subject: updatedExam.subject,
+      status: updatedExam.status,
+      questions_json: JSON.stringify(updatedExam.questions),
+      candidates_json: JSON.stringify(updatedExam.candidates || []),
+      created_at: updatedExam.createdAt,
+      updated_at: updatedExam.updatedAt || new Date().toISOString(),
+      data_json: JSON.stringify(updatedExam),
+    });
+    const schemeItems = updatedItems.filter((item) => item.examId === examId && item.questionId === schemeId);
+    await Promise.all(schemeItems.map((item) =>
+      persist("examiner_marking_items", item, toPayloadData(item, {
+        organization_id: updatedExam.organizationId || "ORG-DEFAULT",
+        exam_id: item.examId,
+        script_id: item.scriptId,
+        status: item.status,
+      })),
+    ));
+  },
+
+  deleteMarkingScheme: async (examId, schemeId) => {
+    const exam = get().examinations.find((entry) => entry.id === examId);
+    if (!exam) throw new Error("Examination not found.");
+    const updatedExam: Examination = {
+      ...exam,
+      markingSchemes: (exam.markingSchemes || []).filter((scheme) => scheme.id !== schemeId),
+      updatedAt: new Date().toISOString(),
+    };
+    const updatedExams = get().examinations.map((entry) => entry.id === examId ? updatedExam : entry);
+    saveStorageItem(STORAGE_EXAMS_KEY, updatedExams);
+    set({ examinations: updatedExams });
+    await persist("examiner_examinations", updatedExam, {
+      name: updatedExam.name,
+      code: updatedExam.code,
+      organization_id: updatedExam.organizationId,
+      academic_year: updatedExam.academicYear || "",
+      subject: updatedExam.subject,
+      status: updatedExam.status,
+      questions_json: JSON.stringify(updatedExam.questions),
+      candidates_json: JSON.stringify(updatedExam.candidates || []),
+      created_at: updatedExam.createdAt,
+      updated_at: updatedExam.updatedAt || new Date().toISOString(),
+      data_json: JSON.stringify(updatedExam),
+    });
   },
 
   assignExamStaff: async (examId, examinerIds, moderatorIds) => {
@@ -1386,32 +1592,9 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     saveStorageItem(STORAGE_SCRIPTS_KEY, updatedScripts);
 
     const exam = get().examinations.find((e) => e.id === examId);
-    if (exam && exam.questions.length > 0) {
-      const newMarkingItems: MarkingItem[] = exam.questions.map((q) => {
-        const rubrics = q.rubrics && q.rubrics.length > 0 ? q.rubrics : ["Criterion matched"];
-        const maxM = q.maxMarks || 10;
-        const calculatedMark = Math.min(maxM, Math.max(1, Math.round(maxM * 0.85)));
-        const scheme = q.markingScheme || q.title;
-        return {
-          id: generateMarkingItemId(),
-          examId,
-          scriptId: newScript.id,
-          questionId: q.id,
-          candidateId,
-          questionTitle: q.title,
-          maxMarks: maxM,
-          markingDescription: q.markingDescription || q.markingScheme || scheme,
-          markingInstructions: q.markingInstructions || "",
-          studentAnswerText: "Scanned answer text ready for grading.",
-          dipaSuggestedMark: calculatedMark,
-          dipaConfidence: 94,
-          dipaReasoning: `Evaluated question "${q.title}" strictly against institution marking scheme: "${q.markingDescription || scheme}". Instructions: "${q.markingInstructions || "Standard step evaluation"}". Matched ${rubrics.length}/${rubrics.length} rubric criteria.`,
-          dipaSatisfiedCriteria: rubrics,
-          examinerId: q.assignedExaminerId || exam.assignedExaminerIds?.[exam.questions.indexOf(q) % Math.max(exam.assignedExaminerIds?.length || 1, 1)],
-          status: "dipa_evaluated",
-        };
-      });
-
+    const schemes = exam?.markingSchemes || [];
+    if (exam && schemes.length > 0) {
+      const newMarkingItems = createMarkingItemsForScript(exam, newScript, schemes);
       const updatedMarking = [...newMarkingItems, ...get().markingItems];
       saveStorageItem(STORAGE_MARKING_KEY, updatedMarking);
       set({ markingItems: updatedMarking });
@@ -1530,15 +1713,21 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     if (idx !== -1) {
       const item = items[idx];
       const exam = get().examinations.find((e) => e.id === item.examId);
-      const question = exam?.questions.find((q) => q.id === item.questionId);
+      const scheme = exam?.markingSchemes?.find((entry) => entry.id === item.questionId);
+      const legacyQuestion = exam?.questions.find((q) => q.id === item.questionId);
+      const markingEntry = scheme || legacyQuestion;
 
-      const rubrics = question?.rubrics && question.rubrics.length > 0
-        ? question.rubrics
-        : ["Formula expansion (+2m)", "Intermediate steps (+4m)", "Final answer (+4m)"];
-      const markingScheme = question?.markingDescription || question?.markingScheme || "Institution-defined marking scheme";
-      const markingInstructions = question?.markingInstructions || "Step-by-step criteria applied.";
+      const rubrics = markingEntry?.rubrics && markingEntry.rubrics.length > 0
+        ? markingEntry.rubrics
+        : scheme?.type === "objective" && scheme.correctOption
+          ? [`Correct option: ${scheme.correctOption}`]
+          : ["Formula expansion (+2m)", "Intermediate steps (+4m)", "Final answer (+4m)"];
+      const markingScheme = scheme?.type === "objective"
+        ? [scheme.correctOption ? `Correct option: ${scheme.correctOption}` : "Correct option not set", scheme.markingDescription].filter(Boolean).join(". ")
+        : scheme?.markingDescription || legacyQuestion?.markingDescription || legacyQuestion?.markingScheme || scheme?.title || "Institution-defined marking scheme";
+      const markingInstructions = scheme?.markingInstructions || legacyQuestion?.markingInstructions || "Step-by-step criteria applied.";
 
-      const maxM = item.maxMarks || question?.maxMarks || 10;
+      const maxM = item.maxMarks || markingEntry?.maxMarks || 10;
       // Calculate score based on proportion of matched rubrics
       const satisfiedCount = Math.max(1, Math.min(rubrics.length, Math.ceil(rubrics.length * 0.9)));
       const calculatedMark = Math.min(maxM, Math.round((satisfiedCount / rubrics.length) * maxM));
@@ -1616,9 +1805,9 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     const targetExam = activeExams[0];
     const examId = targetExam.id;
 
-    if (!targetExam.questions || targetExam.questions.length === 0) {
+    if (!targetExam.markingSchemes || targetExam.markingSchemes.length === 0) {
       if (typeof window !== "undefined" && typeof alert !== "undefined") {
-        alert("The selected examination has no questions yet. Please add questions to the examination first.");
+        alert("Set up a separate marking scheme in Examinations before loading test scripts.");
       }
       return;
     }
@@ -1641,26 +1830,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       scannedBy: get().currentExaminer?.name || "Scanner Operator",
     };
 
-    const demoItems: MarkingItem[] = targetExam.questions.map((q, idx) => {
-      const rubrics = q.rubrics && q.rubrics.length > 0 ? q.rubrics : ["Criterion matched"];
-      const maxM = q.maxMarks || 10;
-      const calculatedMark = Math.min(maxM, Math.max(1, Math.round(maxM * 0.85)));
-      return {
-        id: `MITEM-${idx + 1}-${Date.now()}`,
-        examId,
-        scriptId,
-        questionId: q.id,
-        candidateId,
-        questionTitle: q.title,
-        maxMarks: maxM,
-        studentAnswerText: `Sample student response for ${q.title}. Ready for grading.`,
-        dipaSuggestedMark: calculatedMark,
-        dipaConfidence: 94,
-        dipaReasoning: `Evaluated candidate answer against uploaded marking scheme: "${q.markingScheme || q.title}". Matched ${rubrics.length}/${rubrics.length} criteria.`,
-        dipaSatisfiedCriteria: rubrics,
-        status: "dipa_evaluated",
-      };
-    });
+    const demoItems = createMarkingItemsForScript(targetExam, demoScript, targetExam.markingSchemes);
 
     const updatedScripts = [demoScript, ...get().scripts];
     const updatedMarking = [...demoItems, ...get().markingItems];

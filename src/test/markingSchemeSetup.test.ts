@@ -1,11 +1,13 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { useExaminer } from "../lib/examinerStore";
-import type { Examination } from "../lib/examinerStore";
 
-describe("Examination Marking Scheme Setup & Marking Engine Integration", () => {
+describe("Independent candidate paper questions and marking schemes", () => {
   beforeEach(() => {
-    // Reset Zustand examiner store state for testing
+    if (typeof localStorage !== "undefined") localStorage.clear();
     useExaminer.setState({
+      currentExaminer: null,
+      currentOrganization: null,
+      currentSubscription: null,
       examinations: [],
       scripts: [],
       markingItems: [],
@@ -15,160 +17,131 @@ describe("Examination Marking Scheme Setup & Marking Engine Integration", () => 
     });
   });
 
-  it("saves a 4-field marking scheme setup for an examination question", async () => {
-    const store = useExaminer.getState();
-
-    // 1. Create an examination
-    const exam = await store.createExamination({
-      name: "Final Core Math Mock 2026",
-      code: "MTH-2026-FINAL",
+  async function createExam() {
+    return useExaminer.getState().createExamination({
+      name: "Core Mathematics First Term Examination",
+      code: "MTH-TERM-01",
       organizationId: "ORG-TEST-01",
-      academicYear: "2025/2026",
-      termSemester: "Term 2",
-      levelClass: "SHS 3",
+      academicYear: "2026/2027",
+      termSemester: "Term 1",
+      levelClass: "SHS 2",
       subject: "Core Mathematics",
-      examType: "mock",
-      examDate: "2026-05-10",
-      durationMinutes: 120,
+      examType: "terminal",
       status: "draft",
       questions: [],
+      markingSchemes: [],
       candidates: [],
       assignedExaminerIds: [],
       assignedModeratorIds: [],
     });
+  }
 
-    // 2. Add a question
-    await store.addQuestionsToExam(exam.id, [
-      {
-        type: "theory",
-        title: "Integrate f(x) = 3x^2 + 4x - 5 from x=1 to x=3.",
-        maxMarks: 10,
-        markingScheme: "Initial rough scheme",
-      },
-    ]);
-
-    const examAfterAdd = useExaminer.getState().examinations.find((e) => e.id === exam.id);
-    expect(examAfterAdd).toBeDefined();
-    expect(examAfterAdd?.questions.length).toBe(1);
-
-    const question = examAfterAdd!.questions[0];
-
-    // 3. Save full 4-field marking scheme setup using updateQuestionMarkingScheme
-    await store.updateQuestionMarkingScheme(exam.id, question.id, {
-      title: "Integrate f(x) = 3x^2 + 4x - 5 from x=1 to x=3.",
-      maxMarks: 10,
-      markingDescription: "Evaluate candidate polynomial integration, boundary substitutions, and final numerical simplification.",
-      markingInstructions:
-        "Step 1: Integrate 3x^2 + 4x - 5 to get [x^3 + 2x^2 - 5x] (+4 marks).\n" +
-        "Step 2: Substitute upper limit x=3 into polynomial [27 + 18 - 15 = 30] (+2 marks).\n" +
-        "Step 3: Substitute lower limit x=1 into polynomial [1 + 2 - 5 = -2] (+2 marks).\n" +
-        "Step 4: Subtract lower limit from upper limit [30 - (-2) = 32] (+2 marks).\n" +
-        "Partial Credit: Award +2 marks if integration setup is stated correctly despite arithmetic slip.",
-    });
-
-    // 4. Verify scheme retrieval from examination store
-    const updatedExam = useExaminer.getState().examinations.find((e) => e.id === exam.id)!;
-    const updatedQuestion = updatedExam.questions[0];
-
-    expect(updatedQuestion.title).toBe("Integrate f(x) = 3x^2 + 4x - 5 from x=1 to x=3.");
-    expect(updatedQuestion.maxMarks).toBe(10);
-    expect(updatedQuestion.markingDescription).toBe(
-      "Evaluate candidate polynomial integration, boundary substitutions, and final numerical simplification."
-    );
-    expect(updatedQuestion.markingInstructions).toContain("Step 1: Integrate 3x^2 + 4x - 5");
-    expect(updatedQuestion.markingInstructions).toContain("Partial Credit: Award +2 marks");
-  });
-
-  it("automatically connects saved marking schemes to the marking engine upon script capture", async () => {
+  it("keeps candidate paper questions separate from marking schemes", async () => {
     const store = useExaminer.getState();
+    const exam = await createExam();
 
-    // 1. Create exam with 4-field marking scheme setup
-    const exam = await store.createExamination({
-      name: "Physics WASSCE Mock",
-      code: "PHY-WASSCE-01",
-      organizationId: "ORG-TEST-01",
-      academicYear: "2025/2026",
-      termSemester: "Term 2",
-      levelClass: "SHS 3",
-      subject: "Physics",
-      examType: "mock",
-      examDate: "2026-05-12",
-      durationMinutes: 120,
-      status: "draft",
-      questions: [],
-      candidates: [
-        {
-          id: "CAND-001",
-          examId: "EXAM-TEMP",
-          candidateId: "AD26-8801",
-          indexNumber: "IND-2026-8801",
-          name: "Kofi Annan",
-          classLevel: "SHS 3",
-        },
+    await store.addQuestionsToExam(exam.id, [{
+      type: "objective",
+      title: "Which value is the square root of 81?",
+      maxMarks: 1,
+      options: [
+        { key: "A", text: "7" },
+        { key: "B", text: "8" },
+        { key: "C", text: "9" },
+        { key: "D", text: "10" },
       ],
-      assignedExaminerIds: [],
-      assignedModeratorIds: [],
-    });
+      correctOption: "C",
+      sectionInstructions: "Choose one answer.",
+    }]);
 
-    await store.addQuestionsToExam(exam.id, [
-      {
-        type: "theory",
-        title: "State Newton's Second Law of Motion and derive F = ma.",
-        maxMarks: 10,
-        markingDescription: "Assess statement clarity, momentum rate equation derivation, and constant mass assumption.",
-        markingInstructions:
-          "Step 1: Correct statement of law (+3 marks).\n" +
-          "Step 2: F ∝ dp/dt setup (+3 marks).\n" +
-          "Step 3: Derivation of F = m(dv/dt) = ma (+4 marks).",
-      },
-    ]);
-
-    // 2. Submit scanned candidate script
-    await store.submitScannedScript({
-      examId: exam.id,
-      candidateId: "AD26-8801",
-      subject: "Physics",
-      pages: [{ pageNumber: 1, imageUrl: "https://example.com/script1.jpg", qrDetected: true }],
-      scannedBy: "Operator 1",
-    });
-
-    // 3. Verify marking engine queue automatically retrieved question, max marks, marking description, and step instructions
-    const markingItems = useExaminer.getState().markingItems.filter((m) => m.examId === exam.id);
-    expect(markingItems.length).toBe(1);
-
-    const activeItem = markingItems[0];
-    expect(activeItem.questionTitle).toBe("State Newton's Second Law of Motion and derive F = ma.");
-    expect(activeItem.maxMarks).toBe(10);
-    expect(activeItem.markingDescription).toBe("Assess statement clarity, momentum rate equation derivation, and constant mass assumption.");
-    expect(activeItem.markingInstructions).toContain("Step 1: Correct statement of law (+3 marks).");
-    expect(activeItem.dipaReasoning).toContain("Instructions:");
+    const saved = useExaminer.getState().examinations.find((entry) => entry.id === exam.id)!;
+    expect(saved.questions).toHaveLength(1);
+    expect(saved.questions[0].type).toBe("objective");
+    expect(saved.questions[0].options).toHaveLength(4);
+    expect(saved.questions[0].correctOption).toBeUndefined();
+    expect(saved.questions[0].markingDescription).toBe("");
+    expect(saved.markingSchemes).toEqual([]);
   });
 
-  it("ensures student examination papers do NOT contain marking scheme descriptions or step-by-step instructions", async () => {
-    // Structural property verification: ExamQuestion carries markingDescription and markingInstructions
-    // for backend marking engine use, while student paper rendering components rely strictly on
-    // question title, options, subQuestions, and sectionInstructions.
-    const questionSample = {
-      id: "Q1",
-      title: "What is photosynthesis?",
-      maxMarks: 5,
-      markingDescription: "DO NOT DISPLAY TO STUDENT: Assess chemical equation, light reaction, and dark reaction.",
-      markingInstructions: "DO NOT DISPLAY TO STUDENT: Step 1 (+2m), Step 2 (+3m).",
-      subQuestions: [{ id: "SUB1", label: "(a)", text: "Write the balanced word equation.", maxMarks: 5 }],
+  it("uses a separately saved scheme when creating a marking queue for a newly captured script", async () => {
+    const store = useExaminer.getState();
+    const exam = await createExam();
+
+    await store.addQuestionsToExam(exam.id, [{
+      type: "theory",
+      title: "Solve 2x + 4 = 10.",
+      maxMarks: 3,
+    }]);
+
+    await store.addMarkingSchemesToExam(exam.id, [{
+      type: "theory",
+      questionNumber: 1,
+      title: "Solve 2x + 4 = 10.",
+      maxMarks: 3,
+      markingDescription: "Assess the algebraic method and final value of x.",
+      markingInstructions: "Subtract 4 (+1); divide by 2 (+1); state x = 3 (+1).",
+      rubrics: ["Correct subtraction", "Correct division", "Correct final answer"],
+    }]);
+
+    const scheme = useExaminer.getState().examinations.find((entry) => entry.id === exam.id)!.markingSchemes![0];
+    await useExaminer.getState().submitScannedScript({
+      examId: exam.id,
+      candidateId: "CAND-001",
+      subject: "Core Mathematics",
+      pages: [{ pageNumber: 1, imageUrl: "https://example.com/script.jpg", qrDetected: true }],
+      scannedBy: "Scanner Operator",
+    });
+
+    const queue = useExaminer.getState().markingItems.filter((item) => item.examId === exam.id);
+    expect(queue).toHaveLength(1);
+    expect(queue[0].questionId).toBe(scheme.id);
+    expect(queue[0].questionTitle).toBe("Solve 2x + 4 = 10.");
+    expect(queue[0].maxMarks).toBe(3);
+    expect(queue[0].markingDescription).toContain("algebraic method");
+    expect(queue[0].markingInstructions).toContain("state x = 3");
+    expect(useExaminer.getState().examinations.find((entry) => entry.id === exam.id)?.questions).toHaveLength(1);
+  });
+
+  it("backfills marking items when a scheme is saved after a script has already been captured", async () => {
+    const exam = await createExam();
+    await useExaminer.getState().submitScannedScript({
+      examId: exam.id,
+      candidateId: "CAND-002",
+      subject: "Core Mathematics",
+      pages: [{ pageNumber: 1, imageUrl: "https://example.com/already-captured.jpg", qrDetected: false }],
+      scannedBy: "Scanner Operator",
+    });
+    expect(useExaminer.getState().markingItems.filter((item) => item.examId === exam.id)).toHaveLength(0);
+
+    await useExaminer.getState().addMarkingSchemesToExam(exam.id, [{
+      type: "objective",
+      questionNumber: 1,
+      title: "What is 3 × 3?",
+      maxMarks: 1,
+      correctOption: "C",
+      markingDescription: "Correct option C.",
+    }]);
+
+    const queue = useExaminer.getState().markingItems.filter((item) => item.examId === exam.id);
+    expect(queue).toHaveLength(1);
+    expect(queue[0].questionTitle).toBe("What is 3 × 3?");
+    expect(queue[0].markingDescription).toContain("Correct option C.");
+    expect(queue[0].questionId).toBe(useExaminer.getState().examinations.find((entry) => entry.id === exam.id)!.markingSchemes![0].id);
+  });
+
+  it("persists the institution logo as part of the selected examination paper configuration", async () => {
+    const exam = await createExam();
+    const paperConfig = {
+      schoolName: "Example Academy",
+      schoolLogoUrl: "data:image/jpeg;base64,compressed-logo",
+      examTitle: "Core Mathematics",
     };
+    await useExaminer.getState().updateExaminationPaperConfig(exam.id, paperConfig);
 
-    // Candidate paper output extracts ONLY candidate-facing fields
-    const candidatePaperQuestion = {
-      title: questionSample.title,
-      maxMarks: questionSample.maxMarks,
-      subQuestions: questionSample.subQuestions,
-    };
-
-    const serializedPaper = JSON.stringify(candidatePaperQuestion);
-
-    expect(serializedPaper).not.toContain("markingDescription");
-    expect(serializedPaper).not.toContain("markingInstructions");
-    expect(serializedPaper).not.toContain("DO NOT DISPLAY TO STUDENT");
-    expect(serializedPaper).toContain("What is photosynthesis?");
+    const saved = useExaminer.getState().examinations.find((entry) => entry.id === exam.id)!;
+    expect(saved.paperConfig?.schoolLogoUrl).toBe(paperConfig.schoolLogoUrl);
+    expect(saved.paperConfig?.schoolName).toBe("Example Academy");
+    const fromStorage = JSON.parse(localStorage.getItem("adesua_examiner_exams") || "[]");
+    expect(fromStorage.find((entry: any) => entry.id === exam.id)?.paperConfig?.schoolLogoUrl).toBe(paperConfig.schoolLogoUrl);
   });
 });

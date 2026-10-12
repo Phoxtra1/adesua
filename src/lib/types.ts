@@ -831,7 +831,8 @@ export interface ExamQuestion {
   type?: "objective" | "theory";
   title: string;
   maxMarks: number;
-  markingScheme: string;
+  /** Legacy marking fields are retained only to read older saved exams. New marking criteria live in ExamMarkingScheme. */
+  markingScheme?: string;
   markingDescription?: string;
   markingInstructions?: string;
   rubrics?: string[];
