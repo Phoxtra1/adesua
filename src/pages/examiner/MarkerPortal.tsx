@@ -229,13 +229,13 @@ export default function MarkerPortal() {
                 return (
                   <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-xs space-y-2">
                     <div className="flex items-center justify-between font-bold text-amber-950">
-                      <span>Saved Marking Scheme Criteria</span>
-                      <span className="font-mono text-[10px]">Max Marks: {activeQ?.maxMarks || active.maxMarks}</span>
+                      <span>Saved Marking Scheme Criteria{activeScheme?.type === "objective" ? " (Objective)" : activeScheme?.type === "theory" ? " (Theory)" : ""}</span>
+                      <span className="font-mono text-[10px]">Max Marks: {activeScheme?.maxMarks || activeQ?.maxMarks || active.maxMarks}</span>
                     </div>
 
                     <div>
                       <span className="text-[10px] uppercase font-bold text-amber-800 block">Question:</span>
-                      <p className="font-medium text-amber-900">{activeQ?.title || active.questionTitle}</p>
+                      <p className="font-medium text-amber-900">{activeScheme?.title || activeQ?.title || active.questionTitle}</p>
                     </div>
 
                     {desc && (

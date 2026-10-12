@@ -33,13 +33,15 @@ export function CandidateQrGenerator({
   // Mode: "paper" (Full Question Paper) vs "slips" (QR Cover Slips Only)
   const [viewMode, setViewMode] = useState<"paper" | "slips">("paper");
   const [showCustomizer, setShowCustomizer] = useState<boolean>(false);
+  const [configSaving, setConfigSaving] = useState(false);
+  const [configSaveError, setConfigSaveError] = useState<string | null>(null);
 
   // Paper Customization Form States
   const [schoolName, setSchoolName] = useState<string>(
     paperConfig?.schoolName || localStorage.getItem("adesua_examiner_school_name") || "Adesua Academy"
   );
   const [logoUrl, setLogoUrl] = useState<string>(
-    paperConfig?.schoolLogoUrl || localStorage.getItem("adesua_examiner_school_logo") || ""
+    paperConfig?.schoolLogoUrl || ""
   );
   const [customTitle, setCustomTitle] = useState<string>(
     paperConfig?.examTitle || examName
@@ -66,7 +68,7 @@ export function CandidateQrGenerator({
     paperConfig?.headerText || `${schoolName} — ${customTitle}`
   );
   const [footerText, setFooterText] = useState<string>(
-    paperConfig?.footerText || "Confidential — Adesua Examiner Paper"
+    paperConfig?.footerText && paperConfig.footerText !== "Confidential — Adesua Examiner Paper" ? paperConfig.footerText : "© 2026 Adesua. Powered by Amineva Global. All rights reserved."
   );
   const [includePageNumbers, setIncludePageNumbers] = useState<boolean>(
     paperConfig?.includePageNumbers ?? true
@@ -96,6 +98,34 @@ export function CandidateQrGenerator({
       "1. Answer all questions in Section A.\n2. Answer all questions in Section B in the spaces provided.\n3. Write your Index Number clearly in the space provided on the cover.");
     setConfigSaveError(null);
   }, [examination?.id, examName, paperConfig]);
+
+  useEffect(() => {
+    setSchoolName(paperConfig?.schoolName || localStorage.getItem("adesua_examiner_school_name") || "Adesua Academy");
+    setLogoUrl(paperConfig?.schoolLogoUrl || "");
+    setCustomTitle(paperConfig?.examTitle || examName);
+    setAcademicYear(paperConfig?.academicYear || examination?.academicYear || "2025/2026");
+    setTermSemester(paperConfig?.termSemester || examination?.termSemester || "Term 2");
+    setLevelClass(paperConfig?.levelClass || examination?.levelClass || "SHS 3");
+    setExamType(paperConfig?.examType || examination?.examType || "Mock Examination");
+    setExamDate(paperConfig?.examDate || examination?.examDate || new Date().toISOString().split("T")[0]);
+    setIncludeCoverPage(paperConfig?.includeCoverPage ?? true);
+    setHeaderText(paperConfig?.headerText || `${paperConfig?.schoolName || localStorage.getItem("adesua_examiner_school_name") || "Adesua Academy"} — ${paperConfig?.examTitle || examName}`);
+    setFooterText(paperConfig?.footerText && paperConfig.footerText !== "Confidential — Adesua Examiner Paper" ? paperConfig.footerText : "© 2026 Adesua. Powered by Amineva Global. All rights reserved.");
+    setIncludePageNumbers(paperConfig?.includePageNumbers ?? true);
+    setGeneralInstructions(
+      paperConfig?.instructions?.join("\n") ||
+      "1. Answer all questions in Section A.\n2. Answer all questions in Section B in the spaces provided.\n3. Write your Index Number clearly in the space provided on the cover."
+    );
+  }, [
+    examination?.id,
+    examination?.academicYear,
+    examination?.termSemester,
+    examination?.levelClass,
+    examination?.examType,
+    examination?.examDate,
+    paperConfig,
+    examName,
+  ]);
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -175,6 +205,8 @@ export function CandidateQrGenerator({
   const questions = examination?.questions || [];
   const objectiveQuestions = questions.filter((q) => q.type === "objective");
   const theoryQuestions = questions.filter((q) => q.type !== "objective");
+  const objectiveQuestionInstructions = Array.from(new Set(objectiveQuestions.map((q) => q.sectionInstructions?.trim()).filter((instruction): instruction is string => Boolean(instruction))));
+  const theoryQuestionInstructions = Array.from(new Set(theoryQuestions.map((q) => q.sectionInstructions?.trim()).filter((instruction): instruction is string => Boolean(instruction))));
 
   const displayCandidates = candidates.length > 0 ? candidates : [
     {
@@ -325,8 +357,9 @@ export function CandidateQrGenerator({
             />
           </div>
 
+          {configSaveError && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{configSaveError}</div>}
           <div className="flex justify-end gap-2 pt-2">
-            <Button size="sm" variant="outline" onClick={() => setShowCustomizer(false)}>
+            <Button size="sm" variant="outline" disabled={configSaving} onClick={() => setShowCustomizer(false)}>
               Cancel
             </Button>
             <div className="space-y-1 text-right">
@@ -512,6 +545,9 @@ export function CandidateQrGenerator({
                         {examination.paperConfig.objectiveInstructions}
                       </p>
                     )}
+                    {objectiveQuestionInstructions.map((instruction, index) => (
+                      <p key={`objective-instruction-${index}`} className="text-xs text-slate-600 italic">{instruction}</p>
+                    ))}
 
                     <div className="space-y-6">
                       {objectiveQuestions.map((q, idx) => (
@@ -564,6 +600,9 @@ export function CandidateQrGenerator({
                         {examination.paperConfig.theoryInstructions}
                       </p>
                     )}
+                    {theoryQuestionInstructions.map((instruction, index) => (
+                      <p key={`theory-instruction-${index}`} className="text-xs text-slate-600 italic">{instruction}</p>
+                    ))}
 
                     <div className="space-y-8">
                       {theoryQuestions.map((q, idx) => (

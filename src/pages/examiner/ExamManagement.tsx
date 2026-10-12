@@ -86,7 +86,7 @@ export default function ExamManagement() {
   const [optStyle, setOptStyle] = useState<OptionStyle>("alpha");
   const [objInstructions, setObjInstructions] = useState("Circle or select the correct option for each question.");
   // Theory fields
-  const [subQText, setSubQText] = useState("(a) State the main formula (2 marks)\n(b) Solve for x giving your answer to 2 decimal places (8 marks)");
+  const [subQText, setSubQText] = useState("");
   const [theoryInstructions, setTheoryInstructions] = useState("Show all working clearly in the spaces provided below each question.");
 
   // Marking Scheme Setup Editing Form State
@@ -167,6 +167,7 @@ export default function ExamManagement() {
         durationMinutes: 120,
         status: "draft",
         questions: [],
+        markingSchemes: [],
         candidates: [],
         assignedExaminerIds: [],
         assignedModeratorIds: [],
@@ -251,6 +252,70 @@ export default function ExamManagement() {
       setDeleteConfirmQId(null);
     } catch (error: any) {
       setActionError(error?.message || "The question could not be deleted.");
+    }
+  };
+
+  const handleSaveMarkingScheme = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeExam || !schemeQuestionTitle.trim()) return;
+    const maxMarks = Number(schemeQuestionMaxMarks);
+    if (!Number.isFinite(maxMarks) || maxMarks <= 0) {
+      setActionError("Maximum marks must be greater than zero.");
+      return;
+    }
+    if (schemeType === "objective" && !schemeCorrectOption.trim()) {
+      setActionError("Enter the correct option or answer key for this objective scheme.");
+      return;
+    }
+    const fields = {
+      type: schemeType,
+      title: schemeQuestionTitle.trim(),
+      questionNumber: Math.max(1, Number(schemeQuestionNumber) || (activeExam.markingSchemes || []).length + 1),
+      maxMarks,
+      markingDescription: schemeDescriptionText.trim(),
+      markingInstructions: schemeInstructionsText.trim(),
+      rubrics: schemeRubricsText.split("\n").map((line) => line.trim()).filter(Boolean),
+      correctOption: schemeType === "objective" ? schemeCorrectOption.trim().toUpperCase() : undefined,
+    };
+    try {
+      setActionError(null);
+      if (schemeEditingQId && schemeEditingQId !== "new") {
+        await updateMarkingScheme(activeExam.id, schemeEditingQId, fields);
+        setSchemeSuccessMsg("Marking scheme updated. Existing marking items now use these saved criteria.");
+      } else {
+        await addMarkingSchemesToExam(activeExam.id, [fields]);
+        setSchemeSuccessMsg("Marking scheme saved separately from the candidate examination paper.");
+        setSchemeEditingQId("new");
+        setSchemeQuestionTitle("");
+        setSchemeQuestionNumber(String((Number(schemeQuestionNumber) || (activeExam.markingSchemes || []).length + 1) + 1));
+        setSchemeQuestionMaxMarks("10");
+        setSchemeDescriptionText("");
+        setSchemeInstructionsText("");
+        setSchemeType("theory");
+        setSchemeCorrectOption("A");
+        setSchemeRubricsText("");
+      }
+    } catch (error: any) {
+      setActionError(error?.message || "The marking scheme could not be saved.");
+    }
+  };
+
+  const handleDeleteMarkingScheme = async (schemeId: string) => {
+    if (!activeExam) return;
+    try {
+      await deleteMarkingScheme(activeExam.id, schemeId);
+      setSchemeSuccessMsg("Marking scheme deleted. Previously captured marking records have been retained.");
+      setSchemeEditingQId("new");
+      setSchemeQuestionTitle("");
+      setSchemeQuestionNumber("1");
+      setSchemeQuestionMaxMarks("10");
+      setSchemeDescriptionText("");
+      setSchemeInstructionsText("");
+      setSchemeType("theory");
+      setSchemeCorrectOption("A");
+      setSchemeRubricsText("");
+    } catch (error: any) {
+      setActionError(error?.message || "The marking scheme could not be deleted.");
     }
   };
 
@@ -984,7 +1049,10 @@ export default function ExamManagement() {
               examName={activeExam.name}
               examCode={activeExam.code}
               subject={activeExam.subject}
-              candidates={activeExam.candidates}
+              candidates={activeExam.candidates || []}
+              examination={activeExam}
+              paperConfig={activeExam.paperConfig}
+              onUpdatePaperConfig={(config) => updateExaminationPaperConfig(activeExam.id, config)}
             />
           )}
         </DialogContent>
