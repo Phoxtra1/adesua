@@ -117,8 +117,27 @@ export default function ScriptCapture() {
 
   // Active Session State
   const [sessionId, setSessionId] = useState<string>(() => {
-    return sessionFromUrl || `sess_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
+    if (sessionFromUrl) return sessionFromUrl;
+    if (typeof localStorage !== "undefined") {
+      const savedActiveSess = localStorage.getItem("adesua_active_script_capture_session_id");
+      if (savedActiveSess) return savedActiveSess;
+    }
+    const newSess = `sess_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem("adesua_active_script_capture_session_id", newSess);
+      }
+    } catch {}
+    return newSess;
   });
+
+  useEffect(() => {
+    if (sessionId && typeof localStorage !== "undefined") {
+      try {
+        localStorage.setItem("adesua_active_script_capture_session_id", sessionId);
+      } catch {}
+    }
+  }, [sessionId]);
 
   // Candidate Details
   const [selectedCandidateId, setSelectedCandidateId] = useState<string>("");
@@ -689,25 +708,21 @@ export default function ScriptCapture() {
       const reader = new FileReader();
       reader.onload = (evt) => {
         const dataUrl = evt.target?.result as string;
-        if (index === 0 && files.length === 1 && capturedPages.length === 0) {
-          setCurrentWorkingImage(dataUrl);
-        } else {
-          setCapturedPages((prev) => {
-            const updated = [
-              ...prev,
-              {
-                id: `page-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-                pageNumber: prev.length + 1,
-                imageUrl: dataUrl,
-                qrDetected: index === 0,
-                filterMode: "normal" as const,
-                rotation: 0,
-              },
-            ];
-            syncSessionToRemote(updated);
-            return updated;
-          });
-        }
+        setCapturedPages((prev) => {
+          const updated = [
+            ...prev,
+            {
+              id: `page-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+              pageNumber: prev.length + 1,
+              imageUrl: dataUrl,
+              qrDetected: index === 0,
+              filterMode: "normal" as const,
+              rotation: 0,
+            },
+          ];
+          syncSessionToRemote(updated);
+          return updated;
+        });
       };
       reader.readAsDataURL(file);
     });
@@ -856,6 +871,11 @@ export default function ScriptCapture() {
         setIndexNumber("");
         setIsBookletIdentified(false);
         setBookletStructureInfo(null);
+        try {
+          if (typeof localStorage !== "undefined") {
+            localStorage.removeItem("adesua_active_script_capture_session_id");
+          }
+        } catch {}
         const newSess = `sess_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
         setSessionId(newSess);
       }, 2500);

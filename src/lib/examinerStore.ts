@@ -107,8 +107,9 @@ export interface Examination {
 
 /** One-time compatibility migration for pre-existing mixed question/scheme records. */
 function ensureLegacyMarkingSchemes(exam: Examination): Examination {
-  if (Array.isArray(exam.markingSchemes)) return exam;
+  if (Array.isArray(exam.markingSchemes) && exam.markingSchemes.length > 0) return exam;
   const legacyQuestions = Array.isArray(exam.questions) ? exam.questions : [];
+  if (legacyQuestions.length === 0) return { ...exam, markingSchemes: exam.markingSchemes || [] };
   return {
     ...exam,
     markingSchemes: legacyQuestions.map((question, index) => ({
@@ -276,13 +277,14 @@ function createMarkingItemsForScript(
         : ["Criterion matched"];
     const maxMarks = scheme.maxMarks || 10;
     const suggestedMark = Math.min(maxMarks, Math.max(1, Math.round(maxMarks * 0.85)));
+    const qTitle = scheme.questionLabel ? `${scheme.questionLabel}. ${scheme.title}` : scheme.title;
     return {
       id: generateMarkingItemId(),
       examId: exam.id,
       scriptId: script.id,
       questionId: scheme.id,
       candidateId: script.candidateId,
-      questionTitle: scheme.title,
+      questionTitle: qTitle,
       maxMarks,
       markingDescription: scheme.type === "objective" && scheme.correctOption
         ? [`Correct option: ${scheme.correctOption}`, scheme.markingDescription].filter(Boolean).join(". ")
@@ -291,7 +293,7 @@ function createMarkingItemsForScript(
       studentAnswerText: "Captured script ready for review against the saved marking scheme.",
       dipaSuggestedMark: suggestedMark,
       dipaConfidence: 94,
-      dipaReasoning: `Prepared marking item for ${scheme.type} question ${scheme.questionNumber} using the institution's saved marking scheme.`,
+      dipaReasoning: `Prepared marking item for ${scheme.type} question ${scheme.questionLabel || index + 1} using the institution's saved marking scheme.`,
       dipaSatisfiedCriteria: rubrics,
       examinerId: exam.assignedExaminerIds?.[index % Math.max(exam.assignedExaminerIds?.length || 1, 1)],
       status: "dipa_evaluated",
@@ -1513,7 +1515,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         markingInstructions: "",
         rubrics: [],
         options: q.options || [],
-        correctOption: q.correctOption,
+        correctOption: undefined,
         subQuestions: q.subQuestions || [],
         sectionInstructions: q.sectionInstructions,
       }));
@@ -1754,8 +1756,9 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     saveStorageItem(STORAGE_SCRIPTS_KEY, updatedScripts);
 
     const exam = get().examinations.find((e) => e.id === examId);
-    const markingSchemes = exam ? ensureLegacyMarkingSchemes(exam).markingSchemes || [] : [];
-    if (exam && markingSchemes.length > 0) {
+    const resolvedExam = exam ? ensureLegacyMarkingSchemes(exam) : null;
+    const markingSchemes = resolvedExam?.markingSchemes || [];
+    if (resolvedExam && markingSchemes.length > 0) {
       const newMarkingItems: MarkingItem[] = markingSchemes.map((scheme, index) => {
         const rubrics = scheme.rubrics && scheme.rubrics.length > 0
           ? scheme.rubrics
@@ -1765,14 +1768,15 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         const maxM = scheme.maxMarks || 10;
         const calculatedMark = Math.min(maxM, Math.max(0, Math.round(maxM * 0.85)));
         const schemeDescription = scheme.markingDescription || scheme.markingScheme || scheme.title;
+        const qTitle = scheme.questionLabel ? `${scheme.questionLabel}. ${scheme.title}` : scheme.title;
         return {
           id: generateMarkingItemId(), examId, scriptId: newScript.id, questionId: scheme.id, candidateId,
-          questionTitle: `${scheme.questionLabel}. ${scheme.title}`, maxMarks: maxM,
+          questionTitle: qTitle, maxMarks: maxM,
           markingDescription: schemeDescription, markingInstructions: scheme.markingInstructions || "",
           studentAnswerText: "Scanned answer text ready for grading.", dipaSuggestedMark: calculatedMark, dipaConfidence: 94,
-          dipaReasoning: `Evaluated question "${scheme.questionLabel}" against the saved marking scheme: "${schemeDescription}". Instructions: "${scheme.markingInstructions || "Standard evaluation"}". Matched ${rubrics.length}/${rubrics.length} rubric criteria.`,
+          dipaReasoning: `Evaluated question "${scheme.title || scheme.questionLabel || index + 1}" against the saved marking scheme: "${schemeDescription}". Instructions: "${scheme.markingInstructions || "Standard evaluation"}". Matched ${rubrics.length}/${rubrics.length} rubric criteria.`,
           dipaSatisfiedCriteria: rubrics,
-          examinerId: exam.assignedExaminerIds?.[index % Math.max(exam.assignedExaminerIds?.length || 1, 1)],
+          examinerId: resolvedExam.assignedExaminerIds?.[index % Math.max(resolvedExam.assignedExaminerIds?.length || 1, 1)],
           status: "dipa_evaluated",
         };
       });
