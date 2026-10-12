@@ -257,44 +257,54 @@ export default function ExamManagement() {
 
   const handleSaveMarkingScheme = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeExam || !schemeQuestionTitle.trim()) return;
+    if (!activeExam || !schemeQuestionTitle.trim()) {
+      setActionError("Enter a question reference or title for this marking scheme.");
+      return;
+    }
     const maxMarks = Number(schemeQuestionMaxMarks);
     if (!Number.isFinite(maxMarks) || maxMarks <= 0) {
       setActionError("Maximum marks must be greater than zero.");
       return;
     }
-    if (schemeType === "objective" && !schemeCorrectOption.trim()) {
+    if (schemeQuestionType === "objective" && !schemeCorrectOption.trim()) {
       setActionError("Enter the correct option or answer key for this objective scheme.");
       return;
     }
-    const fields = {
-      type: schemeType,
+    const options = schemeOptionsText.split("\n").map((line) => line.trim()).filter(Boolean).map((line, index) => {
+      const match = line.match(/^([A-Za-z0-9]+)[.)\-:]?\s+(.*)$/);
+      return match ? { key: match[1].toUpperCase(), text: match[2].trim() } : { key: optionKey(index, "alpha"), text: line };
+    });
+    const payload: Omit<ExamMarkingScheme, "id" | "examId"> = {
+      questionLabel: schemeQuestionLabel.trim() || String((activeExam.markingSchemes?.length || 0) + 1),
+      type: schemeQuestionType,
       title: schemeQuestionTitle.trim(),
-      questionNumber: Math.max(1, Number(schemeQuestionNumber) || (activeExam.markingSchemes || []).length + 1),
       maxMarks,
+      markingScheme: schemeDescriptionText.trim(),
       markingDescription: schemeDescriptionText.trim(),
       markingInstructions: schemeInstructionsText.trim(),
       rubrics: schemeRubricsText.split("\n").map((line) => line.trim()).filter(Boolean),
-      correctOption: schemeType === "objective" ? schemeCorrectOption.trim().toUpperCase() : undefined,
+      options: schemeQuestionType === "objective" ? options : undefined,
+      correctOption: schemeQuestionType === "objective" ? schemeCorrectOption.trim().toUpperCase() : undefined,
     };
     try {
       setActionError(null);
-      if (schemeEditingQId && schemeEditingQId !== "new") {
-        await updateMarkingScheme(activeExam.id, schemeEditingQId, fields);
-        setSchemeSuccessMsg("Marking scheme updated. Existing marking items now use these saved criteria.");
+      if (schemeEditingQId && schemeEditingQId !== "new" && (activeExam.markingSchemes || []).some((scheme) => scheme.id === schemeEditingQId)) {
+        await updateMarkingScheme(activeExam.id, schemeEditingQId, payload);
+        setSchemeSuccessMsg("Marking scheme updated.");
       } else {
-        await addMarkingSchemesToExam(activeExam.id, [fields]);
-        setSchemeSuccessMsg("Marking scheme saved separately from the candidate examination paper.");
-        setSchemeEditingQId("new");
-        setSchemeQuestionTitle("");
-        setSchemeQuestionNumber(String((Number(schemeQuestionNumber) || (activeExam.markingSchemes || []).length + 1) + 1));
-        setSchemeQuestionMaxMarks("10");
-        setSchemeDescriptionText("");
-        setSchemeInstructionsText("");
-        setSchemeType("theory");
-        setSchemeCorrectOption("A");
-        setSchemeRubricsText("");
+        await addMarkingSchemeToExam(activeExam.id, payload);
+        setSchemeSuccessMsg("Marking scheme saved.");
       }
+      setSchemeEditingQId("new");
+      setSchemeQuestionTitle("");
+      setSchemeQuestionLabel(String((activeExam.markingSchemes?.length || 0) + 2));
+      setSchemeQuestionType("theory");
+      setSchemeQuestionMaxMarks("10");
+      setSchemeDescriptionText("");
+      setSchemeInstructionsText("");
+      setSchemeCorrectOption("A");
+      setSchemeOptionsText("");
+      setSchemeRubricsText("");
     } catch (error: any) {
       setActionError(error?.message || "The marking scheme could not be saved.");
     }
@@ -303,15 +313,15 @@ export default function ExamManagement() {
   const handleDeleteMarkingScheme = async (schemeId: string) => {
     if (!activeExam) return;
     try {
-      await deleteMarkingScheme(activeExam.id, schemeId);
-      setSchemeSuccessMsg("Marking scheme deleted. Previously captured marking records have been retained.");
+      await deleteMarkingSchemeFromExam(activeExam.id, schemeId);
+      setSchemeSuccessMsg("Marking scheme deleted.");
       setSchemeEditingQId("new");
       setSchemeQuestionTitle("");
-      setSchemeQuestionNumber("1");
+      setSchemeQuestionLabel("1");
       setSchemeQuestionMaxMarks("10");
       setSchemeDescriptionText("");
       setSchemeInstructionsText("");
-      setSchemeType("theory");
+      setSchemeQuestionType("theory");
       setSchemeCorrectOption("A");
       setSchemeRubricsText("");
     } catch (error: any) {
@@ -725,48 +735,7 @@ export default function ExamManagement() {
               <h3 className="font-serif text-lg font-bold text-slate-900">{schemeEditingQId && schemeEditingQId !== "new" ? "Edit Marking Scheme" : "Create Marking Scheme"}</h3>
               <p className="mt-1 text-xs text-slate-500">Use the question number/label to keep the scheme organized. This is an independent marking record, not a printable paper question.</p>
             </div>
-            <form onSubmit={async (e) => {
-              e.preventDefault();
-              if (!schemeQuestionTitle.trim()) { setActionError("Enter a question reference or title for this marking scheme."); return; }
-              const maxMarks = Number(schemeQuestionMaxMarks);
-              if (!Number.isFinite(maxMarks) || maxMarks <= 0) { setActionError("Maximum marks must be greater than zero."); return; }
-              const options = schemeOptionsText.split("\n").map((line) => line.trim()).filter(Boolean).map((line, index) => {
-                const match = line.match(/^([A-Za-z0-9]+)[.)\-:]?\s+(.*)$/);
-                return match ? { key: match[1].toUpperCase(), text: match[2].trim() } : { key: optionKey(index, "alpha"), text: line };
-              });
-              const payload: Omit<ExamMarkingScheme, "id" | "examId"> = {
-                questionLabel: schemeQuestionLabel.trim() || String((activeExam.markingSchemes?.length || 0) + 1),
-                type: schemeQuestionType,
-                title: schemeQuestionTitle.trim(),
-                maxMarks,
-                markingScheme: schemeDescriptionText.trim(),
-                markingDescription: schemeDescriptionText.trim(),
-                markingInstructions: schemeInstructionsText.trim(),
-                rubrics: schemeRubricsText.split("\n").map((line) => line.trim()).filter(Boolean),
-                options: schemeQuestionType === "objective" ? options : undefined,
-                correctOption: schemeQuestionType === "objective" ? schemeCorrectOption.trim().toUpperCase() : undefined,
-              };
-              try {
-                setActionError(null);
-                if (schemeEditingQId && schemeEditingQId !== "new" && (activeExam.markingSchemes || []).some((scheme) => scheme.id === schemeEditingQId)) {
-                  await updateMarkingScheme(activeExam.id, schemeEditingQId, payload);
-                  setSchemeSuccessMsg("Marking scheme saved. It remains separate from the candidate paper.");
-                } else {
-                  await addMarkingSchemeToExam(activeExam.id, payload);
-                  setSchemeSuccessMsg("Marking scheme added and saved for script marking.");
-                }
-                setSchemeEditingQId("new");
-                setSchemeQuestionTitle("");
-                setSchemeQuestionLabel(String((activeExam.markingSchemes?.length || 0) + 2));
-                setSchemeQuestionType("theory");
-                setSchemeQuestionMaxMarks("10");
-                setSchemeDescriptionText("");
-                setSchemeInstructionsText("");
-                setSchemeCorrectOption("A");
-                setSchemeOptionsText("");
-                setSchemeRubricsText("");
-              } catch (error: any) { setActionError(error?.message || "The marking scheme could not be saved."); }
-            }} className="space-y-4">
+            <form onSubmit={handleSaveMarkingScheme} className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <Label className="text-xs font-bold">Question Number / Label</Label>
