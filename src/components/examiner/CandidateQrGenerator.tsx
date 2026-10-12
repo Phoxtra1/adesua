@@ -77,8 +77,6 @@ export function CandidateQrGenerator({
     paperConfig?.instructions?.join("\n") ||
       "1. Answer all questions in Section A.\n2. Answer all questions in Section B in the spaces provided.\n3. Write your Index Number clearly in the space provided on the cover."
   );
-  const [savingConfig, setSavingConfig] = useState(false);
-  const [configSaveError, setConfigSaveError] = useState<string | null>(null);
 
   // Rehydrate the customizer whenever the active exam or its saved config changes.
   useEffect(() => {
@@ -187,7 +185,7 @@ export function CandidateQrGenerator({
       instructions: generalInstructions.split("\n").filter((l) => l.trim().length > 0),
     };
 
-    setSavingConfig(true);
+    setConfigSaving(true);
     setConfigSaveError(null);
     try {
       await onUpdatePaperConfig?.(newConfig);
@@ -198,7 +196,7 @@ export function CandidateQrGenerator({
     } catch (error) {
       setConfigSaveError(error instanceof Error ? error.message : "Paper customization could not be saved.");
     } finally {
-      setSavingConfig(false);
+      setConfigSaving(false);
     }
   };
 
@@ -364,8 +362,8 @@ export function CandidateQrGenerator({
             </Button>
             <div className="space-y-1 text-right">
               {configSaveError && <p className="text-[11px] text-rose-600">{configSaveError}</p>}
-              <Button size="sm" onClick={handleSaveConfig} disabled={savingConfig} className="bg-[#5B3E96] text-white font-bold">
-                {savingConfig ? "Saving…" : "Save Paper Customization"}
+              <Button size="sm" onClick={handleSaveConfig} disabled={configSaving} className="bg-[#5B3E96] text-white font-bold">
+                {configSaving ? "Saving…" : "Save Paper Customization"}
               </Button>
             </div>
           </div>
