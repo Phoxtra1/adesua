@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Sparkles, Send, X } from "lucide-react";
+import { Send, X } from "lucide-react";
+import dipaIcon from "@/assets/dipa-icon.png";
 
 const canned = [
   "Break this topic into three simple steps, then check your understanding with a quick question.",
@@ -42,13 +43,13 @@ export function DipaWidget() {
         onClick={() => setOpen(true)}
         className="action-bg fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full px-4 py-3 text-sm font-semibold shadow-[var(--shadow-lift)]"
       >
-        <Sparkles className="h-4 w-4" /> Dipa SI
+        <img src={dipaIcon} alt="Dipa SI" className="h-4 w-4 rounded-full object-cover shrink-0" /> Dipa SI
       </button>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="right" className="flex w-full flex-col sm:max-w-md">
           <div className="flex items-center justify-between border-b pb-3">
             <p className="display flex items-center gap-2 text-lg font-semibold">
-              <Sparkles className="h-4 w-4 text-accent" /> Dipa SI
+              <img src={dipaIcon} alt="Dipa SI" className="h-5 w-5 rounded-full object-cover shrink-0 border border-slate-200" /> Dipa SI
             </p>
             <Button variant="ghost" size="icon" onClick={() => setOpen(false)}>
               <X className="h-4 w-4" />

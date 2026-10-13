@@ -1,9 +1,10 @@
 import { useMemo } from "react";
 import { useApp } from "@/lib/store";
 import { computeDipaWeeklyQuota } from "@/services/dipaQuotaService";
-import { Sparkles, ShieldCheck, RefreshCw, Layers, Calendar } from "lucide-react";
+import { RefreshCw, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import dipaIcon from "@/assets/dipa-icon.png";
 
 interface DipaQuotaBannerProps {
   onRunScan?: () => Promise<void>;
@@ -36,8 +37,8 @@ export function DipaQuotaBanner({ onRunScan, scanning }: DipaQuotaBannerProps) {
     <div className="surface rounded-2xl border border-purple-200 bg-gradient-to-r from-purple-900/5 via-indigo-900/5 to-slate-900/5 p-4 sm:p-5 shadow-sm space-y-3 mb-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#5B3E96] text-white shadow-sm">
-            <Sparkles className="h-5 w-5 animate-pulse" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#5B3E96] text-white shadow-sm overflow-hidden p-1">
+            <img src={dipaIcon} alt="Dipa Engine" className="w-full h-full object-cover rounded-lg" />
           </div>
           <div className="flex items-center gap-2">
             <h3 className="text-sm font-bold text-slate-900">

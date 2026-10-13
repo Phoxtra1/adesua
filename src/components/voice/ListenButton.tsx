@@ -1,7 +1,8 @@
 import { useDipaVoice } from "@/lib/useDipaVoice";
 import { type VoiceCategory } from "@/lib/dipaVoiceEngine";
 import { Button } from "@/components/ui/button";
-import { Volume2, VolumeX, Sparkles, Play } from "lucide-react";
+import { Play } from "lucide-react";
+import dipaIcon from "@/assets/dipa-icon.png";
 
 export interface ListenButtonProps {
   contentId: string;
@@ -85,7 +86,7 @@ export function ListenButton({
         </>
       ) : (
         <>
-          <Volume2 className="h-4 w-4 text-[#E87A24] group-hover:scale-110 transition-transform" />
+          <img src={dipaIcon} alt="Dipa" className="h-4 w-4 rounded-full object-cover shrink-0 group-hover:scale-110 transition-transform" />
           <span>Listen with Dipa Voice</span>
         </>
       )}

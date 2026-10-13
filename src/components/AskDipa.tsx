@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Sparkles, Send, Loader2 } from "lucide-react";
+import { Send, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import type { Book, Lesson } from "@/lib/types";
 import { cleanInline } from "@/lib/contentFormat";
 import { askDipa } from "@/services/dipaChatService";
+import dipaIcon from "@/assets/dipa-icon.png";
 
 interface AskDipaProps {
   /** Optional material context so Dipa answers about the open book. */
@@ -91,16 +92,16 @@ export function AskDipa({ book, lesson, topic, label = "Ask Dipa", className = "
         type="button"
         onClick={() => setOpen(true)}
         variant={variant === "outline" ? "outline" : "default"}
-        className={`${variant === "solid" ? "action-bg" : ""} text-xs font-bold ${className}`}
+        className={`${variant === "solid" ? "action-bg" : ""} text-xs font-bold gap-1.5 ${className}`}
       >
-        <Sparkles className="mr-1.5 h-3.5 w-3.5" /> {label}
+        <img src={dipaIcon} alt="Dipa" className="h-4 w-4 rounded-full object-cover shrink-0" /> {label}
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="flex max-h-[85vh] w-[95vw] max-w-lg flex-col overflow-hidden p-0">
           <DialogHeader className="bg-[#5B3E96] px-5 py-4 text-left text-white">
             <DialogTitle className="flex items-center gap-2 text-base font-semibold">
-              <Sparkles className="h-4 w-4" /> Ask Dipa
+              <img src={dipaIcon} alt="Dipa" className="h-5 w-5 rounded-full object-cover shrink-0 border border-purple-200" /> Ask Dipa
             </DialogTitle>
             <DialogDescription className="text-xs text-white/80">
               Official Dipa Super Intelligence — {scope}

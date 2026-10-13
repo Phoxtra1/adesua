@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from "react";
-import { Sparkles, Send, Bot, User as UserIcon, RefreshCw } from "lucide-react";
+import { Send, User as UserIcon, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cleanInline } from "@/lib/contentFormat";
 import { askDipa } from "@/services/dipaChatService";
+import dipaIcon from "@/assets/dipa-icon.png";
 
 interface DipaChatProps {
   bookId?: string;
@@ -70,7 +71,7 @@ export function DipaChat({ bookId, initialPrompt }: DipaChatProps) {
     <div className="flex flex-col h-[420px] border rounded-2xl bg-card overflow-hidden shadow-sm">
       <div className="flex items-center justify-between px-4 py-3 bg-[#5B3E96] text-white">
         <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-purple-200 animate-pulse" />
+          <img src={dipaIcon} alt="Dipa" className="h-5 w-5 rounded-full object-cover shrink-0 border border-purple-200" />
           <span className="font-bold text-xs uppercase tracking-wider">Official Dipa Super Intelligence</span>
         </div>
         <span className="text-[10px] bg-purple-900/40 px-2 py-0.5 rounded-full font-mono text-purple-200">
@@ -87,11 +88,11 @@ export function DipaChat({ bookId, initialPrompt }: DipaChatProps) {
             }`}
           >
             <div
-              className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-[10px] font-bold ${
+              className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-[10px] font-bold overflow-hidden ${
                 m.role === "user" ? "bg-[#E87A24] text-white" : "bg-[#5B3E96] text-white"
               }`}
             >
-              {m.role === "user" ? <UserIcon className="h-3.5 w-3.5" /> : <Bot className="h-3.5 w-3.5" />}
+              {m.role === "user" ? <UserIcon className="h-3.5 w-3.5" /> : <img src={dipaIcon} alt="Dipa" className="w-full h-full object-cover" />}
             </div>
             <div
               className={`rounded-2xl px-4 py-2.5 shadow-sm whitespace-pre-wrap ${
