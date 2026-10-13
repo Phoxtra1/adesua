@@ -198,9 +198,9 @@ export default function LearnerReader() {
     const pct = totalChapters > 1 ? Math.round((target / (totalChapters - 1)) * 100) : 0;
     setProgress({ reading: { ...progress.reading, [book.id]: pct } });
 
-    // Auto-advance Dipa Audio if player is currently active
+    // Auto-advance Dipa Audio as soon as reader moves to next page/chapter
     const voiceState = useDipaVoice.getState();
-    if (voiceState.activeContent && (voiceState.isPlaying || voiceState.isPaused)) {
+    if (voiceState.activeContent) {
       const nextText = chapters[target];
       if (nextText && nextText.body) {
         voiceState.startListening({
