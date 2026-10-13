@@ -59,8 +59,8 @@ describe("Dipa Player Auto-Play & Multi-User Sign-In Owner Acceptance", () => {
     });
   });
 
-  describe("Owner Acceptance Prompt on Account Switch", () => {
-    it("prompts active account owner when signing in with a different user ID and aborts if declined", async () => {
+  describe("Owner Access Alert Confirmation", () => {
+    it("prompts original account owner when signing in with their ID+PIN during active session and aborts if declined", async () => {
       // Setup active user (User A - Owner)
       const userA = {
         id: "user_a_id",
@@ -83,30 +83,9 @@ describe("Dipa Player Auto-Play & Multi-User Sign-In Owner Acceptance", () => {
         verificationHistory: [],
       };
 
-      const userB = {
-        id: "user_b_id",
-        adesuaId: "AS-AMN-1002",
-        name: "Ama Visitor",
-        pin: "222222",
-        pinHash: undefined,
-        institution: "Amineva",
-        level: "SHS" as const,
-        accountType: "individual" as const,
-        status: "approved" as const,
-        createdAt: new Date().toISOString(),
-        lastSeen: new Date().toISOString(),
-        plan: "free" as const,
-        online: true,
-        skills: [],
-        goals: [],
-        careerInterests: [],
-        documents: [],
-        verificationHistory: [],
-      };
-
       useApp.setState({
         currentUserId: userA.id,
-        users: [userA, userB],
+        users: [userA],
       });
 
       // Mock window.confirm to simulate DECLINED by current owner
@@ -123,19 +102,17 @@ describe("Dipa Player Auto-Play & Multi-User Sign-In Owner Acceptance", () => {
         },
       };
 
-      // User B tries to sign in with User B's ID + PIN while User A is logged in
-      const res = await useApp.getState().signInWithAdesuaId(userB.adesuaId, userB.pin);
+      // Someone tries to sign in with User A's ID + PIN while User A's session is active
+      const res = await useApp.getState().signInWithAdesuaId(userA.adesuaId, userA.pin);
 
       expect(confirmCalled).toBe(true);
-      expect(promptMessage).toContain("Account Switch Request");
+      expect(promptMessage).toContain("Account Access Confirmation");
       expect(promptMessage).toContain("Kwame Owner");
       expect(res.ok).toBe(false);
-      expect(res.error).toBe("Sign-in request declined by current account owner.");
-      // Verify User A remains signed in!
-      expect(useApp.getState().currentUserId).toBe(userA.id);
+      expect(res.error).toBe("Sign-in request declined by account owner.");
     });
 
-    it("allows sign-in to proceed if active account owner accepts the switch request", async () => {
+    it("allows sign-in access to proceed if account owner confirms access", async () => {
       const userA = {
         id: "user_a_id",
         adesuaId: "AS-AMN-1001",
@@ -156,44 +133,23 @@ describe("Dipa Player Auto-Play & Multi-User Sign-In Owner Acceptance", () => {
         verificationHistory: [],
       };
 
-      const userB = {
-        id: "user_b_id",
-        adesuaId: "AS-AMN-1002",
-        name: "Ama Visitor",
-        pin: "222222",
-        institution: "Amineva",
-        level: "SHS" as const,
-        accountType: "individual" as const,
-        status: "approved" as const,
-        createdAt: new Date().toISOString(),
-        lastSeen: new Date().toISOString(),
-        plan: "free" as const,
-        online: true,
-        skills: [],
-        goals: [],
-        careerInterests: [],
-        documents: [],
-        verificationHistory: [],
-      };
-
       useApp.setState({
         currentUserId: userA.id,
-        users: [userA, userB],
+        users: [userA],
       });
 
-      // Mock window.confirm to simulate ACCEPTED by current owner
+      // Mock window.confirm to simulate CONFIRMED by owner
       (globalThis as any).window = {
         ...(globalThis as any).window,
         setTimeout: globalThis.setTimeout,
         clearTimeout: globalThis.clearTimeout,
-        confirm: () => true, // Owner accepts!
+        confirm: () => true, // Owner confirms/accepts!
       };
 
-      const res = await useApp.getState().signInWithAdesuaId(userB.adesuaId, userB.pin);
+      const res = await useApp.getState().signInWithAdesuaId(userA.adesuaId, userA.pin);
 
       expect(res.ok).toBe(true);
-      // Verify active user changed to User B!
-      expect(useApp.getState().currentUserId).toBe(userB.id);
+      expect(useApp.getState().currentUserId).toBe(userA.id);
     });
   });
 });

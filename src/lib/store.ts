@@ -2413,7 +2413,7 @@ export const useApp = create<State>()((set, get) => ({
       return { ok: false, error: "Adesua ID or PIN is incorrect." };
     }
 
-    // Owner Acceptance Check when signing in as a different user account while a user is logged in
+    // Alert confirmation from the original account owner when a user's ID+PIN is used while an active session exists for that account
     const currentUid = get().currentUserId;
     if (currentUid && foundUser) {
       const activeUser = get().currentUser() || get().users.find((u) => u.id === currentUid);
@@ -2424,15 +2424,12 @@ export const useApp = create<State>()((set, get) => ({
             foundUser.adesuaId &&
             normalizeAdesuaId(activeUser.adesuaId) === normalizeAdesuaId(foundUser.adesuaId)));
 
-      if (!isActiveUserSame) {
-        const activeOwnerLabel = activeUser?.name
+      if (isActiveUserSame) {
+        const ownerLabel = activeUser?.name
           ? `${activeUser.name} (${activeUser.adesuaId || activeUser.id})`
-          : activeUser?.adesuaId || activeUser?.id || "Current Account Owner";
-        const incomingUserLabel = foundUser.name
-          ? `${foundUser.name} (${foundUser.adesuaId || foundUser.id})`
-          : foundUser.adesuaId || foundUser.id;
+          : activeUser?.adesuaId || activeUser?.id || "Account Owner";
 
-        const confirmMsg = `Account Switch Request:\n\nA sign-in attempt for ${incomingUserLabel} was initiated.\n\nAs the current account owner (${activeOwnerLabel}), do you ACCEPT or DECLINE this sign-in request?`;
+        const confirmMsg = `Account Access Confirmation:\n\nAnother access attempt for your account (${ownerLabel}) was initiated.\n\nDo you confirm and authorise this sign-in access?`;
 
         let accepted = true;
         if (typeof window !== "undefined" && typeof window.confirm === "function") {
@@ -2442,7 +2439,7 @@ export const useApp = create<State>()((set, get) => ({
         if (!accepted) {
           return {
             ok: false,
-            error: "Sign-in request declined by current account owner.",
+            error: "Sign-in request declined by account owner.",
           };
         }
       }
