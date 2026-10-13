@@ -111,7 +111,8 @@ export function DipaVoicePlayerBar() {
           <div className="relative w-8 h-8 rounded-lg overflow-hidden shrink-0 border border-slate-700/80 shadow-xs bg-slate-900 flex items-center justify-center">
             <img
               src={dipaIcon}
-              alt="Dipa Voice"
+              alt="Dipa Player"
+              title="Dipa Player"
               className="w-full h-full object-cover object-center"
             />
           </div>
@@ -188,7 +189,7 @@ export function DipaVoicePlayerBar() {
               <div className="absolute bottom-9 right-0 w-52 bg-slate-900 border border-slate-700 shadow-2xl rounded-xl p-2 z-50 text-xs animate-in fade-in zoom-in-95 duration-150">
                 <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-800 px-1">
                   <span className="font-bold text-amber-400 text-[11px] uppercase tracking-wider flex items-center gap-1">
-                    <Sliders className="h-3 w-3" /> Audio Controls
+                    <Sliders className="h-3 w-3" /> Dipa Player Menu
                   </span>
                   <button
                     onClick={() => setMenuOpen(false)}

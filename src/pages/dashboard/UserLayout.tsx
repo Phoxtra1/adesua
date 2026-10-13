@@ -28,6 +28,7 @@ import {
   Moon,
   Sun,
   Calculator,
+  Radio,
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { NotificationBell } from "@/components/site/NotificationBell";
@@ -43,6 +44,7 @@ const nav = [
   { key: "assessment", path: "/assessment", label: "Assessment", icon: Sparkles },
   { key: "capacity", path: "/capacity", label: "Capacity", icon: BrainCircuit, need: "growth" },
   { key: "library", path: "/library", label: "Library", icon: BookOpen },
+  { key: "radio", path: "/radio", label: "Radio", icon: Radio },
   { key: "careers", path: "/career-pathways", label: "Career Pathways", icon: Compass, need: "growth" },
   { key: "institutions", path: "/institutions", label: "Institutions", icon: School },
   { key: "opportunities", path: "/dashboard/opportunities", label: "Opportunities", icon: Landmark, need: "pro" },

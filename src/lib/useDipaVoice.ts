@@ -102,7 +102,13 @@ function setupAudioEchoEffect(element: HTMLAudioElement, enableEcho: boolean) {
     }
 
     if (!audioSourceNode && element) {
-      audioSourceNode = audioCtx.createMediaElementSource(element);
+      try {
+        audioSourceNode = audioCtx.createMediaElementSource(element);
+      } catch (err) {
+        // Cross-origin live radio streams may restrict Web Audio node capture; fallback to direct element playback
+        console.warn("Web Audio source node fallback for stream:", err);
+        return;
+      }
     }
 
     if (audioSourceNode) {
@@ -313,10 +319,13 @@ export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
       set({ isPlaying: false, isPaused: false });
     };
 
-    newAudio.play().catch((err) => {
-      console.warn("Failed to play audio file:", err);
-      set({ isPlaying: false, isPaused: true });
-    });
+    const playRes1 = newAudio.play();
+    if (playRes1 && typeof playRes1.catch === "function") {
+      playRes1.catch((err) => {
+        console.warn("Failed to play audio file:", err);
+        set({ isPlaying: false, isPaused: true });
+      });
+    }
   },
 
   playAudioUrl: ({ id, title, subtitle, category, url }) => {
@@ -373,10 +382,13 @@ export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
       set({ isPlaying: false, isPaused: false });
     };
 
-    newAudio.play().catch((err) => {
-      console.warn("Failed to play audio url:", err);
-      set({ isPlaying: false, isPaused: true });
-    });
+    const playRes2 = newAudio.play();
+    if (playRes2 && typeof playRes2.catch === "function") {
+      playRes2.catch((err) => {
+        console.warn("Failed to play audio url:", err);
+        set({ isPlaying: false, isPaused: true });
+      });
+    }
   },
 
   play: () => {
