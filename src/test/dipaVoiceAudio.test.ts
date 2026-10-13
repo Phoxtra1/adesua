@@ -13,6 +13,8 @@ describe("Dipa Voice Engine & Machine Audio Fetch", () => {
     expect(state.isPlaying).toBe(false);
     expect(state.isPaused).toBe(false);
     expect(state.rate).toBe(1.0);
+    expect(state.repeatMode).toBe("off");
+    expect(state.isEchoic).toBe(true);
   });
 
   it("plays local audio file fetched from machine", () => {
@@ -102,6 +104,20 @@ describe("Dipa Voice Engine & Machine Audio Fetch", () => {
 
     expect(useDipaVoice.getState().rate).toBe(1.5);
     expect(mockAudioInstance.playbackRate).toBe(1.5);
+  });
+
+  it("supports repeat mode toggles and echoic sound toggle", () => {
+    expect(useDipaVoice.getState().repeatMode).toBe("off");
+    useDipaVoice.getState().toggleRepeatMode();
+    expect(useDipaVoice.getState().repeatMode).toBe("all");
+    useDipaVoice.getState().toggleRepeatMode();
+    expect(useDipaVoice.getState().repeatMode).toBe("one");
+    useDipaVoice.getState().toggleRepeatMode();
+    expect(useDipaVoice.getState().repeatMode).toBe("off");
+
+    expect(useDipaVoice.getState().isEchoic).toBe(true);
+    useDipaVoice.getState().toggleEchoic();
+    expect(useDipaVoice.getState().isEchoic).toBe(false);
   });
 
   it("stops and resets audio session when stop() is called", () => {

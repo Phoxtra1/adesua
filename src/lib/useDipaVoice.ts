@@ -10,6 +10,8 @@ import {
   type SpeechChunk,
 } from "./dipaVoiceEngine";
 
+export type RepeatMode = "off" | "all" | "one";
+
 export interface ActiveVoiceContent {
   id: string;
   title: string;
@@ -32,6 +34,8 @@ interface DipaVoiceState {
   isPlaying: boolean;
   isPaused: boolean;
   rate: number;
+  repeatMode: RepeatMode;
+  isEchoic: boolean;
   hasIntroducedSession: boolean;
   audioCurrentTime: number;
   audioDuration: number;
@@ -62,6 +66,10 @@ interface DipaVoiceState {
   seekToChunk: (index: number) => void;
   seekAudioToTime: (timeSeconds: number) => void;
   setRate: (rate: number) => void;
+  setRepeatMode: (mode: RepeatMode) => void;
+  toggleRepeatMode: () => void;
+  setEchoic: (enabled: boolean) => void;
+  toggleEchoic: () => void;
   togglePlayPause: () => void;
 }
 
@@ -73,6 +81,64 @@ const activeUtterances = new Set<SpeechSynthesisUtterance>();
 // Global HTMLAudioElement for local machine music & offline audiobooks
 let audioElement: HTMLAudioElement | null = null;
 
+// Web Audio API Echo / Spatial Resonance Nodes
+let audioCtx: AudioContext | null = null;
+let audioSourceNode: MediaElementAudioSourceNode | null = null;
+let echoDelayNode: DelayNode | null = null;
+let echoFeedbackNode: GainNode | null = null;
+let echoMixNode: GainNode | null = null;
+
+function setupAudioEchoEffect(element: HTMLAudioElement, enableEcho: boolean) {
+  if (typeof window === "undefined") return;
+  try {
+    const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass) return;
+
+    if (!audioCtx) {
+      audioCtx = new AudioContextClass();
+    }
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+
+    if (!audioSourceNode && element) {
+      audioSourceNode = audioCtx.createMediaElementSource(element);
+    }
+
+    if (audioSourceNode) {
+      // Disconnect prior graph
+      try {
+        audioSourceNode.disconnect();
+      } catch {}
+
+      if (enableEcho) {
+        if (!echoDelayNode) echoDelayNode = audioCtx.createDelay();
+        if (!echoFeedbackNode) echoFeedbackNode = audioCtx.createGain();
+        if (!echoMixNode) echoMixNode = audioCtx.createGain();
+
+        echoDelayNode.delayTime.value = 0.18; // 180ms subtle echoic delay
+        echoFeedbackNode.gain.value = 0.32; // Feedback attenuation
+        echoMixNode.gain.value = 0.38; // Echo wet mix level
+
+        // Feedback loop setup
+        audioSourceNode.connect(echoDelayNode);
+        echoDelayNode.connect(echoFeedbackNode);
+        echoFeedbackNode.connect(echoDelayNode);
+        echoDelayNode.connect(echoMixNode);
+
+        // Dry + Wet output to destination
+        audioSourceNode.connect(audioCtx.destination);
+        echoMixNode.connect(audioCtx.destination);
+      } else {
+        // Direct output without echo
+        audioSourceNode.connect(audioCtx.destination);
+      }
+    }
+  } catch (e) {
+    console.warn("Web Audio Echo Effect initialization notice:", e);
+  }
+}
+
 function stopAudioElement() {
   if (audioElement) {
     try {
@@ -83,6 +149,7 @@ function stopAudioElement() {
       audioElement.onerror = null;
     } catch {}
     audioElement = null;
+    audioSourceNode = null;
   }
 }
 
@@ -109,22 +176,20 @@ function applyVoice(utterance: SpeechSynthesisUtterance) {
   const voices = window.speechSynthesis.getVoices();
   if (!voices || voices.length === 0) return;
   const en = voices.filter((v) => v.lang.toLowerCase().startsWith("en"));
-  const male = /\b(male|david|guy|mark|daniel|james|george|ryan|christopher|eric|brian|andrew|alex|fred|thomas|oliver)\b/i;
+  const natural = /\b(natural|neural|online|google|david|guy|mark|daniel|james|samantha|alex|aaron|fred)\b/i;
   const preferredVoice =
-    en.find((v) => male.test(v.name) && /natural|neural|online|google/i.test(v.name)) ||
-    en.find((v) => male.test(v.name)) ||
-    en.find((v) => !/female|zira|jenny|aria|samantha|susan|hazel|karen|moira|tessa|victoria/i.test(v.name)) ||
+    en.find((v) => natural.test(v.name)) ||
+    en.find((v) => !/zira|hazel|karen/i.test(v.name)) ||
     en[0] ||
     voices[0];
+
   if (preferredVoice) {
-    // Lock one voice for the whole session so the reader never switches voices mid-reading.
     sessionVoice = preferredVoice;
     utterance.voice = preferredVoice;
     utterance.lang = preferredVoice.lang;
   }
 }
 
-/** Waits (up to 1.5s) for the browser's voice list so the very first sentence uses the locked voice. */
 function whenVoicesReady(cb: () => void) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return cb();
   if (sessionVoice || window.speechSynthesis.getVoices().length > 0) return cb();
@@ -141,6 +206,8 @@ export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
   isPlaying: false,
   isPaused: false,
   rate: 1.0,
+  repeatMode: "off",
+  isEchoic: true,
   hasIntroducedSession: false,
   audioCurrentTime: 0,
   audioDuration: 0,
@@ -154,7 +221,6 @@ export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
     const mode = explicitMode || detectVoiceCategory(category || title, text);
     const contentHash = hashContent(text);
 
-    // Retrieve from cache or parse
     let parsedChunks = getCachedChunks(id, contentHash);
     if (!parsedChunks) {
       parsedChunks = parseContentIntoChunks(text, mode);
@@ -183,7 +249,6 @@ export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
       audioDuration: 0,
     });
 
-    // Start playback sequence (with intro if first time in session)
     speakSequence({
       intro: !hasIntro,
       startIndex: 0,
@@ -202,6 +267,8 @@ export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
     const newAudio = new Audio(fileUrl);
     newAudio.playbackRate = get().rate;
     audioElement = newAudio;
+
+    setupAudioEchoEffect(newAudio, get().isEchoic);
 
     set({
       activeContent: {
@@ -232,7 +299,13 @@ export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
     };
 
     newAudio.onended = () => {
-      set({ isPlaying: false, isPaused: false, audioCurrentTime: 0 });
+      const { repeatMode } = get();
+      if (repeatMode === "one" || repeatMode === "all") {
+        newAudio.currentTime = 0;
+        newAudio.play().catch(console.warn);
+      } else {
+        set({ isPlaying: false, isPaused: false, audioCurrentTime: 0 });
+      }
     };
 
     newAudio.onerror = (e) => {
@@ -255,6 +328,8 @@ export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
     const newAudio = new Audio(url);
     newAudio.playbackRate = get().rate;
     audioElement = newAudio;
+
+    setupAudioEchoEffect(newAudio, get().isEchoic);
 
     set({
       activeContent: {
@@ -284,7 +359,13 @@ export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
     };
 
     newAudio.onended = () => {
-      set({ isPlaying: false, isPaused: false, audioCurrentTime: 0 });
+      const { repeatMode } = get();
+      if (repeatMode === "one" || repeatMode === "all") {
+        newAudio.currentTime = 0;
+        newAudio.play().catch(console.warn);
+      } else {
+        set({ isPlaying: false, isPaused: false, audioCurrentTime: 0 });
+      }
     };
 
     newAudio.onerror = (e) => {
@@ -353,7 +434,6 @@ export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
         return;
       }
     }
-    // Fallback if browser cancelled speech during pause
     const { currentIndex } = get();
     set({ isPlaying: true, isPaused: false });
     speakSequence({ intro: false, startIndex: currentIndex });
@@ -434,6 +514,28 @@ export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
     }
   },
 
+  setRepeatMode: (mode: RepeatMode) => {
+    set({ repeatMode: mode });
+  },
+
+  toggleRepeatMode: () => {
+    const current = get().repeatMode;
+    const next: RepeatMode = current === "off" ? "all" : current === "all" ? "one" : "off";
+    set({ repeatMode: next });
+  },
+
+  setEchoic: (enabled: boolean) => {
+    set({ isEchoic: enabled });
+    if (audioElement) {
+      setupAudioEchoEffect(audioElement, enabled);
+    }
+  },
+
+  toggleEchoic: () => {
+    const next = !get().isEchoic;
+    get().setEchoic(next);
+  },
+
   togglePlayPause: () => {
     const { isPlaying, isPaused } = get();
     if (isPlaying) {
@@ -446,9 +548,6 @@ export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
   },
 }));
 
-/**
- * Orchestrates Web Speech API Utterance Queuing and Sequential Chunk Playback
- */
 function speakSequence(opts: { intro: boolean; startIndex: number }) {
   stopBrowserSpeech();
   whenVoicesReady(() => {
@@ -458,7 +557,6 @@ function speakSequence(opts: { intro: boolean; startIndex: number }) {
 }
 
 function speakSequenceNow({ intro, startIndex }: { intro: boolean; startIndex: number }) {
-
   if (typeof window === "undefined" || !("speechSynthesis" in window)) {
     console.warn("Speech Synthesis not available in this browser.");
     return;
@@ -469,11 +567,10 @@ function speakSequenceNow({ intro, startIndex }: { intro: boolean; startIndex: n
 
   const config = getModeVoiceConfig(activeContent.mode, rate);
 
-  // If intro is required, play introduction utterance first
   if (intro) {
     useDipaVoice.setState({ hasIntroducedSession: true });
 
-    const introUtterance = new SpeechSynthesisUtterance("Hi, DIPA here. I can read this for you. Let’s begin.");
+    const introUtterance = new SpeechSynthesisUtterance("Hi, DIPA here. Let’s begin reading.");
     introUtterance.rate = config.rate;
     introUtterance.pitch = config.pitch;
     applyVoice(introUtterance);
@@ -481,7 +578,6 @@ function speakSequenceNow({ intro, startIndex }: { intro: boolean; startIndex: n
 
     introUtterance.onend = () => {
       activeUtterances.delete(introUtterance);
-      // Async wrapper required by Chromium engine so subsequent speak() calls aren't dropped
       setTimeout(() => {
         const currentState = useDipaVoice.getState();
         if (currentState.isPlaying && !currentState.isPaused) {
@@ -508,15 +604,29 @@ function speakSequenceNow({ intro, startIndex }: { intro: boolean; startIndex: n
   }
 }
 
-/**
- * Speaks a single SpeechChunk and auto-advances to the next chunk upon completion
- */
 function speakChunkAtIndex(index: number, config: ReturnType<typeof getModeVoiceConfig>) {
-  const { activeContent, chunks } = useDipaVoice.getState();
-  if (!activeContent || index < 0 || index >= chunks.length) {
-    // Finished reading entire content!
+  const { activeContent, chunks, repeatMode } = useDipaVoice.getState();
+
+  if (!activeContent || chunks.length === 0) {
     useDipaVoice.setState({ isPlaying: false, isPaused: false, currentIndex: 0 });
     return;
+  }
+
+  if (index < 0 || index >= chunks.length) {
+    // Reached the end of content
+    if (repeatMode === "one") {
+      // Repeat current sentence/chunk or restart
+      speakChunkAtIndex(chunks.length - 1, config);
+      return;
+    } else if (repeatMode === "all") {
+      // Restart reading from beginning
+      useDipaVoice.setState({ currentIndex: 0 });
+      speakChunkAtIndex(0, config);
+      return;
+    } else {
+      useDipaVoice.setState({ isPlaying: false, isPaused: false, currentIndex: 0 });
+      return;
+    }
   }
 
   const chunk = chunks[index];
@@ -541,6 +651,14 @@ function speakChunkAtIndex(index: number, config: ReturnType<typeof getModeVoice
     const currentState = useDipaVoice.getState();
     if (!currentState.isPlaying || currentState.isPaused) return;
 
+    if (currentState.repeatMode === "one") {
+      // Re-read this exact chunk
+      speechTimeout = setTimeout(() => {
+        speakChunkAtIndex(index, config);
+      }, 300);
+      return;
+    }
+
     const pauseTime = chunk.isHeading ? config.pauseMs * 1.4 : chunk.isStanzaBreak ? config.pauseMs * 1.8 : config.pauseMs;
 
     speechTimeout = setTimeout(() => {
@@ -557,7 +675,6 @@ function speakChunkAtIndex(index: number, config: ReturnType<typeof getModeVoice
     advanceToNext();
   };
 
-  // Safety fallback for Chromium browser engine bug where onend sometimes fails to fire
   const estimatedTimeMs = Math.max(3000, (chunk.text.length / 10) * 1000 + 3000);
   speechTimeout = setTimeout(() => {
     if (!advanceCalled) {
