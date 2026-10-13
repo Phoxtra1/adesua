@@ -27,8 +27,44 @@ export interface ActiveVoiceContent {
   currentTime?: number;
 }
 
+export interface RadioStationPreset {
+  id: string;
+  name: string;
+  category: string;
+  tagline: string;
+  streamUrl: string;
+  embedUrl: string;
+  logo: string;
+  cover: string;
+}
+
+export const DIPA_RADIO_STATIONS: RadioStationPreset[] = [
+  {
+    id: "amnews-radio",
+    name: "AMNews Radio",
+    category: "News & Current Affairs",
+    tagline: "Your trusted source for news and current affairs 📻",
+    streamUrl: "https://stream.zeno.fm/7rpup2cnyrhvv",
+    embedUrl: "https://zeno.fm/player/amnews-radio",
+    logo: "https://www.amnewsworld.com/wp-content/uploads/2025/10/amnews_radio.png",
+    cover: "https://www.amnewsworld.com/wp-content/uploads/2025/10/email_sig.png",
+  },
+  {
+    id: "amn-radio",
+    name: "AMN Radio",
+    category: "Entertainment & Music",
+    tagline: "Home of Pure Entertainment, Music, and Lifestyle Vibes 🎶",
+    streamUrl: "https://stream.zeno.fm/eq22f2mwpqzuv",
+    embedUrl: "https://zeno.fm/player/amn-radio-",
+    logo: "https://www.amnewsworld.com/wp-content/uploads/2025/10/amnradio.png",
+    cover: "https://www.amnewsworld.com/wp-content/uploads/2025/10/email_sig.png",
+  },
+];
+
 interface DipaVoiceState {
   activeContent: ActiveVoiceContent | null;
+  audioPlaylist: ActiveVoiceContent[];
+  playlistIndex: number;
   chunks: SpeechChunk[];
   currentIndex: number;
   isPlaying: boolean;
@@ -50,6 +86,7 @@ interface DipaVoiceState {
     mode?: VoiceCategory;
   }) => void;
   playLocalAudioFile: (file: File) => void;
+  playLocalAudioFiles: (files: FileList | File[]) => void;
   playAudioUrl: (payload: {
     id: string;
     title: string;
@@ -57,6 +94,8 @@ interface DipaVoiceState {
     category?: string;
     url: string;
   }) => void;
+  playRadioStation: (stationId: string) => void;
+  playTrackAtIndex: (index: number) => void;
   play: () => void;
   pause: () => void;
   resume: () => void;
@@ -102,11 +141,16 @@ function setupAudioEchoEffect(element: HTMLAudioElement, enableEcho: boolean) {
     }
 
     if (!audioSourceNode && element) {
-      audioSourceNode = audioCtx.createMediaElementSource(element);
+      try {
+        audioSourceNode = audioCtx.createMediaElementSource(element);
+      } catch (err) {
+        // Cross-origin live radio streams may restrict Web Audio node capture; fallback to direct element playback
+        console.warn("Web Audio source node fallback for stream:", err);
+        return;
+      }
     }
 
     if (audioSourceNode) {
-      // Disconnect prior graph
       try {
         audioSourceNode.disconnect();
       } catch {}
@@ -120,17 +164,14 @@ function setupAudioEchoEffect(element: HTMLAudioElement, enableEcho: boolean) {
         echoFeedbackNode.gain.value = 0.32; // Feedback attenuation
         echoMixNode.gain.value = 0.38; // Echo wet mix level
 
-        // Feedback loop setup
         audioSourceNode.connect(echoDelayNode);
         echoDelayNode.connect(echoFeedbackNode);
         echoFeedbackNode.connect(echoDelayNode);
         echoDelayNode.connect(echoMixNode);
 
-        // Dry + Wet output to destination
         audioSourceNode.connect(audioCtx.destination);
         echoMixNode.connect(audioCtx.destination);
       } else {
-        // Direct output without echo
         audioSourceNode.connect(audioCtx.destination);
       }
     }
@@ -201,6 +242,8 @@ function whenVoicesReady(cb: () => void) {
 
 export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
   activeContent: null,
+  audioPlaylist: [],
+  playlistIndex: 0,
   chunks: [],
   currentIndex: 0,
   isPlaying: false,
@@ -241,6 +284,8 @@ export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
         hash: contentHash,
         sourceType: "tts",
       },
+      audioPlaylist: [],
+      playlistIndex: 0,
       chunks: parsedChunks,
       currentIndex: 0,
       isPlaying: true,
@@ -256,25 +301,23 @@ export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
   },
 
   playLocalAudioFile: (file: File) => {
+    get().playLocalAudioFiles([file]);
+  },
+
+  playLocalAudioFiles: (filesInput: FileList | File[]) => {
     stopBrowserSpeech();
     stopAudioElement();
 
-    if (!file) return;
+    const filesArr = Array.from(filesInput).filter(Boolean);
+    if (filesArr.length === 0) return;
 
-    const fileUrl = URL.createObjectURL(file);
-    const cleanFileName = file.name.replace(/\.[^/.]+$/, "");
-
-    const newAudio = new Audio(fileUrl);
-    newAudio.playbackRate = get().rate;
-    audioElement = newAudio;
-
-    setupAudioEchoEffect(newAudio, get().isEchoic);
-
-    set({
-      activeContent: {
-        id: `local_audio_${Date.now()}`,
+    const playlist: ActiveVoiceContent[] = filesArr.map((file, idx) => {
+      const fileUrl = URL.createObjectURL(file);
+      const cleanFileName = file.name.replace(/\.[^/.]+$/, "");
+      return {
+        id: `local_audio_${Date.now()}_${idx}`,
         title: cleanFileName,
-        subtitle: "Local Machine Audio",
+        subtitle: `Local Audio • Track ${idx + 1} of ${filesArr.length}`,
         category: "music",
         text: file.name,
         mode: "narrative",
@@ -282,41 +325,15 @@ export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
         sourceType: "audio_file",
         audioUrl: fileUrl,
         audioFileName: file.name,
-      },
-      chunks: [],
-      currentIndex: 0,
-      isPlaying: true,
-      isPaused: false,
-      audioCurrentTime: 0,
-      audioDuration: 0,
+      };
     });
 
-    newAudio.ontimeupdate = () => {
-      set({
-        audioCurrentTime: newAudio.currentTime || 0,
-        audioDuration: newAudio.duration || 0,
-      });
-    };
-
-    newAudio.onended = () => {
-      const { repeatMode } = get();
-      if (repeatMode === "one" || repeatMode === "all") {
-        newAudio.currentTime = 0;
-        newAudio.play().catch(console.warn);
-      } else {
-        set({ isPlaying: false, isPaused: false, audioCurrentTime: 0 });
-      }
-    };
-
-    newAudio.onerror = (e) => {
-      console.warn("Local audio playback error:", e);
-      set({ isPlaying: false, isPaused: false });
-    };
-
-    newAudio.play().catch((err) => {
-      console.warn("Failed to play audio file:", err);
-      set({ isPlaying: false, isPaused: true });
+    set({
+      audioPlaylist: playlist,
+      playlistIndex: 0,
     });
+
+    playAudioTrackFromPlaylist(0, set, get);
   },
 
   playAudioUrl: ({ id, title, subtitle, category, url }) => {
@@ -325,58 +342,42 @@ export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
 
     if (!url) return;
 
-    const newAudio = new Audio(url);
-    newAudio.playbackRate = get().rate;
-    audioElement = newAudio;
-
-    setupAudioEchoEffect(newAudio, get().isEchoic);
+    const singleTrack: ActiveVoiceContent = {
+      id,
+      title,
+      subtitle: subtitle || "Offline Audiobook Audio",
+      category: category || "audiobook",
+      text: title,
+      mode: "narrative",
+      hash: `url_${id}`,
+      sourceType: "audio_file",
+      audioUrl: url,
+    };
 
     set({
-      activeContent: {
-        id,
-        title,
-        subtitle: subtitle || "Offline Audiobook Audio",
-        category: category || "audiobook",
-        text: title,
-        mode: "narrative",
-        hash: `url_${id}`,
-        sourceType: "audio_file",
-        audioUrl: url,
-      },
-      chunks: [],
-      currentIndex: 0,
-      isPlaying: true,
-      isPaused: false,
-      audioCurrentTime: 0,
-      audioDuration: 0,
+      audioPlaylist: [singleTrack],
+      playlistIndex: 0,
     });
 
-    newAudio.ontimeupdate = () => {
-      set({
-        audioCurrentTime: newAudio.currentTime || 0,
-        audioDuration: newAudio.duration || 0,
-      });
-    };
+    playAudioTrackFromPlaylist(0, set, get);
+  },
 
-    newAudio.onended = () => {
-      const { repeatMode } = get();
-      if (repeatMode === "one" || repeatMode === "all") {
-        newAudio.currentTime = 0;
-        newAudio.play().catch(console.warn);
-      } else {
-        set({ isPlaying: false, isPaused: false, audioCurrentTime: 0 });
-      }
-    };
-
-    newAudio.onerror = (e) => {
-      console.warn("Audio URL playback error:", e);
-      set({ isPlaying: false, isPaused: false });
-    };
-
-    newAudio.play().catch((err) => {
-      console.warn("Failed to play audio url:", err);
-      set({ isPlaying: false, isPaused: true });
+  playRadioStation: (stationId: string) => {
+    const station = DIPA_RADIO_STATIONS.find((s) => s.id === stationId) || DIPA_RADIO_STATIONS[0];
+    get().playAudioUrl({
+      id: station.id,
+      title: station.name,
+      subtitle: `${station.category} • Live Radio`,
+      category: "radio",
+      url: station.streamUrl,
     });
+  },
+
+  playTrackAtIndex: (index: number) => {
+    const { audioPlaylist } = get();
+    if (index >= 0 && index < audioPlaylist.length) {
+      playAudioTrackFromPlaylist(index, set, get);
+    }
   },
 
   play: () => {
@@ -446,7 +447,9 @@ export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
       isPlaying: false,
       isPaused: false,
       currentIndex: 0,
+      playlistIndex: 0,
       activeContent: null,
+      audioPlaylist: [],
       chunks: [],
       audioCurrentTime: 0,
       audioDuration: 0,
@@ -454,12 +457,20 @@ export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
   },
 
   seekForward: () => {
-    const { activeContent, chunks, currentIndex } = get();
-    if (activeContent?.sourceType === "audio_file" && audioElement) {
-      const targetTime = Math.min(audioElement.duration || 0, audioElement.currentTime + 10);
-      audioElement.currentTime = targetTime;
-      set({ audioCurrentTime: targetTime });
-      return;
+    const { activeContent, chunks, currentIndex, audioPlaylist, playlistIndex } = get();
+    if (activeContent?.sourceType === "audio_file") {
+      if (audioPlaylist.length > 1 && playlistIndex < audioPlaylist.length - 1) {
+        // Skip to next track in playlist
+        get().playTrackAtIndex(playlistIndex + 1);
+        return;
+      }
+
+      if (audioElement) {
+        const targetTime = Math.min(audioElement.duration || 0, audioElement.currentTime + 10);
+        audioElement.currentTime = targetTime;
+        set({ audioCurrentTime: targetTime });
+        return;
+      }
     }
 
     if (chunks.length === 0) return;
@@ -468,12 +479,20 @@ export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
   },
 
   seekBackward: () => {
-    const { activeContent, chunks, currentIndex } = get();
-    if (activeContent?.sourceType === "audio_file" && audioElement) {
-      const targetTime = Math.max(0, audioElement.currentTime - 10);
-      audioElement.currentTime = targetTime;
-      set({ audioCurrentTime: targetTime });
-      return;
+    const { activeContent, chunks, currentIndex, audioPlaylist, playlistIndex } = get();
+    if (activeContent?.sourceType === "audio_file") {
+      if (audioPlaylist.length > 1 && playlistIndex > 0) {
+        // Skip to previous track in playlist
+        get().playTrackAtIndex(playlistIndex - 1);
+        return;
+      }
+
+      if (audioElement) {
+        const targetTime = Math.max(0, audioElement.currentTime - 10);
+        audioElement.currentTime = targetTime;
+        set({ audioCurrentTime: targetTime });
+        return;
+      }
     }
 
     if (chunks.length === 0) return;
@@ -548,6 +567,74 @@ export const useDipaVoice = create<DipaVoiceState>((set, get) => ({
   },
 }));
 
+function playAudioTrackFromPlaylist(
+  index: number,
+  set: (state: Partial<DipaVoiceState>) => void,
+  get: () => DipaVoiceState
+) {
+  stopBrowserSpeech();
+  stopAudioElement();
+
+  const { audioPlaylist, rate, isEchoic } = get();
+  if (!audioPlaylist || audioPlaylist.length === 0 || index < 0 || index >= audioPlaylist.length) return;
+
+  const track = audioPlaylist[index];
+  if (!track.audioUrl) return;
+
+  const newAudio = new Audio(track.audioUrl);
+  newAudio.playbackRate = rate;
+  audioElement = newAudio;
+
+  setupAudioEchoEffect(newAudio, isEchoic);
+
+  set({
+    activeContent: track,
+    playlistIndex: index,
+    chunks: [],
+    currentIndex: 0,
+    isPlaying: true,
+    isPaused: false,
+    audioCurrentTime: 0,
+    audioDuration: 0,
+  });
+
+  newAudio.ontimeupdate = () => {
+    set({
+      audioCurrentTime: newAudio.currentTime || 0,
+      audioDuration: newAudio.duration || 0,
+    });
+  };
+
+  newAudio.onended = () => {
+    const { repeatMode, audioPlaylist: currentList, playlistIndex: currIdx } = get();
+    if (repeatMode === "one") {
+      newAudio.currentTime = 0;
+      newAudio.play().catch(console.warn);
+    } else if (currIdx < currentList.length - 1) {
+      // Advance to next track
+      playAudioTrackFromPlaylist(currIdx + 1, set, get);
+    } else if (repeatMode === "all" && currentList.length > 0) {
+      // Loop back to first track
+      playAudioTrackFromPlaylist(0, set, get);
+    } else {
+      set({ isPlaying: false, isPaused: false, audioCurrentTime: 0 });
+    }
+  };
+
+  newAudio.onerror = (e) => {
+    console.warn("Audio track playback error:", e);
+    set({ isPlaying: false, isPaused: false });
+  };
+
+  const playPromise = newAudio.play();
+  if (playPromise && typeof playPromise.catch === "function") {
+    playPromise.catch((err) => {
+      console.warn("Failed to play audio track:", err);
+      set({ isPlaying: false, isPaused: true });
+    });
+  }
+}
+
 function speakSequence(opts: { intro: boolean; startIndex: number }) {
   stopBrowserSpeech();
   whenVoicesReady(() => {
@@ -613,13 +700,10 @@ function speakChunkAtIndex(index: number, config: ReturnType<typeof getModeVoice
   }
 
   if (index < 0 || index >= chunks.length) {
-    // Reached the end of content
     if (repeatMode === "one") {
-      // Repeat current sentence/chunk or restart
       speakChunkAtIndex(chunks.length - 1, config);
       return;
     } else if (repeatMode === "all") {
-      // Restart reading from beginning
       useDipaVoice.setState({ currentIndex: 0 });
       speakChunkAtIndex(0, config);
       return;
@@ -652,7 +736,6 @@ function speakChunkAtIndex(index: number, config: ReturnType<typeof getModeVoice
     if (!currentState.isPlaying || currentState.isPaused) return;
 
     if (currentState.repeatMode === "one") {
-      // Re-read this exact chunk
       speechTimeout = setTimeout(() => {
         speakChunkAtIndex(index, config);
       }, 300);
