@@ -24,6 +24,7 @@ import {
 import { EmptyState } from "@/components/States";
 import { AskDipa } from "@/components/AskDipa";
 import { ListenButton } from "@/components/voice/ListenButton";
+import { useDipaVoice } from "@/lib/useDipaVoice";
 
 export default function BookReader() {
   const { id } = useParams<{ id: string }>();
@@ -273,6 +274,25 @@ export default function BookReader() {
   const lessonsList = book.lessons || [];
   const currentLesson = lessonsList[activeChapterIdx];
 
+  const goToChapter = (idx: number) => {
+    const target = Math.min(Math.max(idx, 0), Math.max(lessonsList.length - 1, 0));
+    setActiveChapterIdx(target);
+
+    const voiceState = useDipaVoice.getState();
+    if (voiceState.activeContent) {
+      const nextLesson = lessonsList[target];
+      if (nextLesson) {
+        voiceState.startListening({
+          id: `book_${book.id}_ch${target}`,
+          title: nextLesson.title || book.title,
+          subtitle: `Chapter ${target + 1} of ${lessonsList.length} · ${book.title}`,
+          category: book.category,
+          text: nextLesson.body || nextLesson.title,
+        });
+      }
+    }
+  };
+
   // Render Reader Content
   const readerContent = (
     <div ref={containerRef} className={`space-y-4 ${isFullscreen ? 'fixed inset-0 z-50 bg-[#FAF6F0] p-6 overflow-y-auto' : ''}`}>
@@ -455,7 +475,7 @@ export default function BookReader() {
                 {lessonsList.map((item, idx) => (
                   <button
                     key={idx}
-                    onClick={() => setActiveChapterIdx(idx)}
+                    onClick={() => goToChapter(idx)}
                     className={`w-full text-left px-3 py-2 rounded-xl text-xs font-medium transition-all ${
                       activeChapterIdx === idx
                         ? "bg-[#5B3E96] text-white font-bold shadow-xs"
@@ -549,7 +569,7 @@ export default function BookReader() {
                       <div className="flex gap-2">
                         <Button
                           disabled={activeChapterIdx === 0}
-                          onClick={() => setActiveChapterIdx((i) => Math.max(0, i - 1))}
+                          onClick={() => goToChapter(activeChapterIdx - 1)}
                           size="sm"
                           variant="outline"
                           className="h-7 text-xs gap-1"
@@ -558,7 +578,7 @@ export default function BookReader() {
                         </Button>
                         <Button
                           disabled={activeChapterIdx === lessonsList.length - 1}
-                          onClick={() => setActiveChapterIdx((i) => Math.min(lessonsList.length - 1, i + 1))}
+                          onClick={() => goToChapter(activeChapterIdx + 1)}
                           size="sm"
                           variant="outline"
                           className="h-7 text-xs gap-1"

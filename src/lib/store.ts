@@ -2413,6 +2413,41 @@ export const useApp = create<State>()((set, get) => ({
       return { ok: false, error: "Adesua ID or PIN is incorrect." };
     }
 
+    // Owner Acceptance Check when signing in as a different user account while a user is logged in
+    const currentUid = get().currentUserId;
+    if (currentUid && foundUser) {
+      const activeUser = get().currentUser() || get().users.find((u) => u.id === currentUid);
+      const isActiveUserSame =
+        activeUser &&
+        (activeUser.id === foundUser.id ||
+          (activeUser.adesuaId &&
+            foundUser.adesuaId &&
+            normalizeAdesuaId(activeUser.adesuaId) === normalizeAdesuaId(foundUser.adesuaId)));
+
+      if (!isActiveUserSame) {
+        const activeOwnerLabel = activeUser?.name
+          ? `${activeUser.name} (${activeUser.adesuaId || activeUser.id})`
+          : activeUser?.adesuaId || activeUser?.id || "Current Account Owner";
+        const incomingUserLabel = foundUser.name
+          ? `${foundUser.name} (${foundUser.adesuaId || foundUser.id})`
+          : foundUser.adesuaId || foundUser.id;
+
+        const confirmMsg = `Account Switch Request:\n\nA sign-in attempt for ${incomingUserLabel} was initiated.\n\nAs the current account owner (${activeOwnerLabel}), do you ACCEPT or DECLINE this sign-in request?`;
+
+        let accepted = true;
+        if (typeof window !== "undefined" && typeof window.confirm === "function") {
+          accepted = window.confirm(confirmMsg);
+        }
+
+        if (!accepted) {
+          return {
+            ok: false,
+            error: "Sign-in request declined by current account owner.",
+          };
+        }
+      }
+    }
+
     // Stop active Dipa voice audio
     try {
       useDipaVoice.getState().stop();
