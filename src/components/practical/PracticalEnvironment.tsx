@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { PointerEvent } from "react";
+import type { PointerEvent, ReactNode } from "react";
 import type { PracticalActivity, PracticalTask } from "@/lib/practicalActivitiesData";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Activity, AlertTriangle, BatteryCharging, BookOpen, Cable, Check, ChevronRight,
-  Circle, CircuitBoard, Compass, Droplets, FlaskConical, Gauge, Lightbulb,
+  Circle, CircuitBoard, Compass, FlaskConical, Gauge, Lightbulb,
   MapPinned, Monitor, Network, Power, Ruler, Sprout, Waves, Wrench
 } from "lucide-react";
 
@@ -36,7 +36,7 @@ function Metric({ label, value, unit }: { label: string; value: string | number;
   );
 }
 
-function SceneTitle({ icon, title, detail }: { icon: React.ReactNode; title: string; detail: string }) {
+function SceneTitle({ icon, title, detail }: { icon: ReactNode; title: string; detail: string }) {
   return (
     <div className="flex items-center gap-3">
       <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-300/20 bg-cyan-300/10 text-cyan-200">{icon}</div>
