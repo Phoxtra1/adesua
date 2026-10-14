@@ -23,6 +23,7 @@ import ResetPin from "./pages/ResetPin";
 import ReferralPortal from "./pages/ReferralPortal";
 
 import UserOverview from "./pages/dashboard/Overview";
+import PracticalSpace from "./pages/dashboard/PracticalSpace";
 import UserCapacity from "./pages/dashboard/Capacity";
 import UserLibrary from "./pages/dashboard/Library";
 import LibraryItemRouter from "./pages/dashboard/LibraryItemRouter";
@@ -257,6 +258,8 @@ const App = () => (
 
           {/* User authenticated dashboard section */}
           <Route path="/dashboard" element={<RequireUser><UserOverview /></RequireUser>} />
+          <Route path="/practical-space" element={<RequireUser><PracticalSpace /></RequireUser>} />
+          <Route path="/dashboard/practical-space" element={<RequireUser><PracticalSpace /></RequireUser>} />
           <Route path="/capacity" element={<RequireUser><UserCapacity /></RequireUser>} />
           <Route path="/library" element={<RequireUser><UserLibrary /></RequireUser>} />
           <Route path="/library/:id" element={<RequireUser><LibraryItemRouter /></RequireUser>} />
@@ -301,6 +304,8 @@ const App = () => (
           <Route path="/checkout/sikasem" element={<Navigate to="/dashboard/subscription" replace />} />
           <Route path="/dashboard/checkout" element={<Navigate to="/dashboard/subscription" replace />} />
           <Route path="/dashboard/notifications" element={<RequireUser><UserNotifications /></RequireUser>} />
+          <Route path="/code-practice" element={<RequireUser><CodePracticePage /></RequireUser>} />
+          <Route path="/code-practice/:lang" element={<RequireUser><CodePracticePage /></RequireUser>} />
           <Route path="/dashboard/code-practice" element={<RequireUser><CodePracticePage /></RequireUser>} />
           <Route path="/dashboard/code-practice/:lang" element={<RequireUser><CodePracticePage /></RequireUser>} />
           <Route path="/formulas" element={<RequireUser><FormulaWorkspace /></RequireUser>} />
