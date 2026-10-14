@@ -1453,7 +1453,49 @@ export default function UserCapacity() {
           <TabsTrigger value="builds" className="text-xs font-bold gap-2 py-2.5">
             <Rocket className="h-4 w-4 text-rose-600" /> 4. My Builds ({completedBuilds.length})
           </TabsTrigger>
+          <TabsTrigger value="assessment" className="text-xs font-bold gap-2 py-2.5">
+            <Sparkles className="h-4 w-4 text-amber-500" /> Integrated Assessment &amp; Evidence
+          </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="assessment" className="space-y-6 pt-4">
+          <Card className="border-amber-200/80 bg-amber-50/20 dark:bg-amber-950/10 shadow-xs">
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <Badge className="bg-amber-600 text-white text-[10px] uppercase font-bold">Integrated Profiling</Badge>
+              </div>
+              <CardTitle className="text-lg font-serif font-bold text-foreground">Capability &amp; Performance Evaluation</CardTitle>
+              <CardDescription className="text-xs text-muted-foreground">
+                Capacity draws evidence directly from Practical Space, Code Practice, and Portfolio outputs to evaluate capability development and award criteria-based recognition.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="p-4 rounded-xl border bg-card">
+                  <span className="text-xs text-muted-foreground font-bold uppercase block">Practical Space Evidence</span>
+                  <span className="text-2xl font-serif font-bold text-[#5B3E96] mt-1 block">Active</span>
+                  <p className="text-[11px] text-muted-foreground mt-1">Direct lab outputs, simulation steps &amp; engineering reflections.</p>
+                </div>
+                <div className="p-4 rounded-xl border bg-card">
+                  <span className="text-xs text-muted-foreground font-bold uppercase block">Code Practice Verification</span>
+                  <span className="text-2xl font-serif font-bold text-[#5B3E96] mt-1 block">Verified</span>
+                  <p className="text-[11px] text-muted-foreground mt-1">Code execution tests, algorithm challenges &amp; projects.</p>
+                </div>
+                <div className="p-4 rounded-xl border bg-card">
+                  <span className="text-xs text-muted-foreground font-bold uppercase block">Criteria Recognition</span>
+                  <span className="text-2xl font-serif font-bold text-emerald-600 mt-1 block">Verified Competence</span>
+                  <p className="text-[11px] text-muted-foreground mt-1">Certificates awarded based on verified evidence criteria.</p>
+                </div>
+              </div>
+
+              <div className="pt-2 flex justify-end">
+                <Button onClick={() => navigate("/assessment")} className="bg-[#5B3E96] hover:bg-[#4A327A] text-white text-xs font-bold gap-1.5">
+                  Launch Self-Aptitude Assessment <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
 
         {/* Tab 1: Capacity 8-Stage Progression Framework */}
         <TabsContent value="framework" className="space-y-6">

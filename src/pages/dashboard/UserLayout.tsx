@@ -9,7 +9,6 @@ import {
   Sparkles,
   Compass,
   Landmark,
-  School,
   GraduationCap,
   UserRound,
   Bookmark,
@@ -28,6 +27,8 @@ import {
   Moon,
   Sun,
   Calculator,
+  Cpu,
+  Code,
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { NotificationBell } from "@/components/site/NotificationBell";
@@ -40,11 +41,11 @@ import { useDashboardTheme } from "@/hooks/useDashboardTheme";
 
 const nav = [
   { key: "overview", path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { key: "assessment", path: "/assessment", label: "Assessment", icon: Sparkles },
+  { key: "practical-space", path: "/practical-space", label: "Practical Space", icon: Cpu },
+  { key: "code-practice", path: "/dashboard/code-practice", label: "Code Practice", icon: Code },
   { key: "capacity", path: "/capacity", label: "Capacity", icon: BrainCircuit, need: "growth" },
   { key: "library", path: "/library", label: "Library", icon: BookOpen },
   { key: "careers", path: "/career-pathways", label: "Career Pathways", icon: Compass, need: "growth" },
-  { key: "institutions", path: "/institutions", label: "Institutions", icon: School },
   { key: "opportunities", path: "/dashboard/opportunities", label: "Opportunities", icon: Landmark, need: "pro" },
   { key: "scholarships", path: "/scholarships", label: "Scholarships", icon: GraduationCap, need: "pro" },
   { key: "portfolio", path: "/portfolio", label: "Portfolio", icon: UserRound },
@@ -310,9 +311,9 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
           <Button
             variant="ghost"
             size="sm"
-            disabled
-            title="Formula system is temporarily unavailable"
-            className="h-8 px-2 text-xs font-semibold text-[#5B3E96] dark:text-purple-300 flex items-center gap-1 opacity-50 cursor-not-allowed pointer-events-none"
+            onClick={() => navigate("/dashboard/formula")}
+            title="Adesua Formula System"
+            className="h-8 px-2 text-xs font-semibold text-[#5B3E96] dark:text-purple-300 flex items-center gap-1 hover:bg-purple-50 dark:hover:bg-purple-950/50"
           >
             <Calculator className="h-4 w-4" />
             Formula
@@ -391,9 +392,9 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
             <Button
               variant="outline"
               size="sm"
-              disabled
-              title="Formula system is temporarily unavailable"
-              className="h-9 text-xs font-semibold text-[#5B3E96] dark:text-purple-300 border-purple-200 dark:border-purple-800 flex items-center gap-1.5 shadow-sm opacity-50 cursor-not-allowed pointer-events-none"
+              onClick={() => navigate("/dashboard/formula")}
+              title="Adesua Formula System"
+              className="h-9 text-xs font-semibold text-[#5B3E96] dark:text-purple-300 border-purple-200 dark:border-purple-800 hover:bg-purple-50 dark:hover:bg-purple-950/50 flex items-center gap-1.5 shadow-sm"
             >
               <Calculator className="h-3.5 w-3.5" />
               Formula
