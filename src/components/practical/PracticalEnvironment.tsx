@@ -313,8 +313,41 @@ function GeographyScene({ state, task }: { state: ModelState; task: PracticalTas
   );
 }
 
+function GenericTaskControls({ task, state, onChange }: { task: PracticalTask; state: ModelState; onChange: (patch: any) => void }) {
+  const entries = Object.keys(task.initialState || {});
+  if (entries.length === 0) {
+    return <p className="text-xs leading-relaxed text-slate-300">This activity has no configurable state fields. Implement the required interaction in its activity definition before publishing it.</p>;
+  }
+  return (
+    <div className="space-y-4">
+      <p className="text-xs leading-relaxed text-slate-300">Task-specific controls are generated from this activity's declared starting state. The task validation rule determines whether the output is accepted.</p>
+      {entries.map((key) => {
+        const value = state[key] ?? task.initialState[key];
+        if (typeof value === "boolean") {
+          return <Button key={key} type="button" variant="outline" className={"w-full justify-between " + (value ? "border-cyan-300 bg-cyan-300/10 text-cyan-100" : buttonClass)} onClick={() => onChange({ [key]: !value })}><span>{key.replace(/([A-Z])/g, " $1")}</span><span>{value ? "Enabled" : "Disabled"}</span></Button>;
+        }
+        if (typeof value === "number") {
+          return <div key={key}><Label className="text-xs capitalize text-slate-300">{key.replace(/([A-Z])/g, " $1")}</Label><Input type="number" value={value} onChange={(event) => onChange({ [key]: Number(event.target.value) })} className={fieldClass} /></div>;
+        }
+        if (typeof value === "string") {
+          return <div key={key}><Label className="text-xs capitalize text-slate-300">{key.replace(/([A-Z])/g, " $1")}</Label>{value.length > 80 ? <Textarea value={value} onChange={(event) => onChange({ [key]: event.target.value })} className={fieldClass} /> : <Input value={value} onChange={(event) => onChange({ [key]: event.target.value })} className={fieldClass} />}</div>;
+        }
+        return <div key={key}><Label className="text-xs capitalize text-slate-300">{key.replace(/([A-Z])/g, " $1")} (JSON)</Label><Textarea value={JSON.stringify(value, null, 2)} onChange={(event) => { try { onChange({ [key]: JSON.parse(event.target.value) }); } catch { /* Keep invalid JSON in the editor until it can be parsed. */ } }} className={fieldClass + " font-mono"} /></div>;
+      })}
+    </div>
+  );
+}
+
 export function PracticalEnvironment({ activity, task, state, allTaskStates, onChange }: Props) {
   const discipline = activity.discipline;
+  const registeredTaskIds = new Set([
+    "task-1-assemble", "task-2-calculate", "task-3-fault", "task-4-reflection",
+    "math-task-1", "math-task-2", "math-task-3",
+    "agri-task-1", "agri-task-2", "agri-task-3",
+    "hist-task-1", "hist-task-2", "hist-task-3",
+    "ict-task-1", "ict-task-2", "ict-task-3",
+    "geo-task-1", "geo-task-2"
+  ]);
   const toggleComponent = (component: string) => {
     const list: string[] = state.componentsConnected || [];
     onChange({ componentsConnected: list.includes(component) ? list.filter((item) => item !== component) : [...list, component] });
@@ -546,6 +579,13 @@ export function PracticalEnvironment({ activity, task, state, allTaskStates, onC
               {task.id === "geo-task-1" && <div><Label className="text-xs text-slate-300">Elevation rise (m)</Label><Input type="number" value={state.riseInput || ""} onChange={(e) => onChange({ riseInput: e.target.value })} placeholder="340 m − 200 m" className={fieldClass} /><p className="mt-2 text-[11px] text-slate-400">Subtract the starting elevation from the ending elevation.</p></div>}
               {task.id === "geo-task-2" && <div><Label className="text-xs text-slate-300">Slope gradient (%)</Label><Input type="number" step="0.1" value={state.gradientInput || ""} onChange={(e) => onChange({ gradientInput: e.target.value })} placeholder="(Rise ÷ 1,400 m) × 100" className={fieldClass} /><p className="mt-2 text-[11px] text-slate-400">Use the measured rise and horizontal distance to calculate gradient.</p></div>}
               <div className="rounded-xl border border-white/10 bg-slate-950/30 p-3"><div className="mb-2 flex items-center gap-2 text-xs font-semibold text-white"><Waves className="h-4 w-4 text-cyan-200" /> Map interpretation</div><p className="text-[11px] leading-relaxed text-slate-400">Closer contour lines indicate steeper slopes. The amber transect marks the line between the two elevation points.</p></div>
+            </div>
+          )}
+
+          {!registeredTaskIds.has(task.id) && (
+            <div className="rounded-xl border border-white/10 bg-slate-950/30 p-3">
+              <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-white"><Wrench className="h-4 w-4 text-cyan-200" /> Activity-defined controls</div>
+              <GenericTaskControls task={task} state={state} onChange={onChange} />
             </div>
           )}
 
