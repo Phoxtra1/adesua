@@ -1,7 +1,5 @@
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,27 +9,22 @@ import {
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
 import {
-  Maximize,
-  Minimize,
-  Search,
-  Sparkles,
+  Maximize2,
+  Minimize2,
   ChevronDown,
-  GraduationCap,
-  FlaskConical,
-  Ruler,
-  Mountain,
+  Sparkles,
   Cpu,
+  PenTool,
+  Terminal,
+  FlaskConical,
   Sprout,
   Zap,
+  Mountain,
   BookOpenCheck,
   Check,
-  Wrench,
-  Gauge,
-  Activity,
-  Building2,
-  Calculator,
-  Scale,
-  PlusCircle,
+  Sun,
+  Moon,
+  Search,
 } from "lucide-react";
 import {
   DISCIPLINE_CATALOG,
@@ -41,293 +34,278 @@ import {
   type DisciplineDefinition,
 } from "@/lib/adesua-studio/adesuaStudioData";
 
+export type ConsoleModuleId =
+  | "hardware"
+  | "canvas"
+  | "coding"
+  | "science"
+  | "agriculture"
+  | "electrician"
+  | "geography"
+  | "history"
+  | "universal";
+
 interface AdesuaStudioHeaderProps {
+  activeModuleId: ConsoleModuleId;
+  onSelectModule: (mode: ConsoleModuleId) => void;
   activeDisciplineId: DisciplineId;
-  activeLevel: EducationLevel;
   onSelectDiscipline: (id: DisciplineId) => void;
+  activeLevel: EducationLevel;
   onSelectLevel: (lvl: EducationLevel) => void;
   isFullscreen: boolean;
   onToggleFullscreen: () => void;
-  onCustomDisciplineCreate?: (title: string) => void;
+  isLightMode?: boolean;
+  onToggleLightMode?: () => void;
   availableDisciplines?: DisciplineDefinition[];
+  onCustomDisciplineCreate?: (title: string) => void;
 }
 
-const ICONS_MAP: Record<string, any> = {
-  FlaskConical,
-  Ruler,
-  Mountain,
-  Cpu,
-  Sprout,
-  Zap,
-  BookOpenCheck,
-  Wrench,
-  Gauge,
-  Activity,
-  Building2,
-  Calculator,
-  Scale,
-  Sparkles,
-};
+const MODULE_TABS: { id: ConsoleModuleId; label: string; icon: any }[] = [
+  { id: "hardware", label: "HARDWARE RIG", icon: Cpu },
+  { id: "canvas", label: "MATH & DRAWING", icon: PenTool },
+  { id: "coding", label: "CODE TERMINAL", icon: Terminal },
+  { id: "science", label: "SCIENCE LAB", icon: FlaskConical },
+  { id: "agriculture", label: "AGRICULTURE", icon: Sprout },
+  { id: "electrician", label: "ELECTRICIAN", icon: Zap },
+  { id: "geography", label: "GEOGRAPHY", icon: Mountain },
+  { id: "history", label: "HISTORY", icon: BookOpenCheck },
+  { id: "universal", label: "DYNAMIC AI", icon: Sparkles },
+];
 
-export function AdesuaStudioHeader({
+export const AdesuaStudioHeader: React.FC<AdesuaStudioHeaderProps> = ({
+  activeModuleId,
+  onSelectModule,
   activeDisciplineId,
-  activeLevel,
   onSelectDiscipline,
+  activeLevel,
   onSelectLevel,
   isFullscreen,
   onToggleFullscreen,
-  onCustomDisciplineCreate,
+  isLightMode = false,
+  onToggleLightMode,
   availableDisciplines = DISCIPLINE_CATALOG,
-}: AdesuaStudioHeaderProps) {
+  onCustomDisciplineCreate,
+}) => {
   const [searchQuery, setSearchQuery] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
-
   const activeDiscipline =
     availableDisciplines.find((d) => d.id === activeDisciplineId) ||
     DISCIPLINE_CATALOG[0];
 
-  const filteredDisciplines = availableDisciplines.filter(
-    (d) =>
-      d.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      d.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      d.badge.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  const ActiveIcon = ICONS_MAP[activeDiscipline.iconName] || Sparkles;
-
-  const handleLaunchCustom = () => {
-    if (!searchQuery.trim()) return;
-    onCustomDisciplineCreate?.(searchQuery.trim());
-    setSearchQuery("");
-    setSearchOpen(false);
-  };
-
   return (
-    <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 shadow-xl flex flex-col gap-4">
-      {/* Top Row: Title, Quick Search / Type-in, Level Selector, Fullscreen Icon */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-        {/* Studio Branding */}
-        <div className="flex items-center gap-3">
-          <div
-            className="p-2.5 rounded-xl border flex items-center justify-center shadow-lg shrink-0"
-            style={{
-              backgroundColor: `${activeDiscipline.accentColor}18`,
-              borderColor: `${activeDiscipline.accentColor}40`,
-              color: activeDiscipline.accentColor,
-            }}
-          >
-            <ActiveIcon className="h-6 w-6" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
-                Adesua Practical Studio
-                <span className="text-xs font-mono font-normal uppercase px-2 py-0.5 rounded-full bg-stone-800 border border-stone-700 text-emerald-400">
-                  Universal Practical Intelligence
-                </span>
-              </h2>
-            </div>
-            <p className="text-xs text-stone-400 mt-0.5">
-              Universal intelligent studio for practicing school, university & trade apprenticeship skills across all disciplines.
-            </p>
-          </div>
+    <header
+      className={`border-b transition-colors px-4 py-2.5 flex items-center justify-between gap-3 shrink-0 ${
+        isLightMode
+          ? "bg-white border-slate-200 text-slate-900"
+          : "bg-[#0B0D14] border-stone-800/80 text-stone-100"
+      }`}
+    >
+      {/* 1. Left Branding: Adesua Practical Studio (Aerial Control style) */}
+      <div className="flex items-center gap-2.5 shrink-0">
+        <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-purple-600 via-indigo-600 to-teal-500 flex items-center justify-center text-white shadow-md shadow-purple-900/20">
+          <Sparkles className="w-4 h-4 text-teal-200" />
         </div>
-
-        {/* Action Controls: Search Type-in + Level Selector + Fullscreen */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Smart Type-In Search with dropdown suggestions & custom synthesizer */}
-          <div className="relative min-w-[220px] flex-1 md:flex-initial">
-            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-stone-400" />
-            <Input
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setSearchOpen(true);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && searchQuery.trim()) {
-                  if (filteredDisciplines.length > 0) {
-                    onSelectDiscipline(filteredDisciplines[0].id);
-                    setSearchQuery("");
-                    setSearchOpen(false);
-                  } else {
-                    handleLaunchCustom();
-                  }
-                }
-              }}
-              onFocus={() => setSearchOpen(true)}
-              placeholder="Search or enter any discipline..."
-              className="h-9 pl-8 pr-3 text-xs bg-stone-950 border-stone-700 text-stone-200 placeholder:text-stone-500 focus-visible:ring-emerald-500 rounded-xl"
-            />
-
-            {/* Live Autocomplete Suggestions */}
-            {searchOpen && searchQuery && (
-              <div className="absolute top-10 left-0 right-0 z-50 bg-stone-950 border border-stone-700 rounded-xl shadow-2xl p-1.5 space-y-1 max-h-72 overflow-y-auto">
-                {/* Custom AI Synthesizer Action */}
-                <button
-                  onClick={handleLaunchCustom}
-                  className="w-full text-left p-2 rounded-lg text-xs bg-indigo-950/60 border border-indigo-700/60 hover:bg-indigo-900/80 flex items-center gap-2 text-indigo-300 font-semibold"
-                >
-                  <Sparkles className="w-4 h-4 text-indigo-400 shrink-0" />
-                  <span className="truncate">
-                    ✨ Launch Universal Studio for "{searchQuery}"
-                  </span>
-                </button>
-
-                {filteredDisciplines.length > 0 && (
-                  <div className="pt-1 border-t border-stone-800">
-                    <div className="px-2 py-1 text-[10px] uppercase font-bold text-stone-500">
-                      Matching Catalog Disciplines
-                    </div>
-                    {filteredDisciplines.map((d) => (
-                      <button
-                        key={d.id}
-                        onClick={() => {
-                          onSelectDiscipline(d.id);
-                          setSearchQuery("");
-                          setSearchOpen(false);
-                        }}
-                        className="w-full text-left p-2 rounded-lg text-xs hover:bg-stone-800 flex items-center justify-between text-stone-300 hover:text-white"
-                      >
-                        <span className="font-medium">{d.name}</span>
-                        <span className="text-[10px] font-mono text-stone-500">{d.category}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xs sm:text-sm font-extrabold tracking-wider uppercase text-white font-mono">
+              Adesua Practical Studio
+            </h1>
           </div>
-
-          {/* Discipline Dropdown Selector */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 text-xs border-stone-700 bg-stone-950 text-stone-200 hover:bg-stone-800 rounded-xl max-w-[210px]"
-              >
-                <ActiveIcon className="h-3.5 w-3.5 mr-1.5 text-emerald-400 shrink-0" />
-                <span className="truncate">{activeDiscipline.name}</span>
-                <ChevronDown className="h-3.5 w-3.5 ml-1.5 text-stone-400 shrink-0" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-72 bg-stone-950 border-stone-800 text-stone-200 max-h-96 overflow-y-auto">
-              <DropdownMenuLabel className="text-[10px] font-mono text-stone-400 uppercase tracking-wider">
-                Select Universal Discipline ({availableDisciplines.length} Available)
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator className="bg-stone-800" />
-              {availableDisciplines.map((disc) => {
-                const Icon = ICONS_MAP[disc.iconName] || Sparkles;
-                const isSelected = disc.id === activeDisciplineId;
-                return (
-                  <DropdownMenuItem
-                    key={disc.id}
-                    onClick={() => onSelectDiscipline(disc.id)}
-                    className="cursor-pointer text-xs flex items-center justify-between focus:bg-stone-800 focus:text-white py-2"
-                  >
-                    <div className="flex items-center gap-2 truncate">
-                      <Icon className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                      <div className="truncate">
-                        <div className="font-medium text-white truncate">{disc.name}</div>
-                        <div className="text-[10px] text-stone-400">{disc.category}</div>
-                      </div>
-                    </div>
-                    {isSelected && <Check className="h-3.5 w-3.5 text-emerald-400 ml-2 shrink-0" />}
-                  </DropdownMenuItem>
-                );
-              })}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {/* Education Tier Selector */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 text-xs border-stone-700 bg-stone-950 text-stone-200 hover:bg-stone-800 rounded-xl"
-              >
-                <GraduationCap className="h-3.5 w-3.5 mr-1.5 text-amber-400" />
-                Level: {activeLevel}
-                <ChevronDown className="h-3.5 w-3.5 ml-1.5 text-stone-400" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-64 bg-stone-950 border-stone-800 text-stone-200">
-              <DropdownMenuLabel className="text-[10px] font-mono text-stone-400 uppercase tracking-wider">
-                Education & Experience Tier
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator className="bg-stone-800" />
-              {EDUCATION_LEVELS.map((lvl) => {
-                const isSelected = lvl.id === activeLevel;
-                return (
-                  <DropdownMenuItem
-                    key={lvl.id}
-                    onClick={() => onSelectLevel(lvl.id)}
-                    className="cursor-pointer text-xs focus:bg-stone-800 focus:text-white py-2"
-                  >
-                    <div className="flex items-start justify-between w-full">
-                      <div>
-                        <div className="font-semibold text-white">{lvl.label}</div>
-                        <div className="text-[10px] text-stone-400">{lvl.desc}</div>
-                      </div>
-                      {isSelected && <Check className="h-3.5 w-3.5 text-emerald-400 mt-0.5 shrink-0" />}
-                    </div>
-                  </DropdownMenuItem>
-                );
-              })}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {/* Fullscreen Expansion Toggle Button */}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onToggleFullscreen}
-            title={isFullscreen ? "Exit Fullscreen (Esc)" : "Expand Studio to Fullscreen"}
-            className="h-9 px-3 border-stone-700 bg-stone-950 text-stone-200 hover:bg-stone-800 hover:text-white rounded-xl flex items-center gap-1.5"
-          >
-            {isFullscreen ? (
-              <>
-                <Minimize className="h-3.5 w-3.5 text-emerald-400" />
-                <span className="text-xs font-semibold">Exit Full</span>
-              </>
-            ) : (
-              <>
-                <Maximize className="h-3.5 w-3.5 text-emerald-400" />
-                <span className="text-xs font-semibold">Fullscreen</span>
-              </>
-            )}
-          </Button>
+          <p className="text-[10px] font-mono tracking-tight text-stone-400">
+            UNIVERSAL PRACTICAL CONSOLE · MULTI-DISCIPLINARY AI LAB
+          </p>
         </div>
       </div>
 
-      {/* Bottom Row: Quick Discipline Switcher Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-1 no-scrollbar text-xs">
-        <span className="text-[11px] font-mono text-stone-400 uppercase tracking-wider shrink-0 mr-1">
-          Quick Disciplines:
-        </span>
-        {availableDisciplines.map((disc) => {
-          const Icon = ICONS_MAP[disc.iconName] || Sparkles;
-          const isActive = disc.id === activeDisciplineId;
+      {/* 2. Middle Navigation: Horizontal Module Tabs (Aerial Control layout) */}
+      <nav className="hidden xl:flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5">
+        {MODULE_TABS.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = tab.id === activeModuleId;
           return (
             <button
-              key={disc.id}
-              onClick={() => onSelectDiscipline(disc.id)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium shrink-0 transition-all ${
+              key={tab.id}
+              onClick={() => onSelectModule(tab.id)}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-mono tracking-wider uppercase font-semibold transition-all flex items-center gap-1.5 shrink-0 ${
                 isActive
-                  ? "bg-stone-800 text-white border border-stone-600 shadow-sm"
-                  : "bg-stone-950/60 text-stone-400 hover:text-stone-200 hover:bg-stone-800/80 border border-stone-800/80"
+                  ? "bg-teal-950/60 text-teal-300 border border-teal-500/40 shadow-xs shadow-teal-900/30 font-bold"
+                  : isLightMode
+                  ? "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                  : "text-stone-400 hover:text-stone-200 hover:bg-stone-900/80"
               }`}
             >
-              <Icon className="h-3.5 w-3.5" style={{ color: disc.accentColor }} />
-              <span>{disc.name.split("&")[0].split(",")[0].trim()}</span>
+              <Icon className={`w-3.5 h-3.5 ${isActive ? "text-teal-400" : "text-stone-400"}`} />
+              <span>{tab.label}</span>
             </button>
           );
         })}
+      </nav>
+
+      {/* 3. Right Controls: Subject Selector, Tier Selector, Theme, Fullscreen Icon */}
+      <div className="flex items-center gap-2 shrink-0">
+        {/* Module Selector for smaller screens */}
+        <div className="xl:hidden">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className={`h-8 px-2.5 text-xs font-semibold rounded-lg border ${
+                  isLightMode
+                    ? "bg-slate-100 border-slate-300 text-slate-800"
+                    : "bg-[#0E121A] border-stone-800 text-stone-200 hover:bg-stone-800"
+                }`}
+              >
+                <span className="font-mono uppercase text-[11px]">
+                  {MODULE_TABS.find((m) => m.id === activeModuleId)?.label || "MODULES"}
+                </span>
+                <ChevronDown className="w-3 h-3 ml-1 text-stone-400" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-56 bg-stone-950 border-stone-800 text-stone-200">
+              <DropdownMenuLabel className="text-[10px] font-mono text-stone-400 uppercase">
+                Console Workstations
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator className="bg-stone-800" />
+              {MODULE_TABS.map((tab) => {
+                const Icon = tab.icon;
+                const isSelected = tab.id === activeModuleId;
+                return (
+                  <DropdownMenuItem
+                    key={tab.id}
+                    onClick={() => onSelectModule(tab.id)}
+                    className="text-xs cursor-pointer flex items-center justify-between"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Icon className="w-3.5 h-3.5 text-teal-400" />
+                      <span>{tab.label}</span>
+                    </div>
+                    {isSelected && <Check className="w-3.5 h-3.5 text-teal-400 ml-2" />}
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        {/* Compact Subject / Discipline Selector (Default: Auto-detect) */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              className={`h-8 px-2.5 text-xs rounded-lg border flex items-center gap-1.5 ${
+                isLightMode
+                  ? "bg-slate-100 border-slate-300 text-slate-800"
+                  : "bg-[#0E121A] border-stone-800 text-stone-200 hover:bg-stone-800"
+              }`}
+            >
+              <span className="text-[10px] font-mono text-teal-400 uppercase font-bold">Auto:</span>
+              <span className="max-w-[110px] truncate font-medium text-[11px]">
+                {activeDiscipline.name.split("&")[0].trim()}
+              </span>
+              <ChevronDown className="w-3 h-3 text-stone-400 ml-0.5" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="w-72 bg-stone-950 border-stone-800 text-stone-200 max-h-80 overflow-y-auto">
+            <DropdownMenuLabel className="text-[10px] font-mono text-stone-400 uppercase">
+              Select or Auto-Recognise Subject
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator className="bg-stone-800" />
+            {availableDisciplines.map((d) => (
+              <DropdownMenuItem
+                key={d.id}
+                onClick={() => onSelectDiscipline(d.id)}
+                className="text-xs cursor-pointer flex items-center justify-between py-1.5"
+              >
+                <div>
+                  <div className="font-semibold text-white">{d.name}</div>
+                  <div className="text-[10px] text-stone-400">{d.category}</div>
+                </div>
+                {d.id === activeDisciplineId && (
+                  <Check className="w-3.5 h-3.5 text-teal-400 ml-2 shrink-0" />
+                )}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {/* Education Tier Selector */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              className={`h-8 px-2 text-xs rounded-lg border font-mono font-semibold ${
+                isLightMode
+                  ? "bg-slate-100 border-slate-300 text-slate-800"
+                  : "bg-[#0E121A] border-stone-800 text-amber-300 hover:bg-stone-800"
+              }`}
+            >
+              <span className="text-[11px]">{activeLevel}</span>
+              <ChevronDown className="w-3 h-3 text-stone-400 ml-1" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="w-56 bg-stone-950 border-stone-800 text-stone-200">
+            <DropdownMenuLabel className="text-[10px] font-mono text-stone-400 uppercase">
+              Education Level
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator className="bg-stone-800" />
+            {EDUCATION_LEVELS.map((lvl) => (
+              <DropdownMenuItem
+                key={lvl.id}
+                onClick={() => onSelectLevel(lvl.id)}
+                className="text-xs cursor-pointer flex items-center justify-between py-1.5"
+              >
+                <div>
+                  <div className="font-semibold text-white">{lvl.label}</div>
+                  <div className="text-[10px] text-stone-400">{lvl.desc}</div>
+                </div>
+                {lvl.id === activeLevel && <Check className="w-3.5 h-3.5 text-amber-400 ml-2" />}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {/* Theme Toggle Button */}
+        {onToggleLightMode && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onToggleLightMode}
+            title={isLightMode ? "Switch to Dark Studio Mode" : "Switch to Light Classroom Mode"}
+            className={`h-8 w-8 p-0 rounded-lg border ${
+              isLightMode
+                ? "bg-slate-100 border-slate-300 text-slate-800"
+                : "bg-[#0E121A] border-stone-800 text-amber-400 hover:bg-stone-800"
+            }`}
+          >
+            {isLightMode ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
+          </Button>
+        )}
+
+        {/* Small Icon-Based Fullscreen Control (Aerial Control layout) */}
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onToggleFullscreen}
+          title={isFullscreen ? "Exit Fullscreen" : "Fullscreen Practical Console"}
+          className={`h-8 w-8 p-0 rounded-lg border transition-all ${
+            isFullscreen
+              ? "bg-teal-500/20 border-teal-500/50 text-teal-300"
+              : isLightMode
+              ? "bg-slate-100 border-slate-300 text-slate-800"
+              : "bg-[#0E121A] border-stone-800 text-stone-300 hover:text-white hover:bg-stone-800"
+          }`}
+        >
+          {isFullscreen ? (
+            <Minimize2 className="w-3.5 h-3.5 text-teal-400" />
+          ) : (
+            <Maximize2 className="w-3.5 h-3.5 text-stone-300" />
+          )}
+        </Button>
       </div>
-    </div>
+    </header>
   );
-}
+};
 
 export default AdesuaStudioHeader;

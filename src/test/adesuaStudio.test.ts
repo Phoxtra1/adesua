@@ -94,4 +94,76 @@ describe("Adesua Practical Studio Data & Universal Intelligence Model", () => {
     expect(archSol.labeledVisual.type).toBe("archaeology");
     expect(archSol.references.length).toBeGreaterThan(0);
   });
+
+  it("accurately computes bearing 054° and back bearing 234° with trigonometric vectors", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa("Draw and calculate a bearing of 054°, including the back bearing.", "SHS");
+
+    expect(sol.taskType).toBe("bearing");
+    expect(sol.matchedDiscipline).toBe("math");
+    expect(sol.labeledVisual.title).toContain("054°");
+    expect(sol.labeledVisual.title).toContain("234°");
+    expect(sol.canDisassemble).toBe(true);
+    expect(sol.parts.length).toBeGreaterThanOrEqual(4);
+    expect(sol.formulaWorking).toContain("234°");
+  });
+
+  it("generates a pie chart with separable sectors for manual reconstruction", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa("Draw and label a pie chart using supplied data.", "JHS");
+
+    expect(sol.taskType).toBe("pie_chart");
+    expect(sol.matchedDiscipline).toBe("math");
+    expect(sol.canDisassemble).toBe(true);
+    expect(sol.parts.length).toBe(4);
+    expect(sol.slots.length).toBe(4);
+    expect(sol.parts[0].angle).toBe(126); // Agriculture 35%
+  });
+
+  it("solves linear equations algebraically without forcing a drawing canvas", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa("Solve a linear equation and explain the steps.", "JHS");
+
+    expect(sol.taskType).toBe("linear_equation");
+    expect(sol.matchedDiscipline).toBe("math");
+    expect(sol.stepByStepSolution.length).toBeGreaterThanOrEqual(5);
+    expect(sol.formulaWorking).toContain("x = 5");
+  });
+
+  it("constructs a labelled chemistry titration apparatus with pH equivalence tracking", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa("Construct a labelled chemistry titration apparatus.", "SHS");
+
+    expect(sol.taskType).toBe("chemistry_titration");
+    expect(sol.matchedDiscipline).toBe("science");
+    expect(sol.canDisassemble).toBe(true);
+    expect(sol.parts.some((p) => p.name.includes("Burette"))).toBe(true);
+    expect(sol.formulaWorking).toContain("pH = 7.0");
+  });
+
+  it("creates an architectural building site plan with statutory municipal setbacks", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa("Create a building site plan.", "Tertiary");
+
+    expect(sol.taskType).toBe("building_site_plan");
+    expect(sol.matchedDiscipline).toBe("civil");
+    expect(sol.canDisassemble).toBe(true);
+    expect(sol.formulaWorking).toContain("600 m²");
+    expect(sol.formulaWorking).toContain("Setback");
+  });
+
+  it("verifies result-only export services without exporting dashboard chrome", async () => {
+    const { exportPracticalResultAsPdf, exportPracticalResultAsImage } = await import("@/lib/adesua-studio/practicalExport");
+
+    expect(typeof exportPracticalResultAsPdf).toBe("function");
+    expect(typeof exportPracticalResultAsImage).toBe("function");
+
+    // Calling export on non-existent element returns false safely without throwing
+    const pdfRes = exportPracticalResultAsPdf({ title: "Test", elementId: "non-existent-id" });
+    expect(pdfRes).toBe(false);
+
+    const imgRes = await exportPracticalResultAsImage({ title: "Test", elementId: "non-existent-id" });
+    expect(imgRes).toBe(false);
+  });
 });
+

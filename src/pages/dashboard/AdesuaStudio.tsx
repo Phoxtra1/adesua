@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { UserLayout } from "./UserLayout";
-import { AdesuaStudioHeader } from "@/components/adesua-studio/AdesuaStudioHeader";
+import { AdesuaStudioHeader, ConsoleModuleId } from "@/components/adesua-studio/AdesuaStudioHeader";
+import { UniversalCommandBar } from "@/components/adesua-studio/unified/UniversalCommandBar";
+import { UniversalPracticalWorkspace } from "@/components/adesua-studio/unified/UniversalPracticalWorkspace";
 import {
   DISCIPLINE_CATALOG,
   EDUCATION_LEVELS,
@@ -9,166 +11,70 @@ import {
   DisciplineDefinition,
   createDynamicDiscipline,
 } from "@/lib/adesua-studio/adesuaStudioData";
-import { HardwareAssemblyWorkbench } from "@/components/adesua-studio/unified/HardwareAssemblyWorkbench";
-import { MathDrawingCanvas } from "@/components/adesua-studio/unified/MathDrawingCanvas";
-import { CodingTerminalStudio } from "@/components/adesua-studio/unified/CodingTerminalStudio";
-import { AgricultureConsoleStudio } from "@/components/adesua-studio/studios/AgricultureConsoleStudio";
-import { ScienceLabStudio } from "@/components/adesua-studio/studios/ScienceLabStudio";
-import { ElectricianTradeStudio } from "@/components/adesua-studio/studios/ElectricianTradeStudio";
-import { GeographyContourStudio } from "@/components/adesua-studio/studios/GeographyContourStudio";
-import { HistoryTheoryStudio } from "@/components/adesua-studio/studios/HistoryTheoryStudio";
-import { UniversalDynamicStudio } from "@/components/adesua-studio/studios/UniversalDynamicStudio";
-import { DipaPracticalProblemBar } from "@/components/adesua-studio/unified/DipaPracticalProblemBar";
+import {
+  solvePracticalTaskWithDipa,
+  DipaPracticalSolution,
+  InteractivePartItem,
+} from "@/lib/adesua-studio/dipaPracticalEngine";
 import { StudioGuidebookModal } from "@/components/adesua-studio/unified/StudioGuidebookModal";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
-  Cpu,
-  PenTool,
-  Terminal as TerminalIcon,
-  Sprout,
-  FlaskConical,
-  Zap,
-  Mountain,
-  BookOpenCheck,
-  Sparkles,
-  Maximize2,
-  Minimize2,
-  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   BookOpen,
-  Sun,
-  Moon,
-  Printer,
-  Compass,
-  Lightbulb,
+  Sparkles,
+  Layers,
+  Wrench,
+  CheckCircle2,
+  AlertCircle,
+  Activity,
+  Sliders,
   Check,
+  Compass,
+  ArrowRight,
+  ShieldCheck,
+  Eye,
+  Info,
 } from "lucide-react";
 import { toast } from "sonner";
-
-type UnifiedStudioMode =
-  | "hardware"
-  | "canvas"
-  | "coding"
-  | "agriculture"
-  | "science"
-  | "electrician"
-  | "geography"
-  | "history"
-  | "universal";
-
-const WORKSTATION_OPTIONS: {
-  id: UnifiedStudioMode;
-  name: string;
-  tagline: string;
-  icon: React.ComponentType<{ className?: string }>;
-  color: string;
-}[] = [
-  {
-    id: "hardware",
-    name: "Hardware Assembly Workbench",
-    tagline: "Component Drag & Drop, Diagnostics & Complete Rig View",
-    icon: Cpu,
-    color: "#6366f1",
-  },
-  {
-    id: "canvas",
-    name: "Math & Freehand Touch Canvas",
-    tagline: "Cartesian Grid, Stylus Pen, Ruler, Geometry & Formula Evaluator",
-    icon: PenTool,
-    color: "#06b6d4",
-  },
-  {
-    id: "coding",
-    name: "Live Code Editor & Terminal",
-    tagline: "Multi-Language REPL (JS, Python, TS, HTML, SQL, C++)",
-    icon: TerminalIcon,
-    color: "#10b981",
-  },
-  {
-    id: "agriculture",
-    name: "Agronomy & Precision Telemetry",
-    tagline: "Sensors, Soil Chemistry, Irrigation & Climate Analytics",
-    icon: Sprout,
-    color: "#22c55e",
-  },
-  {
-    id: "science",
-    name: "Virtual Science & Chemistry Bench",
-    tagline: "Titrations, Spectrometry & Molecular Balances",
-    icon: FlaskConical,
-    color: "#3b82f6",
-  },
-  {
-    id: "electrician",
-    name: "Electrical Trades Workbench",
-    tagline: "Circuits, Multimeter Testing & Relay Schematics",
-    icon: Zap,
-    color: "#f59e0b",
-  },
-  {
-    id: "geography",
-    name: "Topography & Contour Studio",
-    tagline: "Elevation Maps, Relief Grids & Vector Bearing Analysis",
-    icon: Mountain,
-    color: "#14b8a6",
-  },
-  {
-    id: "history",
-    name: "Archaeology & Theory Studio",
-    tagline: "Excavation Stratigraphy, Carbon Dating & Historiography",
-    icon: BookOpenCheck,
-    color: "#8b5cf6",
-  },
-  {
-    id: "universal",
-    name: "Universal Dynamic AI Studio",
-    tagline: "Synthesized Workbenches for Any Specialized Discipline",
-    icon: Sparkles,
-    color: "#ec4899",
-  },
-];
 
 export const AdesuaStudio: React.FC = () => {
   const [disciplinesList, setDisciplinesList] = useState<DisciplineDefinition[]>(DISCIPLINE_CATALOG);
   const [selectedDisciplineId, setSelectedDisciplineId] = useState<DisciplineId>("ict");
   const [selectedLevel, setSelectedLevel] = useState<EducationLevel>("JHS");
-  const [activeStudioMode, setActiveStudioMode] = useState<UnifiedStudioMode>("hardware");
+  const [activeModuleId, setActiveModuleId] = useState<ConsoleModuleId>("hardware");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isLightMode, setIsLightMode] = useState(false);
   const [isGuidebookOpen, setIsGuidebookOpen] = useState(false);
+  const [isLoadingPractical, setIsLoadingPractical] = useState(false);
 
-  // Sync studio mode automatically when discipline changes
+  // Collapsible panels (Aerial Control layout)
+  const [isLeftPanelOpen, setIsLeftPanelOpen] = useState(true);
+  const [isRightPanelOpen, setIsRightPanelOpen] = useState(true);
+
+  // Active solution & selected component part
+  const [solution, setSolution] = useState<DipaPracticalSolution | null>(null);
+  const [selectedPart, setSelectedPart] = useState<InteractivePartItem | null>(null);
+
+  // Initialize with a rich default practical (Bearing & Azimuth calculation)
   useEffect(() => {
-    const id = selectedDisciplineId.toLowerCase();
-    if (id.includes("code") || id.includes("program") || id.includes("soft") || id.includes("python") || id.includes("java")) {
-      setActiveStudioMode("coding");
-    } else if (id.includes("math") || id.includes("geomet") || id.includes("draw") || id.includes("art")) {
-      setActiveStudioMode("canvas");
-    } else if (id.includes("ict") || id.includes("hard") || id.includes("assembl") || id.includes("pc")) {
-      setActiveStudioMode("hardware");
-    } else if (id.includes("agri") || id.includes("farm") || id.includes("crop")) {
-      setActiveStudioMode("agriculture");
-    } else if (id.includes("sci") || id.includes("chem") || id.includes("bio") || id.includes("phys")) {
-      setActiveStudioMode("science");
-    } else if (id.includes("electr") || id.includes("trade") || id.includes("wire")) {
-      setActiveStudioMode("electrician");
-    } else if (id.includes("geo") || id.includes("map") || id.includes("contour")) {
-      setActiveStudioMode("geography");
-    } else if (id.includes("hist") || id.includes("theory")) {
-      setActiveStudioMode("history");
-    } else {
-      setActiveStudioMode("universal");
-    }
-  }, [selectedDisciplineId]);
+    let mounted = true;
+    solvePracticalTaskWithDipa("Draw and calculate a bearing of 054°, including the back bearing.", selectedLevel)
+      .then((sol) => {
+        if (mounted) {
+          setSolution(sol);
+          setActiveModuleId(sol.targetMode as ConsoleModuleId);
+          setSelectedDisciplineId(sol.matchedDiscipline);
+        }
+      })
+      .catch((err) => console.error(err));
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
-  // Non-blinking robust fullscreen listener
+  // Sync fullscreen state
   useEffect(() => {
     const handleFullscreenChange = () => {
       setIsFullscreen(!!document.fullscreenElement);
@@ -191,316 +97,435 @@ export const AdesuaStudio: React.FC = () => {
     }
   };
 
-  const handleCreateCustomDiscipline = (rawTitle: string) => {
-    const newDiscipline = createDynamicDiscipline(rawTitle, selectedLevel);
-    setDisciplinesList((prev) => {
-      const exists = prev.find((d) => d.id === newDiscipline.id);
-      if (exists) return prev;
-      return [newDiscipline, ...prev];
-    });
-    setSelectedDisciplineId(newDiscipline.id);
-    toast.success(`Universal Studio configured for ${newDiscipline.name}!`);
+  // Execute universal practical query from user
+  const handleExecutePractical = async (queryText: string) => {
+    setIsLoadingPractical(true);
+    try {
+      const res = await solvePracticalTaskWithDipa(queryText, selectedLevel);
+      setSolution(res);
+      setSelectedDisciplineId(res.matchedDiscipline);
+      setActiveModuleId(res.targetMode as ConsoleModuleId);
+      setSelectedPart(res.parts?.[0] || null);
+      toast.success(`Practical synthesized: ${res.summary}`);
+    } catch (err) {
+      console.error(err);
+      toast.error("Unable to synthesize practical task. Please check your request.");
+    } finally {
+      setIsLoadingPractical(false);
+    }
+  };
+
+  // Switch module from header tabs
+  const handleSelectModule = async (moduleId: ConsoleModuleId) => {
+    setActiveModuleId(moduleId);
+    // Find representative prompt for this module to update central practical
+    let moduleQuery = "";
+    switch (moduleId) {
+      case "hardware":
+        moduleQuery = "Assemble a desktop computer from individual components.";
+        break;
+      case "canvas":
+        moduleQuery = "Draw and calculate a bearing of 054°, including the back bearing.";
+        break;
+      case "coding":
+        moduleQuery = "Write a Python script in terminal to compute roots.";
+        break;
+      case "science":
+        moduleQuery = "Construct a labelled chemistry titration apparatus.";
+        break;
+      case "agriculture":
+        moduleQuery = "Calibrate soil moisture telemetry and drip irrigation.";
+        break;
+      case "electrician":
+        moduleQuery = "Wire a two-way staircase corridor switch circuit.";
+        break;
+      case "geography":
+        moduleQuery = "Draw and label a geography diagram with contour lines.";
+        break;
+      case "history":
+        moduleQuery = "Compare historical archaeological findings and identify their differences.";
+        break;
+      case "universal":
+      default:
+        moduleQuery = "Create a building site plan with statutory setbacks.";
+        break;
+    }
+
+    if (moduleQuery) {
+      setIsLoadingPractical(true);
+      try {
+        const res = await solvePracticalTaskWithDipa(moduleQuery, selectedLevel);
+        setSolution(res);
+        setSelectedDisciplineId(res.matchedDiscipline);
+        setSelectedPart(res.parts?.[0] || null);
+      } finally {
+        setIsLoadingPractical(false);
+      }
+    }
   };
 
   const activeDiscipline =
     disciplinesList.find((d) => d.id === selectedDisciplineId) || disciplinesList[0];
 
-  const activeScenario =
-    activeDiscipline.scenarios.find((s) => s.level === selectedLevel) ||
-    activeDiscipline.scenarios[0];
-
-  const activeLevelObj =
-    EDUCATION_LEVELS.find((l) => l.id === selectedLevel) || EDUCATION_LEVELS[0];
-
-  const currentWorkstation =
-    WORKSTATION_OPTIONS.find((w) => w.id === activeStudioMode) || WORKSTATION_OPTIONS[0];
-  const CurrentIcon = currentWorkstation.icon;
-
-  const renderActiveWorkspace = () => {
-    switch (activeStudioMode) {
-      case "hardware":
-        return <HardwareAssemblyWorkbench />;
-      case "canvas":
-        return <MathDrawingCanvas level={selectedLevel} />;
-      case "coding":
-        return <CodingTerminalStudio />;
-      case "agriculture":
-        return <AgricultureConsoleStudio scenario={activeScenario} />;
-      case "science":
-        return <ScienceLabStudio scenario={activeScenario} />;
-      case "electrician":
-        return <ElectricianTradeStudio scenario={activeScenario} />;
-      case "geography":
-        return <GeographyContourStudio scenario={activeScenario} />;
-      case "history":
-        return <HistoryTheoryStudio scenario={activeScenario} />;
-      case "universal":
-      default:
-        return (
-          <UniversalDynamicStudio
-            discipline={activeDiscipline}
-            scenario={activeScenario}
-            level={selectedLevel}
-          />
-        );
-    }
-  };
-
   return (
     <UserLayout activeKey="adesua-studio">
       <div
-        className={`transition-colors duration-200 ${
-          isLightMode
-            ? "bg-slate-50 text-slate-900"
-            : "text-stone-100"
+        className={`transition-colors duration-200 select-none ${
+          isLightMode ? "text-slate-900" : "text-stone-100"
         } ${
           isFullscreen
-            ? "fixed inset-0 z-[99999] bg-[#090b10] p-4 md:p-6 overflow-y-auto w-screen h-screen"
-            : "space-y-5"
+            ? "fixed inset-0 z-[99999] bg-[#07090E] w-screen h-screen flex flex-col overflow-hidden"
+            : "flex flex-col h-[calc(100vh-5.5rem)] min-h-[680px] bg-[#07090E] rounded-2xl border border-stone-800/80 shadow-2xl overflow-hidden"
         }`}
       >
-        {/* Fullscreen Floating Exit Pill */}
-        {isFullscreen && (
-          <div className="fixed top-3 right-4 z-[100000] flex items-center gap-2">
-            <button
-              onClick={handleToggleFullscreen}
-              className="px-3.5 py-1.5 rounded-full bg-stone-900/95 hover:bg-stone-800 border border-stone-700/80 text-stone-200 text-xs font-semibold flex items-center gap-1.5 shadow-2xl backdrop-blur-md"
-            >
-              <Minimize2 className="w-3.5 h-3.5 text-emerald-400" />
-              Exit Fullscreen <kbd className="text-[10px] bg-stone-800 px-1 rounded text-stone-400">Esc</kbd>
-            </button>
-          </div>
-        )}
-
-        {/* Universal Studio Header */}
+        {/* 1. Aerial Control Header & Navigation */}
         <AdesuaStudioHeader
+          activeModuleId={activeModuleId}
+          onSelectModule={handleSelectModule}
           activeDisciplineId={selectedDisciplineId}
-          activeLevel={selectedLevel}
           onSelectDiscipline={setSelectedDisciplineId}
-          onSelectLevel={setSelectedLevel}
+          activeLevel={selectedLevel}
+          onSelectLevel={(lvl) => {
+            setSelectedLevel(lvl);
+            if (solution) {
+              handleExecutePractical(solution.query);
+            }
+          }}
           isFullscreen={isFullscreen}
           onToggleFullscreen={handleToggleFullscreen}
-          onCustomDisciplineCreate={handleCreateCustomDiscipline}
+          isLightMode={isLightMode}
+          onToggleLightMode={() => setIsLightMode(!isLightMode)}
           availableDisciplines={disciplinesList}
         />
 
-        {/* Dipa AI Assignment & Problem Input Bar (Homework, Bearing, PC Assembly, Stratigraphy) */}
-        <DipaPracticalProblemBar
-          currentStage={selectedLevel}
-          onAutoSwitchMode={(disciplineId, mode) => {
-            setSelectedDisciplineId(disciplineId);
-            setActiveStudioMode(mode as UnifiedStudioMode);
-          }}
+        {/* 2. Compact Universal Practical Input Field (Replaces old Dipa AI section) */}
+        <UniversalCommandBar
+          onExecutePractical={handleExecutePractical}
+          isLoading={isLoadingPractical}
+          currentLevel={selectedLevel}
+          currentDisciplineId={selectedDisciplineId}
           isLightMode={isLightMode}
         />
 
-        {/* Master Workstation Console Control Bar (Clean Dropdowns, No Harsh White Dividers) */}
-        <div
-          className={`rounded-2xl p-3 shadow-lg flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 border transition-colors ${
-            isLightMode
-              ? "bg-white border-slate-200/90 text-slate-900"
-              : "bg-[#0d0e17] border-white/5 text-stone-200"
-          }`}
-        >
-          {/* Workstation Dropdown Selector */}
-          <div className="flex items-center gap-2 flex-wrap">
-            <span
-              className={`text-[10px] font-mono uppercase tracking-wider font-bold px-2 py-0.5 rounded ${
-                isLightMode ? "text-slate-500 bg-slate-100" : "text-stone-400 bg-stone-900/80"
+        {/* 3. Aerial Control 3-Panel Workspace: Left Tools/Inventory, Center Workspace, Right Properties */}
+        <div className="flex-1 flex min-h-0 relative overflow-hidden">
+          {/* A. LEFT CONTEXTUAL TOOLS & INVENTORY PANEL */}
+          {isLeftPanelOpen && (
+            <aside
+              className={`shrink-0 w-64 md:w-72 border-r flex flex-col justify-between transition-all z-20 ${
+                isLightMode
+                  ? "bg-slate-50/90 border-slate-200 text-slate-900"
+                  : "bg-[#090C12] border-stone-800/80 text-stone-200"
               }`}
             >
-              Console Workstation
-            </span>
+              {/* Left Panel Header */}
+              <div className="h-10 border-b px-3 flex items-center justify-between border-inherit shrink-0">
+                <div className="flex items-center gap-2">
+                  <Wrench className="w-3.5 h-3.5 text-teal-400" />
+                  <span className="text-xs font-mono font-bold uppercase tracking-wider">
+                    Tools &amp; Inventory
+                  </span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Badge
+                    variant="outline"
+                    className="text-[9px] font-mono font-bold text-teal-400 border-teal-500/30 bg-teal-950/40 px-1.5 py-0"
+                  >
+                    READY
+                  </Badge>
+                  <button
+                    onClick={() => setIsLeftPanelOpen(false)}
+                    title="Collapse tools panel"
+                    className="text-stone-400 hover:text-white p-1 rounded hover:bg-stone-800"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
 
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className={`h-9 text-xs font-semibold rounded-xl flex items-center gap-2 border ${
-                    isLightMode
-                      ? "bg-slate-100/80 border-slate-300 text-slate-800 hover:bg-slate-200"
-                      : "bg-stone-900/90 border-stone-800 text-stone-100 hover:bg-stone-800"
-                  }`}
-                >
-                  <CurrentIcon className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span className="font-semibold">{currentWorkstation.name}</span>
-                  <ChevronDown className="w-3.5 h-3.5 text-stone-400 ml-1 shrink-0" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                className={`w-80 p-1.5 shadow-2xl rounded-xl border ${
-                  isLightMode
-                    ? "bg-white border-slate-200 text-slate-900"
-                    : "bg-stone-950 border-stone-800 text-stone-100"
-                }`}
-              >
-                <DropdownMenuLabel className="text-[10px] font-mono uppercase tracking-wider text-stone-400">
-                  Switch Practical Studio Workstation
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator className={isLightMode ? "bg-slate-200" : "bg-stone-800"} />
-                {WORKSTATION_OPTIONS.map((ws) => {
-                  const Icon = ws.icon;
-                  const isSelected = ws.id === activeStudioMode;
-                  return (
-                    <DropdownMenuItem
-                      key={ws.id}
-                      onClick={() => setActiveStudioMode(ws.id)}
-                      className={`cursor-pointer rounded-lg px-2.5 py-2 text-xs flex items-center justify-between transition-colors ${
-                        isSelected
-                          ? isLightMode
-                            ? "bg-emerald-50 text-emerald-900 font-semibold"
-                            : "bg-emerald-950/60 text-emerald-300 font-semibold"
-                          : isLightMode
-                          ? "hover:bg-slate-100"
-                          : "hover:bg-stone-900"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 truncate">
-                        <div
-                          className="p-1.5 rounded-md shrink-0"
-                          style={{ backgroundColor: `${ws.color}20` }}
-                        >
-                          <Icon className="w-3.5 h-3.5" />
-                        </div>
-                        <div className="truncate">
-                          <div className="truncate font-medium">{ws.name}</div>
-                          <div className="text-[10px] text-stone-400 truncate">{ws.tagline}</div>
-                        </div>
+              {/* Left Panel Content: Component Parts & Disassembly Tray */}
+              <div className="flex-1 p-3 space-y-3 overflow-y-auto custom-scrollbar">
+                {/* Parts Tray */}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400">
+                      Components ({solution?.parts?.length || 0})
+                    </span>
+                    <span className="text-[9px] text-stone-500 font-mono">Click to Select</span>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    {solution?.parts && solution.parts.length > 0 ? (
+                      solution.parts.map((part) => {
+                        const isSelected = selectedPart?.id === part.id;
+                        const isPlaced = part.currentSlotId !== null;
+                        return (
+                          <div
+                            key={part.id}
+                            onClick={() => setSelectedPart(part)}
+                            className={`p-2 rounded-xl border text-xs cursor-pointer transition-all ${
+                              isSelected
+                                ? "bg-teal-950/50 border-teal-500/60 shadow-xs"
+                                : isLightMode
+                                ? "bg-white border-slate-200 hover:border-slate-300"
+                                : "bg-[#0E121A] border-stone-800/80 hover:border-stone-700"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 truncate">
+                                <span
+                                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                                  style={{ backgroundColor: part.color }}
+                                />
+                                <span className="font-semibold text-white truncate text-[11px]">
+                                  {part.name}
+                                </span>
+                              </div>
+                              <span
+                                className={`text-[9px] font-mono px-1.5 py-0.5 rounded ${
+                                  isPlaced
+                                    ? "bg-emerald-950/60 text-emerald-300 border border-emerald-500/30"
+                                    : "bg-amber-950/60 text-amber-300 border border-amber-500/30"
+                                }`}
+                              >
+                                {isPlaced ? "Placed" : "In Tray"}
+                              </span>
+                            </div>
+
+                            {part.description && (
+                              <p className="text-[10px] text-stone-400 mt-1 line-clamp-1">
+                                {part.description}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <div className="p-3 text-center text-xs text-stone-500 italic">
+                        No separate parts in this practical.
                       </div>
-                      {isSelected && <Check className="w-3.5 h-3.5 text-emerald-400 ml-2 shrink-0" />}
-                    </DropdownMenuItem>
-                  );
-                })}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                    )}
+                  </div>
+                </div>
 
-            {/* Quick-Access Pills */}
-            <div className="hidden lg:flex items-center gap-1.5 ml-2">
-              {[
-                { id: "hardware", label: "🖥️ Hardware Rig", icon: Cpu },
-                { id: "canvas", label: "📐 Math / Drawing", icon: PenTool },
-                { id: "coding", label: "💻 Code Terminal", icon: TerminalIcon },
-                { id: "universal", label: "✨ Dynamic AI", icon: Sparkles },
-              ].map((pill) => (
-                <button
-                  key={pill.id}
-                  onClick={() => setActiveStudioMode(pill.id as UnifiedStudioMode)}
-                  className={`text-[11px] font-medium px-2.5 py-1 rounded-lg transition-all ${
-                    activeStudioMode === pill.id
-                      ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40"
-                      : isLightMode
-                      ? "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-                      : "text-stone-400 hover:text-stone-200 hover:bg-stone-900"
-                  }`}
-                >
-                  {pill.label}
-                </button>
-              ))}
-            </div>
-          </div>
+                {/* Selected Component Inspection Readout */}
+                {selectedPart && (
+                  <div
+                    className={`p-2.5 rounded-xl border text-xs space-y-1.5 ${
+                      isLightMode
+                        ? "bg-white border-slate-200"
+                        : "bg-[#0B0E14] border-stone-800"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-mono uppercase font-bold text-teal-400">
+                        Part Inspector
+                      </span>
+                      <span className="text-[10px] font-mono text-stone-400">
+                        {selectedPart.category || "Component"}
+                      </span>
+                    </div>
+                    <div className="font-semibold text-white text-[11px]">{selectedPart.name}</div>
+                    {selectedPart.description && (
+                      <p className="text-[10px] text-stone-400 leading-relaxed">
+                        {selectedPart.description}
+                      </p>
+                    )}
+                    {selectedPart.value && (
+                      <div className="text-[10px] font-mono text-amber-300">
+                        Value / Angle: <strong>{selectedPart.value}</strong>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
 
-          {/* Right Action Tools: Studio Guidebook, Theme Switcher & Print Worksheet */}
-          <div className="flex items-center gap-2 shrink-0">
-            {/* Studio Guidebook & Component Manual Modal Trigger */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsGuidebookOpen(true)}
-              className={`h-9 px-3 text-xs font-semibold rounded-xl flex items-center gap-1.5 border transition-all ${
+              {/* Left Panel Footer */}
+              <div className="p-3 border-t border-inherit shrink-0 flex items-center justify-between text-[10px] font-mono text-stone-500">
+                <span>STAGE: {selectedLevel}</span>
+                <span className="text-teal-400 font-bold uppercase">DIAGNOSTIC OK</span>
+              </div>
+            </aside>
+          )}
+
+          {/* Left Panel Collapsed Indicator Pill */}
+          {!isLeftPanelOpen && (
+            <button
+              onClick={() => setIsLeftPanelOpen(true)}
+              title="Expand Tools & Inventory Panel"
+              className="absolute left-2 top-2 z-30 p-1.5 rounded-lg bg-stone-900 border border-stone-700 text-stone-300 hover:text-white shadow-xl flex items-center gap-1 text-[10px] font-mono"
+            >
+              <ChevronRight className="w-3.5 h-3.5 text-teal-400" />
+              <span>TOOLS</span>
+            </button>
+          )}
+
+          {/* B. CENTRAL PRACTICAL WORKSPACE (Largest & Most Important Display) */}
+          <main className="flex-1 min-w-0 flex flex-col bg-[#07090E] relative overflow-hidden">
+            {solution ? (
+              <UniversalPracticalWorkspace
+                solution={solution}
+                selectedPartId={selectedPart?.id}
+                onSelectPart={setSelectedPart}
+                isLightMode={isLightMode}
+              />
+            ) : (
+              <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-3">
+                <Sparkles className="w-10 h-10 text-teal-400 animate-pulse" />
+                <h3 className="text-sm font-bold text-stone-200">
+                  Ready to Synthesize Practical Learning Task
+                </h3>
+                <p className="text-xs text-stone-400 max-w-md leading-relaxed">
+                  Enter any homework assignment, calculation, or vocational task in the universal practical input above.
+                </p>
+              </div>
+            )}
+          </main>
+
+          {/* Right Panel Collapsed Indicator Pill */}
+          {!isRightPanelOpen && (
+            <button
+              onClick={() => setIsRightPanelOpen(true)}
+              title="Expand Properties & Telemetry Panel"
+              className="absolute right-2 top-2 z-30 p-1.5 rounded-lg bg-stone-900 border border-stone-700 text-stone-300 hover:text-white shadow-xl flex items-center gap-1 text-[10px] font-mono"
+            >
+              <span>TELEMETRY</span>
+              <ChevronLeft className="w-3.5 h-3.5 text-indigo-400" />
+            </button>
+          )}
+
+          {/* C. RIGHT CONTEXTUAL PROPERTIES & TELEMETRY PANEL */}
+          {isRightPanelOpen && (
+            <aside
+              className={`shrink-0 w-72 md:w-80 border-l flex flex-col justify-between transition-all z-20 ${
                 isLightMode
-                  ? "bg-indigo-50 border-indigo-200 text-indigo-700 hover:bg-indigo-100"
-                  : "bg-indigo-950/60 border-indigo-800/80 text-indigo-300 hover:bg-indigo-900"
+                  ? "bg-slate-50/90 border-slate-200 text-slate-900"
+                  : "bg-[#090C12] border-stone-800/80 text-stone-200"
               }`}
             >
-              <BookOpen className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Studio Guidebook</span>
-            </Button>
+              {/* Right Panel Header */}
+              <div className="h-10 border-b px-3 flex items-center justify-between border-inherit shrink-0">
+                <div className="flex items-center gap-2">
+                  <Activity className="w-3.5 h-3.5 text-indigo-400" />
+                  <span className="text-xs font-mono font-bold uppercase tracking-wider">
+                    Properties &amp; Telemetry
+                  </span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => setIsGuidebookOpen(true)}
+                    title="Open Studio Guidebook"
+                    className="text-indigo-400 hover:text-indigo-300 p-1 rounded hover:bg-stone-800"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => setIsRightPanelOpen(false)}
+                    title="Collapse properties panel"
+                    className="text-stone-400 hover:text-white p-1 rounded hover:bg-stone-800"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
 
-            {/* Light / Classroom Printable Theme Toggle */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                const next = !isLightMode;
-                setIsLightMode(next);
-                toast.info(
-                  next
-                    ? "Classroom Light Mode enabled — optimized for printing & reading"
-                    : "Dark Studio Mode enabled"
-                );
-              }}
-              title={isLightMode ? "Switch to Dark Studio Mode" : "Switch to Light Mode for Worksheet Printing"}
-              className={`h-9 px-2.5 text-xs font-semibold rounded-xl flex items-center gap-1.5 border ${
-                isLightMode
-                  ? "bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100"
-                  : "bg-stone-900/90 border-stone-800 text-stone-300 hover:bg-stone-800"
-              }`}
-            >
-              {isLightMode ? (
-                <>
-                  <Moon className="w-3.5 h-3.5 text-amber-600" />
-                  <span className="hidden sm:inline">Dark Mode</span>
-                </>
-              ) : (
-                <>
-                  <Sun className="w-3.5 h-3.5 text-amber-400" />
-                  <span className="hidden sm:inline">Light Mode</span>
-                </>
-              )}
-            </Button>
+              {/* Right Panel Content */}
+              <div className="flex-1 p-3 space-y-4 overflow-y-auto custom-scrollbar">
+                {/* Practical Summary */}
+                {solution && (
+                  <div className="space-y-1 border-b border-stone-800/80 pb-3">
+                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-teal-400 block">
+                      Active Task:
+                    </span>
+                    <h3 className="text-xs font-bold text-white leading-snug">
+                      {solution.summary}
+                    </h3>
+                    <p className="text-[10px] text-stone-400 leading-relaxed mt-1">
+                      {solution.educationalStageNote}
+                    </p>
+                  </div>
+                )}
 
-            {/* Print / Export Worksheet */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => window.print()}
-              title="Print or Export Practical Assignment Worksheet"
-              className={`h-9 px-2.5 text-xs font-semibold rounded-xl flex items-center gap-1.5 border ${
-                isLightMode
-                  ? "bg-slate-100 border-slate-300 text-slate-800 hover:bg-slate-200"
-                  : "bg-stone-900/90 border-stone-800 text-stone-300 hover:bg-stone-800"
-              }`}
-            >
-              <Printer className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="hidden sm:inline">Print</span>
-            </Button>
-          </div>
+                {/* Key Parameter Readouts (Aerial Control style grid) */}
+                {solution?.labeledVisual?.keyParameters && (
+                  <div className="space-y-2">
+                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400 block">
+                      Live Telemetry &amp; Specs:
+                    </span>
+                    <div className="grid grid-cols-2 gap-2">
+                      {solution.labeledVisual.keyParameters.map((param, idx) => (
+                        <div
+                          key={idx}
+                          className={`p-2 rounded-xl border text-left ${
+                            isLightMode
+                              ? "bg-white border-slate-200"
+                              : "bg-[#0E121A] border-stone-800/80"
+                          }`}
+                        >
+                          <span className="text-[9px] font-mono text-stone-400 uppercase block truncate">
+                            {param.label}
+                          </span>
+                          <span className="text-xs font-mono font-bold text-teal-300 truncate block mt-0.5">
+                            {param.value}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Step-by-Step Practical Method */}
+                {solution?.stepByStepSolution && (
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400 block">
+                      Syllabus Procedure:
+                    </span>
+                    <div className="space-y-1 text-xs">
+                      {solution.stepByStepSolution.map((step, idx) => (
+                        <div
+                          key={idx}
+                          className={`p-2 rounded-lg border text-[11px] leading-relaxed ${
+                            isLightMode
+                              ? "bg-white border-slate-200 text-slate-700"
+                              : "bg-[#0E121A]/70 border-stone-800/60 text-stone-300"
+                          }`}
+                        >
+                          {step}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Mathematical Formulation Working */}
+                {solution?.formulaWorking && (
+                  <div
+                    className={`p-2.5 rounded-xl border space-y-1 font-mono text-[10px] ${
+                      isLightMode
+                        ? "bg-white border-slate-200"
+                        : "bg-[#0B0E14] border-stone-800"
+                    }`}
+                  >
+                    <span className="text-teal-400 font-bold uppercase block">
+                      Formula &amp; Verification:
+                    </span>
+                    <pre className="text-stone-300 whitespace-pre-wrap leading-relaxed font-mono">
+                      {solution.formulaWorking}
+                    </pre>
+                  </div>
+                )}
+              </div>
+
+              {/* Right Panel Footer */}
+              <div className="p-3 border-t border-inherit shrink-0 flex items-center justify-between text-[10px] font-mono text-stone-500">
+                <span>DISCIPLINE: {activeDiscipline.name.toUpperCase()}</span>
+                <span className="text-indigo-400 font-bold">CALIBRATED</span>
+              </div>
+            </aside>
+          )}
         </div>
 
-        {/* Master Interactive Workspace Canvas */}
-        <main className="w-full">
-          {renderActiveWorkspace()}
-        </main>
-
-        {/* Unified Practical Console Footer */}
-        <footer
-          className={`pt-5 pb-2 text-xs flex flex-col sm:flex-row items-center justify-between gap-3 border-t transition-colors ${
-            isLightMode
-              ? "border-slate-200 text-slate-500"
-              : "border-stone-800/60 text-stone-400"
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-emerald-400" />
-            <span>
-              <strong className={isLightMode ? "text-slate-900" : "text-white"}>
-                Adesua Universal Practical Console
-              </strong>{" "}
-              — Tier: {activeLevelObj.label} ({activeLevelObj.desc})
-            </span>
-          </div>
-          <div className="flex items-center gap-4">
-            <span className="flex items-center gap-1">
-              <Compass className="w-3.5 h-3.5 text-stone-400" /> Discipline: {activeDiscipline.name}
-            </span>
-            <span className="flex items-center gap-1">
-              <Lightbulb className="w-3.5 h-3.5 text-amber-400" /> All-in-One Universal Intelligence
-            </span>
-          </div>
-        </footer>
-
-        {/* Studio Guidebook & Component Manual Dialog */}
+        {/* Studio Guidebook Modal */}
         <StudioGuidebookModal
           open={isGuidebookOpen}
           onOpenChange={setIsGuidebookOpen}
@@ -511,4 +536,3 @@ export const AdesuaStudio: React.FC = () => {
 };
 
 export default AdesuaStudio;
-
