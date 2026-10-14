@@ -48,12 +48,15 @@ function SceneTitle({ icon, title, detail }: { icon: ReactNode; title: string; d
   );
 }
 
-function CircuitScene({ state, task }: { state: ModelState; task: PracticalTask }) {
-  const connected = state.componentsConnected || [];
+function CircuitScene({ state, task, allTaskStates }: { state: ModelState; task: PracticalTask; allTaskStates: Record<string, ModelState> }) {
+  const priorAssembly = allTaskStates["task-1-assemble"] || {};
+  const connected: string[] = state.componentsConnected || priorAssembly.componentsConnected || [];
+  const switchClosed = state.switchClosed ?? priorAssembly.switchClosed ?? false;
   const complete = ["battery", "resistor", "lamp"].every((id) => connected.includes(id));
-  const live = complete && Boolean(state.switchClosed);
-  const voltage = Number(state.voltage ?? 12);
-  const resistance = Math.max(0.1, Number(state.resistance ?? 10));
+  const faulted = task.id === "task-3-fault" && !state.replacementDone;
+  const live = complete && Boolean(switchClosed) && !faulted;
+  const voltage = Number(state.voltage ?? allTaskStates["task-2-calculate"]?.voltage ?? 12);
+  const resistance = Math.max(0.1, Number(state.resistance ?? allTaskStates["task-2-calculate"]?.resistance ?? 10));
   const current = voltage / resistance;
 
   return (
@@ -94,13 +97,13 @@ function CircuitScene({ state, task }: { state: ModelState; task: PracticalTask 
           )}
           <rect x="282" y="170" width="152" height="55" rx="8" fill="#132c3d" stroke="#31586d" />
           <text x="358" y="190" textAnchor="middle" fill="#8fa9bb" fontSize="10" letterSpacing="1">AMMETER</text>
-          <text x="358" y="211" textAnchor="middle" fill={live ? "#62e6c6" : "#f0b45e"} fontSize="19" fontWeight="700">{live ? current.toFixed(2) : "0.00"} A</text>
+          <text x="358" y="211" textAnchor="middle" fill={live ? "#62e6c6" : "#f0b45e"} fontSize="19" fontWeight="700">{task.id === "task-1-assemble" ? (live ? current.toFixed(2) : "0.00") : faulted ? "0.00" : current.toFixed(2)} A</text>
           <text x="358" y="248" textAnchor="middle" fill="#91a6b8" fontSize="10">R = {resistance} Ω</text>
           <circle cx="145" cy="179" r="6" fill={connected.includes("battery") ? "#63ddcd" : "#425869"} />
           <circle cx="145" cy="242" r="6" fill={live ? "#63ddcd" : "#425869"} />
           <rect x="505" y="224" width="140" height="43" rx="8" fill="#0b1722" stroke="#31495b" />
           <text x="575" y="241" textAnchor="middle" fill="#91a6b8" fontSize="10">MAIN SWITCH</text>
-          <text x="575" y="256" textAnchor="middle" fill={state.switchClosed ? "#62e6c6" : "#f0b45e"} fontSize="11" fontWeight="700">{state.switchClosed ? "CLOSED / ON" : "OPEN / OFF"}</text>
+          <text x="575" y="256" textAnchor="middle" fill={switchClosed ? "#62e6c6" : "#f0b45e"} fontSize="11" fontWeight="700">{switchClosed ? "CLOSED / ON" : "OPEN / OFF"}</text>
           <text x="60" y="292" fill={live ? "#62e6c6" : "#91a6b8"} fontSize="11">{live ? "CIRCUIT ENERGISED · MODEL CURRENT FLOWING" : "CIRCUIT NOT ENERGISED · CHECK COMPONENTS AND SWITCH"}</text>
         </svg>
       </div>
@@ -113,9 +116,9 @@ function CircuitScene({ state, task }: { state: ModelState; task: PracticalTask 
   );
 }
 
-function MathematicsScene({ state, task, onChange }: { state: ModelState; task: PracticalTask; onChange: (patch: any) => void }) {
+function MathematicsScene({ state, task, allTaskStates, onChange }: { state: ModelState; task: PracticalTask; allTaskStates: Record<string, ModelState>; onChange: (patch: any) => void }) {
   const [dragging, setDragging] = useState<string | null>(null);
-  const coords = state.coords || { A: [0, 0], B: [10, 5], C: [25, 10], D: [5, 25] };
+  const coords = state.coords || allTaskStates["math-task-1"]?.coords || { A: [5, 5], B: [30, 5], C: [25, 25], D: [10, 20] };
   const targetNames = ["A", "B", "C", "D"] as const;
   const px = (corner: string) => 70 + (Number(coords[corner]?.[0] || 0) / 40) * 560;
   const py = (corner: string) => 360 - (Number(coords[corner]?.[1] || 0) / 30) * 320;
@@ -163,9 +166,10 @@ function MathematicsScene({ state, task, onChange }: { state: ModelState; task: 
   );
 }
 
-function AgricultureScene({ state }: { state: ModelState }) {
-  const row = Math.max(10, Number(state.rowSpacingCm ?? 100));
-  const plant = Math.max(10, Number(state.plantSpacingCm ?? 50));
+function AgricultureScene({ state, allTaskStates }: { state: ModelState; allTaskStates: Record<string, ModelState> }) {
+  const priorPlanting = allTaskStates["agri-task-1"] || {};
+  const row = Math.max(10, Number(state.rowSpacingCm ?? priorPlanting.rowSpacingCm ?? 100));
+  const plant = Math.max(10, Number(state.plantSpacingCm ?? priorPlanting.plantSpacingCm ?? 50));
   const density = 10000 / ((row / 100) * (plant / 100));
   const rows = Math.max(3, Math.min(9, Math.round(560 / (row * 0.9))));
   const plants = Math.max(4, Math.min(16, Math.round(360 / (plant * 0.55))));
@@ -237,9 +241,10 @@ function HistoryScene({ state, task }: { state: ModelState; task: PracticalTask 
   );
 }
 
-function NetworkScene({ state, task }: { state: ModelState; task: PracticalTask }) {
-  const first = Boolean(state.pcConnected);
-  const second = Boolean(state.routerConnected);
+function NetworkScene({ state, task, allTaskStates }: { state: ModelState; task: PracticalTask; allTaskStates: Record<string, ModelState> }) {
+  const priorTopology = allTaskStates["ict-task-1"] || {};
+  const first = Boolean(state.pcConnected ?? priorTopology.pcConnected);
+  const second = Boolean(state.routerConnected ?? priorTopology.routerConnected);
   const interfaceUp = Boolean(state.interfaceUp);
   const online = task.id === "ict-task-3" && interfaceUp && Boolean(state.pingSuccess);
   return (
@@ -360,11 +365,11 @@ export function PracticalEnvironment({ activity, task, state, allTaskStates, onC
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.35fr)_minmax(280px,.75fr)]">
         <div className="min-w-0 space-y-4 p-4 sm:p-5">
-          {discipline === "science" && <CircuitScene state={state} task={task} />}
-          {discipline === "mathematics" && <MathematicsScene state={state} task={task} onChange={onChange} />}
-          {discipline === "agriculture" && <AgricultureScene state={state} />}
+          {discipline === "science" && <CircuitScene state={state} task={task} allTaskStates={allTaskStates} />}
+          {discipline === "mathematics" && <MathematicsScene state={state} task={task} allTaskStates={allTaskStates} onChange={onChange} />}
+          {discipline === "agriculture" && <AgricultureScene state={state} allTaskStates={allTaskStates} />}
           {discipline === "history" && <HistoryScene state={state} task={task} />}
-          {discipline === "ict" && <NetworkScene state={state} task={task} />}
+          {discipline === "ict" && <NetworkScene state={state} task={task} allTaskStates={allTaskStates} />}
           {discipline === "geography" && <GeographyScene state={state} task={task} />}
         </div>
 
