@@ -93,6 +93,7 @@ export default function PracticalSpace() {
       <div className="space-y-8 max-w-7xl mx-auto pb-12">
         {activeActivity ? (
           <PracticalEngineWorkspace
+            key={activeActivity.id}
             activity={activeActivity}
             onBack={() => setActiveActivity(null)}
           />
