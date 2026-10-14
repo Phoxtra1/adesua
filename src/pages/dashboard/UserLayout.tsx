@@ -42,7 +42,7 @@ import { useDashboardTheme } from "@/hooks/useDashboardTheme";
 
 const nav = [
   { key: "overview", path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { key: "adesua-studio", path: "/practical", label: "Adesua Studio", icon: Wrench },
+  { key: "adesua-studio", path: "/practical", label: "Practical Space", icon: Wrench },
   { key: "code-practice", path: "/dashboard/code-practice", label: "Code Practice", icon: Code },
   { key: "capacity", path: "/capacity", label: "Capacity", icon: BrainCircuit, need: "growth" },
   { key: "library", path: "/library", label: "Library", icon: BookOpen },
