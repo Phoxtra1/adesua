@@ -42,6 +42,7 @@ import UserProfile from "./pages/dashboard/Profile";
 import CodePracticePage from "./pages/dashboard/CodePractice";
 import AdesuaArena from "./pages/dashboard/Arena";
 import FormulaWorkspace from "./pages/dashboard/FormulaWorkspace";
+import AdesuaStudioPage from "./pages/dashboard/AdesuaStudio";
 
 // Admin pages (clean direct access, no auth blocks on /admin)
 import AdminOverview from "./pages/admin/Overview";
@@ -297,6 +298,11 @@ const App = () => (
           <Route path="/portfolio" element={<RequireUser><UserPortfolio /></RequireUser>} />
           <Route path="/arena" element={<RequireUser><AdesuaArena /></RequireUser>} />
           <Route path="/dashboard/arena" element={<RequireUser><AdesuaArena /></RequireUser>} />
+          <Route path="/practical" element={<RequireUser><AdesuaStudioPage /></RequireUser>} />
+          <Route path="/adesua-studio" element={<RequireUser><AdesuaStudioPage /></RequireUser>} />
+          <Route path="/practical-studio" element={<RequireUser><AdesuaStudioPage /></RequireUser>} />
+          <Route path="/dashboard/practical" element={<RequireUser><AdesuaStudioPage /></RequireUser>} />
+          <Route path="/dashboard/adesua-studio" element={<RequireUser><AdesuaStudioPage /></RequireUser>} />
           <Route path="/profile" element={<RequireUser><UserProfile /></RequireUser>} />
           <Route path="/settings" element={<RequireUser><UserSettings /></RequireUser>} />
 

@@ -29,6 +29,7 @@ import {
   Calculator,
   Cpu,
   Code,
+  Wrench,
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { NotificationBell } from "@/components/site/NotificationBell";
@@ -41,7 +42,7 @@ import { useDashboardTheme } from "@/hooks/useDashboardTheme";
 
 const nav = [
   { key: "overview", path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { key: "practical-space", path: "/practical-space", label: "Practical Space", icon: Cpu },
+  { key: "adesua-studio", path: "/practical", label: "Adesua Studio", icon: Wrench },
   { key: "code-practice", path: "/dashboard/code-practice", label: "Code Practice", icon: Code },
   { key: "capacity", path: "/capacity", label: "Capacity", icon: BrainCircuit, need: "growth" },
   { key: "library", path: "/library", label: "Library", icon: BookOpen },
