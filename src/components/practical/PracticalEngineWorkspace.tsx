@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PracticalActivity, PracticalTask } from "@/lib/practicalActivitiesData";
+import type { PracticalActivity } from "@/lib/practicalActivitiesData";
 import { PracticalEnvironment } from "@/components/practical/PracticalEnvironment";
 import { useApp } from "@/lib/store";
 import { Button } from "@/components/ui/button";
@@ -192,7 +192,7 @@ export function PracticalEngineWorkspace({
                 key={task.id}
                 onClick={() => setCurrentTaskIndex(idx)}
                 disabled={idx > 0 && !completedTaskIds.includes(activity.tasks[idx - 1].id)}
-                className={`p-2.5 rounded-lg border text-left transition-all text-xs flex flex-col justify-between disabled:cursor-not-allowed disabled:opacity-45 ${
+                className={`p-2.5 rounded-lg border text-left transition-all text-xs flex flex-col justify-between disabled:cursor-not-allowed disabled:opacity-40 ${
                   isCurrent
                     ? "border-[#5B3E96] bg-purple-50/50 dark:bg-purple-950/30 ring-1 ring-[#5B3E96]"
                     : isDone
