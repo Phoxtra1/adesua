@@ -20,11 +20,9 @@ import {
 
 export function PracticalEngineWorkspace({
   activity,
-  onComplete,
   onBack,
 }: {
   activity: PracticalActivity;
-  onComplete?: () => void;
   onBack?: () => void;
 }) {
   const currentUser = useApp((s) => s.currentUser());
@@ -53,6 +51,11 @@ export function PracticalEngineWorkspace({
       ...prev,
       [activeTask.id]: typeof patch === "function" ? patch(prev[activeTask.id]) : { ...prev[activeTask.id], ...patch },
     }));
+    if (completedTaskIds.includes(activeTask.id)) {
+      const invalidatedIds = new Set(activity.tasks.slice(currentTaskIndex).map((task) => task.id));
+      setCompletedTaskIds((prev) => prev.filter((id) => !invalidatedIds.has(id)));
+      setTaskFeedback((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !invalidatedIds.has(id))));
+    }
   };
 
   const handleValidateTask = () => {
@@ -73,9 +76,11 @@ export function PracticalEngineWorkspace({
   };
 
   const handleResetTask = () => {
-    updateCurrentTaskState(activeTask.initialState);
-    setTaskFeedback((prev) => ({ ...prev, [activeTask.id]: null }));
-    toast.info("Task reset to initial state.");
+    const invalidatedIds = new Set(activity.tasks.slice(currentTaskIndex).map((task) => task.id));
+    setTaskStates((prev) => ({ ...prev, [activeTask.id]: { ...activeTask.initialState } }));
+    setTaskFeedback((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !invalidatedIds.has(id))));
+    setCompletedTaskIds((prev) => prev.filter((id) => !invalidatedIds.has(id)));
+    toast.info("This step and dependent steps have been reset.");
   };
 
   const handleSaveToPortfolio = async () => {
