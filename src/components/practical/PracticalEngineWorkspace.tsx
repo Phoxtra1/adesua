@@ -51,6 +51,7 @@ export function PracticalEngineWorkspace({
       ...prev,
       [activeTask.id]: typeof patch === "function" ? patch(prev[activeTask.id]) : { ...prev[activeTask.id], ...patch },
     }));
+    setTaskFeedback((prev) => ({ ...prev, [activeTask.id]: null }));
     if (completedTaskIds.includes(activeTask.id)) {
       const invalidatedIds = new Set(activity.tasks.slice(currentTaskIndex).map((task) => task.id));
       setCompletedTaskIds((prev) => prev.filter((id) => !invalidatedIds.has(id)));
