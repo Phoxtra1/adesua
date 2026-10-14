@@ -166,7 +166,7 @@ export const PRACTICAL_ACTIVITIES: PracticalActivity[] = [
         stage: "knowledge",
         type: "drag_drop",
         instruction: "Drag the corner survey boundary posts to grid coordinates A(0,0), B(40,0), C(40,30), and D(0,30) in meters.",
-        initialState: { coords: { A: [0,0], B: [0,0], C: [0,0], D: [0,0] } },
+        initialState: { coords: { A: [5,5], B: [30,5], C: [25,25], D: [10,20] } },
         validation: (state) => {
           const { A, B, C, D } = state.coords;
           if (A[0] === 0 && A[1] === 0 && B[0] === 40 && B[1] === 0 && C[0] === 40 && C[1] === 30 && D[0] === 0 && D[1] === 30) {
@@ -255,7 +255,7 @@ export const PRACTICAL_ACTIVITIES: PracticalActivity[] = [
         stage: "knowledge",
         type: "drag_drop",
         instruction: "Configure maize planting spacing to 75 cm between rows and 25 cm between plants on a 1-hectare field (10,000 m²).",
-        initialState: { rowSpacingCm: 75, plantSpacingCm: 25, calculatedDensity: 0 },
+        initialState: { rowSpacingCm: 100, plantSpacingCm: 50, calculatedDensity: 20000 },
         validation: (state) => {
           if (state.rowSpacingCm === 75 && state.plantSpacingCm === 25) {
             return {
