@@ -1,6 +1,14 @@
 import React, { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import {
   Sparkles,
@@ -27,6 +35,8 @@ import {
   ArrowRight,
   ShieldCheck,
   AlertTriangle,
+  ChevronDown,
+  FileImage,
 } from "lucide-react";
 import {
   DipaPracticalSolution,
@@ -60,7 +70,6 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
   const [isDisassembled, setIsDisassembled] = useState(false);
   const [currentParts, setCurrentParts] = useState<InteractivePartItem[]>(solution.parts || []);
   const [showLabels, setShowLabels] = useState(true);
-  const [isWorkspaceMaximized, setIsWorkspaceMaximized] = useState(false);
   const [validationResult, setValidationResult] = useState<{ success: boolean; message: string } | null>(null);
 
   // Chemistry specific state
@@ -816,7 +825,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
             onClick={() => setShowLabels(!showLabels)}
             title={showLabels ? "Hide component labels" : "Show component labels"}
             className={`h-7 px-2 text-[11px] rounded-lg border hidden sm:flex items-center gap-1 ${
-              isLightMode ? "bg-white border-slate-300 text-slate-700" : "bg-stone-900 border-stone-700 text-stone-400"
+              isLightMode ? "bg-white border-slate-300 text-slate-700" : "bg-stone-900 border-slate-700 text-stone-400"
             }`}
           >
             {showLabels ? <Eye className="w-3.5 h-3.5 text-cyan-400" /> : <EyeOff className="w-3.5 h-3.5" />}
@@ -842,39 +851,51 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
           </span>
         </div>
 
-        {/* Right Action Tools: Export (PNG & PDF) & Maximize */}
+        {/* Right Consolidated Export Menu */}
         <div className="flex items-center gap-2">
-          {/* PNG Image Export */}
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleExportPng}
-            title="Export only the completed practical result as PNG image"
-            className={`h-7 px-2.5 text-[11px] font-semibold rounded-lg flex items-center gap-1.5 border ${
-              isLightMode
-                ? "bg-white border-slate-300 text-slate-800 hover:bg-slate-200"
-                : "bg-stone-900 border-stone-700 text-stone-200 hover:bg-stone-800"
-            }`}
-          >
-            <Download className="w-3.5 h-3.5 text-teal-400" />
-            <span className="hidden sm:inline">Export PNG</span>
-          </Button>
-
-          {/* PDF Result Export */}
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleExportPdf}
-            title="Export only the completed practical result as PDF worksheet"
-            className={`h-7 px-2.5 text-[11px] font-semibold rounded-lg flex items-center gap-1.5 border ${
-              isLightMode
-                ? "bg-white border-slate-300 text-slate-800 hover:bg-slate-200"
-                : "bg-stone-900 border-stone-700 text-stone-200 hover:bg-stone-800"
-            }`}
-          >
-            <Printer className="w-3.5 h-3.5 text-purple-400" />
-            <span className="hidden sm:inline">Export PDF</span>
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                size="sm"
+                variant="outline"
+                className={`h-7 px-3 text-[11px] font-semibold rounded-lg flex items-center gap-1.5 border transition-all ${
+                  isLightMode
+                    ? "bg-white border-slate-300 text-slate-800 hover:bg-slate-200"
+                    : "bg-stone-900 border-stone-700 text-stone-200 hover:bg-stone-800"
+                }`}
+              >
+                <Download className="w-3.5 h-3.5 text-teal-400" />
+                <span>Export</span>
+                <ChevronDown className="w-3 h-3 text-stone-400" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-48 bg-stone-950 border-stone-800 text-stone-200">
+              <DropdownMenuLabel className="text-[10px] font-mono text-stone-400 uppercase">
+                Export Options
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator className="bg-stone-800" />
+              <DropdownMenuItem
+                onClick={handleExportPdf}
+                className="text-xs cursor-pointer flex items-center gap-2 py-2"
+              >
+                <Printer className="w-3.5 h-3.5 text-purple-400" />
+                <div className="flex flex-col">
+                  <span className="font-semibold">Export as PDF</span>
+                  <span className="text-[9px] text-stone-400">Printable worksheet document</span>
+                </div>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={handleExportPng}
+                className="text-xs cursor-pointer flex items-center gap-2 py-2"
+              >
+                <FileImage className="w-3.5 h-3.5 text-teal-400" />
+                <div className="flex flex-col">
+                  <span className="font-semibold">Export as Image</span>
+                  <span className="text-[9px] text-stone-400">High resolution PNG image</span>
+                </div>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
     </div>
