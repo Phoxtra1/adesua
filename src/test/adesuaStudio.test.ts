@@ -165,5 +165,52 @@ describe("Adesua Practical Studio Data & Universal Intelligence Model", () => {
     const imgRes = await exportPracticalResultAsImage({ title: "Test", elementId: "non-existent-id" });
     expect(imgRes).toBe(false);
   });
+
+  it("synthesizes a car engine assembly practical with mechanical components and 4-stroke cycle", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa("Disassemble and reassemble a car engine.", "SHS");
+
+    expect(sol.taskType).toBe("engine_assembly");
+    expect(sol.matchedDiscipline).toBe("automotive");
+    expect(sol.canDisassemble).toBe(true);
+    expect(sol.parts.length).toBe(7);
+    expect(sol.slots.length).toBe(7);
+    expect(sol.parts.some((p) => p.name.includes("Crankshaft"))).toBe(true);
+    expect(sol.parts.some((p) => p.name.includes("Piston"))).toBe(true);
+    expect(sol.formulaWorking).toContain("1,997 cc");
+  });
+
+  it("evaluates open-ended quadratic expressions with dynamic coefficient plotting and roots", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa("Calculate quadratic equation 1x^2 - 4x + 3 and plot curve", "SHS");
+
+    expect(sol.taskType).toBe("math_expression");
+    expect(sol.matchedDiscipline).toBe("math");
+    expect(sol.interactiveState?.a).toBe(1);
+    expect(sol.interactiveState?.b).toBe(-4);
+    expect(sol.interactiveState?.c).toBe(3);
+    expect(sol.stepByStepSolution.some((step) => step.includes("Real roots"))).toBe(true);
+  });
+
+  it("diagnoses technical faults using photographic image attachment and interactive pins", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sampleBase64 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    const sol = await solvePracticalTaskWithDipa("Diagnose short circuit in power supply board", "Professional", sampleBase64);
+
+    expect(sol.taskType).toBe("photo_diagnosis");
+    expect(sol.attachedImageUrl).toBe(sampleBase64);
+    expect(sol.slots.length).toBe(4);
+    expect(sol.parts.some((p) => p.name.includes("Multimeter"))).toBe(true);
+    expect(sol.formulaWorking).toContain("Ohm's Law");
+  });
+
+  it("routes software development requests to the coding terminal workspace", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa("Write a Python script to sort items", "SHS");
+
+    expect(sol.taskType).toBe("coding");
+    expect(sol.targetMode).toBe("coding");
+    expect(sol.matchedDiscipline).toBe("ict");
+  });
 });
 

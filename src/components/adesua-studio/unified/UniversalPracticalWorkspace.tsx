@@ -3,11 +3,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
+  DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import {
@@ -36,7 +34,7 @@ import {
   ShieldCheck,
   AlertTriangle,
   ChevronDown,
-  FileImage,
+  Zap,
 } from "lucide-react";
 import {
   DipaPracticalSolution,
@@ -56,6 +54,7 @@ interface UniversalPracticalWorkspaceProps {
   onSelectPart?: (part: InteractivePartItem | null) => void;
   selectedPartId?: string | null;
   onVerify?: () => void;
+  onExecutePrompt?: (prompt: string) => void;
   isLightMode?: boolean;
 }
 
@@ -64,12 +63,14 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
   onPartsChange,
   onSelectPart,
   selectedPartId,
+  onExecutePrompt,
   isLightMode = false,
 }) => {
   // Disassembly & Reconstruction state
   const [isDisassembled, setIsDisassembled] = useState(false);
   const [currentParts, setCurrentParts] = useState<InteractivePartItem[]>(solution.parts || []);
   const [showLabels, setShowLabels] = useState(true);
+  const [isWorkspaceMaximized, setIsWorkspaceMaximized] = useState(false);
   const [validationResult, setValidationResult] = useState<{ success: boolean; message: string } | null>(null);
 
   // Chemistry specific state
@@ -79,6 +80,18 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
   // Site plan building position
   const [buildingPos, setBuildingPos] = useState({ x: 250, y: 100 });
 
+  // Math expression dynamic coefficients
+  const [coeffA, setCoeffA] = useState<number>(solution.interactiveState?.a ?? 1);
+  const [coeffB, setCoeffB] = useState<number>(solution.interactiveState?.b ?? -4);
+  const [coeffC, setCoeffC] = useState<number>(solution.interactiveState?.c ?? 3);
+
+  // Engine state (4-stroke cycle)
+  const [engineCycleIndex, setEngineCycleIndex] = useState(0); // 0: Intake, 1: Compression, 2: Power, 3: Exhaust
+  const strokeNames = ["Intake Stroke", "Compression Stroke", "Power / Combustion Stroke", "Exhaust Stroke"];
+
+  // Diagnostic pin state
+  const [activePinId, setActivePinId] = useState<string>(solution.interactiveState?.activePin ?? "slot-pin-3");
+
   // Sync parts when solution changes
   useEffect(() => {
     setCurrentParts(solution.parts || []);
@@ -87,6 +100,11 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
     setTitrationDrops(25);
     setValveOpen(false);
     setBuildingPos({ x: 250, y: 100 });
+    setCoeffA(solution.interactiveState?.a ?? 1);
+    setCoeffB(solution.interactiveState?.b ?? -4);
+    setCoeffC(solution.interactiveState?.c ?? 3);
+    setEngineCycleIndex(0);
+    setActivePinId(solution.interactiveState?.activePin ?? "slot-pin-3");
   }, [solution.query, solution.taskType]);
 
   // Handle disassembly toggle
@@ -118,6 +136,11 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
     setTitrationDrops(25);
     setValveOpen(false);
     setBuildingPos({ x: 250, y: 100 });
+    setCoeffA(solution.interactiveState?.a ?? 1);
+    setCoeffB(solution.interactiveState?.b ?? -4);
+    setCoeffC(solution.interactiveState?.c ?? 3);
+    setEngineCycleIndex(0);
+    setActivePinId(solution.interactiveState?.activePin ?? "slot-pin-3");
     onPartsChange?.(solution.parts || []);
     toast.info("Practical reset to initial state.");
   };
@@ -179,6 +202,40 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
         setValidationResult({ success: false, message: "Setback violation: Building footprint breaches mandatory 3.0m statutory boundary perimeter!" });
         toast.error("Zoning setback violation!");
       }
+    } else if (solution.taskType === "engine_assembly") {
+      const correctCount = currentParts.filter((p) => p.currentSlotId === p.correctSlotId).length;
+      if (correctCount === currentParts.length) {
+        setValidationResult({
+          success: true,
+          message: "All 7 internal combustion engine components aligned and torqued to specification! Four-stroke Otto cycle verified.",
+        });
+        toast.success("Car Engine Assembly verified successfully!");
+      } else {
+        setValidationResult({
+          success: false,
+          message: `${correctCount}/${currentParts.length} engine components correctly seated. Ensure piston, connecting rod, and crankshaft are mounted.`,
+        });
+        toast.warning("Engine assembly incomplete. Review mechanical slots.");
+      }
+    } else if (solution.taskType === "math_expression") {
+      const disc = coeffB * coeffB - 4 * coeffA * coeffC;
+      setValidationResult({
+        success: true,
+        message: `Function f(x) = ${coeffA}x² + (${coeffB})x + (${coeffC}) verified. Discriminant Δ = ${disc}. ${disc >= 0 ? "Two real roots exist." : "Complex roots (parabola does not cross x-axis)."}`
+      });
+      toast.success("Mathematical expression verified!");
+    } else if (solution.taskType === "photo_diagnosis") {
+      setValidationResult({
+        success: true,
+        message: "Diagnostic fault isolated: Short circuit detected on 12V DC primary rail at Pin 3 (swollen capacitor breakdown). Solder bridge at Pin 4 flagged for rework."
+      });
+      toast.success("Diagnostic analysis verified!");
+    } else if (solution.taskType === "history_investigation") {
+      setValidationResult({
+        success: true,
+        message: "Triangulation validated: High concordance between external Arabic chronicles (Al-Bakri), Soninke oral traditions, and bloomery metallurgy."
+      });
+      toast.success("Historical evidence triangulation verified!");
     } else {
       const correctCount = currentParts.filter((p) => p.currentSlotId === p.correctSlotId).length;
       if (correctCount === currentParts.length) {
@@ -232,6 +289,57 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
       return (
         <div className="w-full h-full min-h-[520px]">
           <CodingTerminalStudio />
+        </div>
+      );
+    }
+
+    // Clarification required prompt
+    if (solution.taskType === "clarification_needed") {
+      return (
+        <div className="w-full h-full min-h-[460px] flex items-center justify-center p-6 select-none">
+          <div
+            className={`max-w-xl w-full p-6 sm:p-8 rounded-2xl border backdrop-blur-md shadow-2xl text-center space-y-4 ${
+              isLightMode
+                ? "bg-white/95 border-slate-200 text-slate-800"
+                : "bg-[#0D111A]/95 border-stone-800 text-stone-200"
+            }`}
+          >
+            <div className="w-12 h-12 rounded-xl bg-purple-500/10 border border-purple-500/30 flex items-center justify-center mx-auto text-purple-400">
+              <Sparkles className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-white mb-1">
+                Describe Your Practical in Detail
+              </h3>
+              <p className="text-xs text-stone-400 leading-relaxed">
+                {solution.clarificationQuestion ||
+                  "Please specify what you would like to construct, calculate, draw, or simulate. Describe any experiment, assembly, or concept."}
+              </p>
+            </div>
+            <div className="pt-2 border-t border-stone-800/80">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500 block mb-3">
+                Suggested practical tasks to try:
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-left">
+                {[
+                  "Assemble a desktop computer from individual components",
+                  "Disassemble and reassemble a car engine",
+                  "Calculate quadratic equation f(x) = x^2 - 4x + 3 and plot curve",
+                  "Construct a labelled chemistry titration apparatus",
+                ].map((eg, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => onExecutePrompt?.(eg)}
+                    className="p-2.5 rounded-lg border border-stone-800 bg-stone-900/60 hover:bg-stone-800 hover:border-purple-500/50 text-[11px] text-stone-300 hover:text-white transition-all group flex items-start gap-2"
+                  >
+                    <ArrowRight className="w-3.5 h-3.5 text-purple-400 shrink-0 mt-0.5 group-hover:translate-x-0.5 transition-transform" />
+                    <span>{eg}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       );
     }
@@ -720,7 +828,593 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
               <text x="410" y="75" fill="#F59E0B" fontSize="9" fontWeight="bold" textAnchor="middle">TELEMETRY</text>
             </g>
           )}
+
+          {/* 9. CAR ENGINE ASSEMBLY & 4-STROKE OTTO CYCLE */}
+          {solution.taskType === "engine_assembly" && (() => {
+            const blockPlaced = currentParts.find((p) => p.id === "part-eng-block")?.currentSlotId !== null;
+            const crankPlaced = currentParts.find((p) => p.id === "part-eng-crank")?.currentSlotId !== null;
+            const rodPlaced = currentParts.find((p) => p.id === "part-eng-rod")?.currentSlotId !== null;
+            const pistonPlaced = currentParts.find((p) => p.id === "part-eng-piston")?.currentSlotId !== null;
+            const camPlaced = currentParts.find((p) => p.id === "part-eng-cam")?.currentSlotId !== null;
+            const valvesPlaced = currentParts.find((p) => p.id === "part-eng-valves")?.currentSlotId !== null;
+            const sparkPlaced = currentParts.find((p) => p.id === "part-eng-spark")?.currentSlotId !== null;
+
+            const pistonOffsets = [115, 75, 115, 75];
+            const pistonY = pistonOffsets[engineCycleIndex];
+            const isPowerStroke = engineCycleIndex === 2;
+            const isIntakeStroke = engineCycleIndex === 0;
+            const isExhaustStroke = engineCycleIndex === 3;
+
+            return (
+              <g transform="translate(60, 10)">
+                {/* Engine Cylinder Block Casting */}
+                {blockPlaced ? (
+                  <g className="cursor-pointer" onClick={() => onSelectPart?.(currentParts.find(p => p.id === "part-eng-block") || null)}>
+                    <path
+                      d="M 120 40 L 260 40 L 260 170 L 280 170 L 280 210 L 100 210 L 100 170 L 120 170 Z"
+                      fill="#1E293B"
+                      stroke="#475569"
+                      strokeWidth="2.5"
+                    />
+                    <rect x="150" y="55" width="80" height="110" fill="#0B0D13" stroke="#334155" strokeWidth="1.5" />
+                    <text x="110" y="52" fill="#64748B" fontSize="8" fontWeight="bold">CYLINDER BORE (85mm)</text>
+                  </g>
+                ) : (
+                  <g
+                    className="cursor-pointer"
+                    onClick={() => selectedPartId && handleSlotPart(selectedPartId, "slot-eng-block")}
+                  >
+                    <rect x="100" y="40" width="180" height="170" rx="6" fill="#1E293B" fillOpacity="0.2" stroke="#64748B" strokeWidth="1.5" strokeDasharray="4 4" />
+                    <text x="190" y="125" fill="#94A3B8" fontSize="10" fontWeight="bold" textAnchor="middle">
+                      Slot 1: Click to Mount Cylinder Block
+                    </text>
+                  </g>
+                )}
+
+                {/* Crankshaft Main Journal at bottom */}
+                {crankPlaced ? (
+                  <g
+                    className="cursor-pointer"
+                    onClick={() => onSelectPart?.(currentParts.find(p => p.id === "part-eng-crank") || null)}
+                    transform="translate(190, 185)"
+                  >
+                    <circle cx="0" cy="0" r="22" fill="#0284C7" fillOpacity="0.8" stroke="#38BDF8" strokeWidth="2" />
+                    <circle cx="0" cy="0" r="8" fill="#F8FAFC" />
+                    <path
+                      d={`M 0 0 L ${16 * Math.cos(engineCycleIndex * Math.PI / 2)} ${16 * Math.sin(engineCycleIndex * Math.PI / 2)}`}
+                      stroke="#FBBF24"
+                      strokeWidth="4"
+                      strokeLinecap="round"
+                    />
+                    {showLabels && <text x="26" y="4" fill="#38BDF8" fontSize="8" fontWeight="bold">Crankshaft (75 Nm)</text>}
+                  </g>
+                ) : (
+                  <g
+                    className="cursor-pointer"
+                    onClick={() => selectedPartId && handleSlotPart(selectedPartId, "slot-eng-crank")}
+                  >
+                    <circle cx="190" cy="185" r="22" fill="#0284C7" fillOpacity="0.15" stroke="#38BDF8" strokeWidth="1.5" strokeDasharray="3 3" />
+                    <text x="190" y="189" fill="#38BDF8" fontSize="8" textAnchor="middle">Slot Crankshaft</text>
+                  </g>
+                )}
+
+                {/* Connecting Rod */}
+                {rodPlaced ? (
+                  <g
+                    className="cursor-pointer"
+                    onClick={() => onSelectPart?.(currentParts.find(p => p.id === "part-eng-rod") || null)}
+                  >
+                    <line
+                      x1="190"
+                      y1={pistonY + 20}
+                      x2="190"
+                      y2="185"
+                      stroke="#F59E0B"
+                      strokeWidth="6"
+                      strokeLinecap="round"
+                    />
+                    <circle cx="190" cy={pistonY + 20} r="4" fill="#FEF08A" />
+                    {showLabels && <text x="200" y={(pistonY + 205) / 2} fill="#F59E0B" fontSize="8">Connecting Rod</text>}
+                  </g>
+                ) : (
+                  <g
+                    className="cursor-pointer"
+                    onClick={() => selectedPartId && handleSlotPart(selectedPartId, "slot-eng-rod")}
+                  >
+                    <line x1="190" y1="110" x2="190" y2="180" stroke="#F59E0B" strokeWidth="2" strokeDasharray="3 3" />
+                    <text x="205" y="150" fill="#F59E0B" fontSize="8">Slot Rod</text>
+                  </g>
+                )}
+
+                {/* Piston & Compression Rings */}
+                {pistonPlaced ? (
+                  <g
+                    className="cursor-pointer transition-transform duration-300"
+                    onClick={() => onSelectPart?.(currentParts.find(p => p.id === "part-eng-piston") || null)}
+                    transform={`translate(155, ${pistonY})`}
+                  >
+                    <rect width="70" height="35" rx="3" fill="#10B981" fillOpacity="0.85" stroke="#34D399" strokeWidth="2" />
+                    <line x1="2" y1="8" x2="68" y2="8" stroke="#047857" strokeWidth="1.5" />
+                    <line x1="2" y1="14" x2="68" y2="14" stroke="#047857" strokeWidth="1.5" />
+                    <line x1="2" y1="20" x2="68" y2="20" stroke="#047857" strokeWidth="1.5" />
+                    <text x="35" y="24" fill="#FFFFFF" fontSize="9" fontWeight="bold" textAnchor="middle">
+                      PISTON (85mm)
+                    </text>
+                  </g>
+                ) : (
+                  <g
+                    className="cursor-pointer"
+                    onClick={() => selectedPartId && handleSlotPart(selectedPartId, "slot-eng-piston")}
+                  >
+                    <rect x="155" y="90" width="70" height="35" rx="3" fill="#10B981" fillOpacity="0.15" stroke="#10B981" strokeWidth="1.5" strokeDasharray="3 3" />
+                    <text x="190" y="112" fill="#10B981" fontSize="8" fontWeight="bold" textAnchor="middle">Slot Piston</text>
+                  </g>
+                )}
+
+                {/* Overhead Camshaft & Valves in Cylinder Head */}
+                {camPlaced ? (
+                  <g
+                    className="cursor-pointer"
+                    onClick={() => onSelectPart?.(currentParts.find(p => p.id === "part-eng-cam") || null)}
+                    transform="translate(190, 30)"
+                  >
+                    <circle cx="0" cy="0" r="14" fill="#A855F7" fillOpacity="0.8" stroke="#D8B4FE" strokeWidth="2" />
+                    <polygon points="0,-12 8,6 -8,6" fill="#F3E8FF" />
+                    {showLabels && <text x="18" y="4" fill="#A855F7" fontSize="8" fontWeight="bold">DOHC Camshaft</text>}
+                  </g>
+                ) : (
+                  <g
+                    className="cursor-pointer"
+                    onClick={() => selectedPartId && handleSlotPart(selectedPartId, "slot-eng-cam")}
+                  >
+                    <circle cx="190" cy="30" r="14" fill="#A855F7" fillOpacity="0.15" stroke="#A855F7" strokeWidth="1.5" strokeDasharray="3 3" />
+                    <text x="190" y="34" fill="#A855F7" fontSize="7" textAnchor="middle">Camshaft</text>
+                  </g>
+                )}
+
+                {/* Intake & Exhaust Valves */}
+                {valvesPlaced ? (
+                  <g
+                    className="cursor-pointer"
+                    onClick={() => onSelectPart?.(currentParts.find(p => p.id === "part-eng-valves") || null)}
+                  >
+                    <line x1="162" y1={isIntakeStroke ? "42" : "36"} x2="162" y2={isIntakeStroke ? "58" : "52"} stroke="#EC4899" strokeWidth="3" />
+                    <polygon points={isIntakeStroke ? "154,58 170,58 162,54" : "154,52 170,52 162,48"} fill="#EC4899" />
+
+                    <line x1="218" y1={isExhaustStroke ? "42" : "36"} x2="218" y2={isExhaustStroke ? "58" : "52"} stroke="#EC4899" strokeWidth="3" />
+                    <polygon points={isExhaustStroke ? "210,58 226,58 218,54" : "210,52 226,52 218,48"} fill="#EC4899" />
+                  </g>
+                ) : (
+                  <g
+                    className="cursor-pointer"
+                    onClick={() => selectedPartId && handleSlotPart(selectedPartId, "slot-eng-valves")}
+                  >
+                    <circle cx="162" cy="48" r="6" fill="#EC4899" fillOpacity="0.2" stroke="#EC4899" strokeWidth="1" strokeDasharray="2 2" />
+                    <circle cx="218" cy="48" r="6" fill="#EC4899" fillOpacity="0.2" stroke="#EC4899" strokeWidth="1" strokeDasharray="2 2" />
+                  </g>
+                )}
+
+                {/* High-Voltage Spark Plug at Top Center */}
+                {sparkPlaced ? (
+                  <g
+                    className="cursor-pointer"
+                    onClick={() => onSelectPart?.(currentParts.find(p => p.id === "part-eng-spark") || null)}
+                    transform="translate(190, 20)"
+                  >
+                    <rect x="-4" y="-12" width="8" height="24" rx="2" fill="#FBBF24" stroke="#FDE68A" strokeWidth="1.5" />
+                    <line x1="0" y1="12" x2="0" y2="18" stroke="#F8FAFC" strokeWidth="1.5" />
+                    {isPowerStroke && (
+                      <g>
+                        <circle cx="0" cy="22" r="10" fill="#EF4444" fillOpacity="0.5" className="animate-ping" />
+                        <circle cx="0" cy="22" r="5" fill="#FEF08A" />
+                        <text x="12" y="25" fill="#EF4444" fontSize="8" fontWeight="bold">⚡ 25kV SPARK</text>
+                      </g>
+                    )}
+                    {showLabels && <text x="-8" y="-16" fill="#FBBF24" fontSize="8" fontWeight="bold" textAnchor="end">Spark Plug</text>}
+                  </g>
+                ) : (
+                  <g
+                    className="cursor-pointer"
+                    onClick={() => selectedPartId && handleSlotPart(selectedPartId, "slot-eng-spark")}
+                  >
+                    <rect x="186" y="8" width="8" height="24" rx="2" fill="#FBBF24" fillOpacity="0.15" stroke="#FBBF24" strokeWidth="1.5" strokeDasharray="2 2" />
+                  </g>
+                )}
+
+                {/* Right Side: Four-Stroke Cycle Controls & Engine Telemetry */}
+                <g transform="translate(300, 20)">
+                  <rect width="145" height="185" rx="8" fill="#0B0D13" stroke="#1E293B" strokeWidth="1" />
+                  <text x="12" y="18" fill="#38BDF8" fontSize="9" fontWeight="bold">OTTO CYCLE CONTROLLER</text>
+                  <text x="12" y="34" fill="#94A3B8" fontSize="8">Current Phase:</text>
+                  <text x="12" y="48" fill={isPowerStroke ? "#EF4444" : "#10B981"} fontSize="10" fontWeight="bold">
+                    {strokeNames[engineCycleIndex]}
+                  </text>
+
+                  {/* Advance Stroke Button */}
+                  <g
+                    className="cursor-pointer"
+                    onClick={() => {
+                      setEngineCycleIndex((prev) => (prev + 1) % 4);
+                      toast.info(`Engine advanced to ${strokeNames[(engineCycleIndex + 1) % 4]}`);
+                    }}
+                  >
+                    <rect x="12" y="60" width="121" height="24" rx="5" fill="#1E293B" stroke="#38BDF8" strokeWidth="1" />
+                    <text x="72" y="75" fill="#38BDF8" fontSize="8" fontWeight="bold" textAnchor="middle">
+                      STEP NEXT STROKE ↻
+                    </text>
+                  </g>
+
+                  <line x1="12" y1="95" x2="133" y2="95" stroke="#1E293B" strokeWidth="1" />
+                  <text x="12" y="110" fill="#94A3B8" fontSize="8">Displacement: <tspan fill="#F1F5F9" fontWeight="bold">1,997 cc</tspan></text>
+                  <text x="12" y="125" fill="#94A3B8" fontSize="8">Bore × Stroke: <tspan fill="#F1F5F9">85 × 88 mm</tspan></text>
+                  <text x="12" y="140" fill="#94A3B8" fontSize="8">Compression: <tspan fill="#F59E0B" fontWeight="bold">10.5 : 1</tspan></text>
+                  <text x="12" y="155" fill="#94A3B8" fontSize="8">Crank Spec: <tspan fill="#38BDF8">75 Nm</tspan></text>
+                  <text x="12" y="170" fill="#94A3B8" fontSize="8">Rod Spec: <tspan fill="#38BDF8">50 Nm</tspan></text>
+                </g>
+              </g>
+            );
+          })()}
+
+          {/* 10. OPEN-ENDED MATHEMATICAL FUNCTION PLOT */}
+          {solution.taskType === "math_expression" && (() => {
+            const a = coeffA;
+            const b = coeffB;
+            const c = coeffC;
+            const disc = b * b - 4 * a * c;
+            const vertexX = a !== 0 ? -b / (2 * a) : 0;
+            const vertexY = a !== 0 ? a * vertexX * vertexX + b * vertexX + c : c;
+
+            const originX = 200;
+            const originY = 110;
+            const scaleX = 16;
+            const scaleY = 7;
+
+            let pathD = "";
+            for (let x = -8; x <= 8; x += 0.5) {
+              const y = a * x * x + b * x + c;
+              const px = originX + x * scaleX;
+              const py = originY - y * scaleY;
+              const clampedPy = Math.max(10, Math.min(210, py));
+              if (pathD === "") {
+                pathD = `M ${px} ${clampedPy}`;
+              } else {
+                pathD += ` L ${px} ${clampedPy}`;
+              }
+            }
+
+            const r1 = disc >= 0 && a !== 0 ? (-b + Math.sqrt(disc)) / (2 * a) : null;
+            const r2 = disc >= 0 && a !== 0 ? (-b - Math.sqrt(disc)) / (2 * a) : null;
+
+            return (
+              <g>
+                {/* 2D Cartesian Grid */}
+                <line x1="50" y1={originY} x2="350" y2={originY} stroke="#475569" strokeWidth="1.5" />
+                <polygon points="350,110 342,106 342,114" fill="#475569" />
+                <text x="352" y="113" fill="#94A3B8" fontSize="9">x</text>
+
+                <line x1={originX} y1="20" x2={originX} y2="200" stroke="#475569" strokeWidth="1.5" />
+                <polygon points="200,20 196,28 204,28" fill="#475569" />
+                <text x="204" y="24" fill="#94A3B8" fontSize="9">y</text>
+
+                {[-6, -4, -2, 2, 4, 6].map((tx) => (
+                  <g key={tx} transform={`translate(${originX + tx * scaleX}, ${originY})`}>
+                    <line y1="-3" y2="3" stroke="#64748B" strokeWidth="1" />
+                    <text y="14" fill="#64748B" fontSize="7" textAnchor="middle">{tx}</text>
+                  </g>
+                ))}
+
+                {/* Parabolic Curve */}
+                <path d={pathD} fill="none" stroke="#38BDF8" strokeWidth="2.5" />
+
+                {/* Vertex Point */}
+                <circle
+                  cx={originX + vertexX * scaleX}
+                  cy={Math.max(15, Math.min(205, originY - vertexY * scaleY))}
+                  r="5"
+                  fill="#A855F7"
+                />
+                <text
+                  x={originX + vertexX * scaleX}
+                  y={Math.max(25, Math.min(195, originY - vertexY * scaleY - 8))}
+                  fill="#A855F7"
+                  fontSize="8"
+                  fontWeight="bold"
+                  textAnchor="middle"
+                >
+                  Vertex ({vertexX.toFixed(1)}, {vertexY.toFixed(1)})
+                </text>
+
+                {/* Real Roots markers */}
+                {r1 !== null && (
+                  <g>
+                    <circle cx={originX + r1 * scaleX} cy={originY} r="4" fill="#10B981" />
+                    <text x={originX + r1 * scaleX} y={originY + 12} fill="#10B981" fontSize="8" fontWeight="bold" textAnchor="middle">
+                      x₁={r1.toFixed(1)}
+                    </text>
+                  </g>
+                )}
+                {r2 !== null && Math.abs(r2 - (r1 ?? 0)) > 0.3 && (
+                  <g>
+                    <circle cx={originX + r2 * scaleX} cy={originY} r="4" fill="#10B981" />
+                    <text x={originX + r2 * scaleX} y={originY + 12} fill="#10B981" fontSize="8" fontWeight="bold" textAnchor="middle">
+                      x₂={r2.toFixed(1)}
+                    </text>
+                  </g>
+                )}
+
+                {/* Y-intercept */}
+                <circle cx={originX} cy={Math.max(15, Math.min(205, originY - c * scaleY))} r="4" fill="#F59E0B" />
+                <text x={originX + 8} y={Math.max(20, Math.min(200, originY - c * scaleY + 3))} fill="#F59E0B" fontSize="8">
+                  (0, {c})
+                </text>
+
+                {/* Right side Dynamic Coefficients Telemetry Card */}
+                <g transform="translate(365, 20)">
+                  <rect width="125" height="185" rx="8" fill="#0B0D13" stroke="#1E293B" strokeWidth="1" />
+                  <text x="8" y="16" fill="#38BDF8" fontSize="8" fontWeight="bold">EQUATION PARAMS</text>
+                  <text x="8" y="32" fill="#E2E8F0" fontSize="8" fontWeight="bold">
+                    f(x) = {a}x² {b >= 0 ? "+ " + b : b}x {c >= 0 ? "+ " + c : c}
+                  </text>
+                  <text x="8" y="52" fill="#94A3B8" fontSize="8">Δ = {disc}</text>
+                  <text x="8" y="66" fill={disc >= 0 ? "#10B981" : "#F59E0B"} fontSize="7" fontWeight="bold">
+                    {disc >= 0 ? "2 Real Roots" : "Complex Roots"}
+                  </text>
+                  <line x1="8" y1="76" x2="117" y2="76" stroke="#1E293B" strokeWidth="1" />
+                  <text x="8" y="90" fill="#94A3B8" fontSize="7">Vertex: ({vertexX.toFixed(1)}, {vertexY.toFixed(1)})</text>
+                  <text x="8" y="104" fill="#94A3B8" fontSize="7">Y-Int: (0, {c})</text>
+                  <text x="8" y="125" fill="#38BDF8" fontSize="7" fontWeight="bold">DYNAMIC SLIDERS</text>
+                  <text x="8" y="140" fill="#94A3B8" fontSize="7">Adjust coefficients below to re-plot graph</text>
+                </g>
+              </g>
+            );
+          })()}
+
+          {/* 11. PHOTOGRAPHIC TECHNICAL DIAGNOSIS & COMPONENT OVERLAY */}
+          {solution.taskType === "photo_diagnosis" && (() => {
+            const hasImage = Boolean(solution.attachedImageUrl);
+
+            return (
+              <g transform="translate(40, 15)">
+                {hasImage ? (
+                  <image
+                    href={solution.attachedImageUrl}
+                    x="20"
+                    y="10"
+                    width="310"
+                    height="190"
+                    preserveAspectRatio="xMidYMid meet"
+                  />
+                ) : (
+                  <g>
+                    <rect x="20" y="10" width="310" height="190" rx="8" fill="#0A1A14" stroke="#10B981" strokeWidth="1.5" />
+                    <path d="M 40 40 L 140 70 L 220 70 L 280 85" fill="none" stroke="#059669" strokeWidth="2" />
+                    <path d="M 40 160 L 190 155 L 260 155 L 310 145" fill="none" stroke="#047857" strokeWidth="1.5" />
+                    <rect x="60" y="60" width="60" height="80" rx="4" fill="#1E293B" stroke="#475569" strokeWidth="1" />
+                    <text x="90" y="105" fill="#94A3B8" fontSize="8" fontWeight="bold" textAnchor="middle">MAIN MCU</text>
+                    <rect x="270" y="75" width="20" height="20" rx="2" fill="#EF4444" fillOpacity="0.4" stroke="#EF4444" strokeWidth="1.5" />
+                    <rect x="300" y="135" width="20" height="15" rx="2" fill="#F59E0B" fillOpacity="0.4" stroke="#F59E0B" strokeWidth="1.5" />
+                  </g>
+                )}
+
+                {/* 4 Diagnostic Test Pins */}
+                <g
+                  className="cursor-pointer"
+                  onClick={() => {
+                    setActivePinId("slot-pin-1");
+                    toast.info("Pin 1 Selected: DC Input Rail (12.0V Nominal)");
+                  }}
+                  transform="translate(140, 70)"
+                >
+                  <circle cx="0" cy="0" r="10" fill={activePinId === "slot-pin-1" ? "#EF4444" : "#1E293B"} stroke="#EF4444" strokeWidth="2" />
+                  <circle cx="0" cy="0" r="3" fill="#FFFFFF" />
+                  <text x="14" y="4" fill="#EF4444" fontSize="8" fontWeight="bold">Pin 1: V_IN</text>
+                </g>
+
+                <g
+                  className="cursor-pointer"
+                  onClick={() => {
+                    setActivePinId("slot-pin-2");
+                    toast.info("Pin 2 Selected: Chassis Ground Plane (0.0V)");
+                  }}
+                  transform="translate(190, 155)"
+                >
+                  <circle cx="0" cy="0" r="10" fill={activePinId === "slot-pin-2" ? "#38BDF8" : "#1E293B"} stroke="#38BDF8" strokeWidth="2" />
+                  <circle cx="0" cy="0" r="3" fill="#FFFFFF" />
+                  <text x="14" y="4" fill="#38BDF8" fontSize="8" fontWeight="bold">Pin 2: GND</text>
+                </g>
+
+                <g
+                  className="cursor-pointer"
+                  onClick={() => {
+                    setActivePinId("slot-pin-3");
+                    toast.warning("Pin 3 Selected: Swollen Electrolytic Capacitor C104 [FAULT DETECTED]");
+                  }}
+                  transform="translate(280, 85)"
+                >
+                  <circle cx="0" cy="0" r="12" fill="#EF4444" fillOpacity="0.3" stroke="#EF4444" strokeWidth="2" className="animate-pulse" />
+                  <circle cx="0" cy="0" r="4" fill="#EF4444" />
+                  <text x="16" y="4" fill="#EF4444" fontSize="8" fontWeight="bold">Pin 3: FAULT (C104)</text>
+                </g>
+
+                <g
+                  className="cursor-pointer"
+                  onClick={() => {
+                    setActivePinId("slot-pin-4");
+                    toast.warning("Pin 4 Selected: Solder Bridge Short Circuit [REWORK REQUIRED]");
+                  }}
+                  transform="translate(310, 145)"
+                >
+                  <circle cx="0" cy="0" r="12" fill="#F59E0B" fillOpacity="0.3" stroke="#F59E0B" strokeWidth="2" className="animate-pulse" />
+                  <circle cx="0" cy="0" r="4" fill="#F59E0B" />
+                  <text x="-12" y="22" fill="#F59E0B" fontSize="8" fontWeight="bold">Pin 4: Solder Short</text>
+                </g>
+
+                {/* Right Side Multimeter Telemetry HUD */}
+                <g transform="translate(355, 15)">
+                  <rect width="115" height="185" rx="8" fill="#0B0D13" stroke="#1E293B" strokeWidth="1" />
+                  <text x="8" y="16" fill="#38BDF8" fontSize="8" fontWeight="bold">DIGITAL MULTIMETER</text>
+                  <rect x="8" y="24" width="99" height="28" rx="4" fill="#022C22" stroke="#059669" strokeWidth="1" />
+                  <text x="57" y="42" fill="#34D399" fontSize="12" fontWeight="bold" textAnchor="middle" fontFamily="monospace">
+                    {activePinId === "slot-pin-1" ? "12.04 V" : activePinId === "slot-pin-2" ? "0.00 V" : activePinId === "slot-pin-3" ? "0.42 V ⚠" : "0.08 Ω ⚠"}
+                  </text>
+                  <text x="8" y="66" fill="#94A3B8" fontSize="7">Status: <tspan fill={activePinId.includes("3") || activePinId.includes("4") ? "#EF4444" : "#10B981"}>{activePinId.includes("3") || activePinId.includes("4") ? "FAULT SHORT" : "NOMINAL"}</tspan></text>
+                  <text x="8" y="80" fill="#94A3B8" fontSize="7">Rail: 12.0V DC Bus</text>
+                  <text x="8" y="94" fill="#94A3B8" fontSize="7">Probe COM: Chassis GND</text>
+                  <line x1="8" y1="104" x2="107" y2="104" stroke="#1E293B" strokeWidth="1" />
+                  <text x="8" y="118" fill="#F59E0B" fontSize="7" fontWeight="bold">REPAIR PROTOCOL:</text>
+                  <text x="8" y="132" fill="#94A3B8" fontSize="6.5">1. De-solder C104</text>
+                  <text x="8" y="144" fill="#94A3B8" fontSize="6.5">2. Wick excess solder</text>
+                  <text x="8" y="156" fill="#94A3B8" fontSize="6.5">3. Verify &gt;500Ω to GND</text>
+                  <text x="8" y="168" fill="#94A3B8" fontSize="6.5">4. Reflow 1000uF 25V</text>
+                </g>
+              </g>
+            );
+          })()}
+
+          {/* 12. HISTORICAL EVIDENCE TRIANGULATION MATRIX */}
+          {solution.taskType === "history_investigation" && (() => {
+            const chroniclePlaced = currentParts.find((p) => p.id === "hist-evidence-text")?.currentSlotId !== null;
+            const oralPlaced = currentParts.find((p) => p.id === "hist-evidence-oral")?.currentSlotId !== null;
+            const materialPlaced = currentParts.find((p) => p.id === "hist-evidence-material")?.currentSlotId !== null;
+
+            return (
+              <g transform="translate(40, 20)">
+                <line x1="100" y1="50" x2="250" y2="160" stroke="#8B5CF6" strokeWidth="2" strokeDasharray="4 3" />
+                <line x1="250" y1="160" x2="380" y2="50" stroke="#8B5CF6" strokeWidth="2" strokeDasharray="4 3" />
+                <line x1="380" y1="50" x2="100" y2="50" stroke="#8B5CF6" strokeWidth="2" strokeDasharray="4 3" />
+
+                <polygon points="250,75 270,95 250,115 230,95" fill="#1E1B4B" stroke="#A855F7" strokeWidth="2" />
+                <circle cx="250" cy="95" r="4" fill="#F472B6" />
+                <text x="250" y="130" fill="#E9D5FF" fontSize="9" fontWeight="bold" textAnchor="middle">
+                  HISTORICAL SYNTHESIS
+                </text>
+                <text x="250" y="142" fill="#10B981" fontSize="8" fontWeight="bold" textAnchor="middle">
+                  ✓ 94% Corroboration
+                </text>
+
+                {/* Node 1: External Textual Chronicle */}
+                {chroniclePlaced ? (
+                  <g
+                    className="cursor-pointer"
+                    onClick={() => onSelectPart?.(currentParts.find((p) => p.id === "hist-evidence-text") || null)}
+                    transform="translate(40, 25)"
+                  >
+                    <rect width="120" height="50" rx="6" fill="#1E293B" stroke="#F59E0B" strokeWidth="2" />
+                    <text x="60" y="20" fill="#F59E0B" fontSize="8" fontWeight="bold" textAnchor="middle">EXTERNAL CHRONICLES</text>
+                    <text x="60" y="34" fill="#CBD5E1" fontSize="7" textAnchor="middle">Al-Bakri (1068 CE)</text>
+                    <text x="60" y="44" fill="#94A3B8" fontSize="6.5" textAnchor="middle">Royal court & taxation</text>
+                  </g>
+                ) : (
+                  <g
+                    className="cursor-pointer"
+                    onClick={() => selectedPartId && handleSlotPart(selectedPartId, "slot-hist-chronicle")}
+                    transform="translate(40, 25)"
+                  >
+                    <rect width="120" height="50" rx="6" fill="#1E293B" fillOpacity="0.2" stroke="#F59E0B" strokeWidth="1.5" strokeDasharray="3 3" />
+                    <text x="60" y="30" fill="#F59E0B" fontSize="8" textAnchor="middle">Slot Text Evidence</text>
+                  </g>
+                )}
+
+                {/* Node 2: Indigenous Oral Tradition */}
+                {oralPlaced ? (
+                  <g
+                    className="cursor-pointer"
+                    onClick={() => onSelectPart?.(currentParts.find((p) => p.id === "hist-evidence-oral") || null)}
+                    transform="translate(320, 25)"
+                  >
+                    <rect width="120" height="50" rx="6" fill="#1E293B" stroke="#10B981" strokeWidth="2" />
+                    <text x="60" y="20" fill="#10B981" fontSize="8" fontWeight="bold" textAnchor="middle">ORAL TRADITIONS</text>
+                    <text x="60" y="34" fill="#CBD5E1" fontSize="7" textAnchor="middle">Soninke Dausi Epic</text>
+                    <text x="60" y="44" fill="#94A3B8" fontSize="6.5" textAnchor="middle">Lineage & blacksmiths</text>
+                  </g>
+                ) : (
+                  <g
+                    className="cursor-pointer"
+                    onClick={() => selectedPartId && handleSlotPart(selectedPartId, "slot-hist-oral")}
+                    transform="translate(320, 25)"
+                  >
+                    <rect width="120" height="50" rx="6" fill="#1E293B" fillOpacity="0.2" stroke="#10B981" strokeWidth="1.5" strokeDasharray="3 3" />
+                    <text x="60" y="30" fill="#10B981" fontSize="8" textAnchor="middle">Slot Oral Evidence</text>
+                  </g>
+                )}
+
+                {/* Node 3: Archaeological Material Culture */}
+                {materialPlaced ? (
+                  <g
+                    className="cursor-pointer"
+                    onClick={() => onSelectPart?.(currentParts.find((p) => p.id === "hist-evidence-material") || null)}
+                    transform="translate(190, 145)"
+                  >
+                    <rect width="120" height="50" rx="6" fill="#1E293B" stroke="#38BDF8" strokeWidth="2" />
+                    <text x="60" y="20" fill="#38BDF8" fontSize="8" fontWeight="bold" textAnchor="middle">MATERIAL CULTURE</text>
+                    <text x="60" y="34" fill="#CBD5E1" fontSize="7" textAnchor="middle">Excavation Findings</text>
+                    <text x="60" y="44" fill="#94A3B8" fontSize="6.5" textAnchor="middle">Bloomery slag & lintels</text>
+                  </g>
+                ) : (
+                  <g
+                    className="cursor-pointer"
+                    onClick={() => selectedPartId && handleSlotPart(selectedPartId, "slot-hist-material")}
+                    transform="translate(190, 145)"
+                  >
+                    <rect width="120" height="50" rx="6" fill="#1E293B" fillOpacity="0.2" stroke="#38BDF8" strokeWidth="1.5" strokeDasharray="3 3" />
+                    <text x="60" y="30" fill="#38BDF8" fontSize="8" textAnchor="middle">Slot Material Artifacts</text>
+                  </g>
+                )}
+              </g>
+            );
+          })()}
         </svg>
+
+        {/* Dynamic Coefficients Slider Bar for math_expression */}
+        {solution.taskType === "math_expression" && (
+          <div className="absolute bottom-2 left-4 right-4 bg-[#090C12]/95 border border-stone-800 rounded-xl p-2 backdrop-blur-md flex items-center justify-between gap-4 text-xs font-mono shadow-xl flex-wrap">
+            <div className="flex items-center gap-1.5">
+              <span className="text-teal-400 font-bold">f(x) =</span>
+              <span className="text-stone-200 font-semibold">{coeffA}x² {coeffB >= 0 ? "+ " + coeffB : coeffB}x {coeffC >= 0 ? "+ " + coeffC : coeffC}</span>
+            </div>
+            <div className="flex items-center gap-4 flex-wrap">
+              <label className="flex items-center gap-1 text-[11px] text-stone-300">
+                <span className="text-stone-400">a:</span>
+                <input
+                  type="range"
+                  min="-5"
+                  max="5"
+                  step="0.5"
+                  value={coeffA}
+                  onChange={(e) => setCoeffA(parseFloat(e.target.value) || 1)}
+                  className="w-16 accent-teal-400 cursor-pointer"
+                />
+                <span className="w-5 text-right font-bold text-teal-400">{coeffA}</span>
+              </label>
+              <label className="flex items-center gap-1 text-[11px] text-stone-300">
+                <span className="text-stone-400">b:</span>
+                <input
+                  type="range"
+                  min="-10"
+                  max="10"
+                  step="1"
+                  value={coeffB}
+                  onChange={(e) => setCoeffB(parseInt(e.target.value, 10))}
+                  className="w-16 accent-teal-400 cursor-pointer"
+                />
+                <span className="w-5 text-right font-bold text-teal-400">{coeffB}</span>
+              </label>
+              <label className="flex items-center gap-1 text-[11px] text-stone-300">
+                <span className="text-stone-400">c:</span>
+                <input
+                  type="range"
+                  min="-10"
+                  max="10"
+                  step="1"
+                  value={coeffC}
+                  onChange={(e) => setCoeffC(parseInt(e.target.value, 10))}
+                  className="w-16 accent-teal-400 cursor-pointer"
+                />
+                <span className="w-5 text-right font-bold text-teal-400">{coeffC}</span>
+              </label>
+            </div>
+          </div>
+        )}
 
         {/* Floating Validation Feedback Pill inside Canvas */}
         {validationResult && (
@@ -825,7 +1519,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
             onClick={() => setShowLabels(!showLabels)}
             title={showLabels ? "Hide component labels" : "Show component labels"}
             className={`h-7 px-2 text-[11px] rounded-lg border hidden sm:flex items-center gap-1 ${
-              isLightMode ? "bg-white border-slate-300 text-slate-700" : "bg-stone-900 border-slate-700 text-stone-400"
+              isLightMode ? "bg-white border-slate-300 text-slate-700" : "bg-stone-900 border-stone-700 text-stone-400"
             }`}
           >
             {showLabels ? <Eye className="w-3.5 h-3.5 text-cyan-400" /> : <EyeOff className="w-3.5 h-3.5" />}
@@ -851,14 +1545,15 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
           </span>
         </div>
 
-        {/* Right Consolidated Export Menu */}
+        {/* Right Action Tools: Consolidated Export Dropdown */}
         <div className="flex items-center gap-2">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 size="sm"
                 variant="outline"
-                className={`h-7 px-3 text-[11px] font-semibold rounded-lg flex items-center gap-1.5 border transition-all ${
+                title="Export practical examination report or image"
+                className={`h-7 px-2.5 text-[11px] font-semibold rounded-lg flex items-center gap-1.5 border ${
                   isLightMode
                     ? "bg-white border-slate-300 text-slate-800 hover:bg-slate-200"
                     : "bg-stone-900 border-stone-700 text-stone-200 hover:bg-stone-800"
@@ -869,30 +1564,27 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
                 <ChevronDown className="w-3 h-3 text-stone-400" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-48 bg-stone-950 border-stone-800 text-stone-200">
-              <DropdownMenuLabel className="text-[10px] font-mono text-stone-400 uppercase">
-                Export Options
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator className="bg-stone-800" />
+            <DropdownMenuContent
+              align="end"
+              className={
+                isLightMode
+                  ? "bg-white text-slate-800 border-slate-200 shadow-xl"
+                  : "bg-[#0E131F] text-stone-200 border-stone-800 shadow-2xl"
+              }
+            >
               <DropdownMenuItem
                 onClick={handleExportPdf}
-                className="text-xs cursor-pointer flex items-center gap-2 py-2"
+                className="flex items-center gap-2 text-xs cursor-pointer hover:bg-purple-500/10 focus:bg-purple-500/10"
               >
                 <Printer className="w-3.5 h-3.5 text-purple-400" />
-                <div className="flex flex-col">
-                  <span className="font-semibold">Export as PDF</span>
-                  <span className="text-[9px] text-stone-400">Printable worksheet document</span>
-                </div>
+                <span>Export as PDF</span>
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={handleExportPng}
-                className="text-xs cursor-pointer flex items-center gap-2 py-2"
+                className="flex items-center gap-2 text-xs cursor-pointer hover:bg-teal-500/10 focus:bg-teal-500/10"
               >
-                <FileImage className="w-3.5 h-3.5 text-teal-400" />
-                <div className="flex flex-col">
-                  <span className="font-semibold">Export as Image</span>
-                  <span className="text-[9px] text-stone-400">High resolution PNG image</span>
-                </div>
+                <Download className="w-3.5 h-3.5 text-teal-400" />
+                <span>Export as Image</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

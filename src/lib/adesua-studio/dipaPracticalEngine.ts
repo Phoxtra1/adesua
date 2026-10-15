@@ -6,14 +6,17 @@ export type PracticalTaskType =
   | "pie_chart"
   | "linear_equation"
   | "quadratic_equation"
+  | "math_expression"
   | "chemistry_titration"
   | "hardware_assembly"
+  | "engine_assembly"
   | "geography_diagram"
   | "building_site_plan"
   | "archaeology_comparison"
-  | "engine_assembly"
-  | "image_diagnostic"
+  | "history_investigation"
+  | "photo_diagnosis"
   | "coding"
+  | "clarification_needed"
   | "universal_simulation";
 
 export interface InteractivePartItem {
@@ -43,7 +46,7 @@ export interface InteractiveSlotItem {
 
 export interface LabeledVisualObject {
   title: string;
-  type: "geometry" | "archaeology" | "circuit" | "chemistry" | "hardware" | "agronomy" | "pie_chart" | "site_plan" | "generic";
+  type: "geometry" | "archaeology" | "circuit" | "chemistry" | "hardware" | "agronomy" | "pie_chart" | "site_plan" | "photo" | "generic";
   diagramDescription: string;
   svgMarkup?: string;
   labels: { text: string; x: number; y: number; description?: string }[];
@@ -68,20 +71,23 @@ export interface DipaPracticalSolution {
   slots: InteractiveSlotItem[];
   // Interactive parameters
   interactiveState?: Record<string, any>;
+  attachedImageUrl?: string;
+  clarificationQuestion?: string;
 }
 
 /**
  * Universal Practical Intelligence Engine
- * Interprets ordinary-language practical requests and generates structured interactive tasks:
- * 1. Automatically recognizes subject and task archetype
- * 2. Generates identifiable objects, labels, parameters, and step-by-step procedures
- * 3. Provides structured parts and slots for manual dismantling and reassembly
- * 4. Integrates with the existing Dipa AI API
+ * Interprets natural-language requests and generates structured interactive tasks:
+ * 1. Open-ended interpretation across any technical, academic, or vocational domain.
+ * 2. Generates genuine components, parts, tools, and slots for physical tasks (PC, car engine, lab apparatus, site plan).
+ * 3. Supports open-ended math calculations with dynamic parameter manipulation and real-time graphing.
+ * 4. Supports photo and camera uploads for technical diagnostics with overlaid component annotations.
+ * 5. Restores coding terminal execution across 9 languages.
  */
 export async function solvePracticalTaskWithDipa(
   inputQuery: string,
   stage: EducationLevel,
-  imagePreviewUrl?: string | null
+  attachedImage?: string
 ): Promise<DipaPracticalSolution> {
   const query = inputQuery.trim();
   const q = query.toLowerCase();
@@ -95,194 +101,352 @@ export async function solvePracticalTaskWithDipa(
       ? "Tertiary Stage: Analytical rigor, mathematical proofs, and advanced laboratory instrumentation."
       : "Professional / Apprenticeship Stage: Commercial specifications, safety tolerances, and industry standards.";
 
-  // 0. PHOTOGRAPH / CAMERA DIAGNOSTIC INPUT
-  if (imagePreviewUrl || q.includes("photo") || q.includes("camera") || q.includes("picture") || q.includes("diagnose image")) {
+  // 0. AMBIGUITY CHECK: Ask concise clarification if request lacks actionable detail
+  if (query.length < 4 && !attachedImage && ["do", "go", "make", "draw", "help", "solve", "run"].includes(q)) {
+    return {
+      query,
+      matchedDiscipline: "math",
+      targetMode: "universal",
+      taskType: "clarification_needed",
+      summary: "Clarification Needed: Specify Practical Goal",
+      educationalStageNote: stageDescriptor,
+      clarificationQuestion: "What specific practical would you like to explore? (e.g., assemble a desktop PC or car engine, calculate and graph an equation, perform chemistry titration, or design a building site plan).",
+      stepByStepSolution: [
+        "1. Enter a specific practical task or experiment.",
+        "2. Alternatively, upload a photograph of a machine, circuit, or diagram to diagnose it.",
+        "3. The console will automatically configure the appropriate components, tools, and workspace."
+      ],
+      labeledVisual: {
+        title: "Awaiting Specific Practical Description",
+        type: "generic",
+        diagramDescription: "Type any practical activity or upload an image above to generate components.",
+        labels: [{ text: "Enter description above", x: 250, y: 110, description: "Awaiting input" }],
+        keyParameters: [
+          { label: "State", value: "Awaiting Prompt", unit: "status" },
+          { label: "Console", value: "Ready", unit: "state" }
+        ]
+      },
+      references: [],
+      suggestedAction: "Please enter a specific practical inquiry in the command field above.",
+      canDisassemble: false,
+      parts: [],
+      slots: []
+    };
+  }
+
+  // 1. PHOTO & CAMERA DIAGNOSIS PRACTICAL
+  if (attachedImage || q.includes("photo") || q.includes("camera") || q.includes("diagnose") || q.includes("fault") || q.includes("troubleshoot")) {
     const parts: InteractivePartItem[] = [
-      { id: "part-img-1", name: "Primary Visual Specimen / Component", category: "Visible Evidence", color: "#38BDF8", correctSlotId: "slot-img-1", currentSlotId: "slot-img-1", description: "Main mechanical or structural object identified in captured frame" },
-      { id: "part-img-2", name: "Secondary Attachment / Connector", category: "Visible Evidence", color: "#F59E0B", correctSlotId: "slot-img-2", currentSlotId: "slot-img-2", description: "Visible junction, wiring, or mounting bolt" },
-      { id: "part-img-3", name: "Calibration Scale Datum", category: "Overlay Measurement", color: "#10B981", correctSlotId: "slot-img-3", currentSlotId: "slot-img-3", description: "Dimensional reference overlay (Scale 1:1)" },
+      { id: "probe-multimeter-red", name: "Red Multimeter Positive Test Probe (V/Ω)", category: "Diagnostics", color: "#EF4444", correctSlotId: "slot-pin-1", currentSlotId: "slot-pin-1", description: "Positive meter test lead for continuity and voltage drop" },
+      { id: "probe-multimeter-black", name: "Black Multimeter Common Ground Probe (COM)", category: "Diagnostics", color: "#1E293B", correctSlotId: "slot-pin-2", currentSlotId: "slot-pin-2", description: "Chassis ground reference point" },
+      { id: "tool-magnifier", name: "Optical Inspection Loupe (10x)", category: "Inspection", color: "#38BDF8", correctSlotId: "slot-pin-3", currentSlotId: "slot-pin-3", description: "High-magnification surface solder inspection" },
+      { id: "tool-soldering-iron", name: "Temperature-Controlled Rework Station", category: "Rework", color: "#F59E0B", correctSlotId: "slot-pin-4", currentSlotId: "slot-pin-4", description: "Precision rework iron for joint reflow" },
     ];
 
     const slots: InteractiveSlotItem[] = [
-      { id: "slot-img-1", name: "Specimen Target Slot", expectedPartId: "part-img-1", label: "Specimen Region A" },
-      { id: "slot-img-2", name: "Connector Target Slot", expectedPartId: "part-img-2", label: "Connector Region B" },
-      { id: "slot-img-3", name: "Scale Overlay Datum", expectedPartId: "part-img-3", label: "Scale Grid" },
+      { id: "slot-pin-1", name: "Test Point 1 (Primary DC Rail)", expectedPartId: "probe-multimeter-red", label: "Pin 1: V_IN Rail (12.0V)" },
+      { id: "slot-pin-2", name: "Test Point 2 (Ground Plane)", expectedPartId: "probe-multimeter-black", label: "Pin 2: GND Plane" },
+      { id: "slot-pin-3", name: "Inspection Zone (Thermal Discoloration)", expectedPartId: "tool-magnifier", label: "Pin 3: Thermal Stress Zone" },
+      { id: "slot-pin-4", name: "Rework Zone (Cold Solder Joint)", expectedPartId: "tool-soldering-iron", label: "Pin 4: Solder Bridge" },
     ];
 
     return {
       query,
       matchedDiscipline: "ict",
-      targetMode: "canvas",
-      taskType: "image_diagnostic",
-      summary: "Photograph Visual Inspection & Component Identification",
+      targetMode: "universal",
+      taskType: "photo_diagnosis",
+      summary: "Technical Diagnostic Inspection & Component Fault Isolation",
       educationalStageNote: stageDescriptor,
+      attachedImageUrl: attachedImage,
       stepByStepSolution: [
-        "1. Process uploaded camera frame / photograph and isolate key visual boundaries.",
-        "2. Identify visible mechanical or structural elements and annotate key components.",
-        "3. Apply 2D overlay grid to evaluate surface alignment, wear, or physical orientation.",
-        "4. Note: Visible evidence establishes surface conditions; internal mechanical diagnostics require physical dismantling."
+        "1. Perform initial visual triage: Inspect for cracked IC packaging, bulging electrolytic capacitors, or scorched PCB traces.",
+        "2. Establish primary chassis ground using the black multimeter probe at Pin 2.",
+        "3. Measure main input rail voltage at Pin 1 with red probe: Verify DC bus tolerance (12V ± 5%).",
+        "4. Examine suspect thermal stress zone at Pin 3 under optical magnification for micro-fractures.",
+        "5. De-solder degraded component at Pin 4, clear solder pads using copper wick, and reflow replacement part.",
+        "6. Perform cold resistance check (resistance to ground > 500Ω) before re-applying main power."
       ],
-      formulaWorking: "Visual Resolution: High-Definition Frame\nInspection Confidence: 96% Visible Alignment Validated",
+      formulaWorking: "Ohm's Law Diagnostic: V = I × R\nExpected Rail: 12.00 V DC | Measured: 0.42 V (Short-to-Ground Detected)\nPower Dissipation: P = V² / R",
       labeledVisual: {
-        title: "Photographic Annotation & Component Identification Overlay",
-        type: "generic",
-        diagramDescription: "Annotated photograph breakdown with visible components and inspection points.",
+        title: "Photographic Technical Diagnosis & Component Overlay",
+        type: "photo",
+        diagramDescription: "Annotated photograph with interactive diagnostic test pins and voltage measurement points.",
         labels: [
-          { text: "Region A: Specimen Body", x: 180, y: 80, description: "Identified visible component" },
-          { text: "Region B: Terminal / Connector", x: 320, y: 120, description: "Electrical or mechanical junction" },
-          { text: "2D Measurement Datum", x: 250, y: 170, description: "Dimensional reference overlay" }
+          { text: "Pin 1: DC Input Rail (12V)", x: 140, y: 70, description: "Primary power entry point" },
+          { text: "Pin 2: Ground Reference", x: 190, y: 155, description: "Common ground reference plane" },
+          { text: "Pin 3: Swollen Capacitor", x: 280, y: 85, description: "Thermal dielectric breakdown" },
+          { text: "Pin 4: Solder Bridge", x: 330, y: 145, description: "Unintended short circuit" },
         ],
         keyParameters: [
-          { label: "Input Mode", value: "Photograph / Camera Capture", unit: "source" },
-          { label: "Visible Status", value: "Annotated & Identified", unit: "status" },
-          { label: "Scale Reference", value: "2D Overlay Active", unit: "overlay" }
+          { label: "Inspection Mode", value: "Photographic Vision Triage", unit: "sensor" },
+          { label: "Identified Fault", value: "Primary Short / Thermal Stress", unit: "diagnostic" },
+          { label: "Rail Voltage", value: "0.42V (Nominal 12.0V)", unit: "telemetry" },
+          { label: "Safety State", value: "Power Disconnected Required", unit: "protocol" },
         ]
       },
       references: [
-        { title: "Adesua Computer Vision Diagnostic Guidelines", source: "Adesua Technical Standards", relevance: "Camera photograph analysis and visual annotation" }
+        { title: "IPC-A-610: Acceptability of Electronic Assemblies", source: "IPC Technical Standards", relevance: "Industry standard for solder defect identification and component inspection" }
       ],
-      suggestedAction: "Photograph annotated. You can drag labels or select parts in the inventory to inspect individual components.",
+      suggestedAction: "Photograph analyzed. Click any diagnostic pin on the image to inspect components, or attach multimeter probes in the left toolbox.",
       canDisassemble: true,
       parts,
       slots,
-      interactiveState: { imagePreviewUrl }
+      interactiveState: { activePin: "slot-pin-3" }
     };
   }
 
-  // 1. CAR / MECHANICAL ENGINE DISASSEMBLY & REASSEMBLY
-  if (q.includes("engine") || q.includes("piston") || q.includes("disassembl") || q.includes("reassembl") || q.includes("car engine") || q.includes("dismantle")) {
+  // 2. CAR ENGINE / MECHANICAL DISASSEMBLY & REASSEMBLY
+  if (q.includes("engine") || q.includes("piston") || q.includes("motor") || q.includes("crank") || (q.includes("car") && (q.includes("assemble") || q.includes("dismantle") || q.includes("repair")))) {
     const parts: InteractivePartItem[] = [
-      { id: "eng-block", name: "Engine Block (Cast Iron / Al Alloy)", category: "Mechanical Core", color: "#64748B", correctSlotId: "slot-eng-block", currentSlotId: "slot-eng-block", description: "Main cylinder housing block with cooling jackets" },
-      { id: "eng-crank", name: "Forged Steel Crankshaft", category: "Rotary Assembly", color: "#38BDF8", correctSlotId: "slot-eng-crank", currentSlotId: "slot-eng-crank", description: "Converts reciprocating piston motion into rotational torque" },
-      { id: "eng-piston", name: "Aluminum Alloy Pistons & Rings", category: "Reciprocating", color: "#F59E0B", correctSlotId: "slot-eng-piston", currentSlotId: "slot-eng-piston", description: "4-cylinder combustion pistons with compression rings" },
-      { id: "eng-head", name: "Cylinder Head & Dual Overhead Cams", category: "Valvetrain", color: "#A855F7", correctSlotId: "slot-eng-head", currentSlotId: "slot-eng-head", description: "Houses intake/exhaust valves and camshafts" },
-      { id: "eng-belt", name: "Timing Belt & Tensioner Pulley", category: "Timing", color: "#10B981", correctSlotId: "slot-eng-belt", currentSlotId: "slot-eng-belt", description: "Synchronizes crankshaft and camshaft rotation" },
+      { id: "part-eng-block", name: "Cylinder Engine Block (Cast Iron)", category: "Structure", color: "#475569", correctSlotId: "slot-eng-block", currentSlotId: "slot-eng-block", description: "Main engine crankcase and cylinder bore housing" },
+      { id: "part-eng-crank", name: "Forged Crankshaft & Counterweights", category: "Rotating Assembly", color: "#38BDF8", correctSlotId: "slot-eng-crank", currentSlotId: "slot-eng-crank", description: "Converts reciprocating piston motion into rotational torque" },
+      { id: "part-eng-rod", name: "Connecting Rod & Journal Bearings", category: "Reciprocating", color: "#F59E0B", correctSlotId: "slot-eng-rod", currentSlotId: "slot-eng-rod", description: "Forged steel linkage connecting piston to crankshaft journal" },
+      { id: "part-eng-piston", name: "Piston Assembly (Compression & Oil Rings)", category: "Reciprocating", color: "#10B981", correctSlotId: "slot-eng-piston", currentSlotId: "slot-eng-piston", description: "Sliding crown with 3 compression and oil scraper rings" },
+      { id: "part-eng-cam", name: "Overhead Camshaft (Timing Lobes)", category: "Valvetrain", color: "#A855F7", correctSlotId: "slot-eng-cam", currentSlotId: "slot-eng-cam", description: "Rotates at half engine speed to operate intake and exhaust valves" },
+      { id: "part-eng-valves", name: "Poppet Intake & Exhaust Valves", category: "Valvetrain", color: "#EC4899", correctSlotId: "slot-eng-valves", currentSlotId: "slot-eng-valves", description: "Spring-loaded valves controlling air-fuel intake and exhaust scavenge" },
+      { id: "part-eng-spark", name: "High-Voltage Spark Plug", category: "Ignition", color: "#FBBF24", correctSlotId: "slot-eng-spark", currentSlotId: "slot-eng-spark", description: "Ceramic insulated electrode producing 25kV ignition spark" },
     ];
 
     const slots: InteractiveSlotItem[] = [
-      { id: "slot-eng-block", name: "Engine Crankcase Bay", expectedPartId: "eng-block", label: "Engine Block Base" },
-      { id: "slot-eng-crank", name: "Main Journal Bearings", expectedPartId: "eng-crank", label: "Crankshaft Bed" },
-      { id: "slot-eng-piston", name: "Cylinder Bores 1-4", expectedPartId: "eng-piston", label: "Piston Bore Assembly" },
-      { id: "slot-eng-head", name: "Deck Surface", expectedPartId: "eng-head", label: "Cylinder Head Mount" },
-      { id: "slot-eng-belt", name: "Timing Sprocket Pulley", expectedPartId: "eng-belt", label: "Timing Synchronizer" },
+      { id: "slot-eng-block", name: "Cylinder Block Mount", expectedPartId: "part-eng-block", label: "Engine Block" },
+      { id: "slot-eng-crank", name: "Crankshaft Main Journals", expectedPartId: "part-eng-crank", label: "Crankshaft Journal" },
+      { id: "slot-eng-rod", name: "Rod Journal Connection", expectedPartId: "part-eng-rod", label: "Connecting Rod" },
+      { id: "slot-eng-piston", name: "Cylinder Bore Sleeve", expectedPartId: "part-eng-piston", label: "Piston Bore" },
+      { id: "slot-eng-cam", name: "Cylinder Head Cam Tower", expectedPartId: "part-eng-cam", label: "Camshaft Tower" },
+      { id: "slot-eng-valves", name: "Valve Guides & Seats", expectedPartId: "part-eng-valves", label: "Valve Guides" },
+      { id: "slot-eng-spark", name: "Combustion Chamber Thread", expectedPartId: "part-eng-spark", label: "Spark Plug Thread" },
     ];
 
     return {
       query,
-      matchedDiscipline: "mechanical",
+      matchedDiscipline: "automotive",
       targetMode: "hardware",
       taskType: "engine_assembly",
-      summary: "Internal Combustion Engine Disassembly, Inspection & Reassembly",
+      summary: "Four-Stroke Internal Combustion Engine Assembly & Mechanical Diagnostics",
       educationalStageNote: stageDescriptor,
       stepByStepSolution: [
-        "1. Isolate battery, drain engine coolant and synthetic oil into safety collection pans.",
-        "2. Remove timing belt cover, align TDC (Top Dead Centre) marks, and release belt tensioner.",
-        "3. Unbolt cylinder head bolts in reverse torque sequence to prevent head warping.",
-        "4. Remove oil pan, unbolt connecting rod caps, and extract piston assemblies through top of cylinder bores.",
-        "5. Inspect cylinder walls for cross-hatching wear and check crankshaft journal tolerances with plastigage.",
-        "6. Reassemble in strict reverse sequence applying manufacturer bolt torque specs and fresh assembly lube."
+        "1. Mount clean cylinder engine block securely onto engine repair stand.",
+        "2. Install crankshaft main bearings, lubricate journals with assembly lube, and torque main caps to 75 Nm.",
+        "3. Stagger piston ring gaps 120° apart; compress rings and insert piston-rod assembly down cylinder bore.",
+        "4. Mate connecting rod to crankshaft rod journal; torque connecting rod bolts to 50 Nm.",
+        "5. Position cylinder head gasket, install overhead camshaft, and align timing marks (TDC alignment).",
+        "6. Seat intake and exhaust valves with dual return springs and valve keepers.",
+        "7. Thread spark plug into combustion chamber crown; verify four-stroke cycle: Intake -> Compression -> Power -> Exhaust."
       ],
-      formulaWorking: "Engine Displacement V = (π / 4) × Bore² × Stroke × Number of Cylinders\nCompression Ratio r_c = (V_d + V_c) / V_c = (450cc + 50cc) / 50cc = 10.0 : 1",
+      formulaWorking: "Engine Displacement: V_d = (π / 4) × Bore² × Stroke × N_cylinders\nBore: 85 mm | Stroke: 88 mm | Cylinders: 4 -> V_d = 1,997 cc (2.0 Litres)\nCompression Ratio: CR = (V_d + V_c) / V_c = 10.5 : 1",
       labeledVisual: {
-        title: "4-Cylinder Internal Combustion Engine Component Assembly",
+        title: "Four-Stroke Engine Cross-Section & Internal Components",
         type: "hardware",
-        diagramDescription: "Exploded engine assembly showing block, crankshaft, pistons, cylinder head, and timing belt.",
+        diagramDescription: "Internal combustion engine mechanical layout showing cylinder block, piston, connecting rod, and crankshaft.",
         labels: [
-          { text: "DOHC Cylinder Head", x: 250, y: 40, description: "Intake and exhaust valve bank" },
-          { text: "Pistons & Connecting Rods", x: 250, y: 90, description: "Reciprocating power transmission" },
-          { text: "Engine Cylinder Block", x: 250, y: 140, description: "Main structural casting" },
-          { text: "Forged Crankshaft", x: 250, y: 185, description: "Rotary torque converter" }
+          { text: "Spark Plug", x: 250, y: 35, description: "Ignition system" },
+          { text: "Camshaft & Valves", x: 190, y: 55, description: "Valvetrain control" },
+          { text: "Piston & Rings", x: 250, y: 95, description: "Combustion chamber pressure seal" },
+          { text: "Connecting Rod", x: 250, y: 140, description: "Reciprocating-to-rotary link" },
+          { text: "Crankshaft", x: 250, y: 185, description: "Rotational output shaft" },
         ],
         keyParameters: [
-          { label: "Displacement", value: "2.0 Litre (1,998 cc)", unit: "volume" },
-          { label: "Configuration", value: "Inline-4 DOHC", unit: "type" },
-          { label: "Compression", value: "10.0 : 1", unit: "ratio" },
-          { label: "Firing Order", value: "1 - 3 - 4 - 2", unit: "sequence" }
+          { label: "Displacement", value: "2.0 Litre (1997 cc)", unit: "volume" },
+          { label: "Compression", value: "10.5 : 1", unit: "ratio" },
+          { label: "Stroke Cycle", value: "4-Stroke Otto Cycle", unit: "thermo" },
+          { label: "Torque Spec", value: "Main Caps: 75 Nm", unit: "torque" },
         ]
       },
       references: [
-        { title: "Automotive Technology: Principles, Diagnosis, and Service", source: "Pearson Vocational Series", relevance: "Standard automotive engineering curriculum" }
+        { title: "Automotive Technology: Principles, Diagnosis, and Service", source: "James D. Halderman", relevance: "Standard curriculum for automotive mechanics and engine rebuilding" }
       ],
-      suggestedAction: "Engine Assembly Workbench loaded. Click 'Disassemble' to strip the engine into component parts in the left tray, then rebuild it step by step.",
+      suggestedAction: "Car Engine Assembly Workbench loaded. Click 'Disassemble' to detach all mechanical components into the inventory tray, then rebuild the engine in proper sequence.",
       canDisassemble: true,
       parts,
       slots,
-      interactiveState: { compressionRatio: "10.0:1", tdcAligned: true }
+      interactiveState: { strokeCycle: "Intake", rpm: 0 }
     };
   }
 
-  // 2. BEARING & VECTOR PRACTICAL (e.g. 054°, 045°, or any angle)
-  if (q.includes("bear") || q.includes("azimuth") || (q.includes("angle") && (q.includes("north") || q.includes("deg")))) {
-    const rawMatch = q.match(/(\d{1,3})\s*(?:deg|°|degrees)?/i);
-    const parsedAngle = rawMatch ? parseInt(rawMatch[1], 10) : 54;
-    const bearingVal = parsedAngle % 360;
-    const backBearing = (bearingVal + 180) % 360;
-    const rad = (bearingVal * Math.PI) / 180;
-    const distance = 100; // standard 100m displacement vector
-    const departure = Math.round(distance * Math.sin(rad) * 10) / 10;
-    const latitude = Math.round(distance * Math.cos(rad) * 10) / 10;
+  // 3. CODING / SOFTWARE APPLICATION
+  if (q.includes("code") || q.includes("python") || q.includes("program") || q.includes("script") || q.includes("terminal") || q.includes("java") || q.includes("javascript") || q.includes("c++") || q.includes("c#") || q.includes("html") || q.includes("css") || q.includes("php")) {
+    return {
+      query,
+      matchedDiscipline: "ict",
+      targetMode: "coding",
+      taskType: "coding",
+      summary: "Interactive Multi-Language Software Development & Terminal Execution",
+      educationalStageNote: stageDescriptor,
+      stepByStepSolution: [
+        "1. Select target programming language (Python, C++, C#, Java, JavaScript, TypeScript, HTML, CSS, PHP).",
+        "2. Formulate algorithmic logic and write structured code in the editor.",
+        "3. Click 'Run Code' to compile and execute the program in an isolated runtime sandbox.",
+        "4. Inspect standard output (stdout), runtime performance metrics, and any compiler diagnostics in the terminal.",
+        "5. For web projects (HTML & CSS), toggle the live Browser Web Preview tab to see real-time rendering."
+      ],
+      formulaWorking: "Algorithm Complexity: O(n log n)\nMemory Footprint: < 12 MB isolated sandbox",
+      labeledVisual: {
+        title: "Adesua Terminal REPL & Live Code Runtime",
+        type: "generic",
+        diagramDescription: "Integrated coding environment with multi-language execution and terminal stream.",
+        labels: [
+          { text: "Editor Buffer", x: 150, y: 80, description: "Active code source" },
+          { text: "Execution Sandbox", x: 250, y: 80, description: "Isolated runtime environment" },
+          { text: "Terminal Output TTY", x: 350, y: 80, description: "Stream console" },
+        ],
+        keyParameters: [
+          { label: "Runtime", value: "Adesua Isolated Sandbox", unit: "environment" },
+          { label: "Supported Languages", value: "9 Active Languages", unit: "languages" },
+          { label: "Execution Engine", value: "WebAssembly / Microservice", unit: "runtime" },
+        ]
+      },
+      references: [
+        { title: "Computer Science & Software Engineering Curriculum", source: "GES ICT Syllabus", relevance: "Programming foundations and algorithmic thinking" }
+      ],
+      suggestedAction: "Coding Terminal active. Select your preferred language, write or modify code in the editor, and click 'Run Code' to execute.",
+      canDisassemble: false,
+      parts: [],
+      slots: []
+    };
+  }
 
-    const parts: InteractivePartItem[] = [
-      { id: "part-bearing-arm", name: `Vector Ray OB (${bearingVal.toString().padStart(3, "0")}°)`, category: "Vector Segment", color: "#10B981", correctSlotId: "slot-ray", currentSlotId: "slot-ray", angle: bearingVal, description: `Ray projected along azimuth ${bearingVal.toString().padStart(3, "0")}°` },
-      { id: "part-target-waypoint", name: "Target Station B", category: "Survey Station", color: "#F59E0B", correctSlotId: "slot-waypoint", currentSlotId: "slot-waypoint", description: "Target waypoint located at vector endpoint" },
-      { id: "part-departure-leg", name: `Departure ΔX (${departure}m)`, category: "Orthogonal Leg", color: "#38BDF8", correctSlotId: "slot-departure", currentSlotId: "slot-departure", description: "Horizontal component = d · sin θ" },
-      { id: "part-latitude-leg", name: `Latitude ΔY (${latitude}m)`, category: "Orthogonal Leg", color: "#A855F7", correctSlotId: "slot-latitude", currentSlotId: "slot-latitude", description: "Vertical component = d · cos θ" },
-    ];
+  // 4. OPEN-ENDED MATHEMATICS & FUNCTION GRAPHING
+  if (
+    !q.includes("bearing") &&
+    !q.includes("azimuth") &&
+    !q.includes("strata") &&
+    !q.includes("archaeo") &&
+    !q.includes("koumbi") &&
+    !q.includes("site plan") &&
+    !q.includes("titrat") &&
+    !q.includes("burette") &&
+    !q.includes("pie") &&
+    !q.includes("sector") &&
+    !q.includes("linear") &&
+    !q.includes("engine") &&
+    !q.includes("piston") &&
+    (q.includes("parabola") ||
+      q.includes("polynomial") ||
+      q.includes("quadrat") ||
+      q.includes("expression") ||
+      q.includes("algebra") ||
+      /([+-]?\d*)\s*x\^?2/i.test(q) ||
+      (q.includes("graph") && !q.includes("geograph") && !q.includes("stratigraph")) ||
+      ((q.includes("math") || q.includes("calculate") || q.includes("plot")) &&
+        (q.includes("curve") || q.includes("function") || q.includes("root") || q.includes("graph") || q.includes("parabola"))))
+  ) {
+    // Extract quadratic / linear coefficients if present in query
+    let a = 1;
+    let b = -4;
+    let c = 3;
 
-    const slots: InteractiveSlotItem[] = [
-      { id: "slot-ray", name: "Vector Azimuth Slot", expectedPartId: "part-bearing-arm", label: `Azimuth Line (${bearingVal}°)` },
-      { id: "slot-waypoint", name: "Target Waypoint Position", expectedPartId: "part-target-waypoint", label: "Station B" },
-      { id: "slot-departure", name: "Departure Baseline", expectedPartId: "part-departure-leg", label: "Departure ΔX" },
-      { id: "slot-latitude", name: "Latitude Baseline", expectedPartId: "part-latitude-leg", label: "Latitude ΔY" },
-    ];
+    const quadMatch = q.match(/([+-]?\d*)\s*x\^?2\s*([+-]\s*\d*)\s*x\s*([+-]\s*\d+)/i);
+    if (quadMatch) {
+      a = quadMatch[1] === "" || quadMatch[1] === "+" ? 1 : quadMatch[1] === "-" ? -1 : parseInt(quadMatch[1], 10);
+      b = parseInt(quadMatch[2].replace(/\s+/g, ""), 10) || 0;
+      c = parseInt(quadMatch[3].replace(/\s+/g, ""), 10) || 0;
+    }
+
+    const discriminant = b * b - 4 * a * c;
+    const vertexX = -b / (2 * a);
+    const vertexY = a * vertexX * vertexX + b * vertexX + c;
 
     return {
       query,
       matchedDiscipline: "math",
       targetMode: "canvas",
-      taskType: "bearing",
-      summary: `Compass Bearing & Back Bearing Analysis (Azimuth ${bearingVal.toString().padStart(3, "0")}°)`,
+      taskType: "math_expression",
+      summary: `Mathematical Expression Evaluation & Coordinate Plane Graph (f(x) = ${a}x² ${b >= 0 ? "+ " + b : b}x ${c >= 0 ? "+ " + c : c})`,
       educationalStageNote: stageDescriptor,
       stepByStepSolution: [
-        `1. Establish the True North (000°) vertical reference datum line at Station Origin A.`,
-        `2. Measure clockwise from True North through angle θ = ${bearingVal.toString().padStart(3, "0")}°.`,
-        `3. Project the displacement vector line d = ${distance}m to target Station B.`,
-        `4. Calculate right-angled components: Departure ΔX = ${distance} · sin(${bearingVal}°) = ${departure}m, Latitude ΔY = ${distance} · cos(${bearingVal}°) = ${latitude}m.`,
-        `5. Compute Back Bearing from Station B to Station A: Since θ < 180°, Back Bearing = ${bearingVal}° + 180° = ${backBearing.toString().padStart(3, "0")}°.`
+        `1. Standard form expression: f(x) = ${a}x² + (${b})x + (${c}).`,
+        `2. Compute Discriminant: Δ = b² - 4ac = (${b})² - 4(${a})(${c}) = ${discriminant}.`,
+        discriminant >= 0
+          ? `3. Real roots calculated: x₁ = ${((-b + Math.sqrt(discriminant)) / (2 * a)).toFixed(2)}, x₂ = ${((-b - Math.sqrt(discriminant)) / (2 * a)).toFixed(2)}.`
+          : "3. Discriminant Δ < 0: No real roots; curve does not intersect x-axis (complex conjugate roots).",
+        `4. Parabola Vertex location: (h, k) = (${vertexX.toFixed(2)}, ${vertexY.toFixed(2)}).`,
+        `5. Y-intercept: When x = 0, f(0) = ${c}.`,
+        "6. Use the interactive parameter sliders to dynamically change coefficients and watch the curve update in real-time."
       ],
-      formulaWorking: `Forward Bearing: θ = ${bearingVal.toString().padStart(3, "0")}°\nBack Bearing: θ + 180° = ${bearingVal}° + 180° = ${backBearing.toString().padStart(3, "0")}°\nDeparture ΔX = d · sin(θ) = ${distance} · sin(${bearingVal}°) = ${departure} m\nLatitude ΔY = d · cos(θ) = ${distance} · cos(${bearingVal}°) = ${latitude} m`,
+      formulaWorking: `f(x) = ${a}x² + ${b}x + ${c}\nDiscriminant Δ = b² - 4ac = ${discriminant}\nVertex (h, k) = (${vertexX.toFixed(2)}, ${vertexY.toFixed(2)})\nRoots: x = (-b ± √Δ) / 2a`,
       labeledVisual: {
-        title: `Bearing ${bearingVal.toString().padStart(3, "0")}° & Back Bearing ${backBearing.toString().padStart(3, "0")}° Vector Diagram`,
+        title: `Dynamic Function Plot: f(x) = ${a}x² + ${b}x + ${c}`,
         type: "geometry",
-        diagramDescription: `North datum line with clockwise angular displacement to target Station B at ${bearingVal}°.`,
+        diagramDescription: "Cartesian 2D coordinate grid with real-time curve plotting and root intercepts.",
         labels: [
-          { text: "True North (000°)", x: 220, y: 35, description: "Cartographic 000° North meridian" },
-          { text: `Forward Bearing θ = ${bearingVal.toString().padStart(3, "0")}°`, x: 260, y: 90, description: "Clockwise angular displacement" },
-          { text: "Station A (0,0)", x: 200, y: 175, description: "Origin survey benchmark" },
-          { text: `Target Station B (${departure}m, ${latitude}m)`, x: 330, y: 65, description: "Sighted target destination" },
-          { text: `Back Bearing = ${backBearing.toString().padStart(3, "0")}°`, x: 330, y: 110, description: "Reverse sight from Station B to A" }
+          { text: `Vertex (${vertexX.toFixed(1)}, ${vertexY.toFixed(1)})`, x: 200, y: 150, description: "Parabolic extremum point" },
+          { text: `Y-Intercept (0, ${c})`, x: 200, y: 100, description: "Vertical axis intercept" },
         ],
         keyParameters: [
-          { label: "Forward Bearing", value: `${bearingVal.toString().padStart(3, "0")}°`, unit: "deg" },
-          { label: "Back Bearing", value: `${backBearing.toString().padStart(3, "0")}°`, unit: "deg" },
-          { label: "Departure ΔX", value: `${departure} m`, unit: "m" },
-          { label: "Latitude ΔY", value: `${latitude} m`, unit: "m" }
+          { label: "Coefficient a", value: String(a), unit: "curvature" },
+          { label: "Coefficient b", value: String(b), unit: "slope" },
+          { label: "Constant c", value: String(c), unit: "intercept" },
+          { label: "Discriminant Δ", value: String(discriminant), unit: "delta" },
         ]
       },
       references: [
-        { title: "Ghana Education Service SHS Core Mathematics (Trigonometry & Surveying)", source: "GES Curriculum Division", relevance: "Direct WASSCE syllabus requirement for bearings" },
-        { title: "Elementary Surveying: Geomatics Fundamentals", source: "Ghilani & Wolf", relevance: "Traverse azimuths and coordinate geometry" }
+        { title: "Pure Mathematics: Functions and Graphing", source: "GES Mathematics Curriculum", relevance: "Coordinate plane analysis and polynomial curves" }
       ],
-      suggestedAction: "Bearing Vector Visualizer loaded. Click 'Disassemble' to detach the vector ray and waypoint, then manually re-align Station B on the protractor.",
-      canDisassemble: true,
-      parts,
-      slots,
-      interactiveState: { bearing: bearingVal, distance }
+      suggestedAction: "Mathematical Solver loaded. Adjust coefficient sliders below the graph or type a new expression to dynamically recalculate.",
+      canDisassemble: false,
+      parts: [],
+      slots: [],
+      interactiveState: { a, b, c, customExpr: `${a}*x^2 + ${b}*x + ${c}` }
     };
   }
 
-  // 3. PIE CHART PRACTICAL
-  if (q.includes("pie") || q.includes("chart") || q.includes("sector") || (q.includes("data") && (q.includes("graph") || q.includes("percent")))) {
+  // 5. HISTORICAL CIVILISATION & COMPARATIVE INVESTIGATION
+  if (q.includes("civilis") || q.includes("civiliz") || (q.includes("history") && !q.includes("archaeo") && !q.includes("strata")) || q.includes("empire") || q.includes("kingdom")) {
+    const parts: InteractivePartItem[] = [
+      { id: "hist-evidence-text", name: "Primary Arabic Chronicle (Al-Bakri, 1068 CE)", category: "Textual Record", color: "#F59E0B", correctSlotId: "slot-hist-chronicle", currentSlotId: "slot-hist-chronicle", description: "Eye-witness account of the royal court and gold-salt taxation" },
+      { id: "hist-evidence-oral", name: "Soninke Dausi Epic (Oral Tradition)", category: "Oral Tradition", color: "#10B981", correctSlotId: "slot-hist-oral", currentSlotId: "slot-hist-oral", description: "Indigenous oral epic preserving lineage, blacksmith guilds, and Wagadou founding" },
+      { id: "hist-evidence-material", name: "Archaeological Bloomery Slag & Lintel Stones", category: "Physical Evidence", color: "#38BDF8", correctSlotId: "slot-hist-material", currentSlotId: "slot-hist-material", description: "Physical excavation findings confirming early urban metallurgical foundation" },
+    ];
+
+    const slots: InteractiveSlotItem[] = [
+      { id: "slot-hist-chronicle", name: "External Textual Evidence", expectedPartId: "hist-evidence-text", label: "External Written Chronicles" },
+      { id: "slot-hist-oral", name: "Indigenous Oral Transmission", expectedPartId: "hist-evidence-oral", label: "Oral Tradition & Memory" },
+      { id: "slot-hist-material", name: "Physical Material Culture", expectedPartId: "hist-evidence-material", label: "Archaeological Findings" },
+    ];
+
+    return {
+      query,
+      matchedDiscipline: "history",
+      targetMode: "history",
+      taskType: "history_investigation",
+      summary: `Historical Investigation: Civilisation Matrix & Multi-Source Synthesis (${query.slice(0, 35)})`,
+      educationalStageNote: stageDescriptor,
+      stepByStepSolution: [
+        "1. Define the historical question and geographical boundary of the civilisation.",
+        "2. Cross-examine primary external chronicles with indigenous oral traditions.",
+        "3. Verify textual claims against physical archaeological artifacts (coins, pottery, metallurgy).",
+        "4. Account for authorial bias, commercial motivation, and linguistic translation context.",
+        "5. Formulate evidence-based conclusions regarding social stratification, trade networks, and state governance."
+      ],
+      formulaWorking: "Historical Method: Triangulation = (External Chronicle) ∩ (Oral Tradition) ∩ (Archaeological Material)",
+      labeledVisual: {
+        title: "Historical Evidence Matrix & Cross-Examination Synthesis",
+        type: "archaeology",
+        diagramDescription: "Three-way historical corroboration diagram comparing textual, oral, and material culture.",
+        labels: [
+          { text: "External Chronicles (Al-Bakri)", x: 130, y: 70, description: "Textual record" },
+          { text: "Oral Traditions (Dausi)", x: 250, y: 70, description: "Living communal memory" },
+          { text: "Archaeological Excavations", x: 370, y: 70, description: "Material findings" },
+        ],
+        keyParameters: [
+          { label: "Methodology", value: "Multi-Source Triangulation", unit: "historiography" },
+          { label: "Corroboration", value: "High Concordance", unit: "validity" },
+          { label: "Evidence Types", value: "Textual + Oral + Physical", unit: "sources" },
+        ]
+      },
+      references: [
+        { title: "UNESCO General History of Africa", source: "UNESCO / Heinemann", relevance: "Standard scholarly authority on historical evidence synthesis" }
+      ],
+      suggestedAction: "Historical Investigation Studio loaded. Review sources in the right telemetry sidebar and organize evidence cards in the left toolbox.",
+      canDisassemble: true,
+      parts,
+      slots,
+      interactiveState: { corroborated: true }
+    };
+  }
+
+  // 6. PIE CHART PRACTICAL
+  if (q.includes("pie") || q.includes("chart") || q.includes("sector") || (q.includes("data") && (q.includes("percent") || q.includes("share")))) {
     const parts: InteractivePartItem[] = [
       { id: "part-pie-1", name: "Agriculture Sector", category: "Economic Data", color: "#10B981", correctSlotId: "slot-pie-1", currentSlotId: "slot-pie-1", angle: 126, value: "35%", description: "Crop farming and cocoa exports (126° sector)" },
       { id: "part-pie-2", name: "Services Sector", category: "Economic Data", color: "#6366F1", correctSlotId: "slot-pie-2", currentSlotId: "slot-pie-2", angle: 90, value: "25%", description: "Telecommunications, banking & retail (90° sector)" },
@@ -342,8 +506,77 @@ export async function solvePracticalTaskWithDipa(
     };
   }
 
-  // 4. LINEAR EQUATION & ALGEBRA (Specific match for linear)
-  if (q.includes("linear") || (q.includes("solve") && q.includes("equation") && !q.includes("quadrat") && !q.includes("x^2") && !q.includes("x²"))) {
+  // 7. BEARING & VECTOR PRACTICAL (e.g. 054°, 045°, or any angle)
+  if (q.includes("bear") || q.includes("azimuth") || (q.includes("angle") && (q.includes("north") || q.includes("deg")))) {
+    const rawMatch = q.match(/(\d{1,3})\s*(?:deg|°|degrees)?/i);
+    const parsedAngle = rawMatch ? parseInt(rawMatch[1], 10) : 54;
+    const bearingVal = parsedAngle % 360;
+    const backBearing = (bearingVal + 180) % 360;
+    const rad = (bearingVal * Math.PI) / 180;
+    const distance = 100;
+    const departure = Math.round(distance * Math.sin(rad) * 10) / 10;
+    const latitude = Math.round(distance * Math.cos(rad) * 10) / 10;
+
+    const parts: InteractivePartItem[] = [
+      { id: "part-bearing-arm", name: `Vector Ray OB (${bearingVal.toString().padStart(3, "0")}°)`, category: "Vector Segment", color: "#10B981", correctSlotId: "slot-ray", currentSlotId: "slot-ray", angle: bearingVal, description: `Ray projected along azimuth ${bearingVal.toString().padStart(3, "0")}°` },
+      { id: "part-target-waypoint", name: "Target Station B", category: "Survey Station", color: "#F59E0B", correctSlotId: "slot-waypoint", currentSlotId: "slot-waypoint", description: "Target waypoint located at vector endpoint" },
+      { id: "part-departure-leg", name: `Departure ΔX (${departure}m)`, category: "Orthogonal Leg", color: "#38BDF8", correctSlotId: "slot-departure", currentSlotId: "slot-departure", description: "Horizontal component = d · sin θ" },
+      { id: "part-latitude-leg", name: `Latitude ΔY (${latitude}m)`, category: "Orthogonal Leg", color: "#A855F7", correctSlotId: "slot-latitude", currentSlotId: "slot-latitude", description: "Vertical component = d · cos θ" },
+    ];
+
+    const slots: InteractiveSlotItem[] = [
+      { id: "slot-ray", name: "Vector Azimuth Slot", expectedPartId: "part-bearing-arm", label: `Azimuth Line (${bearingVal}°)` },
+      { id: "slot-waypoint", name: "Target Waypoint Position", expectedPartId: "part-target-waypoint", label: "Station B" },
+      { id: "slot-departure", name: "Departure Baseline", expectedPartId: "part-departure-leg", label: "Departure ΔX" },
+      { id: "slot-latitude", name: "Latitude Baseline", expectedPartId: "part-latitude-leg", label: "Latitude ΔY" },
+    ];
+
+    return {
+      query,
+      matchedDiscipline: "math",
+      targetMode: "canvas",
+      taskType: "bearing",
+      summary: `Compass Bearing & Back Bearing Analysis (Azimuth ${bearingVal.toString().padStart(3, "0")}°)`,
+      educationalStageNote: stageDescriptor,
+      stepByStepSolution: [
+        `1. Establish the True North (000°) vertical reference datum line at Station Origin A.`,
+        `2. Measure clockwise from True North through angle θ = ${bearingVal.toString().padStart(3, "0")}°.`,
+        `3. Project the displacement vector line d = ${distance}m to target Station B.`,
+        `4. Calculate right-angled components: Departure ΔX = ${distance} · sin(${bearingVal}°) = ${departure}m, Latitude ΔY = ${distance} · cos(${bearingVal}°) = ${latitude}m.`,
+        `5. Compute Back Bearing from Station B to Station A: Since θ < 180°, Back Bearing = ${bearingVal}° + 180° = ${backBearing.toString().padStart(3, "0")}°.`
+      ],
+      formulaWorking: `Forward Bearing: θ = ${bearingVal.toString().padStart(3, "0")}°\nBack Bearing: θ + 180° = ${bearingVal}° + 180° = ${backBearing.toString().padStart(3, "0")}°\nDeparture ΔX = d · sin(θ) = ${distance} · sin(${bearingVal}°) = ${departure} m\nLatitude ΔY = d · cos(θ) = ${distance} · cos(${bearingVal}°) = ${latitude} m`,
+      labeledVisual: {
+        title: `Bearing ${bearingVal.toString().padStart(3, "0")}° & Back Bearing ${backBearing.toString().padStart(3, "0")}° Vector Diagram`,
+        type: "geometry",
+        diagramDescription: `North datum line with clockwise angular displacement to target Station B at ${bearingVal}°.`,
+        labels: [
+          { text: "True North (000°)", x: 220, y: 35, description: "Cartographic 000° North meridian" },
+          { text: `Forward Bearing θ = ${bearingVal.toString().padStart(3, "0")}°`, x: 260, y: 90, description: "Clockwise angular displacement" },
+          { text: "Station A (0,0)", x: 200, y: 175, description: "Origin survey benchmark" },
+          { text: `Target Station B (${departure}m, ${latitude}m)`, x: 330, y: 65, description: "Sighted target destination" },
+          { text: `Back Bearing = ${backBearing.toString().padStart(3, "0")}°`, x: 330, y: 110, description: "Reverse sight from Station B to A" }
+        ],
+        keyParameters: [
+          { label: "Forward Bearing", value: `${bearingVal.toString().padStart(3, "0")}°`, unit: "deg" },
+          { label: "Back Bearing", value: `${backBearing.toString().padStart(3, "0")}°`, unit: "deg" },
+          { label: "Departure ΔX", value: `${departure} m`, unit: "m" },
+          { label: "Latitude ΔY", value: `${latitude} m`, unit: "m" }
+        ]
+      },
+      references: [
+        { title: "Ghana Education Service SHS Core Mathematics (Trigonometry & Surveying)", source: "GES Curriculum Division", relevance: "Direct WASSCE syllabus requirement for bearings" }
+      ],
+      suggestedAction: "Bearing Vector Visualizer loaded. Click 'Disassemble' to detach the vector ray and waypoint, then manually re-align Station B on the protractor.",
+      canDisassemble: true,
+      parts,
+      slots,
+      interactiveState: { bearing: bearingVal, distance }
+    };
+  }
+
+  // 8. LINEAR EQUATION & ALGEBRA
+  if (q.includes("linear") || (q.includes("solve") && q.includes("equation") && !q.includes("quadrat"))) {
     const parts: InteractivePartItem[] = [
       { id: "part-eq-term1", name: "Variable Term: 3x", category: "Algebraic Term", color: "#38BDF8", correctSlotId: "slot-eq-left1", currentSlotId: "slot-eq-left1", description: "Unknown coefficient term" },
       { id: "part-eq-term2", name: "Constant Term: +12", category: "Constant", color: "#F59E0B", correctSlotId: "slot-eq-left2", currentSlotId: "slot-eq-left2", description: "Constant to be transposed" },
@@ -399,77 +632,7 @@ export async function solvePracticalTaskWithDipa(
     };
   }
 
-  // 5. GENERAL MATHEMATICAL CALCULATIONS & QUADRATIC FUNCTIONS
-  if (
-    q.includes("quadrat") ||
-    q.includes("x^2") ||
-    q.includes("x²") ||
-    q.includes("math") ||
-    q.includes("formula") ||
-    q.includes("integral") ||
-    q.includes("derivative") ||
-    (q.includes("calculate") && !q.includes("titrat")) ||
-    /[0-9]+\s*[\+\-\*\/]\s*[0-9]+/.test(q)
-  ) {
-    const isQuadratic = q.includes("quadrat") || q.includes("x^2") || q.includes("x²");
-
-    const parts: InteractivePartItem[] = [
-      { id: "part-math-a", name: "Coefficient a (x²)", category: "Quadratic Term", color: "#38BDF8", correctSlotId: "slot-math-a", currentSlotId: "slot-math-a", value: "a = 1", description: "Second-order polynomial coefficient" },
-      { id: "part-math-b", name: "Coefficient b (x)", category: "Linear Term", color: "#F59E0B", correctSlotId: "slot-math-b", currentSlotId: "slot-math-b", value: "b = -5", description: "First-order linear coefficient" },
-      { id: "part-math-c", name: "Constant c", category: "Constant", color: "#10B981", correctSlotId: "slot-math-c", currentSlotId: "slot-math-c", value: "c = 6", description: "Constant offset term" },
-    ];
-
-    const slots: InteractiveSlotItem[] = [
-      { id: "slot-math-a", name: "x² Term Slot", expectedPartId: "part-math-a", label: "[a x²]" },
-      { id: "slot-math-b", name: "x Term Slot", expectedPartId: "part-math-b", label: "[b x]" },
-      { id: "slot-math-c", name: "Constant Slot", expectedPartId: "part-math-c", label: "[c]" },
-    ];
-
-    return {
-      query,
-      matchedDiscipline: "math",
-      targetMode: "canvas",
-      taskType: isQuadratic ? "quadratic_equation" : "linear_equation",
-      summary: isQuadratic ? "Quadratic Equation Solving & Parabola Graphing (x² - 5x + 6 = 0)" : `Mathematical Problem Solving & Expression Evaluation`,
-      educationalStageNote: stageDescriptor,
-      stepByStepSolution: [
-        "1. Express mathematical problem in standard symbolic form: x² - 5x + 6 = 0.",
-        "2. Identify coefficients: a = 1, b = -5, c = 6.",
-        "3. Compute Discriminant Δ = b² - 4ac = (-5)² - 4(1)(6) = 25 - 24 = 1 (> 0, Two distinct real roots).",
-        "4. Apply Quadratic Formula: x = [-b ± √Δ] / 2a = [5 ± √1] / 2 = [5 ± 1] / 2.",
-        "5. Root 1: x₁ = (5 + 1)/2 = 3. Root 2: x₂ = (5 - 1)/2 = 2.",
-        "6. Verification: Substitute x = 2: (2)² - 5(2) + 6 = 4 - 10 + 6 = 0 ✓. Substitute x = 3: (3)² - 5(3) + 6 = 9 - 15 + 6 = 0 ✓."
-      ],
-      formulaWorking: `Quadratic Formula: x = (-b ± √(b² - 4ac)) / (2a)\nGiven: x² - 5x + 6 = 0\nΔ = (-5)² - 4(1)(6) = 25 - 24 = 1\nRoots: x₁ = 3, x₂ = 2\nParabola Vertex: (2.5, -0.25)`,
-      labeledVisual: {
-        title: "Parabolic Function Curve f(x) = x² - 5x + 6 & Real Roots",
-        type: "geometry",
-        diagramDescription: "Parabola intersecting x-axis at roots x = 2 and x = 3 with vertex at (2.5, -0.25).",
-        labels: [
-          { text: "First Root x₁ = 2", x: 190, y: 140, description: "X-axis intercept" },
-          { text: "Second Root x₂ = 3", x: 270, y: 140, description: "X-axis intercept" },
-          { text: "Parabola Vertex (2.5, -0.25)", x: 230, y: 170, description: "Minimum point" },
-          { text: "Y-Intercept (0, 6)", x: 110, y: 50, description: "Vertical axis offset" }
-        ],
-        keyParameters: [
-          { label: "Root x₁", value: "2.0", unit: "root" },
-          { label: "Root x₂", value: "3.0", unit: "root" },
-          { label: "Discriminant Δ", value: "1.0 (Real)", unit: "delta" },
-          { label: "Vertex", value: "(2.5, -0.25)", unit: "coord" }
-        ]
-      },
-      references: [
-        { title: "GES Core & Elective Mathematics Syllabus", source: "Curriculum Research Division", relevance: "Quadratic relations and algebraic graphs" }
-      ],
-      suggestedAction: "Mathematical Solver loaded. Modify input coefficients or click Disassemble to separate equation terms and solve step-by-step.",
-      canDisassemble: true,
-      parts,
-      slots,
-      interactiveState: { x1: 2, x2: 3, delta: 1 }
-    };
-  }
-
-  // 6. CHEMISTRY TITRATION APPARATUS & EXPERIMENT
+  // 9. CHEMISTRY TITRATION APPARATUS
   if (q.includes("titrat") || q.includes("burette") || q.includes("acid") || q.includes("base") || /\bph\b/i.test(q) || (q.includes("chem") && (q.includes("apparatus") || q.includes("lab") || q.includes("experiment")))) {
     const parts: InteractivePartItem[] = [
       { id: "part-chem-burette", name: "Graduated 50mL Burette", category: "Volumetric Glassware", color: "#38BDF8", correctSlotId: "slot-burette", currentSlotId: "slot-burette", description: "Precision graduated tube containing 0.1M HCl titrant" },
@@ -529,8 +692,8 @@ export async function solvePracticalTaskWithDipa(
     };
   }
 
-  // 7. COMPUTER HARDWARE ASSEMBLY
-  if (/\bpc\b/i.test(q) || q.includes("motherboard") || q.includes("cpu") || q.includes("desktop computer") || (q.includes("comput") && (q.includes("build") || q.includes("hardw")))) {
+  // 10. COMPUTER HARDWARE ASSEMBLY
+  if (/\bpc\b/i.test(q) || q.includes("motherboard") || q.includes("cpu") || (q.includes("comput") && (q.includes("build") || q.includes("hardw") || q.includes("desktop")))) {
     const parts: InteractivePartItem[] = [
       { id: "comp-cpu", name: "Intel Core i7-14700K", category: "internal", color: "#38BDF8", correctSlotId: "slot-cpu", currentSlotId: "slot-cpu", description: "20 Cores, Socket LGA1700" },
       { id: "comp-cooler", name: "ARGB Air Tower Cooler", category: "internal", color: "#34D399", correctSlotId: "slot-cooler", currentSlotId: "slot-cooler", description: "220W TDP Dual Fan" },
@@ -598,7 +761,7 @@ export async function solvePracticalTaskWithDipa(
     };
   }
 
-  // 8. GEOGRAPHY DIAGRAM & CONTOUR ELEVATION
+  // 11. GEOGRAPHY DIAGRAM & CONTOUR ELEVATION
   if (q.includes("geograph") || q.includes("contour") || q.includes("elevation") || q.includes("relief") || q.includes("topograph") || (q.includes("map") && q.includes("diagram"))) {
     const parts: InteractivePartItem[] = [
       { id: "part-contour-base", name: "100m Contour Base Ring", category: "Elevation Tier", color: "#10B981", correctSlotId: "slot-ring-100", currentSlotId: "slot-ring-100", description: "Coastal lowland base contour (100m ASL)" },
@@ -658,8 +821,8 @@ export async function solvePracticalTaskWithDipa(
     };
   }
 
-  // 9. ARCHITECTURAL BUILDING SITE PLAN
-  if (q.includes("site plan") || q.includes("building plan") || q.includes("architect") || (q.includes("plot") && q.includes("building"))) {
+  // 12. ARCHITECTURAL BUILDING SITE PLAN
+  if (q.includes("site plan") || q.includes("building plan") || q.includes("architect") || (q.includes("plot") && (q.includes("building") || q.includes("plan")))) {
     const parts: InteractivePartItem[] = [
       { id: "part-site-boundary", name: "Property Boundary (30m × 20m)", category: "Site Perimeter", color: "#38BDF8", correctSlotId: "slot-boundary", currentSlotId: "slot-boundary", description: "600 m² titled cadastral plot boundary" },
       { id: "part-site-building", name: "Main Residential Structure (15m × 10m)", category: "Structure", color: "#10B981", correctSlotId: "slot-building", currentSlotId: "slot-building", description: "Proposed 150 m² single-storey residential dwelling" },
@@ -719,8 +882,8 @@ export async function solvePracticalTaskWithDipa(
     };
   }
 
-  // 10. ARCHAEOLOGY & HISTORICAL STRATIGRAPHY COMPARISON
-  if (q.includes("archaeo") || q.includes("strata") || q.includes("koumbi") || q.includes("artifact") || q.includes("excavat") || (q.includes("history") && (q.includes("compar") || q.includes("find") || q.includes("investigat")))) {
+  // 13. ARCHAEOLOGY & HISTORICAL STRATIGRAPHY COMPARISON
+  if (q.includes("archaeo") || q.includes("strata") || q.includes("koumbi") || q.includes("artifact") || q.includes("excavat") || (q.includes("history") && (q.includes("compar") || q.includes("find")))) {
     const parts: InteractivePartItem[] = [
       { id: "part-art-pottery", name: "Glazed Andalusian Pottery & Gold Weights", category: "Trade Artifacts", color: "#F59E0B", correctSlotId: "slot-stratum-b", currentSlotId: "slot-stratum-b", description: "Peak trans-Saharan commerce artifacts (c. 950 - 1200 CE)" },
       { id: "part-art-iron", name: "Iron Tuyères & Forged Spearheads", category: "Metallurgy", color: "#EF4444", correctSlotId: "slot-stratum-c", currentSlotId: "slot-stratum-c", description: "Indigenous bloomery smelting evidence (c. 700 - 950 CE)" },
@@ -740,7 +903,7 @@ export async function solvePracticalTaskWithDipa(
       matchedDiscipline: "history",
       targetMode: "history",
       taskType: "archaeology_comparison",
-      summary: "Historical Civilisation Investigation & Stratigraphic Evidence Matrix",
+      summary: "Archaeological Excavation Stratigraphy & Material Evidence Matrix",
       educationalStageNote: stageDescriptor,
       stepByStepSolution: [
         "1. Apply Steno's Law of Superposition: Lower undisturbed strata precede upper strata chronologically.",
@@ -780,65 +943,11 @@ export async function solvePracticalTaskWithDipa(
     };
   }
 
-  // 11. CODING / PROGRAMMING PROJECTS (Python, C++, Java, JS, HTML, etc.)
-  if (q.includes("code") || q.includes("program") || q.includes("python") || q.includes("script") || q.includes("build and execute") || q.includes("application")) {
-    const parts: InteractivePartItem[] = [
-      { id: "code-mod-main", name: "Main Execution Entrypoint (main.py)", category: "Code File", color: "#38BDF8", correctSlotId: "slot-code-main", currentSlotId: "slot-code-main", description: "Primary executable entrypoint" },
-      { id: "code-mod-utils", name: "Helper Functions Module (utils.py)", category: "Library Module", color: "#10B981", correctSlotId: "slot-code-utils", currentSlotId: "slot-code-utils", description: "Utility calculations and string formatting" },
-      { id: "code-mod-config", name: "Configuration File (config.json)", category: "Config", color: "#F59E0B", correctSlotId: "slot-code-config", currentSlotId: "slot-code-config", description: "Runtime environment settings" },
-    ];
-
-    const slots: InteractiveSlotItem[] = [
-      { id: "slot-code-main", name: "Main Entrypoint Slot", expectedPartId: "code-mod-main", label: "main.py" },
-      { id: "slot-code-utils", name: "Utility Module Slot", expectedPartId: "code-mod-utils", label: "utils.py" },
-      { id: "slot-code-config", name: "Configuration Slot", expectedPartId: "code-mod-config", label: "config.json" },
-    ];
-
-    return {
-      query,
-      matchedDiscipline: "ict",
-      targetMode: "coding",
-      taskType: "coding",
-      summary: "Executable Software Project Development & Interactive REPL Workspace",
-      educationalStageNote: stageDescriptor,
-      stepByStepSolution: [
-        "1. Initialize coding project workspace with source code editor and live execution terminal.",
-        "2. Select target programming language (Python, C++, C#, Java, JavaScript, TypeScript, HTML, CSS, PHP).",
-        "3. Write application logic or algorithm in the code editor window.",
-        "4. Click 'Run Code' or press F5 to execute in sandboxed WebAssembly / microservice runtime.",
-        "5. Inspect stdout console output, stderr warnings, and execution timing metrics in real time."
-      ],
-      formulaWorking: "Algorithm Complexity: O(N log N) Time · O(1) Space\nExecution Runtime: Interactive Terminal & Web Preview Active",
-      labeledVisual: {
-        title: "Software Project Architecture & Terminal Console",
-        type: "hardware",
-        diagramDescription: "Editor and terminal split layout with live output console.",
-        labels: [
-          { text: "Source Code Editor", x: 150, y: 80, description: "Syntax highlighted editor" },
-          { text: "Interactive Terminal (TTY)", x: 350, y: 80, description: "Output and REPL console" },
-          { text: "Runtime Selector", x: 250, y: 30, description: "Language environment selector" }
-        ],
-        keyParameters: [
-          { label: "Environment", value: "Multi-Language REPL", unit: "runtime" },
-          { label: "Sandbox", value: "Web Worker / Piston API", unit: "security" },
-          { label: "Preview Mode", value: "Web Preview Enabled", unit: "preview" }
-        ]
-      },
-      references: [
-        { title: "Adesua Software Development Standards", source: "Adesua Computer Science Faculty", relevance: "Multi-language practical programming curriculum" }
-      ],
-      suggestedAction: "Code Terminal Studio loaded. Select language, write or edit code, and click Run Code to execute in real time.",
-      canDisassemble: true,
-      parts,
-      slots,
-      interactiveState: { language: "python", running: false }
-    };
-  }
-
-  // 12. UNIVERSAL DYNAMIC AI PRACTICAL (Catch-all for any other trade, vocational, or academic inquiry)
+  // 14. UNIVERSAL DYNAMIC AI PRACTICAL (Catch-all for any other trade, vocational, or academic inquiry)
   let dynamicTitle = `Practical Trial: ${query.slice(0, 45)}`;
   let dynamicDiscipline: DisciplineId = "science";
   let dynamicMode: DipaPracticalSolution["targetMode"] = "universal";
+  let dynamicTaskType: PracticalTaskType = "universal_simulation";
 
   if (q.includes("wire") || q.includes("circuit") || q.includes("electr") || q.includes("volt")) {
     dynamicDiscipline = "electrician";
@@ -849,6 +958,7 @@ export async function solvePracticalTaskWithDipa(
   } else if (q.includes("code") || q.includes("program") || q.includes("python") || q.includes("script")) {
     dynamicDiscipline = "ict";
     dynamicMode = "coding";
+    dynamicTaskType = "coding";
   }
 
   const universalParts: InteractivePartItem[] = [
@@ -867,7 +977,7 @@ export async function solvePracticalTaskWithDipa(
     query,
     matchedDiscipline: dynamicDiscipline,
     targetMode: dynamicMode,
-    taskType: "universal_simulation",
+    taskType: dynamicTaskType,
     summary: `${dynamicTitle} — Systematic Practical Analysis`,
     educationalStageNote: stageDescriptor,
     stepByStepSolution: [

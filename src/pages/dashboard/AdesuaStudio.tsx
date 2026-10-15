@@ -98,10 +98,10 @@ export const AdesuaStudio: React.FC = () => {
   };
 
   // Execute universal practical query from user
-  const handleExecutePractical = async (queryText: string, imagePreviewUrl?: string | null) => {
+  const handleExecutePractical = async (queryText: string, attachedImage?: string) => {
     setIsLoadingPractical(true);
     try {
-      const res = await solvePracticalTaskWithDipa(queryText, selectedLevel, imagePreviewUrl);
+      const res = await solvePracticalTaskWithDipa(queryText, selectedLevel, attachedImage);
       setSolution(res);
       setSelectedDisciplineId(res.matchedDiscipline);
       setActiveModuleId(res.targetMode as ConsoleModuleId);
@@ -198,7 +198,7 @@ export const AdesuaStudio: React.FC = () => {
           availableDisciplines={disciplinesList}
         />
 
-        {/* 2. Compact Universal Practical Input Field */}
+        {/* 2. Compact Universal Practical Input Field (Replaces old Dipa AI section) */}
         <UniversalCommandBar
           onExecutePractical={handleExecutePractical}
           isLoading={isLoadingPractical}
@@ -360,13 +360,14 @@ export const AdesuaStudio: React.FC = () => {
             </button>
           )}
 
-          {/* B. CENTRAL PRACTICAL WORKSPACE */}
+          {/* B. CENTRAL PRACTICAL WORKSPACE (Largest & Most Important Display) */}
           <main className="flex-1 min-w-0 flex flex-col bg-[#07090E] relative overflow-hidden">
             {solution ? (
               <UniversalPracticalWorkspace
                 solution={solution}
                 selectedPartId={selectedPart?.id}
                 onSelectPart={setSelectedPart}
+                onExecutePrompt={handleExecutePractical}
                 isLightMode={isLightMode}
               />
             ) : (
@@ -446,7 +447,7 @@ export const AdesuaStudio: React.FC = () => {
                   </div>
                 )}
 
-                {/* Key Parameter Readouts */}
+                {/* Key Parameter Readouts (Aerial Control style grid) */}
                 {solution?.labeledVisual?.keyParameters && (
                   <div className="space-y-2">
                     <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400 block">
