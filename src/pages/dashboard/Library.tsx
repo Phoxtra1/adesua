@@ -403,7 +403,7 @@ export default function UserLibrary() {
             );
           })}
 
-          {/* New Code Practice Card placed after Professionals */}
+          {/* ICT MasterClass Software Engineering & Code Knowledge Base Card */}
           <button
             onClick={() => {
               if (!hasAccess("basic")) {
@@ -419,17 +419,17 @@ export default function UserLibrary() {
                 <Code2 className="h-5 w-5" />
               </div>
               <Badge className="bg-purple-200/80 text-[#5B3E96] border-none text-[10px] font-bold">
-                ✨ INTERACTIVE STUDIO
+                ✨ ICT MASTERCLASS
               </Badge>
             </div>
             <h3 className="font-serif text-base font-bold text-slate-900 group-hover:text-[#5B3E96]">
-              Code Practice
+              Software Engineering & Code Curriculum
             </h3>
             <p className="mt-1 text-xs text-muted-foreground">
-              Interactive coding & web development environment
+              Comprehensive theory, syntax guides, architectures & coding concepts across all programming languages
             </p>
             <p className="mt-3 text-[11px] font-bold text-[#5B3E96]">
-              Powered by Amineva Global →
+              Explore Language Guides & Concepts →
             </p>
           </button>
         </div>

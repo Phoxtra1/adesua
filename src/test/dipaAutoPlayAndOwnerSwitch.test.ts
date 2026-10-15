@@ -1,8 +1,8 @@
-import { describe, it, expect, beforeEach } from "bun:test";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { useApp } from "../lib/store";
 import { useDipaVoice } from "../lib/useDipaVoice";
 
-// Mock localStorage if running under Node/Bun test environment without DOM
+// Mock localStorage if running under test environment without DOM
 if (typeof globalThis.localStorage === "undefined") {
   const store = new Map<string, string>();
   (globalThis as any).localStorage = {
@@ -41,7 +41,6 @@ describe("Dipa Player Auto-Play & Multi-User Sign-In Owner Acceptance", () => {
       useDipaVoice.setState({ isPlaying: false, isPaused: false });
 
       // 3. Reader moves to next chapter (chapter 1 -> chapter 2)
-      // Simulating what happens in BookReader / LearnerReader when reader moves to next page
       const voiceState = useDipaVoice.getState();
       if (voiceState.activeContent) {
         voiceState.startListening({
@@ -60,8 +59,7 @@ describe("Dipa Player Auto-Play & Multi-User Sign-In Owner Acceptance", () => {
   });
 
   describe("Owner Access Alert Confirmation", () => {
-    it("prompts original account owner when signing in with their ID+PIN during active session and aborts if declined", async () => {
-      // Setup active user (User A - Owner)
+    it("prompts original account owner when a third party attempts sign in and aborts if declined", async () => {
       const userA = {
         id: "user_a_id",
         adesuaId: "AS-AMN-1001",
@@ -81,6 +79,8 @@ describe("Dipa Player Auto-Play & Multi-User Sign-In Owner Acceptance", () => {
         careerInterests: [],
         documents: [],
         verificationHistory: [],
+        primaryDeviceId: "owner_laptop_001",
+        trustedDeviceIds: ["owner_laptop_001"],
       };
 
       useApp.setState({
@@ -102,8 +102,10 @@ describe("Dipa Player Auto-Play & Multi-User Sign-In Owner Acceptance", () => {
         },
       };
 
-      // Someone tries to sign in with User A's ID + PIN while User A's session is active
-      const res = await useApp.getState().signInWithAdesuaId(userA.adesuaId, userA.pin);
+      // Third-party (friend/brother on their own device) tries to sign in with User A's ID + PIN
+      const res = await useApp.getState().signInWithAdesuaId(userA.adesuaId, userA.pin, {
+        deviceId: "friends_phone_999",
+      });
 
       expect(confirmCalled).toBe(true);
       expect(promptMessage).toContain("Account Access Confirmation");
@@ -131,6 +133,8 @@ describe("Dipa Player Auto-Play & Multi-User Sign-In Owner Acceptance", () => {
         careerInterests: [],
         documents: [],
         verificationHistory: [],
+        primaryDeviceId: "owner_laptop_001",
+        trustedDeviceIds: ["owner_laptop_001"],
       };
 
       useApp.setState({
@@ -139,15 +143,116 @@ describe("Dipa Player Auto-Play & Multi-User Sign-In Owner Acceptance", () => {
       });
 
       // Mock window.confirm to simulate CONFIRMED by owner
+      let confirmCalled = false;
       (globalThis as any).window = {
         ...(globalThis as any).window,
         setTimeout: globalThis.setTimeout,
         clearTimeout: globalThis.clearTimeout,
-        confirm: () => true, // Owner confirms/accepts!
+        confirm: () => {
+          confirmCalled = true;
+          return true; // Owner confirms/accepts!
+        },
       };
 
-      const res = await useApp.getState().signInWithAdesuaId(userA.adesuaId, userA.pin);
+      const res = await useApp.getState().signInWithAdesuaId(userA.adesuaId, userA.pin, {
+        deviceId: "friends_phone_999",
+      });
 
+      expect(confirmCalled).toBe(true);
+      expect(res.ok).toBe(true);
+      expect(useApp.getState().currentUserId).toBe(userA.id);
+    });
+
+    it("does NOT prompt owner when unlocking idle screen saver", async () => {
+      const userA = {
+        id: "user_a_id",
+        adesuaId: "AS-AMN-1001",
+        name: "Kwame Owner",
+        pin: "111111",
+        institution: "Amineva",
+        level: "SHS" as const,
+        accountType: "individual" as const,
+        status: "approved" as const,
+        createdAt: new Date().toISOString(),
+        lastSeen: new Date().toISOString(),
+        plan: "free" as const,
+        online: true,
+        skills: [],
+        goals: [],
+        careerInterests: [],
+        documents: [],
+        verificationHistory: [],
+        primaryDeviceId: "owner_laptop_001",
+        trustedDeviceIds: ["owner_laptop_001"],
+      };
+
+      useApp.setState({
+        currentUserId: userA.id,
+        users: [userA],
+      });
+
+      let confirmCalled = false;
+      (globalThis as any).window = {
+        ...(globalThis as any).window,
+        confirm: () => {
+          confirmCalled = true;
+          return true;
+        },
+      };
+
+      // Owner unlocking screen saver with their PIN
+      const res = await useApp.getState().signInWithAdesuaId(userA.adesuaId, userA.pin, {
+        isUnlock: true,
+      });
+
+      expect(confirmCalled).toBe(false);
+      expect(res.ok).toBe(true);
+      expect(useApp.getState().currentUserId).toBe(userA.id);
+    });
+
+    it("does NOT prompt owner when signing in on their recognized trusted device", async () => {
+      const userA = {
+        id: "user_a_id",
+        adesuaId: "AS-AMN-1001",
+        name: "Kwame Owner",
+        pin: "111111",
+        institution: "Amineva",
+        level: "SHS" as const,
+        accountType: "individual" as const,
+        status: "approved" as const,
+        createdAt: new Date().toISOString(),
+        lastSeen: new Date().toISOString(),
+        plan: "free" as const,
+        online: false,
+        skills: [],
+        goals: [],
+        careerInterests: [],
+        documents: [],
+        verificationHistory: [],
+        primaryDeviceId: "owner_laptop_001",
+        trustedDeviceIds: ["owner_laptop_001"],
+      };
+
+      useApp.setState({
+        currentUserId: null,
+        users: [userA],
+      });
+
+      let confirmCalled = false;
+      (globalThis as any).window = {
+        ...(globalThis as any).window,
+        confirm: () => {
+          confirmCalled = true;
+          return true;
+        },
+      };
+
+      // Owner signing in on their recognized primary device
+      const res = await useApp.getState().signInWithAdesuaId(userA.adesuaId, userA.pin, {
+        deviceId: "owner_laptop_001",
+      });
+
+      expect(confirmCalled).toBe(false);
       expect(res.ok).toBe(true);
       expect(useApp.getState().currentUserId).toBe(userA.id);
     });

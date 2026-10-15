@@ -345,6 +345,20 @@ function writeDemoVideoPrefs(p: DemoVideoPrefs) {
   } catch (e) { /* ignore */ }
 }
 
+export function getOrCreateDeviceId(): string {
+  if (typeof window === "undefined" || !window.localStorage) return "device_primary";
+  try {
+    let id = localStorage.getItem("adesua_device_id");
+    if (!id) {
+      id = "dev_" + Math.random().toString(36).substring(2, 9) + Date.now().toString(36);
+      localStorage.setItem("adesua_device_id", id);
+    }
+    return id;
+  } catch {
+    return "dev_primary";
+  }
+}
+
 const TEST_MODE_KEY = "adesua-test-mode";
 function readTestModeRaw(): string | null {
   try {
@@ -1275,6 +1289,7 @@ interface State {
   signInWithAdesuaId: (
     adesuaId: string,
     pin: string,
+    options?: { isUnlock?: boolean; deviceId?: string; isThirdParty?: boolean },
   ) => Promise<{ ok: boolean; error?: string }>;
   resetPinWithRecoveryId: (
     recoveryId: string,
@@ -2192,7 +2207,7 @@ export const useApp = create<State>()((set, get) => ({
     return { ok: true, adesuaId, recoveryId, isOffline: !registeredOnServer };
   },
 
-  signInWithAdesuaId: async (adesuaIdInput, pin) => {
+  signInWithAdesuaId: async (adesuaIdInput, pin, options) => {
     const rawInput = adesuaIdInput ? adesuaIdInput.trim() : "";
     if (!rawInput) return { ok: false, error: "Please enter your Adesua ID." };
     if (!isValidPin(pin)) return { ok: false, error: "PIN must be 6 numeric digits." };
@@ -2229,19 +2244,37 @@ export const useApp = create<State>()((set, get) => ({
       }
     } catch {}
 
+    const storeUser = get().users.find(
+      (u) =>
+        u.adesuaId &&
+        (normalizeAdesuaId(u.adesuaId) === clean ||
+          u.adesuaId.trim().toUpperCase() === rawInput.toUpperCase() ||
+          u.adesuaId.replace(/[^a-zA-Z0-9]/g, "").toUpperCase() === clean.replace(/[^a-zA-Z0-9]/g, ""))
+    ) || readCache().users.find(
+      (u) =>
+        u.adesuaId &&
+        (normalizeAdesuaId(u.adesuaId) === clean ||
+          u.adesuaId.trim().toUpperCase() === rawInput.toUpperCase() ||
+          u.adesuaId.replace(/[^a-zA-Z0-9]/g, "").toUpperCase() === clean.replace(/[^a-zA-Z0-9]/g, ""))
+    );
+    const storePin = storeUser?.pin;
+    const storePinHash = (storeUser as any)?.pinHash || (storeUser as any)?.pin_hash;
+
     const isLocalPinValid = Boolean(
       (storedPinHash && storedPinHash === enteredHash) ||
       (legacyPlainPin && legacyPlainPin === pin) ||
       (snapshotPinHash && snapshotPinHash === enteredHash) ||
-      (snapshotPin && snapshotPin === pin)
+      (snapshotPin && snapshotPin === pin) ||
+      (storePin && storePin === pin) ||
+      (storePinHash && storePinHash === enteredHash)
     );
 
-    let verified = false;
+    let verified = isLocalPinValid;
     let appwriteDoc: any = null;
 
     const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
 
-    if (!isOffline) {
+    if (!verified && !isOffline) {
       // 1. Check Appwrite profile document across multiple candidate ID queries
       const idQueries = Array.from(
         new Set([
@@ -2413,23 +2446,44 @@ export const useApp = create<State>()((set, get) => ({
       return { ok: false, error: "Adesua ID or PIN is incorrect." };
     }
 
-    // Alert confirmation from the original account owner when a user's ID+PIN is used while an active session exists for that account
-    const currentUid = get().currentUserId;
-    if (currentUid && foundUser) {
-      const activeUser = get().currentUser() || get().users.find((u) => u.id === currentUid);
-      const isActiveUserSame =
-        activeUser &&
-        (activeUser.id === foundUser.id ||
-          (activeUser.adesuaId &&
-            foundUser.adesuaId &&
-            normalizeAdesuaId(activeUser.adesuaId) === normalizeAdesuaId(foundUser.adesuaId)));
+    // Security check: Only require owner acceptance when a THIRD-PARTY (different/untrusted device)
+    // attempts to sign in into the owner's account.
+    // Idle workspace unlocks (options?.isUnlock) or logins on the owner's recognized device NEVER prompt!
+    if (!options?.isUnlock) {
+      const clientDeviceId = options?.deviceId || getOrCreateDeviceId();
+      const storedPrimaryDevice =
+        foundUser.primaryDeviceId ||
+        (typeof window !== "undefined"
+          ? localStorage.getItem(`adesua_primary_device_${foundUser.id}`) || undefined
+          : undefined);
 
-      if (isActiveUserSame) {
-        const ownerLabel = activeUser?.name
-          ? `${activeUser.name} (${activeUser.adesuaId || activeUser.id})`
-          : activeUser?.adesuaId || activeUser?.id || "Account Owner";
+      if (!foundUser.primaryDeviceId && !storedPrimaryDevice) {
+        // First device recognized for this account - establish as primary owner device
+        foundUser.primaryDeviceId = clientDeviceId;
+        foundUser.trustedDeviceIds = [clientDeviceId];
+        try {
+          if (typeof window !== "undefined") {
+            localStorage.setItem(`adesua_primary_device_${foundUser.id}`, clientDeviceId);
+          }
+        } catch (e) { /* ignore */ }
+      }
 
-        const confirmMsg = `Account Access Confirmation:\n\nAnother access attempt for your account (${ownerLabel}) was initiated.\n\nDo you confirm and authorise this sign-in access?`;
+      const isRecognizedDevice =
+        clientDeviceId === foundUser.primaryDeviceId ||
+        clientDeviceId === storedPrimaryDevice ||
+        Boolean(foundUser.trustedDeviceIds && foundUser.trustedDeviceIds.includes(clientDeviceId));
+
+      // Third-party access condition: explicitly marked as third-party OR comes from an untrusted device
+      const isThirdPartyAttempt =
+        options?.isThirdParty === true ||
+        (!isRecognizedDevice && Boolean(storedPrimaryDevice || foundUser.primaryDeviceId));
+
+      if (isThirdPartyAttempt) {
+        const ownerLabel = foundUser.name
+          ? `${foundUser.name} (${foundUser.adesuaId || foundUser.id})`
+          : foundUser.adesuaId || foundUser.id || "Account Owner";
+
+        const confirmMsg = `Account Access Confirmation:\n\nAnother access attempt for your account (${ownerLabel}) was initiated from a third-party device.\n\nDo you confirm and authorise this sign-in access?`;
 
         let accepted = true;
         if (typeof window !== "undefined" && typeof window.confirm === "function") {
@@ -2441,6 +2495,12 @@ export const useApp = create<State>()((set, get) => ({
             ok: false,
             error: "Sign-in request declined by account owner.",
           };
+        }
+
+        // Add this authorized third-party device to trusted list
+        if (!foundUser.trustedDeviceIds) foundUser.trustedDeviceIds = [];
+        if (!foundUser.trustedDeviceIds.includes(clientDeviceId)) {
+          foundUser.trustedDeviceIds.push(clientDeviceId);
         }
       }
     }

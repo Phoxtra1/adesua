@@ -1,18 +1,36 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { UserLayout } from "./UserLayout";
 import { useEntitlement } from "@/hooks/useEntitlement";
 import { CODE_PRACTICE_CATALOG, type Technology, type PracticeLesson } from "@/lib/codePracticeData";
 import { useCodePractice } from "@/lib/codePracticeStore";
-import { executeCode, type ExecutionResult } from "@/lib/codeExecutionEngine";
 import { LanguageSelector } from "@/components/code-practice/LanguageSelector";
 import { CodeCampRoadmap } from "@/components/code-practice/CodeCampRoadmap";
-import { CodeEditor } from "@/components/code-practice/CodeEditor";
-import { OutputPanel } from "@/components/code-practice/OutputPanel";
-import { LessonPanel } from "@/components/code-practice/LessonPanel";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Play, Lock, Compass, LayoutGrid } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Lock,
+  Compass,
+  LayoutGrid,
+  Terminal,
+  Sparkles,
+  Copy,
+  Check,
+  CheckCircle2,
+  FileCode,
+  Code2,
+  Cpu,
+  Layers,
+  AlertTriangle,
+  Lightbulb,
+  Search,
+  ExternalLink,
+  ChevronRight,
+  ShieldCheck,
+} from "lucide-react";
 import { toast } from "sonner";
 
 export default function CodePracticePage() {
@@ -22,23 +40,13 @@ export default function CodePracticePage() {
 
   const activeTechId = useCodePractice((s) => s.activeTechId);
   const activeLessonId = useCodePractice((s) => s.activeLessonId);
-  const activeStep = useCodePractice((s) => s.activeStep);
-  const userCodeMap = useCodePractice((s) => s.userCode);
-  const completedChallenges = useCodePractice((s) => s.completedChallenges);
-
   const setActiveTech = useCodePractice((s) => s.setActiveTech);
   const setActiveLesson = useCodePractice((s) => s.setActiveLesson);
-  const setActiveStep = useCodePractice((s) => s.setActiveStep);
-  const setCode = useCodePractice((s) => s.setCode);
-  const resetCode = useCodePractice((s) => s.resetCode);
-  const completeChallenge = useCodePractice((s) => s.completeChallenge);
 
-  const [viewMode, setViewMode] = useState<"catalog" | "roadmap" | "workspace">("catalog");
-  const [isRunning, setIsRunning] = useState(false);
-  const [executionResult, setExecutionResult] = useState<ExecutionResult | null>(null);
-
-  // Mobile Workspace Tab ("learn" | "code" | "result")
-  const [mobileTab, setMobileTab] = useState<"learn" | "code" | "result">("learn");
+  const [viewMode, setViewMode] = useState<"catalog" | "roadmap" | "study">("catalog");
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [lessonSearchQuery, setLessonSearchQuery] = useState("");
+  const [activeTab, setActiveTab] = useState<"theory" | "blueprint" | "applications" | "pitfalls">("theory");
 
   // Sync route params if present
   useEffect(() => {
@@ -46,72 +54,49 @@ export default function CodePracticePage() {
       const match = CODE_PRACTICE_CATALOG.find((t) => t.id === params.lang);
       if (match) {
         setActiveTech(match.id);
-        setViewMode("roadmap");
+        setViewMode("study");
       }
     }
-  }, [params.lang]);
+  }, [params.lang, setActiveTech]);
 
-  const currentTech = CODE_PRACTICE_CATALOG.find((t) => t.id === activeTechId) || CODE_PRACTICE_CATALOG[0];
-  const currentLesson =
-    currentTech.lessons.find((l) => l.id === activeLessonId) || currentTech.lessons[0];
+  const currentTech = useMemo(
+    () => CODE_PRACTICE_CATALOG.find((t) => t.id === activeTechId) || CODE_PRACTICE_CATALOG[0],
+    [activeTechId]
+  );
 
-  const currentCode =
-    userCodeMap[currentLesson.id] !== undefined
-      ? userCodeMap[currentLesson.id]
-      : currentLesson.steps.starterCode;
+  const currentLesson = useMemo(
+    () => currentTech.lessons.find((l) => l.id === activeLessonId) || currentTech.lessons[0],
+    [currentTech, activeLessonId]
+  );
 
-  // Real safe execution handler
-  const handleRunCode = async () => {
-    setIsRunning(true);
-    try {
-      const res = await executeCode(currentTech.id, currentCode);
-      setExecutionResult(res);
-      if (res.success) {
-        toast.success("Code executed successfully!");
-      } else {
-        toast.error("Execution returned an error. Check the output panel.");
-      }
-    } catch (e: any) {
-      toast.error("Execution failed: " + (e?.message || "Unknown error"));
-    } finally {
-      setIsRunning(false);
-      // On mobile, switch to result tab automatically after running
-      setMobileTab("result");
-    }
+  const filteredLessons = useMemo(() => {
+    if (!lessonSearchQuery.trim()) return currentTech.lessons;
+    const q = lessonSearchQuery.toLowerCase();
+    return currentTech.lessons.filter(
+      (l) =>
+        l.lessonTitle.toLowerCase().includes(q) ||
+        l.moduleTitle.toLowerCase().includes(q) ||
+        l.description.toLowerCase().includes(q) ||
+        l.steps.title.toLowerCase().includes(q)
+    );
+  }, [currentTech.lessons, lessonSearchQuery]);
+
+  const currentIndex = currentTech.lessons.findIndex((l) => l.id === currentLesson.id);
+  const prevLesson = currentIndex > 0 ? currentTech.lessons[currentIndex - 1] : null;
+  const nextLesson = currentIndex < currentTech.lessons.length - 1 ? currentTech.lessons[currentIndex + 1] : null;
+
+  const handleCopyCode = (text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedCode(true);
+    toast.success("Code blueprint copied to clipboard!");
+    setTimeout(() => setCopiedCode(false), 2000);
   };
 
-  // Validate challenge solution
-  const handleValidateChallenge = async () => {
-    setIsRunning(true);
-    try {
-      const res = await executeCode(currentTech.id, currentCode);
-      setExecutionResult(res);
-
-      const expected = currentLesson.steps.expectedOutput;
-      const regexStr = currentLesson.steps.validationRegex;
-
-      let passed = false;
-      if (regexStr) {
-        const re = new RegExp(regexStr, "i");
-        passed = re.test(res.stdout) || re.test(currentCode);
-      } else if (expected) {
-        passed = res.stdout.toLowerCase().includes(expected.toLowerCase());
-      } else {
-        passed = res.success && res.stdout.trim().length > 0;
-      }
-
-      if (passed) {
-        completeChallenge(currentLesson.id);
-        toast.success("🎉 Challenge Passed! Excellent work.");
-      } else {
-        toast.error("Challenge not passed yet. Modify your code and try again.");
-      }
-    } catch {
-      toast.error("Failed to evaluate challenge.");
-    } finally {
-      setIsRunning(false);
-      setMobileTab("result");
-    }
+  const handleLaunchInPracticalStudio = (lessonToLaunch?: PracticeLesson) => {
+    const target = lessonToLaunch || currentLesson;
+    const promptText = `Write, execute, and test a ${currentTech.name} program: ${target.lessonTitle}. Exercise: ${target.steps.challengeInstruction}`;
+    navigate(`/practical?module=coding&lang=${encodeURIComponent(currentTech.id)}&prompt=${encodeURIComponent(promptText)}`);
+    toast.success("Redirecting to Adesua Practical Studio Coding Console...");
   };
 
   // Enforce Access Control check
@@ -119,15 +104,18 @@ export default function CodePracticePage() {
     return (
       <UserLayout activeKey="library">
         <div className="flex flex-col items-center justify-center min-h-[60vh] p-6 text-center max-w-md mx-auto space-y-4">
-          <div className="h-16 w-16 rounded-full bg-purple-100 text-[#5B3E96] flex items-center justify-center">
+          <div className="h-16 w-16 rounded-full bg-purple-100 text-[#5B3E96] flex items-center justify-center shadow-xs">
             <Lock className="h-8 w-8" />
           </div>
-          <h1 className="text-2xl font-bold font-serif text-slate-900">Adesua Code Practice</h1>
+          <h1 className="text-2xl font-bold font-serif text-slate-900">
+            ICT MasterClass — Software Engineering
+          </h1>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Code Practice is an exclusive feature included in the <strong className="text-[#5B3E96]">Basic Plan</strong>. Upgrade your subscription to access practical programming environments.
+            The Software Engineering & Code Knowledge Base is an exclusive feature included in the{" "}
+            <strong className="text-[#5B3E96]">Basic Plan</strong>. Upgrade your subscription to access in-depth theoretical concepts, architecture patterns, and practical guides across all programming languages.
           </p>
           <Button
-            className="action-bg w-full font-bold text-sm py-5"
+            className="action-bg w-full font-bold text-sm py-5 shadow-sm"
             onClick={() => navigate("/dashboard/subscription")}
           >
             Upgrade to Basic Plan
@@ -141,10 +129,38 @@ export default function CodePracticePage() {
     <UserLayout activeKey="library">
       {viewMode === "catalog" ? (
         <div className="space-y-6">
+          <div className="rounded-3xl border border-purple-200/70 bg-gradient-to-r from-purple-900/10 via-[#5B3E96]/10 to-teal-900/10 p-6 md:p-8">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-2 max-w-2xl">
+                <div className="flex items-center gap-2">
+                  <Badge className="bg-[#5B3E96] text-white border-0 text-[10px] font-bold">
+                    ✨ ICT MASTERCLASS
+                  </Badge>
+                  <span className="text-xs font-semibold text-slate-500">
+                    Software Engineering & Language Knowledge Base
+                  </span>
+                </div>
+                <h1 className="text-2xl sm:text-3xl font-bold font-serif text-slate-900">
+                  Programming Languages & Code Architecture
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  Deep theoretical foundations, memory models, runtime architectures, syntax blueprints, and enterprise patterns across every language. Hands-on coding and compilation are practiced inside Adesua Practical Studio.
+                </p>
+              </div>
+
+              <Button
+                onClick={() => navigate("/practical?module=coding")}
+                className="action-bg font-bold text-xs px-5 py-3 gap-2 shadow-sm shrink-0"
+              >
+                <Terminal className="h-4 w-4" /> Open Practical Studio Console
+              </Button>
+            </div>
+          </div>
+
           <LanguageSelector
             onSelectTechnology={(techId) => {
               setActiveTech(techId);
-              setViewMode("roadmap");
+              setViewMode("study");
             }}
           />
         </div>
@@ -153,21 +169,22 @@ export default function CodePracticePage() {
           technology={currentTech}
           onSelectLesson={(lessonId) => {
             setActiveLesson(lessonId);
-            setViewMode("workspace");
+            setViewMode("study");
           }}
           onBackToCatalog={() => setViewMode("catalog")}
-          onOpenWorkspace={() => setViewMode("workspace")}
+          onOpenWorkspace={() => setViewMode("study")}
         />
       ) : (
-        <div className="space-y-4 min-h-[85vh] flex flex-col">
-          {/* Header Navigation & Lesson Selection */}
+        /* KNOWLEDGE BASE & CODE THEORY STUDY ENVIRONMENT (NO CODING TERMINALS) */
+        <div className="space-y-5 min-h-[85vh] flex flex-col pb-12">
+          {/* Top Header Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-4 rounded-2xl border shadow-xs">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => setViewMode("catalog")}
-                className="h-8 px-2 text-xs font-semibold text-slate-600 hover:text-slate-900"
+                className="h-8 px-2.5 text-xs font-semibold text-slate-600 hover:text-slate-900 rounded-lg"
               >
                 <LayoutGrid className="h-3.5 w-3.5 mr-1 text-slate-500" /> Catalog
               </Button>
@@ -176,120 +193,379 @@ export default function CodePracticePage() {
                 variant="ghost"
                 size="sm"
                 onClick={() => setViewMode("roadmap")}
-                className="h-8 px-2 text-xs font-semibold text-[#5B3E96] hover:bg-purple-50"
+                className="h-8 px-2.5 text-xs font-semibold text-[#5B3E96] hover:bg-purple-50 rounded-lg"
               >
                 <Compass className="h-3.5 w-3.5 mr-1" /> Track Roadmap
               </Button>
               <div className="h-4 w-px bg-slate-200" />
               <div className="flex items-center gap-2">
                 <span className="font-serif font-bold text-sm text-slate-900">{currentTech.name}</span>
-                <Badge variant="outline" className="text-[10px]">
+                <Badge variant="outline" className="text-[10px] font-semibold">
                   {currentTech.badge}
+                </Badge>
+                <Badge className="bg-purple-100 text-[#5B3E96] border-0 text-[10px] font-semibold">
+                  {currentTech.lessons.length} Modules
                 </Badge>
               </div>
             </div>
 
-            {/* Lesson Picker Dropdown */}
-            <div className="flex items-center gap-2">
-              <select
-                value={currentLesson.id}
-                onChange={(e) => setActiveLesson(e.target.value)}
-                className="h-8 rounded-lg border bg-background px-3 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B3E96]"
-              >
-                {currentTech.lessons.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.lessonTitle}
-                  </option>
-                ))}
-              </select>
-
-              <Button
-                className="action-bg h-8 text-xs font-bold gap-1.5 px-4 shadow-sm"
-                onClick={handleRunCode}
-                disabled={isRunning}
-              >
-                <Play className="h-3.5 w-3.5 fill-current" />
-                Run Code
-              </Button>
-            </div>
+            {/* Quick Practice Redirect in Header */}
+            <Button
+              className="action-bg h-8 text-xs font-bold gap-1.5 px-4 shadow-sm"
+              onClick={() => handleLaunchInPracticalStudio()}
+            >
+              <Terminal className="h-3.5 w-3.5" />
+              Practice in Practical Studio →
+            </Button>
           </div>
 
-          {/* MOBILE TABS SWITCHER (Visible only on mobile devices) */}
-          <div className="flex md:hidden rounded-xl border bg-slate-200/60 p-1 text-xs font-semibold">
-            <button
-              onClick={() => setMobileTab("learn")}
-              className={`flex-1 py-2 text-center rounded-lg transition-all ${
-                mobileTab === "learn" ? "bg-white text-[#5B3E96] shadow-xs font-bold" : "text-slate-600"
-              }`}
-            >
-              📖 Learn
-            </button>
-            <button
-              onClick={() => setMobileTab("code")}
-              className={`flex-1 py-2 text-center rounded-lg transition-all ${
-                mobileTab === "code" ? "bg-white text-[#5B3E96] shadow-xs font-bold" : "text-[#5B3E96]"
-              }`}
-            >
-              💻 Code
-            </button>
-            <button
-              onClick={() => setMobileTab("result")}
-              className={`flex-1 py-2 text-center rounded-lg transition-all ${
-                mobileTab === "result" ? "bg-white text-[#5B3E96] shadow-xs font-bold" : "text-slate-600"
-              }`}
-            >
-              ⚡ Result
-            </button>
-          </div>
+          {/* 2-Column Responsive Layout: Lesson Navigator + Rich Educational Content */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1">
+            {/* LEFT COLUMN: MODULE & LESSON CURRICULUM NAVIGATOR */}
+            <div className="lg:col-span-4 flex flex-col gap-3">
+              <div className="bg-card rounded-2xl border p-4 shadow-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-serif text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <BookOpen className="h-4 w-4 text-[#5B3E96]" />
+                    Curriculum Modules
+                  </h3>
+                  <span className="text-[11px] font-semibold text-slate-500">
+                    {currentIndex + 1} of {currentTech.lessons.length}
+                  </span>
+                </div>
 
-          {/* DESKTOP 3-COLUMN WORKSPACE: Learn | Code | Result */}
-          <div className="flex-1 grid gap-4 grid-cols-1 md:grid-cols-12 min-h-[600px]">
-            {/* COLUMN 1: LEARN & STEPS (Desktop always visible, Mobile tab controlled) */}
-            <div
-              className={`md:col-span-4 flex flex-col ${
-                mobileTab === "learn" ? "block" : "hidden md:flex"
-              }`}
-            >
-              <LessonPanel
-                lesson={currentLesson}
-                allLessons={currentTech.lessons}
-                onSelectLesson={setActiveLesson}
-                activeStep={activeStep}
-                onStepChange={setActiveStep}
-                onApplyCode={(c) => setCode(currentLesson.id, c)}
-                onValidateChallenge={handleValidateChallenge}
-                challengePassed={completedChallenges.includes(currentLesson.id)}
-                onRunCode={handleRunCode}
-              />
+                {/* Lesson Search */}
+                <div className="relative">
+                  <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                  <input
+                    type="text"
+                    value={lessonSearchQuery}
+                    onChange={(e) => setLessonSearchQuery(e.target.value)}
+                    placeholder="Search topics, syntax, or concepts..."
+                    className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5B3E96]"
+                  />
+                </div>
+
+                {/* Lesson Items */}
+                <div className="space-y-1.5 max-h-[600px] overflow-y-auto pr-1">
+                  {filteredLessons.map((l, idx) => {
+                    const isSelected = l.id === currentLesson.id;
+                    return (
+                      <button
+                        key={l.id}
+                        onClick={() => setActiveLesson(l.id)}
+                        className={`w-full text-left p-3 rounded-xl transition-all border ${
+                          isSelected
+                            ? "bg-purple-50/80 border-[#5B3E96]/40 text-[#5B3E96] shadow-xs font-semibold"
+                            : "bg-white border-transparent hover:bg-slate-50 text-slate-700"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1 mb-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                            {l.moduleTitle}
+                          </span>
+                          {isSelected && (
+                            <Badge className="bg-[#5B3E96] text-white text-[9px] px-1.5 py-0 border-0">
+                              Active
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="text-xs font-bold text-slate-900 line-clamp-1">
+                          {l.lessonTitle}
+                        </div>
+                        <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
+                          {l.description}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Language Architecture Fact Card */}
+              <div className="bg-slate-900 text-white rounded-2xl p-4 shadow-sm space-y-3">
+                <div className="flex items-center gap-2">
+                  <Cpu className="h-4 w-4 text-purple-400" />
+                  <h4 className="font-serif text-xs font-bold text-slate-100">
+                    {currentTech.name} Technical Profile
+                  </h4>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                  <div className="p-2 rounded-lg bg-slate-800/70 border border-slate-700/50">
+                    <span className="text-slate-400 block text-[10px]">Category</span>
+                    <span className="font-semibold capitalize text-slate-200">
+                      {currentTech.category.replace("_", " ")}
+                    </span>
+                  </div>
+                  <div className="p-2 rounded-lg bg-slate-800/70 border border-slate-700/50">
+                    <span className="text-slate-400 block text-[10px]">Level Target</span>
+                    <span className="font-semibold text-slate-200">{currentTech.badge}</span>
+                  </div>
+                </div>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  {currentTech.description}
+                </p>
+              </div>
             </div>
 
-            {/* COLUMN 2: CODE EDITOR (Desktop always visible, Mobile tab controlled) */}
-            <div
-              className={`md:col-span-4 flex flex-col min-h-[400px] ${
-                mobileTab === "code" ? "block" : "hidden md:flex"
-              }`}
-            >
-              <CodeEditor
-                code={currentCode}
-                onChange={(c) => setCode(currentLesson.id, c)}
-                onReset={() => resetCode(currentLesson.id, currentLesson.steps.starterCode)}
-                language={currentTech.name.toLowerCase()}
-              />
-            </div>
+            {/* RIGHT COLUMN: RICH EDUCATIONAL CONTENT, THEORY & BLUEPRINTS (NO TERMINALS) */}
+            <div className="lg:col-span-8 flex flex-col gap-4">
+              {/* Lesson Title Banner */}
+              <div className="bg-card rounded-2xl border p-5 shadow-xs space-y-2">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#5B3E96]">
+                    {currentLesson.moduleTitle}
+                  </span>
+                  <Badge variant="outline" className="text-xs font-semibold text-slate-600 bg-slate-50">
+                    Theory & Practical Concept
+                  </Badge>
+                </div>
+                <h2 className="text-xl sm:text-2xl font-bold font-serif text-slate-900">
+                  {currentLesson.steps.title || currentLesson.lessonTitle}
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  {currentLesson.description}
+                </p>
 
-            {/* COLUMN 3: OUTPUT / RESULT (Desktop always visible, Mobile tab controlled) */}
-            <div
-              className={`md:col-span-4 flex flex-col min-h-[350px] ${
-                mobileTab === "result" ? "block" : "hidden md:flex"
-              }`}
-            >
-              <OutputPanel
-                technologyId={currentTech.id}
-                result={executionResult}
-                isRunning={isRunning}
-                onClear={() => setExecutionResult(null)}
-                code={currentCode}
-              />
+                {/* Section Content Tabs */}
+                <div className="flex border-t pt-3 gap-2 overflow-x-auto">
+                  <button
+                    onClick={() => setActiveTab("theory")}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                      activeTab === "theory"
+                        ? "bg-[#5B3E96] text-white shadow-xs"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    }`}
+                  >
+                    <BookOpen className="h-3.5 w-3.5" /> 1. Theory & Core Concept
+                  </button>
+                  <button
+                    onClick={() => setActiveTab("blueprint")}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                      activeTab === "blueprint"
+                        ? "bg-[#5B3E96] text-white shadow-xs"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    }`}
+                  >
+                    <Code2 className="h-3.5 w-3.5" /> 2. Annotated Code Blueprint
+                  </button>
+                  <button
+                    onClick={() => setActiveTab("applications")}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                      activeTab === "applications"
+                        ? "bg-[#5B3E96] text-white shadow-xs"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    }`}
+                  >
+                    <Layers className="h-3.5 w-3.5" /> 3. Real-World Applications
+                  </button>
+                  <button
+                    onClick={() => setActiveTab("pitfalls")}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                      activeTab === "pitfalls"
+                        ? "bg-[#5B3E96] text-white shadow-xs"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    }`}
+                  >
+                    <AlertTriangle className="h-3.5 w-3.5" /> 4. Best Practices & Pitfalls
+                  </button>
+                </div>
+              </div>
+
+              {/* TAB 1: THEORY & CORE CONCEPTS */}
+              {activeTab === "theory" && (
+                <div className="bg-card rounded-2xl border p-6 shadow-xs space-y-4">
+                  <div className="flex items-center gap-2 text-slate-900 border-b pb-3">
+                    <BookOpen className="h-5 w-5 text-[#5B3E96]" />
+                    <h3 className="font-serif text-base font-bold">
+                      Theoretical Foundations & Execution Model
+                    </h3>
+                  </div>
+
+                  <div className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line space-y-3">
+                    <p>{currentLesson.steps.learnText}</p>
+                  </div>
+
+                  {/* Deep architectural callout */}
+                  <div className="rounded-xl bg-purple-50/70 border border-purple-200/60 p-4 space-y-2">
+                    <h4 className="text-xs font-bold text-[#5B3E96] flex items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5" /> Key Architectural Principles
+                    </h4>
+                    <div className="text-xs text-slate-700 leading-relaxed whitespace-pre-line">
+                      {currentLesson.steps.understandText}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 2: ANNOTATED CODE BLUEPRINT */}
+              {activeTab === "blueprint" && (
+                <div className="bg-card rounded-2xl border p-6 shadow-xs space-y-4">
+                  <div className="flex items-center justify-between border-b pb-3">
+                    <div className="flex items-center gap-2 text-slate-900">
+                      <Code2 className="h-5 w-5 text-[#5B3E96]" />
+                      <h3 className="font-serif text-base font-bold">
+                        Syntax Blueprint & Code Anatomy
+                      </h3>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleCopyCode(currentLesson.steps.codeExample)}
+                      className="h-7 text-xs font-semibold gap-1.5"
+                    >
+                      {copiedCode ? <Check className="h-3.5 w-3.5 text-green-600" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedCode ? "Copied" : "Copy Code"}
+                    </Button>
+                  </div>
+
+                  {/* Syntax Box */}
+                  <div className="relative rounded-xl overflow-hidden border bg-slate-950 text-slate-100 font-mono text-xs shadow-inner">
+                    <div className="flex items-center justify-between px-4 py-2 bg-slate-900/90 border-b border-slate-800 text-[11px] text-slate-400">
+                      <span>example.{currentTech.id === "python" ? "py" : currentTech.id === "javascript" ? "js" : currentTech.id === "typescript" ? "ts" : currentTech.id === "java" ? "java" : currentTech.id === "cpp" ? "cpp" : currentTech.id === "html" ? "html" : currentTech.id === "css" ? "css" : currentTech.id === "php" ? "php" : "txt"}</span>
+                      <span className="uppercase text-[10px] font-bold text-purple-400">{currentTech.name}</span>
+                    </div>
+                    <pre className="p-4 overflow-x-auto leading-relaxed">
+                      <code>{currentLesson.steps.codeExample}</code>
+                    </pre>
+                  </div>
+
+                  <div className="rounded-xl bg-slate-50 border p-4 space-y-2">
+                    <h4 className="text-xs font-bold text-slate-900">Structural Breakdown:</h4>
+                    <div className="text-xs text-slate-600 leading-relaxed whitespace-pre-line">
+                      {currentLesson.steps.understandText}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 3: REAL-WORLD APPLICATIONS */}
+              {activeTab === "applications" && (
+                <div className="bg-card rounded-2xl border p-6 shadow-xs space-y-4">
+                  <div className="flex items-center gap-2 text-slate-900 border-b pb-3">
+                    <Layers className="h-5 w-5 text-[#5B3E96]" />
+                    <h3 className="font-serif text-base font-bold">
+                      Industry Applications & Enterprise Use Cases
+                    </h3>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="rounded-xl border p-4 bg-slate-50 space-y-2">
+                      <h4 className="font-bold text-xs text-slate-900 flex items-center gap-1.5">
+                        <Cpu className="h-4 w-4 text-[#5B3E96]" />
+                        Production Deployment Context
+                      </h4>
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        In production environments, {currentTech.name} is leveraged by high-throughput systems, cloud microservices, and distributed applications to handle asynchronous workflows and scalable compute pipelines.
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border p-4 bg-slate-50 space-y-2">
+                      <h4 className="font-bold text-xs text-slate-900 flex items-center gap-1.5">
+                        <ShieldCheck className="h-4 w-4 text-[#5B3E96]" />
+                        Maintainability & Clean Architecture
+                      </h4>
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        Writing clean, predictable, and modular {currentTech.name} code ensures separation of concerns, testability, and deterministic state transitions across large engineering teams.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 4: BEST PRACTICES & PITFALLS */}
+              {activeTab === "pitfalls" && (
+                <div className="bg-card rounded-2xl border p-6 shadow-xs space-y-4">
+                  <div className="flex items-center gap-2 text-slate-900 border-b pb-3">
+                    <AlertTriangle className="h-5 w-5 text-amber-500" />
+                    <h3 className="font-serif text-base font-bold">
+                      Engineering Best Practices & Critical Pitfalls
+                    </h3>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-1.5">
+                      <h4 className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                        <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+                        Common Anti-Patterns to Avoid
+                      </h4>
+                      <p className="text-xs text-amber-800 leading-relaxed">
+                        Avoid tight coupling, unhandled boundary cases, unvalidated input parsing, and implicit type coercion. Always prefer descriptive identifiers, explicit error handling, and robust logging.
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-green-200 bg-green-50/60 p-4 space-y-1.5">
+                      <h4 className="text-xs font-bold text-green-900 flex items-center gap-1.5">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-green-600" />
+                        Recommended Industry Patterns
+                      </h4>
+                      <p className="text-xs text-green-800 leading-relaxed">
+                        Write unit tests for core logical branches, adhere to idiomatic style guides (e.g. PEP 8 for Python, ESLint/Prettier for JS/TS), and benchmark memory allocation when processing large datasets.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* ------------------------------------------------------------- */}
+              {/* PROMINENT ADESUA PRACTICAL STUDIO REDIRECTION PROMPT (NO TERMINAL) */}
+              {/* ------------------------------------------------------------- */}
+              <div className="rounded-2xl border-2 border-[#5B3E96]/30 bg-gradient-to-r from-purple-900/10 via-[#5B3E96]/15 to-teal-900/10 p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-5">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#5B3E96] text-white shadow-xs">
+                      <Terminal className="h-4 w-4" />
+                    </span>
+                    <h4 className="font-serif font-bold text-slate-900 text-base">
+                      Ready to Practice and Run this Code Live?
+                    </h4>
+                    <Badge className="bg-purple-100 text-[#5B3E96] border-purple-200 text-[10px] font-bold">
+                      INTERACTIVE STUDIO
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-slate-600 max-w-xl leading-relaxed">
+                    Put theory into practice! Launch this exercise directly into Adesua Practical Studio's interactive coding terminal with live multi-file editing, real-time compilation, terminal execution, and Dipa AI intelligent assistance.
+                  </p>
+                  <div className="text-xs font-semibold text-slate-700 bg-white/70 rounded-lg p-2.5 border border-purple-200/50">
+                    <strong>Challenge Objective:</strong> {currentLesson.steps.challengeInstruction}
+                  </div>
+                </div>
+
+                <Button
+                  onClick={() => handleLaunchInPracticalStudio()}
+                  className="action-bg text-xs font-bold px-6 py-3.5 shrink-0 shadow-md flex items-center gap-2 hover:scale-[1.02] transition-transform"
+                >
+                  <Terminal className="h-4 w-4" />
+                  Launch in Practical Studio <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+
+              {/* Bottom Pagination & Navigation */}
+              <div className="flex items-center justify-between gap-3 pt-2">
+                {prevLesson ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setActiveLesson(prevLesson.id)}
+                    className="text-xs font-semibold gap-1.5 rounded-xl border-slate-300"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" /> Previous: {prevLesson.lessonTitle}
+                  </Button>
+                ) : (
+                  <div />
+                )}
+
+                {nextLesson && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setActiveLesson(nextLesson.id)}
+                    className="text-xs font-semibold gap-1.5 rounded-xl border-slate-300"
+                  >
+                    Next: {nextLesson.lessonTitle} <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
         </div>

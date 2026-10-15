@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { UserLayout } from "./UserLayout";
 import { AdesuaStudioHeader, ConsoleModuleId } from "@/components/adesua-studio/AdesuaStudioHeader";
 import { UniversalCommandBar } from "@/components/adesua-studio/unified/UniversalCommandBar";
@@ -60,22 +61,35 @@ export const AdesuaStudio: React.FC = () => {
   const [solution, setSolution] = useState<DipaPracticalSolution | null>(null);
   const [selectedPart, setSelectedPart] = useState<InteractivePartItem | null>(null);
 
-  // Initialize with a rich default practical (Bearing & Azimuth calculation)
+  const [searchParams] = useSearchParams();
+  const urlModule = searchParams.get("module") as ConsoleModuleId | null;
+  const urlPrompt = searchParams.get("prompt");
+
+  // Initialize practical from URL query or fallback to default
   useEffect(() => {
     let mounted = true;
-    solvePracticalTaskWithDipa("Draw and calculate a bearing of 054°, including the back bearing.", selectedLevel)
+    const initialPrompt = urlPrompt || "Draw and calculate a bearing of 054°, including the back bearing.";
+    solvePracticalTaskWithDipa(initialPrompt, selectedLevel)
       .then((sol) => {
         if (mounted) {
           setSolution(sol);
-          setActiveModuleId(sol.targetMode as ConsoleModuleId);
-          setSelectedDisciplineId(sol.matchedDiscipline);
+          if (urlModule) {
+            setActiveModuleId(urlModule);
+          } else {
+            setActiveModuleId(sol.targetMode as ConsoleModuleId);
+          }
+          if (urlModule === "coding") {
+            setSelectedDisciplineId("ict");
+          } else {
+            setSelectedDisciplineId(sol.matchedDiscipline);
+          }
         }
       })
       .catch((err) => console.error(err));
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [urlPrompt, urlModule]);
 
   // Sync fullscreen state
   useEffect(() => {

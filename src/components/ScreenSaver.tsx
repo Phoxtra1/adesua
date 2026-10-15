@@ -121,7 +121,7 @@ export function ScreenSaver({ open, onUnlock }: ScreenSaverProps) {
     setBusy(true);
 
     try {
-      const res = await signInWithAdesuaId(adesuaId, pin);
+      const res = await signInWithAdesuaId(adesuaId, pin, { isUnlock: true });
       setBusy(false);
 
       if (res.ok) {

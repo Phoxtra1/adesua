@@ -57,6 +57,8 @@ export interface User {
   examinerId?: string;
   organizationId?: string;
   organizationName?: string;
+  primaryDeviceId?: string;
+  trustedDeviceIds?: string[];
 }
 
 /** A learner is online only while signed in and their app has checked in within the last 5 minutes. */
