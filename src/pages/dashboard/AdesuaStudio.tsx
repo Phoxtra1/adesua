@@ -98,10 +98,10 @@ export const AdesuaStudio: React.FC = () => {
   };
 
   // Execute universal practical query from user
-  const handleExecutePractical = async (queryText: string) => {
+  const handleExecutePractical = async (queryText: string, imagePreviewUrl?: string | null) => {
     setIsLoadingPractical(true);
     try {
-      const res = await solvePracticalTaskWithDipa(queryText, selectedLevel);
+      const res = await solvePracticalTaskWithDipa(queryText, selectedLevel, imagePreviewUrl);
       setSolution(res);
       setSelectedDisciplineId(res.matchedDiscipline);
       setActiveModuleId(res.targetMode as ConsoleModuleId);
@@ -198,7 +198,7 @@ export const AdesuaStudio: React.FC = () => {
           availableDisciplines={disciplinesList}
         />
 
-        {/* 2. Compact Universal Practical Input Field (Replaces old Dipa AI section) */}
+        {/* 2. Compact Universal Practical Input Field */}
         <UniversalCommandBar
           onExecutePractical={handleExecutePractical}
           isLoading={isLoadingPractical}
@@ -360,7 +360,7 @@ export const AdesuaStudio: React.FC = () => {
             </button>
           )}
 
-          {/* B. CENTRAL PRACTICAL WORKSPACE (Largest & Most Important Display) */}
+          {/* B. CENTRAL PRACTICAL WORKSPACE */}
           <main className="flex-1 min-w-0 flex flex-col bg-[#07090E] relative overflow-hidden">
             {solution ? (
               <UniversalPracticalWorkspace
@@ -446,7 +446,7 @@ export const AdesuaStudio: React.FC = () => {
                   </div>
                 )}
 
-                {/* Key Parameter Readouts (Aerial Control style grid) */}
+                {/* Key Parameter Readouts */}
                 {solution?.labeledVisual?.keyParameters && (
                   <div className="space-y-2">
                     <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400 block">

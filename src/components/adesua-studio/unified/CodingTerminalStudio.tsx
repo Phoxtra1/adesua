@@ -10,16 +10,15 @@ import {
   Code,
   Copy,
   Check,
-  HelpCircle,
-  Clock,
-  CheckCircle2,
-  AlertTriangle,
+  Globe,
+  Eye,
 } from "lucide-react";
-import { executeCode, ExecutionResult } from "@/lib/codeExecutionEngine";
+import { executeCode, generateWebPreviewDocument, ExecutionResult } from "@/lib/codeExecutionEngine";
 
-const STARTER_CODES: Record<string, { label: string; code: string }> = {
+const STARTER_CODES: Record<string, { label: string; ext: string; code: string }> = {
   python: {
     label: "Python",
+    ext: "py",
     code: `# Adesua Practical Python Terminal
 def solve_practical():
     print("Welcome to Adesua Python Practical Studio!")
@@ -39,8 +38,57 @@ result = solve_practical()
 print(f"Sum of sequence: {result}")
 `,
   },
+  cpp: {
+    label: "C++",
+    ext: "cpp",
+    code: `#include <iostream>
+#include <vector>
+
+int main() {
+    std::cout << "Adesua High-Performance C++ Studio" << std::endl;
+    std::vector<int> numbers = {10, 20, 30, 40, 50};
+
+    int total = 0;
+    for (int n : numbers) {
+        total += n;
+    }
+    std::cout << "Sum calculated: " << total << std::endl;
+    return 0;
+}
+`,
+  },
+  csharp: {
+    label: "C#",
+    ext: "cs",
+    code: `using System;
+
+class Program {
+    static void Main() {
+        Console.WriteLine("Adesua Enterprise C# Workspace");
+        int a = 15;
+        int b = 25;
+        Console.WriteLine($"Sum: {a + b}");
+    }
+}
+`,
+  },
+  java: {
+    label: "Java",
+    ext: "java",
+    code: `public class Main {
+    public static void main(String[] args) {
+        System.out.println("Adesua Object-Oriented Java Studio");
+        int factor = 5;
+        for (int i = 1; i <= 5; i++) {
+            System.out.println(i + " * " + factor + " = " + (i * factor));
+        }
+    }
+}
+`,
+  },
   javascript: {
     label: "JavaScript",
+    ext: "js",
     code: `// Adesua Interactive JavaScript Workspace
 function calculateMetrics() {
   console.log("Initializing Adesua Practical Runtime...");
@@ -58,6 +106,7 @@ calculateMetrics();
   },
   typescript: {
     label: "TypeScript",
+    ext: "ts",
     code: `// Adesua TypeScript Static Typing Studio
 interface LearnerProfile {
   name: string;
@@ -77,52 +126,44 @@ console.log("Learner Profile Validated:");
 console.log(JSON.stringify(learner, null, 2));
 `,
   },
-  sql: {
-    label: "SQL",
-    code: `-- Adesua Database Query Studio
-CREATE TABLE practical_records (
-    id INTEGER PRIMARY KEY,
-    learner_name TEXT,
-    discipline TEXT,
-    score INTEGER
-);
-
-INSERT INTO practical_records VALUES 
-    (1, 'Kwame Mensah', 'ICT Hardware', 95),
-    (2, 'Ama Serwaa', 'Agronomy', 92),
-    (3, 'Kofi Addo', 'Mathematics', 98);
-
-SELECT * FROM practical_records WHERE score >= 90;
+  html: {
+    label: "HTML",
+    ext: "html",
+    code: `<!-- Adesua Web Development Sandbox -->
+<div class="card" style="padding: 20px; font-family: sans-serif; background: #0f172a; color: white; border-radius: 12px; border: 1px solid #334155;">
+  <h2 style="color: #38bdf8; margin-top: 0;">Adesua Practical Studio</h2>
+  <p style="color: #94a3b8;">Universal interactive web playground for modern developers.</p>
+  <button style="padding: 8px 16px; background: #10b981; border: none; border-radius: 6px; color: white; font-weight: bold; cursor: pointer;">
+    Interactive Button
+  </button>
+</div>
 `,
   },
-  cpp: {
-    label: "C++",
-    code: `#include <iostream>
-#include <vector>
-
-int main() {
-    std::cout << "Adesua High-Performance C++ Studio" << std::endl;
-    std::vector<int> numbers = {10, 20, 30, 40, 50};
-    
-    int total = 0;
-    for (int n : numbers) {
-        total += n;
-    }
-    std::cout << "Sum calculated: " << total << std::endl;
-    return 0;
+  css: {
+    label: "CSS",
+    ext: "css",
+    code: `/* Adesua Practical CSS Stylesheet */
+.card {
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s ease-in-out;
+}
+.card:hover {
+  transform: translateY(-2px);
 }
 `,
   },
-  html: {
-    label: "HTML & Web Dev",
-    code: `<!-- Adesua Web Development Sandbox -->
-<div class="card" style="padding: 20px; font-family: sans-serif; background: #1e1b4b; color: white; border-radius: 12px;">
-  <h2 style="color: #38bdf8;">Adesua Practical Studio</h2>
-  <p>Universal interactive web playground for modern developers.</p>
-  <button style="padding: 8px 16px; background: #10b981; border: none; border-radius: 6px; color: white; font-weight: bold; cursor: pointer;">
-    Click to Interact
-  </button>
-</div>
+  php: {
+    label: "PHP",
+    ext: "php",
+    code: `<?php
+// Adesua Server-Side PHP Studio
+echo "Adesua Backend PHP Runtime active.\\n";
+$items = ["Core Logic", "Database Abstraction", "API Gateway"];
+
+foreach ($items as $index => $item) {
+    echo ($index + 1) . ". " . $item . "\\n";
+}
+?>
 `,
   },
 };
@@ -131,6 +172,7 @@ export const CodingTerminalStudio: React.FC = () => {
   const [selectedLanguage, setSelectedLanguage] = useState<string>("python");
   const [code, setCode] = useState<string>(STARTER_CODES.python.code);
   const [isRunning, setIsRunning] = useState<boolean>(false);
+  const [activeTab, setActiveTab] = useState<"terminal" | "preview">("terminal");
   const [executionResult, setExecutionResult] = useState<ExecutionResult | null>(null);
   const [terminalHistory, setTerminalHistory] = useState<string[]>([
     "Adesua Terminal Engine v2.4.0 (Interactive Shell Initialized)",
@@ -145,18 +187,24 @@ export const CodingTerminalStudio: React.FC = () => {
     if (STARTER_CODES[lang]) {
       setCode(STARTER_CODES[lang].code);
     }
+    if (lang === "html" || lang === "css") {
+      setActiveTab("preview");
+    } else {
+      setActiveTab("terminal");
+    }
     toast.info(`Switched environment to ${STARTER_CODES[lang]?.label || lang}`);
   };
 
   const handleRunCode = async () => {
     setIsRunning(true);
+    const ext = STARTER_CODES[selectedLanguage]?.ext || "txt";
     setTerminalHistory((prev) => [
       ...prev,
-      `adesua-exec:~$ ${selectedLanguage} main.${selectedLanguage === "python" ? "py" : selectedLanguage === "javascript" ? "js" : selectedLanguage === "typescript" ? "ts" : selectedLanguage === "cpp" ? "cpp" : "txt"}`,
+      `adesua-exec:~$ ${selectedLanguage} main.${ext}`,
     ]);
 
     try {
-      const res = await executeCode(code, selectedLanguage);
+      const res = await executeCode(selectedLanguage, code);
       setExecutionResult(res);
 
       if (res.stdout) {
@@ -242,6 +290,8 @@ export const CodingTerminalStudio: React.FC = () => {
     }
   };
 
+  const activeExt = STARTER_CODES[selectedLanguage]?.ext || "txt";
+
   return (
     <div className="space-y-4">
       {/* Code Studio Header Bar */}
@@ -250,17 +300,19 @@ export const CodingTerminalStudio: React.FC = () => {
           <Code className="w-5 h-5 text-indigo-400" />
           <div>
             <h3 className="text-sm font-bold text-white">Interactive Code & Terminal Studio</h3>
-            <p className="text-[11px] text-stone-400">Write real software code, run tests, and interact with the live terminal console.</p>
+            <p className="text-[11px] text-stone-400">
+              Supports Python, C++, C#, Java, JavaScript, TypeScript, HTML, CSS &amp; PHP with live terminal &amp; web preview.
+            </p>
           </div>
         </div>
 
-        {/* Language Tabs */}
-        <div className="flex items-center gap-1.5 bg-stone-950 p-1 rounded-xl border border-stone-800 overflow-x-auto text-xs">
+        {/* Dynamic Multi-Language Selector Tabs */}
+        <div className="flex items-center gap-1 bg-stone-950 p-1 rounded-xl border border-stone-800 overflow-x-auto text-xs">
           {Object.entries(STARTER_CODES).map(([langKey, data]) => (
             <button
               key={langKey}
               onClick={() => handleLanguageChange(langKey)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition shrink-0 ${
                 selectedLanguage === langKey
                   ? "bg-indigo-600 text-white shadow"
                   : "text-stone-400 hover:text-white"
@@ -311,11 +363,11 @@ export const CodingTerminalStudio: React.FC = () => {
         <div className="bg-[#0e1017] border border-stone-800 rounded-2xl p-4 shadow-xl flex flex-col justify-between">
           <div className="flex items-center justify-between border-b border-stone-800 pb-2 mb-3">
             <span className="text-xs font-mono font-bold text-stone-300 flex items-center gap-1.5">
-              <span>main.{selectedLanguage === "python" ? "py" : selectedLanguage === "javascript" ? "js" : selectedLanguage === "typescript" ? "ts" : selectedLanguage === "cpp" ? "cpp" : "txt"}</span>
+              <span>main.{activeExt}</span>
               <span className="text-[10px] text-stone-500 font-normal">({code.split("\n").length} lines)</span>
             </span>
             <Badge variant="outline" className="text-[10px] text-indigo-400 border-indigo-900/60 uppercase">
-              {selectedLanguage} Editor
+              {STARTER_CODES[selectedLanguage]?.label || selectedLanguage} Editor
             </Badge>
           </div>
 
@@ -328,60 +380,99 @@ export const CodingTerminalStudio: React.FC = () => {
           />
 
           <div className="border-t border-stone-800/80 pt-2 mt-2 flex items-center justify-between text-[11px] text-stone-500 font-mono">
-            <span>UTF-8 • Tab Size: 4</span>
+            <span>UTF-8 • Environment: Sandboxed</span>
             <span className="text-indigo-400">Ctrl+Enter to Execute</span>
           </div>
         </div>
 
-        {/* Right: Live Interactive Terminal Screen */}
+        {/* Right: Live Interactive Terminal / Web Preview Window */}
         <div className="bg-[#090b10] border border-stone-800 rounded-2xl p-4 shadow-xl flex flex-col justify-between font-mono">
           <div className="flex items-center justify-between border-b border-stone-800/80 pb-2 mb-3">
-            <span className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
-              <TerminalIcon className="w-3.5 h-3.5" />
-              Adesua Interactive Terminal
-            </span>
+            {/* View Switcher: Terminal vs Web Preview */}
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setActiveTab("terminal")}
+                className={`text-xs font-bold flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition ${
+                  activeTab === "terminal" ? "bg-stone-800 text-emerald-400" : "text-stone-400 hover:text-white"
+                }`}
+              >
+                <TerminalIcon className="w-3.5 h-3.5" />
+                <span>Interactive Terminal</span>
+              </button>
+
+              {(selectedLanguage === "html" || selectedLanguage === "css" || selectedLanguage === "javascript") && (
+                <button
+                  onClick={() => setActiveTab("preview")}
+                  className={`text-xs font-bold flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition ${
+                    activeTab === "preview" ? "bg-stone-800 text-indigo-400" : "text-stone-400 hover:text-white"
+                  }`}
+                >
+                  <Globe className="w-3.5 h-3.5" />
+                  <span>Web Preview</span>
+                </button>
+              )}
+            </div>
+
             <div className="flex items-center gap-1.5">
               <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-[10px] text-stone-400">TTY: Active</span>
+              <span className="text-[10px] text-stone-400">Runtime: Ready</span>
             </div>
           </div>
 
-          {/* Terminal Output Log Area */}
-          <div className="flex-1 min-h-[340px] max-h-[380px] overflow-y-auto space-y-1.5 text-xs pr-1">
-            {terminalHistory.map((line, idx) => (
-              <div
-                key={idx}
-                className={`leading-relaxed break-words ${
-                  line.startsWith("adesua-")
-                    ? "text-cyan-400 font-bold"
-                    : line.startsWith("[STDERR]")
-                    ? "text-rose-400"
-                    : line.startsWith("Process finished")
-                    ? "text-stone-500 italic"
-                    : line.startsWith("💡")
-                    ? "text-amber-300 bg-amber-950/30 p-2 rounded border border-amber-800/40"
-                    : "text-stone-300"
-                }`}
-              >
-                {line}
+          {activeTab === "terminal" ? (
+            <>
+              {/* Terminal Output Log Area */}
+              <div className="flex-1 min-h-[340px] max-h-[380px] overflow-y-auto space-y-1.5 text-xs pr-1">
+                {terminalHistory.map((line, idx) => (
+                  <div
+                    key={idx}
+                    className={`leading-relaxed break-words ${
+                      line.startsWith("adesua-")
+                        ? "text-cyan-400 font-bold"
+                        : line.startsWith("[STDERR]")
+                        ? "text-rose-400"
+                        : line.startsWith("Process finished")
+                        ? "text-stone-500 italic"
+                        : line.startsWith("💡")
+                        ? "text-amber-300 bg-amber-950/30 p-2 rounded border border-amber-800/40"
+                        : "text-stone-300"
+                    }`}
+                  >
+                    {line}
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
 
-          {/* Interactive Terminal Prompt Input */}
-          <form onSubmit={handleCliSubmit} className="border-t border-stone-800/80 pt-3 mt-3 flex items-center gap-2">
-            <span className="text-xs text-emerald-400 font-bold shrink-0">adesua-cli:~$</span>
-            <input
-              type="text"
-              value={cliInput}
-              onChange={(e) => setCliInput(e.target.value)}
-              placeholder="type 'help', 'run', or expressions..."
-              className="flex-1 bg-transparent text-xs text-white placeholder-stone-600 focus:outline-none"
-            />
-            <Button size="sm" type="submit" className="h-6 text-[10px] px-2 bg-stone-800 hover:bg-stone-700 text-stone-200">
-              Send
-            </Button>
-          </form>
+              {/* Interactive Terminal Prompt Input */}
+              <form onSubmit={handleCliSubmit} className="border-t border-stone-800/80 pt-3 mt-3 flex items-center gap-2">
+                <span className="text-xs text-emerald-400 font-bold shrink-0">adesua-cli:~$</span>
+                <input
+                  type="text"
+                  value={cliInput}
+                  onChange={(e) => setCliInput(e.target.value)}
+                  placeholder="type 'help', 'run', or expressions..."
+                  className="flex-1 bg-transparent text-xs text-white placeholder-stone-600 focus:outline-none"
+                />
+                <Button size="sm" type="submit" className="h-6 text-[10px] px-2 bg-stone-800 hover:bg-stone-700 text-stone-200">
+                  Send
+                </Button>
+              </form>
+            </>
+          ) : (
+            /* Live Isolated Web Preview Frame */
+            <div className="flex-1 min-h-[380px] rounded-xl overflow-hidden border border-stone-800 bg-white">
+              <iframe
+                title="Adesua Live Web Preview Frame"
+                srcDoc={generateWebPreviewDocument(
+                  selectedLanguage === "html" ? code : "<div class='card'>HTML Preview Active</div>",
+                  selectedLanguage === "css" ? code : "",
+                  selectedLanguage === "javascript" ? code : ""
+                )}
+                className="w-full h-full border-0"
+                sandbox="allow-scripts"
+              />
+            </div>
+          )}
         </div>
       </div>
     </div>
