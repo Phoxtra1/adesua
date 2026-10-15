@@ -961,17 +961,112 @@ export async function solvePracticalTaskWithDipa(
     dynamicTaskType = "coding";
   }
 
-  const universalParts: InteractivePartItem[] = [
-    { id: "part-uni-input", name: "Primary Input / Power Supply", category: "Stimulus", color: "#38BDF8", correctSlotId: "slot-uni-in", currentSlotId: "slot-uni-in", description: "Regulated energy or signal input source" },
-    { id: "part-uni-specimen", name: "Core Specimen / Reaction Cell", category: "Specimen", color: "#10B981", correctSlotId: "slot-uni-core", currentSlotId: "slot-uni-core", description: "Central calibrated experimental apparatus" },
-    { id: "part-uni-telemetry", name: "Digital Sensor / Telemetry Probe", category: "Instrumentation", color: "#F59E0B", correctSlotId: "slot-uni-out", currentSlotId: "slot-uni-out", description: "Real-time empirical observation probe" },
-  ];
+  // Determine domain-specific realistic components and slots for the practical
+  let universalParts: InteractivePartItem[] = [];
+  let universalSlots: InteractiveSlotItem[] = [];
 
-  const universalSlots: InteractiveSlotItem[] = [
-    { id: "slot-uni-in", name: "Input Source Stage", expectedPartId: "part-uni-input", label: "Input Stage" },
-    { id: "slot-uni-core", name: "Core Specimen Stage", expectedPartId: "part-uni-specimen", label: "Central Specimen" },
-    { id: "slot-uni-out", name: "Telemetry Output Stage", expectedPartId: "part-uni-telemetry", label: "Telemetry Probe" },
-  ];
+  if (q.includes("wire") || q.includes("circuit") || q.includes("electr") || q.includes("switch") || q.includes("volt") || q.includes("staircase")) {
+    dynamicDiscipline = "electrician";
+    dynamicMode = "electrician";
+    universalParts = [
+      { id: "part-elec-source", name: "230V AC Mains Breaker / Power Infeed", category: "Power", color: "#EF4444", correctSlotId: "slot-elec-source", currentSlotId: "slot-elec-source", description: "Line voltage safety breaker (10A MCB)" },
+      { id: "part-elec-sw1", name: "Two-Way SPDT Corridor Switch A", category: "Control", color: "#38BDF8", correctSlotId: "slot-elec-sw1", currentSlotId: "slot-elec-sw1", description: "3-terminal staircase intermediate switch" },
+      { id: "part-elec-sw2", name: "Two-Way SPDT Corridor Switch B", category: "Control", color: "#A855F7", correctSlotId: "slot-elec-sw2", currentSlotId: "slot-elec-sw2", description: "Receiving 3-terminal staircase traveler switch" },
+      { id: "part-elec-load", name: "LED Corridor Lamp Luminaire (12W)", category: "Load", color: "#FBBF24", correctSlotId: "slot-elec-load", currentSlotId: "slot-elec-load", description: "Neutral-grounded lighting load" },
+      { id: "part-elec-multimeter", name: "Digital Multimeter Voltage Tester", category: "Metering", color: "#10B981", correctSlotId: "slot-elec-meter", currentSlotId: "slot-elec-meter", description: "Checks voltage drops across traveler lines" },
+    ];
+    universalSlots = [
+      { id: "slot-elec-source", name: "Main Supply Terminal", expectedPartId: "part-elec-source", label: "Power Source" },
+      { id: "slot-elec-sw1", name: "Switch Point A", expectedPartId: "part-elec-sw1", label: "Switch A" },
+      { id: "slot-elec-sw2", name: "Switch Point B", expectedPartId: "part-elec-sw2", label: "Switch B" },
+      { id: "slot-elec-load", name: "Ceiling Lamp Fitting", expectedPartId: "part-elec-load", label: "Lamp Fitting" },
+      { id: "slot-elec-meter", name: "Diagnostic Test Port", expectedPartId: "part-elec-meter", label: "Voltage Tester" },
+    ];
+  } else if (q.includes("solar") || q.includes("photovoltaic") || q.includes("inverter")) {
+    dynamicDiscipline = "electrician";
+    dynamicMode = "electrician";
+    universalParts = [
+      { id: "part-sol-panel", name: "Monocrystalline Solar PV Panel (400W)", category: "Generation", color: "#0284C7", correctSlotId: "slot-sol-panel", currentSlotId: "slot-sol-panel", description: "48V open-circuit solar string" },
+      { id: "part-sol-mppt", name: "MPPT Charge Controller (60A)", category: "Regulation", color: "#38BDF8", correctSlotId: "slot-sol-mppt", currentSlotId: "slot-sol-mppt", description: "Maximum power point tracking regulator" },
+      { id: "part-sol-bat", name: "12V 200Ah LiFePO4 Battery Bank", category: "Storage", color: "#F59E0B", correctSlotId: "slot-sol-bat", currentSlotId: "slot-sol-bat", description: "Deep-cycle chemical energy reserve" },
+      { id: "part-sol-inv", name: "Pure Sine Wave Inverter (3000W)", category: "Conversion", color: "#10B981", correctSlotId: "slot-sol-inv", currentSlotId: "slot-sol-inv", description: "Converts 12V/24V DC to 230V AC" },
+      { id: "part-sol-load", name: "Distribution Board AC Load Panel", category: "Load", color: "#EC4899", correctSlotId: "slot-sol-load", currentSlotId: "slot-sol-load", description: "Household utility consumer circuits" },
+    ];
+    universalSlots = [
+      { id: "slot-sol-panel", name: "Roof Array Terminal", expectedPartId: "part-sol-panel", label: "PV Array" },
+      { id: "slot-sol-mppt", name: "Controller Input", expectedPartId: "part-sol-mppt", label: "MPPT Controller" },
+      { id: "slot-sol-bat", name: "Battery Busbar", expectedPartId: "part-sol-bat", label: "Battery Bank" },
+      { id: "slot-sol-inv", name: "Inverter DC Terminal", expectedPartId: "part-sol-inv", label: "Inverter" },
+      { id: "slot-sol-load", name: "AC Breaker Panel", expectedPartId: "part-sol-load", label: "Consumer Load" },
+    ];
+  } else if (q.includes("irrigation") || q.includes("soil") || q.includes("crop") || q.includes("farm") || q.includes("agri")) {
+    dynamicDiscipline = "agriculture";
+    dynamicMode = "agriculture";
+    universalParts = [
+      { id: "part-agri-pump", name: "12V DC Solar Drip Irrigation Pump", category: "Actuator", color: "#0284C7", correctSlotId: "slot-agri-pump", currentSlotId: "slot-agri-pump", description: "Submersible pump (400 L/hour capacity)" },
+      { id: "part-agri-sensor", name: "Capacitive Soil Moisture Probe (v1.2)", category: "Telemetry", color: "#10B981", correctSlotId: "slot-agri-sensor", currentSlotId: "slot-agri-sensor", description: "Corrosion-resistant rhizosphere moisture sensor" },
+      { id: "part-agri-manifold", name: "Pressure-Compensating Drip Tubing", category: "Plumbing", color: "#F59E0B", correctSlotId: "slot-agri-manifold", currentSlotId: "slot-agri-manifold", description: "16mm drip lateral with 2.0 L/h emitters" },
+      { id: "part-agri-tank", name: "500-Litre Nutrient Water Tank", category: "Storage", color: "#38BDF8", correctSlotId: "slot-agri-tank", currentSlotId: "slot-agri-tank", description: "Fertigation reservoir with low-level cutoff" },
+      { id: "part-agri-controller", name: "Microcontroller Automated Solenoid", category: "Control", color: "#A855F7", correctSlotId: "slot-agri-ctrl", currentSlotId: "slot-agri-ctrl", description: "Automates valve actuation based on moisture threshold" },
+    ];
+    universalSlots = [
+      { id: "slot-agri-tank", name: "Reservoir Mount", expectedPartId: "part-agri-tank", label: "Water Reservoir" },
+      { id: "slot-agri-pump", name: "Pump Discharge Port", expectedPartId: "part-agri-pump", label: "Irrigation Pump" },
+      { id: "slot-agri-sensor", name: "Crop Root Bed", expectedPartId: "part-agri-sensor", label: "Soil Probe" },
+      { id: "slot-agri-ctrl", name: "Telemetry Controller", expectedPartId: "part-agri-controller", label: "Automated Solenoid" },
+      { id: "slot-agri-manifold", name: "Field Distribution Lateral", expectedPartId: "part-agri-manifold", label: "Drip Line" },
+    ];
+  } else if (q.includes("pipe") || q.includes("plumb") || q.includes("water") || q.includes("drain") || q.includes("tank")) {
+    dynamicDiscipline = "plumbing";
+    dynamicMode = "universal";
+    universalParts = [
+      { id: "part-plumb-pump", name: "Centrifugal Booster Pump (0.75 kW)", category: "Pumping", color: "#0284C7", correctSlotId: "slot-plumb-pump", currentSlotId: "slot-plumb-pump", description: "Water booster providing 3.5 bar pressure" },
+      { id: "part-plumb-check", name: "Brass Non-Return Check Valve", category: "Valves", color: "#F59E0B", correctSlotId: "slot-plumb-check", currentSlotId: "slot-plumb-check", description: "Prevents backflow into primary water supply" },
+      { id: "part-plumb-gauge", name: "Dial Pressure Gauge (0 - 10 Bar)", category: "Metering", color: "#10B981", correctSlotId: "slot-plumb-gauge", currentSlotId: "slot-plumb-gauge", description: "Monitors pipe pressure and water hammer" },
+      { id: "part-plumb-tank", name: "Pressure Expansion Vessel (24L)", category: "Storage", color: "#38BDF8", correctSlotId: "slot-plumb-tank", currentSlotId: "slot-plumb-tank", description: "Maintains static pressure during draw-off" },
+      { id: "part-plumb-ball", name: "Quarter-Turn Isolation Ball Valve", category: "Control", color: "#EF4444", correctSlotId: "slot-plumb-ball", currentSlotId: "slot-plumb-ball", description: "Manual main service line shutoff valve" },
+    ];
+    universalSlots = [
+      { id: "slot-plumb-pump", name: "Pump Suction Mount", expectedPartId: "part-plumb-pump", label: "Booster Pump" },
+      { id: "slot-plumb-check", name: "Inline Return Port", expectedPartId: "part-plumb-check", label: "Check Valve" },
+      { id: "slot-plumb-gauge", name: "Tee Test Point", expectedPartId: "part-plumb-gauge", label: "Pressure Gauge" },
+      { id: "slot-plumb-tank", name: "Expansion Vessel Mount", expectedPartId: "part-plumb-tank", label: "Expansion Vessel" },
+      { id: "slot-plumb-ball", name: "Primary Shutoff Fitting", expectedPartId: "part-plumb-ball", label: "Ball Valve" },
+    ];
+  } else if (q.includes("physics") || q.includes("pendulum") || q.includes("force") || q.includes("motion") || q.includes("optics") || q.includes("lens")) {
+    dynamicDiscipline = "science";
+    dynamicMode = "science";
+    universalParts = [
+      { id: "part-phys-stand", name: "Rigid Iron Retort Clamp Stand", category: "Support", color: "#64748B", correctSlotId: "slot-phys-stand", currentSlotId: "slot-phys-stand", description: "Vibration-damped structural lab support" },
+      { id: "part-phys-bob", name: "Brass Spherical Pendulum Bob (100g)", category: "Specimen", color: "#F59E0B", correctSlotId: "slot-phys-bob", currentSlotId: "slot-phys-bob", description: "Concentrated point mass with low drag coefficient" },
+      { id: "part-phys-cord", name: "Inextensible Suspension Cord (1.0m)", category: "Linkage", color: "#38BDF8", correctSlotId: "slot-phys-cord", currentSlotId: "slot-phys-cord", description: "Light nylon filament calibrated at exactly 100.0 cm" },
+      { id: "part-phys-gate", name: "Optical Photogate Timer (0.001s)", category: "Telemetry", color: "#10B981", correctSlotId: "slot-phys-gate", currentSlotId: "slot-phys-gate", description: "Infrared phototransistor measuring period T" },
+      { id: "part-phys-prot", name: "Precision Arc Protractor (0 - 180°)", category: "Measurement", color: "#A855F7", correctSlotId: "slot-phys-prot", currentSlotId: "slot-phys-prot", description: "Verifies small amplitude angle θ ≤ 10°" },
+    ];
+    universalSlots = [
+      { id: "slot-phys-stand", name: "Retort Base", expectedPartId: "part-phys-stand", label: "Support Stand" },
+      { id: "slot-phys-prot", name: "Pivot Clamp", expectedPartId: "part-phys-prot", label: "Arc Protractor" },
+      { id: "slot-phys-cord", name: "Suspension Point", expectedPartId: "part-phys-cord", label: "Suspension Cord" },
+      { id: "slot-phys-bob", name: "Lower Terminal", expectedPartId: "part-phys-bob", label: "Pendulum Bob" },
+      { id: "slot-phys-gate", name: "Equilibrium Nadir", expectedPartId: "part-phys-gate", label: "Optical Photogate" },
+    ];
+  } else {
+    // Dynamic universal experimental parts
+    universalParts = [
+      { id: "part-uni-input", name: "Regulated Input Power & Signal Source", category: "Stimulus", color: "#38BDF8", correctSlotId: "slot-uni-in", currentSlotId: "slot-uni-in", description: "Calibrated energy or material input feed" },
+      { id: "part-uni-specimen", name: "Central Experimental Specimen Chamber", category: "Apparatus", color: "#10B981", correctSlotId: "slot-uni-core", currentSlotId: "slot-uni-core", description: "Core practical reaction / assembly subject" },
+      { id: "part-uni-controller", name: "Microprocessor Process Controller", category: "Control", color: "#A855F7", correctSlotId: "slot-uni-ctrl", currentSlotId: "slot-uni-ctrl", description: "Regulates flow, voltage, and timing cycles" },
+      { id: "part-uni-telemetry", name: "Digital Telemetry Sensor & Data Logger", category: "Instrumentation", color: "#F59E0B", correctSlotId: "slot-uni-out", currentSlotId: "slot-uni-out", description: "Live high-frequency empirical data capture" },
+      { id: "part-uni-safety", name: "Automated Emergency Safety Interlock", category: "Safety", color: "#EF4444", correctSlotId: "slot-uni-safe", currentSlotId: "slot-uni-safe", description: "Overload and thermal runaway protection" },
+    ];
+    universalSlots = [
+      { id: "slot-uni-in", name: "Input Source Stage", expectedPartId: "part-uni-input", label: "Power & Signal Input" },
+      { id: "slot-uni-core", name: "Core Specimen Stage", expectedPartId: "part-uni-specimen", label: "Specimen Chamber" },
+      { id: "slot-uni-ctrl", name: "Control Loop Port", expectedPartId: "part-uni-controller", label: "Process Controller" },
+      { id: "slot-uni-out", name: "Telemetry Output Stage", expectedPartId: "part-uni-telemetry", label: "Digital Telemetry" },
+      { id: "slot-uni-safe", name: "Safety Cutoff Line", expectedPartId: "part-uni-safety", label: "Safety Interlock" },
+    ];
+  }
 
   return {
     query,

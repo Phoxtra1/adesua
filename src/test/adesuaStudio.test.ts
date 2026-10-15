@@ -212,5 +212,24 @@ describe("Adesua Practical Studio Data & Universal Intelligence Model", () => {
     expect(sol.targetMode).toBe("coding");
     expect(sol.matchedDiscipline).toBe("ict");
   });
+
+  it("synthesizes dynamic universal workbench tasks with domain-specific draggable parts", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+
+    // Solar power system practical
+    const solarSol = await solvePracticalTaskWithDipa("Connect solar panel to battery and inverter", "Tertiary");
+    expect(solarSol.taskType).toBe("universal_simulation");
+    expect(solarSol.matchedDiscipline).toBe("electrician");
+    expect(solarSol.canDisassemble).toBe(true);
+    expect(solarSol.parts.some((p) => p.name.includes("Solar PV Panel"))).toBe(true);
+    expect(solarSol.parts.some((p) => p.name.includes("Inverter"))).toBe(true);
+    expect(solarSol.slots.length).toBeGreaterThanOrEqual(4);
+
+    // Physics pendulum practical
+    const physSol = await solvePracticalTaskWithDipa("Set up a pendulum experiment to measure gravity", "SHS");
+    expect(physSol.taskType).toBe("universal_simulation");
+    expect(physSol.matchedDiscipline).toBe("science");
+    expect(physSol.parts.some((p) => p.name.includes("Pendulum Bob"))).toBe(true);
+  });
 });
 

@@ -35,6 +35,7 @@ import {
   AlertTriangle,
   ChevronDown,
   Zap,
+  Move,
 } from "lucide-react";
 import {
   DipaPracticalSolution,
@@ -47,6 +48,7 @@ import {
 } from "@/lib/adesua-studio/practicalExport";
 import { HardwareAssemblyWorkbench } from "./HardwareAssemblyWorkbench";
 import { CodingTerminalStudio } from "./CodingTerminalStudio";
+import { DynamicUniversalWorkbench } from "./DynamicUniversalWorkbench";
 
 interface UniversalPracticalWorkspaceProps {
   solution: DipaPracticalSolution;
@@ -66,6 +68,11 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
   onExecutePrompt,
   isLightMode = false,
 }) => {
+  // Mode: "schematic" vs "workbench" (Freeform Interactive Drag & Drop Workbench)
+  const [viewMode, setViewMode] = useState<"schematic" | "workbench">(
+    solution.taskType === "universal_simulation" ? "workbench" : "schematic"
+  );
+
   // Disassembly & Reconstruction state
   const [isDisassembled, setIsDisassembled] = useState(false);
   const [currentParts, setCurrentParts] = useState<InteractivePartItem[]>(solution.parts || []);
@@ -344,10 +351,39 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
       );
     }
 
+    // Dynamic Universal Drag-and-Drop Workbench Mode
+    if (viewMode === "workbench" || solution.taskType === "universal_simulation") {
+      return (
+        <div id="practical-result-viewport" className="w-full h-full min-h-[520px]">
+          <DynamicUniversalWorkbench
+            initialParts={currentParts}
+            slots={solution.slots}
+            practicalTitle={solution.summary}
+            disciplineId={solution.matchedDiscipline}
+            onPartsChange={onPartsChange}
+            onSelectPart={onSelectPart}
+            selectedPartId={selectedPartId}
+            isLightMode={isLightMode}
+          />
+        </div>
+      );
+    }
+
     // Visual SVG & Interactive Canvas
     return (
       <div
         id="practical-result-viewport"
+        onDragOver={(e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          const partId = e.dataTransfer.getData("partId") || e.dataTransfer.getData("text/plain");
+          if (partId && solution.slots?.[0]) {
+            handleSlotPart(partId, solution.slots[0].id);
+          }
+        }}
         className="w-full h-full min-h-[460px] flex items-center justify-center p-4 relative select-none"
       >
         <svg
@@ -1527,21 +1563,37 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
           </Button>
         </div>
 
-        {/* Center Aerial Status Readout */}
-        <div className="hidden md:flex items-center gap-3 font-mono text-[11px]">
-          <div className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="text-emerald-400 font-bold uppercase tracking-wider text-[10px]">
-              SIMULATION ACTIVE
-            </span>
+        {/* Center: Workspace Mode Switcher (Schematic vs Freeform Drag & Drop Workbench) */}
+        <div className="flex items-center gap-2 font-mono text-[11px]">
+          <div className="flex items-center rounded-lg border border-stone-800 bg-stone-900/90 p-0.5 text-[10px]">
+            <button
+              type="button"
+              onClick={() => setViewMode("schematic")}
+              className={`px-2.5 py-0.5 rounded-md font-semibold transition-all ${
+                viewMode === "schematic"
+                  ? "bg-teal-500/20 text-teal-300 border border-teal-500/40"
+                  : "text-stone-400 hover:text-white"
+              }`}
+            >
+              Schematic
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("workbench")}
+              className={`px-2.5 py-0.5 rounded-md font-semibold transition-all flex items-center gap-1 ${
+                viewMode === "workbench"
+                  ? "bg-teal-500/20 text-teal-300 border border-teal-500/40"
+                  : "text-stone-400 hover:text-white"
+              }`}
+            >
+              <Move className="w-2.5 h-2.5 text-teal-400" />
+              <span>Interactive Workbench</span>
+            </button>
           </div>
-          <span className="text-stone-500">|</span>
-          <span className="text-stone-400 text-[10px] uppercase">
-            VECTOR SVG · CALIBRATED
-          </span>
-          <span className="text-stone-500">|</span>
-          <span className="text-indigo-400 font-bold text-[10px] uppercase">
-            {solution.taskType.replace(/_/g, " ")}
+
+          <span className="text-stone-600 hidden lg:inline">|</span>
+          <span className="text-stone-400 text-[10px] uppercase hidden lg:inline">
+            {viewMode === "workbench" ? "FREEFORM DRAG & DROP" : "VECTOR CALIBRATED"}
           </span>
         </div>
 

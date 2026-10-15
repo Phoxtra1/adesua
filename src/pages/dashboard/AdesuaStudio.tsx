@@ -36,6 +36,9 @@ import {
   ShieldCheck,
   Eye,
   Info,
+  Move,
+  GripVertical,
+  Plus,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -251,7 +254,9 @@ export const AdesuaStudio: React.FC = () => {
                     <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400">
                       Components ({solution?.parts?.length || 0})
                     </span>
-                    <span className="text-[9px] text-stone-500 font-mono">Click to Select</span>
+                    <span className="text-[9px] text-teal-400 font-mono font-semibold flex items-center gap-1">
+                      <Move className="w-2.5 h-2.5" /> Drag &amp; Drop
+                    </span>
                   </div>
 
                   <div className="space-y-1.5">
@@ -262,17 +267,24 @@ export const AdesuaStudio: React.FC = () => {
                         return (
                           <div
                             key={part.id}
+                            draggable={true}
+                            onDragStart={(e) => {
+                              e.dataTransfer.setData("partId", part.id);
+                              e.dataTransfer.setData("text/plain", part.id);
+                              setSelectedPart(part);
+                            }}
                             onClick={() => setSelectedPart(part)}
-                            className={`p-2 rounded-xl border text-xs cursor-pointer transition-all ${
+                            className={`p-2 rounded-xl border text-xs cursor-grab active:cursor-grabbing transition-all ${
                               isSelected
                                 ? "bg-teal-950/50 border-teal-500/60 shadow-xs"
                                 : isLightMode
                                 ? "bg-white border-slate-200 hover:border-slate-300"
-                                : "bg-[#0E121A] border-stone-800/80 hover:border-stone-700"
+                                : "bg-[#0E121A] border-stone-800/80 hover:border-teal-500/50"
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2 truncate">
+                              <div className="flex items-center gap-1.5 truncate">
+                                <GripVertical className="w-3 h-3 text-stone-500 shrink-0" />
                                 <span
                                   className="w-2.5 h-2.5 rounded-full shrink-0"
                                   style={{ backgroundColor: part.color }}
@@ -306,6 +318,32 @@ export const AdesuaStudio: React.FC = () => {
                       </div>
                     )}
                   </div>
+
+                  {solution && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        const newPart: InteractivePartItem = {
+                          id: `custom-part-${Date.now()}`,
+                          name: `Auxiliary Tool #${(solution.parts?.length || 0) + 1}`,
+                          category: "Custom Tool",
+                          color: "#06B6D4",
+                          correctSlotId: `custom-slot-${Date.now()}`,
+                          currentSlotId: null,
+                          description: "User-defined draggable workbench component",
+                        };
+                        const updatedParts = [...(solution.parts || []), newPart];
+                        setSolution({ ...solution, parts: updatedParts });
+                        setSelectedPart(newPart);
+                        toast.success("Added new draggable component to inventory tray!");
+                      }}
+                      className="w-full mt-2 h-7 text-[10px] rounded-lg border border-dashed border-stone-700 bg-stone-900/60 text-stone-300 hover:text-white hover:border-teal-400 flex items-center justify-center gap-1.5"
+                    >
+                      <Plus className="w-3.5 h-3.5 text-teal-400" />
+                      <span>+ Add Part / Tool</span>
+                    </Button>
+                  )}
                 </div>
 
                 {/* Selected Component Inspection Readout */}
