@@ -227,6 +227,51 @@ describe("Adesua Practical Studio Data & Universal Intelligence Model", () => {
     expect(waterCycle.scene?.objects.some((object) => object.name === "Ocean")).toBe(true);
   });
 
+  it("keeps triangle construction in mathematics even when the prompt excludes computer hardware", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa(
+      "Create an interactive 2D geometry workspace on a coordinate grid. Let me construct a triangle by dragging three vertices, display side lengths and angles, and calculate its area. When I move a vertex, update the measurements and area in real time. Do not display computer hardware or an unrelated predefined practical.",
+      "JHS",
+    );
+
+    expect(sol.taskType).toBe("generated_scene");
+    expect(sol.matchedDiscipline).toBe("math");
+    expect(sol.scene?.discipline).toBe("math");
+    expect(sol.scene?.sceneKind).toBe("geometry");
+    expect(sol.scene?.renderMode).toBe("2d");
+    expect(sol.parts.map((part) => part.name)).toEqual(["Vertex A", "Vertex B", "Vertex C"]);
+    expect(sol.parts.every((part) => part.shape === "circle" && part.currentSlotId === null)).toBe(true);
+    expect(sol.scene?.targets).toHaveLength(0);
+  });
+
+  it("routes a plain triangle-construction request to mathematics without needing technical keywords", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa("Draw a triangle.", "JHS");
+
+    expect(sol.taskType).toBe("generated_scene");
+    expect(sol.matchedDiscipline).toBe("math");
+    expect(sol.scene?.sceneKind).toBe("geometry");
+    expect(sol.parts.map((part) => part.name)).toEqual(["Vertex A", "Vertex B", "Vertex C"]);
+  });
+
+  it("builds a task-specific bridge assembly from physical draggable beam parts", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa(
+      "Create a 3D engineering assembly practical for building a small truss bridge. Show separate beams, joints and supports. Allow me to drag, rotate and connect each part in a 3D workspace. Validate the connections and let me correct misplaced parts myself. Do not assemble the bridge automatically.",
+      "Tertiary",
+    );
+
+    expect(sol.taskType).toBe("generated_scene");
+    expect(sol.matchedDiscipline).toBe("civil");
+    expect(sol.scene?.discipline).toBe("civil");
+    expect(sol.scene?.sceneKind).toBe("assembly");
+    expect(sol.scene?.renderMode).toBe("3d");
+    expect(sol.parts.length).toBeGreaterThanOrEqual(8);
+    expect(sol.parts.every((part) => part.shape === "roundRect" && part.currentSlotId === null)).toBe(true);
+    expect(sol.parts.some((part) => /beam|brace|crossbeam/i.test(part.name))).toBe(true);
+    expect(sol.scene?.objects.some((object) => /power source|telemetry|motherboard|cpu/i.test(object.name))).toBe(false);
+  });
+
   it("honours a learner's explicit 3D request for generated scenes", async () => {
     const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
     const sol = await solvePracticalTaskWithDipa("Create a 3D interactive volcano model and label its crater.", "SHS");
