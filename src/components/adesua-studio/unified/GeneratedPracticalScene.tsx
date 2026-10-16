@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, Eye, RotateCcw, RotateCw, Layers3, MousePointer2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Eye, RotateCcw, RotateCw, Layers3, ZoomIn, ZoomOut, Move3D } from "lucide-react";
 import type {
   GeneratedPracticalScene as GeneratedPracticalSceneSpec,
   GeneratedSceneObject,
@@ -25,6 +25,15 @@ const VB_H = 600;
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 const percentX = (n: number) => (n / 100) * VB_W;
 const percentY = (n: number) => (n / 100) * VB_H;
+
+function defaultSceneZoom(scene: GeneratedPracticalSceneSpec): number {
+  const description = `${scene.title} ${scene.objective} ${scene.objects.map((object) => object.name).join(" ")}`.toLowerCase();
+  // Small models such as molecules need a closer starting view; wide models like
+  // solar systems and bridges must remain inside the viewport.
+  if (/molecule|molecular|atom|bond angle/.test(description)) return 1.45;
+  if (/solar system|planetary|bridge|truss|earth layers|globe/.test(description)) return 1.08;
+  return scene.renderMode === "3d" ? 1.2 : 1;
+}
 
 function renderSceneObject(object: GeneratedSceneObject, renderMode: "2d" | "3d") {
   const x = percentX(object.x);
@@ -176,6 +185,18 @@ function renderSceneObject(object: GeneratedSceneObject, renderMode: "2d" | "3d"
     );
   }
 
+  if (is3d && (shape === "rect" || shape === "roundRect")) {
+    const depth = Math.max(4, Math.min(24, h * 0.55));
+    return (
+      <g key={object.id} transform={transform}>
+        <path d={`M 0 ${depth} L ${depth} 0 L ${w} 0 L ${w - depth} ${depth} Z`} fill={color} stroke="#0F172A" strokeWidth={1.5} />
+        <path d={`M 0 ${depth} L ${w - depth} ${depth} L ${w - depth} ${h} L 0 ${h} Z`} fill={color} fillOpacity=".9" stroke="#0F172A" strokeWidth={1.5} />
+        <path d={`M ${w - depth} ${depth} L ${w} 0 L ${w} ${h - depth} L ${w - depth} ${h} Z`} fill="#0F172A" fillOpacity=".34" stroke="#0F172A" strokeWidth={1.5} />
+        {label && <text x={w / 2} y={h / 2 + 5} textAnchor="middle" fill="#F8FAFC" fontSize={13} fontWeight={700}>{label}</text>}
+      </g>
+    );
+  }
+
   return (
     <g key={object.id} transform={transform}>
       {shape === "circle" && <circle cx={w / 2} cy={h / 2} r={Math.min(w, h) * .46} fill={color} fillOpacity=".88" stroke={is3d ? "#0F172A" : color} strokeWidth={2} />}
@@ -189,6 +210,55 @@ function renderSceneObject(object: GeneratedSceneObject, renderMode: "2d" | "3d"
   );
 }
 
+function componentVisualShape(part: InteractivePartItem, scene: GeneratedPracticalSceneSpec): GeneratedSceneObject["shape"] {
+  if (part.shape && part.shape !== "text") return part.shape;
+  const name = part.name.toLowerCase();
+  const title = `${scene.title} ${scene.objective}`.toLowerCase();
+  if (scene.sceneKind === "geometry" && /vertex|point|corner/.test(name)) return scene.renderMode === "3d" ? "sphere" : "circle";
+  if (/\b(atom|hydrogen|oxygen|nitrogen|planet|globe|earth|nucleus|inner core|outer core)\b/.test(name)) return "sphere";
+  if (/\b(beam|girder|strut|brace|truss|deck|railing|plank|rod|bar|bridge member|bond|link)\b/.test(name)) return "roundRect";
+  if (/\b(joint|node|connector|bolt|fastener|hinge)\b/.test(name)) return scene.renderMode === "3d" ? "sphere" : "circle";
+  if (/\b(pipe|shaft|pillar|column|post|cylinder|vent|tube|support leg)\b/.test(name)) return "cylinder";
+  if (/\b(crust|mantle|shell|cell membrane|cell wall|cytoplasm)\b/.test(name) && /earth|globe|cell|planet|interior/.test(title)) return scene.renderMode === "3d" ? "sphere" : "ellipse";
+  if (/\b(petal|leaf|sepal|wing|blade|stigma|style)\b/.test(name)) return "ellipse";
+  if (/\b(nucleus|mitochondria|chloroplast|cell)\b/.test(name)) return scene.renderMode === "3d" ? "sphere" : "ellipse";
+  if (/\b(crater|magma chamber|chamber|engine block|housing|case|foundation|base|mount)\b/.test(name)) return scene.renderMode === "3d" ? "cube" : "roundRect";
+  if (scene.sceneKind === "assembly") return scene.renderMode === "3d" ? "cube" : "roundRect";
+  // Labelling exercises can intentionally use real text labels; only construction/assembly
+  // tasks are required to put physical object thumbnails in the tray.
+  return "text";
+}
+
+function ComponentThumbnail({ part, scene, isLightMode }: { part: InteractivePartItem; scene: GeneratedPracticalSceneSpec; isLightMode: boolean }) {
+  const shape = componentVisualShape(part, scene);
+  const color = part.color || "#38BDF8";
+  if (shape === "text") {
+    const short = part.name.length > 12 ? `${part.name.slice(0, 11)}…` : part.name;
+    return (
+      <svg viewBox="0 0 100 58" className="h-10 w-14 shrink-0" aria-hidden="true">
+        <rect x="4" y="9" width="92" height="40" rx="7" fill={isLightMode ? "#F1F5F9" : "#1E293B"} stroke={color} strokeWidth="2" />
+        <text x="50" y="33" textAnchor="middle" fontSize="9" fontWeight="700" fill={isLightMode ? "#0F172A" : "#F8FAFC"}>{short}</text>
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 100 58" className="h-10 w-14 shrink-0" aria-hidden="true">
+      {shape === "sphere" && <><defs><radialGradient id={`tray-sphere-${part.id}`} cx="30%" cy="25%" r="75%"><stop offset="0%" stopColor="#FFFFFF" stopOpacity=".95"/><stop offset="35%" stopColor={color}/><stop offset="100%" stopColor="#0F172A"/></radialGradient></defs><circle cx="50" cy="27" r="21" fill={`url(#tray-sphere-${part.id})`} stroke={color} strokeWidth="1.5"/><ellipse cx="42" cy="19" rx="5" ry="3" fill="#FFFFFF" opacity=".45"/></>}
+      {(shape === "circle" || shape === "ellipse") && <ellipse cx="50" cy="29" rx={shape === "circle" ? 19 : 25} ry={shape === "circle" ? 19 : 14} fill={color} fillOpacity=".9" stroke="#0F172A" strokeWidth="1.5"/>}
+      {shape === "cube" && <><path d="M22 17 L49 5 L78 18 L50 32 Z" fill={color} stroke="#0F172A"/><path d="M22 17 L22 42 L50 54 L50 32 Z" fill={color} fillOpacity=".78" stroke="#0F172A"/><path d="M50 32 L78 18 L78 42 L50 54 Z" fill="#0F172A" fillOpacity=".33" stroke="#0F172A"/></>}
+      {shape === "cylinder" && <><rect x="30" y="15" width="40" height="28" fill={color} stroke="#0F172A"/><ellipse cx="50" cy="15" rx="20" ry="7" fill={color} stroke="#0F172A"/><ellipse cx="50" cy="43" rx="20" ry="7" fill="#0F172A" fillOpacity=".25" stroke="#0F172A"/></>}
+      {(shape === "roundRect" || shape === "rect") && <><path d="M10 20 L18 12 L89 12 L81 20 Z" fill={color} stroke="#0F172A"/><rect x="10" y="20" width="71" height="19" rx={shape === "roundRect" ? 5 : 1} fill={color} stroke="#0F172A"/><path d="M81 20 L89 12 L89 30 L81 39 Z" fill="#0F172A" fillOpacity=".3" stroke="#0F172A"/></>}
+      {shape === "triangle" && <path d="M50 5 L90 49 L10 49 Z" fill={color} fillOpacity=".9" stroke="#0F172A" strokeWidth="1.5"/>}
+      {(shape === "cone" || shape === "pyramid" || shape === "plant") && <><path d="M50 4 L14 48 L50 55 Z" fill={color} stroke="#0F172A"/><path d="M50 4 L86 48 L50 55 Z" fill="#0F172A" fillOpacity=".28" stroke="#0F172A"/></>}
+      {shape === "cell" && <><ellipse cx="50" cy="29" rx="38" ry="24" fill={color} fillOpacity=".45" stroke={color} strokeWidth="3"/><circle cx="51" cy="28" r="10" fill="#8B5CF6" stroke="#6D28D9"/></>}
+      {(shape === "layer" || shape === "volcano" || shape === "mountain") && <path d="M7 48 L27 29 L38 12 L53 31 L68 22 L93 48 Z" fill={color} fillOpacity=".9" stroke="#0F172A" strokeWidth="1.5"/>}
+      {shape === "orbit" && <ellipse cx="50" cy="28" rx="38" ry="20" fill="none" stroke={color} strokeWidth="3" strokeDasharray="5 3"/>}
+      {shape === "line" && <line x1="8" y1="29" x2="92" y2="29" stroke={color} strokeWidth="6" strokeLinecap="round"/>}
+      {shape === "arrow" && <path d="M8 29 L82 29 M68 15 L84 29 L68 43" fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/>}
+    </svg>
+  );
+}
+
 export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = ({
   scene,
   initialParts,
@@ -198,7 +268,13 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
   isLightMode = false,
 }) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const dragRef = useRef<{ partId: string; pointerId: number } | null>(null);
+  const dragRef = useRef<{
+    kind: "part" | "scene-object";
+    itemId: string;
+    pointerId: number;
+    startPoint: XY;
+    startPosition: XY;
+  } | null>(null);
   const [parts, setParts] = useState<InteractivePartItem[]>(initialParts);
   // Keep a stable clean baseline for Reset. The parent receives every update,
   // so `initialParts` itself can change as learners place components.
@@ -206,6 +282,10 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
   const [floatingPositions, setFloatingPositions] = useState<Record<string, XY>>({});
   const [renderMode, setRenderMode] = useState<"2d" | "3d">(scene.renderMode);
   const [rotationByPart, setRotationByPart] = useState<Record<string, number>>({});
+  const [sceneObjectPositions, setSceneObjectPositions] = useState<Record<string, XY>>({});
+  const [sceneObjectRotations, setSceneObjectRotations] = useState<Record<string, number>>({});
+  const [selectedSceneObjectId, setSelectedSceneObjectId] = useState<string | null>(null);
+  const [canvasZoom, setCanvasZoom] = useState(defaultSceneZoom(scene));
   const [verification, setVerification] = useState<{ ok: boolean; message: string } | null>(null);
 
   useEffect(() => {
@@ -215,6 +295,10 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
     setFloatingPositions({});
     setRenderMode(scene.renderMode);
     setRotationByPart({});
+    setSceneObjectPositions({});
+    setSceneObjectRotations({});
+    setSelectedSceneObjectId(null);
+    setCanvasZoom(defaultSceneZoom(scene));
     setVerification(null);
   }, [scene.id]);
 
@@ -265,6 +349,16 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
     const target = nearestTarget(point);
     const part = parts.find((p) => p.id === partId);
     if (!part) return;
+
+    // Geometry construction points are physical handles, not labels that snap to a
+    // preselected answer. Let learners freely place and move the vertices.
+    if (scene.sceneKind === "geometry" && /triangle/i.test(`${scene.title} ${scene.objective}`)) {
+      const next = parts.map((p) => p.id === partId ? { ...p, currentSlotId: "free-canvas" } : p);
+      notifyParts(next);
+      setFloatingPositions((prev) => ({ ...prev, [partId]: point }));
+      return;
+    }
+
     if (target) {
       // A target accepts only one component at a time. Moving a new part onto
       // an occupied target returns the previous occupant to the inventory.
@@ -286,7 +380,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
       notifyParts(next);
       setFloatingPositions((prev) => ({ ...prev, [partId]: point }));
     }
-  }, [nearestTarget, notifyParts, parts]);
+  }, [nearestTarget, notifyParts, parts, scene.objective, scene.sceneKind, scene.title]);
 
   const onCanvasDrop = (event: React.DragEvent<SVGSVGElement>) => {
     event.preventDefault();
@@ -296,26 +390,68 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
   };
 
   const onPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
-    if (!dragRef.current || dragRef.current.pointerId !== event.pointerId) return;
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
     const point = getSvgPoint(event.clientX, event.clientY);
     if (!point) return;
-    setFloatingPositions((prev) => ({ ...prev, [dragRef.current!.partId]: point }));
+    if (drag.kind === "part") {
+      setFloatingPositions((prev) => ({ ...prev, [drag.itemId]: point }));
+      return;
+    }
+    const object = scene.objects.find((entry) => entry.id === drag.itemId);
+    if (!object) return;
+    setSceneObjectPositions((prev) => ({
+      ...prev,
+      [drag.itemId]: {
+        x: clamp(drag.startPosition.x + point.x - drag.startPoint.x, 0, 100 - object.width),
+        y: clamp(drag.startPosition.y + point.y - drag.startPoint.y, 0, 100 - object.height),
+      },
+    }));
   };
 
   const onPointerUp = (event: React.PointerEvent<SVGSVGElement>) => {
+    const drag = dragRef.current;
     const point = getSvgPoint(event.clientX, event.clientY);
-    if (!dragRef.current || dragRef.current.pointerId !== event.pointerId) return;
-    const partId = dragRef.current.partId;
+    if (!drag || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
-    if (point) placePart(partId, point);
+    if (!point) return;
+    if (drag.kind === "part") placePart(drag.itemId, point);
+  };
+
+  const onPointerCancel = (event: React.PointerEvent<SVGSVGElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    if (drag.kind === "part") {
+      setFloatingPositions((prev) => {
+        const next = { ...prev };
+        delete next[drag.itemId];
+        return next;
+      });
+    } else {
+      setSceneObjectPositions((prev) => ({ ...prev, [drag.itemId]: drag.startPosition }));
+    }
   };
 
   const handleCheck = () => {
+    if (isTriangleConstruction) {
+      const count = triangleVertices.length;
+      const area = triangleMeasurements?.area || 0;
+      const ok = count === 3 && area > 0.15;
+      const message = count < 3
+        ? `Place all three vertex objects on the grid. ${count} of 3 vertices placed.`
+        : area <= 0.15
+          ? "The three vertices are almost collinear. Move one vertex to form a triangle with a non-zero area."
+          : `Triangle constructed. Approximate area: ${area.toFixed(2)} grid units².`;
+      setVerification({ ok, message });
+      toast[ok ? "success" : "warning"](message);
+      return;
+    }
     const correct = parts.filter((part) => part.currentSlotId === part.correctSlotId).length;
     const ok = parts.length > 0 && correct === parts.length;
     const message = ok
       ? `Correct — all ${parts.length} components are in their target positions.`
-      : `${correct} of ${parts.length} components placed correctly. Review the labels and try again.`;
+      : `${correct} of ${parts.length} components placed correctly. Review the parts and try again.`;
     setVerification({ ok, message });
     toast[ok ? "success" : "warning"](message);
   };
@@ -324,6 +460,10 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
     notifyParts(resetPartsRef.current.map((part) => ({ ...part, currentSlotId: null })));
     setFloatingPositions({});
     setRotationByPart({});
+    setSceneObjectPositions({});
+    setSceneObjectRotations({});
+    setSelectedSceneObjectId(null);
+    setCanvasZoom(defaultSceneZoom(scene));
     setVerification(null);
   };
 
@@ -342,6 +482,25 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
     return locations;
   }, [parts, scene.targets, floatingPositions]);
 
+  const isTriangleConstruction = scene.sceneKind === "geometry" && /triangle/i.test(`${scene.title} ${scene.objective}`);
+  const triangleVertices = useMemo(() => {
+    if (!isTriangleConstruction) return [] as Array<{ id: string; label: string; point: XY }>;
+    const names = ["vertex-a", "vertex-b", "vertex-c"];
+    return names.flatMap((id, index) => {
+      const part = parts.find((entry) => entry.id === id);
+      const point = partLocations[id];
+      return part && point ? [{ id, label: ["A", "B", "C"][index], point }] : [];
+    });
+  }, [isTriangleConstruction, parts, partLocations]);
+  const triangleMeasurements = useMemo(() => {
+    if (triangleVertices.length !== 3) return null;
+    const [a, b, c] = triangleVertices.map((vertex) => ({ x: percentX(vertex.point.x), y: percentY(vertex.point.y) }));
+    const distance = (p1: XY, p2: XY) => Math.hypot(p1.x - p2.x, p1.y - p2.y) / 24;
+    const ab = distance(a, b), bc = distance(b, c), ca = distance(c, a);
+    const area = Math.abs(a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y)) / (2 * 24 * 24);
+    return { ab, bc, ca, area };
+  }, [triangleVertices]);
+
   const background = isLightMode ? "#F8FAFC" : "#080D16";
   const foreground = isLightMode ? "#0F172A" : "#E2E8F0";
   const subtle = isLightMode ? "#64748B" : "#718096";
@@ -357,9 +516,12 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
           </div>
           <p className={`mt-1 text-xs ${isLightMode ? "text-slate-600" : "text-stone-400"}`}>{scene.objective}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           <Button size="sm" variant={renderMode === "2d" ? "default" : "outline"} onClick={() => setRenderMode("2d")} className="h-7 px-2 text-[10px]">2D</Button>
           <Button size="sm" variant={renderMode === "3d" ? "default" : "outline"} onClick={() => setRenderMode("3d")} className="h-7 px-2 text-[10px]">3D</Button>
+          <Button size="sm" variant="outline" disabled={!selectedSceneObjectId} title="Rotate the selected scene object" onClick={() => selectedSceneObjectId && setSceneObjectRotations((prev) => ({ ...prev, [selectedSceneObjectId]: ((prev[selectedSceneObjectId] || 0) + 15) % 360 }))} className="h-7 px-2 text-[10px]"><RotateCw className="mr-1 h-3 w-3" /> Rotate object</Button>
+          <Button size="sm" variant="outline" title="Zoom out" disabled={canvasZoom <= 0.7} onClick={() => setCanvasZoom((zoom) => Math.max(0.7, Math.round((zoom - 0.15) * 100) / 100))} className="h-7 w-7 px-0"><ZoomOut className="h-3 w-3" /></Button>
+          <Button size="sm" variant="outline" title="Zoom in" disabled={canvasZoom >= 1.8} onClick={() => setCanvasZoom((zoom) => Math.min(1.8, Math.round((zoom + 0.15) * 100) / 100))} className="h-7 w-7 px-0"><ZoomIn className="h-3 w-3" /></Button>
           <Button size="sm" variant="outline" onClick={handleReset} className="h-7 px-2 text-[10px]"><RotateCcw className="mr-1 h-3 w-3" /> Reset</Button>
           <Button size="sm" onClick={handleCheck} className="h-7 px-2 text-[10px]"><CheckCircle2 className="mr-1 h-3 w-3" /> Check work</Button>
         </div>
@@ -377,7 +539,8 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
             ref={svgRef}
             viewBox={`0 0 ${VB_W} ${VB_H}`}
             preserveAspectRatio="xMidYMid meet"
-            className="h-full min-h-[380px] w-full touch-none select-none"
+            className="h-full min-h-[380px] w-full touch-none select-none transition-transform duration-150"
+            style={{ transform: `scale(${canvasZoom})`, transformOrigin: "center center" }}
             onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; }}
             onDrop={onCanvasDrop}
             onClick={(event) => {
@@ -392,16 +555,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
             }}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
-            onPointerCancel={(event) => {
-              if (!dragRef.current || dragRef.current.pointerId !== event.pointerId) return;
-              const cancelledPartId = dragRef.current.partId;
-              dragRef.current = null;
-              setFloatingPositions((prev) => {
-                const next = { ...prev };
-                delete next[cancelledPartId];
-                return next;
-              });
-            }}
+            onPointerCancel={onPointerCancel}
           >
             <defs>
               <pattern id="generated-scene-grid" width="24" height="24" patternUnits="userSpaceOnUse">
@@ -451,9 +605,52 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
             {scene.sceneKind !== "volcano_cross_section" && scene.sceneKind !== "concept_map" && (
               <text x="26" y="34" fill={foreground} fontSize="19" fontWeight="700">{scene.title}</text>
             )}
-            {scene.sceneKind !== "volcano_cross_section" && scene.objects.map((object) => renderSceneObject(object, renderMode))}
+            {scene.sceneKind !== "volcano_cross_section" && scene.objects.map((object) => {
+              const position = sceneObjectPositions[object.id] || { x: object.x, y: object.y };
+              const rotation = (sceneObjectRotations[object.id] ?? object.rotation) || 0;
+              const positionedObject = { ...object, x: position.x, y: position.y, rotation };
+              const selected = selectedSceneObjectId === object.id;
+              return (
+                <g
+                  key={`movable-object-${object.id}`}
+                  className="cursor-move"
+                  data-scene-object="true"
+                  onPointerDown={(event) => {
+                    if (event.button !== 0) return;
+                    event.stopPropagation();
+                    const point = getSvgPoint(event.clientX, event.clientY);
+                    if (!point) return;
+                    dragRef.current = { kind: "scene-object", itemId: object.id, pointerId: event.pointerId, startPoint: point, startPosition: position };
+                    setSelectedSceneObjectId(object.id);
+                    event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
+                  }}
+                  onDoubleClick={(event) => {
+                    event.stopPropagation();
+                    setSelectedSceneObjectId(object.id);
+                    setSceneObjectRotations((prev) => ({ ...prev, [object.id]: (((prev[object.id] ?? object.rotation ?? 0) + 15) % 360) }));
+                  }}
+                >
+                  {renderSceneObject(positionedObject, renderMode)}
+                  {selected && <rect x={percentX(position.x) - 5} y={percentY(position.y) - 5} width={percentX(object.width) + 10} height={percentY(object.height) + 10} rx="7" fill="none" stroke="#2DD4BF" strokeWidth="2" strokeDasharray="5 4" pointerEvents="none" />}
+                </g>
+              );
+            })}
 
-            {scene.targets.map((target) => {
+            {isTriangleConstruction && triangleVertices.length >= 2 && (
+              <g pointerEvents="none">
+                <polyline
+                  points={triangleVertices.map((vertex) => `${percentX(vertex.point.x)},${percentY(vertex.point.y)}`).join(" ") + (triangleVertices.length === 3 ? ` ${percentX(triangleVertices[0].point.x)},${percentY(triangleVertices[0].point.y)}` : "")}
+                  fill={triangleVertices.length === 3 ? "#38BDF8" : "none"}
+                  fillOpacity=".12"
+                  stroke="#38BDF8"
+                  strokeWidth="4"
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                />
+              </g>
+            )}
+
+            {!isTriangleConstruction && scene.targets.map((target) => {
               const placedCorrectly = parts.some((p) => p.currentSlotId === target.id && p.correctSlotId === target.id);
               const hasPart = parts.some((p) => p.currentSlotId === target.id);
               const tx = percentX(target.x);
@@ -486,23 +683,36 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
               const selected = selectedPartId === part.id;
               const label = part.name;
               const boxWidth = clamp(label.length * 8.4 + 30, 112, 250);
-              const rotation = rotationByPart[part.id] || 0;
-              const is3DPart = renderMode === "3d" && ["cube", "sphere", "cylinder", "cone", "pyramid", "plant", "cell"].includes(part.shape || "");
-              const isVisualPart = !!part.shape && part.shape !== "text";
+              const partShape = componentVisualShape(part, scene);
+              const isVisualPart = partShape !== "text";
+              const is3DPart = renderMode === "3d" && ["cube", "sphere", "cylinder", "cone", "pyramid", "plant", "cell", "roundRect", "rect"].includes(partShape);
+              const linearPart = /\b(beam|girder|strut|brace|truss|deck|railing|plank|rod|bar|bond|link|chord)\b/i.test(part.name);
+              const isBridgeMember = /\b(beam|girder|strut|brace|truss|deck|railing|plank|chord)\b/i.test(part.name) && /bridge|truss/i.test(`${scene.title} ${scene.objective}`);
+              const isDeckMember = isBridgeMember && /deck/i.test(part.name);
+              const partWidthPct = isVisualPart
+                ? (isDeckMember ? 28 : isBridgeMember ? 20 : linearPart ? 12 : is3DPart ? 8.5 : 10.5)
+                : 0;
+              const partHeightPct = isVisualPart
+                ? (isBridgeMember ? 3.8 : linearPart ? 2.8 : is3DPart ? 8.4 : 7.5)
+                : 0;
+              const partWidthPx = percentX(partWidthPct);
+              const partHeightPx = percentY(partHeightPct);
+              const rotation = rotationByPart[part.id] ?? part.angle ?? 0;
+              const startPosition = partLocations[part.id] || { x: 50, y: 50 };
               return (
                 <g
                   key={part.id}
                   data-generated-part="true"
                   transform={isVisualPart
-                    ? is3DPart
-                      ? `translate(${x - 26} ${y - 35}) rotate(${rotation} 26 35)`
-                      : `translate(${x - 50} ${y - 40}) rotate(${rotation} 50 40)`
+                    ? `translate(${x - partWidthPx / 2} ${y - partHeightPx / 2}) rotate(${rotation} ${partWidthPx / 2} ${partHeightPx / 2})`
                     : `translate(${x - boxWidth / 2} ${y - 19}) rotate(${rotation} ${boxWidth / 2} 19)`}
                   className="cursor-grab active:cursor-grabbing"
                   onPointerDown={(event) => {
                     if (event.button !== 0) return;
                     event.stopPropagation();
-                    dragRef.current = { partId: part.id, pointerId: event.pointerId };
+                    const point = getSvgPoint(event.clientX, event.clientY);
+                    if (!point) return;
+                    dragRef.current = { kind: "part", itemId: part.id, pointerId: event.pointerId, startPoint: point, startPosition };
                     event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
                     onSelectPart?.(part);
                   }}
@@ -512,14 +722,15 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
                       {renderSceneObject({
                         id: `part-shape-${part.id}`,
                         name: part.name,
-                        shape: part.shape!,
-                        x: 0, y: 0, width: is3DPart ? 5.2 : 9.5, height: is3DPart ? 7.2 : 7.5,
+                        shape: partShape,
+                        x: 0, y: 0, width: partWidthPct, height: partHeightPct,
                         color: part.color, label: "",
                       }, renderMode)}
-                      <text x={is3DPart ? 26 : 50} y={is3DPart ? 72 : 79} textAnchor="middle" fontSize="12" fontWeight="700" fill={foreground}>
+                      {isTriangleConstruction && <text x={partWidthPx / 2} y={partHeightPx / 2 + 5} textAnchor="middle" fontSize="15" fontWeight="800" fill="#0F172A">{part.name.slice(-1)}</text>}
+                      {!isTriangleConstruction && <text x={partWidthPx / 2} y={partHeightPx + 14} textAnchor="middle" fontSize="11" fontWeight="700" fill={foreground}>
                         {label.length > 18 ? `${label.slice(0, 16)}…` : label}
-                      </text>
-                      {target && part.correctSlotId === target.id && <path d={is3DPart ? "M 34 8 l 5 5 l 8 -9" : "M 72 9 l 5 5 l 8 -9"} fill="none" stroke="#34D399" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
+                      </text>}
+                      {target && part.correctSlotId === target.id && <path d={`M ${partWidthPx - 18} 4 l 5 5 l 8 -9`} fill="none" stroke="#34D399" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
                     </>
                   ) : (
                     <>
@@ -533,8 +744,18 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
               );
             })}
           </svg>
+          {isTriangleConstruction && (
+            <div className={`absolute right-2 top-2 rounded-lg border px-3 py-2 text-[10px] leading-relaxed backdrop-blur ${isLightMode ? "border-slate-200 bg-white/90 text-slate-700" : "border-slate-700 bg-black/65 text-slate-200"}`}>
+              {triangleMeasurements ? (
+                <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+                  <span>AB: {triangleMeasurements.ab.toFixed(2)} u</span><span>BC: {triangleMeasurements.bc.toFixed(2)} u</span>
+                  <span>CA: {triangleMeasurements.ca.toFixed(2)} u</span><strong>Area: {triangleMeasurements.area.toFixed(2)} u²</strong>
+                </div>
+              ) : "Place vertices A, B and C to construct a triangle."}
+            </div>
+          )}
           <div className={`absolute bottom-2 left-2 rounded-lg px-2 py-1 text-[10px] backdrop-blur ${isLightMode ? "bg-white/85 text-slate-600" : "bg-black/55 text-stone-300"}`}>
-            <MousePointer2 className="mr-1 inline h-3 w-3" /> Drag labels/components. Drop near a target to snap.
+            <Move3D className="mr-1 inline h-3 w-3" /> {isTriangleConstruction ? "Drag the vertex objects freely to reshape the triangle." : "Drag a scene object to move it; select it and choose Rotate object. Drag tray parts to their matching targets."}
           </div>
         </div>
 
@@ -550,7 +771,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
           </div>
           <div className="border-t border-stone-800 pt-3">
             <div className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide"><Eye className="h-3.5 w-3.5 text-indigo-400" /> Component inventory</div>
-            <p className={`mb-2 text-[10px] leading-relaxed ${isLightMode ? "text-slate-500" : "text-stone-500"}`}>Drag a part onto the canvas, or select it here and tap its target. You can move a placed part again to correct it.</p>
+            <p className={`mb-2 text-[10px] leading-relaxed ${isLightMode ? "text-slate-500" : "text-stone-500"}`}>{isTriangleConstruction ? "These are actual vertex handles. Drag each one onto the grid, then move it freely to reshape the triangle." : scene.sceneKind === "assembly" ? "Drag the physical part shown in each thumbnail into its matching target. Correct misplaced parts yourself." : "Drag a part onto the canvas, or select it here and tap its target. Diagram labels remain text only when the task is specifically a labelling exercise."}</p>
             <div className="space-y-1.5">
               {parts.map((part) => {
                 const placed = !!part.currentSlotId || !!floatingPositions[part.id];
@@ -578,10 +799,12 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
                     className={`cursor-grab rounded-lg border p-2 transition-colors active:cursor-grabbing ${selectedPartId === part.id ? "border-teal-400 ring-1 ring-teal-400/50" : ""} ${isLightMode ? "border-slate-200 bg-white hover:bg-teal-50" : "border-stone-800 bg-[#10151E] hover:border-teal-500/50 hover:bg-teal-950/20"}`}
                   >
                     <div className="flex items-center gap-2">
-                      <span className="h-2.5 w-2.5 rounded-full" style={{ background: part.color }} />
-                      <span className="min-w-0 flex-1 truncate text-[11px] font-semibold">{part.name}</span>
-                      <span className={`text-[9px] ${correct ? "text-emerald-400" : placed ? "text-amber-300" : selectedPartId === part.id ? "text-teal-300" : "text-stone-500"}`}>{correct ? "Correct" : placed ? "Placed" : selectedPartId === part.id ? "Selected" : "In tray"}</span>
-                      {placed && <button type="button" title="Rotate part" className="text-stone-400 hover:text-teal-300" onClick={(event) => { event.stopPropagation(); setRotationByPart((prev) => ({ ...prev, [part.id]: ((prev[part.id] || 0) + 15) % 360 })); }}><RotateCw className="h-3 w-3" /></button>}
+                      <ComponentThumbnail part={part} scene={scene} isLightMode={isLightMode} />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[11px] font-semibold">{part.name}</div>
+                        <span className={`text-[9px] ${correct ? "text-emerald-400" : placed ? "text-amber-300" : selectedPartId === part.id ? "text-teal-300" : "text-stone-500"}`}>{correct ? "Correct" : placed ? isTriangleConstruction ? "On grid" : "Placed" : selectedPartId === part.id ? "Selected" : "In tray"}</span>
+                      </div>
+                      {placed && !isTriangleConstruction && <button type="button" title="Rotate part" className="text-stone-400 hover:text-teal-300" onClick={(event) => { event.stopPropagation(); setRotationByPart((prev) => ({ ...prev, [part.id]: ((prev[part.id] ?? part.angle ?? 0) + 15) % 360 })); }}><RotateCw className="h-3 w-3" /></button>}
                     </div>
                     {part.description && <p className={`mt-1 text-[10px] leading-relaxed ${isLightMode ? "text-slate-500" : "text-stone-500"}`}>{part.description}</p>}
                   </div>
