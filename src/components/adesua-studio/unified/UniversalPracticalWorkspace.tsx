@@ -51,6 +51,7 @@ import {
 import { HardwareAssemblyWorkbench } from "./HardwareAssemblyWorkbench";
 import { CodingTerminalStudio } from "./CodingTerminalStudio";
 import { DynamicUniversalWorkbench } from "./DynamicUniversalWorkbench";
+import { GeneratedPracticalScene } from "./GeneratedPracticalScene";
 
 interface UniversalPracticalWorkspaceProps {
   solution: DipaPracticalSolution;
@@ -286,6 +287,28 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
 
   // Render specific practical visual based on taskType
   const renderPracticalCanvas = () => {
+    // Request-specific 2D/3D scene generated from an open-ended learner prompt.
+    // This branch must run before the generic universal workbench so it cannot
+    // accidentally render the default electrical/telemetry rig for unrelated tasks.
+    if (solution.taskType === "generated_scene" && solution.scene) {
+      return (
+        <div id="practical-result-viewport" className="w-full h-full min-h-[520px]">
+          <GeneratedPracticalScene
+            key={solution.scene.id}
+            scene={solution.scene}
+            // Use the solution's canonical parts on first mount. `currentParts`
+            // belongs to the previous task until the parent sync effect runs;
+            // passing it here briefly seeds a new scene with old components.
+            initialParts={solution.parts || []}
+            onPartsChange={onPartsChange}
+            onSelectPart={onSelectPart}
+            selectedPartId={selectedPartId}
+            isLightMode={isLightMode}
+          />
+        </div>
+      );
+    }
+
     // If hardware assembly is requested
     if (solution.taskType === "hardware_assembly") {
       return (
