@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { UserLayout } from "@/pages/dashboard/UserLayout";
 import { useEntitlement } from "@/hooks/useEntitlement";
 import { useApp } from "@/lib/store";
@@ -13,7 +13,12 @@ import {
   type QuestionDifficulty,
   type DynamicGeneratedPractice,
 } from "@/lib/formulaData";
+import { interpretFormulaQuery } from "@/lib/formulaExplainerEngine";
 import { ScientificCalculator } from "@/components/formula/ScientificCalculator";
+import { FormulaExplainerBar } from "@/components/formula/FormulaExplainerBar";
+import { FormulaParameterGraph } from "@/components/formula/FormulaParameterGraph";
+import { FormulaFollowUpChat } from "@/components/formula/FormulaFollowUpChat";
+import { FormulaPracticalConnector } from "@/components/formula/FormulaPracticalConnector";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -50,6 +55,9 @@ import {
 
 export default function FormulaWorkspace() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const urlQuery = searchParams.get("query") || searchParams.get("q");
+
   const { hasAccess, ready: planReady } = useEntitlement();
   const isGated = !hasAccess("growth");
 
@@ -59,6 +67,11 @@ export default function FormulaWorkspace() {
   const [allFormulas, setAllFormulas] = useState<FormulaItem[]>(() => getAllFormulas());
   const [categories, setCategories] = useState<string[]>(() => getStoredCategories());
   const [subjects, setSubjects] = useState<string[]>(() => getStoredSubjects());
+
+  // Explored / custom open-ended formulas state
+  const [exploredFormulas, setExploredFormulas] = useState<FormulaItem[]>([]);
+  const [isExplaining, setIsExplaining] = useState<boolean>(false);
+  const [targetVariable, setTargetVariable] = useState<string>("");
 
   // Mandatory Context Filter States (Educational Level -> Subject -> Topic -> Formula)
   const [selectedSubject, setSelectedCategorySubject] = useState<string>("Mathematics");
@@ -127,6 +140,41 @@ export default function FormulaWorkspace() {
   // Active formula selection state
   const [activeFormula, setActiveFormula] = useState<FormulaItem | null>(() => filteredFormulas[0] || null);
 
+  // Open-ended query interpretation handler
+  const handleOpenEndedExplain = (queryText: string) => {
+    setIsExplaining(true);
+    try {
+      const interpreted = interpretFormulaQuery(queryText, {
+        level: selectedLevel as any,
+        subject: selectedSubject,
+      });
+
+      setExploredFormulas((prev) => {
+        const filtered = prev.filter((item) => item.id !== interpreted.id && item.title !== interpreted.title);
+        return [interpreted, ...filtered];
+      });
+
+      setActiveFormula(interpreted);
+      const init: Record<string, number> = {};
+      interpreted.variables?.forEach((v) => {
+        init[v.symbol] = v.defaultValue ?? 0;
+      });
+      setVariableInputs(init);
+      setTargetVariable(interpreted.targetVariable || interpreted.solvableVariables?.[0]?.symbol || "");
+      setQuizAnswers({});
+      setQuizSubmitted({});
+    } finally {
+      setIsExplaining(false);
+    }
+  };
+
+  // Synchronize URL search parameters on mount
+  useEffect(() => {
+    if (urlQuery && urlQuery.trim()) {
+      handleOpenEndedExplain(urlQuery.trim());
+    }
+  }, [urlQuery]);
+
   // Activity logging for Formula access
   useEffect(() => {
     if (currentUser && currentUser.id && currentUser.id !== "guest" && !isGated) {
@@ -141,8 +189,11 @@ export default function FormulaWorkspace() {
     }
   }, [currentUser?.id, isGated, activeFormula?.id, recordUserActivity]);
 
-  // Ensure activeFormula stays synchronized with filtered dataset
+  // Ensure activeFormula stays synchronized with filtered dataset, unless exploring an interpreted formula
   useEffect(() => {
+    if (activeFormula?.isInterpreted) {
+      return;
+    }
     if (filteredFormulas.length > 0) {
       if (!activeFormula || !filteredFormulas.some((f) => f.id === activeFormula.id)) {
         setActiveFormula(filteredFormulas[0]);
@@ -265,6 +316,9 @@ export default function FormulaWorkspace() {
             </p>
           </div>
         </div>
+
+        {/* Universal Open-Ended Formula Explainer Input Bar */}
+        <FormulaExplainerBar onExplain={handleOpenEndedExplain} isLoading={isExplaining} />
 
         {/* Primary Control Bar: Strict Context Filters (Level + Subject + Topic + Search) */}
         <div className="bg-card p-4 rounded-xl border border-border shadow-xs space-y-3">
@@ -418,7 +472,43 @@ export default function FormulaWorkspace() {
             </div>
 
             <div className="space-y-2 max-h-[750px] overflow-y-auto pr-1 custom-scrollbar">
-              {filteredFormulas.length === 0 ? (
+              {/* Explored & Interpreted Formulas Section */}
+              {exploredFormulas.length > 0 && (
+                <div className="space-y-2 mb-3 pb-3 border-b border-border">
+                  <div className="flex items-center justify-between px-1">
+                    <span className="text-[11px] font-bold text-[#5B3E96] dark:text-purple-300 uppercase tracking-wider flex items-center gap-1">
+                      <Sparkles className="h-3 w-3" /> Explored Formulas ({exploredFormulas.length})
+                    </span>
+                  </div>
+                  {exploredFormulas.map((item) => {
+                    const isSelected = activeFormula?.id === item.id;
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={() => handleSelectFormula(item)}
+                        className={`p-3 rounded-xl border transition-all cursor-pointer space-y-1.5 ${
+                          isSelected
+                            ? "bg-[#5B3E96] text-white border-[#5B3E96] shadow-md"
+                            : "bg-purple-50/50 dark:bg-purple-950/20 hover:bg-purple-100/50 border-purple-200 dark:border-purple-800 text-foreground"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <Badge className="bg-amber-500 text-slate-950 font-bold text-[9px]">Interpreted</Badge>
+                          <span className={`text-[10px] font-mono ${isSelected ? "text-purple-200" : "text-muted-foreground"}`}>
+                            {item.subject}
+                          </span>
+                        </div>
+                        <h4 className="text-xs font-bold truncate">{item.title}</h4>
+                        <div className={`text-[11px] font-mono p-1 rounded truncate ${isSelected ? "bg-white/10 text-amber-200" : "bg-background text-foreground"}`}>
+                          {item.formulaDisplay}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {filteredFormulas.length === 0 && exploredFormulas.length === 0 ? (
                 <Card className="p-6 text-center border-dashed space-y-3 bg-muted/20">
                   <AlertCircle className="h-10 w-10 mx-auto text-amber-500 opacity-80" />
                   <div className="space-y-1">
@@ -549,6 +639,37 @@ export default function FormulaWorkspace() {
                     </CardHeader>
 
                     <CardContent className="space-y-6 pt-5">
+                      {/* CLARIFICATION NEEDED BANNER */}
+                      {activeFormula.clarificationPrompt && (
+                        <div className="p-4 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/30 space-y-3 shadow-xs">
+                          <div className="flex items-center gap-2 text-xs font-bold text-amber-800 dark:text-amber-300">
+                            <HelpCircle className="h-4 w-4" /> Clarification Required
+                          </div>
+                          <p className="text-xs text-foreground leading-relaxed">
+                            {activeFormula.clarificationPrompt}
+                          </p>
+                          {activeFormula.clarificationSuggestions && activeFormula.clarificationSuggestions.length > 0 && (
+                            <div className="space-y-1.5 pt-1 border-t border-amber-200 dark:border-amber-800">
+                              <span className="text-[10px] font-bold text-muted-foreground uppercase">
+                                Suggested relationships to select:
+                              </span>
+                              <div className="flex flex-wrap gap-1.5">
+                                {activeFormula.clarificationSuggestions.map((sug, idx) => (
+                                  <button
+                                    key={idx}
+                                    type="button"
+                                    onClick={() => handleOpenEndedExplain(sug)}
+                                    className="text-[11px] px-2.5 py-1 rounded-full bg-background border border-amber-300 dark:border-amber-700 text-foreground hover:bg-amber-100 dark:hover:bg-amber-900 transition-colors"
+                                  >
+                                    {sug}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
                       {/* SECTION 1: WHAT IS IT? */}
                       <div className="space-y-1.5">
                         <h3 className="text-xs font-extrabold text-[#5B3E96] dark:text-purple-300 uppercase tracking-wider flex items-center gap-1.5">
@@ -609,7 +730,30 @@ export default function FormulaWorkspace() {
                         </div>
                       )}
 
-                      {/* SECTION 4: PRINCIPLE BREAKDOWN (IF ADESUA PRINCIPLE) */}
+                      {/* SECTION 4: MATHEMATICAL DERIVATION & HISTORICAL ORIGIN */}
+                      {activeFormula.derivation && (
+                        <div className="space-y-1.5 p-4 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/30 dark:bg-purple-950/10">
+                          <h3 className="text-xs font-extrabold text-[#5B3E96] dark:text-purple-300 uppercase tracking-wider flex items-center gap-1.5">
+                            <Sparkles className="h-4 w-4 text-[#5B3E96]" /> Mathematical Derivation & Proof
+                          </h3>
+                          <div className="text-xs text-foreground leading-relaxed font-mono whitespace-pre-wrap bg-background p-3 rounded-lg border">
+                            {activeFormula.derivation}
+                          </div>
+                        </div>
+                      )}
+
+                      {activeFormula.historicalOrigin && (
+                        <div className="space-y-1.5 p-4 rounded-xl border bg-muted/30">
+                          <h3 className="text-xs font-extrabold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+                            <BookOpen className="h-4 w-4 text-[#5B3E96]" /> Historical Origin & Scientific Discovery
+                          </h3>
+                          <p className="text-xs text-muted-foreground leading-relaxed">
+                            {activeFormula.historicalOrigin}
+                          </p>
+                        </div>
+                      )}
+
+                      {/* SECTION 5: PRINCIPLE BREAKDOWN (IF ADESUA PRINCIPLE) */}
                       {activeFormula.principleDetail?.mathematicalExplanation && (
                         <div className="space-y-3 p-4 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/30 dark:bg-purple-950/10">
                           <h3 className="text-xs font-extrabold text-[#5B3E96] dark:text-purple-300 uppercase tracking-wider flex items-center gap-1.5">
@@ -642,7 +786,7 @@ export default function FormulaWorkspace() {
                         </div>
                       )}
 
-                      {/* SECTION 5: WHEN TO USE & CONDITIONS */}
+                      {/* SECTION 6: WHEN TO USE, CONDITIONS & LIMITATIONS */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         {activeFormula.whenToUse && activeFormula.whenToUse.length > 0 && (
                           <div className="space-y-2 p-3.5 rounded-xl border bg-purple-50/40 dark:bg-purple-950/20">
@@ -657,14 +801,18 @@ export default function FormulaWorkspace() {
                           </div>
                         )}
 
-                        {activeFormula.conditions && activeFormula.conditions.length > 0 && (
+                        {((activeFormula.conditions && activeFormula.conditions.length > 0) ||
+                          (activeFormula.limitations && activeFormula.limitations.length > 0)) && (
                           <div className="space-y-2 p-3.5 rounded-xl border bg-amber-50/40 dark:bg-amber-950/20">
                             <h4 className="text-xs font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider flex items-center gap-1">
-                              <AlertCircle className="h-3.5 w-3.5 text-amber-600" /> Conditions / Rules
+                              <AlertCircle className="h-3.5 w-3.5 text-amber-600" /> Conditions & Limitations
                             </h4>
                             <ul className="list-disc list-inside text-xs space-y-1 text-muted-foreground">
-                              {activeFormula.conditions.map((c, idx) => (
-                                <li key={idx}>{c}</li>
+                              {activeFormula.conditions?.map((c, idx) => (
+                                <li key={`cond-${idx}`}>{c}</li>
+                              ))}
+                              {activeFormula.limitations?.map((l, idx) => (
+                                <li key={`lim-${idx}`} className="font-medium text-amber-900 dark:text-amber-300">{l}</li>
                               ))}
                             </ul>
                           </div>
@@ -690,11 +838,60 @@ export default function FormulaWorkspace() {
                           </div>
                         )}
 
+                        {/* Non-Calculative Conceptual or Logical Framework */}
+                        {activeFormula.contentType === "non-calculative" && (
+                          <div className="p-4 rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50/40 dark:bg-blue-950/20 space-y-3">
+                            <div className="flex items-center gap-2 text-xs font-bold text-blue-700 dark:text-blue-300 uppercase">
+                              <Sparkles className="h-4 w-4" /> Conceptual & Logical Relationship Framework
+                            </div>
+                            <p className="text-xs text-foreground leading-relaxed">
+                              {activeFormula.ruleOrPrinciple || activeFormula.description}
+                            </p>
+                            {activeFormula.frameworkSteps && activeFormula.frameworkSteps.length > 0 && (
+                              <div className="space-y-1.5 pt-1">
+                                <div className="text-[11px] font-bold text-muted-foreground uppercase">Key Framework Steps:</div>
+                                <ol className="list-decimal list-inside text-xs space-y-1 text-muted-foreground bg-background p-2.5 rounded-lg border">
+                                  {activeFormula.frameworkSteps.map((fs, idx) => (
+                                    <li key={idx}>{fs}</li>
+                                  ))}
+                                </ol>
+                              </div>
+                            )}
+                            {activeFormula.modelExample && (
+                              <div className="text-xs bg-background p-2.5 rounded-lg border font-mono text-muted-foreground">
+                                <strong>Model Example:</strong> {activeFormula.modelExample}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
                         {/* Interactive Computational Solver */}
                         {activeFormula.calculate && activeFormula.variables && (
                           <div className="p-4 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/50 dark:bg-purple-950/20 space-y-4 mt-3">
-                            <div className="flex items-center gap-2 text-xs font-bold text-[#5B3E96] dark:text-purple-300 uppercase">
-                              <Calculator className="h-4 w-4" /> Live Interactive Calculation Solver
+                            <div className="flex items-center justify-between gap-2 border-b border-purple-200/60 dark:border-purple-800/60 pb-2">
+                              <div className="flex items-center gap-2 text-xs font-bold text-[#5B3E96] dark:text-purple-300 uppercase">
+                                <Calculator className="h-4 w-4" /> Live Interactive Calculation Solver
+                              </div>
+                              {activeFormula.solvableVariables && activeFormula.solvableVariables.length > 1 && (
+                                <div className="flex items-center gap-1.5 text-xs">
+                                  <span className="text-[11px] text-muted-foreground font-semibold">Target:</span>
+                                  <div className="flex gap-1">
+                                    {activeFormula.solvableVariables.map((sv) => (
+                                      <Badge
+                                        key={sv.symbol}
+                                        onClick={() => setTargetVariable(sv.symbol)}
+                                        className={`cursor-pointer text-[10px] ${
+                                          targetVariable === sv.symbol
+                                            ? "bg-[#5B3E96] text-white"
+                                            : "bg-background text-foreground border hover:bg-muted"
+                                        }`}
+                                      >
+                                        {sv.symbol}
+                                      </Badge>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
@@ -751,6 +948,23 @@ export default function FormulaWorkspace() {
                               </div>
                             )}
                           </div>
+                        )}
+
+                        {/* Dynamic Parameter Variation & Sensitivity Curve */}
+                        {activeFormula.graphConfig && (
+                          <FormulaParameterGraph
+                            formula={activeFormula}
+                            variableInputs={variableInputs}
+                          />
+                        )}
+
+                        {/* Adesua Practical Intelligence Connector */}
+                        {activeFormula.practicalIntelligenceLink && (
+                          <FormulaPracticalConnector
+                            formula={activeFormula}
+                            currentInputs={variableInputs}
+                            calculatedResult={calculationResult}
+                          />
                         )}
                       </div>
 
@@ -1042,6 +1256,14 @@ export default function FormulaWorkspace() {
                           </div>
                         </div>
                       )}
+
+                      {/* SECTION 11: OPEN-ENDED FOLLOW-UP & EXPLORATION DIALOGUE */}
+                      <div className="border-t pt-4">
+                        <FormulaFollowUpChat
+                          formula={activeFormula}
+                          currentInputs={variableInputs}
+                        />
+                      </div>
                     </CardContent>
                   </Card>
                 </TabsContent>

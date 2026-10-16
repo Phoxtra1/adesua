@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -36,6 +37,7 @@ import {
   ChevronDown,
   Zap,
   Move,
+  Calculator,
 } from "lucide-react";
 import {
   DipaPracticalSolution,
@@ -68,6 +70,8 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
   onExecutePrompt,
   isLightMode = false,
 }) => {
+  const navigate = useNavigate();
+
   // Mode: "schematic" vs "workbench" (Freeform Interactive Drag & Drop Workbench)
   const [viewMode, setViewMode] = useState<"schematic" | "workbench">(
     solution.taskType === "universal_simulation" ? "workbench" : "schematic"
@@ -1560,6 +1564,20 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
           >
             {showLabels ? <Eye className="w-3.5 h-3.5 text-cyan-400" /> : <EyeOff className="w-3.5 h-3.5" />}
             <span className="text-[10px]">{showLabels ? "Labels ON" : "Labels OFF"}</span>
+          </Button>
+
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              const q = solution.formulaWorking?.split("\n")[0] || solution.query;
+              navigate(`/dashboard/formulas?query=${encodeURIComponent(q)}`);
+            }}
+            title="Open governing equation and variables in Adesua Formula Explainer"
+            className="h-7 px-2.5 text-[11px] font-semibold rounded-lg flex items-center gap-1.5 bg-purple-500/20 text-purple-300 border border-purple-500/40 hover:bg-purple-500/30"
+          >
+            <Calculator className="w-3.5 h-3.5 text-purple-400" />
+            <span>Formula Explainer</span>
           </Button>
         </div>
 

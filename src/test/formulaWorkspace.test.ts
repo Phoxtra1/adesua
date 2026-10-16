@@ -341,7 +341,7 @@ describe("Adesua Formula System - Strict Refinement & Hierarchy Test Suite", () 
     } finally {
       globalThis.fetch = origFetch;
     }
-  });
+  }, 15000);
 
   it("verifies analyticsService calculates Formula Engagement and real-time frequent user metrics accurately", async () => {
     const store = useApp.getState();

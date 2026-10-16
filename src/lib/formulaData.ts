@@ -111,6 +111,30 @@ export interface FormulaItem {
   status?: "published" | "draft" | "archived";
 
   principleDetail?: PrincipleDetail;
+
+  // Open-Ended Formula Explainer fields
+  derivation?: string;
+  historicalOrigin?: string;
+  limitations?: string[];
+  appropriateApplications?: string[];
+  alternativeForms?: string[];
+  solvableVariables?: { symbol: string; name: string; unit?: string }[];
+  graphConfig?: {
+    xAxis: { key: string; label: string; min: number; max: number; step: number; default: number };
+    yAxis: { label: string; unit?: string };
+    generatePoints: (inputs: Record<string, number>, xVar: string) => { x: number; y: number }[];
+  };
+  practicalIntelligenceLink?: {
+    taskType: string;
+    matchedDiscipline: string;
+    prompt: string;
+    suggestedModule?: string;
+    diagramType?: string;
+    sharedVariables?: Record<string, number | string>;
+  };
+  isInterpreted?: boolean;
+  clarificationPrompt?: string;
+  clarificationSuggestions?: string[];
 }
 
 export interface PracticalScenario {
