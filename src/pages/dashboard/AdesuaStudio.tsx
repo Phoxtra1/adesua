@@ -122,8 +122,14 @@ export const AdesuaStudio: React.FC = () => {
       setSolution(res);
       setSelectedDisciplineId(res.matchedDiscipline);
       setActiveModuleId(res.targetMode as ConsoleModuleId);
-      setSelectedPart(res.parts?.[0] || null);
-      toast.success(`Practical synthesized: ${res.summary}`);
+      // Generated-scene activities should start with an empty selection so the
+      // learner chooses a label/component intentionally before placing it.
+      setSelectedPart(res.taskType === "generated_scene" ? null : res.parts?.[0] || null);
+      if (res.scene?.generationNotice) {
+        toast.warning("A basic planning canvas is shown, but Dipa did not return a task-specific model. Check the AI connection and try again.");
+      } else {
+        toast.success(`Practical synthesized: ${res.summary}`);
+      }
     } catch (err) {
       console.error(err);
       toast.error("Unable to synthesize practical task. Please check your request.");
@@ -174,7 +180,7 @@ export const AdesuaStudio: React.FC = () => {
         const res = await solvePracticalTaskWithDipa(moduleQuery, selectedLevel);
         setSolution(res);
         setSelectedDisciplineId(res.matchedDiscipline);
-        setSelectedPart(res.parts?.[0] || null);
+        setSelectedPart(res.taskType === "generated_scene" ? null : res.parts?.[0] || null);
       } finally {
         setIsLoadingPractical(false);
       }
@@ -417,6 +423,7 @@ export const AdesuaStudio: React.FC = () => {
             {solution ? (
               <UniversalPracticalWorkspace
                 solution={solution}
+                onPartsChange={(parts) => setSolution((current) => current ? { ...current, parts } : current)}
                 selectedPartId={selectedPart?.id}
                 onSelectPart={setSelectedPart}
                 onExecutePrompt={handleExecutePractical}
