@@ -162,28 +162,174 @@ function safeColor(value: unknown, fallback: string): string {
  * before broad keyword workbenches (for example "water" -> plumbing or "solar" -> PV).
  * Existing calculation, assembly, diagnostic and wiring tasks keep their specialist engine.
  */
+/** Remove explicit negative examples from routing/classification text. These phrases are useful
+ * instructions to Dipa, but must never decide the discipline (e.g. "Do not show computer hardware"
+ * must not route a triangle-construction task to ICT). Keep the original request for model context. */
+function positiveTaskText(query: string): string {
+  return query
+    .replace(/\b(?:please\s+)?(?:do not|don't|dont|never|avoid)\s+(?:display|show|use|render|load|generate|substitute|switch|fall back|fall back to)\b[^.!?]*(?:[.!?]|$)/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function prefersGeneratedScene(query: string): boolean {
-  const q = query.toLowerCase();
+  const q = positiveTaskText(query).toLowerCase();
   const asksToCreate = /\b(create|make|draw|generate|show|design|visuali[sz]e|build|demonstrate|simulate|construct|prepare|perform|develop)\b|\bset up\b/.test(q);
-  const asksForScene = /\b(2d|3d|model|diagram|cross[- ]section|label(?:led|ed|ing)?|illustration|sketch|anatomy|structure|map|scene|visualization|visualisation|experiment|simulation|virtual lab|apparatus|workspace|practical environment)\b/.test(q);
+  const asksForScene = /\b(2d|3d|model|diagram|cross[- ]section|label(?:led|ed|ing)?|illustration|sketch|anatomy|structure|map|scene|visualization|visualisation|experiment|simulation|virtual lab|apparatus|workspace|practical environment|geometry|triangle|vertices?|coordinate plane)\b/.test(q);
+  const explicitlyVisual = /\b(2d|3d|three[- ]?dimensional|two[- ]dimensional|model|diagram|cross[- ]section|illustration|sketch|workspace|practical environment)\b/.test(q);
+  // Explicit scene-building requests take priority over incidental words such as "calculate"
+  // in a geometry activity or "assemble" in an interactive 3D engineering model. Preserve the
+  // existing dedicated engines for canonical equation, bearing, pie-chart and titration tasks.
+  const canonicalSpecialist = /\b(bearing|pie chart|linear equation|quadratic equation|titration apparatus)\b/.test(q);
+  if (asksToCreate && asksForScene && explicitlyVisual && !canonicalSpecialist) return true;
   const specialistAction = /\b(solve|calculate|compute|equation|bearing|pie chart|titration|pendulum|assemble|disassemble|reassemble|dismantle|wire|wiring|voltage|irrigation|diagnos(?:e|is|tic)|troubleshoot|fault isolation)\b/.test(q);
   return asksToCreate && asksForScene && !specialistAction;
 }
 
-function sceneDisciplineForQuery(q: string): string {
-  // Planets and astronomy belong to science; do not let the word "planet"
-  // route a generated practical into the geography category.
-  if (/solar system|astronom|planet(?:s|ary)?|mercury|venus|earth|mars|jupiter|saturn|uranus|neptune/.test(q)) return "science";
-  if (/volcano|rock|earthquake|tectonic|landform|weathering|erosion|water cycle|contour|map|geograph/.test(q)) return "geography";
-  if (/cell|plant|animal|heart|body|digest|photosynthesis|flower|biology|ecosystem|habitat|food chain/.test(q)) return "science";
-  if (/equation|calculate|graph|geometry|triangle|area|volume|fraction|algebra|math|mathemat/.test(q)) return "math";
+function sceneDisciplineForQuery(query: string): string | null {
+  const q = positiveTaskText(query).toLowerCase();
+  // Resolve specific domains before broad nouns. Negative constraints are excluded from q.
+  if (/solar system|astronom|planet(?:s|ary)?|mercury|venus|earth(?:'s)? interior|earth layers|globe|mars|jupiter|saturn|uranus|neptune|molecule|\batom\b|chemistry|biology|physics/.test(q)) return "science";
+  if (/volcano|rock formation|earthquake|tectonic|landform|weathering|erosion|water cycle|contour|geograph|map/.test(q)) return "geography";
+  if (/cell|plant|animal|heart|body|digest|photosynthesis|flower|ecosystem|habitat|food chain/.test(q)) return "science";
+  if (/equation|calculate|graph|geometry|triangle|area|volume|fraction|algebra|math|mathemat|vertex|vertices|coordinate plane/.test(q)) return "math";
   if (/history|artifact|archaeolog|timeline|civilization|empire|ancient/.test(q)) return "history";
   if (/computer|keyboard|motherboard|cpu|hardware|code|program|python|html|javascript/.test(q)) return "ict";
   if (/farm|crop|soil|irrigat|planting|agriculture/.test(q)) return "agriculture";
   if (/circuit|wire|voltage|electric|solar panel/.test(q)) return "electrician";
   if (/pipe|plumb|drain|water supply/.test(q)) return "plumbing";
-  if (/building|bridge|structure|architect|construction/.test(q)) return "civil";
-  return "science";
+  if (/building|bridge|truss|girder|structural engineering|architect|construction/.test(q)) return "civil";
+  if (/patient|anatomy|medical|clinical|healthcare|first aid/.test(q)) return "healthcare";
+  if (/ledger|accounting|balance sheet|debit|credit/.test(q)) return "accounting";
+  if (/legal|law|court|contract law/.test(q)) return "law";
+  return null;
+}
+
+function inferComponentShape(name: string, query: string, requestedShape: unknown, renderMode: "2d" | "3d", sceneKind: GeneratedPracticalScene["sceneKind"]): GeneratedSceneShape {
+  if (typeof requestedShape === "string" && GENERATED_SCENE_SHAPES.has(requestedShape as GeneratedSceneShape) && requestedShape !== "text") {
+    return requestedShape as GeneratedSceneShape;
+  }
+  const n = name.toLowerCase();
+  const q = positiveTaskText(query).toLowerCase();
+  if (/\b(vertex|vertices|point)\s*[abc123]?\b/.test(n) && (/triangle|geometry|coordinate/.test(q) || sceneKind === "geometry")) return renderMode === "3d" ? "sphere" : "circle";
+  if (/atom|hydrogen|oxygen|nitrogen|molecule|planet|globe|earth|nucleus|core/.test(n)) return "sphere";
+  if (/beam|girder|strut|brace|truss|deck|railing|plank|rod|bar|bridge member|bridge span|bond|link/.test(n)) return "roundRect";
+  if (/joint|node|connector|bolt|fastener|hinge/.test(n)) return renderMode === "3d" ? "sphere" : "circle";
+  if (/pipe|shaft|pillar|column|post|cylinder|vent|tube|support leg/.test(n)) return "cylinder";
+  if (/panel|plate|board|case|block|housing|foundation|base|mount/.test(n)) return renderMode === "3d" ? "cube" : "roundRect";
+  if (/crust|mantle|outer core|inner core|layer|shell/.test(n) && /earth|globe|planet|interior|layer/.test(q)) return renderMode === "3d" ? "sphere" : "ellipse";
+  if (/petal|leaf|wing|blade/.test(n)) return "ellipse";
+  if (/flower|plant/.test(n)) return renderMode === "3d" ? "plant" : "plant";
+  if (sceneKind === "assembly" || /\b(?:assemble|assembly|construct|build|reassemble|dismantle)\b/.test(q)) return renderMode === "3d" ? "cube" : "roundRect";
+  return "text";
+}
+
+function resolvedSceneKind(query: string, rawKind: unknown, discipline: string, renderMode: "2d" | "3d"): GeneratedPracticalScene["sceneKind"] {
+  const q = positiveTaskText(query).toLowerCase();
+  if (discipline === "math" && /triangle|vertex|vertices|coordinate plane/.test(q) && /construct|draw|build|create|drag|move/.test(q)) return "geometry";
+  if (/volcano/.test(q) && !/\b(?:assemble|assembly|assemblies|disassemble|reassemble|dismantle|reconstruct)\b/.test(q)) return "volcano_cross_section";
+  const explicitAssembly = /\b(?:assemble|assembly|assemblies|disassemble|reassemble|dismantle|reconstruct)\b/.test(q)
+    || (/\b(?:build|construct|create)\b/.test(q) && /\b(?:parts?|components?|pieces?|layers?)\b/.test(q));
+  if (explicitAssembly || (/\b(?:build|construct)\b/.test(q) && /bridge|molecule|model/.test(q) && renderMode === "3d")) return "assembly";
+  const allowed = new Set(["diagram", "volcano_cross_section", "concept_map", "assembly", "experiment", "geometry"]);
+  return allowed.has(String(rawKind)) ? rawKind as GeneratedPracticalScene["sceneKind"] : "diagram";
+}
+
+function buildTriangleConstructionScene(query: string, stage: EducationLevel): ScenePlanResult {
+  const vertices = [
+    { id: "vertex-a", name: "Vertex A", color: "#38BDF8" },
+    { id: "vertex-b", name: "Vertex B", color: "#F59E0B" },
+    { id: "vertex-c", name: "Vertex C", color: "#A78BFA" },
+  ];
+  const parts: InteractivePartItem[] = vertices.map((vertex) => ({
+    id: vertex.id,
+    name: vertex.name,
+    category: "Triangle vertex",
+    color: vertex.color,
+    shape: "circle",
+    correctSlotId: "free-canvas",
+    currentSlotId: null,
+    description: `Draggable construction point ${vertex.name.slice(-1)}. Move it freely on the coordinate grid to reshape the triangle.`,
+  }));
+  return {
+    scene: {
+      id: `scene-triangle-${Date.now()}`,
+      title: "Interactive Triangle Construction",
+      discipline: "math",
+      renderMode: "2d",
+      sceneKind: "geometry",
+      objective: "Drag vertices A, B and C onto the coordinate grid. Move any vertex to reshape the triangle and observe side lengths and area update live.",
+      instructions: [
+        "Drag the actual vertex handles from the tray onto the coordinate grid.",
+        "Move any placed vertex to change the triangle's shape.",
+        "Compare the side lengths and area as you move the vertices.",
+        "Check your construction when all three vertices are placed and the points are not collinear.",
+      ],
+      objects: [],
+      // Geometry handles are free-placement points, not labels that must snap to a preset answer.
+      targets: [],
+    },
+    parts,
+    slots: [],
+    steps: ["Place all three vertex handles.", "Move any vertex to reshape the triangle.", "Inspect the side lengths and area, then check your construction."],
+  };
+}
+
+function buildBridgeAssemblyScene(query: string, stage: EducationLevel): ScenePlanResult {
+  const parts: InteractivePartItem[] = [
+    { id: "bridge-deck-left", name: "Left deck beam", category: "Bridge member", color: "#94A3B8", shape: "roundRect", angle: 0, correctSlotId: "target-deck-left", currentSlotId: null, description: "Left half of the load-bearing deck." },
+    { id: "bridge-deck-right", name: "Right deck beam", category: "Bridge member", color: "#CBD5E1", shape: "roundRect", angle: 0, correctSlotId: "target-deck-right", currentSlotId: null, description: "Right half of the load-bearing deck." },
+    { id: "bridge-chord-left", name: "Left upper truss beam", category: "Bridge member", color: "#38BDF8", shape: "roundRect", angle: -42, correctSlotId: "target-chord-left", currentSlotId: null, description: "Upper left truss chord." },
+    { id: "bridge-chord-right", name: "Right upper truss beam", category: "Bridge member", color: "#38BDF8", shape: "roundRect", angle: 42, correctSlotId: "target-chord-right", currentSlotId: null, description: "Upper right truss chord." },
+    { id: "bridge-brace-left", name: "Left diagonal brace", category: "Bridge member", color: "#F59E0B", shape: "roundRect", angle: 42, correctSlotId: "target-brace-left", currentSlotId: null, description: "Diagonal member transfers forces into the truss." },
+    { id: "bridge-brace-right", name: "Right diagonal brace", category: "Bridge member", color: "#F59E0B", shape: "roundRect", angle: -42, correctSlotId: "target-brace-right", currentSlotId: null, description: "Diagonal member balances the opposite side of the truss." },
+    { id: "bridge-cross-left", name: "Left crossbeam", category: "Bridge member", color: "#A78BFA", shape: "roundRect", angle: 0, correctSlotId: "target-cross-left", currentSlotId: null, description: "Transverse beam supports the deck width." },
+    { id: "bridge-cross-right", name: "Right crossbeam", category: "Bridge member", color: "#A78BFA", shape: "roundRect", angle: 0, correctSlotId: "target-cross-right", currentSlotId: null, description: "Transverse beam supports the deck width." },
+  ];
+  const targetDefs = [
+    ["deck-left", "Left deck beam", 36, 68, "bridge-deck-left"],
+    ["deck-right", "Right deck beam", 64, 68, "bridge-deck-right"],
+    ["chord-left", "Left upper truss beam", 39, 39, "bridge-chord-left"],
+    ["chord-right", "Right upper truss beam", 61, 39, "bridge-chord-right"],
+    ["brace-left", "Left diagonal brace", 43, 53, "bridge-brace-left"],
+    ["brace-right", "Right diagonal brace", 57, 53, "bridge-brace-right"],
+    ["cross-left", "Left crossbeam", 32, 61, "bridge-cross-left"],
+    ["cross-right", "Right crossbeam", 68, 61, "bridge-cross-right"],
+  ] as const;
+  const targets: GeneratedSceneTarget[] = targetDefs.map(([id, name, x, y, expectedPartId]) => ({
+    id: `target-${id}`, name, label: name, x, y, width: 13, height: 7, expectedPartId,
+    description: `Placement location for ${name.toLowerCase()}.`,
+  }));
+  const slots: InteractiveSlotItem[] = targets.map((target) => ({
+    id: target.id, name: target.name, label: target.label, expectedPartId: target.expectedPartId,
+    x: target.x * 5, y: target.y * 2.4, width: target.width || 13, height: target.height || 7,
+  }));
+  return {
+    scene: {
+      id: `scene-bridge-${Date.now()}`,
+      title: "3D Truss Bridge Assembly",
+      discipline: "civil",
+      renderMode: /\b2d\b|two[- ]dimensional/i.test(positiveTaskText(query)) ? "2d" : "3d",
+      sceneKind: "assembly",
+      objective: "Assemble the truss bridge by fitting each visible beam into its matching position. The bridge stays incomplete until you place the physical members.",
+      instructions: [
+        "Identify each physical beam in the component tray; drag the beam itself, not its name, into the construction area.",
+        "Place the deck beams first, then add the upper truss members and diagonal braces.",
+        "Fit both crossbeams and correct any misplaced members yourself.",
+        "Check the completed structure, then review how the truss transfers load to its supports.",
+      ],
+      // Fixed supports and river establish context; the actual bridge members start in the tray.
+      objects: [
+        { id: "bridge-water", name: "River", shape: "layer", x: 0, y: 78, width: 100, height: 22, color: "#0284C7", label: "River" },
+        { id: "bridge-left-abutment", name: "Left bridge abutment", shape: "cube", x: 17, y: 65, width: 10, height: 24, color: "#64748B", label: "Support" },
+        { id: "bridge-right-abutment", name: "Right bridge abutment", shape: "cube", x: 73, y: 65, width: 10, height: 24, color: "#64748B", label: "Support" },
+      ],
+      targets,
+    },
+    parts,
+    slots,
+    steps: ["Place the two deck beams.", "Build the upper truss and diagonal bracing.", "Install both crossbeams.", "Check every member and inspect the load path."],
+  };
 }
 
 function buildVolcanoScene(query: string, stage: EducationLevel): ScenePlanResult {
@@ -459,13 +605,10 @@ function buildSolarSystemScene(query: string, stage: EducationLevel): ScenePlanR
   };
 }
 
-function buildGenericFallbackScene(query: string, stage: EducationLevel): ScenePlanResult {
-  const q = query.toLowerCase();
-  const discipline = sceneDisciplineForQuery(q);
-  if (/volcano/.test(q)) return buildVolcanoScene(query, stage);
-
-  if (/water cycle/.test(q)) {
-    const nodes = [
+function buildWaterCycleScene(query: string, stage: EducationLevel): ScenePlanResult {
+  const q = positiveTaskText(query).toLowerCase();
+  const discipline = sceneDisciplineForQuery(q) || "geography";
+  const nodes = [
       ["evaporation", "Evaporation", 20, 62, "#38BDF8", "Sunlight warms surface water into vapour."],
       ["condensation", "Condensation", 47, 25, "#A78BFA", "Water vapour cools and forms clouds."],
       ["precipitation", "Precipitation", 75, 53, "#60A5FA", "Water falls from clouds as rain."],
@@ -501,53 +644,38 @@ function buildGenericFallbackScene(query: string, stage: EducationLevel): SceneP
       }, parts, slots,
       steps: ["Observe the sun warming surface water.", "Trace vapour rising and forming clouds.", "Follow rainfall to land and surface water.", "Explain how collected water begins the cycle again."],
     };
-  }
-
-  const core = safeText(query.replace(/^(please\s+)?(create|make|draw|build|show|demonstrate|design|generate)\s+(an?\s+)?(interactive\s+)?/i, ""), "Practical concept", 90);
-  const terms = [
-    { id: "core", name: core, description: `Main subject: ${core}`, x: 50, y: 45, color: "#14B8A6" },
-    { id: "observe", name: "Observe", description: "Inspect the main subject and its features.", x: 22, y: 23, color: "#38BDF8" },
-    { id: "identify", name: "Identify features", description: "Identify important structures, variables or steps.", x: 78, y: 23, color: "#A78BFA" },
-    { id: "interact", name: "Manipulate / test", description: "Change a part or variable and observe the effect.", x: 22, y: 72, color: "#F59E0B" },
-    { id: "verify", name: "Check result", description: "Use the task criteria to check the final result.", x: 78, y: 72, color: "#10B981" },
-  ];
-  const parts = terms.slice(1).map((term) => ({
-    id: `concept-${term.id}`, name: term.name, category: "Practical label",
-    color: term.color, correctSlotId: `target-${term.id}`, currentSlotId: null, description: term.description,
-  }));
-  const slots = terms.slice(1).map((term, i) => ({
-    id: `target-${term.id}`, name: term.name, label: term.name, expectedPartId: parts[i].id,
-    x: term.x * 5, y: term.y * 2.4, width: 18, height: 11,
-  }));
-  return {
-    scene: {
-      id: `scene-generic-${Date.now()}`, title: `${core} — Interactive Practical`, discipline,
-      renderMode: /\b3d\b|three.?dimensional|3-dimensional|3 dimensional/i.test(query) ? "3d" : "2d",
-      sceneKind: "concept_map", objective: `Explore ${core} by identifying its features, manipulating the model and checking your result.`,
-      generationNotice: "Dipa did not return a validated task-specific scene. This is a basic planning canvas, not a finished practical model. Check the Dipa connection and generate again for a subject-specific environment.",
-      instructions: ["Use this basic concept map to outline the request while task-specific scene generation is unavailable.", "Drag the labels from the component tray to their matching target markers.", "Regenerate after checking the Dipa connection to obtain a subject-specific practical."],
-      objects: terms.map((term) => ({
-        id: `object-${term.id}`, name: term.name, shape: term.id === "core" ? "roundRect" : "circle",
-        x: term.x - (term.id === "core" ? 16 : 5), y: term.y - (term.id === "core" ? 8 : 5),
-        width: term.id === "core" ? 32 : 10, height: term.id === "core" ? 16 : 10, color: term.color,
-        label: term.name, description: term.description,
-      })),
-      targets: terms.slice(1).map((term, i) => ({
-        id: `target-${term.id}`, name: term.name, label: term.name, description: term.description,
-        x: term.x, y: term.y, width: 18, height: 11, expectedPartId: parts[i].id,
-      })),
-    },
-    parts, slots,
-    steps: [
-      `Examine the main subject: ${core}.`,
-      "Identify relevant features and describe their roles.",
-      "Move the available labels or components into the appropriate positions.",
-      "Check the result and revise any incorrect placements.",
-    ],
-  };
 }
 
 function scenePlanLooksRelevant(query: string, scene: GeneratedPracticalScene, parts: InteractivePartItem[]): boolean {
+  const positiveQuery = positiveTaskText(query).toLowerCase();
+  const requestedDiscipline = sceneDisciplineForQuery(positiveQuery);
+  if (requestedDiscipline && scene.discipline !== requestedDiscipline) return false;
+
+  // Validate the actual scene contents, not only its title/objective. Otherwise an AI
+  // response can repeat the requested subject in its title while rendering unrelated objects.
+  const sceneContentText = [
+    ...scene.objects.flatMap((object) => [object.name, object.label || "", object.description || ""]),
+    ...scene.targets.flatMap((target) => [target.name, target.label, target.description || ""]),
+    ...parts.flatMap((part) => [part.name, part.description || ""]),
+  ].join(" ").toLowerCase();
+  const sceneText = `${sceneContentText} ${scene.title} ${scene.objective}`.toLowerCase();
+  // Subject guards are stricter than a generic keyword overlap: a triangle task may not
+  // pass validation merely because the model copied the word "area" into an unrelated rig.
+  const subjectGuards: Array<[RegExp, RegExp]> = [
+    [/\btriangle|vertices?|coordinate plane|geometry\b/, /triangle|vertex|vertices|coordinate|geometry|angle|side length/],
+    [/\bvolcano\b/, /volcano|magma|crater|lava|ash cloud/],
+    [/\bwater cycle\b/, /water cycle|evaporation|condensation|precipitation|collection|cloud|ocean/],
+    [/\bsolar system|planetary order|label the planets\b/, /solar system|planet|orbit|sun|mercury|venus|earth|mars|jupiter|saturn|uranus|neptune/],
+    [/\b(?:water )?molecule|\bh2o\b|hydrogen and oxygen\b/, /molecule|atom|hydrogen|oxygen|bond|h2o/],
+    [/\bbridge|truss|girder\b/, /bridge|truss|girder|beam|deck|brace|pier/],
+    [/\bcomputer|motherboard|cpu|ram\b/, /computer|motherboard|cpu|ram|ssd|graphics card|power supply/],
+    [/\b(?:plant|animal) cell|cell structure\b/, /cell|nucleus|membrane|cytoplasm|mitochondria/],
+    [/\bflower\b/, /flower|petal|stamen|stigma|anther|pistil|sepal/],
+  ];
+  for (const [requestPattern, acceptableSceneContent] of subjectGuards) {
+    if (requestPattern.test(positiveQuery) && !acceptableSceneContent.test(sceneContentText)) return false;
+  }
+
   const stopWords = new Set([
     "create", "make", "draw", "build", "show", "design", "generate", "demonstrate", "explain",
     "calculate", "label", "labelled", "labeled", "interactive", "please", "with", "from", "into",
@@ -557,16 +685,11 @@ function scenePlanLooksRelevant(query: string, scene: GeneratedPracticalScene, p
     "and", "the", "for", "how", "can", "you", "its", "are", "from", "into", "have", "has", "with",
     "about", "show", "make", "any", "all", "some", "more", "than", "then", "using", "3d", "2d",
   ]);
-  const queryTokens = (query.toLowerCase().match(/[a-z0-9]+/g) || [])
+  const queryTokens = (positiveQuery.match(/[a-z0-9]+/g) || [])
     .filter((token) => token.length >= 4 && !stopWords.has(token));
-  if (queryTokens.length === 0) return true;
+  if (queryTokens.length === 0) return false;
 
-  const sceneText = [
-    ...scene.objects.flatMap((object) => [object.name, object.label || "", object.description || ""]),
-    ...scene.targets.flatMap((target) => [target.name, target.label, target.description || ""]),
-    ...parts.flatMap((part) => [part.name, part.description || ""]),
-  ].join(" ").toLowerCase();
-  const sceneTokens = sceneText.match(/[a-z0-9]+/g) || [];
+  const sceneTokens = sceneContentText.match(/[a-z0-9]+/g) || [];
   const matches = queryTokens.filter((queryToken) =>
     sceneTokens.some((sceneToken) =>
       sceneToken === queryToken ||
@@ -576,7 +699,7 @@ function scenePlanLooksRelevant(query: string, scene: GeneratedPracticalScene, p
   );
   // A task-specific scene must share at least one meaningful subject token with
   // the request; titles that merely repeat the user's prompt do not count.
-  return matches.length > 0;
+  return matches.length >= Math.min(2, queryTokens.length);
 }
 
 function parseScenePlanReply(reply: string, query: string, stage: EducationLevel): ScenePlanResult | null {
@@ -588,13 +711,17 @@ function parseScenePlanReply(reply: string, query: string, stage: EducationLevel
   if (!raw || typeof raw !== "object" || !Array.isArray(raw.objects) || !Array.isArray(raw.components) || !Array.isArray(raw.targets)) return null;
 
   const allowedDisciplines = new Set(["science", "math", "geography", "ict", "agriculture", "electrician", "history", "plumbing", "automotive", "healthcare", "civil", "accounting", "law"]);
-  const disciplineGuess = sceneDisciplineForQuery(query.toLowerCase());
-  const discipline = allowedDisciplines.has(String(raw.discipline)) ? String(raw.discipline) : disciplineGuess;
-  const explicitly3d = /\b3d\b|three[- ]?dimensional|3[- ]dimensional/i.test(query);
-  const explicitly2d = /\b2d\b|two[- ]dimensional|2[- ]dimensional/i.test(query);
+  const positiveQuery = positiveTaskText(query);
+  const disciplineGuess = sceneDisciplineForQuery(positiveQuery);
+  const rawDiscipline = allowedDisciplines.has(String(raw.discipline)) ? String(raw.discipline) : null;
+  // When the request has a clear discipline, never let the model override it.
+  if (disciplineGuess && rawDiscipline && rawDiscipline !== disciplineGuess) return null;
+  const discipline = disciplineGuess || rawDiscipline;
+  if (!discipline) return null;
+  const explicitly3d = /\b3d\b|three[- ]?dimensional|3[- ]dimensional/i.test(positiveQuery);
+  const explicitly2d = /\b2d\b|two[- ]dimensional|2[- ]dimensional/i.test(positiveQuery);
   const renderMode = explicitly3d ? "3d" : explicitly2d ? "2d" : raw.renderMode === "3d" ? "3d" : "2d";
-  const sceneKindValues = new Set(["diagram", "volcano_cross_section", "concept_map", "assembly", "experiment", "geometry"]);
-  const sceneKind = sceneKindValues.has(raw.sceneKind) ? raw.sceneKind : "diagram";
+  const sceneKind = resolvedSceneKind(positiveQuery, raw.sceneKind, discipline, renderMode);
 
   const objects: GeneratedSceneObject[] = raw.objects.slice(0, 32).map((o: any, index: number) => {
     const shape = GENERATED_SCENE_SHAPES.has(o?.shape) ? o.shape : "roundRect";
@@ -624,7 +751,7 @@ function parseScenePlanReply(reply: string, query: string, stage: EducationLevel
     color: safeColor(c?.color, ["#38BDF8", "#14B8A6", "#A78BFA", "#F59E0B"][index % 4]),
     description: safeText(c?.description, "Interactive component for this task.", 240),
     targetId: safeText(c?.targetId, "", 64).toLowerCase().replace(/[^a-z0-9_-]/g, "-"),
-    shape: GENERATED_SCENE_SHAPES.has(c?.shape) ? c.shape as GeneratedSceneShape : "text",
+    shape: inferComponentShape(safeText(c?.name, `Component ${index + 1}`, 90), positiveQuery, c?.shape, renderMode, sceneKind),
   }));
   const targetRows = raw.targets.slice(0, 16).map((t: any, index: number) => {
     const width = safeNumber(t?.width, 14, 8, 24);
@@ -691,22 +818,34 @@ function parseScenePlanReply(reply: string, query: string, stage: EducationLevel
   return { scene, parts, slots, steps: instructions };
 }
 
-async function createGeneratedScenePlan(query: string, stage: EducationLevel): Promise<ScenePlanResult> {
-  // High-value visuals have deterministic templates so they remain usable even when
-  // the AI service is unavailable. The generated computer scene is intentionally
-  // separate from the older fixed Hardware Rig: the requested parts/targets now form
-  // a task-specific assembly activity in this scene canvas.
-  if (/\b(?:desktop computer|personal computer|pc assembly|computer assembly)\b/i.test(query) && /\b(?:assembl(?:e|y|ing)|install|fit)\b/i.test(query)) {
+async function createGeneratedScenePlan(query: string, stage: EducationLevel): Promise<ScenePlanResult | null> {
+  // Use the positive task only for routing. Negative examples such as "do not show
+  // computer hardware" must not override the requested domain.
+  const positiveQuery = positiveTaskText(query);
+  const q = positiveQuery.toLowerCase();
+
+  // Deterministic templates for common tasks guarantee correct routing and proper
+  // manipulable component shapes, even when the scene-planning service is unavailable.
+  const assemblyIntent = /\b(?:assemble|assembly|disassemble|reassemble|dismantle|reconstruct)\b/i.test(q)
+    || (/\b(?:build|construct|create)\b/i.test(q) && /\b(?:parts?|components?|pieces?|layers?)\b/i.test(q));
+  if (/\b(?:desktop computer|personal computer|pc assembly|computer assembly)\b/i.test(q) && /\b(?:assembl(?:e|y|ing)|install|fit)\b/i.test(q)) {
     return buildDesktopComputerAssemblyScene(query, stage);
   }
-  if (/\bvolcano\b/i.test(query)) return buildVolcanoScene(query, stage);
-  if (/water cycle/i.test(query)) return buildGenericFallbackScene(query, stage);
-  if (/\b(?:plant|animal)\s+cell\b|\bcell structure\b/i.test(query)) return buildCellScene(query, stage);
-  if (/\bflower\b|\bflower anatomy\b/i.test(query)) return buildFlowerScene(query, stage);
-  // A request about multiple planets (or their order) is a solar-system task.
-  // A request about one planet should be sent to Dipa for a planet-specific scene,
-  // rather than showing all eight planets just because the word "planet" appears.
-  if (/\bsolar system\b|\bplanets\b|\bplanetary order\b|\b(?:label|name|identify|arrange) (?:the )?planets?\b/i.test(query)) return buildSolarSystemScene(query, stage);
+  // A triangle construction request is intrinsically a geometry task; do not require
+  // the learner to know technical phrases such as "coordinate plane" or "vertex handle".
+  if (/\btriangle\b/.test(q) && /\b(?:construct|draw|build|make|create)\b/.test(q)) {
+    return buildTriangleConstructionScene(query, stage);
+  }
+  if (/\bbridge\b/.test(q) && /\b(?:assemble|assembly|construct|build)\b/.test(q) && /\b(?:2d|3d|model|interactive|practical)\b/.test(q)) {
+    return buildBridgeAssemblyScene(query, stage);
+  }
+  if (!assemblyIntent && /\bvolcano\b/i.test(q)) return buildVolcanoScene(query, stage);
+  if (!assemblyIntent && /water cycle/i.test(q)) return buildWaterCycleScene(query, stage);
+  if (!assemblyIntent && /\b(?:plant|animal)\s+cell\b|\bcell structure\b/i.test(q)) return buildCellScene(query, stage);
+  if (!assemblyIntent && /\bflower\b|\bflower anatomy\b/i.test(q)) return buildFlowerScene(query, stage);
+  // A request about multiple planets (or their order) is a solar-system labelling task.
+  // Explicit assembly requests must instead reach the part-generation planner.
+  if (!assemblyIntent && (/\bsolar system\b|\bplanets\b|\bplanetary order\b|\b(?:label|name|identify|arrange) (?:the )?planets?\b/i.test(q))) return buildSolarSystemScene(query, stage);
 
   try {
     const response = await askDipa({
@@ -714,10 +853,10 @@ async function createGeneratedScenePlan(query: string, stage: EducationLevel): P
       user_level: stage,
       category: "practical_studio",
       activity_type: "interactive_scene_generation",
-      activity_topic: query,
+      activity_topic: positiveQuery,
       messages: [{
         role: "user",
-        content: `Convert this learner request into a concrete interactive practical scene, not an explanation and not a generic electronics lab. Learner request: ${query}
+        content: `Convert this learner request into a concrete interactive practical scene, not an explanation and not a generic electronics lab. The positive task is: ${positiveQuery}. Original learner wording (including any exclusions): ${query}
 
 Return ONLY valid JSON with this exact schema:
 {
@@ -731,15 +870,53 @@ Return ONLY valid JSON with this exact schema:
 "components": [{"id":"unique-id","name":"draggable component or label","shape":"cube|sphere|cylinder|cone|pyramid|circle|ellipse|rect|roundRect|triangle|text","category":"category","color":"#14B8A6","description":"function","targetId":"matching-target-id"}],
 "targets": [{"id":"target-id","name":"drop target","label":"label shown when correct","description":"target function","x":0,"y":0,"width":14,"height":10,"expectedPartId":"component-id"}]
 }
-Coordinates are percentages from 0 to 100 on a 1000x600 canvas. Object x/y are the top-left corner; target x/y are the centre of its drop zone. Keep every object and drop target entirely inside the canvas, leave space for labels, and avoid overlap. Use 4 to 10 meaningful scene objects, 3 to 8 components, and one matching target per component. Scene contents must match the actual requested discipline and task. Never use power supplies, circuit telemetry, microprocessors, or generic lab components unless the learner explicitly asks for them. For 3D requests, choose 3d and only use supported 3D primitives plus clear labels; otherwise choose 2d. Make the scene genuinely useful for hands-on practice.`,
+Coordinates are percentages from 0 to 100 on a 1000x600 canvas. Object x/y are the top-left corner; target x/y are the centre of its drop zone. Keep every object and drop target entirely inside the canvas, leave space for labels, and avoid overlap. Use 4 to 10 meaningful scene objects, 3 to 8 components, and one matching target per component when the task is a labelling/placement activity. If this is an assembly or construction task, the inventory must contain actual physical parts (e.g., beams, vertices, atoms, layers, supports) with shape primitives, NOT text labels that merely name the parts. Do not show the completed assembly as a solid object before the learner places the parts; use faint targets/anchors and fixed supports only. For geometry construction, use draggable vertices/handles, not labels. Scene contents and discipline must match the positive task; negative examples are exclusions, not subject keywords. Never use power supplies, circuit telemetry, microprocessors, or generic lab components unless the learner explicitly asks for them. For 3D requests, choose 3d; use shaded, dimensional primitives and large enough objects to inspect. Otherwise choose 2d. Make the scene genuinely useful for hands-on practice.`,
       }],
     });
     const parsed = parseScenePlanReply(response.reply, query, stage);
     if (parsed) return parsed;
   } catch (error) {
-    console.warn("[Practical Studio] Dynamic scene planning unavailable; using local scene template.", error);
+    console.warn("[Practical Studio] Dynamic scene planning unavailable or mismatched; refusing unrelated fallback scene.", error);
   }
-  return buildGenericFallbackScene(query, stage);
+  // Never substitute a generic diagram or a different discipline. Caller shows a
+  // concise clarification state so the learner can refine the task without confusion.
+  return null;
+}
+
+function buildSceneClarificationSolution(query: string, stage: EducationLevel): DipaPracticalSolution {
+  const discipline = sceneDisciplineForQuery(query) || "universal";
+  const stageDescriptor =
+    stage === "JHS" ? "Basic (JHS) Stage: Intuitive visual representations, clear physical models, and foundational steps."
+    : stage === "SHS" ? "Secondary (SHS / WASSCE) Stage: Standard examination syllabus protocols, vector trigonometry, and multi-step derivation."
+    : stage === "Tertiary" ? "Tertiary Stage: Analytical rigor, mathematical proofs, and advanced laboratory instrumentation."
+    : stage === "Professional" ? "Professional / Apprenticeship Stage: Commercial specifications, safety tolerances, and industry standards."
+    : "Advanced Stage: Extended practical interpretation and applied problem-solving.";
+  const subject = positiveTaskText(query).slice(0, 140);
+  return {
+    query,
+    matchedDiscipline: discipline,
+    targetMode: "universal",
+    taskType: "clarification_needed",
+    summary: "Practical scene needs clarification",
+    educationalStageNote: stageDescriptor,
+    clarificationQuestion: `I couldn't generate a reliable interactive scene for "${subject}" without risking an unrelated result. Please clarify the main object or structure, which physical parts should be movable, and what the learner should do with them. Adesua will not switch to another discipline as a fallback.`,
+    stepByStepSolution: [],
+    labeledVisual: {
+      title: "Awaiting a clearer practical description",
+      type: "generic",
+      diagramDescription: "No scene was rendered because a task-specific, relevant model could not be validated.",
+      labels: [],
+      keyParameters: [
+        { label: "Discipline", value: discipline.toUpperCase(), unit: "requested" },
+        { label: "Scene", value: "Not generated", unit: "validation" },
+      ],
+    },
+    references: [],
+    suggestedAction: "Clarify the requested object, its components, and the intended learner interaction.",
+    canDisassemble: false,
+    parts: [],
+    slots: [],
+  };
 }
 
 function generatedSceneToSolution(query: string, stage: EducationLevel, plan: ScenePlanResult, attachedImage?: string): DipaPracticalSolution {
@@ -798,7 +975,9 @@ export async function solvePracticalTaskWithDipa(
   attachedImage?: string
 ): Promise<DipaPracticalSolution> {
   const query = inputQuery.trim();
-  const q = query.toLowerCase();
+  // Keep the full request for display and Dipa context, but use only positive task content for routing.
+  const routingQuery = positiveTaskText(query);
+  const q = routingQuery.toLowerCase();
 
   const stageDescriptor =
     stage === "JHS"
@@ -910,22 +1089,22 @@ export async function solvePracticalTaskWithDipa(
   // An explicit interactive 2D/3D computer-assembly prompt asks for a generated
   // scene, not a silent redirect to the pre-existing fixed Hardware Rig. Shorter
   // assembly commands without scene intent still use the specialist workbench.
-  const explicitComputerSceneAssembly = /\b(?:desktop computer|personal computer|pc assembly|computer assembly)\b/i.test(query)
-    && /\b(?:assemble|assembling|assembly|install|fit)\b/i.test(query)
-    && /\b(?:2d|3d|interactive|model|simulation|scene|workspace|practical environment)\b/i.test(query);
+  const explicitComputerSceneAssembly = /\b(?:desktop computer|personal computer|pc assembly|computer assembly)\b/i.test(q)
+    && /\b(?:assemble|assembling|assembly|install|fit)\b/i.test(q)
+    && /\b(?:2d|3d|interactive|model|simulation|scene|workspace|practical environment)\b/i.test(q);
   if (!attachedImage && explicitComputerSceneAssembly) {
     const plan = await createGeneratedScenePlan(query, stage);
-    return generatedSceneToSolution(query, stage, plan);
+    return plan ? generatedSceneToSolution(query, stage, plan) : buildSceneClarificationSolution(query, stage);
   }
 
   // Known science/geography diagram topics must be routed before broad keyword
   // workbenches: otherwise "water cycle" can be mistaken for plumbing and
   // "solar system" for solar-PV electrical equipment.
-  const knownSceneTopic = /\bvolcano\b|\bwater cycle\b|\b(?:plant|animal) cell\b|\bcell structure\b|\bflower(?: anatomy)?\b|\bsolar system\b|\blabel the planets\b/i.test(query);
-  const conflictingSpecialistAction = /\b(irrigation|assemble|disassemble|reassemble|dismantle|wire|wiring|diagnos(?:e|is|tic)|troubleshoot)\b/i.test(query);
+  const knownSceneTopic = /\bvolcano\b|\bwater cycle\b|\b(?:plant|animal) cell\b|\bcell structure\b|\bflower(?: anatomy)?\b|\bsolar system\b|\blabel the planets\b/i.test(q);
+  const conflictingSpecialistAction = /\b(irrigation|assemble|disassemble|reassemble|dismantle|wire|wiring|diagnos(?:e|is|tic)|troubleshoot)\b/i.test(q);
   if (!attachedImage && knownSceneTopic && !conflictingSpecialistAction) {
     const plan = await createGeneratedScenePlan(query, stage);
-    return generatedSceneToSolution(query, stage, plan);
+    return plan ? generatedSceneToSolution(query, stage, plan) : buildSceneClarificationSolution(query, stage);
   }
 
   // Other explicit visual requests use the open-ended planner before broad
@@ -933,7 +1112,7 @@ export async function solvePracticalTaskWithDipa(
   // established specialist activities.
   if (!attachedImage && prefersGeneratedScene(query)) {
     const plan = await createGeneratedScenePlan(query, stage);
-    return generatedSceneToSolution(query, stage, plan);
+    return plan ? generatedSceneToSolution(query, stage, plan) : buildSceneClarificationSolution(query, stage);
   }
 
   // 2. CAR ENGINE / MECHANICAL DISASSEMBLY & REASSEMBLY
@@ -1797,7 +1976,7 @@ export async function solvePracticalTaskWithDipa(
   // of silently rendering the same generic power/telemetry rig for every prompt.
   if (universalParts.length === 0 || universalSlots.length === 0) {
     const plan = await createGeneratedScenePlan(query, stage);
-    return generatedSceneToSolution(query, stage, plan, attachedImage);
+    return plan ? generatedSceneToSolution(query, stage, plan, attachedImage) : buildSceneClarificationSolution(query, stage);
   }
 
   return {
