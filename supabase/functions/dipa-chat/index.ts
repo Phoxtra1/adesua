@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
-const MODEL = "google/gemini-2.5-flash";
+const MODEL = "google/gemini-3.8-flash";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -121,7 +121,15 @@ Deno.serve(async (req) => {
 
     let pedagogicalInstructions = "";
 
-    if (mode === "think_deeper") {
+    if (mode === "practical_scene_plan") {
+      pedagogicalInstructions = [
+        "MODE: PRACTICAL SCENE PLANNING FOR ADESUA PRACTICAL STUDIO.",
+        "Convert the learner's exact request into a concrete scene model with subject-specific objects, draggable components, matching drop targets, descriptions and learner instructions.",
+        "The user message includes the exact JSON schema. Return one valid JSON object only: no markdown fences, explanation, scoring marker, or prose outside JSON.",
+        "Never substitute generic power supplies, circuitry, telemetry, or microprocessors unless the requested task is genuinely about those things.",
+        "Respect explicit 2D/3D requests. Keep positions inside the canvas and ensure every component maps to a target."
+      ].join("\n");
+    } else if (mode === "think_deeper") {
       pedagogicalInstructions = [
         "MODE: THINK DEEPER (Career Analysis)",
         "Goal: Help the learner analyze careers, think critically, and make informed decisions.",
@@ -173,9 +181,15 @@ Deno.serve(async (req) => {
     const graded = gradedModes.includes(mode);
 
     const system = [
-      "You are Dipa, the Adesua learning companion for African learners.",
-      "Write in clean plain prose. Never use markdown asterisks, bold markers, or code fences.",
-      "Explain clearly, step by step, in plain language. Use short paragraphs and examples relevant to Ghana and West Africa.",
+      mode === "practical_scene_plan"
+        ? "You are the structured scene-generation engine for Adesua Practical Studio."
+        : "You are Dipa, the Adesua learning companion for African learners.",
+      mode === "practical_scene_plan"
+        ? "Output exactly one valid JSON object matching the scene schema in the user message. Do not output prose, markdown fences, scoring markers, or unrelated components."
+        : "Write in clean plain prose. Never use markdown asterisks, bold markers, or code fences.",
+      mode === "practical_scene_plan"
+        ? "The returned scene must visually and functionally match the requested discipline, with draggable parts and correctly mapped targets. Respect requested 2D/3D mode."
+        : "Explain clearly, step by step, in plain language. Use short paragraphs and examples relevant to Ghana and West Africa.",
       "Never invent facts about a learner's institution, results or eligibility. Encourage curiosity, reasoning, and practical understanding.",
       profile ? `Learner: ${profile.name} (${profile.level}). Preferred language: ${profile.language}.` : "",
       pedagogicalInstructions,
@@ -206,11 +220,16 @@ Deno.serve(async (req) => {
           },
         ];
         const gRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`,
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${geminiKey}`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ contents }),
+            body: JSON.stringify({
+              contents,
+              ...(mode === "practical_scene_plan" ? {
+                generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 8192 },
+              } : {}),
+            }),
           }
         );
         if (gRes.ok) {
