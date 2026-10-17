@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, Eye, RotateCcw, RotateCw, Layers3, ZoomIn, ZoomOut, Move3D } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Eye, RotateCcw, RotateCw, Layers3, ZoomIn, ZoomOut, Move3D, Save, Undo2, Redo2, Calculator, Ruler, BookOpen } from "lucide-react";
 import type {
   GeneratedPracticalScene as GeneratedPracticalSceneSpec,
   GeneratedSceneObject,
@@ -16,6 +16,8 @@ interface GeneratedPracticalSceneProps {
   onSelectPart?: (part: InteractivePartItem | null) => void;
   selectedPartId?: string | null;
   isLightMode?: boolean;
+  /** Original learner prompt, used for task-specific editable calculation controls. */
+  query?: string;
 }
 
 type XY = { x: number; y: number };
@@ -33,6 +35,143 @@ function defaultSceneZoom(scene: GeneratedPracticalSceneSpec): number {
   if (/molecule|molecular|atom|bond angle/.test(description)) return 1.45;
   if (/solar system|planetary|bridge|truss|earth layers|globe/.test(description)) return 1.08;
   return scene.renderMode === "3d" ? 1.2 : 1;
+}
+
+type TriangleParams = { angleA: number; sideAB: number; sideAC: number };
+type RectangleParams = { length: number; width: number };
+type PieValue = { name: string; value: number; color: string };
+type SceneSnapshot = {
+  parts: InteractivePartItem[];
+  floatingPositions: Record<string, XY>;
+  renderMode: "2d" | "3d";
+  rotationByPart: Record<string, number>;
+  sceneObjectPositions: Record<string, XY>;
+  sceneObjectRotations: Record<string, number>;
+  sceneObjectSizes: Record<string, { width: number; height: number }>;
+  sceneObjectLabels: Record<string, string>;
+  sceneObjectColors: Record<string, string>;
+  partSizes: Record<string, { width: number; height: number }>;
+  canvasZoom: number;
+  triangleParams: TriangleParams;
+  rectangleParams: RectangleParams;
+  circleRadius: number;
+  angleDegrees: number;
+  angleLength: number;
+  pieValues: PieValue[];
+  learnerCalculationAnswer: string;
+  calculationFeedback: { ok: boolean; message: string } | null;
+};
+
+function requestedAngle(query: string, fallback = 60): number {
+  const match = query.match(/(\d{1,3}(?:\.\d+)?)\s*(?:°|degrees?|degs?)/i);
+  if (!match) return fallback;
+  const value = Number(match[1]);
+  return Number.isFinite(value) && value > 0 && value < 180 ? value : fallback;
+}
+
+function requestedRectangle(query: string, square = false): RectangleParams {
+  const match = query.match(/(\d+(?:\.\d+)?)\s*(?:by|x|×)\s*(\d+(?:\.\d+)?)/i);
+  if (match) {
+    const length = clamp(Number(match[1]) || 8, 1, 20);
+    const width = clamp(Number(match[2]) || 5, 1, 20);
+    return square ? { length, width: length } : { length, width };
+  }
+  if (!square) {
+    const lengthMatch = query.match(/\blength\s*(?:(?:of|is|=|:)\s*)?(\d+(?:\.\d+)?)/i);
+    const widthMatch = query.match(/\bwidth\s*(?:(?:of|is|=|:)\s*)?(\d+(?:\.\d+)?)/i);
+    if (lengthMatch || widthMatch) {
+      return { length: clamp(Number(lengthMatch?.[1]) || 8, 1, 20), width: clamp(Number(widthMatch?.[1]) || 5, 1, 20) };
+    }
+  }
+  if (square) {
+    const sideMatch = query.match(/(?:side(?:\s+length)?(?:\s+(?:of|is|=|:))?\s*)(\d+(?:\.\d+)?)/i)
+      || query.match(/\bsquare\s+(?:of\s+)?(\d+(?:\.\d+)?)/i)
+      || query.match(/(\d+(?:\.\d+)?)\s*(?:unit|cm|mm|m|metre|meter)?\s+square\b/i);
+    if (sideMatch) {
+      const side = clamp(Number(sideMatch[1]) || 6, 1, 20);
+      return { length: side, width: side };
+    }
+    return { length: 6, width: 6 };
+  }
+  return { length: 8, width: 5 };
+}
+
+function requestedCircleRadius(query: string): number {
+  const match = query.match(/radius\s*(?:(?:of|is|=|:)\s*)?(\d+(?:\.\d+)?)/i)
+    || query.match(/r\s*=\s*(\d+(?:\.\d+)?)/i);
+  return match ? clamp(Number(match[1]) || 6, 1, 20) : 6;
+}
+
+function requestedPieValues(query: string): PieValue[] {
+  const defaults: PieValue[] = [
+    { name: "Transport", value: 35, color: "#38BDF8" },
+    { name: "Food", value: 25, color: "#34D399" },
+    { name: "Savings", value: 20, color: "#F59E0B" },
+    { name: "Other", value: 20, color: "#A78BFA" },
+  ];
+  // Respect values supplied in the prompt, for example:
+  // "Create a pie chart with Rent=40, Food=30, Transport=20, Savings=10".
+  let dataText = query;
+  const dataHeading = /\b(?:data|values|categories|expenses|sales|budget|pie chart|pie diagram|circle graph)\s*:\s*/i.exec(query);
+  if (dataHeading) dataText = query.slice(dataHeading.index + dataHeading[0].length);
+  else {
+    const marker = /\b(?:pie chart|pie diagram|circle graph)\b/i.exec(query);
+    if (marker) dataText = query.slice(marker.index + marker[0].length);
+    dataText = dataText.replace(/^\s*(?:showing|of|for|with|using|from|containing)\s+/i, "");
+  }
+  const palette = defaults.map((item) => item.color);
+  const extracted: PieValue[] = [];
+  for (const chunk of dataText.split(/[,;\n]+/)) {
+    const valueMatch = chunk.trim().match(/^(.*?)(?:\s*(?:=|:|\bis\b)\s*|\s+)(\d+(?:\.\d+)?)\s*%?$/i);
+    if (!valueMatch) continue;
+    const name = valueMatch[1]
+      .replace(/^.*\b(?:showing|categories|values|data|expenses|sales|budget)\s+/i, "")
+      .replace(/^\s*(?:and|with|of|for)\s+/i, "")
+      .trim();
+    const value = Number(valueMatch[2]);
+    if (!name || !Number.isFinite(value) || value < 0 || name.length > 32) continue;
+    if (/^(create|draw|make|construct|pie chart|pie diagram)$/i.test(name)) continue;
+    extracted.push({ name, value, color: palette[extracted.length % palette.length] });
+    if (extracted.length >= 8) break;
+  }
+  return extracted.length >= 2 ? extracted : defaults;
+}
+
+function requestedTriangleParams(query: string): TriangleParams {
+  const read = (patterns: RegExp[], fallback: number) => {
+    for (const pattern of patterns) {
+      const match = query.match(pattern);
+      if (match) return clamp(Number(match[1]) || fallback, 1, 12);
+    }
+    return fallback;
+  };
+  const sideAB = read([/\bside\s*AB\s*(?:(?:is|of|=|:)\s*)?(\d+(?:\.\d+)?)/i, /\bAB\s*=\s*(\d+(?:\.\d+)?)/i, /\bbase\s*(?:(?:is|of|=|:)\s*)?(\d+(?:\.\d+)?)/i], 12);
+  const sideAC = read([/\bside\s*AC\s*(?:(?:is|of|=|:)\s*)?(\d+(?:\.\d+)?)/i, /\bAC\s*=\s*(\d+(?:\.\d+)?)/i, /\bside\s*(?:AC|2)\s*(?:(?:is|of|=|:)\s*)?(\d+(?:\.\d+)?)/i], 12);
+  return { angleA: requestedAngle(query), sideAB, sideAC };
+}
+
+function triangleConstructionPoints(params: TriangleParams): Record<string, XY> {
+  const angle = clamp(params.angleA, 20, 160) * Math.PI / 180;
+  const sideAB = clamp(params.sideAB, 1, 12);
+  const sideAC = clamp(params.sideAC, 1, 12);
+  const a = { x: 30, y: 72 };
+  const b = { x: a.x + sideAB * 2.4, y: a.y };
+  const c = {
+    x: clamp(a.x + sideAC * 2.4 * Math.cos(angle), 1, 98),
+    y: clamp(a.y - sideAC * 2.4 * Math.sin(angle), 3, 95),
+  };
+  return { "vertex-a": a, "vertex-b": b, "vertex-c": c };
+}
+
+function pieSectorPath(cx: number, cy: number, radius: number, startDegrees: number, endDegrees: number): string {
+  const toPoint = (degrees: number) => {
+    const angle = (degrees - 90) * Math.PI / 180;
+    return { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) };
+  };
+  const start = toPoint(startDegrees);
+  const end = toPoint(endDegrees);
+  const largeArc = endDegrees - startDegrees > 180 ? 1 : 0;
+  return `M ${cx} ${cy} L ${start.x} ${start.y} A ${radius} ${radius} 0 ${largeArc} 1 ${end.x} ${end.y} Z`;
 }
 
 function renderSceneObject(object: GeneratedSceneObject, renderMode: "2d" | "3d") {
@@ -266,7 +405,35 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
   onSelectPart,
   selectedPartId,
   isLightMode = false,
+  query = "",
 }) => {
+  const requestText = `${query} ${scene.title} ${scene.objective}`.toLowerCase();
+  const isTriangleConstruction = scene.sceneKind === "geometry" && /triangle/i.test(requestText);
+  const isPieChart = /pie chart|pie diagram|circle graph/i.test(requestText);
+  const isSquareCalculation = /\bsquare\b/i.test(requestText) && !/root|number|equation/i.test(requestText);
+  const isRectangleCalculation = (/rectangle|rectangular/i.test(requestText) || isSquareCalculation) && !/pie chart|circle graph/i.test(requestText);
+  const isFullTurnRequest = /(?:\b360\s*(?:°|degrees?)(?![a-z])|\bfull\s+turn\b|\bcomplete\s+rotation\b)/i.test(requestText) && /\b(?:circle|round|turn|rotation|angle)\b/i.test(requestText);
+  const isCircleCalculation = (/\bcircle\b|circumference|\bround(?: shape)?\b/.test(requestText) || isFullTurnRequest) && !isPieChart && !isTriangleConstruction;
+  const isAngleConstruction = /\bangle\b|\bdegrees?\b|°/.test(requestText) && !isTriangleConstruction && !isPieChart && !isRectangleCalculation && !isCircleCalculation;
+  const isCustomMathScene = isTriangleConstruction || isPieChart || isRectangleCalculation || isCircleCalculation || isAngleConstruction;
+  const [triangleParams, setTriangleParams] = useState<TriangleParams>(() => requestedTriangleParams(query || scene.title));
+  const [rectangleParams, setRectangleParams] = useState<RectangleParams>(() => requestedRectangle(query || scene.title, isSquareCalculation));
+  const [circleRadius, setCircleRadius] = useState<number>(() => requestedCircleRadius(query || scene.title));
+  const [angleDegrees, setAngleDegrees] = useState<number>(() => requestedAngle(query || scene.title, 95));
+  const [angleLength, setAngleLength] = useState<number>(8);
+  const [pieValues, setPieValues] = useState<PieValue[]>(() => requestedPieValues(query || scene.title));
+  const [learnerCalculationAnswer, setLearnerCalculationAnswer] = useState("");
+  const [calculationFeedback, setCalculationFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+  const [sceneObjectSizes, setSceneObjectSizes] = useState<Record<string, { width: number; height: number }>>({});
+  const [sceneObjectLabels, setSceneObjectLabels] = useState<Record<string, string>>({});
+  const [sceneObjectColors, setSceneObjectColors] = useState<Record<string, string>>({});
+  const [partSizes, setPartSizes] = useState<Record<string, { width: number; height: number }>>({});
+  const [stateRestored, setStateRestored] = useState(false);
+  const [historyAvailability, setHistoryAvailability] = useState({ canUndo: false, canRedo: false });
+  const undoStackRef = useRef<SceneSnapshot[]>([]);
+  const redoStackRef = useRef<SceneSnapshot[]>([]);
+  const currentSnapshotRef = useRef<SceneSnapshot | null>(null);
+  const storageKey = `adesua:practical-scene:v2:${(query || scene.title).toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 120)}`;
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragRef = useRef<{
     kind: "part" | "scene-object";
@@ -288,25 +455,252 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
   const [canvasZoom, setCanvasZoom] = useState(defaultSceneZoom(scene));
   const [verification, setVerification] = useState<{ ok: boolean; message: string } | null>(null);
 
-  useEffect(() => {
-    const cleanParts = initialParts.map((part) => ({ ...part, currentSlotId: null }));
-    resetPartsRef.current = cleanParts;
-    setParts(cleanParts);
-    setFloatingPositions({});
-    setRenderMode(scene.renderMode);
-    setRotationByPart({});
-    setSceneObjectPositions({});
-    setSceneObjectRotations({});
-    setSelectedSceneObjectId(null);
-    setCanvasZoom(defaultSceneZoom(scene));
-    setVerification(null);
-  }, [scene.id]);
-
   const notifyParts = useCallback((next: InteractivePartItem[]) => {
     setParts(next);
     onPartsChange?.(next);
     setVerification(null);
   }, [onPartsChange]);
+
+  const makeSnapshot = useCallback((): SceneSnapshot => ({
+    parts: parts.map((part) => ({ ...part })),
+    floatingPositions: { ...floatingPositions },
+    renderMode,
+    rotationByPart: { ...rotationByPart },
+    sceneObjectPositions: { ...sceneObjectPositions },
+    sceneObjectRotations: { ...sceneObjectRotations },
+    sceneObjectSizes: { ...sceneObjectSizes },
+    sceneObjectLabels: { ...sceneObjectLabels },
+    sceneObjectColors: { ...sceneObjectColors },
+    partSizes: { ...partSizes },
+    canvasZoom,
+    triangleParams: { ...triangleParams },
+    rectangleParams: { ...rectangleParams },
+    circleRadius,
+    angleDegrees,
+    angleLength,
+    pieValues: pieValues.map((item) => ({ ...item })),
+    learnerCalculationAnswer,
+    calculationFeedback: calculationFeedback ? { ...calculationFeedback } : null,
+  }), [parts, floatingPositions, renderMode, rotationByPart, sceneObjectPositions, sceneObjectRotations, sceneObjectSizes, sceneObjectLabels, sceneObjectColors, partSizes, canvasZoom, triangleParams, rectangleParams, circleRadius, angleDegrees, angleLength, pieValues, learnerCalculationAnswer, calculationFeedback]);
+  currentSnapshotRef.current = makeSnapshot();
+
+  const updateHistoryAvailability = useCallback(() => {
+    setHistoryAvailability({ canUndo: undoStackRef.current.length > 0, canRedo: redoStackRef.current.length > 0 });
+  }, []);
+  const recordUndoPoint = useCallback(() => {
+    if (currentSnapshotRef.current) {
+      undoStackRef.current.push(JSON.parse(JSON.stringify(currentSnapshotRef.current)) as SceneSnapshot);
+      if (undoStackRef.current.length > 60) undoStackRef.current.shift();
+    }
+    redoStackRef.current = [];
+    updateHistoryAvailability();
+  }, [updateHistoryAvailability]);
+
+  const restoreSnapshot = useCallback((snapshot: SceneSnapshot) => {
+    setParts(snapshot.parts.map((part) => ({ ...part })));
+    onPartsChange?.(snapshot.parts.map((part) => ({ ...part })));
+    setFloatingPositions({ ...snapshot.floatingPositions });
+    setRenderMode(snapshot.renderMode);
+    setRotationByPart({ ...snapshot.rotationByPart });
+    setSceneObjectPositions({ ...snapshot.sceneObjectPositions });
+    setSceneObjectRotations({ ...snapshot.sceneObjectRotations });
+    setSceneObjectSizes({ ...snapshot.sceneObjectSizes });
+    setSceneObjectLabels({ ...snapshot.sceneObjectLabels });
+    setSceneObjectColors({ ...snapshot.sceneObjectColors });
+    setPartSizes({ ...(snapshot.partSizes || {}) });
+    setCanvasZoom(snapshot.canvasZoom);
+    setTriangleParams({ ...snapshot.triangleParams });
+    setRectangleParams({ ...snapshot.rectangleParams });
+    setCircleRadius(snapshot.circleRadius);
+    setAngleDegrees(snapshot.angleDegrees);
+    setAngleLength(snapshot.angleLength);
+    setPieValues(snapshot.pieValues.map((item) => ({ ...item })));
+    setLearnerCalculationAnswer(snapshot.learnerCalculationAnswer || "");
+    setCalculationFeedback(snapshot.calculationFeedback || null);
+    currentSnapshotRef.current = JSON.parse(JSON.stringify(snapshot)) as SceneSnapshot;
+    setVerification(null);
+  }, [onPartsChange]);
+
+  const handleUndo = useCallback(() => {
+    const previous = undoStackRef.current.pop();
+    if (!previous) return;
+    if (currentSnapshotRef.current) redoStackRef.current.push(JSON.parse(JSON.stringify(currentSnapshotRef.current)) as SceneSnapshot);
+    restoreSnapshot(previous);
+    updateHistoryAvailability();
+  }, [restoreSnapshot, updateHistoryAvailability]);
+  const handleRedo = useCallback(() => {
+    const next = redoStackRef.current.pop();
+    if (!next) return;
+    if (currentSnapshotRef.current) undoStackRef.current.push(JSON.parse(JSON.stringify(currentSnapshotRef.current)) as SceneSnapshot);
+    restoreSnapshot(next);
+    updateHistoryAvailability();
+  }, [restoreSnapshot, updateHistoryAvailability]);
+
+  const saveCurrentPractical = useCallback(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ version: 2, title: scene.title, query, savedAt: new Date().toISOString(), state: makeSnapshot() }));
+      toast.success("Practical saved on this device. It will reopen with your latest edits in this browser.");
+    } catch {
+      toast.error("This practical could not be saved in browser storage. Check available storage or browser privacy settings.");
+    }
+  }, [storageKey, scene.title, query, makeSnapshot]);
+
+  useEffect(() => {
+    setStateRestored(false);
+    const defaults = initialParts.map((part) => ({ ...part, currentSlotId: isTriangleConstruction ? "free-canvas" : null }));
+    const initialTriangleParams = requestedTriangleParams(query || scene.title);
+    resetPartsRef.current = defaults.map((part) => ({ ...part }));
+    setParts(defaults);
+    setTriangleParams(initialTriangleParams);
+    setRectangleParams(requestedRectangle(query || scene.title, isSquareCalculation));
+    setCircleRadius(requestedCircleRadius(query || scene.title));
+    setAngleDegrees(requestedAngle(query || scene.title, 95));
+    setAngleLength(8);
+    setPieValues(requestedPieValues(query || scene.title));
+    setLearnerCalculationAnswer("");
+    setCalculationFeedback(null);
+    setFloatingPositions(isTriangleConstruction ? triangleConstructionPoints(initialTriangleParams) : {});
+    setRenderMode(scene.renderMode);
+    setRotationByPart({});
+    setSceneObjectPositions({});
+    setSceneObjectRotations({});
+    setSceneObjectSizes({});
+    setSceneObjectLabels({});
+    setSceneObjectColors({});
+    setPartSizes({});
+    setSelectedSceneObjectId(null);
+    setCanvasZoom(defaultSceneZoom(scene));
+    setVerification(null);
+    undoStackRef.current = [];
+    redoStackRef.current = [];
+    setHistoryAvailability({ canUndo: false, canRedo: false });
+
+    // A stable key based on the learner's prompt restores their work even when
+    // the server assigns a new scene ID after regenerating the same practical.
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved) as { state?: SceneSnapshot };
+        if (parsed.state && Array.isArray(parsed.state.parts)) {
+          const state = parsed.state;
+          setParts(state.parts);
+          onPartsChange?.(state.parts);
+          setFloatingPositions(state.floatingPositions || {});
+          setRenderMode(state.renderMode || scene.renderMode);
+          setRotationByPart(state.rotationByPart || {});
+          setSceneObjectPositions(state.sceneObjectPositions || {});
+          setSceneObjectRotations(state.sceneObjectRotations || {});
+          setSceneObjectSizes(state.sceneObjectSizes || {});
+          setSceneObjectLabels(state.sceneObjectLabels || {});
+          setSceneObjectColors(state.sceneObjectColors || {});
+          setPartSizes(state.partSizes || {});
+          setCanvasZoom(state.canvasZoom || defaultSceneZoom(scene));
+          setTriangleParams(state.triangleParams || initialTriangleParams);
+          setRectangleParams(state.rectangleParams || requestedRectangle(query || scene.title, isSquareCalculation));
+          setCircleRadius(state.circleRadius || requestedCircleRadius(query || scene.title));
+          setAngleDegrees(state.angleDegrees || requestedAngle(query || scene.title, 95));
+          setAngleLength(state.angleLength || 8);
+          setPieValues(state.pieValues || requestedPieValues(query || scene.title));
+          setLearnerCalculationAnswer(state.learnerCalculationAnswer || "");
+          setCalculationFeedback(state.calculationFeedback || null);
+        }
+      }
+    } catch {
+      // Corrupt or outdated saved data is ignored; the current scene remains usable.
+    }
+    setStateRestored(true);
+  }, [scene.id, storageKey]);
+
+  useEffect(() => {
+    if (!stateRestored) return;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ version: 2, title: scene.title, query, savedAt: new Date().toISOString(), state: currentSnapshotRef.current || makeSnapshot() }));
+    } catch {
+      // Autosave must never interrupt the learning interaction.
+    }
+  }, [stateRestored, storageKey, scene.title, query, parts, floatingPositions, renderMode, rotationByPart, sceneObjectPositions, sceneObjectRotations, sceneObjectSizes, sceneObjectLabels, sceneObjectColors, partSizes, canvasZoom, triangleParams, rectangleParams, circleRadius, angleDegrees, angleLength, pieValues, learnerCalculationAnswer, calculationFeedback, makeSnapshot]);
+
+  const applyTriangleParams = (nextParams: TriangleParams) => {
+    recordUndoPoint();
+    const safeParams = {
+      angleA: clamp(nextParams.angleA, 20, 160),
+      sideAB: clamp(nextParams.sideAB, 1, 12),
+      sideAC: clamp(nextParams.sideAC, 1, 12),
+    };
+    setTriangleParams(safeParams);
+    const points = triangleConstructionPoints(safeParams);
+    setFloatingPositions((prev) => ({ ...prev, ...points }));
+    notifyParts(parts.map((part) => points[part.id] ? { ...part, currentSlotId: "free-canvas" } : part));
+  };
+
+  const applyRectangleParams = (nextParams: RectangleParams) => {
+    recordUndoPoint();
+    setRectangleParams({ length: clamp(nextParams.length, 1, 20), width: clamp(nextParams.width, 1, 20) });
+  };
+  const applyCircleRadius = (value: number) => {
+    recordUndoPoint();
+    setCircleRadius(clamp(value, 1, 20));
+  };
+  const applyAngleParameters = (degrees: number, length = angleLength) => {
+    recordUndoPoint();
+    setAngleDegrees(clamp(degrees, 1, 179));
+    setAngleLength(clamp(length, 2, 16));
+  };
+  const applyPieValue = (index: number, field: "name" | "value", value: string) => {
+    recordUndoPoint();
+    setPieValues((previous) => previous.map((item, currentIndex) => currentIndex !== index ? item : {
+      ...item,
+      [field]: field === "value" ? clamp(Number(value) || 0, 0, 1000000) : value.slice(0, 32),
+    }));
+  };
+
+  const updateSelectedObject = (field: "x" | "y" | "width" | "height" | "rotation" | "label" | "color", value: string | number) => {
+    if (!selectedSceneObjectId) return;
+    recordUndoPoint();
+    const object = scene.objects.find((entry) => entry.id === selectedSceneObjectId);
+    if (!object) return;
+    if (field === "x" || field === "y") {
+      const current = sceneObjectPositions[selectedSceneObjectId] || { x: object.x, y: object.y };
+      const next = clamp(Number(value) || 0, 0, 100 - (sceneObjectSizes[selectedSceneObjectId]?.[field === "x" ? "width" : "height"] ?? object[field === "x" ? "width" : "height"]));
+      setSceneObjectPositions((previous) => ({ ...previous, [selectedSceneObjectId]: { ...current, [field]: next } }));
+    } else if (field === "width" || field === "height") {
+      const current = sceneObjectSizes[selectedSceneObjectId] || { width: object.width, height: object.height };
+      setSceneObjectSizes((previous) => ({ ...previous, [selectedSceneObjectId]: { ...current, [field]: clamp(Number(value) || 2, 2, 65) } }));
+    } else if (field === "rotation") {
+      setSceneObjectRotations((previous) => ({ ...previous, [selectedSceneObjectId]: ((Number(value) || 0) % 360 + 360) % 360 }));
+    } else if (field === "label") {
+      setSceneObjectLabels((previous) => ({ ...previous, [selectedSceneObjectId]: String(value).slice(0, 70) }));
+    } else {
+      setSceneObjectColors((previous) => ({ ...previous, [selectedSceneObjectId]: String(value) }));
+    }
+  };
+
+  const selectedPhysicalPart = parts.find((part) => part.id === selectedPartId) || null;
+
+  const updateSelectedPart = (field: "name" | "description" | "color" | "angle", value: string | number) => {
+    if (!selectedPartId) return;
+    recordUndoPoint();
+    const next = parts.map((part) => {
+      if (part.id !== selectedPartId) return part;
+      if (field === "angle") return { ...part, angle: ((Number(value) || 0) % 360 + 360) % 360 };
+      if (field === "name") return { ...part, name: String(value).slice(0, 80) };
+      if (field === "description") return { ...part, description: String(value).slice(0, 240) };
+      return { ...part, color: String(value) };
+    });
+    notifyParts(next);
+  };
+
+  const updateSelectedPartSize = (field: "width" | "height", value: number) => {
+    if (!selectedPartId) return;
+    recordUndoPoint();
+    setPartSizes((previous) => ({
+      ...previous,
+      [selectedPartId]: {
+        width: clamp(field === "width" ? value : (previous[selectedPartId]?.width ?? 1), 0.5, 2.5),
+        height: clamp(field === "height" ? value : (previous[selectedPartId]?.height ?? 1), 0.5, 2.5),
+      },
+    }));
+  };
 
   const getSvgPoint = useCallback((clientX: number, clientY: number): XY | null => {
     const svg = svgRef.current;
@@ -352,7 +746,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
 
     // Geometry construction points are physical handles, not labels that snap to a
     // preselected answer. Let learners freely place and move the vertices.
-    if (scene.sceneKind === "geometry" && /triangle/i.test(`${scene.title} ${scene.objective}`)) {
+    if (isTriangleConstruction) {
       const next = parts.map((p) => p.id === partId ? { ...p, currentSlotId: "free-canvas" } : p);
       notifyParts(next);
       setFloatingPositions((prev) => ({ ...prev, [partId]: point }));
@@ -380,10 +774,11 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
       notifyParts(next);
       setFloatingPositions((prev) => ({ ...prev, [partId]: point }));
     }
-  }, [nearestTarget, notifyParts, parts, scene.objective, scene.sceneKind, scene.title]);
+  }, [nearestTarget, notifyParts, parts, isTriangleConstruction]);
 
   const onCanvasDrop = (event: React.DragEvent<SVGSVGElement>) => {
     event.preventDefault();
+    recordUndoPoint();
     const partId = event.dataTransfer.getData("partId") || event.dataTransfer.getData("text/plain");
     const point = getSvgPoint(event.clientX, event.clientY);
     if (partId && point) placePart(partId, point);
@@ -403,8 +798,8 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
     setSceneObjectPositions((prev) => ({
       ...prev,
       [drag.itemId]: {
-        x: clamp(drag.startPosition.x + point.x - drag.startPoint.x, 0, 100 - object.width),
-        y: clamp(drag.startPosition.y + point.y - drag.startPoint.y, 0, 100 - object.height),
+        x: clamp(drag.startPosition.x + point.x - drag.startPoint.x, 0, 100 - (sceneObjectSizes[drag.itemId]?.width ?? object.width)),
+        y: clamp(drag.startPosition.y + point.y - drag.startPoint.y, 0, 100 - (sceneObjectSizes[drag.itemId]?.height ?? object.height)),
       },
     }));
   };
@@ -447,6 +842,21 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
       toast[ok ? "success" : "warning"](message);
       return;
     }
+    if (isCustomMathScene) {
+      const ok = isPieChart ? totalPieValue > 0
+        : isRectangleCalculation ? rectangleParams.length > 0 && rectangleParams.width > 0
+        : isCircleCalculation ? circleRadius > 0
+        : isAngleConstruction ? angleDegrees > 0 && angleDegrees < 180
+        : true;
+      const message = !ok
+        ? "This diagram needs valid positive measurements. Correct the values in the properties panel and try again."
+        : isPieChart
+          ? `Pie chart is valid. The ${pieValueDetails.length} sector angles add to 360° and values total ${totalPieValue.toFixed(2)}.`
+          : "Diagram constructed. Its displayed dimensions and calculated measurements are updated from the editable values.";
+      setVerification({ ok, message });
+      toast[ok ? "success" : "warning"](message);
+      return;
+    }
     const correct = parts.filter((part) => part.currentSlotId === part.correctSlotId).length;
     const ok = parts.length > 0 && correct === parts.length;
     const message = ok
@@ -457,13 +867,27 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
   };
 
   const handleReset = () => {
-    notifyParts(resetPartsRef.current.map((part) => ({ ...part, currentSlotId: null })));
-    setFloatingPositions({});
+    recordUndoPoint();
+    const cleanParts = resetPartsRef.current.map((part) => ({ ...part, currentSlotId: isTriangleConstruction ? "free-canvas" : null }));
+    notifyParts(cleanParts);
+    setFloatingPositions(isTriangleConstruction ? triangleConstructionPoints(triangleParams) : {});
     setRotationByPart({});
     setSceneObjectPositions({});
     setSceneObjectRotations({});
+    setSceneObjectSizes({});
+    setSceneObjectLabels({});
+    setSceneObjectColors({});
+    setPartSizes({});
     setSelectedSceneObjectId(null);
     setCanvasZoom(defaultSceneZoom(scene));
+    setTriangleParams(requestedTriangleParams(query || scene.title));
+    setRectangleParams(requestedRectangle(query || scene.title, isSquareCalculation));
+    setCircleRadius(requestedCircleRadius(query || scene.title));
+    setAngleDegrees(requestedAngle(query || scene.title, 95));
+    setAngleLength(8);
+    setPieValues(requestedPieValues(query || scene.title));
+    setLearnerCalculationAnswer("");
+    setCalculationFeedback(null);
     setVerification(null);
   };
 
@@ -482,7 +906,6 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
     return locations;
   }, [parts, scene.targets, floatingPositions]);
 
-  const isTriangleConstruction = scene.sceneKind === "geometry" && /triangle/i.test(`${scene.title} ${scene.objective}`);
   const triangleVertices = useMemo(() => {
     if (!isTriangleConstruction) return [] as Array<{ id: string; label: string; point: XY }>;
     const names = ["vertex-a", "vertex-b", "vertex-c"];
@@ -498,8 +921,76 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
     const distance = (p1: XY, p2: XY) => Math.hypot(p1.x - p2.x, p1.y - p2.y) / 24;
     const ab = distance(a, b), bc = distance(b, c), ca = distance(c, a);
     const area = Math.abs(a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y)) / (2 * 24 * 24);
-    return { ab, bc, ca, area };
+    const toAngle = (side1: number, side2: number, opposite: number) => {
+      const cosine = clamp((side1 * side1 + side2 * side2 - opposite * opposite) / Math.max(0.0001, 2 * side1 * side2), -1, 1);
+      return Math.acos(cosine) * 180 / Math.PI;
+    };
+    return { ab, bc, ca, area, angleA: toAngle(ab, ca, bc), angleB: toAngle(ab, bc, ca), angleC: toAngle(bc, ca, ab), perimeter: ab + bc + ca };
   }, [triangleVertices]);
+
+  useEffect(() => {
+    if (!isTriangleConstruction || triangleVertices.length !== 3 || !triangleMeasurements) return;
+    const measured = {
+      angleA: triangleMeasurements.angleA,
+      sideAB: triangleMeasurements.ab,
+      sideAC: triangleMeasurements.ca,
+    };
+    setTriangleParams((previous) => {
+      const same = Math.abs(previous.angleA - measured.angleA) < 0.03
+        && Math.abs(previous.sideAB - measured.sideAB) < 0.03
+        && Math.abs(previous.sideAC - measured.sideAC) < 0.03;
+      return same ? previous : measured;
+    });
+  }, [isTriangleConstruction, triangleVertices, triangleMeasurements]);
+
+  const rectangleScale = Math.min(27, 500 / rectangleParams.length, 360 / rectangleParams.width);
+  const totalPieValue = pieValues.reduce((sum, item) => sum + Math.max(0, item.value), 0);
+  const pieValueDetails = pieValues.map((item) => ({ ...item, percentage: totalPieValue > 0 ? item.value / totalPieValue * 100 : 0, angle: totalPieValue > 0 ? item.value / totalPieValue * 360 : 0 }));
+  const selectedSceneObject = scene.objects.find((object) => object.id === selectedSceneObjectId) || null;
+  const selectedObjectPosition = selectedSceneObject ? (sceneObjectPositions[selectedSceneObject.id] || { x: selectedSceneObject.x, y: selectedSceneObject.y }) : null;
+  const selectedObjectSize = selectedSceneObject ? (sceneObjectSizes[selectedSceneObject.id] || { width: selectedSceneObject.width, height: selectedSceneObject.height }) : null;
+  const selectedObjectLabel = selectedSceneObject ? (sceneObjectLabels[selectedSceneObject.id] ?? selectedSceneObject.label ?? selectedSceneObject.name) : "";
+  const selectedObjectColor = selectedSceneObject ? (sceneObjectColors[selectedSceneObject.id] ?? selectedSceneObject.color) : "#38BDF8";
+  const calculationTarget = isTriangleConstruction ? (triangleMeasurements?.area ?? 0)
+    : isRectangleCalculation ? rectangleParams.length * rectangleParams.width
+    : isCircleCalculation ? Math.PI * circleRadius * circleRadius
+    : isPieChart ? (pieValueDetails[0]?.angle ?? 0)
+    : isAngleConstruction ? angleDegrees
+    : null;
+  const calculationTargetLabel = isTriangleConstruction ? "triangle area (square units)"
+    : isRectangleCalculation ? "rectangle area (square units)"
+    : isCircleCalculation ? "circle area (square units)"
+    : isPieChart ? `sector angle for ${pieValueDetails[0]?.name || "first category"} (degrees)`
+    : isAngleConstruction ? "angle size (degrees)"
+    : "calculation result";
+  const realLifeApplication = isTriangleConstruction
+    ? "Triangles are used in roof trusses, bridge bracing, surveying and construction because their fixed sides form a stable frame."
+    : isPieChart
+      ? "Pie charts compare parts of a whole, such as household budgets, survey responses, class attendance or a business’s expense categories."
+      : isRectangleCalculation
+        ? (isSquareCalculation ? "Square area and perimeter are used to estimate floor tiles, paving, garden beds and the amount of border material needed." : "Rectangle area and perimeter are used to estimate floor tiles, fencing, paint coverage, garden space and room dimensions.")
+        : isCircleCalculation
+          ? "Circle area and circumference are used for wheels, circular gardens, pipes, lids and measuring round surfaces."
+          : isAngleConstruction
+            ? "Angles are used in roof pitch, road junctions, navigation bearings, ramps, design and measuring turns."
+            : /bridge|truss/i.test(requestText)
+              ? "Bridge members distribute loads through the deck, braces and supports. Engineers use this arrangement to reason about force paths and structural stability."
+              : "Changing a model’s dimensions and properties helps connect the visible object to its measurements, function and real-world use.";
+
+  const checkCalculationAnswer = () => {
+    if (calculationTarget === null || !Number.isFinite(Number(learnerCalculationAnswer))) {
+      setCalculationFeedback({ ok: false, message: "Enter a numeric answer before checking your calculation." });
+      return;
+    }
+    const submitted = Number(learnerCalculationAnswer);
+    const tolerance = Math.max(0.05, Math.abs(calculationTarget) * 0.01);
+    const ok = Math.abs(submitted - calculationTarget) <= tolerance;
+    const message = ok
+      ? `Correct. Expected ${calculationTarget.toFixed(2)}; your answer is within tolerance.`
+      : `Not quite. Your answer is ${submitted.toFixed(2)}. Recheck the formula and values; the calculated result is ${calculationTarget.toFixed(2)}.`;
+    setCalculationFeedback({ ok, message });
+    toast[ok ? "success" : "warning"](ok ? "Calculation answer is correct." : "Review the calculation and try again.");
+  };
 
   const background = isLightMode ? "#F8FAFC" : "#080D16";
   const foreground = isLightMode ? "#0F172A" : "#E2E8F0";
@@ -517,13 +1008,16 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
           <p className={`mt-1 text-xs ${isLightMode ? "text-slate-600" : "text-stone-400"}`}>{scene.objective}</p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-          <Button size="sm" variant={renderMode === "2d" ? "default" : "outline"} onClick={() => setRenderMode("2d")} className="h-7 px-2 text-[10px]">2D</Button>
-          <Button size="sm" variant={renderMode === "3d" ? "default" : "outline"} onClick={() => setRenderMode("3d")} className="h-7 px-2 text-[10px]">3D</Button>
-          <Button size="sm" variant="outline" disabled={!selectedSceneObjectId} title="Rotate the selected scene object" onClick={() => selectedSceneObjectId && setSceneObjectRotations((prev) => ({ ...prev, [selectedSceneObjectId]: ((prev[selectedSceneObjectId] || 0) + 15) % 360 }))} className="h-7 px-2 text-[10px]"><RotateCw className="mr-1 h-3 w-3" /> Rotate object</Button>
-          <Button size="sm" variant="outline" title="Zoom out" disabled={canvasZoom <= 0.7} onClick={() => setCanvasZoom((zoom) => Math.max(0.7, Math.round((zoom - 0.15) * 100) / 100))} className="h-7 w-7 px-0"><ZoomOut className="h-3 w-3" /></Button>
-          <Button size="sm" variant="outline" title="Zoom in" disabled={canvasZoom >= 1.8} onClick={() => setCanvasZoom((zoom) => Math.min(1.8, Math.round((zoom + 0.15) * 100) / 100))} className="h-7 w-7 px-0"><ZoomIn className="h-3 w-3" /></Button>
+          <Button size="sm" variant="outline" disabled={!historyAvailability.canUndo} title="Undo last edit" onClick={handleUndo} className="h-7 w-7 px-0"><Undo2 className="h-3 w-3" /></Button>
+          <Button size="sm" variant="outline" disabled={!historyAvailability.canRedo} title="Redo edit" onClick={handleRedo} className="h-7 w-7 px-0"><Redo2 className="h-3 w-3" /></Button>
+          <Button size="sm" variant={renderMode === "2d" ? "default" : "outline"} onClick={() => { recordUndoPoint(); setRenderMode("2d"); }} className="h-7 px-2 text-[10px]">2D</Button>
+          <Button size="sm" variant={renderMode === "3d" ? "default" : "outline"} onClick={() => { recordUndoPoint(); setRenderMode("3d"); }} className="h-7 px-2 text-[10px]">3D</Button>
+          <Button size="sm" variant="outline" disabled={!selectedSceneObjectId} title="Rotate the selected scene object" onClick={() => { if (selectedSceneObjectId) { recordUndoPoint(); setSceneObjectRotations((prev) => ({ ...prev, [selectedSceneObjectId]: ((prev[selectedSceneObjectId] || 0) + 15) % 360 })); } }} className="h-7 px-2 text-[10px]"><RotateCw className="mr-1 h-3 w-3" /> Rotate object</Button>
+          <Button size="sm" variant="outline" title="Zoom out" disabled={canvasZoom <= 0.7} onClick={() => { recordUndoPoint(); setCanvasZoom((zoom) => Math.max(0.7, Math.round((zoom - 0.15) * 100) / 100)); }} className="h-7 w-7 px-0"><ZoomOut className="h-3 w-3" /></Button>
+          <Button size="sm" variant="outline" title="Zoom in" disabled={canvasZoom >= 1.8} onClick={() => { recordUndoPoint(); setCanvasZoom((zoom) => Math.min(1.8, Math.round((zoom + 0.15) * 100) / 100)); }} className="h-7 w-7 px-0"><ZoomIn className="h-3 w-3" /></Button>
           <Button size="sm" variant="outline" onClick={handleReset} className="h-7 px-2 text-[10px]"><RotateCcw className="mr-1 h-3 w-3" /> Reset</Button>
-          <Button size="sm" onClick={handleCheck} className="h-7 px-2 text-[10px]"><CheckCircle2 className="mr-1 h-3 w-3" /> Check work</Button>
+          <Button size="sm" variant="outline" onClick={saveCurrentPractical} className="h-7 px-2 text-[10px]"><Save className="mr-1 h-3 w-3" /> Save</Button>
+          <Button size="sm" onClick={handleCheck} className="h-7 px-2 text-[10px]"><CheckCircle2 className="mr-1 h-3 w-3" /> Check practical</Button>
         </div>
       </div>
 
@@ -533,7 +1027,22 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
           <span>{scene.generationNotice}</span>
         </div>
       )}
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-3 xl:grid-cols-[minmax(0,1fr)_230px]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-3 xl:grid-cols-[190px_minmax(0,1fr)_285px]">
+        <aside className={`flex min-h-[160px] flex-col gap-3 rounded-xl border p-3 ${isLightMode ? "border-slate-200 bg-white" : "border-stone-800 bg-[#0B0F17]"}`}>
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide"><Layers3 className="h-4 w-4 text-teal-400" /> Physical components</div>
+          <p className={`text-[10px] leading-relaxed ${isLightMode ? "text-slate-500" : "text-stone-500"}`}>{isTriangleConstruction ? "Select or drag the vertex handles to reshape the triangle." : scene.sceneKind === "assembly" ? "Drag the actual part thumbnails onto the matching target. Do not drag just the name." : "Select a component and drag the physical item onto the canvas. Use the right panel to edit values and inspect calculations."}</p>
+          <div className="space-y-1.5 overflow-y-auto">
+            {parts.length === 0 ? <div className="rounded-lg border border-dashed border-stone-700 p-3 text-center text-[10px] text-stone-500">No movable parts were generated for this practical.</div> : parts.map((part) => {
+              const placed = !!part.currentSlotId || !!floatingPositions[part.id];
+              const correct = part.currentSlotId === part.correctSlotId;
+              return <div key={part.id} draggable role="button" tabIndex={0} aria-label={`Select or drag ${part.name}`} onClick={() => onSelectPart?.(part)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelectPart?.(part); } }} onDragStart={(event) => { event.dataTransfer.setData("partId", part.id); event.dataTransfer.setData("text/plain", part.id); event.dataTransfer.effectAllowed = "move"; onSelectPart?.(part); }} className={`cursor-grab rounded-lg border p-2 transition-colors active:cursor-grabbing ${selectedPartId === part.id ? "border-teal-400 ring-1 ring-teal-400/50" : isLightMode ? "border-slate-200 bg-white hover:bg-teal-50" : "border-stone-800 bg-[#10151E] hover:border-teal-500/50"}`}>
+                <div className="flex items-center gap-2"><ComponentThumbnail part={part} scene={scene} isLightMode={isLightMode} /><div className="min-w-0 flex-1"><div className="truncate text-[11px] font-semibold">{part.name}</div><span className={`text-[9px] ${correct ? "text-emerald-400" : placed ? "text-amber-300" : "text-stone-500"}`}>{correct ? "Correct" : placed ? "On canvas" : "In tray"}</span></div></div>
+                {part.description && <p className={`mt-1 text-[10px] leading-relaxed ${isLightMode ? "text-slate-500" : "text-stone-500"}`}>{part.description}</p>}
+              </div>;
+            })}
+          </div>
+          <div className={`mt-auto border-t pt-2 text-[10px] ${isLightMode ? "border-slate-200 text-slate-500" : "border-stone-800 text-stone-500"}`}>Saved locally · {parts.length} component{parts.length === 1 ? "" : "s"}</div>
+        </aside>
         <div className={`relative min-h-[380px] overflow-hidden rounded-xl border ${isLightMode ? "border-slate-200" : "border-stone-800"}`} style={{ background }}>
           <svg
             ref={svgRef}
@@ -551,7 +1060,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
               if (target?.closest?.("[data-generated-part='true']")) return;
               if (!selectedPartId) return;
               const point = getSvgPoint(event.clientX, event.clientY);
-              if (point) placePart(selectedPartId, point);
+              if (point) { recordUndoPoint(); placePart(selectedPartId, point); }
             }}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -605,10 +1114,40 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
             {scene.sceneKind !== "volcano_cross_section" && scene.sceneKind !== "concept_map" && (
               <text x="26" y="34" fill={foreground} fontSize="19" fontWeight="700">{scene.title}</text>
             )}
-            {scene.sceneKind !== "volcano_cross_section" && scene.objects.map((object) => {
+            {isPieChart && totalPieValue > 0 && <g>
+              <circle cx="500" cy="305" r="148" fill="#FFFFFF" fillOpacity=".025" stroke={foreground} strokeOpacity=".18" />
+              {(() => { let cursor = 0; return pieValueDetails.map((item, index) => { const start = cursor; cursor += item.angle; const mid = (start + cursor) / 2; const angle = (mid - 90) * Math.PI / 180; const labelX = 500 + Math.cos(angle) * 83; const labelY = 305 + Math.sin(angle) * 83; return <g key={`pie-sector-${index}`}><path d={pieSectorPath(500, 305, 136, start, cursor)} fill={item.color} fillOpacity=".92" stroke="#07111E" strokeWidth="3"/><text x={labelX} y={labelY} textAnchor="middle" dominantBaseline="middle" fontSize="13" fontWeight="800" fill="#07111E">{item.percentage.toFixed(0)}%</text></g>; }); })()}
+              <text x="500" y="470" fill={foreground} textAnchor="middle" fontSize="14" fontWeight="700">Total: {totalPieValue}</text>
+            </g>}
+            {isRectangleCalculation && <g>
+              <rect x="250" y="150" width={rectangleParams.length * rectangleScale} height={rectangleParams.width * rectangleScale} rx="2" fill="#38BDF8" fillOpacity=".2" stroke="#38BDF8" strokeWidth="4" />
+              <text x={250 + rectangleParams.length * rectangleScale / 2} y={140} fill={foreground} textAnchor="middle" fontSize="16" fontWeight="700">Length = {rectangleParams.length}</text>
+              <text x={265 + rectangleParams.length * rectangleScale} y={150 + rectangleParams.width * rectangleScale / 2} fill={foreground} fontSize="16" fontWeight="700">Width = {rectangleParams.width}</text>
+              <text x={250 + rectangleParams.length * rectangleScale / 2} y={170 + rectangleParams.width * rectangleScale} fill={foreground} textAnchor="middle" fontSize="15">Area = {(rectangleParams.length * rectangleParams.width).toFixed(2)} units²</text>
+            </g>}
+            {isCircleCalculation && <g>
+              <circle cx="500" cy="300" r={circleRadius * 10.5} fill="#A78BFA" fillOpacity=".18" stroke="#A78BFA" strokeWidth="4" />
+              <line x1="500" y1="300" x2={500 + circleRadius * 10.5} y2="300" stroke="#F59E0B" strokeWidth="3" />
+              <circle cx="500" cy="300" r="4" fill={foreground} />
+              <text x={500 + circleRadius * 5.25} y="285" fill={foreground} textAnchor="middle" fontSize="15" fontWeight="700">r = {circleRadius}</text>
+              {isFullTurnRequest && <text x="500" y="300" fill={foreground} textAnchor="middle" dominantBaseline="middle" fontSize="17" fontWeight="800">360° full turn</text>}
+              <text x="500" y={315 + circleRadius * 10.5} fill={foreground} textAnchor="middle" fontSize="15">Area = {(Math.PI * circleRadius * circleRadius).toFixed(2)} units²</text>
+            </g>}
+            {isAngleConstruction && <g>
+              {(() => { const ox = 410, oy = 430, ray = angleLength * 19, ex = ox + ray * Math.cos(angleDegrees * Math.PI / 180), ey = oy - ray * Math.sin(angleDegrees * Math.PI / 180), arcR = 62, arcX = ox + arcR * Math.cos(angleDegrees * Math.PI / 180), arcY = oy - arcR * Math.sin(angleDegrees * Math.PI / 180); return <>
+                <line x1={ox} y1={oy} x2={ox + ray} y2={oy} stroke="#38BDF8" strokeWidth="5" strokeLinecap="round" />
+                <line x1={ox} y1={oy} x2={ex} y2={ey} stroke="#F59E0B" strokeWidth="5" strokeLinecap="round" />
+                <path d={`M ${ox + arcR} ${oy} A ${arcR} ${arcR} 0 ${angleDegrees > 180 ? 1 : 0} 0 ${arcX} ${arcY}`} fill="none" stroke="#34D399" strokeWidth="4" />
+                <circle cx={ox} cy={oy} r="5" fill={foreground} />
+                <text x={ox + 86} y={oy - 15} fill={foreground} fontSize="18" fontWeight="800">{angleDegrees}°</text>
+                <text x={ox + ray / 2} y={oy + 24} fill={foreground} textAnchor="middle" fontSize="13">Reference ray</text>
+              </>; })()}
+            </g>}
+            {!isCustomMathScene && scene.sceneKind !== "volcano_cross_section" && scene.objects.map((object) => {
               const position = sceneObjectPositions[object.id] || { x: object.x, y: object.y };
+              const size = sceneObjectSizes[object.id] || { width: object.width, height: object.height };
               const rotation = (sceneObjectRotations[object.id] ?? object.rotation) || 0;
-              const positionedObject = { ...object, x: position.x, y: position.y, rotation };
+              const positionedObject = { ...object, x: position.x, y: position.y, width: size.width, height: size.height, color: sceneObjectColors[object.id] ?? object.color, label: sceneObjectLabels[object.id] ?? object.label, rotation };
               const selected = selectedSceneObjectId === object.id;
               return (
                 <g
@@ -620,6 +1159,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
                     event.stopPropagation();
                     const point = getSvgPoint(event.clientX, event.clientY);
                     if (!point) return;
+                    recordUndoPoint();
                     dragRef.current = { kind: "scene-object", itemId: object.id, pointerId: event.pointerId, startPoint: point, startPosition: position };
                     setSelectedSceneObjectId(object.id);
                     event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
@@ -647,6 +1187,12 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
                   strokeLinejoin="round"
                   strokeLinecap="round"
                 />
+                {triangleMeasurements && <g fill={foreground} fontSize="14" fontWeight="700">
+                  <text x={(percentX(triangleVertices[0].point.x) + percentX(triangleVertices[1].point.x)) / 2} y={(percentY(triangleVertices[0].point.y) + percentY(triangleVertices[1].point.y)) / 2 + 20} textAnchor="middle">AB {triangleMeasurements.ab.toFixed(2)} u</text>
+                  <text x={(percentX(triangleVertices[1].point.x) + percentX(triangleVertices[2].point.x)) / 2 + 18} y={(percentY(triangleVertices[1].point.y) + percentY(triangleVertices[2].point.y)) / 2} textAnchor="middle">BC {triangleMeasurements.bc.toFixed(2)} u</text>
+                  <text x={(percentX(triangleVertices[2].point.x) + percentX(triangleVertices[0].point.x)) / 2 - 18} y={(percentY(triangleVertices[2].point.y) + percentY(triangleVertices[0].point.y)) / 2} textAnchor="middle">CA {triangleMeasurements.ca.toFixed(2)} u</text>
+                  <text x={percentX(triangleVertices[0].point.x) + 18} y={percentY(triangleVertices[0].point.y) - 18} fill="#34D399">A {triangleMeasurements.angleA.toFixed(1)}°</text>
+                </g>}
               </g>
             )}
 
@@ -689,11 +1235,12 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
               const linearPart = /\b(beam|girder|strut|brace|truss|deck|railing|plank|rod|bar|bond|link|chord)\b/i.test(part.name);
               const isBridgeMember = /\b(beam|girder|strut|brace|truss|deck|railing|plank|chord)\b/i.test(part.name) && /bridge|truss/i.test(`${scene.title} ${scene.objective}`);
               const isDeckMember = isBridgeMember && /deck/i.test(part.name);
+              const partSize = partSizes[part.id] || { width: 1, height: 1 };
               const partWidthPct = isVisualPart
-                ? (isDeckMember ? 28 : isBridgeMember ? 20 : linearPart ? 12 : is3DPart ? 8.5 : 10.5)
+                ? (isDeckMember ? 28 : isBridgeMember ? 20 : linearPart ? 12 : is3DPart ? 8.5 : 10.5) * partSize.width
                 : 0;
               const partHeightPct = isVisualPart
-                ? (isBridgeMember ? 3.8 : linearPart ? 2.8 : is3DPart ? 8.4 : 7.5)
+                ? (isBridgeMember ? 3.8 : linearPart ? 2.8 : is3DPart ? 8.4 : 7.5) * partSize.height
                 : 0;
               const partWidthPx = percentX(partWidthPct);
               const partHeightPx = percentY(partHeightPct);
@@ -712,6 +1259,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
                     event.stopPropagation();
                     const point = getSvgPoint(event.clientX, event.clientY);
                     if (!point) return;
+                    recordUndoPoint();
                     dragRef.current = { kind: "part", itemId: part.id, pointerId: event.pointerId, startPoint: point, startPosition };
                     event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
                     onSelectPart?.(part);
@@ -769,48 +1317,87 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
               </div>
             ))}
           </div>
-          <div className="border-t border-stone-800 pt-3">
-            <div className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide"><Eye className="h-3.5 w-3.5 text-indigo-400" /> Component inventory</div>
-            <p className={`mb-2 text-[10px] leading-relaxed ${isLightMode ? "text-slate-500" : "text-stone-500"}`}>{isTriangleConstruction ? "These are actual vertex handles. Drag each one onto the grid, then move it freely to reshape the triangle." : scene.sceneKind === "assembly" ? "Drag the physical part shown in each thumbnail into its matching target. Correct misplaced parts yourself." : "Drag a part onto the canvas, or select it here and tap its target. Diagram labels remain text only when the task is specifically a labelling exercise."}</p>
-            <div className="space-y-1.5">
-              {parts.map((part) => {
-                const placed = !!part.currentSlotId || !!floatingPositions[part.id];
-                const correct = part.currentSlotId === part.correctSlotId;
-                return (
-                  <div
-                    key={part.id}
-                    draggable
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`Select or drag ${part.name} into the practical scene`}
-                    onClick={() => onSelectPart?.(part)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        onSelectPart?.(part);
-                      }
-                    }}
-                    onDragStart={(event) => {
-                      event.dataTransfer.setData("partId", part.id);
-                      event.dataTransfer.setData("text/plain", part.id);
-                      event.dataTransfer.effectAllowed = "move";
-                      onSelectPart?.(part);
-                    }}
-                    className={`cursor-grab rounded-lg border p-2 transition-colors active:cursor-grabbing ${selectedPartId === part.id ? "border-teal-400 ring-1 ring-teal-400/50" : ""} ${isLightMode ? "border-slate-200 bg-white hover:bg-teal-50" : "border-stone-800 bg-[#10151E] hover:border-teal-500/50 hover:bg-teal-950/20"}`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <ComponentThumbnail part={part} scene={scene} isLightMode={isLightMode} />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-[11px] font-semibold">{part.name}</div>
-                        <span className={`text-[9px] ${correct ? "text-emerald-400" : placed ? "text-amber-300" : selectedPartId === part.id ? "text-teal-300" : "text-stone-500"}`}>{correct ? "Correct" : placed ? isTriangleConstruction ? "On grid" : "Placed" : selectedPartId === part.id ? "Selected" : "In tray"}</span>
-                      </div>
-                      {placed && !isTriangleConstruction && <button type="button" title="Rotate part" className="text-stone-400 hover:text-teal-300" onClick={(event) => { event.stopPropagation(); setRotationByPart((prev) => ({ ...prev, [part.id]: ((prev[part.id] ?? part.angle ?? 0) + 15) % 360 })); }}><RotateCw className="h-3 w-3" /></button>}
-                    </div>
-                    {part.description && <p className={`mt-1 text-[10px] leading-relaxed ${isLightMode ? "text-slate-500" : "text-stone-500"}`}>{part.description}</p>}
-                  </div>
-                );
-              })}
-            </div>
+          <div className="border-t border-stone-800 pt-3 space-y-3">
+            <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide"><Ruler className="h-3.5 w-3.5 text-indigo-400" /> Editable properties & calculations</div>
+            <p className={`text-[10px] leading-relaxed ${isLightMode ? "text-slate-500" : "text-stone-500"}`}>Change a value below to update the diagram. Drawings and calculations are assessed separately.</p>
+
+            {isTriangleConstruction && <section className="space-y-2 rounded-lg border border-stone-800 p-2">
+              <h4 className="text-[11px] font-semibold">Triangle dimensions</h4>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="text-[10px]">Angle A (°)<input aria-label="Triangle angle A degrees" type="number" min="20" max="160" value={triangleParams.angleA} onChange={(e) => applyTriangleParams({ ...triangleParams, angleA: Number(e.target.value) || 20 })} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-xs" /></label>
+                <label className="text-[10px]">Side AB<input aria-label="Triangle side AB" type="number" min="1" max="12" step="0.5" value={triangleParams.sideAB} onChange={(e) => applyTriangleParams({ ...triangleParams, sideAB: Number(e.target.value) || 1 })} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-xs" /></label>
+                <label className="col-span-2 text-[10px]">Side AC<input aria-label="Triangle side AC" type="number" min="1" max="12" step="0.5" value={triangleParams.sideAC} onChange={(e) => applyTriangleParams({ ...triangleParams, sideAC: Number(e.target.value) || 1 })} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-xs" /></label>
+              </div>
+              {triangleMeasurements && <div className="grid grid-cols-2 gap-2 text-[10px]"><div>AB: {triangleMeasurements.ab.toFixed(2)} u</div><div>BC: {triangleMeasurements.bc.toFixed(2)} u</div><div>CA: {triangleMeasurements.ca.toFixed(2)} u</div><div>Perimeter: {triangleMeasurements.perimeter.toFixed(2)} u</div><div>∠A: {triangleMeasurements.angleA.toFixed(1)}°</div><div>∠B: {triangleMeasurements.angleB.toFixed(1)}°</div><div>∠C: {triangleMeasurements.angleC.toFixed(1)}°</div><strong className="text-teal-300">Area: {triangleMeasurements.area.toFixed(2)} u²</strong></div>}
+              <p className="text-[10px] text-stone-500">Formula: Area = ½ × AB × AC × sin(A). Move vertices on the canvas or edit the measurements here.</p>
+            </section>}
+
+            {isRectangleCalculation && <section className="space-y-2 rounded-lg border border-stone-800 p-2">
+              <h4 className="text-[11px] font-semibold">{isSquareCalculation ? "Square dimensions" : "Rectangle dimensions"}</h4>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="text-[10px]">{isSquareCalculation ? "Side length" : "Length"}<input type="number" min="1" max="20" step="0.5" value={rectangleParams.length} onChange={(e) => applyRectangleParams({ length: Number(e.target.value) || 1, width: isSquareCalculation ? Number(e.target.value) || 1 : rectangleParams.width })} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-xs" /></label>
+                {!isSquareCalculation && <label className="text-[10px]">Width<input type="number" min="1" max="20" step="0.5" value={rectangleParams.width} onChange={(e) => applyRectangleParams({ ...rectangleParams, width: Number(e.target.value) || 1 })} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-xs" /></label>}
+              </div>
+              <div className="space-y-1 text-[10px]"><div>Area = {rectangleParams.length} × {rectangleParams.width} = <strong className="text-teal-300">{(rectangleParams.length * rectangleParams.width).toFixed(2)} units²</strong></div><div>Perimeter = 2 × ({rectangleParams.length} + {rectangleParams.width}) = <strong>{(2 * (rectangleParams.length + rectangleParams.width)).toFixed(2)} units</strong></div><div>Diagonal = √({rectangleParams.length}² + {rectangleParams.width}²) = <strong>{Math.hypot(rectangleParams.length, rectangleParams.width).toFixed(2)} units</strong></div></div>
+              <p className="text-[10px] text-stone-500">These measurements support floor plans, fencing, paving, room layouts and checking the diagonal of a square or rectangle.</p>
+            </section>}
+
+            {isCircleCalculation && <section className="space-y-2 rounded-lg border border-stone-800 p-2">
+              <h4 className="text-[11px] font-semibold">Circle measurements</h4>
+              <label className="block text-[10px]">Radius<input type="number" min="1" max="20" step="0.5" value={circleRadius} onChange={(e) => applyCircleRadius(Number(e.target.value) || 1)} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-xs" /></label>
+              <div className="space-y-1 text-[10px]">Area = πr² = <strong className="text-teal-300">{(Math.PI * circleRadius * circleRadius).toFixed(2)} units²</strong><div>Circumference = 2πr = <strong>{(2 * Math.PI * circleRadius).toFixed(2)} units</strong></div></div>
+              <p className="text-[10px] text-stone-500">Used in circular gardens, wheels, pipes and round surfaces.</p>
+            </section>}
+
+            {isAngleConstruction && <section className="space-y-2 rounded-lg border border-stone-800 p-2">
+              <h4 className="text-[11px] font-semibold">Angle construction</h4>
+              <label className="block text-[10px]">Angle (degrees)<input type="number" min="1" max="179" value={angleDegrees} onChange={(e) => applyAngleParameters(Number(e.target.value) || 1)} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-xs" /></label>
+              <label className="block text-[10px]">Ray length<input type="number" min="2" max="16" value={angleLength} onChange={(e) => applyAngleParameters(angleDegrees, Number(e.target.value) || 2)} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-xs" /></label>
+              <div className="text-[10px]">Straight-line supplement: <strong>{(180 - angleDegrees).toFixed(1)}°</strong></div>
+              <p className="text-[10px] text-stone-500">Angles are used for bearings, roofs, ramps, road junctions and technical drawing.</p>
+            </section>}
+
+            {isPieChart && <section className="space-y-2 rounded-lg border border-stone-800 p-2">
+              <h4 className="text-[11px] font-semibold">Pie-chart data</h4>
+              {pieValues.map((item, index) => <div key={`pie-data-${index}`} className="grid grid-cols-[minmax(0,1fr)_72px] gap-2 items-end"><label className="text-[10px]">Category<input type="text" value={item.name} onChange={(e) => applyPieValue(index, "name", e.target.value)} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-[11px]" /></label><label className="text-[10px]">Value<input type="number" min="0" value={item.value} onChange={(e) => applyPieValue(index, "value", e.target.value)} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-[11px]" /></label></div>)}
+              <div className="border-t border-stone-800 pt-2 text-[10px]"><div>Total = <strong>{totalPieValue.toFixed(2)}</strong></div>{pieValueDetails.map((item, index) => <div key={`pie-calc-${index}`} className="flex justify-between gap-2"><span>{item.name || `Category ${index + 1}`}</span><span>{item.percentage.toFixed(1)}% · {item.angle.toFixed(1)}°</span></div>)}</div>
+              <p className="text-[10px] text-stone-500">Sector angle = category value ÷ total × 360°. Pie charts represent parts of a whole, such as budgets and survey results.</p>
+            </section>}
+
+            {calculationTarget !== null && <section className="space-y-2 rounded-lg border border-teal-500/25 bg-teal-500/5 p-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold"><Calculator className="h-3.5 w-3.5 text-teal-400" /> Test your calculation</div>
+              <p className="text-[10px] leading-relaxed text-stone-500">Calculate the {calculationTargetLabel} yourself, then enter your answer. The visual and the calculation are checked independently.</p>
+              <input type="number" value={learnerCalculationAnswer} onChange={(e) => { recordUndoPoint(); setLearnerCalculationAnswer(e.target.value); setCalculationFeedback(null); }} aria-label={`Your answer for ${calculationTargetLabel}`} placeholder="Enter your answer" className="w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-xs" />
+              <Button type="button" size="sm" onClick={checkCalculationAnswer} className="h-7 w-full text-[10px]">Check calculation</Button>
+              {calculationFeedback && <div role="status" className={`rounded p-2 text-[10px] ${calculationFeedback.ok ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200"}`}>{calculationFeedback.message}</div>}
+            </section>}
+
+            {selectedSceneObject && selectedObjectPosition && selectedObjectSize && <section className="space-y-2 rounded-lg border border-indigo-500/25 p-2">
+              <h4 className="text-[11px] font-semibold">Selected object: {selectedSceneObject.name}</h4>
+              <label className="block text-[10px]">Object label<input type="text" maxLength={70} value={selectedObjectLabel} onChange={(e) => updateSelectedObject("label", e.target.value)} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-xs" /></label>
+              <div className="grid grid-cols-2 gap-2">{(["x", "y", "width", "height", "rotation"] as const).map((field) => <label key={field} className="text-[10px] capitalize">{field}<input type="number" min="0" max={field === "rotation" ? 360 : field === "width" || field === "height" ? 65 : 100} value={field === "x" || field === "y" ? selectedObjectPosition[field] : field === "width" || field === "height" ? selectedObjectSize[field] : sceneObjectRotations[selectedSceneObject.id] ?? selectedSceneObject.rotation ?? 0} onChange={(e) => updateSelectedObject(field, Number(e.target.value) || 0)} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-xs" /></label>)}</div>
+              <label className="flex items-center gap-2 text-[10px]">Colour<input type="color" value={selectedObjectColor} onChange={(e) => updateSelectedObject("color", e.target.value)} className="h-7 w-10 rounded border border-stone-700 bg-transparent" /></label>
+              <p className="text-[10px] text-stone-500">Select a shape in the workspace to edit its label, position, size, rotation and colour here.</p>
+            </section>}
+
+            {selectedPhysicalPart && <section className="space-y-2 rounded-lg border border-amber-500/25 p-2">
+              <h4 className="text-[11px] font-semibold">Selected component: {selectedPhysicalPart.name}</h4>
+              <label className="block text-[10px]">Component name / label<input type="text" maxLength={80} value={selectedPhysicalPart.name} onChange={(event) => updateSelectedPart("name", event.target.value)} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-xs" /></label>
+              <label className="block text-[10px]">Description<input type="text" maxLength={240} value={selectedPhysicalPart.description || ""} onChange={(event) => updateSelectedPart("description", event.target.value)} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-xs" /></label>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="text-[10px]">Rotation (°)<input type="number" min="-360" max="360" value={rotationByPart[selectedPhysicalPart.id] ?? selectedPhysicalPart.angle ?? 0} onChange={(event) => { const nextAngle = Number(event.target.value) || 0; setRotationByPart((previous) => ({ ...previous, [selectedPhysicalPart.id]: nextAngle })); updateSelectedPart("angle", nextAngle); }} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-xs" /></label>
+                <label className="text-[10px]">Colour<input type="color" value={selectedPhysicalPart.color || "#38BDF8"} onChange={(event) => updateSelectedPart("color", event.target.value)} className="mt-1 h-7 w-full rounded border border-stone-700 bg-transparent" /></label>
+                <label className="text-[10px]">Width scale<input type="number" min="0.5" max="2.5" step="0.1" value={(partSizes[selectedPhysicalPart.id]?.width ?? 1)} onChange={(event) => updateSelectedPartSize("width", Number(event.target.value) || 1)} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-xs" /></label>
+                <label className="text-[10px]">Height scale<input type="number" min="0.5" max="2.5" step="0.1" value={(partSizes[selectedPhysicalPart.id]?.height ?? 1)} onChange={(event) => updateSelectedPartSize("height", Number(event.target.value) || 1)} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-xs" /></label>
+              </div>
+              <p className="text-[10px] text-stone-500">Changes apply to this physical part on the canvas. You can still drag it, reposition it and undo or redo edits.</p>
+            </section>}
+
+            <section className="rounded-lg border border-stone-800 p-2">
+              <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold"><BookOpen className="h-3.5 w-3.5 text-indigo-400" /> Meaning & real-life use</div>
+              <p className="text-[10px] leading-relaxed text-stone-500">{realLifeApplication}</p>
+              <details className="mt-2"><summary className="cursor-pointer text-[10px] font-semibold text-teal-300">Explain the formula / concept</summary><p className="mt-1 text-[10px] leading-relaxed text-stone-400">{isTriangleConstruction ? "Area = ½ab sin(C) uses two side lengths and the included angle. Dragging any vertex changes the measured sides, angles and area." : isPieChart ? "Each sector angle is its share of the total multiplied by 360°. All sector angles add to 360° and all percentages add to 100%." : isRectangleCalculation ? "Area is length multiplied by width. Perimeter is twice the sum of length and width. The diagonal follows Pythagoras: d = √(length² + width²). For a square, d = side × √2." : isCircleCalculation ? "Area is π multiplied by the radius squared. Circumference is 2π times the radius." : isAngleConstruction ? "A straight line is 180°. The supplement is the amount needed to make the angle and its adjacent angle total 180°." : "Change the editable properties, observe the visual result and use the practical context to explain what the object represents."}</p></details>
+            </section>
           </div>
           {verification && <div className={`rounded-lg border p-2 text-xs ${verification.ok ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300" : "border-amber-500/40 bg-amber-500/10 text-amber-200"}`}>{verification.message}</div>}
         </aside>
