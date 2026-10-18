@@ -18,6 +18,12 @@ interface GeneratedPracticalSceneProps {
   isLightMode?: boolean;
   /** Original learner prompt, used for task-specific editable calculation controls. */
   query?: string;
+  /** Editable parameters from the right Properties & Telemetry inspector. */
+  modelParameters?: Array<{ label: string; value: string; unit?: string }>;
+  /** Teacher-editable explanation and real-life guidance, kept in sync with the inspector. */
+  diagramDescription?: string;
+  formulaWorking?: string;
+  realLifeUse?: string;
 }
 
 type XY = { x: number; y: number };
@@ -406,8 +412,13 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
   selectedPartId,
   isLightMode = false,
   query = "",
+  modelParameters = [],
+  diagramDescription = "",
+  formulaWorking = "",
+  realLifeUse = "",
 }) => {
   const requestText = `${query} ${scene.title} ${scene.objective}`.toLowerCase();
+  const modelParametersSignature = modelParameters.map((item) => `${item.label}=${item.value} ${item.unit || ""}`).join("\u001f");
   const isTriangleConstruction = scene.sceneKind === "geometry" && /triangle/i.test(requestText);
   const isPieChart = /pie chart|pie diagram|circle graph/i.test(requestText);
   const isSquareCalculation = /\bsquare\b/i.test(requestText) && !/root|number|equation/i.test(requestText);
@@ -443,6 +454,8 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
     startPosition: XY;
   } | null>(null);
   const [parts, setParts] = useState<InteractivePartItem[]>(initialParts);
+  const lastInitialPartsRef = useRef(initialParts);
+  const lastSceneObjectsRef = useRef(scene.objects);
   // Keep a stable clean baseline for Reset. The parent receives every update,
   // so `initialParts` itself can change as learners place components.
   const resetPartsRef = useRef<InteractivePartItem[]>(initialParts.map((part) => ({ ...part, currentSlotId: null })));
@@ -611,6 +624,172 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
     setStateRestored(true);
   }, [scene.id, storageKey]);
 
+  // Values edited in the outer Properties & Telemetry panel are authoritative
+  // for formula-driven geometry. This keeps the right inspector and the actual
+  // drawing in sync, rather than merely changing a readout card.
+  useEffect(() => {
+    if (!modelParameters.length) return;
+    const parse = (pattern: RegExp): number | undefined => {
+      const item = modelParameters.find((candidate) => pattern.test(candidate.label));
+      if (!item) return undefined;
+      const value = Number.parseFloat(String(item.value).replace(/,/g, ""));
+      return Number.isFinite(value) ? value : undefined;
+    };
+
+    if (isTriangleConstruction) {
+      const angle = parse(/included angle|vertex angle|\bangle(?:\s*a)?\b/i);
+      const sideAB = parse(/\bside\s*ab\b|\bbase\b|\bside\s*1\b|\bfirst side\b|\blength\b/i);
+      const sideAC = parse(/\bside\s*ac\b|\bside\s*2\b|\bsecond side\b|\bheight\b/i);
+      if (angle !== undefined || sideAB !== undefined || sideAC !== undefined) {
+        const next = {
+          angleA: angle === undefined ? triangleParams.angleA : clamp(angle, 20, 160),
+          sideAB: sideAB === undefined ? triangleParams.sideAB : clamp(sideAB, 1, 12),
+          sideAC: sideAC === undefined ? triangleParams.sideAC : clamp(sideAC, 1, 12),
+        };
+        if (next.angleA !== triangleParams.angleA || next.sideAB !== triangleParams.sideAB || next.sideAC !== triangleParams.sideAC) {
+          setTriangleParams(next);
+          setFloatingPositions(triangleConstructionPoints(next));
+          setLearnerCalculationAnswer("");
+          setCalculationFeedback(null);
+        }
+      }
+    }
+
+    if (isRectangleCalculation) {
+      const side = parse(/\bside(?: length)?\b/i);
+      const length = parse(/\blength\b|\blong side\b|\bside a\b|\bside 1\b/i);
+      const width = parse(/\bwidth\b|\bbreadth\b|\bside b\b|\bside 2\b/i);
+      if (side !== undefined || length !== undefined || width !== undefined) {
+        const nextLength = clamp(isSquareCalculation && side !== undefined ? side : length ?? rectangleParams.length, 1, 20);
+        const nextWidth = clamp(isSquareCalculation && side !== undefined ? side : width ?? rectangleParams.width, 1, 20);
+        if (nextLength !== rectangleParams.length || nextWidth !== rectangleParams.width) {
+          setRectangleParams({ length: nextLength, width: nextWidth });
+          setLearnerCalculationAnswer("");
+          setCalculationFeedback(null);
+        }
+      }
+    }
+
+    if (isCircleCalculation) {
+      const radius = parse(/\bradius\b/i);
+      const diameter = parse(/\bdiameter\b/i);
+      const nextRadius = radius ?? (diameter === undefined ? undefined : diameter / 2);
+      if (nextRadius !== undefined) {
+        const next = clamp(nextRadius, 0.5, 30);
+        if (next !== circleRadius) {
+          setCircleRadius(next);
+          setLearnerCalculationAnswer("");
+          setCalculationFeedback(null);
+        }
+      }
+    }
+
+    if (isAngleConstruction) {
+      const angle = parse(/\bangle\b|\bdegrees?\b|\brotation\b/i);
+      if (angle !== undefined) {
+        const next = clamp(angle, 1, 179);
+        if (next !== angleDegrees) {
+          setAngleDegrees(next);
+          setLearnerCalculationAnswer("");
+          setCalculationFeedback(null);
+        }
+      }
+    }
+
+    if (isPieChart) {
+      const genericMetric = /^(total|total value|total percentage|percentage|percent|area|angle|sector angle|radius|diameter|circumference|category count|number of categories|formula|value|data|ram standard|psu rating|diagnostic|socket)$/i;
+      const metricLike = /\b(total|percent(?:age)?|sector angle|circumference|radius|diameter|formula|diagnostic|standard|rating|socket|voltage|current|power|temperature|frequency|pressure|dimension|width|height|depth|length)\b/i;
+      const candidates = modelParameters.map((item) => ({
+        name: item.label.trim(),
+        value: Number.parseFloat(String(item.value).replace(/,/g, "")),
+      })).filter((item) => item.name && !genericMetric.test(item.name) && !metricLike.test(item.name) && Number.isFinite(item.value) && item.value >= 0);
+      if (candidates.length >= 2) {
+        setPieValues((previous) => {
+          const oldByName = new Map(previous.map((item) => [item.name.trim().toLowerCase(), item]));
+          const hasOverlap = candidates.some((item) => oldByName.has(item.name.toLowerCase()));
+          const palette = previous.map((item) => item.color);
+          const next = candidates.slice(0, 8).map((item, index) => ({
+            name: item.name,
+            value: item.value,
+            color: oldByName.get(item.name.toLowerCase())?.color || palette[index % Math.max(palette.length, 1)] || ["#38BDF8", "#34D399", "#F59E0B", "#A78BFA"][index % 4],
+          }));
+          if (hasOverlap || next.length >= 2) {
+            const unchanged = next.length === previous.length && next.every((item, index) => item.name === previous[index]?.name && item.value === previous[index]?.value);
+            if (unchanged) return previous;
+            setLearnerCalculationAnswer("");
+            setCalculationFeedback(null);
+            return next;
+          }
+          return previous;
+        });
+      }
+    }
+  // modelParametersSignature is the stable semantic dependency: parent inspector edits change
+  // it, while unrelated part drags/cloned solution objects don't reinitialise a learner's work.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modelParametersSignature, isTriangleConstruction, triangleParams, isRectangleCalculation, isSquareCalculation, rectangleParams, isCircleCalculation, circleRadius, isAngleConstruction, angleDegrees, isPieChart]);
+
+  // Keep the canvas in sync when the outer Properties & Telemetry panel edits
+  // part names/specifications/sizing. Preserve current placement state, while
+  // allowing the parent's edited metadata to take precedence.
+  useEffect(() => {
+    if (lastInitialPartsRef.current === initialParts) return;
+    const previousById = new Map(lastInitialPartsRef.current.map((part) => [part.id, part]));
+    setParts((current) => {
+      const currentById = new Map(current.map((part) => [part.id, part]));
+      return initialParts.map((incoming) => {
+        const local = currentById.get(incoming.id);
+        return local ? { ...local, ...incoming } : { ...incoming };
+      });
+    });
+    setPartSizes((current) => {
+      const next = { ...current };
+      for (const incoming of initialParts) {
+        const previous = previousById.get(incoming.id);
+        if (!previous || JSON.stringify(previous.sizeScale) !== JSON.stringify(incoming.sizeScale)) {
+          if (incoming.sizeScale) {
+            next[incoming.id] = { width: incoming.sizeScale.width, height: incoming.sizeScale.height };
+          } else {
+            delete next[incoming.id];
+          }
+        }
+      }
+      return next;
+    });
+    lastInitialPartsRef.current = initialParts;
+  }, [initialParts]);
+
+  // If the outer inspector changes the underlying scene object, clear only the
+  // local override for the fields that changed so the new values render at once.
+  useEffect(() => {
+    if (lastSceneObjectsRef.current === scene.objects) return;
+    const previousById = new Map(lastSceneObjectsRef.current.map((object) => [object.id, object]));
+    const changed: { position: string[]; size: string[]; rotation: string[]; label: string[]; color: string[] } = {
+      position: [], size: [], rotation: [], label: [], color: [],
+    };
+    for (const object of scene.objects) {
+      const previous = previousById.get(object.id);
+      if (!previous) continue;
+      if (previous.x !== object.x || previous.y !== object.y) changed.position.push(object.id);
+      if (previous.width !== object.width || previous.height !== object.height) changed.size.push(object.id);
+      if (previous.rotation !== object.rotation) changed.rotation.push(object.id);
+      if (previous.name !== object.name || previous.label !== object.label) changed.label.push(object.id);
+      if (previous.color !== object.color) changed.color.push(object.id);
+    }
+    const withoutChanged = (source: Record<string, any>, keys: string[]) => {
+      if (!keys.length) return source;
+      const next = { ...source };
+      keys.forEach((key) => delete next[key]);
+      return next;
+    };
+    setSceneObjectPositions((current) => withoutChanged(current, changed.position));
+    setSceneObjectSizes((current) => withoutChanged(current, changed.size));
+    setSceneObjectRotations((current) => withoutChanged(current, changed.rotation));
+    setSceneObjectLabels((current) => withoutChanged(current, changed.label));
+    setSceneObjectColors((current) => withoutChanged(current, changed.color));
+    lastSceneObjectsRef.current = scene.objects;
+  }, [scene.objects]);
+
   useEffect(() => {
     if (!stateRestored) return;
     try {
@@ -693,13 +872,13 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
   const updateSelectedPartSize = (field: "width" | "height", value: number) => {
     if (!selectedPartId) return;
     recordUndoPoint();
-    setPartSizes((previous) => ({
-      ...previous,
-      [selectedPartId]: {
-        width: clamp(field === "width" ? value : (previous[selectedPartId]?.width ?? 1), 0.5, 2.5),
-        height: clamp(field === "height" ? value : (previous[selectedPartId]?.height ?? 1), 0.5, 2.5),
-      },
-    }));
+    const currentSize = partSizes[selectedPartId] || parts.find((part) => part.id === selectedPartId)?.sizeScale || { width: 1, height: 1 };
+    const nextSize = {
+      width: clamp(field === "width" ? value : currentSize.width, 0.5, 2.5),
+      height: clamp(field === "height" ? value : currentSize.height, 0.5, 2.5),
+    };
+    setPartSizes((previous) => ({ ...previous, [selectedPartId]: nextSize }));
+    notifyParts(parts.map((part) => part.id === selectedPartId ? { ...part, sizeScale: nextSize } : part));
   };
 
   const getSvgPoint = useCallback((clientX: number, clientY: number): XY | null => {
@@ -963,7 +1142,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
     : isPieChart ? `sector angle for ${pieValueDetails[0]?.name || "first category"} (degrees)`
     : isAngleConstruction ? "angle size (degrees)"
     : "calculation result";
-  const realLifeApplication = isTriangleConstruction
+  const defaultRealLifeApplication = isTriangleConstruction
     ? "Triangles are used in roof trusses, bridge bracing, surveying and construction because their fixed sides form a stable frame."
     : isPieChart
       ? "Pie charts compare parts of a whole, such as household budgets, survey responses, class attendance or a business’s expense categories."
@@ -976,6 +1155,18 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
             : /bridge|truss/i.test(requestText)
               ? "Bridge members distribute loads through the deck, braces and supports. Engineers use this arrangement to reason about force paths and structural stability."
               : "Changing a model’s dimensions and properties helps connect the visible object to its measurements, function and real-world use.";
+  const realLifeApplication = realLifeUse.trim() || defaultRealLifeApplication;
+  const conceptExplanation = formulaWorking.trim() || (isTriangleConstruction
+    ? "Area = ½ab sin(C) uses two side lengths and the included angle. Dragging any vertex changes the measured sides, angles and area."
+    : isPieChart
+      ? "Each sector angle is its share of the total multiplied by 360°. All sector angles add to 360° and all percentages add to 100%."
+      : isRectangleCalculation
+        ? "Area is length multiplied by width. Perimeter is twice the sum of length and width. The diagonal follows Pythagoras: d = √(length² + width²). For a square, d = side × √2."
+        : isCircleCalculation
+          ? "Area is π multiplied by the radius squared. Circumference is 2π times the radius."
+          : isAngleConstruction
+            ? "A straight line is 180°. The supplement is the amount needed to make the angle and its adjacent angle total 180°."
+            : "Change the editable properties, observe the visual result and use the practical context to explain what the object represents.");
 
   const checkCalculationAnswer = () => {
     if (calculationTarget === null || !Number.isFinite(Number(learnerCalculationAnswer))) {
@@ -1235,7 +1426,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
               const linearPart = /\b(beam|girder|strut|brace|truss|deck|railing|plank|rod|bar|bond|link|chord)\b/i.test(part.name);
               const isBridgeMember = /\b(beam|girder|strut|brace|truss|deck|railing|plank|chord)\b/i.test(part.name) && /bridge|truss/i.test(`${scene.title} ${scene.objective}`);
               const isDeckMember = isBridgeMember && /deck/i.test(part.name);
-              const partSize = partSizes[part.id] || { width: 1, height: 1 };
+              const partSize = partSizes[part.id] || { width: part.sizeScale?.width ?? 1, height: part.sizeScale?.height ?? 1 };
               const partWidthPct = isVisualPart
                 ? (isDeckMember ? 28 : isBridgeMember ? 20 : linearPart ? 12 : is3DPart ? 8.5 : 10.5) * partSize.width
                 : 0;
@@ -1310,6 +1501,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
         <aside className={`flex min-h-[200px] flex-col gap-3 rounded-xl border p-3 ${isLightMode ? "border-slate-200 bg-white" : "border-stone-800 bg-[#0B0F17]"}`}>
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide"><Layers3 className="h-4 w-4 text-teal-400" /> Scene guide</div>
           <p className={`text-xs leading-relaxed ${isLightMode ? "text-slate-600" : "text-stone-400"}`}>{scene.objective}</p>
+          {diagramDescription.trim() && <p className={`text-[11px] leading-relaxed ${isLightMode ? "text-slate-500" : "text-stone-500"}`}>{diagramDescription}</p>}
           <div className="space-y-2">
             {scene.instructions.map((instruction, index) => (
               <div key={`${scene.id}-step-${index}`} className={`rounded-lg border p-2 text-xs leading-relaxed ${isLightMode ? "border-slate-200 bg-slate-50" : "border-stone-800 bg-[#10151E]"}`}>
@@ -1387,8 +1579,8 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
               <div className="grid grid-cols-2 gap-2">
                 <label className="text-[10px]">Rotation (°)<input type="number" min="-360" max="360" value={rotationByPart[selectedPhysicalPart.id] ?? selectedPhysicalPart.angle ?? 0} onChange={(event) => { const nextAngle = Number(event.target.value) || 0; setRotationByPart((previous) => ({ ...previous, [selectedPhysicalPart.id]: nextAngle })); updateSelectedPart("angle", nextAngle); }} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-xs" /></label>
                 <label className="text-[10px]">Colour<input type="color" value={selectedPhysicalPart.color || "#38BDF8"} onChange={(event) => updateSelectedPart("color", event.target.value)} className="mt-1 h-7 w-full rounded border border-stone-700 bg-transparent" /></label>
-                <label className="text-[10px]">Width scale<input type="number" min="0.5" max="2.5" step="0.1" value={(partSizes[selectedPhysicalPart.id]?.width ?? 1)} onChange={(event) => updateSelectedPartSize("width", Number(event.target.value) || 1)} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-xs" /></label>
-                <label className="text-[10px]">Height scale<input type="number" min="0.5" max="2.5" step="0.1" value={(partSizes[selectedPhysicalPart.id]?.height ?? 1)} onChange={(event) => updateSelectedPartSize("height", Number(event.target.value) || 1)} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-xs" /></label>
+                <label className="text-[10px]">Width scale<input type="number" min="0.5" max="2.5" step="0.1" value={(partSizes[selectedPhysicalPart.id]?.width ?? selectedPhysicalPart.sizeScale?.width ?? 1)} onChange={(event) => updateSelectedPartSize("width", Number(event.target.value) || 1)} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-xs" /></label>
+                <label className="text-[10px]">Height scale<input type="number" min="0.5" max="2.5" step="0.1" value={(partSizes[selectedPhysicalPart.id]?.height ?? selectedPhysicalPart.sizeScale?.height ?? 1)} onChange={(event) => updateSelectedPartSize("height", Number(event.target.value) || 1)} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-xs" /></label>
               </div>
               <p className="text-[10px] text-stone-500">Changes apply to this physical part on the canvas. You can still drag it, reposition it and undo or redo edits.</p>
             </section>}
@@ -1396,7 +1588,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
             <section className="rounded-lg border border-stone-800 p-2">
               <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold"><BookOpen className="h-3.5 w-3.5 text-indigo-400" /> Meaning & real-life use</div>
               <p className="text-[10px] leading-relaxed text-stone-500">{realLifeApplication}</p>
-              <details className="mt-2"><summary className="cursor-pointer text-[10px] font-semibold text-teal-300">Explain the formula / concept</summary><p className="mt-1 text-[10px] leading-relaxed text-stone-400">{isTriangleConstruction ? "Area = ½ab sin(C) uses two side lengths and the included angle. Dragging any vertex changes the measured sides, angles and area." : isPieChart ? "Each sector angle is its share of the total multiplied by 360°. All sector angles add to 360° and all percentages add to 100%." : isRectangleCalculation ? "Area is length multiplied by width. Perimeter is twice the sum of length and width. The diagonal follows Pythagoras: d = √(length² + width²). For a square, d = side × √2." : isCircleCalculation ? "Area is π multiplied by the radius squared. Circumference is 2π times the radius." : isAngleConstruction ? "A straight line is 180°. The supplement is the amount needed to make the angle and its adjacent angle total 180°." : "Change the editable properties, observe the visual result and use the practical context to explain what the object represents."}</p></details>
+              <details className="mt-2"><summary className="cursor-pointer text-[10px] font-semibold text-teal-300">Explain the formula / concept</summary><p className="mt-1 whitespace-pre-wrap text-[10px] leading-relaxed text-stone-400">{conceptExplanation}</p></details>
             </section>
           </div>
           {verification && <div className={`rounded-lg border p-2 text-xs ${verification.ok ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300" : "border-amber-500/40 bg-amber-500/10 text-amber-200"}`}>{verification.message}</div>}
