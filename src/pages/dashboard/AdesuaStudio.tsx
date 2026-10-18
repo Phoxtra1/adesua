@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { UserLayout } from "./UserLayout";
 import { AdesuaStudioHeader, ConsoleModuleId } from "@/components/adesua-studio/AdesuaStudioHeader";
@@ -16,6 +16,7 @@ import {
   solvePracticalTaskWithDipa,
   DipaPracticalSolution,
   InteractivePartItem,
+  GeneratedSceneShape,
 } from "@/lib/adesua-studio/dipaPracticalEngine";
 import { StudioGuidebookModal } from "@/components/adesua-studio/unified/StudioGuidebookModal";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,11 @@ import {
   Move,
   GripVertical,
   Plus,
+  Trash2,
+  Save,
+  Undo2,
+  Redo2,
+  PlusCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -60,6 +66,271 @@ export const AdesuaStudio: React.FC = () => {
   // Active solution & selected component part
   const [solution, setSolution] = useState<DipaPracticalSolution | null>(null);
   const [selectedPart, setSelectedPart] = useState<InteractivePartItem | null>(null);
+  const solutionUndoStack = useRef<DipaPracticalSolution[]>([]);
+  const solutionRedoStack = useRef<DipaPracticalSolution[]>([]);
+  const [historyRevision, setHistoryRevision] = useState(0);
+
+  const cloneSolution = (value: DipaPracticalSolution) =>
+    JSON.parse(JSON.stringify(value)) as DipaPracticalSolution;
+
+  // Edits made from the right-side inspector are real edits to the current
+  // practical model. Keep a small local history so teachers can safely revise.
+  const commitSolutionChange = (
+    change: (current: DipaPracticalSolution) => DipaPracticalSolution
+  ) => {
+    if (!solution) return;
+    solutionUndoStack.current.push(cloneSolution(solution));
+    if (solutionUndoStack.current.length > 50) solutionUndoStack.current.shift();
+    solutionRedoStack.current = [];
+    const next = change(cloneSolution(solution));
+    setSolution(next);
+    setSelectedPart((current) => current ? next.parts.find((part) => part.id === current.id) || null : null);
+    setHistoryRevision((revision) => revision + 1);
+  };
+
+  const undoInspectorEdit = () => {
+    if (!solution || solutionUndoStack.current.length === 0) return;
+    solutionRedoStack.current.push(cloneSolution(solution));
+    const previous = solutionUndoStack.current.pop()!;
+    setSolution(previous);
+    setSelectedPart((current) => current ? previous.parts.find((part) => part.id === current.id) || null : null);
+    setHistoryRevision((revision) => revision + 1);
+  };
+
+  const redoInspectorEdit = () => {
+    if (!solution || solutionRedoStack.current.length === 0) return;
+    solutionUndoStack.current.push(cloneSolution(solution));
+    const next = solutionRedoStack.current.pop()!;
+    setSolution(next);
+    setSelectedPart((current) => current ? next.parts.find((part) => part.id === current.id) || null : null);
+    setHistoryRevision((revision) => revision + 1);
+  };
+
+  const getSavedPracticalKey = (value: DipaPracticalSolution) =>
+    `adesua:studio:editable-practical:v1:${value.query.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").slice(0, 100)}`;
+
+  const saveEditablePractical = () => {
+    if (!solution) return;
+    try {
+      localStorage.setItem(getSavedPracticalKey(solution), JSON.stringify({ version: 1, savedAt: new Date().toISOString(), solution }));
+      toast.success("Practical properties and instructions saved on this device.");
+    } catch {
+      toast.error("Could not save this practical in browser storage.");
+    }
+  };
+
+  const loadSavedPractical = () => {
+    if (!solution) return;
+    try {
+      const saved = localStorage.getItem(getSavedPracticalKey(solution));
+      if (!saved) {
+        toast.info("No saved property version was found for this practical on this device.");
+        return;
+      }
+      const parsed = JSON.parse(saved) as { solution?: DipaPracticalSolution };
+      if (!parsed.solution?.query || !parsed.solution.labeledVisual) throw new Error("Invalid saved practical");
+      solutionUndoStack.current.push(cloneSolution(solution));
+      solutionRedoStack.current = [];
+      setSolution(parsed.solution);
+      setSelectedPart((current) => current ? parsed.solution!.parts.find((part) => part.id === current.id) || null : null);
+      setHistoryRevision((revision) => revision + 1);
+      toast.success("Saved practical properties restored.");
+    } catch {
+      toast.error("The saved practical could not be restored. The current working copy was kept.");
+    }
+  };
+
+  const updateTelemetryParameter = (index: number, field: "label" | "value" | "unit", value: string) => {
+    commitSolutionChange((current) => {
+      const parameter = current.labeledVisual.keyParameters[index];
+      if (!parameter) return current;
+      const keyParameters = current.labeledVisual.keyParameters.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, [field]: value } : item
+      );
+      const interactiveState = current.interactiveState ? { ...current.interactiveState } : {};
+      let parts = current.parts;
+
+      if (field === "value") {
+        const label = parameter.label.toLowerCase();
+        const numericValue = Number.parseFloat(value.replace(/,/g, ""));
+        const normalizedKey = label.replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+        if (value.trim() !== "" && Number.isFinite(numericValue)) {
+          interactiveState[normalizedKey] = numericValue;
+          const dimensionKey = /\b(width|breadth)\b/.test(label) ? "width"
+            : /\b(height)\b/.test(label) ? "height"
+              : /\b(depth|thickness)\b/.test(label) ? "depth"
+                : /\b(radius)\b/.test(label) ? "radius"
+                  : /\b(diameter)\b/.test(label) ? "diameter"
+                    : /\b(length|base|side)\b/.test(label) ? "length" : null;
+          if (dimensionKey) interactiveState[dimensionKey] = numericValue;
+          if (/\b(angle|degrees?|rotation)\b/.test(label)) interactiveState.angle_degrees = numericValue;
+        }
+
+        // Specs like “RAM Standard” or “PSU Rating” should update the matching
+        // physical part's model data as well as the telemetry row. The workbench
+        // renders that value in its live component specification.
+        const partMatchers: Array<{ label: RegExp; part: RegExp }> = [
+          { label: /\b(cpu|processor|socket)\b/i, part: /\b(cpu|processor)\b/i },
+          { label: /\b(ram|memory|ddr)\b/i, part: /\b(ram|memory|ddr)\b/i },
+          { label: /\b(gpu|graphics|video card)\b/i, part: /\b(gpu|graphics|video card)\b/i },
+          { label: /\b(psu|power supply|power unit)\b/i, part: /\b(psu|power supply|power unit)\b/i },
+          { label: /\b(ssd|storage|drive)\b/i, part: /\b(ssd|storage|drive)\b/i },
+          { label: /\b(cooler|fan|thermal)\b/i, part: /\b(cooler|fan|thermal)\b/i },
+          { label: /\b(monitor|display|screen)\b/i, part: /\b(monitor|display|screen)\b/i },
+          { label: /\b(keyboard)\b/i, part: /\b(keyboard)\b/i },
+          { label: /\b(mouse)\b/i, part: /\b(mouse)\b/i },
+        ];
+        const matcher = partMatchers.find((item) => item.label.test(parameter.label));
+        if (matcher) {
+          const target = current.parts.find((part) => matcher.part.test(`${part.name} ${part.category || ""} ${part.description || ""}`));
+          if (target) parts = parts.map((part) => part.id === target.id ? { ...part, value } : part);
+        }
+
+        // Dimension values can also be edited in telemetry. Apply them to the
+        // selected component, or to a component explicitly referenced by its label.
+        const dimensionField = /\b(width|breadth)\b/.test(label) ? "width"
+          : /\b(height)\b/.test(label) ? "height"
+            : /\b(depth|thickness)\b/.test(label) ? "depth" : null;
+        if (dimensionField && value.trim() !== "" && Number.isFinite(numericValue)) {
+          const explicit = current.parts.find((part) => `${part.name} ${part.category || ""}`.toLowerCase().split(/\s+/).some((word) => word.length > 2 && label.includes(word)));
+          const target = explicit || current.parts.find((part) => part.id === selectedPart?.id);
+          if (target) parts = parts.map((part) => part.id === target.id ? {
+            ...part,
+            dimensions: { ...(part.dimensions || {}), [dimensionField]: Math.max(0, numericValue), unit: parameter.unit || part.dimensions?.unit || "units" },
+          } : part);
+        }
+      }
+
+      return {
+        ...current,
+        parts,
+        interactiveState,
+        labeledVisual: { ...current.labeledVisual, keyParameters },
+      };
+    });
+  };
+
+  const updateStep = (index: number, value: string) => commitSolutionChange((current) => ({
+    ...current,
+    stepByStepSolution: current.stepByStepSolution.map((step, stepIndex) => stepIndex === index ? value : step),
+    scene: current.scene ? { ...current.scene, instructions: current.scene.instructions.map((step, stepIndex) => stepIndex === index ? value : step) } : current.scene,
+  }));
+
+  const removeProcedureStep = (index: number) => commitSolutionChange((current) => ({
+    ...current,
+    stepByStepSolution: current.stepByStepSolution.filter((_, stepIndex) => stepIndex !== index),
+    scene: current.scene ? { ...current.scene, instructions: current.scene.instructions.filter((_, stepIndex) => stepIndex !== index) } : current.scene,
+  }));
+
+  const updatePartProperty = (partId: string, property: Partial<InteractivePartItem>) => commitSolutionChange((current) => ({
+    ...current,
+    parts: current.parts.map((part) => part.id === partId ? { ...part, ...property } : part),
+  }));
+
+  const updatePartDimension = (partId: string, key: "width" | "height" | "depth" | "unit", value: string) => commitSolutionChange((current) => ({
+    ...current,
+    parts: current.parts.map((part) => {
+      if (part.id !== partId) return part;
+      const next = { ...(part.dimensions || {}) };
+      if (key === "unit") next.unit = value;
+      else next[key] = value.trim() === "" ? undefined : Math.max(0, Number(value) || 0);
+      return { ...part, dimensions: next };
+    }),
+  }));
+
+  const updatePartScale = (partId: string, key: "width" | "height", value: number) => commitSolutionChange((current) => ({
+    ...current,
+    parts: current.parts.map((part) => {
+      if (part.id !== partId) return part;
+      const next = { width: part.sizeScale?.width ?? 1, height: part.sizeScale?.height ?? 1, ...(part.sizeScale || {}) };
+      next[key] = Math.max(0.5, Math.min(2.5, Number(value) || 1));
+      return { ...part, sizeScale: next };
+    }),
+  }));
+
+  const updateSceneObject = (objectId: string, property: string, value: string | number) => commitSolutionChange((current) => {
+    if (!current.scene) return current;
+    const updatedObjects = current.scene.objects.map((object) => {
+      if (object.id !== objectId) return object;
+      if (["x", "y", "width", "height", "rotation"].includes(property)) {
+        const number = Number(value) || 0;
+        if (property === "x" || property === "y") return { ...object, [property]: Math.max(0, Math.min(100, number)) };
+        if (property === "width" || property === "height") return { ...object, [property]: Math.max(2, Math.min(65, number)) };
+        return { ...object, rotation: ((number % 360) + 360) % 360 };
+      }
+      return { ...object, [property]: value } as typeof object;
+    });
+    return { ...current, scene: { ...current.scene, objects: updatedObjects } };
+  });
+
+  const updateSceneTarget = (targetId: string, property: string, value: string | number) => commitSolutionChange((current) => {
+    if (!current.scene) return current;
+    const targets = current.scene.targets.map((target) => target.id === targetId ? { ...target, [property]: value } : target);
+    return { ...current, scene: { ...current.scene, targets } };
+  });
+
+  const updateSlot = (slotId: string, property: "name" | "label" | "expectedPartId", value: string) => commitSolutionChange((current) => ({
+    ...current,
+    slots: current.slots.map((slot) => slot.id === slotId ? { ...slot, [property]: value } : slot),
+  }));
+
+  const addTelemetryParameter = () => commitSolutionChange((current) => ({
+    ...current, labeledVisual: { ...current.labeledVisual, keyParameters: [...current.labeledVisual.keyParameters, { label: "New specification", value: "", unit: "" }] },
+  }));
+
+  const addProcedureStep = () => commitSolutionChange((current) => ({
+    ...current,
+    stepByStepSolution: [...current.stepByStepSolution, "New practical step"],
+    scene: current.scene ? { ...current.scene, instructions: [...current.scene.instructions, "New practical step"] } : current.scene,
+  }));
+
+  const removePart = (partId: string) => {
+    commitSolutionChange((current) => ({
+      ...current,
+      parts: current.parts.filter((part) => part.id !== partId),
+      slots: current.slots.map((slot) => slot.expectedPartId === partId ? { ...slot, expectedPartId: "" } : slot),
+      scene: current.scene ? { ...current.scene, targets: current.scene.targets.map((target) => target.expectedPartId === partId ? { ...target, expectedPartId: "" } : target) } : current.scene,
+    }));
+    if (selectedPart?.id === partId) setSelectedPart(null);
+  };
+
+  const addCustomPart = () => {
+    if (!solution) return;
+    const stamp = Date.now();
+    const part: InteractivePartItem = {
+      id: `custom-part-${stamp}`,
+      name: `New Component ${(solution.parts?.length || 0) + 1}`,
+      category: "Custom component",
+      color: "#06B6D4",
+      correctSlotId: `custom-slot-${stamp}`,
+      currentSlotId: null,
+      description: "Teacher-defined draggable component. Edit its specifications in the right inspector.",
+      shape: "cube",
+      sizeScale: { width: 1, height: 1 },
+      dimensions: { unit: "units" },
+    };
+    const slot = { id: part.correctSlotId, name: part.name, expectedPartId: part.id, label: part.name, x: 50, y: 50, width: 14, height: 10 };
+    commitSolutionChange((current) => ({
+      ...current,
+      parts: [...current.parts, part],
+      slots: [...current.slots, slot],
+      scene: current.scene ? { ...current.scene, targets: [...current.scene.targets, { ...slot }] } : current.scene,
+    }));
+    setSelectedPart(part);
+    toast.success("Custom practical component added. Edit its name, dimensions and specifications in the inspector.");
+  };
+
+  const addSceneObject = () => {
+    if (!solution?.scene) return;
+    const stamp = Date.now();
+    commitSolutionChange((current) => current.scene ? ({
+      ...current,
+      scene: {
+        ...current.scene,
+        objects: [...current.scene.objects, { id: `custom-object-${stamp}`, name: "New object", label: "New object", shape: "cube", x: 42, y: 35, width: 16, height: 16, color: "#38BDF8", description: "Teacher-defined scene object" }],
+      },
+    }) : current);
+  };
 
   const [searchParams] = useSearchParams();
   const urlModule = searchParams.get("module") as ConsoleModuleId | null;
@@ -343,21 +614,7 @@ export const AdesuaStudio: React.FC = () => {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => {
-                        const newPart: InteractivePartItem = {
-                          id: `custom-part-${Date.now()}`,
-                          name: `Auxiliary Tool #${(solution.parts?.length || 0) + 1}`,
-                          category: "Custom Tool",
-                          color: "#06B6D4",
-                          correctSlotId: `custom-slot-${Date.now()}`,
-                          currentSlotId: null,
-                          description: "User-defined draggable workbench component",
-                        };
-                        const updatedParts = [...(solution.parts || []), newPart];
-                        setSolution({ ...solution, parts: updatedParts });
-                        setSelectedPart(newPart);
-                        toast.success("Added new draggable component to inventory tray!");
-                      }}
+                      onClick={addCustomPart}
                       className="w-full mt-2 h-7 text-[10px] rounded-lg border border-dashed border-stone-700 bg-stone-900/60 text-stone-300 hover:text-white hover:border-teal-400 flex items-center justify-center gap-1.5"
                     >
                       <Plus className="w-3.5 h-3.5 text-teal-400" />
@@ -489,89 +746,200 @@ export const AdesuaStudio: React.FC = () => {
                 </div>
               </div>
 
-              {/* Right Panel Content */}
+              {/* Right Panel Content: editable teacher/learner properties */}
               <div className="flex-1 p-3 space-y-4 overflow-y-auto custom-scrollbar">
-                {/* Practical Summary */}
-                {solution && (
-                  <div className="space-y-1 border-b border-stone-800/80 pb-3">
-                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-teal-400 block">
-                      Active Task:
-                    </span>
-                    <h3 className="text-xs font-bold text-white leading-snug">
-                      {solution.summary}
-                    </h3>
-                    <p className="text-[10px] text-stone-400 leading-relaxed mt-1">
-                      {solution.educationalStageNote}
-                    </p>
-                  </div>
-                )}
-
-                {/* Key Parameter Readouts (Aerial Control style grid) */}
-                {solution?.labeledVisual?.keyParameters && (
-                  <div className="space-y-2">
-                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400 block">
-                      Live Telemetry &amp; Specs:
-                    </span>
-                    <div className="grid grid-cols-2 gap-2">
-                      {solution.labeledVisual.keyParameters.map((param, idx) => (
-                        <div
-                          key={idx}
-                          className={`p-2 rounded-xl border text-left ${
-                            isLightMode
-                              ? "bg-white border-slate-200"
-                              : "bg-[#0E121A] border-stone-800/80"
-                          }`}
-                        >
-                          <span className="text-[9px] font-mono text-stone-400 uppercase block truncate">
-                            {param.label}
-                          </span>
-                          <span className="text-xs font-mono font-bold text-teal-300 truncate block mt-0.5">
-                            {param.value}
-                          </span>
-                        </div>
-                      ))}
+                {solution ? (
+                  <>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Button type="button" size="sm" variant="outline" onClick={saveEditablePractical} className="h-7 px-2 text-[10px]">
+                        <Save className="w-3 h-3 mr-1" /> Save
+                      </Button>
+                      <Button type="button" size="sm" variant="outline" onClick={loadSavedPractical} className="h-7 px-2 text-[10px]">
+                        Restore
+                      </Button>
+                      <Button type="button" size="sm" variant="outline" disabled={solutionUndoStack.current.length === 0} onClick={undoInspectorEdit} title="Undo inspector edit" className="h-7 w-7 p-0">
+                        <Undo2 className="w-3 h-3" />
+                      </Button>
+                      <Button type="button" size="sm" variant="outline" disabled={solutionRedoStack.current.length === 0} onClick={redoInspectorEdit} title="Redo inspector edit" className="h-7 w-7 p-0">
+                        <Redo2 className="w-3 h-3" />
+                      </Button>
+                      <span className="text-[9px] text-stone-500 ml-auto">LOCAL EDITS · {historyRevision > 0 ? "MODIFIED" : "READY"}</span>
                     </div>
-                  </div>
-                )}
 
-                {/* Step-by-Step Practical Method */}
-                {solution?.stepByStepSolution && (
-                  <div className="space-y-1.5">
-                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400 block">
-                      Syllabus Procedure:
-                    </span>
-                    <div className="space-y-1 text-xs">
-                      {solution.stepByStepSolution.map((step, idx) => (
-                        <div
-                          key={idx}
-                          className={`p-2 rounded-lg border text-[11px] leading-relaxed ${
-                            isLightMode
-                              ? "bg-white border-slate-200 text-slate-700"
-                              : "bg-[#0E121A]/70 border-stone-800/60 text-stone-300"
-                          }`}
-                        >
-                          {step}
+                    <section className="space-y-2 border-b border-stone-800/80 pb-3">
+                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-teal-400 block">Active practical</span>
+                      <label className="block text-[10px] text-stone-400">Task / object name
+                        <input value={solution.summary} onChange={(event) => commitSolutionChange((current) => ({
+                          ...current,
+                          summary: event.target.value,
+                          scene: current.scene ? { ...current.scene, title: event.target.value } : current.scene,
+                        }))} className="mt-1 w-full rounded-lg border border-stone-700 bg-[#0E121A] px-2 py-1.5 text-xs text-stone-100" maxLength={160} />
+                      </label>
+                      <label className="block text-[10px] text-stone-400">Learning level / context
+                        <textarea value={solution.educationalStageNote} onChange={(event) => commitSolutionChange((current) => ({ ...current, educationalStageNote: event.target.value }))} rows={2} className="mt-1 w-full resize-y rounded-lg border border-stone-700 bg-[#0E121A] px-2 py-1.5 text-xs text-stone-100" />
+                      </label>
+                      {solution.scene && <>
+                        <label className="block text-[10px] text-stone-400">Scene objective
+                          <textarea value={solution.scene.objective} onChange={(event) => commitSolutionChange((current) => current.scene ? ({ ...current, scene: { ...current.scene, objective: event.target.value } }) : current)} rows={2} className="mt-1 w-full resize-y rounded-lg border border-stone-700 bg-[#0E121A] px-2 py-1.5 text-xs text-stone-100" />
+                        </label>
+                        <label className="block text-[10px] text-stone-400">2D / 3D mode
+                          <select value={solution.scene.renderMode} onChange={(event) => commitSolutionChange((current) => current.scene ? ({ ...current, scene: { ...current.scene, renderMode: event.target.value as "2d" | "3d" } }) : current)} className="mt-1 w-full rounded-lg border border-stone-700 bg-[#0E121A] px-2 py-1.5 text-xs text-stone-100">
+                            <option value="2d">2D practical</option><option value="3d">3D practical</option>
+                          </select>
+                        </label>
+                      </>}
+                    </section>
+
+                    {/* Values here are editable model data, not read-only telemetry cards. */}
+                    <section className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400">Live telemetry &amp; specs</span>
+                        <button type="button" onClick={addTelemetryParameter} title="Add specification" className="rounded p-1 text-teal-300 hover:bg-stone-800"><PlusCircle className="h-3.5 w-3.5" /></button>
+                      </div>
+                      <p className="text-[9px] leading-relaxed text-stone-500">Edit the names, values and units. These values are saved with this practical; use Scene Objects or Component Properties below to change the actual model geometry.</p>
+                      <div className="space-y-2">
+                        {solution.labeledVisual.keyParameters.map((param, idx) => (
+                          <div key={`telemetry-${idx}`} className={`rounded-xl border p-2 space-y-1.5 ${isLightMode ? "bg-white border-slate-200" : "bg-[#0E121A] border-stone-800/80"}`}>
+                            <div className="flex items-start gap-1.5">
+                              <label className="block min-w-0 flex-1 text-[9px] text-stone-500">Property name
+                                <input value={param.label} onChange={(event) => updateTelemetryParameter(idx, "label", event.target.value)} maxLength={60} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-1.5 py-1 text-[10px] text-stone-100" />
+                              </label>
+                              <button type="button" onClick={() => commitSolutionChange((current) => ({ ...current, labeledVisual: { ...current.labeledVisual, keyParameters: current.labeledVisual.keyParameters.filter((_, parameterIndex) => parameterIndex !== idx) } }))} title="Remove specification" className="mt-4 p-1 text-stone-500 hover:text-rose-400"><Trash2 className="h-3 w-3" /></button>
+                            </div>
+                            <div className="grid grid-cols-[minmax(0,1fr)_72px] gap-2">
+                              <label className="block text-[9px] text-stone-500">Value
+                                <input value={param.value} onChange={(event) => updateTelemetryParameter(idx, "value", event.target.value)} maxLength={80} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-1.5 py-1.5 text-[11px] font-mono font-bold text-teal-300" />
+                              </label>
+                              <label className="block text-[9px] text-stone-500">Unit / type
+                                <input value={param.unit || ""} onChange={(event) => updateTelemetryParameter(idx, "unit", event.target.value)} maxLength={30} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-1.5 py-1.5 text-[10px] text-stone-200" />
+                              </label>
+                            </div>
+                          </div>
+                        ))}
+                        {solution.labeledVisual.keyParameters.length === 0 && <p className="text-[10px] text-stone-500">No specifications yet. Use + to add the first property.</p>}
+                      </div>
+                    </section>
+
+                    {selectedPart && solution.parts.some((part) => part.id === selectedPart.id) && (() => {
+                      const part = solution.parts.find((entry) => entry.id === selectedPart.id)!;
+                      return <section className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-2.5">
+                        <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300">Selected component properties</span><button type="button" title="Remove selected component" onClick={() => removePart(part.id)} className="rounded p-1 text-stone-400 hover:text-rose-400"><Trash2 className="h-3.5 w-3.5" /></button></div>
+                        <label className="block text-[10px] text-stone-400">Component name
+                          <input value={part.name} onChange={(event) => updatePartProperty(part.id, { name: event.target.value })} maxLength={100} className="mt-1 w-full rounded border border-stone-700 bg-[#0E121A] px-2 py-1.5 text-xs text-stone-100" />
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="block text-[10px] text-stone-400">Category / module
+                            <input value={part.category || ""} onChange={(event) => updatePartProperty(part.id, { category: event.target.value })} maxLength={60} className="mt-1 w-full rounded border border-stone-700 bg-[#0E121A] px-2 py-1.5 text-[11px] text-stone-100" />
+                          </label>
+                          <label className="block text-[10px] text-stone-400">Value / angle
+                            <input value={part.value ?? ""} onChange={(event) => updatePartProperty(part.id, { value: event.target.value })} className="mt-1 w-full rounded border border-stone-700 bg-[#0E121A] px-2 py-1.5 text-[11px] text-stone-100" />
+                          </label>
                         </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                        <label className="block text-[10px] text-stone-400">Part description / specification
+                          <textarea value={part.description || ""} onChange={(event) => updatePartProperty(part.id, { description: event.target.value })} rows={2} maxLength={500} className="mt-1 w-full resize-y rounded border border-stone-700 bg-[#0E121A] px-2 py-1.5 text-[11px] text-stone-100" />
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="block text-[10px] text-stone-400">Width scale
+                            <input type="number" min="0.5" max="2.5" step="0.1" value={part.sizeScale?.width ?? 1} onChange={(event) => updatePartScale(part.id, "width", Number(event.target.value) || 1)} className="mt-1 w-full rounded border border-stone-700 bg-[#0E121A] px-2 py-1.5 text-xs text-stone-100" />
+                          </label>
+                          <label className="block text-[10px] text-stone-400">Height scale
+                            <input type="number" min="0.5" max="2.5" step="0.1" value={part.sizeScale?.height ?? 1} onChange={(event) => updatePartScale(part.id, "height", Number(event.target.value) || 1)} className="mt-1 w-full rounded border border-stone-700 bg-[#0E121A] px-2 py-1.5 text-xs text-stone-100" />
+                          </label>
+                          <label className="block text-[10px] text-stone-400">Real width
+                            <input type="number" min="0" step="any" value={part.dimensions?.width ?? ""} onChange={(event) => updatePartDimension(part.id, "width", event.target.value)} className="mt-1 w-full rounded border border-stone-700 bg-[#0E121A] px-2 py-1.5 text-xs text-stone-100" />
+                          </label>
+                          <label className="block text-[10px] text-stone-400">Real height
+                            <input type="number" min="0" step="any" value={part.dimensions?.height ?? ""} onChange={(event) => updatePartDimension(part.id, "height", event.target.value)} className="mt-1 w-full rounded border border-stone-700 bg-[#0E121A] px-2 py-1.5 text-xs text-stone-100" />
+                          </label>
+                          <label className="block text-[10px] text-stone-400">Real depth
+                            <input type="number" min="0" step="any" value={part.dimensions?.depth ?? ""} onChange={(event) => updatePartDimension(part.id, "depth", event.target.value)} className="mt-1 w-full rounded border border-stone-700 bg-[#0E121A] px-2 py-1.5 text-xs text-stone-100" />
+                          </label>
+                          <label className="block text-[10px] text-stone-400">Units
+                            <input value={part.dimensions?.unit || "units"} onChange={(event) => updatePartDimension(part.id, "unit", event.target.value)} maxLength={20} className="mt-1 w-full rounded border border-stone-700 bg-[#0E121A] px-2 py-1.5 text-xs text-stone-100" />
+                          </label>
+                        </div>
+                        <label className="flex items-center justify-between gap-2 text-[10px] text-stone-400">Component colour
+                          <input type="color" value={part.color || "#38BDF8"} onChange={(event) => updatePartProperty(part.id, { color: event.target.value })} className="h-7 w-12 rounded border border-stone-700 bg-transparent" />
+                        </label>
+                        <p className="text-[9px] leading-relaxed text-stone-500">Name, specification, colour and model scale update the selected component. Real dimensions are stored with this practical so a teacher can specify the target size and unit.</p>
+                      </section>;
+                    })()}
 
-                {/* Mathematical Formulation Working */}
-                {solution?.formulaWorking && (
-                  <div
-                    className={`p-2.5 rounded-xl border space-y-1 font-mono text-[10px] ${
-                      isLightMode
-                        ? "bg-white border-slate-200"
-                        : "bg-[#0B0E14] border-stone-800"
-                    }`}
-                  >
-                    <span className="text-teal-400 font-bold uppercase block">
-                      Formula &amp; Verification:
-                    </span>
-                    <pre className="text-stone-300 whitespace-pre-wrap leading-relaxed font-mono">
-                      {solution.formulaWorking}
-                    </pre>
+                    {solution.scene && <section className="space-y-2">
+                      <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400">Scene objects — editable model</span><button type="button" onClick={addSceneObject} title="Add a scene object" className="rounded p-1 text-teal-300 hover:bg-stone-800"><PlusCircle className="h-3.5 w-3.5" /></button></div>
+                      <p className="text-[9px] leading-relaxed text-stone-500">Edit the actual shapes. Position and size use percentages of the scene canvas; changes flow back into the visual model.</p>
+                      <div className="space-y-2">
+                        {solution.scene.objects.map((object) => <details key={object.id} className="rounded-xl border border-stone-800 bg-[#0E121A] p-2">
+                          <summary className="cursor-pointer text-[10px] font-semibold text-indigo-200">{object.name || object.label || "Unnamed object"}</summary>
+                          <div className="mt-2 space-y-2">
+                            <label className="block text-[9px] text-stone-500">Object name
+                              <input value={object.name} onChange={(event) => updateSceneObject(object.id, "name", event.target.value)} maxLength={100} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-[11px] text-stone-100" />
+                            </label>
+                            <label className="block text-[9px] text-stone-500">Visible label
+                              <input value={object.label || ""} onChange={(event) => updateSceneObject(object.id, "label", event.target.value)} maxLength={100} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-[11px] text-stone-100" />
+                            </label>
+                            <label className="block text-[9px] text-stone-500">Object description
+                              <textarea value={object.description || ""} onChange={(event) => updateSceneObject(object.id, "description", event.target.value)} rows={2} className="mt-1 w-full resize-y rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-[11px] text-stone-100" />
+                            </label>
+                            <label className="block text-[9px] text-stone-500">Shape
+                              <select value={object.shape} onChange={(event) => updateSceneObject(object.id, "shape", event.target.value as GeneratedSceneShape)} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-[11px] text-stone-100">
+                                {(["cube", "sphere", "cylinder", "cone", "pyramid", "cell", "plant", "volcano", "mountain", "triangle", "rect", "roundRect", "circle", "ellipse", "polygon", "line", "arrow", "orbit", "layer", "text"] as GeneratedSceneShape[]).map((shape) => <option key={shape} value={shape}>{shape}</option>)}
+                              </select>
+                            </label>
+                            <div className="grid grid-cols-2 gap-2">
+                              {(["x", "y", "width", "height", "rotation"] as const).map((field) => <label key={field} className="block text-[9px] capitalize text-stone-500">{field}
+                                <input type="number" min="0" max={field === "rotation" ? 360 : field === "width" || field === "height" ? 65 : 100} value={object[field]} onChange={(event) => updateSceneObject(object.id, field, Number(event.target.value) || 0)} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-[11px] text-stone-100" />
+                              </label>)}
+                            </div>
+                            <label className="flex items-center justify-between text-[9px] text-stone-500">Object colour<input type="color" value={object.color || "#38BDF8"} onChange={(event) => updateSceneObject(object.id, "color", event.target.value)} className="h-7 w-10 rounded border border-stone-700 bg-transparent" /></label>
+                          </div>
+                        </details>)}
+                        {solution.scene.objects.length === 0 && <p className="text-[10px] text-stone-500">No independent scene objects were returned. Edit the components or regenerate the practical with more specific object details.</p>}
+                      </div>
+                    </section>}
+
+                    {solution.scene && solution.scene.targets.length > 0 && <section className="space-y-2">
+                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400 block">Assembly targets / modules</span>
+                      {solution.scene.targets.map((target) => <details key={target.id} className="rounded-lg border border-stone-800 p-2"><summary className="cursor-pointer text-[10px] text-stone-200">{target.label}</summary><div className="mt-2 space-y-2">
+                        <label className="block text-[9px] text-stone-500">Target name<input value={target.name} onChange={(event) => updateSceneTarget(target.id, "name", event.target.value)} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-[11px] text-stone-100" /></label>
+                        <label className="block text-[9px] text-stone-500">Target label<input value={target.label} onChange={(event) => updateSceneTarget(target.id, "label", event.target.value)} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-[11px] text-stone-100" /></label>
+                        <label className="block text-[9px] text-stone-500">Target description<textarea value={target.description || ""} onChange={(event) => updateSceneTarget(target.id, "description", event.target.value)} rows={2} className="mt-1 w-full resize-y rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-[11px] text-stone-100" /></label>
+                      </div></details>)}
+                    </section>}
+
+                    {solution.slots?.length > 0 && <section className="space-y-2">
+                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400 block">Workspace slots / modules</span>
+                      {solution.slots.map((slot) => <details key={slot.id} className="rounded-lg border border-stone-800 p-2"><summary className="cursor-pointer text-[10px] text-stone-200">{slot.label || slot.name}</summary><div className="mt-2 space-y-2">
+                        <label className="block text-[9px] text-stone-500">Module name<input value={slot.name} onChange={(event) => updateSlot(slot.id, "name", event.target.value)} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-[11px] text-stone-100" /></label>
+                        <label className="block text-[9px] text-stone-500">Visible label<input value={slot.label} onChange={(event) => updateSlot(slot.id, "label", event.target.value)} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-[11px] text-stone-100" /></label>
+                        <label className="block text-[9px] text-stone-500">Expected component<select value={slot.expectedPartId} onChange={(event) => updateSlot(slot.id, "expectedPartId", event.target.value)} className="mt-1 w-full rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-[11px] text-stone-100"><option value="">No assigned part</option>{solution.parts.map((part) => <option key={part.id} value={part.id}>{part.name}</option>)}</select></label>
+                      </div></details>)}
+                    </section>}
+
+                    <section className="space-y-2">
+                      <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400">Syllabus procedure</span><button type="button" onClick={addProcedureStep} title="Add instruction" className="rounded p-1 text-teal-300 hover:bg-stone-800"><PlusCircle className="h-3.5 w-3.5" /></button></div>
+                      <p className="text-[9px] text-stone-500">Edit or remove steps. These instructions are saved with the teacher's practical.</p>
+                      <div className="space-y-2">{solution.stepByStepSolution.map((step, idx) => <div key={`step-${idx}`} className={`rounded-lg border p-2 ${isLightMode ? "bg-white border-slate-200" : "bg-[#0E121A]/70 border-stone-800/60"}`}>
+                        <div className="mb-1 flex items-center justify-between gap-2"><span className="text-[9px] font-mono text-stone-500">STEP {idx + 1}</span><button type="button" title="Remove step" onClick={() => removeProcedureStep(idx)} className="p-1 text-stone-500 hover:text-rose-400"><Trash2 className="h-3 w-3" /></button></div>
+                        <textarea value={step} onChange={(event) => updateStep(idx, event.target.value)} rows={2} className="w-full resize-y rounded border border-stone-700 bg-black/20 px-2 py-1.5 text-[11px] leading-relaxed text-stone-100" />
+                      </div>)}</div>
+                    </section>
+
+                    <section className="space-y-2 rounded-xl border border-stone-800 p-2.5">
+                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-teal-400 block">Formula &amp; verification</span>
+                      <textarea value={solution.formulaWorking || ""} onChange={(event) => commitSolutionChange((current) => ({ ...current, formulaWorking: event.target.value }))} rows={5} placeholder="Enter formula, working, expected result and verification rules..." className="w-full resize-y rounded-lg border border-stone-700 bg-[#0B0E14] px-2 py-1.5 text-[11px] leading-relaxed text-stone-100 font-mono" />
+                      <label className="block text-[10px] text-stone-400">Meaning and diagram description
+                        <textarea value={solution.labeledVisual.diagramDescription} onChange={(event) => commitSolutionChange((current) => ({ ...current, labeledVisual: { ...current.labeledVisual, diagramDescription: event.target.value } }))} rows={3} className="mt-1 w-full resize-y rounded border border-stone-700 bg-[#0E121A] px-2 py-1.5 text-[11px] leading-relaxed text-stone-100" />
+                      </label>
+                      <label className="block text-[10px] text-stone-400">Real-life application / learner guidance
+                        <textarea value={solution.suggestedAction} onChange={(event) => commitSolutionChange((current) => ({ ...current, suggestedAction: event.target.value }))} rows={2} className="mt-1 w-full resize-y rounded border border-stone-700 bg-[#0E121A] px-2 py-1.5 text-[11px] leading-relaxed text-stone-100" />
+                      </label>
+                    </section>
+                  </>
+                ) : (
+                  <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-xs text-stone-500">
+                    <Activity className="h-6 w-6 text-indigo-400" />
+                    Generate a practical to edit its object properties, specifications, calculations and procedure.
                   </div>
                 )}
               </div>
