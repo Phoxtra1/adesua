@@ -33,6 +33,10 @@ export interface InteractivePartItem {
   icon?: string;
   /** Optional shape primitive for generated 2D/3D draggable components. */
   shape?: GeneratedSceneShape;
+  /** User-editable relative sizing for rendered draggable components. */
+  sizeScale?: { width: number; height: number; depth?: number };
+  /** User-defined real-world dimensions shown in the inspector. */
+  dimensions?: { width?: number; height?: number; depth?: number; unit?: string };
 }
 
 export interface InteractiveSlotItem {
@@ -1615,13 +1619,15 @@ export async function solvePracticalTaskWithDipa(
   // 10. COMPUTER HARDWARE ASSEMBLY
   if (/\bpc\b/i.test(q) || q.includes("motherboard") || q.includes("cpu") || (q.includes("comput") && (q.includes("build") || q.includes("hardw") || q.includes("desktop")))) {
     const parts: InteractivePartItem[] = [
-      { id: "comp-cpu", name: "Intel Core i7-14700K", category: "internal", color: "#38BDF8", correctSlotId: "slot-cpu", currentSlotId: "slot-cpu", description: "20 Cores, Socket LGA1700" },
-      { id: "comp-cooler", name: "ARGB Air Tower Cooler", category: "internal", color: "#34D399", correctSlotId: "slot-cooler", currentSlotId: "slot-cooler", description: "220W TDP Dual Fan" },
-      { id: "comp-ram", name: "32GB (2x16GB) DDR5 RAM", category: "internal", color: "#FBBF24", correctSlotId: "slot-ram", currentSlotId: "slot-ram", description: "6000MHz CL30 Dual Channel" },
-      { id: "comp-gpu", name: "NVIDIA GeForce RTX 4070", category: "internal", color: "#A78BFA", correctSlotId: "slot-gpu", currentSlotId: "slot-gpu", description: "12GB GDDR6X, PCIe 4.0 x16" },
-      { id: "comp-ssd", name: "1TB NVMe M.2 Gen4 SSD", category: "internal", color: "#F472B6", correctSlotId: "slot-ssd", currentSlotId: "slot-ssd", description: "7000 MB/s M.2 2280" },
-      { id: "comp-psu", name: "750W 80+ Gold Modular PSU", category: "internal", color: "#F97316", correctSlotId: "slot-psu", currentSlotId: "slot-psu", description: "Full Modular 24-Pin ATX" },
-      { id: "comp-monitor", name: "27-inch 144Hz IPS Monitor", category: "peripheral", color: "#38BDF8", correctSlotId: "slot-monitor", currentSlotId: "slot-monitor", description: "DisplayPort / HDMI Display" },
+      { id: "comp-cpu", name: "Intel Core i7-14700K", category: "internal", color: "#38BDF8", correctSlotId: "slot-cpu", currentSlotId: null, description: "20 Cores, Socket LGA1700" },
+      { id: "comp-cooler", name: "ARGB Air Tower Cooler", category: "internal", color: "#34D399", correctSlotId: "slot-cooler", currentSlotId: null, description: "220W TDP Dual Fan" },
+      { id: "comp-ram", name: "32GB (2x16GB) DDR5 RAM", category: "internal", color: "#FBBF24", correctSlotId: "slot-ram", currentSlotId: null, description: "6000MHz CL30 Dual Channel" },
+      { id: "comp-gpu", name: "NVIDIA GeForce RTX 4070", category: "internal", color: "#A78BFA", correctSlotId: "slot-gpu", currentSlotId: null, description: "12GB GDDR6X, PCIe 4.0 x16" },
+      { id: "comp-ssd", name: "1TB NVMe M.2 Gen4 SSD", category: "internal", color: "#F472B6", correctSlotId: "slot-ssd", currentSlotId: null, description: "7000 MB/s M.2 2280" },
+      { id: "comp-psu", name: "750W 80+ Gold Modular PSU", category: "internal", color: "#F97316", correctSlotId: "slot-psu", currentSlotId: null, description: "Full Modular 24-Pin ATX" },
+      { id: "comp-monitor", name: "27-inch 144Hz IPS Monitor", category: "peripheral", color: "#38BDF8", correctSlotId: "slot-monitor", currentSlotId: null, description: "DisplayPort / HDMI Display" },
+      { id: "comp-keyboard", name: "RGB Mechanical Keyboard", category: "peripheral", color: "#10B981", correctSlotId: "slot-keyboard", currentSlotId: null, description: "USB 2.0 wired keyboard" },
+      { id: "comp-mouse", name: "Precision Optical Gaming Mouse", category: "peripheral", color: "#F59E0B", correctSlotId: "slot-mouse", currentSlotId: null, description: "16,000 DPI optical sensor" },
     ];
 
     const slots: InteractiveSlotItem[] = [
@@ -1632,6 +1638,8 @@ export async function solvePracticalTaskWithDipa(
       { id: "slot-ssd", name: "M.2 Gen4 Slot", expectedPartId: "comp-ssd", label: "NVMe SSD" },
       { id: "slot-psu", name: "Power Supply Bay", expectedPartId: "comp-psu", label: "750W PSU" },
       { id: "slot-monitor", name: "Video Output Slot", expectedPartId: "comp-monitor", label: "Monitor Cable" },
+      { id: "slot-keyboard", name: "USB Keyboard Port", expectedPartId: "comp-keyboard", label: "Keyboard Slot" },
+      { id: "slot-mouse", name: "USB Mouse Port", expectedPartId: "comp-mouse", label: "Mouse Slot" },
     ];
 
     return {
@@ -1677,7 +1685,7 @@ export async function solvePracticalTaskWithDipa(
       canDisassemble: true,
       parts,
       slots,
-      interactiveState: { assembled: true, powerOn: false }
+      interactiveState: { assembled: false, powerOn: false }
     };
   }
 
