@@ -119,6 +119,12 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
     setActivePinId(solution.interactiveState?.activePin ?? "slot-pin-3");
   }, [solution.query, solution.taskType]);
 
+  // Keep parent inspector edits to part names, colours and dimensions reflected
+  // in the workspace without resetting unrelated simulation controls.
+  useEffect(() => {
+    setCurrentParts(solution.parts || []);
+  }, [solution.parts]);
+
   // Handle disassembly toggle
   const handleToggleDisassemble = () => {
     if (!isDisassembled) {
@@ -296,6 +302,13 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
           <GeneratedPracticalScene
             key={solution.scene.id}
             scene={solution.scene}
+            // Preserve the learner's exact prompt so scene-specific dimensions,
+            // angles, chart values, calculations, and saved state use the original request.
+            query={solution.query}
+            modelParameters={solution.labeledVisual.keyParameters}
+            diagramDescription={solution.labeledVisual.diagramDescription}
+            formulaWorking={solution.formulaWorking || ""}
+            realLifeUse={solution.suggestedAction || ""}
             // Use the solution's canonical parts on first mount. `currentParts`
             // belongs to the previous task until the parent sync effect runs;
             // passing it here briefly seeds a new scene with old components.
@@ -313,7 +326,14 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
     if (solution.taskType === "hardware_assembly") {
       return (
         <div className="w-full h-full min-h-[520px]">
-          <HardwareAssemblyWorkbench />
+          <HardwareAssemblyWorkbench
+            parts={solution.parts || []}
+            slots={solution.slots || []}
+            onPartsChange={onPartsChange}
+            onSelectPart={onSelectPart}
+            selectedPartId={selectedPartId}
+            practicalTitle={solution.summary}
+          />
         </div>
       );
     }
