@@ -109,32 +109,130 @@ export const AdesuaStudio: React.FC = () => {
   const getSavedPracticalKey = (value: DipaPracticalSolution) =>
     `adesua:studio:editable-practical:v1:${value.query.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").slice(0, 100)}`;
 
-  const saveEditablePractical = () => {
+  const getSavedPracticalDocId = (value: DipaPracticalSolution) => {
+    const slug = value.query.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").slice(0, 45);
+    return `prac_${slug}`.replace(/[^a-zA-Z0-9_-]/g, "");
+  };
+
+  const saveEditablePractical = async () => {
     if (!solution) return;
+    const key = getSavedPracticalKey(solution);
+    const docId = getSavedPracticalDocId(solution);
+    const payload = {
+      version: 1,
+      savedAt: new Date().toISOString(),
+      query: solution.query,
+      summary: solution.summary,
+      solution,
+    };
+
+    let localOk = false;
     try {
-      localStorage.setItem(getSavedPracticalKey(solution), JSON.stringify({ version: 1, savedAt: new Date().toISOString(), solution }));
-      toast.success("Practical properties and instructions saved on this device.");
-    } catch {
-      toast.error("Could not save this practical in browser storage.");
+      localStorage.setItem(key, JSON.stringify(payload));
+      localOk = true;
+    } catch (e) {
+      console.warn("Local storage write notice for practical:", e);
+    }
+
+    let remoteOk = false;
+    try {
+      const docData = {
+        query: solution.query,
+        summary: solution.summary,
+        solution_json: JSON.stringify(solution),
+        updated_at: new Date().toISOString(),
+      };
+      await import("@/lib/appwriteServer").then(({ appwriteUpsertDocument }) =>
+        appwriteUpsertDocument("practicals", docId, docData)
+      );
+      remoteOk = true;
+    } catch (e) {
+      try {
+        const { appwrite } = await import("@/lib/appwrite");
+        const existing = await appwrite.getDocument("practicals", docId);
+        if (existing) {
+          await appwrite.updateDocument("practicals", docId, {
+            query: solution.query,
+            summary: solution.summary,
+            solution_json: JSON.stringify(solution),
+            updated_at: new Date().toISOString(),
+          });
+        } else {
+          await appwrite.createDocument("practicals", {
+            query: solution.query,
+            summary: solution.summary,
+            solution_json: JSON.stringify(solution),
+            updated_at: new Date().toISOString(),
+          }, docId);
+        }
+        remoteOk = true;
+      } catch (clientErr) {
+        console.warn("Remote Appwrite save for practical notice:", clientErr);
+      }
+    }
+
+    if (remoteOk && localOk) {
+      toast.success("Practical saved to Appwrite cloud backend & browser storage.");
+    } else if (remoteOk) {
+      toast.success("Practical saved to Appwrite backend storage.");
+    } else if (localOk) {
+      toast.success("Practical saved to browser storage (Appwrite backend offline).");
+    } else {
+      toast.error("Could not save this practical.");
     }
   };
 
-  const loadSavedPractical = () => {
+  const loadSavedPractical = async () => {
     if (!solution) return;
+    const key = getSavedPracticalKey(solution);
+    const docId = getSavedPracticalDocId(solution);
+    let loadedSolution: DipaPracticalSolution | null = null;
+    let sourceLabel = "";
+
+    // 1. Try Appwrite backend first
     try {
-      const saved = localStorage.getItem(getSavedPracticalKey(solution));
-      if (!saved) {
-        toast.info("No saved property version was found for this practical on this device.");
-        return;
+      const { appwrite } = await import("@/lib/appwrite");
+      const doc: any = await appwrite.getDocument("practicals", docId);
+      if (doc && (doc.solution_json || doc.solution)) {
+        const rawJson = doc.solution_json || (typeof doc.solution === "string" ? doc.solution : JSON.stringify(doc.solution));
+        const parsedSol = typeof rawJson === "string" ? JSON.parse(rawJson) : rawJson;
+        if (parsedSol && parsedSol.query && parsedSol.labeledVisual) {
+          loadedSolution = parsedSol;
+          sourceLabel = "Appwrite backend storage";
+        }
       }
-      const parsed = JSON.parse(saved) as { solution?: DipaPracticalSolution };
-      if (!parsed.solution?.query || !parsed.solution.labeledVisual) throw new Error("Invalid saved practical");
+    } catch (e) {
+      console.warn("Appwrite practical fetch notice:", e);
+    }
+
+    // 2. Fall back to localStorage if remote not available
+    if (!loadedSolution) {
+      try {
+        const saved = localStorage.getItem(key);
+        if (saved) {
+          const parsed = JSON.parse(saved) as { solution?: DipaPracticalSolution };
+          if (parsed.solution?.query && parsed.solution.labeledVisual) {
+            loadedSolution = parsed.solution;
+            sourceLabel = "browser storage";
+          }
+        }
+      } catch (e) {
+        console.warn("Local practical fetch notice:", e);
+      }
+    }
+
+    if (!loadedSolution) {
+      toast.info("No saved property version was found for this practical in Appwrite backend or browser storage.");
+      return;
+    }
+
+    try {
       solutionUndoStack.current.push(cloneSolution(solution));
       solutionRedoStack.current = [];
-      setSolution(parsed.solution);
-      setSelectedPart((current) => current ? parsed.solution!.parts.find((part) => part.id === current.id) || null : null);
+      setSolution(loadedSolution);
+      setSelectedPart((current) => current ? loadedSolution!.parts.find((part) => part.id === current.id) || null : null);
       setHistoryRevision((revision) => revision + 1);
-      toast.success("Saved practical properties restored.");
+      toast.success(`Saved practical properties restored from ${sourceLabel}.`);
     } catch {
       toast.error("The saved practical could not be restored. The current working copy was kept.");
     }
@@ -468,7 +566,7 @@ export const AdesuaStudio: React.FC = () => {
           isLightMode ? "text-slate-900" : "text-stone-100"
         } ${
           isFullscreen
-            ? "fixed inset-0 z-[99999] bg-[#07090E] w-screen h-screen flex flex-col overflow-hidden"
+            ? "fixed inset-0 z-[50] bg-[#07090E] w-screen h-screen flex flex-col overflow-hidden"
             : "flex flex-col h-[calc(100vh-5.5rem)] min-h-[680px] bg-[#07090E] rounded-2xl border border-stone-800/80 shadow-2xl overflow-hidden"
         }`}
       >
