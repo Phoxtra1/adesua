@@ -99,6 +99,9 @@ export default function BookReader() {
   const [epubData, setEpubData] = useState<ArrayBuffer | null>(null);
   const [epubError, setEpubError] = useState<string | null>(null);
   const [epubLoading, setEpubLoading] = useState(false);
+  // Text rendered by the EPUB reader, used by the audio player so uploaded
+  // books can be listened to even when their content is not stored in book.raw.
+  const [readerText, setReaderText] = useState("");
 
   // Typography & Theme Controls
   const [fontSize, setFontSize] = useState(100); // 100%
@@ -499,7 +502,7 @@ export default function BookReader() {
               title={currentLesson ? `${currentLesson.title}` : book.title}
               subtitle={currentLesson ? `Chapter ${activeChapterIdx + 1} · ${book.title}` : book.author || "Audiobook"}
               category={book.category}
-              text={currentLesson ? currentLesson.body : (book.raw || book.description || book.title)}
+              text={currentLesson?.body || (viewMode === "epub" ? readerText : "") || book.raw || book.description || book.title}
               variant="amber"
               size="sm"
               className="w-full justify-start text-xs"
@@ -552,6 +555,21 @@ export default function BookReader() {
                     getRendition={(rendition) => {
                       renditionRef.current = rendition;
                       rendition.themes.fontSize(`${fontSize}%`);
+                      const captureRenderedText = () => {
+                        try {
+                          const contents = rendition.getContents?.() || [];
+                          const text = contents
+                            .map((content: any) => content?.document?.body?.innerText || "")
+                            .filter(Boolean)
+                            .join("\\n\\n")
+                            .trim();
+                          if (text) setReaderText(text);
+                        } catch {
+                          // The EPUB may still be rendering; the next render event retries.
+                        }
+                      };
+                      rendition.on("rendered", captureRenderedText);
+                      rendition.on("relocated", captureRenderedText);
                     }}
                   />
                 )}
