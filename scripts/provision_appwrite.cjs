@@ -70,12 +70,14 @@ async function safeCreateDatabase() {
 }
 
 async function safeCreateBucket(bucketId, name, permissions, fileSecurity = false) {
+  const maximumFileSize = 200 * 1024 * 1024;
   try {
     const existing = await storage.getBucket(bucketId);
     const samePermissions =
       JSON.stringify([...(existing.permissions || [])].sort()) === JSON.stringify([...permissions].sort());
-    if (existing.name !== name || existing.fileSecurity !== fileSecurity || !samePermissions) {
-      await storage.updateBucket(bucketId, name, permissions, fileSecurity);
+    if (existing.name !== name || existing.fileSecurity !== fileSecurity || !samePermissions ||
+        Number(existing.maximumFileSize) < maximumFileSize) {
+      await storage.updateBucket(bucketId, name, permissions, fileSecurity, existing.enabled, maximumFileSize);
       console.log(`Bucket '${bucketId}' permissions/settings updated.`);
     } else {
       console.log(`Bucket '${bucketId}' already exists with expected settings.`);
@@ -84,7 +86,7 @@ async function safeCreateBucket(bucketId, name, permissions, fileSecurity = fals
     if (err.code === 404) {
       console.log(`Creating bucket '${bucketId}'...`);
       try {
-        await storage.createBucket(bucketId, name, permissions, fileSecurity);
+        await storage.createBucket(bucketId, name, permissions, fileSecurity, true, maximumFileSize);
         console.log(`Bucket '${bucketId}' created.`);
       } catch (bErr) {
         console.warn(`Warning creating bucket '${bucketId}':`, bErr.message);
