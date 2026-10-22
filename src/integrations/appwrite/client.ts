@@ -9,4 +9,8 @@ export const appwrite = {
   databaseId: APPWRITE_DATABASE_ID,
 };
 
+// Explicit write-capable Appwrite client for features that persist and sync live data.
+// This is the same self-hosted Appwrite client, not a separate backend.
+export const writeClient = appwrite;
+
 export default appwrite;
