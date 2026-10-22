@@ -209,6 +209,9 @@ export default function UserLibrary() {
                   <img
                     src={coverUrl}
                     alt={b.title || "Book Cover"}
+                    onError={(e) => {
+                      (e.target as HTMLElement).style.display = "none";
+                    }}
                     className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent pointer-events-none" />
