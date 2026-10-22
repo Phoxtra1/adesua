@@ -870,6 +870,15 @@ async function main() {
       ]
     },
     {
+      id: 'examiner_capture_sessions',
+      name: 'Examiner Capture Sessions',
+      attrs: [
+        { type: 'str', key: 'session_id', size: 255 },
+        { type: 'text', key: 'data_json' },
+        { type: 'str', key: 'updated_at', size: 255 }
+      ]
+    },
+    {
       id: 'examiner_submissions',
       name: 'Examiner Submissions',
       attrs: [
