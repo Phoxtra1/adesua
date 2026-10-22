@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useApp, uid, now } from "@/lib/store";
-import { appwrite, ID } from "@/lib/appwrite";
+import { uploadAdminStorageFile } from "@/lib/adminStorageUpload";
 import { AdminLayout } from "./AdminLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -191,8 +191,8 @@ export default function AdminMaterials() {
     try {
       // The reader can only open a file that truly reached storage, so a failed
       // upload must surface as a failure instead of a false success.
-      const uploadedDoc = await appwrite.uploadFile("materials", file, ID.unique());
-      const publicUrl = appwrite.getFileViewUrl("materials", uploadedDoc.$id);
+      const uploadedDoc = await uploadAdminStorageFile("materials", file);
+      const publicUrl = uploadedDoc.url;
       if (!publicUrl) throw new Error("Storage did not return a readable link for this file.");
 
       // Storage links carry no file extension. Keeping the original name on the
