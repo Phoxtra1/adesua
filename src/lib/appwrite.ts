@@ -148,9 +148,14 @@ export const appwrite = {
     return `${host.endpoint}/storage/buckets/${bucketId}/files/${encodedId}/view?project=${host.projectId}`;
   },
 
-  async uploadFile(bucketId: string, file: File, fileId: string = ID.unique()) {
+  async uploadFile(
+    bucketId: string,
+    file: File,
+    fileId: string = ID.unique(),
+    permissions?: string[],
+  ) {
     const currentStorage = getActiveStorage();
-    return await currentStorage.createFile(bucketId, fileId, file);
+    return await currentStorage.createFile(bucketId, fileId, file, permissions);
   }
 };
 
