@@ -36,16 +36,28 @@ export function BookForm({
     if (editBook) {
       setTitle(editBook.title || "");
       setAuthor(editBook.author || "");
-      setCategory(editBook.category || "Novels");
+      setCategory(editBook.category || "General Book");
       setPrice(String(editBook.price || 0));
       setDescription(editBook.description || "");
       setCoverUrl(editBook.cover || "");
-      setFileUrl(editBook.externalUrl || editBook.fileName || "");
-      setFileName(editBook.fileName || "");
+      const extUrl = editBook.externalUrl || (editBook.fileName && editBook.fileName.startsWith("http") ? editBook.fileName : "") || "";
+      setFileUrl(extUrl);
+
+      // Derive clean human-readable filename for display and format resolution
+      let derivedName = editBook.fileName || "";
+      if (derivedName.includes("name=")) {
+        try {
+          derivedName = decodeURIComponent(derivedName.split("name=")[1].split("&")[0]);
+        } catch {}
+      } else if (derivedName.startsWith("http")) {
+        const urlParts = derivedName.split("/");
+        derivedName = urlParts[urlParts.length - 1].split("?")[0] || derivedName;
+      }
+      setFileName(derivedName);
     } else {
       setTitle("");
       setAuthor("");
-      setCategory("Novels");
+      setCategory("General Book");
       setPrice("0");
       setDescription("");
       setCoverUrl("");
@@ -75,7 +87,7 @@ export function BookForm({
         toast.success(`Cover "${file.name}" uploaded successfully.`);
       } else {
         setFileUrl(namedUrl);
-        setFileName(namedUrl);
+        setFileName(file.name);
         toast.success(`"${file.name}" uploaded and ready to read.`);
       }
     } catch (err: any) {
@@ -101,7 +113,7 @@ export function BookForm({
         category,
         description: description.trim(),
         cover: coverUrl.trim() || undefined,
-        fileName: fileName || fileUrl || undefined,
+        fileName: fileName.trim() || fileUrl.trim() || undefined,
         externalUrl: fileUrl.trim() || undefined,
         kind: category === "External Book" ? "external" : "third_party",
         level: "General",

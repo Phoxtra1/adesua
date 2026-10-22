@@ -2067,8 +2067,23 @@ export const useApp = create<State>()((set, get) => ({
         return !Number.isNaN(created) && created >= weekAgo;
       }).length;
 
-      const resolvedBooks = booksRes.documents
-        ? booksRes.documents.map(toBook).filter((b) => !deletedIds.has(b.id))
+      let booksReadDocs = booksRes.documents;
+      if (!booksReadDocs || booksRes.error || booksReadDocs.length === 0) {
+        try {
+          const bridgeResult = await callAdminFn<{ documents?: Row[] }>("appwrite-admin", {
+            action: "list_documents",
+            collection: "books",
+          });
+          if (Array.isArray(bridgeResult?.documents) && bridgeResult.documents.length > 0) {
+            booksReadDocs = bridgeResult.documents;
+          }
+        } catch (bridgeError) {
+          console.warn("Privileged book catalog admin fallback failed:", bridgeError);
+        }
+      }
+
+      const resolvedBooks = booksReadDocs
+        ? booksReadDocs.map(toBook).filter((b) => !deletedIds.has(b.id))
         : snapNow.books;
       const totalBooks = resolvedBooks.length;
       const publishedCount = (list: any[] | undefined) =>
