@@ -77,44 +77,30 @@ async function uploadToAppwrite(
   bucket: string,
   fileId: string,
   file: File,
+  totalSize: number,
+  start: number,
+  chunkNumber: number,
 ) {
   const url = `${endpoint}/storage/buckets/${encodeURIComponent(bucket)}/files`;
   const headers = { "X-Appwrite-Project": project, "X-Appwrite-Key": apiKey };
-  let lastPayload: any = null;
+  const endExclusive = start + file.size;
+  const form = new FormData();
+  form.append("fileId", fileId);
+  form.append("file", file, file.name);
+  if (chunkNumber === 0) form.append("permissions[]", 'read("any")');
 
-  if (file.size <= CHUNK_SIZE) {
-    const form = new FormData();
-    form.append("fileId", fileId);
-    form.append("file", file, file.name);
-    form.append("permissions[]", 'read("any")');
-    const result = await appwriteRequest(url, headers, { method: "POST", body: form });
-    if (!result.response.ok) throw new Error(`Appwrite Storage rejected the file (${result.response.status}): ${result.message}`);
-    return result.payload;
+  const requestHeaders: Record<string, string> = { ...headers };
+  if (totalSize > CHUNK_SIZE) {
+    requestHeaders["X-Appwrite-ID"] = fileId;
+    requestHeaders["X-Appwrite-Chunk-Number"] = String(chunkNumber);
+    requestHeaders["Content-Range"] = `bytes ${start}-${endExclusive - 1}/${totalSize}`;
   }
 
-  for (let start = 0, chunkNumber = 0; start < file.size; start += CHUNK_SIZE, chunkNumber += 1) {
-    const endExclusive = Math.min(start + CHUNK_SIZE, file.size);
-    const end = endExclusive - 1;
-    const chunk = file.slice(start, endExclusive, file.type || "application/octet-stream");
-    const form = new FormData();
-    form.append("fileId", fileId);
-    form.append("file", chunk, file.name);
-    if (chunkNumber === 0) form.append("permissions[]", 'read("any")');
-
-    const result = await appwriteRequest(url, {
-      ...headers,
-      "X-Appwrite-ID": fileId,
-      "X-Appwrite-Chunk-Number": String(chunkNumber),
-      "Content-Range": `bytes ${start}-${end}/${file.size}`,
-    }, { method: "POST", body: form });
-
-    if (!result.response.ok) {
-      throw new Error(`Appwrite Storage rejected chunk ${chunkNumber + 1} (${result.response.status}): ${result.message}`);
-    }
-    lastPayload = result.payload;
+  const result = await appwriteRequest(url, requestHeaders, { method: "POST", body: form });
+  if (!result.response.ok) {
+    throw new Error(`Appwrite Storage rejected chunk ${chunkNumber + 1} (${result.response.status}): ${result.message}`);
   }
-
-  return lastPayload;
+  return result.payload;
 }
 
 Deno.serve(async (req) => {
@@ -133,23 +119,39 @@ Deno.serve(async (req) => {
     const fileId = String(incoming.get("fileId") ?? "").trim();
     const jwt = String(incoming.get("appwriteJwt") ?? "");
     const file = incoming.get("file");
+    const totalSize = Number(incoming.get("totalSize") ?? (file instanceof File ? file.size : 0));
+    const start = Number(incoming.get("start") ?? 0);
+    const chunkNumber = Number(incoming.get("chunkNumber") ?? 0);
 
     if (action !== "upload_appwrite") return json({ error: "Invalid storage action." }, 400);
     if (!BUCKETS.has(bucket)) return json({ error: "Invalid storage bucket." }, 400);
     if (!fileId || fileId.length > 36 || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(fileId)) {
       return json({ error: "Invalid file ID." }, 400);
     }
-    if (!(file instanceof File) || file.size <= 0) return json({ error: "Choose a non-empty file." }, 400);
-    if (file.size > MAX_FILE_SIZE) return json({ error: "Files must be 200 MB or smaller." }, 413);
+    if (!(file instanceof File) || file.size <= 0) return json({ error: "Choose a non-empty file chunk." }, 400);
+    if (!Number.isSafeInteger(totalSize) || totalSize < file.size || totalSize > MAX_FILE_SIZE) {
+      return json({ error: "Files must be 200 MB or smaller." }, 413);
+    }
+    if (!Number.isSafeInteger(start) || start < 0 || start + file.size > totalSize ||
+        !Number.isSafeInteger(chunkNumber) || chunkNumber < 0) {
+      return json({ error: "Invalid upload chunk range." }, 400);
+    }
+    if ((totalSize <= CHUNK_SIZE && (start !== 0 || file.size !== totalSize || chunkNumber !== 0)) ||
+        (totalSize > CHUNK_SIZE && (file.size > CHUNK_SIZE || start !== chunkNumber * CHUNK_SIZE))) {
+      return json({ error: "Upload chunk sequence is invalid." }, 400);
+    }
 
     const { endpoint, project, apiKey } = appwriteHeaders();
     const admin = await verifyAdmin(jwt, endpoint, project, apiKey);
-    const stored = await uploadToAppwrite(endpoint, project, apiKey, bucket, fileId, file);
+    const stored = await uploadToAppwrite(endpoint, project, apiKey, bucket, fileId, file, totalSize, start, chunkNumber);
+    if (start + file.size < totalSize) {
+      return json({ ok: true, $id: fileId, bucketId: bucket, uploadedBytes: start + file.size, totalSize });
+    }
     if (!stored?.$id) throw new Error("Appwrite completed without returning a file ID.");
 
     const url = `${endpoint}/storage/buckets/${encodeURIComponent(bucket)}/files/${encodeURIComponent(stored.$id)}/view?project=${encodeURIComponent(project)}`;
-    console.log(`Admin ${admin.userId} uploaded ${bucket}/${stored.$id} (${file.size} bytes)`);
-    return json({ $id: stored.$id, bucketId: bucket, name: stored.name || file.name, size: stored.sizeOriginal ?? file.size, url });
+    console.log(`Admin ${admin.userId} uploaded ${bucket}/${stored.$id} (${totalSize} bytes)`);
+    return json({ $id: stored.$id, bucketId: bucket, name: stored.name || file.name, size: stored.sizeOriginal ?? totalSize, url });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Unexpected storage upload failure.";
     console.error("Admin Appwrite upload failed:", message);
