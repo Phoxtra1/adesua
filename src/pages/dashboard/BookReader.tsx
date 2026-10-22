@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ReactReader } from "react-reader";
+import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { useApp } from "@/lib/store";
 import { appwrite } from "@/lib/appwrite";
 import UserLayout from "@/pages/dashboard/UserLayout";
@@ -102,6 +103,7 @@ export default function BookReader() {
   // Text rendered by the EPUB reader, used by the audio player so uploaded
   // books can be listened to even when their content is not stored in book.raw.
   const [readerText, setReaderText] = useState("");
+  const [readerTextLoading, setReaderTextLoading] = useState(false);
 
   // Typography & Theme Controls
   const [fontSize, setFontSize] = useState(100); // 100%
@@ -158,6 +160,65 @@ export default function BookReader() {
       setViewMode("native");
     }
   }, [isEpub, isOfficeDoc, isValidHttpUrl, book]);
+
+  /**
+   * Extract selectable text from uploaded PDFs so Dipa Voice reads the document
+   * itself rather than only its description. Scanned image-only PDFs naturally
+   * have no text layer and fall back to the book metadata below.
+   */
+  useEffect(() => {
+    let cancelled = false;
+    if (!isPdf || !isValidHttpUrl || !documentUrl) {
+      if (!isPdf) setReaderTextLoading(false);
+      return;
+    }
+
+    setReaderText("");
+    setReaderTextLoading(true);
+    let pdfDocument: any = null;
+    void (async () => {
+      try {
+        const response = await fetch(documentUrl, { mode: "cors" });
+        if (!response.ok) throw new Error(`Server responded ${response.status}`);
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+        pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+        const loadingTask = pdfjs.getDocument({ data: bytes });
+        pdfDocument = await loadingTask.promise;
+        const pages: string[] = [];
+
+        for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber += 1) {
+          if (cancelled) return;
+          const page = await pdfDocument.getPage(pageNumber);
+          const pageContent = await page.getTextContent();
+          const pageText = pageContent.items
+            .map((item: any) => typeof item?.str === "string" ? item.str : "")
+            .filter(Boolean)
+            .join(" ")
+            .trim();
+          if (pageText) pages.push(pageText);
+          page.cleanup?.();
+        }
+
+        if (!cancelled) setReaderText(pages.join("\n\n").trim());
+      } catch (err: any) {
+        if (!cancelled) {
+          console.warn("Could not extract PDF text for Dipa Voice:", err?.message || err);
+          setReaderText("");
+        }
+      } finally {
+        if (pdfDocument) {
+          try { await pdfDocument.destroy(); } catch { /* ignore cleanup errors */ }
+        }
+        if (!cancelled) setReaderTextLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      if (pdfDocument) void pdfDocument.destroy().catch(() => {});
+    };
+  }, [isPdf, isValidHttpUrl, documentUrl]);
 
   /**
    * EPUB files are fetched as raw data. Passing the storage link straight to
@@ -498,11 +559,11 @@ export default function BookReader() {
               Audiobook & Assistant
             </p>
             <ListenButton
-              contentId={currentLesson ? `book_${book.id}_ch${activeChapterIdx}` : `book_${book.id}`}
+              contentId={currentLesson ? `book_${book.id}_ch${activeChapterIdx}` : (readerText ? `book_${book.id}_document_${viewMode}_${readerText.length}` : `book_${book.id}`)}
               title={currentLesson ? `${currentLesson.title}` : book.title}
               subtitle={currentLesson ? `Chapter ${activeChapterIdx + 1} · ${book.title}` : book.author || "Audiobook"}
               category={book.category}
-              text={currentLesson?.body || (viewMode === "epub" ? readerText : "") || book.raw || book.description || book.title}
+              text={currentLesson?.body || ((isEpub || isPdf) ? readerText : "") || book.raw || book.description || book.title}
               variant="amber"
               size="sm"
               className="w-full justify-start text-xs"
