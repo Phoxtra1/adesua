@@ -1807,6 +1807,37 @@ export const useApp = create<State>()((set, get) => ({
           appwrite.listDocuments("profiles", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
         ]);
 
+        // Some self-hosted Appwrite projects reject public collection reads even
+        // when the privileged server bridge can read the same collection. Retry
+        // the catalog read through that bridge if the direct client returns no
+        // books, so a permissions mismatch cannot silently render an empty shelf.
+        let booksReadResult = appwriteBooksRes;
+        if (!appwriteBooksRes?.error && (appwriteBooksRes?.documents ?? []).length === 0) {
+          try {
+            const bridgeResult = await callAdminFn<{ documents?: Row[] }>("appwrite-admin", {
+              action: "list_documents",
+              collection: "books",
+            });
+            if (Array.isArray(bridgeResult?.documents) && bridgeResult.documents.length > 0) {
+              booksReadResult = { documents: bridgeResult.documents };
+            }
+          } catch (bridgeError) {
+            console.warn("Privileged book catalog fallback failed:", bridgeError);
+          }
+        } else if (appwriteBooksRes?.error) {
+          try {
+            const bridgeResult = await callAdminFn<{ documents?: Row[] }>("appwrite-admin", {
+              action: "list_documents",
+              collection: "books",
+            });
+            if (Array.isArray(bridgeResult?.documents)) {
+              booksReadResult = { documents: bridgeResult.documents };
+            }
+          } catch (bridgeError) {
+            console.warn("Privileged book catalog fallback failed:", bridgeError);
+          }
+        }
+
         const prefs = readPrefs();
         const s = (appwriteSettingsRes?.documents?.[0] as any) ?? null;
         const isEditingAdmin = typeof window !== "undefined" && window.location?.pathname?.startsWith("/admin");
@@ -1829,13 +1860,13 @@ export const useApp = create<State>()((set, get) => ({
         const localSchols = readLocalScholarships();
         const localInsts = readLocalInstitutions();
 
-        const apBooksMapped = apDocsMapped(appwriteBooksRes, toBook, prev.books);
+        const apBooksMapped = apDocsMapped(booksReadResult, toBook, prev.books);
         const apCareersMapped = apDocsMapped(appwriteCareersRes, toCareer, prev.careers);
         const apOppsMapped = apDocsMapped(appwriteOppsRes, toOpportunity, prev.opportunities);
         const apScholsMapped = apDocsMapped(appwriteScholsRes, toScholarship, prev.scholarships);
         const apInstsMapped = apDocsMapped(appwriteInstsRes, toSchool, prev.institutions);
 
-        const mergedBooks = (appwriteBooksRes?.error ? prev.books : mergeByDocId(apBooksMapped, localBooks)).filter((item) => item?.id && !deletedIds.has(item.id));
+        const mergedBooks = (booksReadResult?.error ? prev.books : mergeByDocId(apBooksMapped, localBooks)).filter((item) => item?.id && !deletedIds.has(item.id));
         const mergedCareers = (appwriteCareersRes?.error ? prev.careers : mergeByDocId(apCareersMapped, localCareers)).filter((item) => item?.id && !deletedIds.has(item.id));
         const rawOpps = (appwriteOppsRes?.error ? prev.opportunities : mergeByDocId(apOppsMapped, localOpps)).filter((item) => item?.id && !deletedIds.has(item.id));
         const rawSchols = (appwriteScholsRes?.error ? prev.scholarships : mergeByDocId(apScholsMapped, localSchols)).filter((item) => item?.id && !deletedIds.has(item.id));
