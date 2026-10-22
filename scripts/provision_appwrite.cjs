@@ -182,8 +182,8 @@ async function main() {
   await safeCreateDatabase();
 
   // Buckets
-  await safeCreateBucket('covers', 'Covers', [Permission.read(Role.any())], false);
-  await safeCreateBucket('materials', 'Materials', [Permission.read(Role.users())], true);
+  await safeCreateBucket('covers', 'Covers', [Permission.read(Role.any()), Permission.create(Role.users()), Permission.update(Role.users()), Permission.delete(Role.users())], false);
+  await safeCreateBucket('materials', 'Materials', [Permission.read(Role.any()), Permission.create(Role.users()), Permission.update(Role.users()), Permission.delete(Role.users())], true);
   await safeCreateBucket('verification', 'Verification Docs', [Permission.read(Role.users())], true);
 
   // Collections schema definition
@@ -866,6 +866,15 @@ async function main() {
         { type: 'text', key: 'questions_json' },
         { type: 'text', key: 'candidates_json' },
         { type: 'str', key: 'created_at', size: 255 },
+        { type: 'str', key: 'updated_at', size: 255 }
+      ]
+    },
+    {
+      id: 'examiner_capture_sessions',
+      name: 'Examiner Capture Sessions',
+      attrs: [
+        { type: 'str', key: 'session_id', size: 255 },
+        { type: 'text', key: 'data_json' },
         { type: 'str', key: 'updated_at', size: 255 }
       ]
     },
