@@ -120,7 +120,7 @@ Deno.serve(async (req) => {
       const action = String(body.action ?? "upload_url").toLowerCase();
       const bucket = String(body.bucket ?? "covers");
       if (!LEGACY_BUCKETS.includes(bucket)) return json({ error: "invalid bucket" }, 400);
-      const rawPath = String(body.path ?? "").replace(/^\\/+/, "");
+      const rawPath = String(body.path ?? "").replace(/^\/+/, "");
       if (!rawPath || rawPath.includes("..")) return json({ error: "invalid path" }, 400);
 
       if (action === "upload_url") {
