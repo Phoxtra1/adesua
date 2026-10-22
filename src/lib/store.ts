@@ -181,7 +181,13 @@ async function persistRecord(collection: string, entity: string, id: string, row
   }
 
   if (!saved) {
-    console.warn(`[Local-First Fallback] ${entity} (${id}) persisted to local store & cache. Remote notice:`, lastErr?.message || "Function or backend unavailable");
+    const message = lastErr?.message || "Function or backend unavailable";
+    console.warn(`[Local-First Fallback] ${entity} (${id}) persisted to local store & cache. Remote notice:`, message);
+    // A locally cached book is not visible to other learners. Do not report a
+    // successful publication when the authoritative shared record was not saved.
+    if (collection === "books") {
+      throw new Error(`Book saved locally but could not be published to the shared library: ${message}`);
+    }
   }
 }
 
@@ -3011,11 +3017,9 @@ export const useApp = create<State>()((set, get) => ({
       : [b, ...current];
     set({ books: nextBooks });
     writeCache({ ...readCache(), books: nextBooks });
-    try {
-      await persistRecord("books", "book", b.id, fromBook(b));
-    } catch (e: any) {
-      console.warn("Remote book persist notice:", e?.message || String(e));
-    }
+    // Let the admin form report remote persistence failures. Local state/cache
+    // remains available for recovery, but must not be mistaken for publication.
+    await persistRecord("books", "book", b.id, fromBook(b));
   },
   removeBook: async (id) => {
     recordDeletedId(id);
