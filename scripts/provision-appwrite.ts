@@ -74,16 +74,14 @@ async function safeCreateDatabase() {
 }
 
 async function safeCreateBucket(bucketId: string, name: string, permissions: string[], fileSecurity = false) {
+  const maximumFileSize = 200 * 1024 * 1024;
   try {
     const existing = await storage.getBucket(bucketId);
-    // Existing buckets used to be left untouched, so a bucket created with
-    // read-only permissions could never be repaired by re-running provisioning.
-    // Keep file security enabled for learning materials and repair the configured
-    // bucket-level policy without granting anonymous bucket-wide write access.
     const samePermissions =
       JSON.stringify([...(existing.permissions || [])].sort()) === JSON.stringify([...permissions].sort());
-    if (existing.name !== name || existing.fileSecurity !== fileSecurity || !samePermissions) {
-      await storage.updateBucket(bucketId, name, permissions, fileSecurity);
+    if (existing.name !== name || existing.fileSecurity !== fileSecurity || !samePermissions ||
+        Number(existing.maximumFileSize) < maximumFileSize) {
+      await storage.updateBucket(bucketId, name, permissions, fileSecurity, existing.enabled, maximumFileSize);
       console.log(`Bucket '${bucketId}' permissions/settings updated.`);
     } else {
       console.log(`Bucket '${bucketId}' already exists with expected settings.`);
@@ -92,7 +90,7 @@ async function safeCreateBucket(bucketId: string, name: string, permissions: str
     if (err.code === 404) {
       console.log(`Creating bucket '${bucketId}'...`);
       try {
-        await storage.createBucket(bucketId, name, permissions, fileSecurity);
+        await storage.createBucket(bucketId, name, permissions, fileSecurity, true, maximumFileSize);
         console.log(`Bucket '${bucketId}' created.`);
       } catch (bErr: any) {
         console.warn(`Warning creating bucket '${bucketId}':`, bErr.message);
