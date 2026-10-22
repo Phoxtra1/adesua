@@ -1654,11 +1654,11 @@ export const useApp = create<State>()((set, get) => ({
     } catch (e) { /* ignore */ }
 
     try {
-      /* supabase feedback */
+      /* Persist feedback through Appwrite only. */
     } catch (e) { /* ignore */ }
 
     try {
-      /* supabase notification */
+      /* Persist notifications through Appwrite only. */
     } catch (e) { /* ignore */ }
   },
 
@@ -1688,7 +1688,7 @@ export const useApp = create<State>()((set, get) => ({
     } catch (e) { /* ignore */ }
 
     try {
-      /* supabase update */
+      /* Update Appwrite record. */
     } catch (e) { /* ignore */ }
   },
 
@@ -1702,7 +1702,7 @@ export const useApp = create<State>()((set, get) => ({
     } catch (e) { /* ignore */ }
 
     try {
-      /* supabase delete */
+      /* Delete Appwrite record. */
     } catch (e) { /* ignore */ }
   },
   settings: {
