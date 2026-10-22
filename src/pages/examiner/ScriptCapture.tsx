@@ -267,65 +267,6 @@ export default function ScriptCapture() {
     const collectionId = "examiner_capture_sessions";
     const documentId = sessionId;
 
-    const publishRemote = async (payload: SessionDataPayload) => {
-      try {
-        const currentUser = await writeClient.account.get().catch(() => null);
-        // The session token is the pairing secret; never put page bytes in a database document.
-        const remotePages = await Promise.all(payload.pages.map(async (page) => {
-          if (!page.imageUrl?.startsWith("data:image")) return page;
-          let fileId = remoteImageIdsRef.current.get(page.id);
-          if (!fileId) {
-            const response = await fetch(page.imageUrl);
-            const blob = await response.blob();
-            const file = new File([blob], `script-${sessionId}-${page.id}.jpg`, { type: blob.type || "image/jpeg" });
-            const uploaded = await writeClient.storage.createFile(
-              "materials",
-              ID.unique(),
-              file,
-              [Permission.read(Role.any())],
-            );
-            fileId = uploaded.$id;
-            remoteImageIdsRef.current.set(page.id, fileId);
-          }
-          const url = writeClient.storage.getFileView("materials", fileId);
-          return { ...page, imageUrl: String(url) };
-        }));
-
-        const remotePayload: SessionDataPayload = { ...payload, pages: remotePages };
-        const data = {
-          session_id: sessionId,
-          data_json: JSON.stringify(remotePayload),
-          updated_at: new Date(payload.updatedAt).toISOString(),
-        };
-        try {
-          await writeClient.databases.updateDocument(databaseId, collectionId, documentId, data);
-        } catch (updateError: any) {
-          if (updateError?.code !== 404 && updateError?.type !== "document_not_found") throw updateError;
-          await writeClient.databases.createDocument(
-            databaseId,
-            collectionId,
-            documentId,
-            data,
-            [
-              Permission.read(Role.any()),
-              Permission.update(Role.any()),
-              Permission.delete(Role.any()),
-            ],
-          );
-        }
-        remoteImageIdsRef.current.clear();
-        remotePages.forEach((page) => {
-          const match = payload.pages.find((original) => original.id === page.id);
-          if (match && page.imageUrl && !page.imageUrl.startsWith("data:image")) {
-            const fileIdMatch = page.imageUrl.match(/\/files\/([^/]+)\/view/);
-            if (fileIdMatch) remoteImageIdsRef.current.set(page.id, decodeURIComponent(fileIdMatch[1]));
-          }
-        });
-      } catch (error) {
-        console.warn("[Script Capture] Appwrite session sync failed:", error);
-      }
-    };
-
     const loadRemote = async () => {
       try {
         const doc = await writeClient.databases.getDocument(databaseId, collectionId, documentId);
@@ -393,11 +334,25 @@ export default function ScriptCapture() {
   const pushRemote = async (payload: SessionDataPayload) => {
     if (!remoteReadyRef.current) return;
     try {
-      // Appwrite session documents are the cross-device source of truth.
-      const remotePayload: SessionDataPayload = {
-        ...payload,
-        pages: payload.pages.map((page) => ({ ...page })),
-      };
+      const remotePages = await Promise.all(payload.pages.map(async (page) => {
+        if (!page.imageUrl?.startsWith("data:image")) return page;
+        let fileId = remoteImageIdsRef.current.get(page.id);
+        if (!fileId) {
+          const response = await fetch(page.imageUrl);
+          const blob = await response.blob();
+          const file = new File([blob], `script-${sessionId}-${page.id}.jpg`, { type: blob.type || "image/jpeg" });
+          const uploaded = await writeClient.storage.createFile(
+            "materials",
+            ID.unique(),
+            file,
+            [Permission.read(Role.any())],
+          );
+          fileId = uploaded.$id;
+          remoteImageIdsRef.current.set(page.id, fileId);
+        }
+        return { ...page, imageUrl: String(writeClient.storage.getFileView("materials", fileId)) };
+      }));
+      const remotePayload: SessionDataPayload = { ...payload, pages: remotePages };
       const data = {
         session_id: sessionId,
         data_json: JSON.stringify(remotePayload),
@@ -422,6 +377,7 @@ export default function ScriptCapture() {
       }
     } catch (error) {
       console.warn("[Script Capture] Appwrite sync failed:", error);
+      setFeedbackMsg({ type: "error", text: "Could not sync this capture to Appwrite. Check your Appwrite session and storage permissions." });
     }
   };
 
