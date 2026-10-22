@@ -944,19 +944,21 @@ function fromBook(b: Book): Row {
     cover_url: b.cover ?? null,
     file_path: b.fileName ?? null,
     external_url: b.externalUrl ?? null,
-    lessons: b.lessons ?? [],
+    lessons_json: JSON.stringify(b.lessons ?? []),
     dipa_notes: b.dipaNotes ?? null,
     custom_apply_solve: b.customApplySolve ?? null,
     custom_reflection: b.customReflection ?? null,
     custom_leadership_scenario: b.customLeadershipScenario ?? null,
     access: b.access,
     status: b.status,
-    versions: b.versions ?? [],
+    versions_json: JSON.stringify(b.versions ?? []),
+    created_at: b.createdAt ?? new Date().toISOString(),
+    updated_at: b.updatedAt ?? new Date().toISOString(),
   };
 
-  if (b.lessonSource) row.lesson_source = b.lessonSource;
-  if (b.sourceSections) row.source_sections = b.sourceSections;
-  if (b.manifest) row.manifest = b.manifest;
+  if (b.lessonSource) row.lesson_source_json = JSON.stringify(b.lessonSource);
+  if (b.sourceSections) row.source_sections_json = JSON.stringify(b.sourceSections);
+  if (b.manifest) row.manifest_json = JSON.stringify(b.manifest);
 
   return row;
 }
