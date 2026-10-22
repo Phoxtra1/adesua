@@ -1,6 +1,7 @@
-import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { json, preflight, readBody, serviceClient, corsHeaders } from "../_shared/admin.ts";
 
 const BUCKETS = new Set(["covers", "materials"]);
+const LEGACY_BUCKETS = ["covers", "materials", "verification", "avatars", "portfolio", "institution-branding"];
 const CHUNK_SIZE = 5 * 1024 * 1024;
 const MAX_FILE_SIZE = 200 * 1024 * 1024;
 
@@ -104,13 +105,41 @@ async function uploadToAppwrite(
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const pre = preflight(req);
+  if (pre) return pre;
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
 
   try {
     const contentType = req.headers.get("content-type") ?? "";
     if (!contentType.toLowerCase().includes("multipart/form-data")) {
-      return json({ error: "Upload must use multipart/form-data." }, 400);
+      // Preserve the existing signed URL and delete actions used by other
+      // storage consumers. Only the new upload_appwrite action uses the
+      // Appwrite-admin upload path below.
+      const admin = serviceClient();
+      const body = await readBody<Record<string, unknown>>(req);
+      const action = String(body.action ?? "upload_url").toLowerCase();
+      const bucket = String(body.bucket ?? "covers");
+      if (!LEGACY_BUCKETS.includes(bucket)) return json({ error: "invalid bucket" }, 400);
+      const rawPath = String(body.path ?? "").replace(/^\\/+/, "");
+      if (!rawPath || rawPath.includes("..")) return json({ error: "invalid path" }, 400);
+
+      if (action === "upload_url") {
+        const { data, error } = await admin.storage.from(bucket).createSignedUploadUrl(rawPath);
+        if (error) return json({ error: error.message }, 400);
+        return json({ ok: true, bucket, path: rawPath, signedUrl: data.signedUrl, token: data.token });
+      }
+      if (action === "read_url") {
+        const expiresIn = Number(body.expires_in ?? 60 * 60 * 24 * 365);
+        const { data, error } = await admin.storage.from(bucket).createSignedUrl(rawPath, expiresIn);
+        if (error) return json({ error: error.message }, 400);
+        return json({ ok: true, bucket, path: rawPath, url: data.signedUrl });
+      }
+      if (action === "delete") {
+        const { error } = await admin.storage.from(bucket).remove([rawPath]);
+        if (error) return json({ error: error.message }, 400);
+        return json({ ok: true, deleted: rawPath });
+      }
+      return json({ error: "invalid action" }, 400);
     }
 
     const incoming = await req.formData();
