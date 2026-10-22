@@ -43,7 +43,6 @@ export async function uploadAdminStorageFile(
 
   const chunkCount = Math.ceil(file.size / CHUNK_SIZE);
   const fileId = ID.unique();
-  let uploaded: AdminStorageUpload | null = null;
   for (let chunkNumber = 0; chunkNumber < chunkCount; chunkNumber += 1) {
     const start = chunkNumber * CHUNK_SIZE;
     const end = Math.min(start + CHUNK_SIZE, file.size);
@@ -75,7 +74,6 @@ export async function uploadAdminStorageFile(
     if (data?.error) throw new Error(String(data.error));
     if (chunkNumber < chunkCount - 1) {
       if (!data?.ok) throw new Error("Storage did not confirm the uploaded file chunk.");
-      uploaded = { $id: data.$id, bucketId: bucket, name: file.name, url: "" };
     } else {
       if (!data?.$id || !data?.url) {
         throw new Error("Storage did not return a usable file ID and reading URL.");
