@@ -2549,6 +2549,36 @@ export const useApp = create<State>()((set, get) => ({
       useDipaVoice.getState().stop();
     } catch (e) { /* ignore */ }
 
+    // A locally cached PIN can validate while the browser has no Appwrite
+    // session. Re-establish the real Appwrite identity session after successful
+    // online sign-in so storage operations and JWT-protected admin uploads work.
+    // Failure here does not invalidate the existing offline/local login path.
+    if (verified && !isOffline) {
+      try {
+        const currentAccount = await account.get();
+        const expectedEmails = new Set([foundUser.email, derivedEmail].filter(Boolean));
+        if (!expectedEmails.has(currentAccount.email)) {
+          await account.deleteSession("current").catch(() => {});
+          throw new Error("Existing Appwrite session belongs to another account.");
+        }
+      } catch {
+        const email = foundUser.email || derivedEmail;
+        let sessionCreated = false;
+        for (const password of [`PIN_${pin}`, pin]) {
+          try {
+            await account.createEmailPasswordSession(email, password);
+            sessionCreated = true;
+            break;
+          } catch {
+            // Try the legacy PIN format next.
+          }
+        }
+        if (!sessionCreated) {
+          console.warn("Appwrite identity session could not be restored during sign-in.");
+        }
+      }
+    }
+
     const userId = foundUser.id;
     const nextUsers = mergeUsers([{ ...foundUser, online: true }], get().users);
     writeLastUserId(userId);
