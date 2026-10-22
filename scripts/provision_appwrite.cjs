@@ -71,8 +71,15 @@ async function safeCreateDatabase() {
 
 async function safeCreateBucket(bucketId, name, permissions, fileSecurity = false) {
   try {
-    await storage.getBucket(bucketId);
-    console.log(`Bucket '${bucketId}' already exists.`);
+    const existing = await storage.getBucket(bucketId);
+    const samePermissions =
+      JSON.stringify([...(existing.permissions || [])].sort()) === JSON.stringify([...permissions].sort());
+    if (existing.name !== name || existing.fileSecurity !== fileSecurity || !samePermissions) {
+      await storage.updateBucket(bucketId, name, permissions, fileSecurity);
+      console.log(`Bucket '${bucketId}' permissions/settings updated.`);
+    } else {
+      console.log(`Bucket '${bucketId}' already exists with expected settings.`);
+    }
   } catch (err) {
     if (err.code === 404) {
       console.log(`Creating bucket '${bucketId}'...`);
@@ -83,7 +90,7 @@ async function safeCreateBucket(bucketId, name, permissions, fileSecurity = fals
         console.warn(`Warning creating bucket '${bucketId}':`, bErr.message);
       }
     } else {
-      console.warn(`Error checking bucket '${bucketId}':`, err.message);
+      console.warn(`Error checking/updating bucket '${bucketId}':`, err.message);
     }
   }
 }
