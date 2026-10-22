@@ -2923,7 +2923,7 @@ export const useApp = create<State>()((set, get) => ({
       console.warn("Appwrite user deletion error:", e);
     }
 
-    // 3. Delete from Supabase profiles table
+    // 3. Delete the profile document from Appwrite
     try {
       if (targetUser?.id) {
         /* delete profile */
