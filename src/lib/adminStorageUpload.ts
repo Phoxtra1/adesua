@@ -42,6 +42,7 @@ export async function uploadAdminStorageFile(
   }
 
   const chunkCount = Math.ceil(file.size / CHUNK_SIZE);
+  const fileId = ID.unique();
   let uploaded: AdminStorageUpload | null = null;
   for (let chunkNumber = 0; chunkNumber < chunkCount; chunkNumber += 1) {
     const start = chunkNumber * CHUNK_SIZE;
@@ -50,11 +51,7 @@ export async function uploadAdminStorageFile(
     const body = new FormData();
     body.append("action", "upload_appwrite");
     body.append("bucket", bucket);
-    body.append("fileId", chunkNumber === 0 ? ID.unique() : (uploaded as any)?.$id || "");
-    // Use one stable ID across every chunk.
-    if (chunkNumber === 0) {
-      body.set("fileId", ID.unique());
-    }
+    body.append("fileId", fileId);
     body.append("appwriteJwt", jwt);
     body.append("totalSize", String(file.size));
     body.append("start", String(start));
