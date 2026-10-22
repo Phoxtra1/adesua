@@ -1,5 +1,5 @@
-import { account } from "@/lib/appwrite";
-import { supabase } from "@/integrations/supabase/client";
+import { ID, Permission, Role } from "appwrite";
+import { appwrite } from "@/lib/appwrite";
 
 export type AdminStorageBucket = "materials" | "covers";
 
@@ -7,22 +7,23 @@ export interface AdminStorageUpload {
   $id: string;
   bucketId: string;
   name: string;
+  size: number;
   url: string;
 }
 
 /**
- * Upload through the privileged edge bridge rather than the browser's Appwrite
- * Storage permissions. Appwrite JWT proves the caller's identity; the edge
- * function verifies that identity is an admin before using its server key.
+ * All learning material bytes go straight to the configured self-hosted
+ * Appwrite Storage bucket through the Appwrite SDK. Appwrite's SDK handles
+ * chunked uploads; no second backend or storage proxy is involved.
  *
- * The file itself stays multipart/binary (not base64), and the edge bridge
- * uploads large files to Appwrite in <= 5 MiB chunks.
+ * The admin route guards access to this helper. Bucket permissions are still
+ * enforced by Appwrite, and every new book file is explicitly readable by
+ * learners because the reader opens the canonical Appwrite file-view URL.
  */
 export async function uploadAdminStorageFile(
   bucket: AdminStorageBucket,
   file: File,
 ): Promise<AdminStorageUpload> {
-  const CHUNK_SIZE = 5 * 1024 * 1024;
   const MAX_FILE_SIZE = 200 * 1024 * 1024;
   if (!file || file.size <= 0) {
     throw new Error("Choose a non-empty file to upload.");
@@ -31,55 +32,31 @@ export async function uploadAdminStorageFile(
     throw new Error("Learning materials must be 200 MB or smaller.");
   }
 
-  let jwt: string;
+  let uploaded;
   try {
-    const session = await account.createJWT();
-    jwt = session.jwt;
-  } catch {
-    throw new Error(
-      "Your Appwrite sign-in session is missing or expired. Sign out and sign in again while online, then retry the upload.",
+    uploaded = await appwrite.uploadFile(
+      bucket,
+      file,
+      ID.unique(),
+      [Permission.read(Role.any())],
     );
+  } catch (error: any) {
+    const message = error?.message || error?.response?.message;
+    if (error?.code === 401 || error?.code === 403) {
+      throw new Error("Appwrite denied this upload. Sign in with an active account and confirm the materials bucket has authenticated create/update permissions.");
+    }
+    throw new Error(message || "Appwrite Storage could not save this file.");
   }
 
-  const chunkCount = Math.ceil(file.size / CHUNK_SIZE);
-  const fileId = crypto.randomUUID().replace(/-/g, "");
-  for (let chunkNumber = 0; chunkNumber < chunkCount; chunkNumber += 1) {
-    const start = chunkNumber * CHUNK_SIZE;
-    const end = Math.min(start + CHUNK_SIZE, file.size);
-    const chunk = file.slice(start, end, file.type || "application/octet-stream");
-    const body = new FormData();
-    body.append("action", "upload_appwrite");
-    body.append("bucket", bucket);
-    body.append("fileId", fileId);
-    body.append("appwriteJwt", jwt);
-    body.append("totalSize", String(file.size));
-    body.append("start", String(start));
-    body.append("chunkNumber", String(chunkNumber));
-    body.append("file", chunk, file.name);
-
-    const { data, error } = await supabase.functions.invoke<any>("admin-storage", { body });
-    if (error) {
-      let message = error.message || "The storage service rejected the upload.";
-      try {
-        const response = (error as { context?: Response }).context;
-        if (response && typeof response.json === "function") {
-          const payload = await response.json();
-          message = payload?.error || payload?.message || message;
-        }
-      } catch {
-        // Keep the function client's error when the response is not JSON.
-      }
-      throw new Error(message);
-    }
-    if (data?.error) throw new Error(String(data.error));
-    if (chunkNumber < chunkCount - 1) {
-      if (!data?.ok) throw new Error("Storage did not confirm the uploaded file chunk.");
-    } else {
-      if (!data?.$id || !data?.url) {
-        throw new Error("Storage did not return a usable file ID and reading URL.");
-      }
-      return data as AdminStorageUpload;
-    }
+  const url = appwrite.getFileViewUrl(bucket, uploaded.$id);
+  if (!url) {
+    throw new Error("Appwrite stored the file but did not return a readable file URL.");
   }
-  throw new Error("Upload ended without a completed file response.");
+  return {
+    $id: uploaded.$id,
+    bucketId: bucket,
+    name: uploaded.name || file.name,
+    size: uploaded.sizeOriginal ?? file.size,
+    url,
+  };
 }
