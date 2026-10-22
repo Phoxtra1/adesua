@@ -1,4 +1,4 @@
-import { json, preflight, readBody, serviceClient, corsHeaders } from "../_shared/admin.ts";
+import { preflight, readBody, serviceClient, corsHeaders } from "../_shared/admin.ts";
 
 const BUCKETS = new Set(["covers", "materials"]);
 const LEGACY_BUCKETS = ["covers", "materials", "verification", "avatars", "portfolio", "institution-branding"];
