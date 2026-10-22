@@ -210,6 +210,7 @@ export default function ScriptCapture() {
   const remoteUnsubscribeRef = useRef<(() => void) | null>(null);
   const sentPageIdsRef = useRef<Set<string>>(new Set());
   const remoteImageIdsRef = useRef<Map<string, string>>(new Map());
+  const remoteImageSourcesRef = useRef<Map<string, string>>(new Map());
   const pageImageCacheRef = useRef<Map<string, string>>(new Map());
   const lastPayloadRef = useRef<SessionDataPayload | null>(null);
 
@@ -337,7 +338,8 @@ export default function ScriptCapture() {
       const remotePages = await Promise.all(payload.pages.map(async (page) => {
         if (!page.imageUrl?.startsWith("data:image")) return page;
         let fileId = remoteImageIdsRef.current.get(page.id);
-        if (!fileId) {
+        const previousSource = remoteImageSourcesRef.current.get(page.id);
+        if (!fileId || previousSource !== page.imageUrl) {
           const response = await fetch(page.imageUrl);
           const blob = await response.blob();
           const file = new File([blob], `script-${sessionId}-${page.id}.jpg`, { type: blob.type || "image/jpeg" });
@@ -349,6 +351,7 @@ export default function ScriptCapture() {
           );
           fileId = uploaded.$id;
           remoteImageIdsRef.current.set(page.id, fileId);
+          remoteImageSourcesRef.current.set(page.id, page.imageUrl);
         }
         return { ...page, imageUrl: String(writeClient.storage.getFileView("materials", fileId)) };
       }));
