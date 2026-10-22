@@ -182,8 +182,8 @@ async function main() {
   await safeCreateDatabase();
 
   // Buckets
-  await safeCreateBucket('covers', 'Covers', [Permission.read(Role.any())], false);
-  await safeCreateBucket('materials', 'Materials', [Permission.read(Role.users())], true);
+  await safeCreateBucket('covers', 'Covers', [Permission.read(Role.any()), Permission.create(Role.users()), Permission.update(Role.users()), Permission.delete(Role.users())], false);
+  await safeCreateBucket('materials', 'Materials', [Permission.read(Role.any()), Permission.create(Role.users()), Permission.update(Role.users()), Permission.delete(Role.users())], true);
   await safeCreateBucket('verification', 'Verification Docs', [Permission.read(Role.users())], true);
 
   // Collections schema definition
