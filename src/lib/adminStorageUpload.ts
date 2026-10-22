@@ -1,4 +1,4 @@
-import { account, ID } from "@/lib/appwrite";
+import { account } from "@/lib/appwrite";
 import { supabase } from "@/integrations/supabase/client";
 
 export type AdminStorageBucket = "materials" | "covers";
@@ -42,7 +42,7 @@ export async function uploadAdminStorageFile(
   }
 
   const chunkCount = Math.ceil(file.size / CHUNK_SIZE);
-  const fileId = ID.unique();
+  const fileId = crypto.randomUUID().replace(/-/g, "");
   for (let chunkNumber = 0; chunkNumber < chunkCount; chunkNumber += 1) {
     const start = chunkNumber * CHUNK_SIZE;
     const end = Math.min(start + CHUNK_SIZE, file.size);
