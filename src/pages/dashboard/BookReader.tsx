@@ -559,7 +559,7 @@ export default function BookReader() {
               Audiobook & Assistant
             </p>
             <ListenButton
-              contentId={currentLesson ? `book_${book.id}_ch${activeChapterIdx}` : (readerText ? `book_${book.id}_document_${viewMode}_${readerText.length}` : `book_${book.id}`)}
+              contentId={currentLesson ? `book_${book.id}_ch${activeChapterIdx}` : (readerText ? `book_${book.id}_document_${viewMode}_${readerText.length}_${readerText.slice(0, 48)}` : `book_${book.id}`)}
               title={currentLesson ? `${currentLesson.title}` : book.title}
               subtitle={currentLesson ? `Chapter ${activeChapterIdx + 1} · ${book.title}` : book.author || "Audiobook"}
               category={book.category}
@@ -622,7 +622,7 @@ export default function BookReader() {
                           const text = contents
                             .map((content: any) => content?.document?.body?.innerText || "")
                             .filter(Boolean)
-                            .join("\\n\\n")
+                            .join("\n\n")
                             .trim();
                           if (text) setReaderText(text);
                         } catch {
@@ -631,6 +631,8 @@ export default function BookReader() {
                       };
                       rendition.on("rendered", captureRenderedText);
                       rendition.on("relocated", captureRenderedText);
+                      // Capture the current spread too; it may have rendered before listeners attached.
+                      captureRenderedText();
                     }}
                   />
                 )}
