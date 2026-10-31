@@ -41,7 +41,7 @@ export const FormulaLessonPlayer: React.FC<FormulaLessonPlayerProps> = ({ lesson
       setPlaying(false);
       return;
     }
-    const spokenLength = (stage?.explanation || "").trim().split(/\\s+/).filter(Boolean).length;
+    const spokenLength = (stage?.explanation || "").trim().split(/\s+/).filter(Boolean).length;
     timerRef.current = setTimeout(() => setStageIndex((current) => Math.min(lesson.stages.length - 1, current + 1)), Math.max(5200, spokenLength * 360) / speed);
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
