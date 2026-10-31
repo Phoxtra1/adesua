@@ -141,7 +141,7 @@ export async function generateFormulaLesson(
     "A practicalPrompt should only be supplied when a real drawing, diagram, graph or physical simulation will materially help the lesson. Write it as a direct prompt suitable for Adesua Practical Studio.",
     `Learner request: ${query}`,
     `Learner level: ${context.level}`,
-    `Selected subject context: ${context.subject}`,
+    `Selected subject context: ${context.subject} (use as a hint only; when the learner's wording clearly belongs to another subject, identify and teach the actual subject instead of forcing this filter)`,
     curatedContext ? `Existing curated Formula System information (preserve and build on it): ${JSON.stringify(curatedContext)}` : "No exact curated formula record matched; build a careful subject-specific lesson rather than fabricating a formula.",
     `Required JSON schema: ${JSON.stringify(schema)}`,
   ].join("\n\n");
