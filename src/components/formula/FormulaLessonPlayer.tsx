@@ -104,7 +104,7 @@ export const FormulaLessonPlayer: React.FC<FormulaLessonPlayerProps> = ({ lesson
           </div>
         </CardHeader>
         <CardContent className="space-y-4 p-4 md:p-5">
-          {lesson.formula && (
+          {lesson.formula && stageIndex === lesson.stages.length - 1 && (
             <div className="rounded-xl bg-slate-950 px-4 py-5 text-center text-lg md:text-2xl font-mono font-bold text-amber-300 whitespace-pre-wrap">
               {lesson.formula}
             </div>
@@ -156,7 +156,7 @@ export const FormulaLessonPlayer: React.FC<FormulaLessonPlayerProps> = ({ lesson
             </div>
             <Button variant="outline" size="sm" disabled={stageIndex >= lesson.stages.length - 1} onClick={() => moveTo(stageIndex + 1)}>Next<ChevronRight className="ml-1 h-4 w-4"/></Button>
           </div>
-          {!!lesson.symbols?.length && (
+          {stageIndex === lesson.stages.length - 1 && !!lesson.symbols?.length && (
             <div className="space-y-2 border-t pt-4">
               <h3 className="flex items-center gap-2 text-sm font-bold"><BookOpen className="h-4 w-4 text-purple-600"/>Symbols and terminology</h3>
               <div className="grid gap-2 sm:grid-cols-2">
@@ -164,13 +164,13 @@ export const FormulaLessonPlayer: React.FC<FormulaLessonPlayerProps> = ({ lesson
               </div>
             </div>
           )}
-          {!!lesson.keyPoints.length && (
+          {stageIndex === lesson.stages.length - 1 && !!lesson.keyPoints.length && (
             <div className="space-y-2 border-t pt-4">
               <h3 className="text-sm font-bold">Key points to remember</h3>
               <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed">{lesson.keyPoints.map((item, index) => <li key={index}>{item}</li>)}</ul>
             </div>
           )}
-          {!!lesson.examples.length && (
+          {stageIndex === lesson.stages.length - 1 && !!lesson.examples.length && (
             <div className="space-y-3 border-t pt-4">
               <h3 className="text-sm font-bold">Worked examples</h3>
               {lesson.examples.map((example, index) => (
@@ -185,22 +185,24 @@ export const FormulaLessonPlayer: React.FC<FormulaLessonPlayerProps> = ({ lesson
               ))}
             </div>
           )}
-          {!!lesson.practiceQuestions.length && (
+          {stageIndex === lesson.stages.length - 1 && !!lesson.practiceQuestions.length && (
             <div className="space-y-2 border-t pt-4">
               <h3 className="text-sm font-bold">Your turn</h3>
               {lesson.practiceQuestions.map((item, index) => <div key={index} className="rounded-lg border p-3"><p className="text-sm font-medium">{index + 1}. {item.question}</p><p className="mt-1 text-xs text-muted-foreground">Skill: {item.expectedSkill}</p></div>)}
             </div>
           )}
-          {lesson.practicalPrompt && (
+          {lesson.practicalPrompt && stageIndex === lesson.stages.length - 1 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 dark:border-indigo-900 dark:bg-indigo-950/20">
               <div><p className="text-sm font-bold">Continue with a visual practical</p><p className="text-xs text-muted-foreground">Open the existing Adesua Practical Studio with this lesson's drawing or simulation task.</p></div>
               <Button size="sm" onClick={() => navigate(`/dashboard/adesua-studio?${new URLSearchParams({ prompt: lesson.practicalPrompt || "", module: "universal" }).toString()}`)}><ExternalLink className="mr-1.5 h-3.5 w-3.5"/>Open Practical Studio</Button>
             </div>
           )}
-          <div className="border-t pt-4">
-            <h3 className="text-sm font-bold">Lesson summary</h3>
-            <p className="mt-2 text-sm leading-relaxed">{lesson.finalSummary}</p>
-          </div>
+          {stageIndex === lesson.stages.length - 1 && (
+            <div className="border-t pt-4">
+              <h3 className="text-sm font-bold">Lesson summary</h3>
+              <p className="mt-2 text-sm leading-relaxed">{lesson.finalSummary}</p>
+            </div>
+          )}
         </CardContent>
       </Card>
       <Card>
