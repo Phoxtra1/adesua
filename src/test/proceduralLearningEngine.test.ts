@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-const askDipaMock = vi.fn();
+const { askDipaMock } = vi.hoisted(() => ({ askDipaMock: vi.fn() }));
 vi.mock("@/services/dipaChatService", () => ({
   askDipa: (...args: unknown[]) => askDipaMock(...args),
 }));
