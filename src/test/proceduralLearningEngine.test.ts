@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-const { askDipaMock } = vi.hoisted(() => ({ askDipaMock: vi.fn() }));
+const { askDipaMock } = vi.hoisted(() => ({ askDipaMock: vi.fn<(args: Record<string, any>) => Promise<any>>() }));
 vi.mock("@/services/dipaChatService", () => ({
   askDipa: (...args: unknown[]) => askDipaMock(...args),
 }));
@@ -32,7 +32,9 @@ describe("Adesua progressive practical construction", () => {
       "Position the building footprint",
       "Add access and orientation",
     ]);
-    expect(result.scene?.objects.find((object) => object.id === "site-plot-boundary")?.description).toContain("30 m × 20 m");
+    expect(result.scene?.objects.find((object) => object.id === "site-boundary-top")?.description).toContain("north-west");
+    expect(result.scene?.objects.find((object) => object.id === "site-dimension-length")?.label).toBe("30 m");
+    expect(result.scene?.objects.find((object) => object.id === "site-dimension-width")?.label).toBe("20 m");
   });
 
   it("routes computer assembly to a guided component installation sequence with learner practice inventory", async () => {
