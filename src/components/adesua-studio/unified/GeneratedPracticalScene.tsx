@@ -473,6 +473,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
   const [constructionSpeed, setConstructionSpeed] = useState(1);
   const [constructionNarration, setConstructionNarration] = useState(false);
   const [constructionComplete, setConstructionComplete] = useState(false);
+  const [constructionPracticeMode, setConstructionPracticeMode] = useState(false);
   const constructionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const visibleConstructionObjectIds = useMemo(() => {
     if (!constructionSteps.length) return null;
@@ -1144,18 +1145,27 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
 
   const partLocations = useMemo(() => {
     const locations: Record<string, XY> = {};
+    const autoPlacedIds = new Set<string>();
+    if (!constructionPracticeMode && constructionSteps.length) {
+      constructionSteps.slice(0, constructionIndex + 1).forEach((step) => {
+        (step.partIds || []).forEach((id) => autoPlacedIds.add(id));
+      });
+    }
     for (const part of parts) {
-      // A temporary drag position must win over the last snapped slot so the
-      // component follows the pointer continuously during drag operations.
+      // Manual learner placement and drag positions always take precedence over
+      // the guided sequence's illustrative automatic placement.
       if (floatingPositions[part.id]) {
         locations[part.id] = floatingPositions[part.id];
       } else if (part.currentSlotId) {
         const target = scene.targets.find((t) => t.id === part.currentSlotId);
         if (target) locations[part.id] = { x: target.x, y: target.y };
+      } else if (autoPlacedIds.has(part.id)) {
+        const target = scene.targets.find((t) => t.id === part.correctSlotId);
+        if (target) locations[part.id] = { x: target.x, y: target.y };
       }
     }
     return locations;
-  }, [parts, scene.targets, floatingPositions]);
+  }, [parts, scene.targets, floatingPositions, constructionSteps, constructionIndex, constructionPracticeMode]);
 
   const triangleVertices = useMemo(() => {
     if (!isTriangleConstruction) return [] as Array<{ id: string; label: string; point: XY }>;
@@ -1287,7 +1297,10 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
                 </Button>
                 <Button size="sm" variant="outline" title="Next construction step" disabled={constructionIndex >= constructionSteps.length - 1} onClick={() => goToConstructionStep(constructionIndex + 1)} className="h-7 px-2 text-[10px]">Next</Button>
                 <Button size="sm" variant="outline" title="Restart construction" onClick={restartConstruction} className="h-7 w-7 px-0"><RotateCcw className="h-3 w-3"/></Button>
-                <Button size="sm" variant={constructionNarration ? "default" : "outline"} title="Toggle spoken explanation" onClick={() => setConstructionNarration((value) => !value)} className="h-7 w-7 px-0"><BookOpen className="h-3 w-3"/></Button>
+                {scene.targets.length > 0 && (
+                  <Button size="sm" variant={constructionPracticeMode ? "default" : "outline"} title={constructionPracticeMode ? "Watch the guided construction" : "Try the construction yourself"} onClick={() => { stopConstruction(); setConstructionPracticeMode((value) => !value); if (!constructionPracticeMode) { setConstructionIndex(0); setConstructionComplete(false); } }} className="h-7 px-2 text-[10px]">{constructionPracticeMode ? "Watch again" : "Practice"}</Button>
+                )}
+                <Button size="sm" variant={constructionNarration ? "default" : "outline"} title="Toggle spoken explanation" onClick={() => { const next = !constructionNarration; setConstructionNarration(next); if (next && activeConstructionStep && "speechSynthesis" in window) { window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance(activeConstructionStep.explanation)); } }} className="h-7 w-7 px-0"><BookOpen className="h-3 w-3"/></Button>
                 <select aria-label="Construction playback speed" value={constructionSpeed} onChange={(event) => setConstructionSpeed(Number(event.target.value))} className={`h-7 rounded border px-1 text-[10px] ${isLightMode ? "bg-white border-slate-300" : "bg-slate-900 border-stone-700"}`}>
                   <option value={0.5}>0.5×</option><option value={1}>1×</option><option value={1.5}>1.5×</option><option value={2}>2×</option>
                 </select>
