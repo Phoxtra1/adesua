@@ -980,7 +980,7 @@ Return ONLY valid JSON with this exact schema:
 "sceneKind": "diagram, volcano_cross_section, concept_map, assembly, experiment, or geometry",
 "objective": "one sentence",
 "instructions": ["3 to 6 learner-facing steps"],
-"objects": [{"id":"unique-id","name":"object name","shape":"circle|ellipse|rect|roundRect|triangle|polygon|line|arrow|text|volcano|mountain|layer|cube|sphere|cylinder|cone|pyramid|plant|cell","x":0,"y":0,"width":10,"height":10,"color":"#38BDF8","label":"visible label","description":"what it is","rotation":0,"depth":1}],
+"objects": [{"id":"unique-id","name":"object name","shape":"circle|ellipse|rect|roundRect|triangle|polygon|line|arrow|text|volcano|mountain|layer|cube|sphere|cylinder|cone|pyramid|plant|cell|contour|outlineRect","x":0,"y":0,"width":10,"height":10,"color":"#38BDF8","label":"visible label","description":"what it is","rotation":0,"depth":1}],
 "components": [{"id":"unique-id","name":"draggable component or label","shape":"cube|sphere|cylinder|cone|pyramid|circle|ellipse|rect|roundRect|triangle|text","category":"category","color":"#14B8A6","description":"function","targetId":"matching-target-id"}],
 "targets": [{"id":"target-id","name":"drop target","label":"label shown when correct","description":"target function","x":0,"y":0,"width":14,"height":10,"expectedPartId":"component-id"}],
 "constructionSteps": [{"id":"step-1","title":"action title","explanation":"why this operation is being done","objectIds":["object-id"],"partIds":["component-id"]}]
