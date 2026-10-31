@@ -23,8 +23,11 @@ describe("Adesua progressive practical construction", () => {
     expect(result.taskType).toBe("generated_scene");
     expect(result.scene?.constructionSteps?.map((step) => step.title)).toEqual([
       "Set the drawing scale",
-      "Draw the plot boundary",
-      "Add dimension lines",
+      "Draw the first plot boundary",
+      "Draw the eastern boundary",
+      "Draw the southern boundary",
+      "Close the plot boundary",
+      "Add dimensions",
       "Establish a clearance envelope",
       "Position the building footprint",
       "Add access and orientation",
