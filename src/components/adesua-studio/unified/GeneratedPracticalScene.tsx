@@ -191,6 +191,27 @@ function renderSceneObject(object: GeneratedSceneObject, renderMode: "2d" | "3d"
   const is3d = renderMode === "3d";
   const label = object.label || object.name;
 
+  if (shape === "contour") {
+    return (
+      <g key={object.id} transform={transform}>
+        <path
+          d={`M ${w * .5} ${h * .04} C ${w * .82} ${h * .02} ${w * 1.02} ${h * .25} ${w * .9} ${h * .52} C ${w * .84} ${h * .8} ${w * .66} ${h * .98} ${w * .48} ${h * .94} C ${w * .2} ${h * 1.02} ${w * -.03} ${h * .75} ${w * .08} ${h * .46} C ${w * .12} ${h * .19} ${w * .3} ${h * .06} ${w * .5} ${h * .04} Z`}
+          fill="none" stroke={color} strokeWidth={Math.max(2.5, Math.min(5, w / 110))} strokeLinecap="round" strokeLinejoin="round"
+        />
+        {label && <text x={w * .75} y={h * .32} textAnchor="middle" fill={color} fontSize="15" fontWeight="800">{label}</text>}
+      </g>
+    );
+  }
+
+  if (shape === "outlineRect") {
+    return (
+      <g key={object.id} transform={transform}>
+        <rect x="0" y="0" width={w} height={h} fill="none" stroke={color} strokeWidth="3" />
+        {label && <text x={w / 2} y={h / 2} textAnchor="middle" dominantBaseline="middle" fill={color} fontSize="14" fontWeight="800">{label}</text>}
+      </g>
+    );
+  }
+
   if (shape === "orbit") {
     return (
       <g key={object.id} transform={transform}>
