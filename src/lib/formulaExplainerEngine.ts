@@ -1191,7 +1191,8 @@ export function interpretFormulaQuery(
       total + (title.includes(word) ? 8 : 0)
         + (topic.includes(word) ? 5 : 0)
         + (summary.includes(word) ? 2 : 0)
-        + (description.includes(word) ? 1 : 0), 0);
+        + (description.includes(word) ? 1 : 0), 0)
+      + (q.includes("formula") && title.includes("formula") ? 4 : 0);
     return { item, score };
   }).filter((match) => match.score > 0)
     .sort((left, right) => right.score - left.score);
