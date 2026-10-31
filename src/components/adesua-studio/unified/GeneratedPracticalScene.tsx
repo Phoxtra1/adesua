@@ -548,7 +548,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
       const nextIndex = constructionIndex + 1;
       setConstructionIndex(nextIndex);
       speakConstructionStep(constructionSteps[nextIndex].explanation);
-    }, Math.max(4200, (activeConstructionStep?.explanation.split(/\\s+/).length || 12) * 340) / constructionSpeed);
+    }, Math.max(4200, (activeConstructionStep?.explanation.split(/\s+/).length || 12) * 340) / constructionSpeed);
     return () => {
       if (constructionTimerRef.current) clearTimeout(constructionTimerRef.current);
     };
