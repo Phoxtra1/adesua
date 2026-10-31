@@ -98,7 +98,7 @@ export const FormulaExplainerBar: React.FC<FormulaExplainerBarProps> = ({
           className="h-10 px-5 text-xs font-bold bg-[#5B3E96] hover:bg-[#4A327A] text-white shadow-xs gap-1.5 shrink-0"
         >
           {isLoading ? (
-            <span>Explaining...</span>
+            <span>Preparing lesson...</span>
           ) : (
             <>
               <span>Start lesson</span>
