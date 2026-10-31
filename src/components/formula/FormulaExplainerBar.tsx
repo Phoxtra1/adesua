@@ -29,6 +29,9 @@ const POPULAR_SUGGESTIONS = [
   { label: "F = G(m₁m₂)/r² (Gravitation)", query: "F = G * m1 * m2 / r^2" },
   { label: "De Morgan's Laws (Logic)", query: "De Morgan's laws" },
   { label: "Photosynthesis Equation", query: "Photosynthesis" },
+  { label: "Essay writing structure", query: "Teach me how to plan and write a complete essay" },
+  { label: "Ghana's independence", query: "Teach me the history of Ghana's independence with key dates and events" },
+  { label: "Pythagoras' theorem", query: "Teach me Pythagoras' theorem with a labelled right-triangle practical" },
   { label: "Find resistance with 230V and 2.5A", query: "calculate resistance with voltage 230V and current 2.5A" },
 ];
 
