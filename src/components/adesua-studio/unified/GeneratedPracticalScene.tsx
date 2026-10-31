@@ -1313,7 +1313,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
               </div>
               <div className="flex flex-wrap items-center gap-1">
                 <Button size="sm" variant="outline" title="Previous construction step" disabled={constructionIndex === 0} onClick={() => goToConstructionStep(constructionIndex - 1)} className="h-7 px-2 text-[10px]">Previous</Button>
-                <Button size="sm" variant="outline" onClick={() => { if (isConstructionPlaying) stopConstruction(); else { setConstructionPracticeMode(false); if (constructionIndex >= constructionSteps.length - 1) setConstructionIndex(0); setConstructionComplete(false); setIsConstructionPlaying(true); } }} className="h-7 px-2 text-[10px]">
+                <Button size="sm" variant="outline" onClick={() => { if (isConstructionPlaying) stopConstruction(); else { if (constructionPracticeMode) handleReset(); setConstructionPracticeMode(false); if (constructionIndex >= constructionSteps.length - 1) setConstructionIndex(0); setConstructionComplete(false); setIsConstructionPlaying(true); } }} className="h-7 px-2 text-[10px]">
                   {isConstructionPlaying ? <><Pause className="mr-1 h-3 w-3"/>Pause</> : <><Play className="mr-1 h-3 w-3"/>Play</>}
                 </Button>
                 <Button size="sm" variant="outline" title="Next construction step" disabled={constructionIndex >= constructionSteps.length - 1} onClick={() => goToConstructionStep(constructionIndex + 1)} className="h-7 px-2 text-[10px]">Next</Button>
