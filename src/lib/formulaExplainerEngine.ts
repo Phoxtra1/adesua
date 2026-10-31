@@ -1187,13 +1187,12 @@ export function interpretFormulaQuery(
     const topic = item.topic.toLowerCase();
     const summary = item.summary.toLowerCase();
     const description = item.description.toLowerCase();
-    const searchable = `${title} ${topic} ${summary} ${description}`;
     const score = queryTerms.reduce((total, word) =>
       total + (title.includes(word) ? 8 : 0)
         + (topic.includes(word) ? 5 : 0)
         + (summary.includes(word) ? 2 : 0)
         + (description.includes(word) ? 1 : 0), 0);
-    return { item, score, searchable };
+    return { item, score };
   }).filter((match) => match.score > 0)
     .sort((left, right) => right.score - left.score);
 
