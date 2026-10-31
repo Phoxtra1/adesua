@@ -238,7 +238,7 @@ Deno.serve(async (req) => {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               contents,
-              ...(mode === "practical_scene_plan" ? {
+              ...((mode === "practical_scene_plan" || mode === "formula_lesson") ? {
                 generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 8192 },
               } : {}),
             }),
