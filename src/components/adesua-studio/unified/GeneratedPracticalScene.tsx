@@ -505,13 +505,13 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
     return visible;
   }, [constructionSteps, constructionIndex]);
   const visibleConstructionPartIds = useMemo(() => {
-    if (!constructionSteps.length) return null;
+    if (!constructionSteps.length || constructionPracticeMode) return null;
     const visible = new Set<string>();
     constructionSteps.slice(0, constructionIndex + 1).forEach((step) => {
       (step.partIds || []).forEach((id) => visible.add(id));
     });
     return visible;
-  }, [constructionSteps, constructionIndex]);
+  }, [constructionSteps, constructionIndex, constructionPracticeMode]);
   const activeConstructionStep = constructionSteps[constructionIndex] || null;
   const stopConstruction = useCallback(() => {
     setIsConstructionPlaying(false);
@@ -548,11 +548,11 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
       const nextIndex = constructionIndex + 1;
       setConstructionIndex(nextIndex);
       speakConstructionStep(constructionSteps[nextIndex].explanation);
-    }, 4200 / constructionSpeed);
+    }, Math.max(4200, (activeConstructionStep?.explanation.split(/\\s+/).length || 12) * 340) / constructionSpeed);
     return () => {
       if (constructionTimerRef.current) clearTimeout(constructionTimerRef.current);
     };
-  }, [isConstructionPlaying, constructionIndex, constructionSpeed, constructionSteps, speakConstructionStep]);
+  }, [isConstructionPlaying, constructionIndex, constructionSpeed, constructionSteps, activeConstructionStep?.explanation, speakConstructionStep]);
   useEffect(() => () => {
     if (constructionTimerRef.current) clearTimeout(constructionTimerRef.current);
     if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
@@ -1313,7 +1313,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
               </div>
               <div className="flex flex-wrap items-center gap-1">
                 <Button size="sm" variant="outline" title="Previous construction step" disabled={constructionIndex === 0} onClick={() => goToConstructionStep(constructionIndex - 1)} className="h-7 px-2 text-[10px]">Previous</Button>
-                <Button size="sm" variant="outline" onClick={() => { if (isConstructionPlaying) stopConstruction(); else { if (constructionIndex >= constructionSteps.length - 1) setConstructionIndex(0); setConstructionComplete(false); setIsConstructionPlaying(true); } }} className="h-7 px-2 text-[10px]">
+                <Button size="sm" variant="outline" onClick={() => { if (isConstructionPlaying) stopConstruction(); else { setConstructionPracticeMode(false); if (constructionIndex >= constructionSteps.length - 1) setConstructionIndex(0); setConstructionComplete(false); setIsConstructionPlaying(true); } }} className="h-7 px-2 text-[10px]">
                   {isConstructionPlaying ? <><Pause className="mr-1 h-3 w-3"/>Pause</> : <><Play className="mr-1 h-3 w-3"/>Play</>}
                 </Button>
                 <Button size="sm" variant="outline" title="Next construction step" disabled={constructionIndex >= constructionSteps.length - 1} onClick={() => goToConstructionStep(constructionIndex + 1)} className="h-7 px-2 text-[10px]">Next</Button>
