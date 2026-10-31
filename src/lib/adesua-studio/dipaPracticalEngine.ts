@@ -985,7 +985,7 @@ Return ONLY valid JSON with this exact schema:
 "targets": [{"id":"target-id","name":"drop target","label":"label shown when correct","description":"target function","x":0,"y":0,"width":14,"height":10,"expectedPartId":"component-id"}],
 "constructionSteps": [{"id":"step-1","title":"action title","explanation":"why this operation is being done","objectIds":["object-id"],"partIds":["component-id"]}]
 }
-Coordinates are percentages from 0 to 100 on a 1000x600 canvas. Object x/y are the top-left corner; target x/y are the centre of its drop zone. Keep every object and drop target entirely inside the canvas, leave space for labels, and avoid overlap. Use 4 to 10 meaningful scene objects, 3 to 8 components, and one matching target per component when the task is a labelling/placement activity. If this is an assembly or construction task, the inventory must contain actual physical parts (e.g., beams, vertices, atoms, layers, supports) with shape primitives, NOT text labels that merely name the parts. Do not show the completed assembly as a solid object before the learner places the parts; use faint targets/anchors and fixed supports only. For geometry construction, use draggable vertices/handles, not labels. Scene contents and discipline must match the positive task; negative examples are exclusions, not subject keywords. Never use power supplies, circuit telemetry, microprocessors, or generic lab components unless the learner explicitly asks for them. For 3D requests, choose 3d; use shaded, dimensional primitives and large enough objects to inspect. Otherwise choose 2d. Make the scene genuinely useful for hands-on practice.`,
+Coordinates are percentages from 0 to 100 on a 1000x600 canvas. Object x/y are the top-left corner; target x/y are the centre of its drop zone. Return at least 3 meaningful constructionSteps in correct procedural order. Each step must explain the operation and reference the exact objectIds and/or partIds revealed or installed in that step. Do not expose the completed assembly at the start. Keep every object and drop target inside the canvas, leave space for labels, and avoid overlap. Use 4 to 10 meaningful scene objects, 3 to 8 components, and one matching target per component when the task is a labelling/placement activity. If this is an assembly or construction task, the inventory must contain actual physical parts (e.g., beams, vertices, atoms, layers, supports) with shape primitives, NOT text labels that merely name the parts. Do not show the completed assembly as a solid object before the learner places the parts; use faint targets/anchors and fixed supports only. For geometry construction, use draggable vertices/handles, not labels. Scene contents and discipline must match the positive task; negative examples are exclusions, not subject keywords. Never use power supplies, circuit telemetry, microprocessors, or generic lab components unless the learner explicitly asks for them. For 3D requests, choose 3d; use shaded, dimensional primitives and large enough objects to inspect. Otherwise choose 2d. Make the scene genuinely useful for hands-on practice.`,
       }],
     });
     const parsed = parseScenePlanReply(response.reply, query, stage);
@@ -1065,7 +1065,9 @@ function generatedSceneToSolution(query: string, stage: EducationLevel, plan: Sc
       ],
     },
     references: [],
-    suggestedAction: "Explore the task-specific scene, drag each component into the correct position, and check your work.",
+    suggestedAction: plan.scene.constructionSteps?.length
+      ? "Play the guided construction to watch each drawing operation or component installation. Use Previous to reverse the sequence, then choose Practice to complete the task yourself."
+      : "Explore the task-specific scene, drag each component into the correct position, and check your work.",
     canDisassemble: true,
     parts: plan.parts,
     slots: plan.slots,
