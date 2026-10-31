@@ -150,11 +150,13 @@ export default function FormulaWorkspace() {
   const handleOpenEndedExplain = async (queryText: string) => {
     setIsExplaining(true);
     setFormulaLesson(null);
+    let fallbackFormula: FormulaItem | null = null;
     try {
       const interpreted = interpretFormulaQuery(queryText, {
         level: selectedLevel as any,
         subject: selectedSubject,
       });
+      fallbackFormula = interpreted;
       const knownFormula = interpreted.id === "clarification-needed" || interpreted.id.startsWith("interpreted-")
         ? null
         : interpreted;
@@ -182,7 +184,7 @@ export default function FormulaWorkspace() {
     } catch (error: any) {
       // Do not fall back to a fabricated "custom formula" lesson. Keep curated
       // records available, but clearly report when structured AI teaching failed.
-      if (activeFormula?.id?.startsWith("interpreted-")) setActiveFormula(null);
+      setActiveFormula(fallbackFormula && !fallbackFormula.id.startsWith("interpreted-") && fallbackFormula.id !== "clarification-needed" ? fallbackFormula : null);
       toast.error(error?.message || "Adesua could not generate this lesson. Please try again.");
     } finally {
       setIsExplaining(false);
