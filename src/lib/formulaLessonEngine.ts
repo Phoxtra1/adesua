@@ -138,6 +138,7 @@ export async function generateFormulaLesson(
     "Use the supplied curated formula data as the preferred authority when present. Preserve its mathematical notation and established knowledge; enrich the teaching sequence without silently changing the formula.",
     "Never invent dates, laws, scientific facts, dimensions, historical attributions or formula derivations. If a detail is uncertain or disputed, state that clearly. Do not invent citations or pretend to have checked sources.",
     "Use learner-friendly language and adapt depth to the requested level. Include at least one worked example for topics where examples are meaningful and at least two practice questions.",
+    "For mathematical display strings, use readable Unicode mathematical notation (for example x², √, ±, ÷) rather than raw TeX commands or code. Reveal a formula progressively across stages and explain every symbol and operation.",
     "A practicalPrompt should only be supplied when a real drawing, diagram, graph or physical simulation will materially help the lesson. Write it as a direct prompt suitable for Adesua Practical Studio.",
     `Learner request: ${query}`,
     `Learner level: ${context.level}`,
