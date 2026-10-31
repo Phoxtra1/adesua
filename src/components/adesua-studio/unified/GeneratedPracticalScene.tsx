@@ -1102,6 +1102,12 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
   };
 
   const handleCheck = () => {
+    if (constructionSteps.length > 0 && scene.targets.length > 0 && !constructionPracticeMode) {
+      const message = "This is the guided demonstration. Choose Practice to assemble the components yourself, then check your work.";
+      setVerification({ ok: false, message });
+      toast.info(message);
+      return;
+    }
     if (isTriangleConstruction) {
       const count = triangleVertices.length;
       const area = triangleMeasurements?.area || 0;
