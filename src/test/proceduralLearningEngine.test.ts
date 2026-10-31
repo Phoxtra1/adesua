@@ -7,6 +7,7 @@ vi.mock("@/services/dipaChatService", () => ({
 
 import { solvePracticalTaskWithDipa } from "@/lib/adesua-studio/dipaPracticalEngine";
 import { generateFormulaLesson } from "@/lib/formulaLessonEngine";
+import { interpretFormulaQuery } from "@/lib/formulaExplainerEngine";
 
 describe("Adesua progressive practical construction", () => {
   it("routes a natural contour-line teaching request to an ordered geography construction", async () => {
@@ -47,6 +48,12 @@ describe("Adesua progressive practical construction", () => {
 });
 
 describe("Adesua Formula System structured lesson generation", () => {
+  it("matches a natural-language quadratic request to the existing curated quadratic formula record", () => {
+    const match = interpretFormulaQuery("Teach me the quadratic formula", { level: "SHS", subject: "Mathematics" });
+    expect(match.id).toBe("quadratic-formula");
+    expect(match.title).toContain("Quadratic Formula");
+  });
+
   it("returns staged formula teaching while preserving the known curated formula context", async () => {
     askDipaMock.mockResolvedValueOnce({
       reply: JSON.stringify({
