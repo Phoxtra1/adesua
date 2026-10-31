@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { BookOpen, Play, Pause, RotateCcw, ChevronLeft, ChevronRight, Volume2, Send, Sparkles, ExternalLink, MessageCircle } from "lucide-react";
 
 interface FormulaLessonPlayerProps {
@@ -22,6 +23,9 @@ export const FormulaLessonPlayer: React.FC<FormulaLessonPlayerProps> = ({ lesson
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
   const [asking, setAsking] = useState(false);
+  const [practiceResponses, setPracticeResponses] = useState<Record<number, string>>({});
+  const [practiceFeedback, setPracticeFeedback] = useState<Record<number, string>>({});
+  const [checkingPractice, setCheckingPractice] = useState<Record<number, boolean>>({});
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stage = lesson.stages[stageIndex];
 
@@ -58,6 +62,41 @@ export const FormulaLessonPlayer: React.FC<FormulaLessonPlayerProps> = ({ lesson
   // Narration is intentionally synchronized to stage changes and the toggle.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stageIndex, narration]);
+
+  const handleCheckPractice = async (index: number) => {
+    const item = lesson.practiceQuestions[index];
+    const responseText = (practiceResponses[index] || "").trim();
+    if (!item || !responseText || checkingPractice[index]) return;
+    setCheckingPractice((current) => ({ ...current, [index]: true }));
+    setPracticeFeedback((current) => ({ ...current, [index]: "" }));
+    try {
+      const evaluationPrompt = [
+        "Evaluate this learner's answer using the lesson context and the private answer guidance supplied in the lesson data.",
+        "Be specific and constructive. Identify what is correct, what is missing or inaccurate, and how to improve it.",
+        "For an essay or extended response, assess structure, relevance, clarity, evidence and factual accuracy rather than expecting an identical sample answer.",
+        "Do not invent facts or marking criteria. If the response is incomplete, ask for the missing part.",
+        `Practice question: ${item.question}`,
+        `Skill being assessed: ${item.expectedSkill}`,
+        `Learner response: ${responseText}`,
+        `Private expected-answer guidance: ${item.expectedAnswer || "Use the lesson's established facts and principles."}`,
+        `Marking points: ${(item.markingPoints || []).join("; ") || "Use the expected skill and lesson content."}`,
+      ].join("\n\n");
+      const response = await askDipa({
+        mode: "formula_lesson_followup",
+        lesson_title: lesson.title,
+        lesson_body: JSON.stringify(lesson).slice(0, 12000),
+        user_level: lesson.level,
+        category: lesson.subject,
+        messages: [{ role: "user", content: evaluationPrompt }],
+      });
+      if (!response.reply?.trim()) throw new Error(response.error || "No practice feedback was returned.");
+      setPracticeFeedback((current) => ({ ...current, [index]: response.reply }));
+    } catch (error: any) {
+      toast.error(error?.message || "Adesua could not evaluate this answer.");
+    } finally {
+      setCheckingPractice((current) => ({ ...current, [index]: false }));
+    }
+  };
 
   const handleAsk = async () => {
     const trimmed = question.trim();
@@ -188,7 +227,23 @@ export const FormulaLessonPlayer: React.FC<FormulaLessonPlayerProps> = ({ lesson
           {stageIndex === lesson.stages.length - 1 && !!lesson.practiceQuestions.length && (
             <div className="space-y-2 border-t pt-4">
               <h3 className="text-sm font-bold">Your turn</h3>
-              {lesson.practiceQuestions.map((item, index) => <div key={index} className="rounded-lg border p-3"><p className="text-sm font-medium">{index + 1}. {item.question}</p><p className="mt-1 text-xs text-muted-foreground">Skill: {item.expectedSkill}</p></div>)}
+              {lesson.practiceQuestions.map((item, index) => (
+                <div key={index} className="space-y-2 rounded-lg border p-3">
+                  <p className="text-sm font-medium">{index + 1}. {item.question}</p>
+                  <p className="text-xs text-muted-foreground">Skill: {item.expectedSkill}</p>
+                  <Textarea
+                    value={practiceResponses[index] || ""}
+                    onChange={(event) => setPracticeResponses((current) => ({ ...current, [index]: event.target.value }))}
+                    placeholder="Write your answer or working here..."
+                    rows={lesson.mode === "essay" ? 7 : 4}
+                    className="text-sm"
+                  />
+                  <Button size="sm" variant="outline" disabled={!(practiceResponses[index] || "").trim() || !!checkingPractice[index]} onClick={() => void handleCheckPractice(index)}>
+                    {checkingPractice[index] ? "Checking your work..." : "Check my answer"}
+                  </Button>
+                  {!!practiceFeedback[index] && <div className="rounded-lg bg-muted/60 p-3 text-sm leading-relaxed whitespace-pre-wrap"><p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Instructor feedback</p>{practiceFeedback[index]}</div>}
+                </div>
+              ))}
             </div>
           )}
           {lesson.practicalPrompt && stageIndex === lesson.stages.length - 1 && (
