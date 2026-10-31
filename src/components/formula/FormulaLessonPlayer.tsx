@@ -33,7 +33,6 @@ export const FormulaLessonPlayer: React.FC<FormulaLessonPlayerProps> = ({ lesson
   const moveTo = (index: number) => {
     const next = Math.max(0, Math.min(lesson.stages.length - 1, index));
     setStageIndex(next);
-    speak([lesson.stages[next].title, lesson.stages[next].explanation].join(". "));
   };
 
   useEffect(() => {
@@ -42,11 +41,12 @@ export const FormulaLessonPlayer: React.FC<FormulaLessonPlayerProps> = ({ lesson
       setPlaying(false);
       return;
     }
-    timerRef.current = setTimeout(() => setStageIndex((current) => Math.min(lesson.stages.length - 1, current + 1)), 5200 / speed);
+    const spokenLength = (stage?.explanation || "").trim().split(/\\s+/).filter(Boolean).length;
+    timerRef.current = setTimeout(() => setStageIndex((current) => Math.min(lesson.stages.length - 1, current + 1)), Math.max(5200, spokenLength * 360) / speed);
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [playing, stageIndex, speed, lesson.stages.length]);
+  }, [playing, stageIndex, speed, lesson.stages.length, stage?.explanation]);
 
   useEffect(() => () => {
     if (timerRef.current) clearTimeout(timerRef.current);
@@ -149,7 +149,7 @@ export const FormulaLessonPlayer: React.FC<FormulaLessonPlayerProps> = ({ lesson
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Button variant="outline" size="sm" disabled={stageIndex === 0} onClick={() => moveTo(stageIndex - 1)}><ChevronLeft className="mr-1 h-4 w-4"/>Previous</Button>
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" onClick={() => { setPlaying(false); setStageIndex(0); speak(lesson.stages[0].explanation); }}><RotateCcw className="mr-1 h-3.5 w-3.5"/>Restart</Button>
+              <Button variant="outline" size="sm" onClick={() => { setPlaying(false); setStageIndex(0); }}><RotateCcw className="mr-1 h-3.5 w-3.5"/>Restart</Button>
               <Button size="sm" onClick={() => { if (playing) setPlaying(false); else { if (stageIndex >= lesson.stages.length - 1) setStageIndex(0); setPlaying(true); } }}>
                 {playing ? <><Pause className="mr-1 h-3.5 w-3.5"/>Pause</> : <><Play className="mr-1 h-3.5 w-3.5"/>Play lesson</>}
               </Button>
