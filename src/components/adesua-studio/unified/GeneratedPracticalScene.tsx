@@ -1323,7 +1323,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
                   {isConstructionPlaying ? <><Pause className="mr-1 h-3 w-3"/>Pause</> : <><Play className="mr-1 h-3 w-3"/>Play</>}
                 </Button>
                 <Button size="sm" variant="outline" title="Next construction step" disabled={constructionIndex >= constructionSteps.length - 1} onClick={() => goToConstructionStep(constructionIndex + 1)} className="h-7 px-2 text-[10px]">Next</Button>
-                <Button size="sm" variant="outline" title="Restart construction" onClick={restartConstruction} className="h-7 w-7 px-0"><RotateCcw className="h-3 w-3"/></Button>
+                <Button size="sm" variant="outline" title="Restart construction" onClick={() => { handleReset(); setConstructionPracticeMode(false); restartConstruction(); }} className="h-7 w-7 px-0"><RotateCcw className="h-3 w-3"/></Button>
                 {scene.targets.length > 0 && (
                   <Button size="sm" variant={constructionPracticeMode ? "default" : "outline"} title={constructionPracticeMode ? "Watch the guided construction" : "Try the construction yourself"} onClick={() => { stopConstruction(); handleReset(); setConstructionPracticeMode((value) => !value); setConstructionIndex(0); setConstructionComplete(false); }} className="h-7 px-2 text-[10px]">{constructionPracticeMode ? "Watch again" : "Practice"}</Button>
                 )}
