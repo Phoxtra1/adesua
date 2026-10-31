@@ -1530,8 +1530,9 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
             )}
 
             {!isTriangleConstruction && scene.targets.map((target) => {
-              const placedCorrectly = parts.some((p) => p.currentSlotId === target.id && p.correctSlotId === target.id);
-              const hasPart = parts.some((p) => p.currentSlotId === target.id);
+              const guidedPlaced = !constructionPracticeMode && !!visibleConstructionPartIds?.has(target.expectedPartId);
+              const placedCorrectly = parts.some((p) => p.currentSlotId === target.id && p.correctSlotId === target.id) || guidedPlaced;
+              const hasPart = parts.some((p) => p.currentSlotId === target.id) || guidedPlaced;
               const tx = percentX(target.x);
               const ty = percentY(target.y);
               const tw = percentX(target.width || 14);
@@ -1543,7 +1544,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
                     fillOpacity={placedCorrectly ? .2 : .09}
                     stroke={placedCorrectly ? "#34D399" : hasPart ? "#F87171" : "#A5B4FC"}
                     strokeWidth={placedCorrectly ? 3 : 2} strokeDasharray={hasPart && !placedCorrectly ? "0" : "7 5"} />
-                  {scene.sceneKind === "assembly" && (
+                  {(scene.sceneKind === "assembly" || (scene.discipline === "civil" && !!scene.constructionSteps?.length)) && (
                     <text x={tx} y={ty - th / 2 - 7} textAnchor="middle" fill={foreground} fontSize="12" fontWeight="700">
                       {target.label.length > 24 ? `${target.label.slice(0, 22)}…` : target.label}
                     </text>
