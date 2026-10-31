@@ -498,12 +498,13 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
   const constructionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const visibleConstructionObjectIds = useMemo(() => {
     if (!constructionSteps.length) return null;
+    if (constructionPracticeMode) return new Set(scene.objects.map((object) => object.id));
     const visible = new Set<string>();
     constructionSteps.slice(0, constructionIndex + 1).forEach((step) => {
       (step.objectIds || []).forEach((id) => visible.add(id));
     });
     return visible;
-  }, [constructionSteps, constructionIndex]);
+  }, [constructionSteps, constructionIndex, constructionPracticeMode, scene.objects]);
   const visibleConstructionPartIds = useMemo(() => {
     if (!constructionSteps.length || constructionPracticeMode) return null;
     const visible = new Set<string>();
