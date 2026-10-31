@@ -23,7 +23,7 @@ export interface FormulaLesson {
   symbols?: Array<{ symbol: string; meaning: string; unit?: string }>;
   keyPoints: string[];
   examples: Array<{ title: string; prompt: string; walkthrough: string[]; answer: string }>;
-  practiceQuestions: Array<{ question: string; expectedSkill: string }>;
+  practiceQuestions: Array<{ question: string; expectedSkill: string; expectedAnswer?: string; markingPoints?: string[] }>;
   practicalPrompt?: string;
   finalSummary: string;
 }
@@ -78,6 +78,8 @@ function parseLesson(reply: string): FormulaLesson {
     practiceQuestions: Array.isArray(raw.practiceQuestions) ? raw.practiceQuestions.slice(0, 8).map((item: any) => ({
       question: text(item?.question),
       expectedSkill: text(item?.expectedSkill),
+      expectedAnswer: text(item?.expectedAnswer),
+      markingPoints: Array.isArray(item?.markingPoints) ? item.markingPoints.slice(0, 12).map((point: unknown) => text(point)).filter(Boolean) : [],
     })).filter((item: any) => item.question) : [],
     practicalPrompt: text(raw.practicalPrompt).slice(0, 500) || undefined,
     finalSummary: text(raw.finalSummary),
@@ -125,7 +127,7 @@ export async function generateFormulaLesson(
     }],
     keyPoints: ["important facts, rules or dates"],
     examples: [{ title: "example title", prompt: "question or example context", walkthrough: ["one operation at a time"], answer: "complete answer" }],
-    practiceQuestions: [{ question: "learner task", expectedSkill: "what it tests" }],
+    practiceQuestions: [{ question: "learner task", expectedSkill: "what it tests", expectedAnswer: "private answer guidance for the evaluator", markingPoints: ["criteria used to evaluate the learner response"] }],
     practicalPrompt: "optional exact prompt for an associated visual practical; empty if no drawing or simulation is useful",
     finalSummary: "accurate lesson recap",
   };
@@ -137,7 +139,7 @@ export async function generateFormulaLesson(
     "Provide at least 4 and preferably 5-10 meaningful stages. Each stage must teach one real step, not repeat the overview. Use display to progressively reveal the exact formula term, essay section, historical event/date, or key concept.",
     "Use the supplied curated formula data as the preferred authority when present. Preserve its mathematical notation and established knowledge; enrich the teaching sequence without silently changing the formula.",
     "Never invent dates, laws, scientific facts, dimensions, historical attributions or formula derivations. If a detail is uncertain or disputed, state that clearly. Do not invent citations or pretend to have checked sources.",
-    "Use learner-friendly language and adapt depth to the requested level. Include at least one worked example for topics where examples are meaningful and at least two practice questions.",
+    "Use learner-friendly language and adapt depth to the requested level. Include at least one worked example for topics where examples are meaningful and at least two practice questions. Give each practice question private expectedAnswer guidance and markingPoints so Adesua can evaluate the learner's own written response after submission; do not reveal the answer key before the learner attempts it.",
     "For mathematical display strings, use readable Unicode mathematical notation (for example x², √, ±, ÷) rather than raw TeX commands or code. Reveal a formula progressively across stages and explain every symbol and operation.",
     "A practicalPrompt should only be supplied when a real drawing, diagram, graph or physical simulation will materially help the lesson. Write it as a direct prompt suitable for Adesua Practical Studio.",
     `Learner request: ${query}`,
