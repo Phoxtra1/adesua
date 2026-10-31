@@ -892,6 +892,19 @@ function parseScenePlanReply(reply: string, query: string, stage: EducationLevel
   const instructions = Array.isArray(raw.instructions)
     ? raw.instructions.slice(0, 8).map((v: unknown) => safeText(v, "Complete the practical task.", 220))
     : ["Inspect the model.", "Move the components to their matching targets.", "Check your work and correct mistakes."];
+  const objectIds = new Set(objects.map((object) => object.id));
+  const partIds = new Set(parts.map((part) => part.id));
+  const constructionSteps = (Array.isArray(raw.constructionSteps) ? raw.constructionSteps : [])
+    .slice(0, 20)
+    .map((step: any, index: number) => ({
+      id: safeText(step?.id, `construction-step-${index + 1}`, 64).toLowerCase().replace(/[^a-z0-9_-]/g, "-"),
+      title: safeText(step?.title, `Construction step ${index + 1}`, 100),
+      explanation: safeText(step?.explanation, "", 500),
+      objectIds: Array.isArray(step?.objectIds) ? step.objectIds.filter((id: unknown): id is string => typeof id === "string" && objectIds.has(id)) : [],
+      partIds: Array.isArray(step?.partIds) ? step.partIds.filter((id: unknown): id is string => typeof id === "string" && partIds.has(id)) : [],
+    }))
+    .filter((step: any) => step.explanation && (step.objectIds.length > 0 || step.partIds.length > 0));
+  if (constructionSteps.length < 2) return null;
   const scene: GeneratedPracticalScene = {
     id: `scene-ai-${Date.now()}`,
     title: safeText(raw.title, query, 120),
@@ -900,6 +913,7 @@ function parseScenePlanReply(reply: string, query: string, stage: EducationLevel
     sceneKind,
     objective: safeText(raw.objective, `Complete the practical task: ${query}`, 280),
     instructions,
+    constructionSteps,
     objects,
     targets,
   };
