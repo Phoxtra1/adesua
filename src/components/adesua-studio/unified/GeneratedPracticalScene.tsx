@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, Eye, RotateCcw, RotateCw, Layers3, ZoomIn, ZoomOut, Move3D, Save, Undo2, Redo2, Calculator, Ruler, BookOpen } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Eye, RotateCcw, RotateCw, Layers3, ZoomIn, ZoomOut, Move3D, Save, Undo2, Redo2, Calculator, Ruler, BookOpen, Play, Pause } from "lucide-react";
 import type {
   GeneratedPracticalScene as GeneratedPracticalSceneSpec,
   GeneratedSceneObject,
