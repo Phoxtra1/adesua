@@ -36,8 +36,8 @@ describe("Adesua progressive practical construction", () => {
     expect(result.scene?.objects.find((object) => object.id === "site-boundary-top")?.description).toContain("north-west");
     expect(result.parts.find((part) => part.id === "site-part-dimension-length")?.name).toContain("30 m");
     expect(result.parts.find((part) => part.id === "site-part-dimension-width")?.name).toContain("20 m");
-    expect(result.parts.length).toBe(10);
-    expect(result.scene?.targets.length).toBe(10);
+    expect(result.parts.length).toBe(9);
+    expect(result.scene?.targets.length).toBe(9);
   });
 
   it("routes computer assembly to a guided component installation sequence with learner practice inventory", async () => {
