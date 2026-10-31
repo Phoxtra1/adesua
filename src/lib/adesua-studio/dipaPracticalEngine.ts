@@ -555,35 +555,64 @@ function buildSitePlanConstructionScene(query: string, stage: EducationLevel): S
   const scale = scaleMatch ? Number(scaleMatch[1]) : 200;
   const objects: GeneratedSceneObject[] = [
     { id: "site-scale-note", name: "Drawing scale note", shape: "text", x: 18, y: 87, width: 35, height: 6, color: "#A5B4FC", label: `ILLUSTRATIVE SCALE 1:${scale}`, description: "Stated drawing scale for the educational example." },
-    { id: "site-boundary-top", name: "North plot boundary", shape: "line", x: 17, y: 19, width: 66, height: 1, color: "#38BDF8", label: "", description: "First boundary segment, drawn from the north-west to north-east corner." },
-    { id: "site-boundary-right", name: "East plot boundary", shape: "line", x: 63.8, y: 50.5, width: 38.4, height: 1, color: "#38BDF8", label: "", rotation: 90, description: "Second boundary segment, drawn down the eastern plot edge." },
-    { id: "site-boundary-bottom", name: "South plot boundary", shape: "line", x: 17, y: 82, width: 66, height: 1, color: "#38BDF8", label: "", description: "Third boundary segment, drawn from the south-east to south-west corner." },
-    { id: "site-boundary-left", name: "West plot boundary", shape: "line", x: -2.2, y: 50.5, width: 38.4, height: 1, color: "#38BDF8", label: "", rotation: 90, description: "Final boundary segment, closing the western plot edge." },
-    { id: "site-dimension-length", name: "Plot length dimension", shape: "line", x: 17, y: 12, width: 66, height: 1, color: "#FBBF24", label: `${plotLength} m`, description: "Dimension line for the long plot boundary." },
-    { id: "site-dimension-width", name: "Plot width dimension", shape: "line", x: -11.2, y: 50.5, width: 38.4, height: 1, color: "#FBBF24", label: `${plotWidth} m`, rotation: 90, description: "Dimension line for the short plot boundary." },
-    { id: "site-setback-envelope", name: "Illustrative clearance envelope", shape: "outlineRect", x: 24, y: 27, width: 52, height: 48, color: "#F59E0B", label: "Clearance zone", description: "Illustrative internal clearance line; it is not a statement of statutory setback requirements." },
-    { id: "site-building-footprint", name: "Building footprint", shape: "rect", x: 39, y: 39, width: 24, height: 22, color: "#0F766E", label: "BUILDING", description: `Illustrative building footprint: about ${buildingLength.toFixed(1)} m × ${buildingWidth.toFixed(1)} m. Confirm final dimensions with the design brief.` },
-    { id: "site-driveway", name: "Access driveway", shape: "rect", x: 63, y: 69, width: 12, height: 7, color: "#64748B", label: "ACCESS", description: "Illustrative access route linking the plot entrance to the building." },
-    { id: "site-north-arrow", name: "North arrow", shape: "arrow", x: 86, y: 11, width: 8, height: 15, color: "#E2E8F0", label: "N", rotation: -90, description: "North indicator; orient it to surveyed site information in a real plan." },
   ];
+  const draftingComponents = [
+    { id: "boundary-top", name: "North boundary segment", x: 50, y: 19, width: 66, height: 2, color: "#38BDF8", description: `Draw the northern edge of the ${plotLength} m plot boundary.`, sizeScale: { width: 6.25, height: 0.25 } },
+    { id: "boundary-right", name: "East boundary segment", x: 83, y: 51, width: 2, height: 64, color: "#38BDF8", description: `Draw the eastern edge of the ${plotWidth} m plot boundary.`, sizeScale: { width: 0.2, height: 8.5 } },
+    { id: "boundary-bottom", name: "South boundary segment", x: 50, y: 83, width: 66, height: 2, color: "#38BDF8", description: "Draw the southern edge parallel to the northern boundary.", sizeScale: { width: 6.25, height: 0.25 } },
+    { id: "boundary-left", name: "West boundary segment", x: 17, y: 51, width: 2, height: 64, color: "#38BDF8", description: "Draw the western edge to close the rectangular plot.", sizeScale: { width: 0.2, height: 8.5 } },
+    { id: "dimension-length", name: `Length dimension · ${plotLength} m`, x: 50, y: 12, width: 66, height: 2, color: "#FBBF24", description: `Label the long plot boundary as ${plotLength} metres.`, sizeScale: { width: 6.25, height: 0.2 } },
+    { id: "dimension-width", name: `Width dimension · ${plotWidth} m`, x: 8, y: 51, width: 2, height: 64, color: "#FBBF24", description: `Label the short plot boundary as ${plotWidth} metres.`, sizeScale: { width: 0.2, height: 8.5 } },
+    { id: "clearance-envelope", name: "Illustrative clearance envelope", x: 50, y: 51, width: 52, height: 48, color: "#F59E0B", description: "Illustrative internal planning clearance. Actual setbacks must come from the site brief and applicable local authority.", sizeScale: { width: 4.95, height: 6.4 } },
+    { id: "building-footprint", name: "Building footprint", x: 51, y: 50, width: 24, height: 22, color: "#0F766E", description: `Illustrative building footprint: approximately ${buildingLength.toFixed(1)} m × ${buildingWidth.toFixed(1)} m. Verify it against the design brief.`, sizeScale: { width: 2.3, height: 2.93 } },
+    { id: "access-driveway", name: "Access driveway", x: 69, y: 72, width: 12, height: 7, color: "#64748B", description: "Connect the plot entrance to the building with an access route.", sizeScale: { width: 1.15, height: 0.93 } },
+    { id: "north-arrow", name: "North arrow", x: 90, y: 18, width: 8, height: 15, color: "#E2E8F0", description: "Add a north indicator. A real plan must use surveyed site orientation.", sizeScale: { width: 0.8, height: 2 } },
+  ];
+  const parts: InteractivePartItem[] = draftingComponents.map((item) => ({
+    id: `site-part-${item.id}`,
+    name: item.name,
+    category: "Site-plan drafting",
+    color: item.color,
+    shape: item.id === "clearance-envelope" ? "outlineRect" : item.id === "north-arrow" ? "arrow" : "rect",
+    correctSlotId: `site-target-${item.id}`,
+    currentSlotId: null,
+    description: item.description,
+    sizeScale: item.sizeScale,
+    angle: item.id === "north-arrow" ? -90 : 0,
+  }));
+  const targets: GeneratedSceneTarget[] = draftingComponents.map((item, index) => ({
+    id: `site-target-${item.id}`,
+    name: item.name,
+    label: item.name,
+    description: item.description,
+    x: item.x,
+    y: item.y,
+    width: item.width,
+    height: item.height,
+    expectedPartId: parts[index].id,
+  }));
+  const slots: InteractiveSlotItem[] = targets.map((target) => ({
+    id: target.id, name: target.name, label: target.label, expectedPartId: target.expectedPartId,
+    x: target.x * 5, y: target.y * 2.4, width: target.width, height: target.height,
+  }));
   const constructionSteps = [
     { id: "site-stage-1", title: "Set the drawing scale", explanation: `Use a stated scale of 1:${scale}. This is an illustrative classroom plan, not a surveyed or approval-ready site drawing.`, objectIds: ["site-scale-note"] },
-    { id: "site-stage-2", title: "Draw the first plot boundary", explanation: `Draw the northern boundary segment and establish the plot length of ${plotLength} m.`, objectIds: ["site-boundary-top"] },
-    { id: "site-stage-3", title: "Draw the eastern boundary", explanation: `Turn through a right angle and draw the eastern edge. The plot width is ${plotWidth} m.`, objectIds: ["site-boundary-right"] },
-    { id: "site-stage-4", title: "Draw the southern boundary", explanation: "Draw the third segment parallel to the northern edge, maintaining the specified plot length.", objectIds: ["site-boundary-bottom"] },
-    { id: "site-stage-5", title: "Close the plot boundary", explanation: "Draw the final western edge to close the rectangular plot. Check that opposite sides are parallel and the corners are right angles for this rectangular example.", objectIds: ["site-boundary-left"] },
-    { id: "site-stage-6", title: "Add dimensions", explanation: `Dimension the completed plot: ${plotLength} m by ${plotWidth} m. Place dimension lines outside the boundary so they do not obscure the layout.`, objectIds: ["site-dimension-length", "site-dimension-width"] },
-    { id: "site-stage-7", title: "Establish a clearance envelope", explanation: "Add an internal planning envelope to teach building placement and circulation. Its size and legal setbacks must come from the actual design brief and applicable local authority; this example does not prescribe a statutory setback.", objectIds: ["site-setback-envelope"] },
-    { id: "site-stage-8", title: "Position the building footprint", explanation: `Place the illustrative building footprint (approximately ${buildingLength.toFixed(1)} m × ${buildingWidth.toFixed(1)} m) inside the design area and verify it against the brief.`, objectIds: ["site-building-footprint"] },
-    { id: "site-stage-9", title: "Add access and orientation", explanation: "Show an access route and a north arrow. A real site plan also needs verified survey boundaries, orientation, drainage, levels and local planning requirements.", objectIds: ["site-driveway", "site-north-arrow"] },
+    { id: "site-stage-2", title: "Draw the first plot boundary", explanation: `Draw the northern boundary segment and establish the plot length of ${plotLength} m.`, partIds: ["site-part-boundary-top"] },
+    { id: "site-stage-3", title: "Draw the eastern boundary", explanation: `Turn through a right angle and draw the eastern edge. The plot width is ${plotWidth} m.`, partIds: ["site-part-boundary-right"] },
+    { id: "site-stage-4", title: "Draw the southern boundary", explanation: "Draw the third segment parallel to the northern edge, maintaining the specified plot length.", partIds: ["site-part-boundary-bottom"] },
+    { id: "site-stage-5", title: "Close the plot boundary", explanation: "Draw the final western edge to close the rectangular plot. Check that opposite sides are parallel and the corners are right angles for this rectangular example.", partIds: ["site-part-boundary-left"] },
+    { id: "site-stage-6", title: "Add dimensions", explanation: `Dimension the completed plot: ${plotLength} m by ${plotWidth} m. Place dimension lines outside the boundary so they do not obscure the layout.`, partIds: ["site-part-dimension-length", "site-part-dimension-width"] },
+    { id: "site-stage-7", title: "Establish a clearance envelope", explanation: "Add an internal planning envelope to teach building placement and circulation. Its size and legal setbacks must come from the actual design brief and applicable local authority; this example does not prescribe a statutory setback.", partIds: ["site-part-clearance-envelope"] },
+    { id: "site-stage-8", title: "Position the building footprint", explanation: `Place the illustrative building footprint (approximately ${buildingLength.toFixed(1)} m × ${buildingWidth.toFixed(1)} m) inside the design area and verify it against the brief.`, partIds: ["site-part-building-footprint"] },
+    { id: "site-stage-9", title: "Add access and orientation", explanation: "Show an access route and a north arrow. A real site plan also needs verified survey boundaries, orientation, drainage, levels and local planning requirements.", partIds: ["site-part-access-driveway", "site-part-north-arrow"] },
   ];
   const scene: GeneratedPracticalScene = {
     id: `scene-site-plan-${Date.now()}`, title: "Site-plan construction practical", discipline: "civil", renderMode: "2d", sceneKind: "diagram",
-    objective: "Build a clear, dimensioned educational site plan one drafting operation at a time.",
+    objective: "Build a clear, dimensioned educational site plan one drafting operation at a time, then reconstruct it from the parts inventory.",
     instructions: ["Confirm the plot dimensions and choose a drawing scale.", "Draw each boundary segment in sequence and check the corners.", "Add dimensions outside the boundary.", "Position the building, clearance envelope, access and orientation markers using the actual design brief."],
-    constructionSteps, objects, targets: [],
+    constructionSteps, objects, targets,
   };
-  return { scene, parts: [], slots: [], steps: constructionSteps.map((step) => `${step.title}: ${step.explanation}`) };
+  return { scene, parts, slots, steps: constructionSteps.map((step) => `${step.title}: ${step.explanation}`) };
 }
 
 function buildDesktopComputerAssemblyScene(query: string, stage: EducationLevel): ScenePlanResult {
