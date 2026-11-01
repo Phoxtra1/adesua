@@ -1115,7 +1115,7 @@ export async function solvePracticalTaskWithDipa(
         "5. De-solder degraded component at Pin 4, clear solder pads using copper wick, and reflow replacement part.",
         "6. Perform cold resistance check (resistance to ground > 500Ω) before re-applying main power."
       ],
-      formulaWorking: "Ohm's Law Diagnostic: V = I × R\nExpected Rail: 12.00 V DC | Measured: 0.42 V (Short-to-Ground Detected)\nPower Dissipation: P = V² / R",
+      formulaWorking: "Diagnostic training example only: V = I × R. The 0.42 V and 0.08 Ω values shown in the sample meter are illustrative and were not measured from the uploaded image. A real diagnosis requires safe isolation, suitable instruments and recorded measurements.",
       labeledVisual: {
         title: "Photographic Technical Diagnosis & Component Overlay",
         type: "photo",
@@ -1128,8 +1128,8 @@ export async function solvePracticalTaskWithDipa(
         ],
         keyParameters: [
           { label: "Inspection Mode", value: "Photographic Vision Triage", unit: "sensor" },
-          { label: "Identified Fault", value: "Primary Short / Thermal Stress", unit: "diagnostic" },
-          { label: "Rail Voltage", value: "0.42V (Nominal 12.0V)", unit: "telemetry" },
+          { label: "Scenario", value: "Sample fault hypotheses", unit: "training only" },
+          { label: "Sample Rail Reading", value: "0.42 V (illustrative)", unit: "not measured" },
           { label: "Safety State", value: "Power Disconnected Required", unit: "protocol" },
         ]
       },
@@ -1369,11 +1369,11 @@ export async function solvePracticalTaskWithDipa(
   }
 
   // 5. HISTORICAL CIVILISATION & COMPARATIVE INVESTIGATION
-  if (q.includes("civilis") || q.includes("civiliz") || (q.includes("history") && !q.includes("archaeo") && !q.includes("strata")) || q.includes("empire") || q.includes("kingdom")) {
+  if (/ghana empire|empire of ghana|wagadou|soninke|koumbi saleh/.test(q)) {
     const parts: InteractivePartItem[] = [
-      { id: "hist-evidence-text", name: "Primary Arabic Chronicle (Al-Bakri, 1068 CE)", category: "Textual Record", color: "#F59E0B", correctSlotId: "slot-hist-chronicle", currentSlotId: "slot-hist-chronicle", description: "Eye-witness account of the royal court and gold-salt taxation" },
-      { id: "hist-evidence-oral", name: "Soninke Dausi Epic (Oral Tradition)", category: "Oral Tradition", color: "#10B981", correctSlotId: "slot-hist-oral", currentSlotId: "slot-hist-oral", description: "Indigenous oral epic preserving lineage, blacksmith guilds, and Wagadou founding" },
-      { id: "hist-evidence-material", name: "Archaeological Bloomery Slag & Lintel Stones", category: "Physical Evidence", color: "#38BDF8", correctSlotId: "slot-hist-material", currentSlotId: "slot-hist-material", description: "Physical excavation findings confirming early urban metallurgical foundation" },
+      { id: "hist-evidence-text", name: "Primary Arabic Chronicle (Al-Bakri, 1068 CE)", category: "Textual Record", color: "#F59E0B", correctSlotId: "slot-hist-chronicle", currentSlotId: null, description: "Eye-witness account of the royal court and gold-salt taxation" },
+      { id: "hist-evidence-oral", name: "Soninke Dausi Epic (Oral Tradition)", category: "Oral Tradition", color: "#10B981", correctSlotId: "slot-hist-oral", currentSlotId: null, description: "Indigenous oral epic preserving lineage, blacksmith guilds, and Wagadou founding" },
+      { id: "hist-evidence-material", name: "Archaeological Bloomery Slag & Lintel Stones", category: "Physical Evidence", color: "#38BDF8", correctSlotId: "slot-hist-material", currentSlotId: null, description: "Physical excavation findings confirming early urban metallurgical foundation" },
     ];
 
     const slots: InteractiveSlotItem[] = [
@@ -1408,7 +1408,7 @@ export async function solvePracticalTaskWithDipa(
         ],
         keyParameters: [
           { label: "Methodology", value: "Multi-Source Triangulation", unit: "historiography" },
-          { label: "Corroboration", value: "High Concordance", unit: "validity" },
+          { label: "Corroboration", value: "Not assessed", unit: "requires source analysis" },
           { label: "Evidence Types", value: "Textual + Oral + Physical", unit: "sources" },
         ]
       },
@@ -1419,7 +1419,7 @@ export async function solvePracticalTaskWithDipa(
       canDisassemble: true,
       parts,
       slots,
-      interactiveState: { corroborated: true }
+      interactiveState: { corroborated: false }
     };
   }
 
