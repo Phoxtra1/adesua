@@ -79,7 +79,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
   );
 
   // Disassembly & Reconstruction state
-  const [isDisassembled, setIsDisassembled] = useState(false);
+  const [isDisassembled, setIsDisassembled] = useState(solution.taskType === "pie_chart");
   const [currentParts, setCurrentParts] = useState<InteractivePartItem[]>(solution.parts || []);
   const [showLabels, setShowLabels] = useState(true);
   const [isWorkspaceMaximized, setIsWorkspaceMaximized] = useState(false);
@@ -107,7 +107,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
   // Sync parts when solution changes
   useEffect(() => {
     setCurrentParts(solution.parts || []);
-    setIsDisassembled(false);
+    setIsDisassembled(solution.taskType === "pie_chart");
     setValidationResult(null);
     setTitrationDrops(0);
     setValveOpen(false);
@@ -461,20 +461,22 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
               {/* Outer circular guideline */}
               <circle r="85" fill="none" stroke="#334155" strokeWidth="1.5" strokeDasharray="3 3" />
 
-              {/* Disassembled target slot rings */}
+
+              {/* Correctly scaled target sectors for the learner's actual dataset. */}
               {isDisassembled && (
                 <g>
-                  {solution.slots.map((s, idx) => {
-                    const angles = [
-                      { start: 0, end: 126 },
-                      { start: 126, end: 216 },
-                      { start: 216, end: 288 },
-                      { start: 288, end: 360 },
-                    ][idx];
+                  {solution.slots.map((slot, index) => {
+                    const angle = Number(slot.angle ?? currentParts.find((part) => part.id === slot.expectedPartId)?.angle ?? 0);
+                    const startAngle = solution.slots.slice(0, index).reduce((sum, previous) =>
+                      sum + Number(previous.angle ?? currentParts.find((part) => part.id === previous.expectedPartId)?.angle ?? 0), 0);
+                    const endAngle = startAngle + angle;
+                    const start = { x: 85 * Math.cos(startAngle * Math.PI / 180), y: 85 * Math.sin(startAngle * Math.PI / 180) };
+                    const end = { x: 85 * Math.cos(endAngle * Math.PI / 180), y: 85 * Math.sin(endAngle * Math.PI / 180) };
+                    const largeArc = angle > 180 ? 1 : 0;
                     return (
                       <path
-                        key={s.id}
-                        d={`M 0 0 L ${85 * Math.cos((angles.start * Math.PI) / 180)} ${85 * Math.sin((angles.start * Math.PI) / 180)} A 85 85 0 0 1 ${85 * Math.cos((angles.end * Math.PI) / 180)} ${85 * Math.sin((angles.end * Math.PI) / 180)} Z`}
+                        key={slot.id}
+                        d={`M 0 0 L ${start.x} ${start.y} A 85 85 0 ${largeArc} 1 ${end.x} ${end.y} Z`}
                         fill="#1E293B"
                         fillOpacity="0.4"
                         stroke="#64748B"
@@ -482,7 +484,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
                         strokeDasharray="4 4"
                         className="cursor-pointer hover:fill-indigo-900/40 transition-all"
                         onClick={() => {
-                          if (selectedPartId) handleSlotPart(selectedPartId, s.id);
+                          if (selectedPartId) handleSlotPart(selectedPartId, slot.id);
                         }}
                       />
                     );
@@ -490,48 +492,39 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
                 </g>
               )}
 
-              {/* Individual Pie Sectors */}
+              {/* Each learner category is drawn using its calculated sector angle. */}
               {currentParts.map((part) => {
                 const isPlaced = part.currentSlotId !== null;
-                const slotIndex = solution.slots.findIndex((s) => s.id === part.currentSlotId);
-
-                // If disassembled and not placed, don't show inside circle
-                if (isDisassembled && !isPlaced) return null;
-
-                // Slice angles based on assigned slot or default
-                const sliceConfigs = [
-                  { d: "M 0 0 L 85 0 A 85 85 0 0 1 -42.5 73.6 Z", labelX: 42, labelY: 40, offset: isDisassembled ? { x: 12, y: 10 } : { x: 0, y: 0 } },
-                  { d: "M 0 0 L -42.5 73.6 A 85 85 0 0 1 -85 0 Z", labelX: -55, labelY: 35, offset: isDisassembled ? { x: -10, y: 12 } : { x: 0, y: 0 } },
-                  { d: "M 0 0 L -85 0 A 85 85 0 0 1 -26.2 -80.8 Z", labelX: -50, labelY: -35, offset: isDisassembled ? { x: -12, y: -10 } : { x: 0, y: 0 } },
-                  { d: "M 0 0 L -26.2 -80.8 A 85 85 0 0 1 85 0 Z", labelX: 30, labelY: -45, offset: isDisassembled ? { x: 10, y: -12 } : { x: 0, y: 0 } },
-                ];
-
-                const cfg = sliceConfigs[slotIndex >= 0 ? slotIndex : 0];
-
+                const slotIndex = solution.slots.findIndex((slot) => slot.id === part.currentSlotId);
+                if (!isPlaced) return null;
+                const startAngle = solution.slots.slice(0, Math.max(0, slotIndex)).reduce((sum, slot) =>
+                  sum + Number(slot.angle ?? currentParts.find((item) => item.id === slot.expectedPartId)?.angle ?? 0), 0);
+                const angle = Number(part.angle || solution.slots[slotIndex]?.angle || 0);
+                const endAngle = startAngle + angle;
+                const midAngle = (startAngle + endAngle) / 2;
+                const start = { x: 85 * Math.cos(startAngle * Math.PI / 180), y: 85 * Math.sin(startAngle * Math.PI / 180) };
+                const end = { x: 85 * Math.cos(endAngle * Math.PI / 180), y: 85 * Math.sin(endAngle * Math.PI / 180) };
+                const largeArc = angle > 180 ? 1 : 0;
+                const offset = isDisassembled ? { x: 8 * Math.cos(midAngle * Math.PI / 180), y: 8 * Math.sin(midAngle * Math.PI / 180) } : { x: 0, y: 0 };
+                const label = { x: 48 * Math.cos(midAngle * Math.PI / 180), y: 48 * Math.sin(midAngle * Math.PI / 180) };
+                const path = `M 0 0 L ${start.x} ${start.y} A 85 85 0 ${largeArc} 1 ${end.x} ${end.y} Z`;
                 return (
                   <g
                     key={part.id}
-                    transform={`translate(${cfg.offset.x}, ${cfg.offset.y})`}
+                    transform={`translate(${offset.x}, ${offset.y})`}
                     className="cursor-pointer transition-transform duration-300"
                     onClick={() => onSelectPart?.(part)}
                   >
                     <path
-                      d={cfg.d}
+                      d={path}
                       fill={part.color}
                       fillOpacity={selectedPartId === part.id ? 0.95 : 0.8}
                       stroke={selectedPartId === part.id ? "#FFFFFF" : "#0F172A"}
-                      strokeWidth={selectedPartId === part.id ? "2.5" : "1.5"}
+                      strokeWidth={selectedPartId === part.id ? 2.5 : 1.5}
                     />
                     {showLabels && (
-                      <text
-                        x={cfg.labelX}
-                        y={cfg.labelY}
-                        fill="#FFFFFF"
-                        fontSize="10"
-                        fontWeight="bold"
-                        textAnchor="middle"
-                      >
-                        {part.value}
+                      <text x={label.x} y={label.y} fill="#FFFFFF" fontSize="9" fontWeight="bold" textAnchor="middle">
+                        {part.name.length > 14 ? part.name.slice(0, 12) + "…" : part.name}
                       </text>
                     )}
                   </g>
@@ -552,7 +545,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
                       {p.name}
                     </text>
                     <text x="18" y="21" fill="#94A3B8" fontSize="8">
-                      {p.value} ({p.angle}°) {p.currentSlotId ? "✓ Positioned" : "⚠ In Tray"}
+                      {p.value} ({Number(p.angle || 0).toFixed(1)}°) {p.currentSlotId ? "✓ Positioned" : "⚠ In Tray"}
                     </text>
                   </g>
                 ))}
