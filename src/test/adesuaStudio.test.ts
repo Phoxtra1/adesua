@@ -110,14 +110,37 @@ describe("Adesua Practical Studio Data & Universal Intelligence Model", () => {
 
   it("generates a pie chart with separable sectors for manual reconstruction", async () => {
     const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
-    const sol = await solvePracticalTaskWithDipa("Draw and label a pie chart using supplied data.", "JHS");
+    const sol = await solvePracticalTaskWithDipa("Draw and label a pie chart with Agriculture=35, Services=25, Industry=20, Technology=20.", "JHS");
 
     expect(sol.taskType).toBe("pie_chart");
     expect(sol.matchedDiscipline).toBe("math");
     expect(sol.canDisassemble).toBe(true);
     expect(sol.parts.length).toBe(4);
     expect(sol.slots.length).toBe(4);
-    expect(sol.parts[0].angle).toBe(126); // Agriculture 35%
+    expect(sol.parts[0].angle).toBe(126); // Calculated from learner-supplied Agriculture=35 data.
+    expect(sol.parts[0].currentSlotId).toBeNull();
+  });
+
+  it("does not claim generic physics practicals are calibrated or producing live measurements", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa("Study pendulum physics with force and motion", "SHS");
+    expect(sol.interactiveState?.calibrated).toBe(false);
+    expect(sol.interactiveState?.trainingModel).toBe(true);
+    expect(sol.formulaWorking).toContain("Training framework only");
+    expect(sol.references).toHaveLength(0);
+  });
+  it("does not route bar-chart requests into the pie-chart practical", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa("Create a bar chart of monthly rainfall", "JHS");
+    expect(sol.taskType).not.toBe("pie_chart");
+  });
+
+  it("asks for real category values instead of inventing pie-chart data", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa("Draw a pie chart", "JHS");
+    expect(sol.taskType).toBe("clarification_needed");
+    expect(sol.parts).toHaveLength(0);
+    expect(sol.clarificationQuestion).toContain("category/value pairs");
   });
 
   it("solves linear equations algebraically without forcing a drawing canvas", async () => {
@@ -362,3 +385,27 @@ describe("Adesua Practical Studio Data & Universal Intelligence Model", () => {
   });
 });
 
+
+describe("Guided practical sequence planning", () => {
+  it("assigns physical components to the relevant instruction in order", async () => {
+    const { buildGuidedPracticalSteps } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const steps = buildGuidedPracticalSteps(
+      [
+        "Identify the CPU and align it with the processor socket.",
+        "Install the RAM module in the correct DIMM slot.",
+        "Route the 24-pin power cable and inspect the cable path.",
+      ],
+      [
+        { id: "cpu", name: "CPU processor", category: "Compute", description: "Processor package" },
+        { id: "ram", name: "RAM module", category: "Memory", description: "DIMM memory module" },
+        { id: "power", name: "24-pin power cable", category: "Power", description: "Motherboard power lead" },
+      ],
+    );
+
+    expect(steps).toHaveLength(3);
+    expect(steps[0].requiredPartIds).toContain("cpu");
+    expect(steps[1].requiredPartIds).toContain("ram");
+    expect(steps[2].requiredPartIds).toContain("power");
+    expect(steps.flatMap((step) => step.requiredPartIds).sort()).toEqual(["cpu", "power", "ram"]);
+  });
+});

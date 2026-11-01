@@ -39,6 +39,60 @@ export interface InteractivePartItem {
   dimensions?: { width?: number; height?: number; depth?: number; unit?: string };
 }
 
+
+export interface GuidedPracticalStep {
+  instruction: string;
+  requiredPartIds: string[];
+}
+
+/**
+ * Turns generated instructions into an actionable, ordered build sequence.
+ * Each physical part is assigned to the most relevant instruction; ties are
+ * balanced across steps so a long instruction cannot silently absorb every part.
+ */
+export function buildGuidedPracticalSteps(
+  instructions: string[],
+  parts: Pick<InteractivePartItem, "id" | "name" | "category" | "description">[],
+): GuidedPracticalStep[] {
+  const cleanInstructions = instructions.map((item) => item.trim()).filter(Boolean);
+  const safeInstructions = cleanInstructions.length
+    ? cleanInstructions
+    : ["Inspect the practical.", "Complete the required construction.", "Check the result."];
+  const steps: GuidedPracticalStep[] = safeInstructions.map((instruction) => ({
+    instruction,
+    requiredPartIds: [],
+  }));
+  const ignored = new Set([
+    "the", "and", "for", "with", "from", "into", "onto", "your", "this", "that",
+    "then", "when", "where", "what", "which", "each", "move", "place", "drag",
+    "check", "inspect", "complete", "correct", "their", "will", "should", "must",
+    "part", "parts", "component", "components", "step", "using", "work", "task",
+  ]);
+  const tokens = (value: string) =>
+    (value.toLowerCase().match(/[a-z0-9]+/g) || [])
+      .filter((token) => token.length > 2 && !ignored.has(token));
+  const instructionTokens = steps.map((step) => new Set(tokens(step.instruction)));
+
+  parts.forEach((part, partIndex) => {
+    const partTokens = tokens([part.name, part.category || "", part.description || ""].join(" "));
+    const scores = instructionTokens.map((instructionSet) =>
+      partTokens.reduce((score, token) => score + (instructionSet.has(token) ? 1 : 0), 0),
+    );
+    const maxScore = Math.max(0, ...scores);
+    let candidates = scores
+      .map((score, index) => ({ score, index, load: steps[index].requiredPartIds.length }))
+      .filter((candidate) => candidate.score === maxScore);
+    if (maxScore === 0) {
+      // Unmatched physical parts still receive a real stage, distributed in order.
+      candidates = [candidates[Math.min(candidates.length - 1, Math.floor(partIndex * steps.length / Math.max(parts.length, 1)))]];
+    }
+    candidates.sort((a, b) => a.load - b.load || a.index - b.index);
+    steps[candidates[0].index].requiredPartIds.push(part.id);
+  });
+
+  return steps;
+}
+
 export interface InteractiveSlotItem {
   id: string;
   name: string;
@@ -1204,7 +1258,7 @@ export async function solvePracticalTaskWithDipa(
         "5. De-solder degraded component at Pin 4, clear solder pads using copper wick, and reflow replacement part.",
         "6. Perform cold resistance check (resistance to ground > 500Ω) before re-applying main power."
       ],
-      formulaWorking: "Ohm's Law Diagnostic: V = I × R\nExpected Rail: 12.00 V DC | Measured: 0.42 V (Short-to-Ground Detected)\nPower Dissipation: P = V² / R",
+      formulaWorking: "Diagnostic training example only: Ohm's Law, V = I × R. The 0.42 V and 0.08 Ω values shown in the sample meter are illustrative and were not measured from the uploaded image. A real diagnosis requires safe isolation, suitable instruments and recorded measurements.",
       labeledVisual: {
         title: "Photographic Technical Diagnosis & Component Overlay",
         type: "photo",
@@ -1217,8 +1271,8 @@ export async function solvePracticalTaskWithDipa(
         ],
         keyParameters: [
           { label: "Inspection Mode", value: "Photographic Vision Triage", unit: "sensor" },
-          { label: "Identified Fault", value: "Primary Short / Thermal Stress", unit: "diagnostic" },
-          { label: "Rail Voltage", value: "0.42V (Nominal 12.0V)", unit: "telemetry" },
+          { label: "Scenario", value: "Sample fault hypotheses", unit: "training only" },
+          { label: "Sample Rail Reading", value: "0.42 V (illustrative)", unit: "not measured" },
           { label: "Safety State", value: "Power Disconnected Required", unit: "protocol" },
         ]
       },
@@ -1457,11 +1511,11 @@ export async function solvePracticalTaskWithDipa(
   }
 
   // 5. HISTORICAL CIVILISATION & COMPARATIVE INVESTIGATION
-  if (q.includes("civilis") || q.includes("civiliz") || (q.includes("history") && !q.includes("archaeo") && !q.includes("strata")) || q.includes("empire") || q.includes("kingdom")) {
+  if (/ghana empire|empire of ghana|wagadou|soninke/.test(q)) {
     const parts: InteractivePartItem[] = [
-      { id: "hist-evidence-text", name: "Primary Arabic Chronicle (Al-Bakri, 1068 CE)", category: "Textual Record", color: "#F59E0B", correctSlotId: "slot-hist-chronicle", currentSlotId: "slot-hist-chronicle", description: "Eye-witness account of the royal court and gold-salt taxation" },
-      { id: "hist-evidence-oral", name: "Soninke Dausi Epic (Oral Tradition)", category: "Oral Tradition", color: "#10B981", correctSlotId: "slot-hist-oral", currentSlotId: "slot-hist-oral", description: "Indigenous oral epic preserving lineage, blacksmith guilds, and Wagadou founding" },
-      { id: "hist-evidence-material", name: "Archaeological Bloomery Slag & Lintel Stones", category: "Physical Evidence", color: "#38BDF8", correctSlotId: "slot-hist-material", currentSlotId: "slot-hist-material", description: "Physical excavation findings confirming early urban metallurgical foundation" },
+      { id: "hist-evidence-text", name: "Primary Arabic Chronicle (Al-Bakri, 1068 CE)", category: "Textual Record", color: "#F59E0B", correctSlotId: "slot-hist-chronicle", currentSlotId: null, description: "Eye-witness account of the royal court and gold-salt taxation" },
+      { id: "hist-evidence-oral", name: "Soninke Dausi Epic (Oral Tradition)", category: "Oral Tradition", color: "#10B981", correctSlotId: "slot-hist-oral", currentSlotId: null, description: "Indigenous oral epic preserving lineage, blacksmith guilds, and Wagadou founding" },
+      { id: "hist-evidence-material", name: "Archaeological Bloomery Slag & Lintel Stones", category: "Physical Evidence", color: "#38BDF8", correctSlotId: "slot-hist-material", currentSlotId: null, description: "Physical excavation findings confirming early urban metallurgical foundation" },
     ];
 
     const slots: InteractiveSlotItem[] = [
@@ -1496,7 +1550,7 @@ export async function solvePracticalTaskWithDipa(
         ],
         keyParameters: [
           { label: "Methodology", value: "Multi-Source Triangulation", unit: "historiography" },
-          { label: "Corroboration", value: "High Concordance", unit: "validity" },
+          { label: "Corroboration", value: "Not assessed", unit: "requires source analysis" },
           { label: "Evidence Types", value: "Textual + Oral + Physical", unit: "sources" },
         ]
       },
@@ -1507,71 +1561,83 @@ export async function solvePracticalTaskWithDipa(
       canDisassemble: true,
       parts,
       slots,
-      interactiveState: { corroborated: true }
+      interactiveState: { corroborated: false }
     };
   }
 
-  // 6. PIE CHART PRACTICAL
-  if (q.includes("pie") || q.includes("chart") || q.includes("sector") || (q.includes("data") && (q.includes("percent") || q.includes("share")))) {
-    const parts: InteractivePartItem[] = [
-      { id: "part-pie-1", name: "Agriculture Sector", category: "Economic Data", color: "#10B981", correctSlotId: "slot-pie-1", currentSlotId: "slot-pie-1", angle: 126, value: "35%", description: "Crop farming and cocoa exports (126° sector)" },
-      { id: "part-pie-2", name: "Services Sector", category: "Economic Data", color: "#6366F1", correctSlotId: "slot-pie-2", currentSlotId: "slot-pie-2", angle: 90, value: "25%", description: "Telecommunications, banking & retail (90° sector)" },
-      { id: "part-pie-3", name: "Industry & Mining", category: "Economic Data", color: "#F59E0B", correctSlotId: "slot-pie-3", currentSlotId: "slot-pie-3", angle: 72, value: "20%", description: "Gold, bauxite & manufacturing (72° sector)" },
-      { id: "part-pie-4", name: "Technology & Innovation", category: "Economic Data", color: "#06B6D4", correctSlotId: "slot-pie-4", currentSlotId: "slot-pie-4", angle: 72, value: "20%", description: "Software, fintech & solar engineering (72° sector)" },
-    ];
-
-    const slots: InteractiveSlotItem[] = [
-      { id: "slot-pie-1", name: "Sector 1 (0° - 126°)", expectedPartId: "part-pie-1", label: "Sector A (126°)" },
-      { id: "slot-pie-2", name: "Sector 2 (126° - 216°)", expectedPartId: "part-pie-2", label: "Sector B (90°)" },
-      { id: "slot-pie-3", name: "Sector 3 (216° - 288°)", expectedPartId: "part-pie-3", label: "Sector C (72°)" },
-      { id: "slot-pie-4", name: "Sector 4 (288° - 360°)", expectedPartId: "part-pie-4", label: "Sector D (72°)" },
-    ];
-
+  // 6. PIE CHART PRACTICAL — calculate from the learner's data, never substitute a made-up dataset.
+  if (/\bpie\b|\bsector\b|circle graph|pie diagram/.test(q) || (q.includes('data') && (q.includes('percent') || q.includes('share')))) {
+    let dataText = query;
+    const dataHeading = /\b(?:data|values|categories)\s*:\s*/i.exec(query);
+    if (dataHeading) {
+      dataText = query.slice(dataHeading.index + dataHeading[0].length);
+    } else {
+      const chartMarker = /\b(?:pie\s+chart|pie\s+diagram|circle\s+graph)\b/i.exec(query);
+      if (chartMarker) dataText = query.slice(chartMarker.index + chartMarker[0].length);
+      dataText = dataText.replace(/^\s*(?:showing|of|for|with|using|from|containing)\s+/i, '');
+    }
+    const dataRows = dataText.split(/[,;\n]+/).map((chunk) => {
+      const cleanChunk = chunk.trim().replace(/[.!?]+$/, '');
+      const match = cleanChunk.match(/^(.*?)(?:\s*(?:=|:|\bis\b)\s*)(\d+(?:\.\d+)?)\s*%?$/i);
+      if (!match) return null;
+      const name = match[1].replace(/^.*\b(?:pie\s+chart|pie\s+diagram|circle\s+graph|showing|categories|values|data|with|using)\b\s*/i, '').trim();
+      const value = Number(match[2]);
+      return name && value >= 0 && name.length <= 48 ? { name, value } : null;
+    }).filter((row): row is { name: string; value: number } => Boolean(row)).slice(0, 8).filter((row) => row.value > 0);
+    const total = dataRows.reduce((sum, row) => sum + row.value, 0);
+    if (dataRows.length < 2 || total <= 0) {
+      return {
+        query, matchedDiscipline: 'math', targetMode: 'canvas', taskType: 'clarification_needed',
+        summary: 'Pie chart needs learner-supplied category values', educationalStageNote: stageDescriptor,
+        clarificationQuestion: 'Enter at least two category/value pairs, for example: Rent=40, Food=30, Transport=20, Savings=10. Should the values be counts, amounts or percentages?',
+        stepByStepSolution: ['List every category in the dataset.', 'Give the value for each category using the same unit or measurement basis.', 'Adesua will calculate each percentage and sector angle from your actual values.'],
+        formulaWorking: 'Sector angle θ = (category value ÷ total of all values) × 360°',
+        labeledVisual: { title: 'Pie Chart — Awaiting Data', type: 'pie_chart', diagramDescription: 'No sectors are generated until at least two valid category values are supplied.', labels: [], keyParameters: [{ label: 'Data rows', value: String(dataRows.length), unit: 'provided' }, { label: 'Required', value: 'At least 2', unit: 'categories' }] },
+        references: [], suggestedAction: 'Provide category/value pairs to create the chart.', canDisassemble: false, parts: [], slots: [],
+      };
+    }
+    const palette = ['#10B981', '#6366F1', '#F59E0B', '#06B6D4', '#A855F7', '#F97316', '#EC4899', '#84CC16'];
+    const parts: InteractivePartItem[] = dataRows.map((row, index) => {
+      const angle = Number((row.value / total * 360).toFixed(6));
+      const slotId = 'slot-pie-' + (index + 1);
+      return {
+        id: 'part-pie-' + (index + 1), name: row.name, category: 'Learner-supplied data', color: palette[index % palette.length],
+        correctSlotId: slotId, currentSlotId: null, angle, value: row.value,
+        description: row.value + ' of ' + total + ' total (' + (row.value / total * 100).toFixed(1) + '%; ' + angle.toFixed(1) + '°).',
+      };
+    });
+    const slots: InteractiveSlotItem[] = parts.map((part, index) => ({
+      id: part.correctSlotId, name: 'Sector ' + (index + 1) + ' — ' + part.name, expectedPartId: part.id,
+      label: part.name + ' (' + (part.angle || 0).toFixed(1) + '°)',
+      angle: part.angle,
+    }));
+    const angles = parts.map((part) => (part.angle || 0).toFixed(1) + '°');
     return {
-      query,
-      matchedDiscipline: "math",
-      targetMode: "canvas",
-      taskType: "pie_chart",
-      summary: "Proportional Sector Pie Chart Construction & Data Distribution",
+      query, matchedDiscipline: 'math', targetMode: 'canvas', taskType: 'pie_chart',
+      summary: 'Learner-data pie chart construction — ' + parts.length + ' categories',
       educationalStageNote: stageDescriptor,
       stepByStepSolution: [
-        "1. Sum the data values: Total = 35% + 25% + 20% + 20% = 100%.",
-        "2. Convert each percentage into circular sector degrees: θ = (Value ÷ Total) × 360°.",
-        "3. Sector 1 (Agriculture 35%): (35/100) × 360° = 126.0°.",
-        "4. Sector 2 (Services 25%): (25/100) × 360° = 90.0°.",
-        "5. Sector 3 (Industry 20%): (20/100) × 360° = 72.0°.",
-        "6. Sector 4 (Technology 20%): (20/100) × 360° = 72.0°.",
-        "7. Check sum of sector angles: 126° + 90° + 72° + 72° = 360° (Complete Circle)."
+        '1. Add all supplied values: total = ' + dataRows.map((row) => row.value).join(' + ') + ' = ' + total + '.',
+        '2. For each category, calculate its percentage: (category value ÷ ' + total + ') × 100%.',
+        ...parts.map((part, index) => (index + 3) + '. ' + part.name + ': (' + part.value + ' ÷ ' + total + ') × 360° = ' + (part.angle || 0).toFixed(1) + '°.'),
+        'Check: the sector angles total ' + angles.join(' + ') + ' = ' + parts.reduce((sum, part) => sum + (part.angle || 0), 0).toFixed(1) + '°.',
       ],
-      formulaWorking: `Sector Angle θ = (Frequency / Total N) × 360°\nSum of Angles = 126° + 90° + 72° + 72° = 360.0°`,
+      formulaWorking: 'Sector angle θ = (category value ÷ total) × 360°\\nTotal = ' + total + '\\n' + parts.map((part) => part.name + ': ' + part.value + ' → ' + (part.angle || 0).toFixed(1) + '°').join('\\n'),
       labeledVisual: {
-        title: "Proportional Data Pie Chart with Individually Identifiable Sectors",
-        type: "pie_chart",
-        diagramDescription: "Accurately proportioned 360° pie chart with separable sectors and color keys.",
-        labels: [
-          { text: "Agriculture (35% / 126°)", x: 280, y: 110, description: "Primary sector" },
-          { text: "Services (25% / 90°)", x: 210, y: 220, description: "Tertiary service sector" },
-          { text: "Industry (20% / 72°)", x: 130, y: 150, description: "Secondary manufacturing" },
-          { text: "Tech (20% / 72°)", x: 170, y: 70, description: "Emerging technological sector" },
-        ],
+        title: 'Pie Chart — ' + parts.length + ' Data Categories', type: 'pie_chart',
+        diagramDescription: 'Sectors are calculated from the values entered in the request. The learner must reconstruct the category-to-sector mapping.',
+        labels: parts.map((part, index) => ({ text: part.name + ' (' + (part.angle || 0).toFixed(1) + '°)', x: 90 + (index % 4) * 110, y: 80 + Math.floor(index / 4) * 55, description: String(part.value) + ' of ' + total })),
         keyParameters: [
-          { label: "Total Angle", value: "360°", unit: "deg" },
-          { label: "Total Share", value: "100%", unit: "pct" },
-          { label: "Largest Sector", value: "Agriculture (126°)", unit: "sector" },
-          { label: "Number of Slices", value: "4", unit: "count" }
-        ]
+          { label: 'Total value', value: String(total), unit: 'same unit as input' },
+          { label: 'Total angle', value: '360°', unit: 'deg' },
+          { label: 'Categories', value: String(parts.length), unit: 'count' },
+        ],
       },
-      references: [
-        { title: "GES Core Mathematics Syllabus (Statistics & Probability)", source: "Curriculum Research Division", relevance: "Core curriculum standard for pie chart construction" }
-      ],
-      suggestedAction: "Interactive Pie Chart loaded. Click 'Disassemble' to separate the sectors into individual parts, then drag them back into their correct slots to reconstruct the chart.",
-      canDisassemble: true,
-      parts,
-      slots,
-      interactiveState: { exploded: false }
+      references: [{ title: 'Core Mathematics — Statistics and Data Representation', source: 'Adesua curriculum mapping', relevance: 'Pie-chart sector angle and proportional representation' }],
+      suggestedAction: 'Disassemble the category sectors and reconstruct the chart using the calculated sector angles.',
+      canDisassemble: true, parts, slots, interactiveState: { total, learnerSuppliedData: true },
     };
   }
-
   // 7. BEARING & VECTOR PRACTICAL (e.g. 054°, 045°, or any angle)
   if (q.includes("bear") || q.includes("azimuth") || (q.includes("angle") && (q.includes("north") || q.includes("deg")))) {
     const rawMatch = q.match(/(\d{1,3})\s*(?:deg|°|degrees)?/i);
@@ -1955,10 +2021,10 @@ export async function solvePracticalTaskWithDipa(
   // 13. ARCHAEOLOGY & HISTORICAL STRATIGRAPHY COMPARISON
   if (q.includes("archaeo") || q.includes("strata") || q.includes("koumbi") || q.includes("artifact") || q.includes("excavat") || (q.includes("history") && (q.includes("compar") || q.includes("find")))) {
     const parts: InteractivePartItem[] = [
-      { id: "part-art-pottery", name: "Glazed Andalusian Pottery & Gold Weights", category: "Trade Artifacts", color: "#F59E0B", correctSlotId: "slot-stratum-b", currentSlotId: "slot-stratum-b", description: "Peak trans-Saharan commerce artifacts (c. 950 - 1200 CE)" },
-      { id: "part-art-iron", name: "Iron Tuyères & Forged Spearheads", category: "Metallurgy", color: "#EF4444", correctSlotId: "slot-stratum-c", currentSlotId: "slot-stratum-c", description: "Indigenous bloomery smelting evidence (c. 700 - 950 CE)" },
-      { id: "part-art-sand", name: "Sub-Saharan Dust & Glass Beads", category: "Surface Deposits", color: "#FBBF24", correctSlotId: "slot-stratum-a", currentSlotId: "slot-stratum-a", description: "Post-abandonment desert topsoil (c. 1300+ CE)" },
-      { id: "part-art-stone", name: "Granite Hearthstones & Microliths", category: "Pre-Urban Base", color: "#64748B", correctSlotId: "slot-stratum-d", currentSlotId: "slot-stratum-d", description: "Pre-imperial agro-pastoral bedrock (c. 400 CE)" },
+      { id: "part-art-pottery", name: "Glazed Andalusian Pottery & Gold Weights", category: "Trade Artifacts", color: "#F59E0B", correctSlotId: "slot-stratum-b", currentSlotId: null, description: "Peak trans-Saharan commerce artifacts (c. 950 - 1200 CE)" },
+      { id: "part-art-iron", name: "Iron Tuyères & Forged Spearheads", category: "Metallurgy", color: "#EF4444", correctSlotId: "slot-stratum-c", currentSlotId: null, description: "Indigenous bloomery smelting evidence (c. 700 - 950 CE)" },
+      { id: "part-art-sand", name: "Sub-Saharan Dust & Glass Beads", category: "Surface Deposits", color: "#FBBF24", correctSlotId: "slot-stratum-a", currentSlotId: null, description: "Post-abandonment desert topsoil (c. 1300+ CE)" },
+      { id: "part-art-stone", name: "Granite Hearthstones & Microliths", category: "Pre-Urban Base", color: "#64748B", correctSlotId: "slot-stratum-d", currentSlotId: null, description: "Pre-imperial agro-pastoral bedrock (c. 400 CE)" },
     ];
 
     const slots: InteractiveSlotItem[] = [
@@ -2137,36 +2203,34 @@ export async function solvePracticalTaskWithDipa(
     summary: `${dynamicTitle} — Systematic Practical Analysis`,
     educationalStageNote: stageDescriptor,
     stepByStepSolution: [
-      `1. Review core principles and safety standards for: "${query}".`,
-      "2. Calibrate equipment zero-point and configure baseline operational parameters.",
-      "3. Execute systematic trial steps and capture live empirical telemetry readings.",
-      "4. Compare observed readings against theoretical standards and calculate percentage error.",
-      "5. Document findings, draw conclusions, and clean/store apparatus safely."
+      `1. Identify the apparatus and task-specific components for: "${query}".`,
+      "2. Review the component specifications and relevant safety precautions before assembly or operation.",
+      "3. Assemble the model by placing each component in its designated position.",
+      "4. Record real measurements separately with suitable instruments; this workspace does not capture live sensor readings.",
+      "5. Compare recorded values with the governing relationship only after the variables, units and conditions are known."
     ],
-    formulaWorking: "Empirical Mean = (Σ Observed Values) ÷ N trials\nRelative Percentage Error = (|Observed - Theoretical| / Theoretical) × 100%",
+    formulaWorking: "Training framework only — no trial has been performed and no measured values are available.\nMean of observations = Σ recorded values ÷ number of valid trials.\nPercentage error = |measured − theoretical| ÷ |theoretical| × 100%, when the theoretical value is non-zero.",
     labeledVisual: {
-      title: `Universal Practical Workbench: ${query.slice(0, 40)}`,
+      title: `Training Workbench: ${query.slice(0, 40)}`,
       type: "generic",
-      diagramDescription: "Modular schematic showing calibrated input source, reaction specimen, and digital telemetry sensors.",
+      diagramDescription: "A task-oriented training model for arranging the listed apparatus. It is not connected to physical instruments and does not generate measured telemetry.",
       labels: [
-        { text: "Regulated Input Source", x: 120, y: 90, description: "Signal or power feed" },
-        { text: "Calibrated Specimen Chamber", x: 250, y: 90, description: "Active operational subject" },
-        { text: "Telemetry Sensor Array", x: 380, y: 90, description: "Digital empirical readout" }
+        { text: "Input / Energy Source", x: 120, y: 90, description: "Task-specific source shown for training" },
+        { text: "Main Apparatus", x: 250, y: 90, description: "The equipment or specimen described in the task" },
+        { text: "Measurement Point", x: 380, y: 90, description: "Location where a learner would record a real measurement" }
       ],
       keyParameters: [
         { label: "Discipline", value: dynamicDiscipline.toUpperCase(), unit: "discipline" },
-        { label: "Workstation", value: dynamicMode.toUpperCase(), unit: "mode" },
-        { label: "Status", value: "Calibrated & Operational", unit: "state" },
+        { label: "Workbench", value: dynamicMode.toUpperCase(), unit: "training model" },
+        { label: "Status", value: "Not calibrated", unit: "learner action required" },
         { label: "Educational Tier", value: stage, unit: "tier" }
       ]
     },
-    references: [
-      { title: "Adesua Universal Practical Laboratory Manual", source: "Adesua Academic Board", relevance: "Interdisciplinary practical standards and safety codes" }
-    ],
-    suggestedAction: `Switched to ${dynamicMode.toUpperCase()} studio. You can manipulate apparatus and telemetry directly or click Disassemble to reconstruct the system.`,
+    references: [],
+    suggestedAction: `Task-specific ${dynamicMode.toUpperCase()} training model loaded. Place the components manually. The model does not connect to physical instruments or capture live telemetry; use real measured values before making empirical conclusions.`,
     canDisassemble: true,
     parts: universalParts,
     slots: universalSlots,
-    interactiveState: { calibrated: true, running: false }
+    interactiveState: { calibrated: false, running: false, trainingModel: true }
   };
 }

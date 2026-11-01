@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -78,19 +78,27 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
     solution.taskType === "universal_simulation" ? "workbench" : "schematic"
   );
 
-  // Disassembly & Reconstruction state
-  const [isDisassembled, setIsDisassembled] = useState(false);
-  const [currentParts, setCurrentParts] = useState<InteractivePartItem[]>(solution.parts || []);
+  // Preserve a clean task baseline separately from learner placements so Reset
+  // never restores the learner's latest edited state from the parent component.
+  const prepareInitialParts = (parts: InteractivePartItem[]) =>
+    parts.map((part) => ({ ...part, currentSlotId: null }));
+  const initialPartsRef = useRef<InteractivePartItem[]>(prepareInitialParts(solution.parts || []));
+
+  // Assembly-based practicals begin with components in the inventory, not already installed.
+  const initialAssemblyState = Boolean(solution.canDisassemble && initialPartsRef.current.length > 0);
+  const [isDisassembled, setIsDisassembled] = useState(initialAssemblyState);
+  const [currentParts, setCurrentParts] = useState<InteractivePartItem[]>(initialPartsRef.current);
   const [showLabels, setShowLabels] = useState(true);
   const [isWorkspaceMaximized, setIsWorkspaceMaximized] = useState(false);
   const [validationResult, setValidationResult] = useState<{ success: boolean; message: string } | null>(null);
 
   // Chemistry specific state
-  const [titrationDrops, setTitrationDrops] = useState(25);
+  const [titrationDrops, setTitrationDrops] = useState(0);
   const [valveOpen, setValveOpen] = useState(false);
 
   // Site plan building position
-  const [buildingPos, setBuildingPos] = useState({ x: 250, y: 100 });
+  const [buildingPos, setBuildingPos] = useState({ x: 125, y: 60 });
+  const buildingDragRef = useRef<{ pointerId: number; offsetX: number; offsetY: number } | null>(null);
 
   // Math expression dynamic coefficients
   const [coeffA, setCoeffA] = useState<number>(solution.interactiveState?.a ?? 1);
@@ -104,14 +112,16 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
   // Diagnostic pin state
   const [activePinId, setActivePinId] = useState<string>(solution.interactiveState?.activePin ?? "slot-pin-3");
 
-  // Sync parts when solution changes
+  // Sync a new task to a clean, unplaced baseline.
   useEffect(() => {
-    setCurrentParts(solution.parts || []);
-    setIsDisassembled(false);
+    const initial = prepareInitialParts(solution.parts || []);
+    initialPartsRef.current = initial;
+    setCurrentParts(initial);
+    setIsDisassembled(Boolean(solution.canDisassemble && initial.length > 0));
     setValidationResult(null);
-    setTitrationDrops(25);
+    setTitrationDrops(0);
     setValveOpen(false);
-    setBuildingPos({ x: 250, y: 100 });
+    setBuildingPos({ x: 125, y: 60 });
     setCoeffA(solution.interactiveState?.a ?? 1);
     setCoeffB(solution.interactiveState?.b ?? -4);
     setCoeffC(solution.interactiveState?.c ?? 3);
@@ -119,48 +129,50 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
     setActivePinId(solution.interactiveState?.activePin ?? "slot-pin-3");
   }, [solution.query, solution.taskType]);
 
-  // Keep parent inspector edits to part names, colours and dimensions reflected
-  // in the workspace without resetting unrelated simulation controls.
+  // Propagate inspector edits while preserving the learner's current placements.
+  // The reset baseline tracks configuration edits but remains unplaced.
   useEffect(() => {
-    setCurrentParts(solution.parts || []);
+    const incoming = solution.parts || [];
+    initialPartsRef.current = prepareInitialParts(incoming);
+    setCurrentParts((previous) => {
+      const previousById = new Map<string, InteractivePartItem>(previous.map((part) => [part.id, part] as [string, InteractivePartItem]));
+      return incoming.map((part) => ({
+        ...part,
+        currentSlotId: previousById.get(part.id)?.currentSlotId ?? null,
+      }));
+    });
   }, [solution.parts]);
 
-  // Handle disassembly toggle
+  // Separate parts for learner-led reconstruction. Never auto-complete the task.
   const handleToggleDisassemble = () => {
     if (!isDisassembled) {
-      // Disassemble: detach all parts into inventory tray
-      const disassembled = currentParts.map((p) => ({ ...p, currentSlotId: null }));
+      const disassembled = currentParts.map((part) => ({ ...part, currentSlotId: null }));
       setCurrentParts(disassembled);
       setIsDisassembled(true);
       setValidationResult(null);
       onPartsChange?.(disassembled);
-      toast.info("Practical disassembled! Manually drag or click parts into their target positions.");
-    } else {
-      // Reassemble automatically
-      const assembled = currentParts.map((p) => ({ ...p, currentSlotId: p.correctSlotId }));
-      setCurrentParts(assembled);
-      setIsDisassembled(false);
-      setValidationResult({ success: true, message: "System reassembled to standard reference specification." });
-      onPartsChange?.(assembled);
-      toast.success("Practical reassembled to nominal baseline.");
+      toast.info("Parts are now in the inventory. Reconstruct the system manually in the correct order.");
+      return;
     }
+    toast.info("Manual reconstruction is in progress. Place each component in its designated slot; use Reset to restart.");
   };
 
   // Reset to original solution
   const handleReset = () => {
-    setCurrentParts(solution.parts || []);
-    setIsDisassembled(false);
+    const cleanBaseline = initialPartsRef.current.map((part) => ({ ...part, currentSlotId: null }));
+    setCurrentParts(cleanBaseline);
+    setIsDisassembled(Boolean(solution.canDisassemble && cleanBaseline.length > 0));
     setValidationResult(null);
-    setTitrationDrops(25);
+    setTitrationDrops(0);
     setValveOpen(false);
-    setBuildingPos({ x: 250, y: 100 });
+    setBuildingPos({ x: 125, y: 60 });
     setCoeffA(solution.interactiveState?.a ?? 1);
     setCoeffB(solution.interactiveState?.b ?? -4);
     setCoeffC(solution.interactiveState?.c ?? 3);
     setEngineCycleIndex(0);
     setActivePinId(solution.interactiveState?.activePin ?? "slot-pin-3");
-    onPartsChange?.(solution.parts || []);
-    toast.info("Practical reset to initial state.");
+    onPartsChange?.(cleanBaseline);
+    toast.info("Practical reset to the original unassembled task state.");
   };
 
   // Manual slotting action: slot a part into a designated slot
@@ -173,6 +185,10 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
     });
     setCurrentParts(updated);
     onPartsChange?.(updated);
+    if (updated.length > 0 && updated.every((part) => part.currentSlotId === part.correctSlotId)) {
+      setIsDisassembled(false);
+      toast.success("All components have been manually placed in their designated positions.");
+    }
 
     // Check if correct
     const targetPart = updated.find((p) => p.id === partId);
@@ -186,14 +202,16 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
   // Check / Verify result
   const handleVerify = () => {
     if (solution.taskType === "pie_chart") {
-      const correctCount = currentParts.filter((p) => p.currentSlotId === p.correctSlotId).length;
-      if (correctCount === currentParts.length) {
-        setValidationResult({ success: true, message: "All 4 economic sectors placed accurately! Complete 360° distribution confirmed." });
-        toast.success("Pie Chart verification successful!");
-      } else {
-        setValidationResult({ success: false, message: `${correctCount}/${currentParts.length} sectors placed correctly. Check angular sequence.` });
-        toast.error("Reconstruction incomplete. Review sector slots.");
-      }
+      const correctCount = currentParts.filter((part) => part.currentSlotId === part.correctSlotId).length;
+      const totalAngle = currentParts.reduce((sum, part) => sum + Number(part.angle || 0), 0);
+      const valid = currentParts.length >= 2
+        && correctCount === currentParts.length
+        && Math.abs(totalAngle - 360) < 0.1;
+      const message = valid
+        ? "All " + currentParts.length + " learner-supplied categories are in their designated sectors. Their calculated angles total 360°."
+        : correctCount + " of " + currentParts.length + " categories are correctly placed; the sector angles currently total " + totalAngle.toFixed(1) + "°. Check the placements and data.";
+      setValidationResult({ success: valid, message });
+      toast[valid ? "success" : "warning"](valid ? "Pie chart reconstruction verified." : "Pie chart reconstruction needs correction.");
     } else if (solution.taskType === "bearing") {
       const correctCount = currentParts.filter((p) => p.currentSlotId === p.correctSlotId).length;
       if (correctCount === currentParts.length) {
@@ -204,28 +222,29 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
         toast.error("Azimuth misalignment detected.");
       }
     } else if (solution.taskType === "chemistry_titration") {
-      if (titrationDrops >= 24 && titrationDrops <= 26) {
-        setValidationResult({ success: true, message: `Equivalence point achieved at exactly V = ${titrationDrops}.0 mL (pH 7.0 Neutral).` });
-        toast.success("Titration equivalence verified!");
-      } else {
-        setValidationResult({ success: false, message: `Titrant dispensed: ${titrationDrops}.0 mL. Target equivalence is 25.0 mL (pH 7.0).` });
-        toast.warning("Neutralization incomplete or overshot.");
-      }
+      const valid = titrationDrops === 25;
+      const message = valid
+        ? "The simulated titration reached the modelled endpoint at 25.0 mL. The pH and indicator display are educational approximations, not laboratory measurements."
+        : titrationDrops < 25
+          ? "The modelled endpoint has not been reached. Continue dispensing in measured increments and observe the indicator."
+          : "The modelled endpoint was passed. Reset the titration and approach the colour change using smaller increments.";
+      setValidationResult({ success: valid, message });
+      toast[valid ? "success" : "warning"](valid ? "Modelled titration endpoint reached." : "Titration practice needs another attempt.");
     } else if (solution.taskType === "building_site_plan") {
-      const isCompliant = buildingPos.x >= 180 && buildingPos.x <= 320 && buildingPos.y >= 70 && buildingPos.y <= 130;
+      const isCompliant = buildingPos.x >= 135 && buildingPos.x <= 225 && buildingPos.y >= 80 && buildingPos.y <= 120;
       if (isCompliant) {
-        setValidationResult({ success: true, message: "Site Plan verified: 3.0m statutory setbacks fully observed on all plot boundaries." });
-        toast.success("Statutory setbacks verified!");
+        setValidationResult({ success: true, message: "Building footprint is within the 3.0m setback envelope in this training model. This is an illustrative exercise, not legal approval for a real site." });
+        toast.success("Training setback check passed.");
       } else {
-        setValidationResult({ success: false, message: "Setback violation: Building footprint breaches mandatory 3.0m statutory boundary perimeter!" });
-        toast.error("Zoning setback violation!");
+        setValidationResult({ success: false, message: "The building footprint is outside the training model setback envelope. Reposition it and check again." });
+        toast.warning("Training setback check needs adjustment.");
       }
     } else if (solution.taskType === "engine_assembly") {
       const correctCount = currentParts.filter((p) => p.currentSlotId === p.correctSlotId).length;
       if (correctCount === currentParts.length) {
         setValidationResult({
           success: true,
-          message: "All 7 internal combustion engine components aligned and torqued to specification! Four-stroke Otto cycle verified.",
+          message: "All engine components are correctly positioned in the assembly model. Torque values, clearances and real engine operation are not measured by this simulation.",
         });
         toast.success("Car Engine Assembly verified successfully!");
       } else {
@@ -236,31 +255,35 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
         toast.warning("Engine assembly incomplete. Review mechanical slots.");
       }
     } else if (solution.taskType === "math_expression") {
-      const disc = coeffB * coeffB - 4 * coeffA * coeffC;
-      setValidationResult({
-        success: true,
-        message: `Function f(x) = ${coeffA}x² + (${coeffB})x + (${coeffC}) verified. Discriminant Δ = ${disc}. ${disc >= 0 ? "Two real roots exist." : "Complex roots (parabola does not cross x-axis)."}`
-      });
-      toast.success("Mathematical expression verified!");
+      const discriminant = coeffB * coeffB - 4 * coeffA * coeffC;
+      const valid = Number.isFinite(discriminant) && coeffA !== 0
+        && Number.isFinite(coeffB) && Number.isFinite(coeffC);
+      const message = !valid
+        ? "The quadratic model is invalid: coefficient a must be non-zero and all coefficients must be finite."
+        : "The quadratic model is mathematically valid. Discriminant Δ = " + discriminant.toFixed(2)
+          + (discriminant > 0 ? " (two distinct real roots)." : discriminant === 0 ? " (one repeated real root)." : " (a complex-conjugate pair; no real x-intercepts).");
+      setValidationResult({ success: valid, message });
+      toast[valid ? "success" : "warning"](message);
     } else if (solution.taskType === "photo_diagnosis") {
-      setValidationResult({
-        success: true,
-        message: "Diagnostic fault isolated: Short circuit detected on 12V DC primary rail at Pin 3 (swollen capacitor breakdown). Solder bridge at Pin 4 flagged for rework."
-      });
-      toast.success("Diagnostic analysis verified!");
+      const message = "This workspace currently displays an image and illustrative training readouts; it does not run computer-vision fault detection or measure the uploaded hardware. No component fault can be certified by this check. Record real voltage and continuity readings with suitable instruments before diagnosing or repairing physical equipment.";
+      setValidationResult({ success: false, message });
+      toast.warning("No physical fault diagnosis has been verified.");
     } else if (solution.taskType === "history_investigation") {
-      setValidationResult({
-        success: true,
-        message: "Triangulation validated: High concordance between external Arabic chronicles (Al-Bakri), Soninke oral traditions, and bloomery metallurgy."
-      });
-      toast.success("Historical evidence triangulation verified!");
+      const evidenceIds = ["hist-evidence-text", "hist-evidence-oral", "hist-evidence-material"];
+      const placedCorrectly = currentParts.filter((part) => evidenceIds.includes(part.id) && part.currentSlotId === part.correctSlotId).length;
+      const valid = placedCorrectly === evidenceIds.length;
+      const message = valid
+        ? "All three evidence categories are organised in the correct matrix positions. This checks classification only; it does not authenticate the sources or prove that their accounts corroborate one another."
+        : placedCorrectly + " of " + evidenceIds.length + " evidence categories are correctly classified. Recheck the matrix before continuing.";
+      setValidationResult({ success: valid, message });
+      toast[valid ? "success" : "warning"](valid ? "Evidence classification complete." : "Evidence classification needs correction.");
     } else {
       const correctCount = currentParts.filter((p) => p.currentSlotId === p.correctSlotId).length;
-      if (correctCount === currentParts.length) {
-        setValidationResult({ success: true, message: "All components and stages validated successfully against educational standard." });
+      if (currentParts.length > 0 && correctCount === currentParts.length) {
+        setValidationResult({ success: true, message: "All " + currentParts.length + " task components are in their designated positions. This verifies placement only, not real-world operation or certification." });
         toast.success("Practical task verified successfully!");
       } else {
-        setValidationResult({ success: false, message: `${correctCount}/${currentParts.length} components positioned correctly.` });
+        setValidationResult({ success: false, message: currentParts.length === 0 ? "This task has no verifiable physical components. Add a specific practical task before checking it." : `${correctCount}/${currentParts.length} components positioned correctly.` });
         toast.warning("Practical verification requires adjustments.");
       }
     }
@@ -327,7 +350,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
       return (
         <div className="w-full h-full min-h-[520px]">
           <HardwareAssemblyWorkbench
-            parts={solution.parts || []}
+            parts={currentParts}
             slots={solution.slots || []}
             onPartsChange={onPartsChange}
             onSelectPart={onSelectPart}
@@ -457,20 +480,22 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
               {/* Outer circular guideline */}
               <circle r="85" fill="none" stroke="#334155" strokeWidth="1.5" strokeDasharray="3 3" />
 
-              {/* Disassembled target slot rings */}
+
+              {/* Correctly scaled target sectors for the learner's actual dataset. */}
               {isDisassembled && (
                 <g>
-                  {solution.slots.map((s, idx) => {
-                    const angles = [
-                      { start: 0, end: 126 },
-                      { start: 126, end: 216 },
-                      { start: 216, end: 288 },
-                      { start: 288, end: 360 },
-                    ][idx];
+                  {solution.slots.map((slot, index) => {
+                    const angle = Number(slot.angle ?? currentParts.find((part) => part.id === slot.expectedPartId)?.angle ?? 0);
+                    const startAngle = solution.slots.slice(0, index).reduce((sum, previous) =>
+                      sum + Number(previous.angle ?? currentParts.find((part) => part.id === previous.expectedPartId)?.angle ?? 0), 0);
+                    const endAngle = startAngle + angle;
+                    const start = { x: 85 * Math.cos(startAngle * Math.PI / 180), y: 85 * Math.sin(startAngle * Math.PI / 180) };
+                    const end = { x: 85 * Math.cos(endAngle * Math.PI / 180), y: 85 * Math.sin(endAngle * Math.PI / 180) };
+                    const largeArc = angle > 180 ? 1 : 0;
                     return (
                       <path
-                        key={s.id}
-                        d={`M 0 0 L ${85 * Math.cos((angles.start * Math.PI) / 180)} ${85 * Math.sin((angles.start * Math.PI) / 180)} A 85 85 0 0 1 ${85 * Math.cos((angles.end * Math.PI) / 180)} ${85 * Math.sin((angles.end * Math.PI) / 180)} Z`}
+                        key={slot.id}
+                        d={`M 0 0 L ${start.x} ${start.y} A 85 85 0 ${largeArc} 1 ${end.x} ${end.y} Z`}
                         fill="#1E293B"
                         fillOpacity="0.4"
                         stroke="#64748B"
@@ -478,7 +503,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
                         strokeDasharray="4 4"
                         className="cursor-pointer hover:fill-indigo-900/40 transition-all"
                         onClick={() => {
-                          if (selectedPartId) handleSlotPart(selectedPartId, s.id);
+                          if (selectedPartId) handleSlotPart(selectedPartId, slot.id);
                         }}
                       />
                     );
@@ -486,48 +511,39 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
                 </g>
               )}
 
-              {/* Individual Pie Sectors */}
+              {/* Each learner category is drawn using its calculated sector angle. */}
               {currentParts.map((part) => {
                 const isPlaced = part.currentSlotId !== null;
-                const slotIndex = solution.slots.findIndex((s) => s.id === part.currentSlotId);
-
-                // If disassembled and not placed, don't show inside circle
-                if (isDisassembled && !isPlaced) return null;
-
-                // Slice angles based on assigned slot or default
-                const sliceConfigs = [
-                  { d: "M 0 0 L 85 0 A 85 85 0 0 1 -42.5 73.6 Z", labelX: 42, labelY: 40, offset: isDisassembled ? { x: 12, y: 10 } : { x: 0, y: 0 } },
-                  { d: "M 0 0 L -42.5 73.6 A 85 85 0 0 1 -85 0 Z", labelX: -55, labelY: 35, offset: isDisassembled ? { x: -10, y: 12 } : { x: 0, y: 0 } },
-                  { d: "M 0 0 L -85 0 A 85 85 0 0 1 -26.2 -80.8 Z", labelX: -50, labelY: -35, offset: isDisassembled ? { x: -12, y: -10 } : { x: 0, y: 0 } },
-                  { d: "M 0 0 L -26.2 -80.8 A 85 85 0 0 1 85 0 Z", labelX: 30, labelY: -45, offset: isDisassembled ? { x: 10, y: -12 } : { x: 0, y: 0 } },
-                ];
-
-                const cfg = sliceConfigs[slotIndex >= 0 ? slotIndex : 0];
-
+                const slotIndex = solution.slots.findIndex((slot) => slot.id === part.currentSlotId);
+                if (!isPlaced) return null;
+                const startAngle = solution.slots.slice(0, Math.max(0, slotIndex)).reduce((sum, slot) =>
+                  sum + Number(slot.angle ?? currentParts.find((item) => item.id === slot.expectedPartId)?.angle ?? 0), 0);
+                const angle = Number(part.angle || solution.slots[slotIndex]?.angle || 0);
+                const endAngle = startAngle + angle;
+                const midAngle = (startAngle + endAngle) / 2;
+                const start = { x: 85 * Math.cos(startAngle * Math.PI / 180), y: 85 * Math.sin(startAngle * Math.PI / 180) };
+                const end = { x: 85 * Math.cos(endAngle * Math.PI / 180), y: 85 * Math.sin(endAngle * Math.PI / 180) };
+                const largeArc = angle > 180 ? 1 : 0;
+                const offset = isDisassembled ? { x: 8 * Math.cos(midAngle * Math.PI / 180), y: 8 * Math.sin(midAngle * Math.PI / 180) } : { x: 0, y: 0 };
+                const label = { x: 48 * Math.cos(midAngle * Math.PI / 180), y: 48 * Math.sin(midAngle * Math.PI / 180) };
+                const path = `M 0 0 L ${start.x} ${start.y} A 85 85 0 ${largeArc} 1 ${end.x} ${end.y} Z`;
                 return (
                   <g
                     key={part.id}
-                    transform={`translate(${cfg.offset.x}, ${cfg.offset.y})`}
+                    transform={`translate(${offset.x}, ${offset.y})`}
                     className="cursor-pointer transition-transform duration-300"
                     onClick={() => onSelectPart?.(part)}
                   >
                     <path
-                      d={cfg.d}
+                      d={path}
                       fill={part.color}
                       fillOpacity={selectedPartId === part.id ? 0.95 : 0.8}
                       stroke={selectedPartId === part.id ? "#FFFFFF" : "#0F172A"}
-                      strokeWidth={selectedPartId === part.id ? "2.5" : "1.5"}
+                      strokeWidth={selectedPartId === part.id ? 2.5 : 1.5}
                     />
                     {showLabels && (
-                      <text
-                        x={cfg.labelX}
-                        y={cfg.labelY}
-                        fill="#FFFFFF"
-                        fontSize="10"
-                        fontWeight="bold"
-                        textAnchor="middle"
-                      >
-                        {part.value}
+                      <text x={label.x} y={label.y} fill="#FFFFFF" fontSize="9" fontWeight="bold" textAnchor="middle">
+                        {part.name.length > 14 ? part.name.slice(0, 12) + "…" : part.name}
                       </text>
                     )}
                   </g>
@@ -548,7 +564,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
                       {p.name}
                     </text>
                     <text x="18" y="21" fill="#94A3B8" fontSize="8">
-                      {p.value} ({p.angle}°) {p.currentSlotId ? "✓ Positioned" : "⚠ In Tray"}
+                      {p.value} ({Number(p.angle || 0).toFixed(1)}°) {p.currentSlotId ? "✓ Positioned" : "⚠ In Tray"}
                     </text>
                   </g>
                 ))}
@@ -818,24 +834,49 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
 
               {/* Mandatory 3.0m Statutory Setback Line */}
               <rect x="65" y="45" width="230" height="110" fill="none" stroke="#F59E0B" strokeWidth="1.5" strokeDasharray="4 3" />
-              <text x="70" y="58" fill="#F59E0B" fontSize="7">3.0m Setback Line</text>
+              <text x="70" y="58" fill="#F59E0B" fontSize="7">Training setback envelope (3.0m)</text>
 
               {/* Main Residential Building Footprint (15m x 10m) */}
               <g
                 transform={`translate(${buildingPos.x - 70}, ${buildingPos.y - 35})`}
-                className="cursor-move"
-                onClick={() => {
-                  // Toggle position to demonstrate interactive setback compliance
-                  setBuildingPos((prev) => ({
-                    x: prev.x === 250 ? 210 : 250,
-                    y: prev.y === 100 ? 95 : 100,
-                  }));
-                  toast.info("Building positioned inside permissible envelope.");
+                className="cursor-grab active:cursor-grabbing"
+                onPointerDown={(event) => {
+                  event.stopPropagation();
+                  const svg = event.currentTarget.ownerSVGElement;
+                  if (!svg) return;
+                  const rect = svg.getBoundingClientRect();
+                  const pointX = ((event.clientX - rect.left) / Math.max(1, rect.width)) * 500 - 60;
+                  const pointY = ((event.clientY - rect.top) / Math.max(1, rect.height)) * 240 - 20;
+                  buildingDragRef.current = {
+                    pointerId: event.pointerId,
+                    offsetX: buildingPos.x - pointX,
+                    offsetY: buildingPos.y - pointY,
+                  };
+                  event.currentTarget.setPointerCapture(event.pointerId);
                 }}
+                onPointerMove={(event) => {
+                  const drag = buildingDragRef.current;
+                  if (!drag || drag.pointerId !== event.pointerId) return;
+                  const svg = event.currentTarget.ownerSVGElement;
+                  if (!svg) return;
+                  const rect = svg.getBoundingClientRect();
+                  const pointX = ((event.clientX - rect.left) / Math.max(1, rect.width)) * 500 - 60;
+                  const pointY = ((event.clientY - rect.top) / Math.max(1, rect.height)) * 240 - 20;
+                  setBuildingPos({
+                    x: Math.max(110, Math.min(250, pointX + drag.offsetX)),
+                    y: Math.max(55, Math.min(145, pointY + drag.offsetY)),
+                  });
+                }}
+                onPointerUp={(event) => {
+                  if (buildingDragRef.current?.pointerId !== event.pointerId) return;
+                  buildingDragRef.current = null;
+                  event.currentTarget.releasePointerCapture(event.pointerId);
+                }}
+                onPointerCancel={() => { buildingDragRef.current = null; }}
               >
                 <rect width="140" height="70" rx="4" fill="#10B981" fillOpacity="0.8" stroke="#FFFFFF" strokeWidth="2" />
                 <text x="70" y="32" fill="#FFFFFF" fontSize="9" fontWeight="bold" textAnchor="middle">
-                  RESIDENTIAL DWELLING
+                  DRAG TO POSITION
                 </text>
                 <text x="70" y="46" fill="#F1F5F9" fontSize="8" textAnchor="middle">
                   15.0m × 10.0m (150 m²)
@@ -888,27 +929,6 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
                 <text x="8" y="110" fill="#94A3B8" fontSize="7">2.0m</text>
                 <text x="8" y="160" fill="#94A3B8" fontSize="7">3.5m Depth</text>
               </g>
-            </g>
-          )}
-
-          {/* 8. CATCH-ALL UNIVERSAL PRACTICAL */}
-          {solution.taskType === "universal_simulation" && (
-            <g transform="translate(50, 40)">
-              <rect x="30" y="30" width="100" height="80" rx="8" fill="#1E293B" stroke="#38BDF8" strokeWidth="2" />
-              <text x="80" y="75" fill="#FFFFFF" fontSize="10" fontWeight="bold" textAnchor="middle">REGULATED INPUT</text>
-
-              <line x1="130" y1="70" x2="190" y2="70" stroke="#818CF8" strokeWidth="2.5" />
-              <polygon points="190,70 182,66 182,74" fill="#818CF8" />
-
-              <rect x="190" y="20" width="130" height="100" rx="10" fill="#0F172A" stroke="#10B981" strokeWidth="2.5" />
-              <text x="255" y="65" fill="#FFFFFF" fontSize="10" fontWeight="bold" textAnchor="middle">CENTRAL SPECIMEN</text>
-              <text x="255" y="82" fill="#10B981" fontSize="8" textAnchor="middle">Active Calibration Trial</text>
-
-              <line x1="320" y1="70" x2="370" y2="70" stroke="#818CF8" strokeWidth="2.5" />
-              <polygon points="370,70 362,66 362,74" fill="#818CF8" />
-
-              <rect x="370" y="35" width="80" height="70" rx="8" fill="#1E293B" stroke="#F59E0B" strokeWidth="2" />
-              <text x="410" y="75" fill="#F59E0B" fontSize="9" fontWeight="bold" textAnchor="middle">TELEMETRY</text>
             </g>
           )}
 
@@ -1310,37 +1330,37 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
                   className="cursor-pointer"
                   onClick={() => {
                     setActivePinId("slot-pin-3");
-                    toast.warning("Pin 3 Selected: Swollen Electrolytic Capacitor C104 [FAULT DETECTED]");
+                    toast.warning("Pin 3 Selected: suspect component zone. Compare the sample reading with the reference rail.");
                   }}
                   transform="translate(280, 85)"
                 >
                   <circle cx="0" cy="0" r="12" fill="#EF4444" fillOpacity="0.3" stroke="#EF4444" strokeWidth="2" className="animate-pulse" />
                   <circle cx="0" cy="0" r="4" fill="#EF4444" />
-                  <text x="16" y="4" fill="#EF4444" fontSize="8" fontWeight="bold">Pin 3: FAULT (C104)</text>
+                  <text x="16" y="4" fill="#EF4444" fontSize="8" fontWeight="bold">Pin 3: Suspect Zone</text>
                 </g>
 
                 <g
                   className="cursor-pointer"
                   onClick={() => {
                     setActivePinId("slot-pin-4");
-                    toast.warning("Pin 4 Selected: Solder Bridge Short Circuit [REWORK REQUIRED]");
+                    toast.warning("Pin 4 Selected: solder-joint inspection point. Confirm the condition with a real continuity test.");
                   }}
                   transform="translate(310, 145)"
                 >
                   <circle cx="0" cy="0" r="12" fill="#F59E0B" fillOpacity="0.3" stroke="#F59E0B" strokeWidth="2" className="animate-pulse" />
                   <circle cx="0" cy="0" r="4" fill="#F59E0B" />
-                  <text x="-12" y="22" fill="#F59E0B" fontSize="8" fontWeight="bold">Pin 4: Solder Short</text>
+                  <text x="-12" y="22" fill="#F59E0B" fontSize="8" fontWeight="bold">Pin 4: Joint Check</text>
                 </g>
 
                 {/* Right Side Multimeter Telemetry HUD */}
                 <g transform="translate(355, 15)">
                   <rect width="115" height="185" rx="8" fill="#0B0D13" stroke="#1E293B" strokeWidth="1" />
-                  <text x="8" y="16" fill="#38BDF8" fontSize="8" fontWeight="bold">DIGITAL MULTIMETER</text>
+                  <text x="8" y="16" fill="#38BDF8" fontSize="8" fontWeight="bold">SIMULATED METER</text>
                   <rect x="8" y="24" width="99" height="28" rx="4" fill="#022C22" stroke="#059669" strokeWidth="1" />
                   <text x="57" y="42" fill="#34D399" fontSize="12" fontWeight="bold" textAnchor="middle" fontFamily="monospace">
                     {activePinId === "slot-pin-1" ? "12.04 V" : activePinId === "slot-pin-2" ? "0.00 V" : activePinId === "slot-pin-3" ? "0.42 V ⚠" : "0.08 Ω ⚠"}
                   </text>
-                  <text x="8" y="66" fill="#94A3B8" fontSize="7">Status: <tspan fill={activePinId.includes("3") || activePinId.includes("4") ? "#EF4444" : "#10B981"}>{activePinId.includes("3") || activePinId.includes("4") ? "FAULT SHORT" : "NOMINAL"}</tspan></text>
+                  <text x="8" y="66" fill="#94A3B8" fontSize="7">Sample status: <tspan fill={activePinId.includes("3") || activePinId.includes("4") ? "#F59E0B" : "#10B981"}>{activePinId.includes("3") || activePinId.includes("4") ? "SUSPECT" : "REFERENCE"}</tspan></text>
                   <text x="8" y="80" fill="#94A3B8" fontSize="7">Rail: 12.0V DC Bus</text>
                   <text x="8" y="94" fill="#94A3B8" fontSize="7">Probe COM: Chassis GND</text>
                   <line x1="8" y1="104" x2="107" y2="104" stroke="#1E293B" strokeWidth="1" />
@@ -1372,7 +1392,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
                   HISTORICAL SYNTHESIS
                 </text>
                 <text x="250" y="142" fill="#10B981" fontSize="8" fontWeight="bold" textAnchor="middle">
-                  ✓ 94% Corroboration
+                  Evidence review required
                 </text>
 
                 {/* Node 1: External Textual Chronicle */}
@@ -1559,7 +1579,8 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
               size="sm"
               variant="outline"
               onClick={handleToggleDisassemble}
-              title={isDisassembled ? "Reassemble components into standard structure" : "Dismantle components into individual reconstructible parts"}
+              disabled={isDisassembled}
+              title={isDisassembled ? "Manually reassemble components in the workbench" : "Dismantle components into individual reconstructible parts"}
               className={`h-7 px-2.5 text-[11px] font-semibold rounded-lg flex items-center gap-1.5 border transition-all ${
                 isDisassembled
                   ? "bg-amber-500/20 text-amber-300 border-amber-500/50 hover:bg-amber-500/30"
@@ -1569,7 +1590,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
               }`}
             >
               <Layers className="w-3.5 h-3.5 text-amber-400" />
-              <span>{isDisassembled ? "Reassemble" : "Disassemble"}</span>
+              <span>{isDisassembled ? "Reassemble manually" : "Disassemble"}</span>
             </Button>
           )}
 

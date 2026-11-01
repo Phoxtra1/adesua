@@ -187,8 +187,8 @@ export const HardwareAssemblyWorkbench: React.FC<HardwareAssemblyWorkbenchProps>
   const [isPoweredOn, setIsPoweredOn] = useState(false);
   const [postProgress, setPostProgress] = useState<"OFF" | "CPU_TEST" | "RAM_TEST" | "VGA_TEST" | "BOOT_OK">("OFF");
   const [activeView, setActiveView] = useState<"assembly" | "arranged-rig">("assembly");
-  const [isBenchmarking, setIsBenchmarking] = useState(false);
-  const [benchmarkScore, setBenchmarkScore] = useState<number | null>(null);
+  const [isCheckingComponents, setIsCheckingComponents] = useState(false);
+  const [componentCheckReport, setComponentCheckReport] = useState<string[] | null>(null);
 
   // Determine which components are still in the inventory tray
   const unseatedComponents = components.filter((comp) => seatedSlots[comp.targetSlot] !== comp.id);
@@ -199,17 +199,38 @@ export const HardwareAssemblyWorkbench: React.FC<HardwareAssemblyWorkbenchProps>
   // Keep custom teacher-added modules available as drop targets and discard
   // stale placements when a component is removed from the editable model.
   useEffect(() => {
-    const validIds = new Set(components.map((component) => component.id));
+    if (!parts) {
+      const validIds = new Set(components.map((component) => component.id));
+      setSeatedSlots((previous) => {
+        const next: Record<string, string | null> = {};
+        [...Object.keys(previous), ...components.map((component) => component.targetSlot)].forEach((slotId) => {
+          const currentPart = previous[slotId];
+          next[slotId] = currentPart && validIds.has(currentPart)
+            && components.some((component) => component.id === currentPart && component.targetSlot === slotId)
+            ? currentPart
+            : null;
+        });
+        return next;
+      });
+      return;
+    }
+
+    // The parent practical task is the source of truth. This keeps Reset,
+    // task switching and manual slotting consistent with the visible model.
     setSeatedSlots((previous) => {
       const slotIds = new Set([...Object.keys(previous), ...components.map((component) => component.targetSlot)]);
       const next: Record<string, string | null> = {};
       slotIds.forEach((slotId) => {
-        const currentPart = previous[slotId];
-        next[slotId] = currentPart && validIds.has(currentPart) && components.some((component) => component.id === currentPart && component.targetSlot === slotId) ? currentPart : null;
+        const placedPart = parts.find((part) => part.correctSlotId === slotId && part.currentSlotId === slotId);
+        next[slotId] = placedPart?.id || null;
       });
       return next;
     });
-  }, [components]);
+    setIsPoweredOn(false);
+    setPostProgress("OFF");
+    setComponentCheckReport(null);
+    setActiveView("assembly");
+  }, [components, parts]);
 
   const syncPartsFromSlots = (nextSlots: Record<string, string | null>) => {
     if (!parts || !onPartsChange) return;
@@ -261,6 +282,7 @@ export const HardwareAssemblyWorkbench: React.FC<HardwareAssemblyWorkbenchProps>
       if (existingSlot !== slotId && updated[existingSlot] === componentId) updated[existingSlot] = null;
     });
     setSeatedSlots(updated);
+    setComponentCheckReport(null);
     syncPartsFromSlots(updated);
     const newTotal = components.filter((item) => updated[item.targetSlot] === item.id).length;
     if (newTotal === components.length) {
@@ -301,7 +323,7 @@ export const HardwareAssemblyWorkbench: React.FC<HardwareAssemblyWorkbenchProps>
     setIsPoweredOn(false);
     setPostProgress("OFF");
     setActiveView("assembly");
-    setBenchmarkScore(null);
+    setComponentCheckReport(null);
     toast.info("All components disassembled back to inventory workbench.");
   };
 
@@ -319,44 +341,41 @@ export const HardwareAssemblyWorkbench: React.FC<HardwareAssemblyWorkbenchProps>
       setTimeout(() => setPostProgress("VGA_TEST"), 1400);
       setTimeout(() => {
         setPostProgress("BOOT_OK");
-        toast.success("POST Diagnostics Passed! Adesua OS UEFI Booting...");
+        toast.success("Simulated POST sequence passed. No physical computer is connected to this training model.");
       }, 2100);
     } else {
       setIsPoweredOn(false);
       setPostProgress("OFF");
-      setIsBenchmarking(false);
+      setIsCheckingComponents(false);
       toast.info("Workstation powered down.");
     }
   };
 
-  const handleRunBenchmark = () => {
+  const handleRunComponentCheck = () => {
     if (!isPoweredOn || postProgress !== "BOOT_OK") {
-      toast.error("Please power on the computer and wait for POST boot to complete first!");
+      toast.error("Complete the modelled POST sequence before checking installed components.");
       return;
     }
-
-    setIsBenchmarking(true);
-    toast.info("Initiating Cinebench & 3DMark Stress Benchmark...");
-    setTimeout(() => {
-      setIsBenchmarking(false);
-      setBenchmarkScore(18950);
-      toast.success("Benchmark completed! High-Performance Tier Certified.");
-    }, 2500);
-  };
-
-  // Quick Auto-Assemble for demonstration or rapid setup
-  const handleAutoAssemble = () => {
-    const fullSetup: Record<string, string | null> = {};
-    components.forEach((component) => {
-      fullSetup[component.targetSlot] = component.id;
+    setIsCheckingComponents(true);
+    const checks = [
+      { label: "CPU", slot: "slot-cpu" },
+      { label: "RAM", slot: "slot-ram" },
+      { label: "Power supply", slot: "slot-psu" },
+      { label: "Graphics card", slot: "slot-gpu" },
+      { label: "Storage", slot: "slot-ssd" },
+    ];
+    const report = checks.map(({ label, slot }) => {
+      const installed = Boolean(seatedSlots[slot]);
+      return label + ": " + (installed ? "installed in model" : "not installed");
     });
-    setSeatedSlots(fullSetup);
-    syncPartsFromSlots(fullSetup);
-    setIsPoweredOn(true);
-    setPostProgress("BOOT_OK");
-    setActiveView("arranged-rig");
-    toast.success("Workstation fully assembled and powered on!");
+    setComponentCheckReport(report);
+    setIsCheckingComponents(false);
+    toast.info("Component presence check complete. This model does not run a real performance benchmark or measure physical temperatures.");
   };
+
+  const installedComponentName = (pattern: RegExp) =>
+    components.find((component) => pattern.test(component.name) && seatedSlots[component.targetSlot] === component.id)?.name || "Not installed";
+
 
   return (
     <div className="space-y-4">
@@ -365,7 +384,7 @@ export const HardwareAssemblyWorkbench: React.FC<HardwareAssemblyWorkbenchProps>
         <div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">
-              Hardware Laboratory Workbench
+              Hardware Assembly Training Simulation
             </span>
             <span className="text-xs text-stone-400">
               Assembled: <strong className="text-white">{totalInstalled} / {components.length}</strong> modules
@@ -405,15 +424,6 @@ export const HardwareAssemblyWorkbench: React.FC<HardwareAssemblyWorkbenchProps>
               2. Complete Workstation Rig
             </button>
           </div>
-
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleAutoAssemble}
-            className="text-xs h-9 border-stone-700 text-amber-300 hover:bg-stone-800"
-          >
-            Auto Assemble
-          </Button>
 
           <Button
             size="sm"
@@ -903,12 +913,12 @@ export const HardwareAssemblyWorkbench: React.FC<HardwareAssemblyWorkbenchProps>
               </Button>
               <Button
                 size="sm"
-                disabled={isBenchmarking}
-                onClick={handleRunBenchmark}
+                disabled={isCheckingComponents}
+                onClick={handleRunComponentCheck}
                 className="text-xs h-8 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold"
               >
                 <Activity className="w-3.5 h-3.5 mr-1" />
-                {isBenchmarking ? "Benchmarking..." : "Run System Benchmark"}
+                {isCheckingComponents ? "Checking..." : "Check Installed Components"}
               </Button>
             </div>
           </div>
@@ -935,28 +945,25 @@ export const HardwareAssemblyWorkbench: React.FC<HardwareAssemblyWorkbenchProps>
                       <>
                         <div className="flex items-center justify-between text-[11px] font-mono text-indigo-300 border-b border-indigo-800/50 pb-1.5">
                           <span className="font-bold flex items-center gap-1.5">
-                            <Sparkles className="w-3.5 h-3.5 text-emerald-400" /> Adesua OS 2.4 Desktop
+                            <Sparkles className="w-3.5 h-3.5 text-emerald-400" /> Adesua OS — Interface Preview
                           </span>
-                          <span className="text-[10px] text-emerald-400">144Hz IPS Active</span>
+                          <span className="text-[10px] text-emerald-400">Display simulation</span>
                         </div>
 
                         <div className="text-center my-auto space-y-1">
                           <h4 className="text-sm font-bold text-white tracking-wide">
-                            HIGH-PERFORMANCE RIG READY
+                            ASSEMBLY MODEL POWERED
                           </h4>
                           <p className="text-[11px] text-stone-300">
-                            CPU: Intel i7-14700K (38°C) • GPU: RTX 4070 (41°C)
+                            CPU: {installedComponentName(/CPU|processor/i)} • GPU: {installedComponentName(/graphics|GPU/i)}
                           </p>
-                          {benchmarkScore && (
-                            <div className="mt-1 text-xs font-mono font-bold text-emerald-400 bg-emerald-950/50 py-1 px-2 rounded border border-emerald-800/40 inline-block">
-                              3DMark Score: {benchmarkScore} pts (Optimal)
-                            </div>
-                          )}
+                          {componentCheckReport && <div className="mt-2 text-left text-[10px] font-mono text-emerald-300">{componentCheckReport.map((item) => <div key={item}>{item}</div>)}</div>}
+                          <p className="mt-1 text-[9px] text-stone-500">Illustrative display only — not live hardware telemetry.</p>
                         </div>
 
                         <div className="flex items-center justify-between text-[10px] text-stone-400 font-mono pt-1 border-t border-indigo-800/40">
-                          <span>32GB DDR5 @ 6000MT/s</span>
-                          <span>1TB NVMe PCIe 4.0</span>
+                          <span>RAM: {installedComponentName(/RAM|memory/i)}</span>
+                          <span>Storage: {installedComponentName(/SSD|storage|drive/i)}</span>
                         </div>
                       </>
                     ) : (
@@ -1019,7 +1026,7 @@ export const HardwareAssemblyWorkbench: React.FC<HardwareAssemblyWorkbenchProps>
                           <Fan
                             className={`w-5 h-5 text-cyan-400 ${
                               isPoweredOn
-                                ? isBenchmarking
+                                ? isCheckingComponents
                                   ? "animate-spin duration-300"
                                   : "animate-spin"
                                 : ""
@@ -1028,7 +1035,7 @@ export const HardwareAssemblyWorkbench: React.FC<HardwareAssemblyWorkbenchProps>
                           <div>
                             <div className="text-[11px] font-bold text-white">{componentName("comp-cooler", "ARGB Tower Cooler")}</div>
                             <div className="text-[9px] text-stone-400">
-                              {isPoweredOn ? (isBenchmarking ? "2,200 RPM (High)" : "1,150 RPM (Silent)") : "0 RPM"}
+                              {isPoweredOn ? "Fan animation running (simulated)" : "Not running"}
                             </div>
                           </div>
                         </div>
