@@ -118,7 +118,6 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
     initialPartsRef.current = initial;
     setCurrentParts(initial);
     setIsDisassembled(Boolean(solution.canDisassemble && initial.length > 0));
-    onPartsChange?.(initial);
     setValidationResult(null);
     setTitrationDrops(0);
     setValveOpen(false);
@@ -136,7 +135,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
     const incoming = solution.parts || [];
     initialPartsRef.current = prepareInitialParts(incoming);
     setCurrentParts((previous) => {
-      const previousById = new Map(previous.map((part) => [part.id, part]));
+      const previousById = new Map<string, InteractivePartItem>(previous.map((part) => [part.id, part] as [string, InteractivePartItem]));
       return incoming.map((part) => ({
         ...part,
         currentSlotId: previousById.get(part.id)?.currentSlotId ?? null,
@@ -351,7 +350,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
       return (
         <div className="w-full h-full min-h-[520px]">
           <HardwareAssemblyWorkbench
-            parts={solution.parts || []}
+            parts={currentParts}
             slots={solution.slots || []}
             onPartsChange={onPartsChange}
             onSelectPart={onSelectPart}
