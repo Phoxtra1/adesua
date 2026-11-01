@@ -121,7 +121,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
     setValidationResult(null);
     setTitrationDrops(0);
     setValveOpen(false);
-    setBuildingPos({ x: 140, y: 100 });
+    setBuildingPos({ x: 125, y: 60 });
     setCoeffA(solution.interactiveState?.a ?? 1);
     setCoeffB(solution.interactiveState?.b ?? -4);
     setCoeffC(solution.interactiveState?.c ?? 3);
@@ -231,7 +231,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
       setValidationResult({ success: valid, message });
       toast[valid ? "success" : "warning"](valid ? "Modelled titration endpoint reached." : "Titration practice needs another attempt.");
     } else if (solution.taskType === "building_site_plan") {
-      const isCompliant = buildingPos.x >= 180 && buildingPos.x <= 320 && buildingPos.y >= 70 && buildingPos.y <= 130;
+      const isCompliant = buildingPos.x >= 135 && buildingPos.x <= 225 && buildingPos.y >= 80 && buildingPos.y <= 120;
       if (isCompliant) {
         setValidationResult({ success: true, message: "Building footprint is within the 3.0m setback envelope in this training model. This is an illustrative exercise, not legal approval for a real site." });
         toast.success("Training setback check passed.");
@@ -834,24 +834,49 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
 
               {/* Mandatory 3.0m Statutory Setback Line */}
               <rect x="65" y="45" width="230" height="110" fill="none" stroke="#F59E0B" strokeWidth="1.5" strokeDasharray="4 3" />
-              <text x="70" y="58" fill="#F59E0B" fontSize="7">3.0m Setback Line</text>
+              <text x="70" y="58" fill="#F59E0B" fontSize="7">Training setback envelope (3.0m)</text>
 
               {/* Main Residential Building Footprint (15m x 10m) */}
               <g
                 transform={`translate(${buildingPos.x - 70}, ${buildingPos.y - 35})`}
-                className="cursor-move"
-                onClick={() => {
-                  // Reposition the building footprint within the training plot.
-                  setBuildingPos((prev) => ({
-                    x: prev.x === 250 ? 210 : 250,
-                    y: prev.y === 100 ? 95 : 100,
-                  }));
-                  toast.info("Building footprint repositioned. Check the setback line before verifying.");
+                className="cursor-grab active:cursor-grabbing"
+                onPointerDown={(event) => {
+                  event.stopPropagation();
+                  const svg = event.currentTarget.ownerSVGElement;
+                  if (!svg) return;
+                  const rect = svg.getBoundingClientRect();
+                  const pointX = ((event.clientX - rect.left) / Math.max(1, rect.width)) * 500 - 60;
+                  const pointY = ((event.clientY - rect.top) / Math.max(1, rect.height)) * 240 - 20;
+                  buildingDragRef.current = {
+                    pointerId: event.pointerId,
+                    offsetX: buildingPos.x - pointX,
+                    offsetY: buildingPos.y - pointY,
+                  };
+                  event.currentTarget.setPointerCapture(event.pointerId);
                 }}
+                onPointerMove={(event) => {
+                  const drag = buildingDragRef.current;
+                  if (!drag || drag.pointerId !== event.pointerId) return;
+                  const svg = event.currentTarget.ownerSVGElement;
+                  if (!svg) return;
+                  const rect = svg.getBoundingClientRect();
+                  const pointX = ((event.clientX - rect.left) / Math.max(1, rect.width)) * 500 - 60;
+                  const pointY = ((event.clientY - rect.top) / Math.max(1, rect.height)) * 240 - 20;
+                  setBuildingPos({
+                    x: Math.max(110, Math.min(250, pointX + drag.offsetX)),
+                    y: Math.max(55, Math.min(145, pointY + drag.offsetY)),
+                  });
+                }}
+                onPointerUp={(event) => {
+                  if (buildingDragRef.current?.pointerId !== event.pointerId) return;
+                  buildingDragRef.current = null;
+                  event.currentTarget.releasePointerCapture(event.pointerId);
+                }}
+                onPointerCancel={() => { buildingDragRef.current = null; }}
               >
                 <rect width="140" height="70" rx="4" fill="#10B981" fillOpacity="0.8" stroke="#FFFFFF" strokeWidth="2" />
                 <text x="70" y="32" fill="#FFFFFF" fontSize="9" fontWeight="bold" textAnchor="middle">
-                  RESIDENTIAL DWELLING
+                  DRAG TO POSITION
                 </text>
                 <text x="70" y="46" fill="#F1F5F9" fontSize="8" textAnchor="middle">
                   15.0m × 10.0m (150 m²)
