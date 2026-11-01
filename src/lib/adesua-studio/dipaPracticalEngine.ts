@@ -1115,7 +1115,7 @@ export async function solvePracticalTaskWithDipa(
         "5. De-solder degraded component at Pin 4, clear solder pads using copper wick, and reflow replacement part.",
         "6. Perform cold resistance check (resistance to ground > 500Ω) before re-applying main power."
       ],
-      formulaWorking: "Diagnostic training example only: V = I × R. The 0.42 V and 0.08 Ω values shown in the sample meter are illustrative and were not measured from the uploaded image. A real diagnosis requires safe isolation, suitable instruments and recorded measurements.",
+      formulaWorking: "Diagnostic training example only: Ohm's Law, V = I × R. The 0.42 V and 0.08 Ω values shown in the sample meter are illustrative and were not measured from the uploaded image. A real diagnosis requires safe isolation, suitable instruments and recorded measurements.",
       labeledVisual: {
         title: "Photographic Technical Diagnosis & Component Overlay",
         type: "photo",
@@ -1369,7 +1369,7 @@ export async function solvePracticalTaskWithDipa(
   }
 
   // 5. HISTORICAL CIVILISATION & COMPARATIVE INVESTIGATION
-  if (/ghana empire|empire of ghana|wagadou|soninke|koumbi saleh/.test(q)) {
+  if (/ghana empire|empire of ghana|wagadou|soninke/.test(q)) {
     const parts: InteractivePartItem[] = [
       { id: "hist-evidence-text", name: "Primary Arabic Chronicle (Al-Bakri, 1068 CE)", category: "Textual Record", color: "#F59E0B", correctSlotId: "slot-hist-chronicle", currentSlotId: null, description: "Eye-witness account of the royal court and gold-salt taxation" },
       { id: "hist-evidence-oral", name: "Soninke Dausi Epic (Oral Tradition)", category: "Oral Tradition", color: "#10B981", correctSlotId: "slot-hist-oral", currentSlotId: null, description: "Indigenous oral epic preserving lineage, blacksmith guilds, and Wagadou founding" },
@@ -1456,7 +1456,7 @@ export async function solvePracticalTaskWithDipa(
     }
     const palette = ['#10B981', '#6366F1', '#F59E0B', '#06B6D4', '#A855F7', '#F97316', '#EC4899', '#84CC16'];
     const parts: InteractivePartItem[] = dataRows.map((row, index) => {
-      const angle = row.value / total * 360;
+      const angle = Number((row.value / total * 360).toFixed(6));
       const slotId = 'slot-pie-' + (index + 1);
       return {
         id: 'part-pie-' + (index + 1), name: row.name, category: 'Learner-supplied data', color: palette[index % palette.length],
@@ -1879,10 +1879,10 @@ export async function solvePracticalTaskWithDipa(
   // 13. ARCHAEOLOGY & HISTORICAL STRATIGRAPHY COMPARISON
   if (q.includes("archaeo") || q.includes("strata") || q.includes("koumbi") || q.includes("artifact") || q.includes("excavat") || (q.includes("history") && (q.includes("compar") || q.includes("find")))) {
     const parts: InteractivePartItem[] = [
-      { id: "part-art-pottery", name: "Glazed Andalusian Pottery & Gold Weights", category: "Trade Artifacts", color: "#F59E0B", correctSlotId: "slot-stratum-b", currentSlotId: "slot-stratum-b", description: "Peak trans-Saharan commerce artifacts (c. 950 - 1200 CE)" },
-      { id: "part-art-iron", name: "Iron Tuyères & Forged Spearheads", category: "Metallurgy", color: "#EF4444", correctSlotId: "slot-stratum-c", currentSlotId: "slot-stratum-c", description: "Indigenous bloomery smelting evidence (c. 700 - 950 CE)" },
-      { id: "part-art-sand", name: "Sub-Saharan Dust & Glass Beads", category: "Surface Deposits", color: "#FBBF24", correctSlotId: "slot-stratum-a", currentSlotId: "slot-stratum-a", description: "Post-abandonment desert topsoil (c. 1300+ CE)" },
-      { id: "part-art-stone", name: "Granite Hearthstones & Microliths", category: "Pre-Urban Base", color: "#64748B", correctSlotId: "slot-stratum-d", currentSlotId: "slot-stratum-d", description: "Pre-imperial agro-pastoral bedrock (c. 400 CE)" },
+      { id: "part-art-pottery", name: "Glazed Andalusian Pottery & Gold Weights", category: "Trade Artifacts", color: "#F59E0B", correctSlotId: "slot-stratum-b", currentSlotId: null, description: "Peak trans-Saharan commerce artifacts (c. 950 - 1200 CE)" },
+      { id: "part-art-iron", name: "Iron Tuyères & Forged Spearheads", category: "Metallurgy", color: "#EF4444", correctSlotId: "slot-stratum-c", currentSlotId: null, description: "Indigenous bloomery smelting evidence (c. 700 - 950 CE)" },
+      { id: "part-art-sand", name: "Sub-Saharan Dust & Glass Beads", category: "Surface Deposits", color: "#FBBF24", correctSlotId: "slot-stratum-a", currentSlotId: null, description: "Post-abandonment desert topsoil (c. 1300+ CE)" },
+      { id: "part-art-stone", name: "Granite Hearthstones & Microliths", category: "Pre-Urban Base", color: "#64748B", correctSlotId: "slot-stratum-d", currentSlotId: null, description: "Pre-imperial agro-pastoral bedrock (c. 400 CE)" },
     ];
 
     const slots: InteractiveSlotItem[] = [
