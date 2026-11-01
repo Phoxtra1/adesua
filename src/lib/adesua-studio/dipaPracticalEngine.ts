@@ -1426,18 +1426,18 @@ export async function solvePracticalTaskWithDipa(
   // 6. PIE CHART PRACTICAL — calculate from the learner's data, never substitute a made-up dataset.
   if (q.includes('pie') || q.includes('chart') || q.includes('sector') || (q.includes('data') && (q.includes('percent') || q.includes('share')))) {
     let dataText = query;
-    const dataHeading = /\\b(?:data|values|categories)\\s*:\\s*/i.exec(query);
+    const dataHeading = /\b(?:data|values|categories)\s*:\s*/i.exec(query);
     if (dataHeading) {
       dataText = query.slice(dataHeading.index + dataHeading[0].length);
     } else {
-      const chartMarker = /\\b(?:pie\\s+chart|pie\\s+diagram|circle\\s+graph)\\b/i.exec(query);
+      const chartMarker = /\b(?:pie\s+chart|pie\s+diagram|circle\s+graph)\b/i.exec(query);
       if (chartMarker) dataText = query.slice(chartMarker.index + chartMarker[0].length);
-      dataText = dataText.replace(/^\\s*(?:showing|of|for|with|using|from|containing)\\s+/i, '');
+      dataText = dataText.replace(/^\s*(?:showing|of|for|with|using|from|containing)\s+/i, '');
     }
-    const dataRows = dataText.split(/[,;\\n]+/).map((chunk) => {
-      const match = chunk.trim().match(/^(.*?)(?:\\s*(?:=|:|\\bis\\b)\\s*)(\\d+(?:\\.\\d+)?)\\s*%?$/i);
+    const dataRows = dataText.split(/[,;\n]+/).map((chunk) => {
+      const match = chunk.trim().match(/^(.*?)(?:\s*(?:=|:|\bis\b)\s*)(\d+(?:\.\d+)?)\s*%?$/i);
       if (!match) return null;
-      const name = match[1].replace(/^.*\\b(?:pie\\s+chart|pie\\s+diagram|circle\\s+graph|showing|categories|values|data|with|using)\\b\\s*/i, '').trim();
+      const name = match[1].replace(/^.*\b(?:pie\s+chart|pie\s+diagram|circle\s+graph|showing|categories|values|data|with|using)\b\s*/i, '').trim();
       const value = Number(match[2]);
       return name && value >= 0 && name.length <= 48 ? { name, value } : null;
     }).filter((row): row is { name: string; value: number } => Boolean(row)).slice(0, 8).filter((row) => row.value > 0);
