@@ -39,6 +39,60 @@ export interface InteractivePartItem {
   dimensions?: { width?: number; height?: number; depth?: number; unit?: string };
 }
 
+
+export interface GuidedPracticalStep {
+  instruction: string;
+  requiredPartIds: string[];
+}
+
+/**
+ * Turns generated instructions into an actionable, ordered build sequence.
+ * Each physical part is assigned to the most relevant instruction; ties are
+ * balanced across steps so a long instruction cannot silently absorb every part.
+ */
+export function buildGuidedPracticalSteps(
+  instructions: string[],
+  parts: Pick<InteractivePartItem, "id" | "name" | "category" | "description">[],
+): GuidedPracticalStep[] {
+  const cleanInstructions = instructions.map((item) => item.trim()).filter(Boolean);
+  const safeInstructions = cleanInstructions.length
+    ? cleanInstructions
+    : ["Inspect the practical.", "Complete the required construction.", "Check the result."];
+  const steps: GuidedPracticalStep[] = safeInstructions.map((instruction) => ({
+    instruction,
+    requiredPartIds: [],
+  }));
+  const ignored = new Set([
+    "the", "and", "for", "with", "from", "into", "onto", "your", "this", "that",
+    "then", "when", "where", "what", "which", "each", "move", "place", "drag",
+    "check", "inspect", "complete", "correct", "their", "will", "should", "must",
+    "part", "parts", "component", "components", "step", "using", "work", "task",
+  ]);
+  const tokens = (value: string) =>
+    (value.toLowerCase().match(/[a-z0-9]+/g) || [])
+      .filter((token) => token.length > 2 && !ignored.has(token));
+  const instructionTokens = steps.map((step) => new Set(tokens(step.instruction)));
+
+  parts.forEach((part, partIndex) => {
+    const partTokens = tokens([part.name, part.category || "", part.description || ""].join(" "));
+    const scores = instructionTokens.map((instructionSet) =>
+      partTokens.reduce((score, token) => score + (instructionSet.has(token) ? 1 : 0), 0),
+    );
+    const maxScore = Math.max(0, ...scores);
+    let candidates = scores
+      .map((score, index) => ({ score, index, load: steps[index].requiredPartIds.length }))
+      .filter((candidate) => candidate.score === maxScore);
+    if (maxScore === 0) {
+      // Unmatched physical parts still receive a real stage, distributed in order.
+      candidates = [candidates[Math.min(candidates.length - 1, Math.floor(partIndex * steps.length / Math.max(parts.length, 1)))]];
+    }
+    candidates.sort((a, b) => a.load - b.load || a.index - b.index);
+    steps[candidates[0].index].requiredPartIds.push(part.id);
+  });
+
+  return steps;
+}
+
 export interface InteractiveSlotItem {
   id: string;
   name: string;
