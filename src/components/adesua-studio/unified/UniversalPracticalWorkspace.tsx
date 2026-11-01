@@ -125,25 +125,18 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
     setCurrentParts(solution.parts || []);
   }, [solution.parts]);
 
-  // Handle disassembly toggle
+  // Separate parts for learner-led reconstruction. Never auto-complete the task.
   const handleToggleDisassemble = () => {
     if (!isDisassembled) {
-      // Disassemble: detach all parts into inventory tray
-      const disassembled = currentParts.map((p) => ({ ...p, currentSlotId: null }));
+      const disassembled = currentParts.map((part) => ({ ...part, currentSlotId: null }));
       setCurrentParts(disassembled);
       setIsDisassembled(true);
       setValidationResult(null);
       onPartsChange?.(disassembled);
-      toast.info("Practical disassembled! Manually drag or click parts into their target positions.");
-    } else {
-      // Reassemble automatically
-      const assembled = currentParts.map((p) => ({ ...p, currentSlotId: p.correctSlotId }));
-      setCurrentParts(assembled);
-      setIsDisassembled(false);
-      setValidationResult({ success: true, message: "System reassembled to standard reference specification." });
-      onPartsChange?.(assembled);
-      toast.success("Practical reassembled to nominal baseline.");
+      toast.info("Parts are now in the inventory. Reconstruct the system manually in the correct order.");
+      return;
     }
+    toast.info("Manual reconstruction is in progress. Place each component in its designated slot; use Reset to restart.");
   };
 
   // Reset to original solution
@@ -173,6 +166,10 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
     });
     setCurrentParts(updated);
     onPartsChange?.(updated);
+    if (updated.length > 0 && updated.every((part) => part.currentSlotId === part.correctSlotId)) {
+      setIsDisassembled(false);
+      toast.success("All components have been manually placed in their designated positions.");
+    }
 
     // Check if correct
     const targetPart = updated.find((p) => p.id === partId);
@@ -186,14 +183,16 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
   // Check / Verify result
   const handleVerify = () => {
     if (solution.taskType === "pie_chart") {
-      const correctCount = currentParts.filter((p) => p.currentSlotId === p.correctSlotId).length;
-      if (correctCount === currentParts.length) {
-        setValidationResult({ success: true, message: "All 4 economic sectors placed accurately! Complete 360° distribution confirmed." });
-        toast.success("Pie Chart verification successful!");
-      } else {
-        setValidationResult({ success: false, message: `${correctCount}/${currentParts.length} sectors placed correctly. Check angular sequence.` });
-        toast.error("Reconstruction incomplete. Review sector slots.");
-      }
+      const correctCount = currentParts.filter((part) => part.currentSlotId === part.correctSlotId).length;
+      const totalAngle = currentParts.reduce((sum, part) => sum + Number(part.angle || 0), 0);
+      const valid = currentParts.length >= 2
+        && correctCount === currentParts.length
+        && Math.abs(totalAngle - 360) < 0.1;
+      const message = valid
+        ? "All " + currentParts.length + " learner-supplied categories are in their designated sectors. Their calculated angles total 360°."
+        : correctCount + " of " + currentParts.length + " categories are correctly placed; the sector angles currently total " + totalAngle.toFixed(1) + "°. Check the placements and data.";
+      setValidationResult({ success: valid, message });
+      toast[valid ? "success" : "warning"](valid ? "Pie chart reconstruction verified." : "Pie chart reconstruction needs correction.");
     } else if (solution.taskType === "bearing") {
       const correctCount = currentParts.filter((p) => p.currentSlotId === p.correctSlotId).length;
       if (correctCount === currentParts.length) {
@@ -261,11 +260,11 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
       toast[valid ? "success" : "warning"](valid ? "Evidence classification complete." : "Evidence classification needs correction.");
     } else {
       const correctCount = currentParts.filter((p) => p.currentSlotId === p.correctSlotId).length;
-      if (correctCount === currentParts.length) {
-        setValidationResult({ success: true, message: "All components and stages validated successfully against educational standard." });
+      if (currentParts.length > 0 && correctCount === currentParts.length) {
+        setValidationResult({ success: true, message: "All " + currentParts.length + " task components are in their designated positions. This verifies placement only, not real-world operation or certification." });
         toast.success("Practical task verified successfully!");
       } else {
-        setValidationResult({ success: false, message: `${correctCount}/${currentParts.length} components positioned correctly.` });
+        setValidationResult({ success: false, message: currentParts.length === 0 ? "This task has no verifiable physical components. Add a specific practical task before checking it." : `${correctCount}/${currentParts.length} components positioned correctly.` });
         toast.warning("Practical verification requires adjustments.");
       }
     }
@@ -1564,7 +1563,8 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
               size="sm"
               variant="outline"
               onClick={handleToggleDisassemble}
-              title={isDisassembled ? "Reassemble components into standard structure" : "Dismantle components into individual reconstructible parts"}
+              disabled={isDisassembled}
+              title={isDisassembled ? "Manually reassemble components in the workbench" : "Dismantle components into individual reconstructible parts"}
               className={`h-7 px-2.5 text-[11px] font-semibold rounded-lg flex items-center gap-1.5 border transition-all ${
                 isDisassembled
                   ? "bg-amber-500/20 text-amber-300 border-amber-500/50 hover:bg-amber-500/30"
@@ -1574,7 +1574,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
               }`}
             >
               <Layers className="w-3.5 h-3.5 text-amber-400" />
-              <span>{isDisassembled ? "Reassemble" : "Disassemble"}</span>
+              <span>{isDisassembled ? "Reassemble manually" : "Disassemble"}</span>
             </Button>
           )}
 
