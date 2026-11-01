@@ -261,6 +261,7 @@ export const HardwareAssemblyWorkbench: React.FC<HardwareAssemblyWorkbenchProps>
       if (existingSlot !== slotId && updated[existingSlot] === componentId) updated[existingSlot] = null;
     });
     setSeatedSlots(updated);
+    setComponentCheckReport(null);
     syncPartsFromSlots(updated);
     const newTotal = components.filter((item) => updated[item.targetSlot] === item.id).length;
     if (newTotal === components.length) {
@@ -1004,7 +1005,7 @@ export const HardwareAssemblyWorkbench: React.FC<HardwareAssemblyWorkbenchProps>
                           <Fan
                             className={`w-5 h-5 text-cyan-400 ${
                               isPoweredOn
-                                ? isBenchmarking
+                                ? isCheckingComponents
                                   ? "animate-spin duration-300"
                                   : "animate-spin"
                                 : ""
@@ -1013,7 +1014,7 @@ export const HardwareAssemblyWorkbench: React.FC<HardwareAssemblyWorkbenchProps>
                           <div>
                             <div className="text-[11px] font-bold text-white">{componentName("comp-cooler", "ARGB Tower Cooler")}</div>
                             <div className="text-[9px] text-stone-400">
-                              {isPoweredOn ? (isBenchmarking ? "2,200 RPM (High)" : "1,150 RPM (Silent)") : "0 RPM"}
+                              {isPoweredOn ? "Fan animation running (simulated)" : "Not running"}
                             </div>
                           </div>
                         </div>
