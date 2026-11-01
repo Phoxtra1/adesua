@@ -204,13 +204,14 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
         toast.error("Azimuth misalignment detected.");
       }
     } else if (solution.taskType === "chemistry_titration") {
-      if (titrationDrops >= 24 && titrationDrops <= 26) {
-        setValidationResult({ success: true, message: `Equivalence point achieved at exactly V = ${titrationDrops}.0 mL (pH 7.0 Neutral).` });
-        toast.success("Titration equivalence verified!");
-      } else {
-        setValidationResult({ success: false, message: `Titrant dispensed: ${titrationDrops}.0 mL. Target equivalence is 25.0 mL (pH 7.0).` });
-        toast.warning("Neutralization incomplete or overshot.");
-      }
+      const valid = titrationDrops === 25;
+      const message = valid
+        ? "The simulated titration reached the modelled endpoint at 25.0 mL. The pH and indicator display are educational approximations, not laboratory measurements."
+        : titrationDrops < 25
+          ? "The modelled endpoint has not been reached. Continue dispensing in measured increments and observe the indicator."
+          : "The modelled endpoint was passed. Reset the titration and approach the colour change using smaller increments.";
+      setValidationResult({ success: valid, message });
+      toast[valid ? "success" : "warning"](valid ? "Modelled titration endpoint reached." : "Titration practice needs another attempt.");
     } else if (solution.taskType === "building_site_plan") {
       const isCompliant = buildingPos.x >= 180 && buildingPos.x <= 320 && buildingPos.y >= 70 && buildingPos.y <= 130;
       if (isCompliant) {
@@ -225,7 +226,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
       if (correctCount === currentParts.length) {
         setValidationResult({
           success: true,
-          message: "All 7 internal combustion engine components aligned and torqued to specification! Four-stroke Otto cycle verified.",
+          message: "All engine components are correctly positioned in the assembly model. Torque values, clearances and real engine operation are not measured by this simulation.",
         });
         toast.success("Car Engine Assembly verified successfully!");
       } else {
@@ -258,7 +259,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
         : placedCorrectly + " of " + evidenceIds.length + " evidence categories are correctly classified. Recheck the matrix before continuing.";
       setValidationResult({ success: valid, message });
       toast[valid ? "success" : "warning"](valid ? "Evidence classification complete." : "Evidence classification needs correction.");
- else {
+    } else {
       const correctCount = currentParts.filter((p) => p.currentSlotId === p.correctSlotId).length;
       if (correctCount === currentParts.length) {
         setValidationResult({ success: true, message: "All components and stages validated successfully against educational standard." });
