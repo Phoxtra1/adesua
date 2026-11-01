@@ -1172,15 +1172,33 @@ export function interpretFormulaQuery(
     return parseGenericEquation(query, context);
   }
 
-  // J. Fallback keyword matching across static catalog
-  const keywordMatches = FORMULAS_DATA.filter((item) => {
-    const text = (item.title + " " + item.summary + " " + item.description + " " + item.topic).toLowerCase();
-    const words = q.split(/\s+/).filter((w) => w.length > 2);
-    return words.some((w) => text.includes(w));
-  });
+  // J. Weighted subject-aware matching across the existing curated catalogue.
+  // Generic prompt words must not cause a random first catalogue item to win.
+  const ignoredQueryWords = new Set([
+    "teach", "learn", "learning", "explain", "show", "me", "how", "what", "why",
+    "the", "and", "for", "with", "about", "please", "help", "want", "need",
+    "formula", "equation", "method", "lesson", "write", "draw", "make", "create",
+    "give", "example", "examples", "understand", "study", "this", "that",
+  ]);
+  const queryTerms = Array.from(new Set(q.match(/[a-z0-9]+/g) || []))
+    .filter((word) => word.length > 2 && !ignoredQueryWords.has(word));
+  const rankedMatches = FORMULAS_DATA.map((item) => {
+    const title = item.title.toLowerCase();
+    const topic = item.topic.toLowerCase();
+    const summary = item.summary.toLowerCase();
+    const description = item.description.toLowerCase();
+    const score = queryTerms.reduce((total, word) =>
+      total + (title.includes(word) ? 8 : 0)
+        + (topic.includes(word) ? 5 : 0)
+        + (summary.includes(word) ? 2 : 0)
+        + (description.includes(word) ? 1 : 0), 0)
+      + (q.includes("formula") && title.includes("formula") ? 4 : 0);
+    return { item, score };
+  }).filter((match) => match.score > 0)
+    .sort((left, right) => right.score - left.score);
 
-  if (keywordMatches.length > 0) {
-    return enrichFormulaItem(keywordMatches[0]);
+  if (rankedMatches.length > 0 && rankedMatches[0].score >= 5) {
+    return enrichFormulaItem(rankedMatches[0].item);
   }
 
   // K. Ultimate open-ended synthesis for arbitrary query

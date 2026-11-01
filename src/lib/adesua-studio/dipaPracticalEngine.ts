@@ -65,7 +65,8 @@ export interface LabeledVisualObject {
 export type GeneratedSceneShape =
   | "circle" | "ellipse" | "rect" | "roundRect" | "triangle" | "polygon"
   | "line" | "arrow" | "orbit" | "text" | "volcano" | "mountain" | "layer"
-  | "cube" | "sphere" | "cylinder" | "cone" | "pyramid" | "plant" | "cell";
+  | "cube" | "sphere" | "cylinder" | "cone" | "pyramid" | "plant" | "cell"
+  | "contour" | "outlineRect";
 
 export interface GeneratedSceneObject {
   id: string;
@@ -94,6 +95,14 @@ export interface GeneratedSceneTarget {
   expectedPartId: string;
 }
 
+export interface GeneratedConstructionStep {
+  id: string;
+  title: string;
+  explanation: string;
+  objectIds?: string[];
+  partIds?: string[];
+}
+
 export interface GeneratedPracticalScene {
   id: string;
   title: string;
@@ -102,6 +111,8 @@ export interface GeneratedPracticalScene {
   sceneKind: "diagram" | "volcano_cross_section" | "concept_map" | "assembly" | "experiment" | "geometry";
   objective: string;
   instructions: string[];
+  /** Validated ordered operations used by the in-workspace construction player. */
+  constructionSteps?: GeneratedConstructionStep[];
   /** Set when the AI planner could not create a verified task-specific scene. */
   generationNotice?: string;
   objects: GeneratedSceneObject[];
@@ -136,7 +147,7 @@ export interface DipaPracticalSolution {
 const GENERATED_SCENE_SHAPES = new Set<GeneratedSceneShape>([
   "circle", "ellipse", "rect", "roundRect", "triangle", "polygon", "line", "arrow", "orbit",
   "text", "volcano", "mountain", "layer", "cube", "sphere", "cylinder", "cone",
-  "pyramid", "plant", "cell",
+  "pyramid", "plant", "cell", "contour", "outlineRect",
 ]);
 
 type ScenePlanResult = {
@@ -178,8 +189,8 @@ function positiveTaskText(query: string): string {
 
 function prefersGeneratedScene(query: string): boolean {
   const q = positiveTaskText(query).toLowerCase();
-  const asksToCreate = /\b(create|make|draw|generate|show|design|visuali[sz]e|build|demonstrate|simulate|construct|prepare|perform|develop)\b|\bset up\b/.test(q);
-  const asksForScene = /\b(2d|3d|model|diagram|cross[- ]section|label(?:led|ed|ing)?|illustration|sketch|anatomy|structure|map|scene|visualization|visualisation|experiment|simulation|virtual lab|apparatus|workspace|practical environment|geometry|triangle|vertices?|coordinate plane)\b/.test(q);
+  const asksToCreate = /\b(create|make|draw|generate|show|design|visuali[sz]e|build|demonstrate|simulate|construct|prepare|perform|develop|teach|explain)\b|\bset up\b|\bhow do i\b|\bshow me how\b/.test(q);
+  const asksForScene = /\b(2d|3d|model|diagram|cross[- ]section|label(?:led|ed|ing)?|illustration|sketch|anatomy|structure|map|scene|visualization|visualisation|experiment|simulation|virtual lab|apparatus|workspace|practical environment|geometry|triangle|vertices?|coordinate plane|contour|site plan|site layout|pyramid|polyhedron|solid)\b/.test(q);
   const explicitlyVisual = /\b(2d|3d|three[- ]?dimensional|two[- ]dimensional|model|diagram|cross[- ]section|illustration|sketch|workspace|practical environment)\b/.test(q);
   // Explicit scene-building requests take priority over incidental words such as "calculate"
   // in a geometry activity or "assemble" in an interactive 3D engineering model. Preserve the
@@ -505,6 +516,106 @@ function buildFlowerScene(query: string, stage: EducationLevel): ScenePlanResult
   };
 }
 
+function buildContourLineConstructionScene(query: string, stage: EducationLevel): ScenePlanResult {
+  const intervalMatch = query.match(/(?:contour\s+interval|interval)\s*(?:of|is|=|:)?\s*(\d+(?:\.\d+)?)\s*m/i);
+  const interval = intervalMatch ? Number(intervalMatch[1]) : 100;
+  const elevations = [100, 200, 300, 400].map((value, index) => ({
+    value: index === 0 ? interval : interval * (index + 1), id: `contour-${index + 1}`,
+    x: [19, 27, 35, 42][index], y: [12, 20, 28, 36][index],
+    width: [62, 46, 30, 16][index], height: [76, 58, 39, 21][index],
+    color: ["#34D399", "#FBBF24", "#FB923C", "#F87171"][index],
+  }));
+  const objects: GeneratedSceneObject[] = [
+    { id: "terrain-base", name: "Relief surface", shape: "ellipse", x: 17, y: 9, width: 66, height: 82, color: "#355E3B", label: "Land surface", description: "A simplified hill viewed from above; the curves represent equal-height contour lines." },
+    ...elevations.map((item) => ({ id: item.id, name: `${item.value} m contour line`, shape: "contour" as const, x: item.x, y: item.y, width: item.width, height: item.height, color: item.color, label: `${item.value} m`, description: `A continuous line joining locations at ${item.value} metres elevation in this illustrative terrain model.` })),
+    { id: "summit-marker", name: "Summit spot height", shape: "circle", x: 47, y: 43, width: 7, height: 10, color: "#A78BFA", label: "Peak", description: "Spot height at the highest point of the illustrative hill." },
+    { id: "north-arrow", name: "North arrow", shape: "arrow", x: 87, y: 10, width: 7, height: 15, color: "#E2E8F0", label: "N", rotation: -90, description: "Map orientation marker." },
+  ];
+  const constructionSteps = [
+    { id: "contour-stage-1", title: "Establish the land surface", explanation: "Start with the hill's relief surface. Contour lines are drawn on this plan view; each line connects points at the same elevation.", objectIds: ["terrain-base"] },
+    ...elevations.map((item, index) => ({ id: `contour-stage-${index + 2}`, title: `Draw the ${item.value} m contour`, explanation: `Trace a continuous line through locations that are all ${item.value} metres above the chosen vertical datum. The contour interval in this teaching example is ${interval} m.`, objectIds: [item.id] })),
+    { id: "contour-stage-6", title: "Mark the summit and orient the map", explanation: "Add the summit spot-height marker and north arrow. Close contour spacing indicates a steeper slope; wider spacing indicates a gentler slope.", objectIds: ["summit-marker", "north-arrow"] },
+  ];
+  const scene: GeneratedPracticalScene = {
+    id: `scene-contours-${Date.now()}`, title: "Contour-line drawing practical", discipline: "geography", renderMode: "2d", sceneKind: "diagram",
+    objective: "Construct an illustrative contour map progressively and understand how equal elevations and contour spacing represent relief.",
+    instructions: ["Begin with a landform and identify the vertical datum.", "Choose a consistent contour interval; this example uses 100 m unless the learner specifies another interval.", "Plot and connect locations of equal elevation with smooth, continuous lines.", "Label the contours and interpret their spacing and shape."],
+    constructionSteps, objects, targets: [],
+  };
+  return { scene, parts: [], slots: [], steps: constructionSteps.map((step) => `${step.title}: ${step.explanation}`) };
+}
+
+function buildSitePlanConstructionScene(query: string, stage: EducationLevel): ScenePlanResult {
+  const plotMatch = query.match(/(\d+(?:\.\d+)?)\s*m?\s*(?:by|x|×)\s*(\d+(?:\.\d+)?)\s*m?/i);
+  const plotLength = plotMatch ? Number(plotMatch[1]) : 30;
+  const plotWidth = plotMatch ? Number(plotMatch[2]) : 20;
+  const buildingLength = Math.min(plotLength * 0.55, 15);
+  const buildingWidth = Math.min(plotWidth * 0.55, 10);
+  const scaleMatch = query.match(/scale\s*(?:of|=|:)?\s*1\s*:\s*(\d+)/i);
+  const scale = scaleMatch ? Number(scaleMatch[1]) : 200;
+  const objects: GeneratedSceneObject[] = [
+    { id: "site-scale-note", name: "Drawing scale note", shape: "text", x: 18, y: 87, width: 35, height: 6, color: "#A5B4FC", label: `ILLUSTRATIVE SCALE 1:${scale}`, description: "Stated drawing scale for the educational example." },
+    { id: "site-clearance-envelope", name: "Illustrative clearance envelope", shape: "outlineRect", x: 24, y: 27, width: 52, height: 48, color: "#F59E0B", label: "Clearance zone", description: "Illustrative internal planning clearance. Actual setbacks must come from the site brief and applicable local authority." },
+  ];
+  const draftingComponents = [
+    { id: "boundary-top", name: "North boundary segment", x: 50, y: 19, width: 66, height: 2, color: "#38BDF8", description: `Draw the northern edge of the ${plotLength} m plot boundary.`, sizeScale: { width: 6.25, height: 0.25 } },
+    { id: "boundary-right", name: "East boundary segment", x: 83, y: 51, width: 2, height: 64, color: "#38BDF8", description: `Draw the eastern edge of the ${plotWidth} m plot boundary.`, sizeScale: { width: 0.2, height: 8.5 } },
+    { id: "boundary-bottom", name: "South boundary segment", x: 50, y: 83, width: 66, height: 2, color: "#38BDF8", description: "Draw the southern edge parallel to the northern boundary.", sizeScale: { width: 6.25, height: 0.25 } },
+    { id: "boundary-left", name: "West boundary segment", x: 17, y: 51, width: 2, height: 64, color: "#38BDF8", description: "Draw the western edge to close the rectangular plot.", sizeScale: { width: 0.2, height: 8.5 } },
+    { id: "dimension-length", name: `Length dimension · ${plotLength} m`, x: 50, y: 12, width: 66, height: 2, color: "#FBBF24", description: `Label the long plot boundary as ${plotLength} metres.`, sizeScale: { width: 6.25, height: 0.2 } },
+    { id: "dimension-width", name: `Width dimension · ${plotWidth} m`, x: 8, y: 51, width: 2, height: 64, color: "#FBBF24", description: `Label the short plot boundary as ${plotWidth} metres.`, sizeScale: { width: 0.2, height: 8.5 } },
+
+    { id: "building-footprint", name: "Building footprint", x: 51, y: 50, width: 24, height: 22, color: "#0F766E", description: `Illustrative building footprint: approximately ${buildingLength.toFixed(1)} m × ${buildingWidth.toFixed(1)} m. Verify it against the design brief.`, sizeScale: { width: 2.3, height: 2.93 } },
+    { id: "access-driveway", name: "Access driveway", x: 69, y: 72, width: 12, height: 7, color: "#64748B", description: "Connect the plot entrance to the building with an access route.", sizeScale: { width: 1.15, height: 0.93 } },
+    { id: "north-arrow", name: "North arrow", x: 90, y: 18, width: 8, height: 15, color: "#E2E8F0", description: "Add a north indicator. A real plan must use surveyed site orientation.", sizeScale: { width: 0.8, height: 2 } },
+  ];
+  const parts: InteractivePartItem[] = draftingComponents.map((item) => ({
+    id: `site-part-${item.id}`,
+    name: item.name,
+    category: "Site-plan drafting",
+    color: item.color,
+    shape: item.id === "north-arrow" ? "arrow" : "rect",
+    correctSlotId: `site-target-${item.id}`,
+    currentSlotId: null,
+    description: item.description,
+    sizeScale: item.sizeScale,
+    angle: item.id === "north-arrow" ? -90 : 0,
+  }));
+  const targets: GeneratedSceneTarget[] = draftingComponents.map((item, index) => ({
+    id: `site-target-${item.id}`,
+    name: item.name,
+    label: item.name,
+    description: item.description,
+    x: item.x,
+    y: item.y,
+    width: item.width,
+    height: item.height,
+    expectedPartId: parts[index].id,
+  }));
+  const slots: InteractiveSlotItem[] = targets.map((target) => ({
+    id: target.id, name: target.name, label: target.label, expectedPartId: target.expectedPartId,
+    x: target.x * 5, y: target.y * 2.4, width: target.width, height: target.height,
+  }));
+  const constructionSteps = [
+    { id: "site-stage-1", title: "Set the drawing scale", explanation: `Use a stated scale of 1:${scale}. This is an illustrative classroom plan, not a surveyed or approval-ready site drawing.`, objectIds: ["site-scale-note"] },
+    { id: "site-stage-2", title: "Draw the first plot boundary", explanation: `Draw the northern boundary segment and establish the plot length of ${plotLength} m.`, partIds: ["site-part-boundary-top"] },
+    { id: "site-stage-3", title: "Draw the eastern boundary", explanation: `Turn through a right angle and draw the eastern edge. The plot width is ${plotWidth} m.`, partIds: ["site-part-boundary-right"] },
+    { id: "site-stage-4", title: "Draw the southern boundary", explanation: "Draw the third segment parallel to the northern edge, maintaining the specified plot length.", partIds: ["site-part-boundary-bottom"] },
+    { id: "site-stage-5", title: "Close the plot boundary", explanation: "Draw the final western edge to close the rectangular plot. Check that opposite sides are parallel and the corners are right angles for this rectangular example.", partIds: ["site-part-boundary-left"] },
+    { id: "site-stage-6", title: "Add dimensions", explanation: `Dimension the completed plot: ${plotLength} m by ${plotWidth} m. Place dimension lines outside the boundary so they do not obscure the layout.`, partIds: ["site-part-dimension-length", "site-part-dimension-width"] },
+    { id: "site-stage-7", title: "Establish a clearance envelope", explanation: "Reveal an internal planning envelope to teach building placement and circulation. Its size and legal setbacks must come from the actual design brief and applicable local authority; this example does not prescribe a statutory setback.", objectIds: ["site-clearance-envelope"] },
+    { id: "site-stage-8", title: "Position the building footprint", explanation: `Place the illustrative building footprint (approximately ${buildingLength.toFixed(1)} m × ${buildingWidth.toFixed(1)} m) inside the design area and verify it against the brief.`, partIds: ["site-part-building-footprint"] },
+    { id: "site-stage-9", title: "Add access and orientation", explanation: "Show an access route and a north arrow. A real site plan also needs verified survey boundaries, orientation, drainage, levels and local planning requirements.", partIds: ["site-part-access-driveway", "site-part-north-arrow"] },
+  ];
+  const scene: GeneratedPracticalScene = {
+    id: `scene-site-plan-${Date.now()}`, title: "Site-plan construction practical", discipline: "civil", renderMode: "2d", sceneKind: "diagram",
+    objective: "Build a clear, dimensioned educational site plan one drafting operation at a time, then reconstruct it from the parts inventory.",
+    instructions: ["Confirm the plot dimensions and choose a drawing scale.", "Draw each boundary segment in sequence and check the corners.", "Add dimensions outside the boundary.", "Position the building, clearance envelope, access and orientation markers using the actual design brief."],
+    constructionSteps, objects, targets,
+  };
+  return { scene, parts, slots, steps: constructionSteps.map((step) => `${step.title}: ${step.explanation}`) };
+}
+
 function buildDesktopComputerAssemblyScene(query: string, stage: EducationLevel): ScenePlanResult {
   const components = [
     { id: "cpu", name: "CPU", description: "Align the processor with the socket marker and match its corner orientation.", color: "#60A5FA", shape: "cube" as const, x: 28, y: 33, targetWidth: 12, targetHeight: 11 },
@@ -553,6 +664,16 @@ function buildDesktopComputerAssemblyScene(query: string, stage: EducationLevel)
         "Drag a component from the inventory or select it and tap its target in the case.",
         "Match connector and mounting positions; an incorrect placement can be moved and corrected.",
         "Check all placements, then explain why each component belongs at that position.",
+      ],
+      constructionSteps: [
+        { id: "pc-stage-1", title: "Prepare the case and motherboard", explanation: "Identify the case, motherboard, CPU socket, memory slots, M.2 connector, PCIe slot and power-supply bay before installing components.", objectIds: objects.map((item) => item.id) },
+        { id: "pc-stage-2", title: "Install the processor", explanation: "Disconnect all power, use electrostatic precautions and align the CPU orientation marker with the compatible socket before securing its retention mechanism.", partIds: ["pc-part-cpu"] },
+        { id: "pc-stage-3", title: "Install system memory", explanation: "Check motherboard and CPU compatibility, use the recommended DIMM slots, align the module notch and press evenly until the latches engage.", partIds: ["pc-part-ram"] },
+        { id: "pc-stage-4", title: "Install M.2 storage", explanation: "Use a compatible M.2 slot, insert the SSD at the specified angle and secure it with the appropriate retention screw or latch.", partIds: ["pc-part-ssd"] },
+        { id: "pc-stage-5", title: "Fit the CPU cooling assembly", explanation: "Follow the cooler manufacturer's mounting procedure and thermal-interface guidance. Confirm socket compatibility before fitting.", partIds: ["pc-part-cooler"] },
+        { id: "pc-stage-6", title: "Mount the power supply", explanation: "Position the PSU according to the case airflow design and secure it using the supplied screws. Confirm the PSU capacity and connector set are compatible with the build.", partIds: ["pc-part-psu"] },
+        { id: "pc-stage-7", title: "Install the graphics card", explanation: "Seat the card in the correct PCIe slot, secure its bracket and verify case clearance and required power connectors.", partIds: ["pc-part-gpu"] },
+        { id: "pc-stage-8", title: "Route power cables", explanation: "Follow the motherboard and component manuals for 24-pin, CPU, GPU and storage power connections. Never force a connector into the wrong socket.", partIds: ["pc-part-cables"] },
       ],
       objects, targets,
     },
@@ -807,6 +928,19 @@ function parseScenePlanReply(reply: string, query: string, stage: EducationLevel
   const instructions = Array.isArray(raw.instructions)
     ? raw.instructions.slice(0, 8).map((v: unknown) => safeText(v, "Complete the practical task.", 220))
     : ["Inspect the model.", "Move the components to their matching targets.", "Check your work and correct mistakes."];
+  const objectIds = new Set(objects.map((object) => object.id));
+  const partIds = new Set(parts.map((part) => part.id));
+  const constructionSteps = (Array.isArray(raw.constructionSteps) ? raw.constructionSteps : [])
+    .slice(0, 20)
+    .map((step: any, index: number) => ({
+      id: safeText(step?.id, `construction-step-${index + 1}`, 64).toLowerCase().replace(/[^a-z0-9_-]/g, "-"),
+      title: safeText(step?.title, `Construction step ${index + 1}`, 100),
+      explanation: safeText(step?.explanation, "", 500),
+      objectIds: Array.isArray(step?.objectIds) ? step.objectIds.filter((id: unknown): id is string => typeof id === "string" && objectIds.has(id)) : [],
+      partIds: Array.isArray(step?.partIds) ? step.partIds.filter((id: unknown): id is string => typeof id === "string" && partIds.has(id)) : [],
+    }))
+    .filter((step: any) => step.explanation && (step.objectIds.length > 0 || step.partIds.length > 0));
+  if (constructionSteps.length < 2) return null;
   const scene: GeneratedPracticalScene = {
     id: `scene-ai-${Date.now()}`,
     title: safeText(raw.title, query, 120),
@@ -815,6 +949,7 @@ function parseScenePlanReply(reply: string, query: string, stage: EducationLevel
     sceneKind,
     objective: safeText(raw.objective, `Complete the practical task: ${query}`, 280),
     instructions,
+    constructionSteps,
     objects,
     targets,
   };
@@ -827,6 +962,11 @@ async function createGeneratedScenePlan(query: string, stage: EducationLevel): P
   // computer hardware" must not override the requested domain.
   const positiveQuery = positiveTaskText(query);
   const q = positiveQuery.toLowerCase();
+
+  // Deterministic, domain-specific construction lessons take precedence over broad
+  // keyword workbenches. These models are built progressively in the existing SVG studio.
+  if (/\b(contour(?:\s+lines?)?|topographic contour|contour map)\b/i.test(q)) return buildContourLineConstructionScene(query, stage);
+  if (/\b(site plan|site layout|building site plan|plot layout)\b/i.test(q)) return buildSitePlanConstructionScene(query, stage);
 
   // Deterministic templates for common tasks guarantee correct routing and proper
   // manipulable component shapes, even when the scene-planning service is unavailable.
@@ -870,11 +1010,12 @@ Return ONLY valid JSON with this exact schema:
 "sceneKind": "diagram, volcano_cross_section, concept_map, assembly, experiment, or geometry",
 "objective": "one sentence",
 "instructions": ["3 to 6 learner-facing steps"],
-"objects": [{"id":"unique-id","name":"object name","shape":"circle|ellipse|rect|roundRect|triangle|polygon|line|arrow|text|volcano|mountain|layer|cube|sphere|cylinder|cone|pyramid|plant|cell","x":0,"y":0,"width":10,"height":10,"color":"#38BDF8","label":"visible label","description":"what it is","rotation":0,"depth":1}],
+"objects": [{"id":"unique-id","name":"object name","shape":"circle|ellipse|rect|roundRect|triangle|polygon|line|arrow|text|volcano|mountain|layer|cube|sphere|cylinder|cone|pyramid|plant|cell|contour|outlineRect","x":0,"y":0,"width":10,"height":10,"color":"#38BDF8","label":"visible label","description":"what it is","rotation":0,"depth":1}],
 "components": [{"id":"unique-id","name":"draggable component or label","shape":"cube|sphere|cylinder|cone|pyramid|circle|ellipse|rect|roundRect|triangle|text","category":"category","color":"#14B8A6","description":"function","targetId":"matching-target-id"}],
-"targets": [{"id":"target-id","name":"drop target","label":"label shown when correct","description":"target function","x":0,"y":0,"width":14,"height":10,"expectedPartId":"component-id"}]
+"targets": [{"id":"target-id","name":"drop target","label":"label shown when correct","description":"target function","x":0,"y":0,"width":14,"height":10,"expectedPartId":"component-id"}],
+"constructionSteps": [{"id":"step-1","title":"action title","explanation":"why this operation is being done","objectIds":["object-id"],"partIds":["component-id"]}]
 }
-Coordinates are percentages from 0 to 100 on a 1000x600 canvas. Object x/y are the top-left corner; target x/y are the centre of its drop zone. Keep every object and drop target entirely inside the canvas, leave space for labels, and avoid overlap. Use 4 to 10 meaningful scene objects, 3 to 8 components, and one matching target per component when the task is a labelling/placement activity. If this is an assembly or construction task, the inventory must contain actual physical parts (e.g., beams, vertices, atoms, layers, supports) with shape primitives, NOT text labels that merely name the parts. Do not show the completed assembly as a solid object before the learner places the parts; use faint targets/anchors and fixed supports only. For geometry construction, use draggable vertices/handles, not labels. Scene contents and discipline must match the positive task; negative examples are exclusions, not subject keywords. Never use power supplies, circuit telemetry, microprocessors, or generic lab components unless the learner explicitly asks for them. For 3D requests, choose 3d; use shaded, dimensional primitives and large enough objects to inspect. Otherwise choose 2d. Make the scene genuinely useful for hands-on practice.`,
+Coordinates are percentages from 0 to 100 on a 1000x600 canvas. Object x/y are the top-left corner; target x/y are the centre of its drop zone. Return at least 3 meaningful constructionSteps in correct procedural order. Each step must explain the operation and reference the exact objectIds and/or partIds revealed or installed in that step. Do not expose the completed assembly at the start. Keep every object and drop target inside the canvas, leave space for labels, and avoid overlap. Use 4 to 10 meaningful scene objects, 3 to 8 components, and one matching target per component when the task is a labelling/placement activity. If this is an assembly or construction task, the inventory must contain actual physical parts (e.g., beams, vertices, atoms, layers, supports) with shape primitives, NOT text labels that merely name the parts. Do not show the completed assembly as a solid object before the learner places the parts; use faint targets/anchors and fixed supports only. For geometry construction, use draggable vertices/handles, not labels. Scene contents and discipline must match the positive task; negative examples are exclusions, not subject keywords. Never use power supplies, circuit telemetry, microprocessors, or generic lab components unless the learner explicitly asks for them. For 3D requests, choose 3d; use shaded, dimensional primitives and large enough objects to inspect. Otherwise choose 2d. Make the scene genuinely useful for hands-on practice.`,
       }],
     });
     const parsed = parseScenePlanReply(response.reply, query, stage);
@@ -954,7 +1095,9 @@ function generatedSceneToSolution(query: string, stage: EducationLevel, plan: Sc
       ],
     },
     references: [],
-    suggestedAction: "Explore the task-specific scene, drag each component into the correct position, and check your work.",
+    suggestedAction: plan.scene.constructionSteps?.length
+      ? "Play the guided construction to watch each drawing operation or component installation. Use Previous to reverse the sequence, then choose Practice to complete the task yourself."
+      : "Explore the task-specific scene, drag each component into the correct position, and check your work.",
     canDisassemble: true,
     parts: plan.parts,
     slots: plan.slots,
@@ -1093,9 +1236,8 @@ export async function solvePracticalTaskWithDipa(
   // An explicit interactive 2D/3D computer-assembly prompt asks for a generated
   // scene, not a silent redirect to the pre-existing fixed Hardware Rig. Shorter
   // assembly commands without scene intent still use the specialist workbench.
-  const explicitComputerSceneAssembly = /\b(?:desktop computer|personal computer|pc assembly|computer assembly)\b/i.test(q)
-    && /\b(?:assemble|assembling|assembly|install|fit)\b/i.test(q)
-    && /\b(?:2d|3d|interactive|model|simulation|scene|workspace|practical environment)\b/i.test(q);
+  const explicitComputerSceneAssembly = /\b(?:desktop computer|personal computer|pc assembly|computer assembly|assemble a computer)\b/i.test(q)
+    && /\b(?:assemble|assembling|assembly|install|fit)\b/i.test(q);
   if (!attachedImage && explicitComputerSceneAssembly) {
     const plan = await createGeneratedScenePlan(query, stage);
     return plan ? generatedSceneToSolution(query, stage, plan) : buildSceneClarificationSolution(query, stage);
@@ -1104,7 +1246,7 @@ export async function solvePracticalTaskWithDipa(
   // Known science/geography diagram topics must be routed before broad keyword
   // workbenches: otherwise "water cycle" can be mistaken for plumbing and
   // "solar system" for solar-PV electrical equipment.
-  const knownSceneTopic = /\bvolcano\b|\bwater cycle\b|\b(?:plant|animal) cell\b|\bcell structure\b|\bflower(?: anatomy)?\b|\bsolar system\b|\blabel the planets\b/i.test(q);
+  const knownSceneTopic = /\bvolcano\b|\bwater cycle\b|\b(?:plant|animal) cell\b|\bcell structure\b|\bflower(?: anatomy)?\b|\bsolar system\b|\blabel the planets\b|\bcontour(?:\s+lines?)?\b|\btopographic contour\b|\bsite plan\b|\bsite layout\b/i.test(q);
   const conflictingSpecialistAction = /\b(irrigation|assemble|disassemble|reassemble|dismantle|wire|wiring|diagnos(?:e|is|tic)|troubleshoot)\b/i.test(q);
   if (!attachedImage && knownSceneTopic && !conflictingSpecialistAction) {
     const plan = await createGeneratedScenePlan(query, stage);

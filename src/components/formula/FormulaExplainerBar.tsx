@@ -29,6 +29,9 @@ const POPULAR_SUGGESTIONS = [
   { label: "F = G(m₁m₂)/r² (Gravitation)", query: "F = G * m1 * m2 / r^2" },
   { label: "De Morgan's Laws (Logic)", query: "De Morgan's laws" },
   { label: "Photosynthesis Equation", query: "Photosynthesis" },
+  { label: "Essay writing structure", query: "Teach me how to plan and write a complete essay" },
+  { label: "Ghana's independence", query: "Teach me the history of Ghana's independence with key dates and events" },
+  { label: "Pythagoras' theorem", query: "Teach me Pythagoras' theorem with a labelled right-triangle practical" },
   { label: "Find resistance with 230V and 2.5A", query: "calculate resistance with voltage 230V and current 2.5A" },
 ];
 
@@ -59,11 +62,11 @@ export const FormulaExplainerBar: React.FC<FormulaExplainerBarProps> = ({
           </div>
           <div>
             <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-              Universal Open-Ended Formula Explainer
+              Ask Adesua to teach you
               <Badge className="bg-[#5B3E96] text-white text-[10px] font-semibold">Open-Ended</Badge>
             </h3>
             <p className="text-xs text-muted-foreground">
-              Enter any formula, word problem, partially remembered relationship, or ask which formula applies.
+              Ask about a formula, essay writing, history, science, a theory, or a worked problem. Adesua builds a lesson suited to the topic.
             </p>
           </div>
         </div>
@@ -75,7 +78,7 @@ export const FormulaExplainerBar: React.FC<FormulaExplainerBarProps> = ({
           <Input
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
-            placeholder="e.g. v = u + at, calculate kinetic energy of 1000kg car, PV = nRT, half mass velocity squared, De Morgan's laws..."
+            placeholder="e.g. teach me the quadratic formula, how to write an essay, Ghana's independence, photosynthesis, or contour lines..."
             className="pl-9 pr-8 text-xs h-10 bg-background font-medium focus-visible:ring-[#5B3E96]"
           />
           {inputValue && (
@@ -95,10 +98,10 @@ export const FormulaExplainerBar: React.FC<FormulaExplainerBarProps> = ({
           className="h-10 px-5 text-xs font-bold bg-[#5B3E96] hover:bg-[#4A327A] text-white shadow-xs gap-1.5 shrink-0"
         >
           {isLoading ? (
-            <span>Explaining...</span>
+            <span>Preparing lesson...</span>
           ) : (
             <>
-              <span>Explain & Solve</span>
+              <span>Start lesson</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </>
           )}

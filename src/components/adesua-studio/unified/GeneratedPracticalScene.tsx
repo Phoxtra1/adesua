@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, Eye, RotateCcw, RotateCw, Layers3, ZoomIn, ZoomOut, Move3D, Save, Undo2, Redo2, Calculator, Ruler, BookOpen } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Eye, RotateCcw, RotateCw, Layers3, ZoomIn, ZoomOut, Move3D, Save, Undo2, Redo2, Calculator, Ruler, BookOpen, Play, Pause } from "lucide-react";
 import type {
   GeneratedPracticalScene as GeneratedPracticalSceneSpec,
   GeneratedSceneObject,
@@ -190,6 +190,27 @@ function renderSceneObject(object: GeneratedSceneObject, renderMode: "2d" | "3d"
   const shape = object.shape;
   const is3d = renderMode === "3d";
   const label = object.label || object.name;
+
+  if (shape === "contour") {
+    return (
+      <g key={object.id} transform={transform}>
+        <path
+          d={`M ${w * .5} ${h * .04} C ${w * .82} ${h * .02} ${w * 1.02} ${h * .25} ${w * .9} ${h * .52} C ${w * .84} ${h * .8} ${w * .66} ${h * .98} ${w * .48} ${h * .94} C ${w * .2} ${h * 1.02} ${w * -.03} ${h * .75} ${w * .08} ${h * .46} C ${w * .12} ${h * .19} ${w * .3} ${h * .06} ${w * .5} ${h * .04} Z`}
+          fill="none" stroke={color} strokeWidth={Math.max(2.5, Math.min(5, w / 110))} strokeLinecap="round" strokeLinejoin="round"
+        />
+        {label && <text x={w * .75} y={h * .32} textAnchor="middle" fill={color} fontSize="15" fontWeight="800">{label}</text>}
+      </g>
+    );
+  }
+
+  if (shape === "outlineRect") {
+    return (
+      <g key={object.id} transform={transform}>
+        <rect x="0" y="0" width={w} height={h} fill="none" stroke={color} strokeWidth="3" />
+        {label && <text x={w / 2} y={h / 2} textAnchor="middle" dominantBaseline="middle" fill={color} fontSize="14" fontWeight="800">{label}</text>}
+      </g>
+    );
+  }
 
   if (shape === "orbit") {
     return (
@@ -467,11 +488,85 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
   const [selectedSceneObjectId, setSelectedSceneObjectId] = useState<string | null>(null);
   const [canvasZoom, setCanvasZoom] = useState(defaultSceneZoom(scene));
   const [verification, setVerification] = useState<{ ok: boolean; message: string } | null>(null);
+  const constructionSteps = scene.constructionSteps || [];
+  const [constructionIndex, setConstructionIndex] = useState(0);
+  const [isConstructionPlaying, setIsConstructionPlaying] = useState(false);
+  const [constructionSpeed, setConstructionSpeed] = useState(1);
+  const [constructionNarration, setConstructionNarration] = useState(false);
+  const [constructionComplete, setConstructionComplete] = useState(false);
+  const [constructionPracticeMode, setConstructionPracticeMode] = useState(false);
+  const constructionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const visibleConstructionObjectIds = useMemo(() => {
+    if (!constructionSteps.length) return null;
+    if (constructionPracticeMode) return new Set(scene.objects.map((object) => object.id));
+    const visible = new Set<string>();
+    constructionSteps.slice(0, constructionIndex + 1).forEach((step) => {
+      (step.objectIds || []).forEach((id) => visible.add(id));
+    });
+    return visible;
+  }, [constructionSteps, constructionIndex, constructionPracticeMode, scene.objects]);
+  const visibleConstructionPartIds = useMemo(() => {
+    if (!constructionSteps.length || constructionPracticeMode) return null;
+    const visible = new Set<string>();
+    constructionSteps.slice(0, constructionIndex + 1).forEach((step) => {
+      (step.partIds || []).forEach((id) => visible.add(id));
+    });
+    return visible;
+  }, [constructionSteps, constructionIndex, constructionPracticeMode]);
+  const activeConstructionStep = constructionSteps[constructionIndex] || null;
+  const stopConstruction = useCallback(() => {
+    setIsConstructionPlaying(false);
+    if (constructionTimerRef.current) clearTimeout(constructionTimerRef.current);
+    constructionTimerRef.current = null;
+  }, []);
+  const speakConstructionStep = useCallback((text: string) => {
+    if (!constructionNarration || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+  }, [constructionNarration]);
+  const goToConstructionStep = useCallback((index: number) => {
+    if (!constructionSteps.length) return;
+    const nextIndex = clamp(index, 0, constructionSteps.length - 1);
+    setConstructionIndex(nextIndex);
+    setConstructionComplete(false);
+    setVerification(null);
+    speakConstructionStep(constructionSteps[nextIndex].explanation);
+  }, [constructionSteps, speakConstructionStep]);
+  const restartConstruction = useCallback(() => {
+    stopConstruction();
+    setConstructionIndex(0);
+    setConstructionComplete(false);
+    speakConstructionStep(constructionSteps[0]?.explanation || "");
+  }, [stopConstruction, constructionSteps, speakConstructionStep]);
+  useEffect(() => {
+    if (!isConstructionPlaying || !constructionSteps.length) return;
+    if (constructionIndex >= constructionSteps.length - 1) {
+      setIsConstructionPlaying(false);
+      setConstructionComplete(true);
+      return;
+    }
+    constructionTimerRef.current = setTimeout(() => {
+      const nextIndex = constructionIndex + 1;
+      setConstructionIndex(nextIndex);
+      speakConstructionStep(constructionSteps[nextIndex].explanation);
+    }, Math.max(4200, (activeConstructionStep?.explanation.split(/\s+/).length || 12) * 340) / constructionSpeed);
+    return () => {
+      if (constructionTimerRef.current) clearTimeout(constructionTimerRef.current);
+    };
+  }, [isConstructionPlaying, constructionIndex, constructionSpeed, constructionSteps, activeConstructionStep?.explanation, speakConstructionStep]);
+  useEffect(() => () => {
+    if (constructionTimerRef.current) clearTimeout(constructionTimerRef.current);
+    if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+  }, []);
+
 
   const notifyParts = useCallback((next: InteractivePartItem[]) => {
     setParts(next);
     onPartsChange?.(next);
     setVerification(null);
+    setConstructionIndex(0);
+    setConstructionComplete(false);
+    setIsConstructionPlaying(false);
   }, [onPartsChange]);
 
   const makeSnapshot = useCallback((): SceneSnapshot => ({
@@ -1008,6 +1103,12 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
   };
 
   const handleCheck = () => {
+    if (constructionSteps.length > 0 && scene.targets.length > 0 && !constructionPracticeMode) {
+      const message = "This is the guided demonstration. Choose Practice to assemble the components yourself, then check your work.";
+      setVerification({ ok: false, message });
+      toast.info(message);
+      return;
+    }
     if (isTriangleConstruction) {
       const count = triangleVertices.length;
       const area = triangleMeasurements?.area || 0;
@@ -1072,18 +1173,27 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
 
   const partLocations = useMemo(() => {
     const locations: Record<string, XY> = {};
+    const autoPlacedIds = new Set<string>();
+    if (!constructionPracticeMode && constructionSteps.length) {
+      constructionSteps.slice(0, constructionIndex + 1).forEach((step) => {
+        (step.partIds || []).forEach((id) => autoPlacedIds.add(id));
+      });
+    }
     for (const part of parts) {
-      // A temporary drag position must win over the last snapped slot so the
-      // component follows the pointer continuously during drag operations.
+      // Manual learner placement and drag positions always take precedence over
+      // the guided sequence's illustrative automatic placement.
       if (floatingPositions[part.id]) {
         locations[part.id] = floatingPositions[part.id];
       } else if (part.currentSlotId) {
         const target = scene.targets.find((t) => t.id === part.currentSlotId);
         if (target) locations[part.id] = { x: target.x, y: target.y };
+      } else if (autoPlacedIds.has(part.id)) {
+        const target = scene.targets.find((t) => t.id === part.correctSlotId);
+        if (target) locations[part.id] = { x: target.x, y: target.y };
       }
     }
     return locations;
-  }, [parts, scene.targets, floatingPositions]);
+  }, [parts, scene.targets, floatingPositions, constructionSteps, constructionIndex, constructionPracticeMode]);
 
   const triangleVertices = useMemo(() => {
     if (!isTriangleConstruction) return [] as Array<{ id: string; label: string; point: XY }>;
@@ -1198,6 +1308,38 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
           </div>
           <p className={`mt-1 text-xs ${isLightMode ? "text-slate-600" : "text-stone-400"}`}>{scene.objective}</p>
         </div>
+        {constructionSteps.length > 0 && (
+          <div className={`w-full basis-full rounded-lg border px-3 py-2 ${isLightMode ? "border-indigo-200 bg-indigo-50" : "border-indigo-400/20 bg-indigo-500/10"}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide text-indigo-300">
+                  <BookOpen className="h-3.5 w-3.5" /> Guided construction · {constructionIndex + 1}/{constructionSteps.length}
+                </div>
+                <div className={`mt-1 text-xs font-semibold ${isLightMode ? "text-slate-900" : "text-white"}`}>{activeConstructionStep?.title}</div>
+                <p className={`mt-1 text-[11px] leading-relaxed ${isLightMode ? "text-slate-600" : "text-stone-300"}`}>{activeConstructionStep?.explanation}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                <Button size="sm" variant="outline" title="Previous construction step" disabled={constructionIndex === 0} onClick={() => goToConstructionStep(constructionIndex - 1)} className="h-7 px-2 text-[10px]">Previous</Button>
+                <Button size="sm" variant="outline" onClick={() => { if (isConstructionPlaying) stopConstruction(); else { if (constructionPracticeMode) handleReset(); setConstructionPracticeMode(false); if (constructionIndex >= constructionSteps.length - 1) setConstructionIndex(0); setConstructionComplete(false); setIsConstructionPlaying(true); } }} className="h-7 px-2 text-[10px]">
+                  {isConstructionPlaying ? <><Pause className="mr-1 h-3 w-3"/>Pause</> : <><Play className="mr-1 h-3 w-3"/>Play</>}
+                </Button>
+                <Button size="sm" variant="outline" title="Next construction step" disabled={constructionIndex >= constructionSteps.length - 1} onClick={() => goToConstructionStep(constructionIndex + 1)} className="h-7 px-2 text-[10px]">Next</Button>
+                <Button size="sm" variant="outline" title="Restart construction" onClick={() => { handleReset(); setConstructionPracticeMode(false); restartConstruction(); }} className="h-7 w-7 px-0"><RotateCcw className="h-3 w-3"/></Button>
+                {scene.targets.length > 0 && (
+                  <Button size="sm" variant={constructionPracticeMode ? "default" : "outline"} title={constructionPracticeMode ? "Watch the guided construction" : "Try the construction yourself"} onClick={() => { stopConstruction(); handleReset(); setConstructionPracticeMode((value) => !value); setConstructionIndex(0); setConstructionComplete(false); }} className="h-7 px-2 text-[10px]">{constructionPracticeMode ? "Watch again" : "Practice"}</Button>
+                )}
+                <Button size="sm" variant={constructionNarration ? "default" : "outline"} title="Toggle spoken explanation" onClick={() => { const next = !constructionNarration; setConstructionNarration(next); if (next && activeConstructionStep && "speechSynthesis" in window) { window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance(activeConstructionStep.explanation)); } }} className="h-7 w-7 px-0"><BookOpen className="h-3 w-3"/></Button>
+                <select aria-label="Construction playback speed" value={constructionSpeed} onChange={(event) => setConstructionSpeed(Number(event.target.value))} className={`h-7 rounded border px-1 text-[10px] ${isLightMode ? "bg-white border-slate-300" : "bg-slate-900 border-stone-700"}`}>
+                  <option value={0.5}>0.5×</option><option value={1}>1×</option><option value={1.5}>1.5×</option><option value={2}>2×</option>
+                </select>
+              </div>
+            </div>
+            <div className={`mt-2 h-1.5 overflow-hidden rounded-full ${isLightMode ? "bg-indigo-100" : "bg-slate-800"}`}>
+              <div className="h-full rounded-full bg-indigo-400 transition-all duration-300" style={{ width: `${((constructionIndex + 1) / constructionSteps.length) * 100}%` }} />
+            </div>
+            {constructionComplete && <div className="mt-1 text-[10px] font-semibold text-emerald-500">Construction sequence completed. You can restart or step through it again.</div>}
+          </div>
+        )}
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           <Button size="sm" variant="outline" disabled={!historyAvailability.canUndo} title="Undo last edit" onClick={handleUndo} className="h-7 w-7 px-0"><Undo2 className="h-3 w-3" /></Button>
           <Button size="sm" variant="outline" disabled={!historyAvailability.canRedo} title="Redo edit" onClick={handleRedo} className="h-7 w-7 px-0"><Redo2 className="h-3 w-3" /></Button>
@@ -1224,10 +1366,11 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
           <p className={`text-[10px] leading-relaxed ${isLightMode ? "text-slate-500" : "text-stone-500"}`}>{isTriangleConstruction ? "Select or drag the vertex handles to reshape the triangle." : scene.sceneKind === "assembly" ? "Drag the actual part thumbnails onto the matching target. Do not drag just the name." : "Select a component and drag the physical item onto the canvas. Use the right panel to edit values and inspect calculations."}</p>
           <div className="space-y-1.5 overflow-y-auto">
             {parts.length === 0 ? <div className="rounded-lg border border-dashed border-stone-700 p-3 text-center text-[10px] text-stone-500">No movable parts were generated for this practical.</div> : parts.map((part) => {
-              const placed = !!part.currentSlotId || !!floatingPositions[part.id];
-              const correct = part.currentSlotId === part.correctSlotId;
+              const guidedPlaced = !constructionPracticeMode && !!visibleConstructionPartIds?.has(part.id);
+              const placed = !!part.currentSlotId || !!floatingPositions[part.id] || guidedPlaced;
+              const correct = part.currentSlotId === part.correctSlotId || guidedPlaced;
               return <div key={part.id} draggable role="button" tabIndex={0} aria-label={`Select or drag ${part.name}`} onClick={() => onSelectPart?.(part)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelectPart?.(part); } }} onDragStart={(event) => { event.dataTransfer.setData("partId", part.id); event.dataTransfer.setData("text/plain", part.id); event.dataTransfer.effectAllowed = "move"; onSelectPart?.(part); }} className={`cursor-grab rounded-lg border p-2 transition-colors active:cursor-grabbing ${selectedPartId === part.id ? "border-teal-400 ring-1 ring-teal-400/50" : isLightMode ? "border-slate-200 bg-white hover:bg-teal-50" : "border-stone-800 bg-[#10151E] hover:border-teal-500/50"}`}>
-                <div className="flex items-center gap-2"><ComponentThumbnail part={part} scene={scene} isLightMode={isLightMode} /><div className="min-w-0 flex-1"><div className="truncate text-[11px] font-semibold">{part.name}</div><span className={`text-[9px] ${correct ? "text-emerald-400" : placed ? "text-amber-300" : "text-stone-500"}`}>{correct ? "Correct" : placed ? "On canvas" : "In tray"}</span></div></div>
+                <div className="flex items-center gap-2"><ComponentThumbnail part={part} scene={scene} isLightMode={isLightMode} /><div className="min-w-0 flex-1"><div className="truncate text-[11px] font-semibold">{part.name}</div><span className={`text-[9px] ${correct ? "text-emerald-400" : placed ? "text-amber-300" : "text-stone-500"}`}>{guidedPlaced ? "Demonstrated" : correct ? "Correct" : placed ? "On canvas" : "In tray"}</span></div></div>
                 {part.description && <p className={`mt-1 text-[10px] leading-relaxed ${isLightMode ? "text-slate-500" : "text-stone-500"}`}>{part.description}</p>}
               </div>;
             })}
@@ -1334,7 +1477,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
                 <text x={ox + ray / 2} y={oy + 24} fill={foreground} textAnchor="middle" fontSize="13">Reference ray</text>
               </>; })()}
             </g>}
-            {!isCustomMathScene && scene.sceneKind !== "volcano_cross_section" && scene.objects.map((object) => {
+            {!isCustomMathScene && scene.sceneKind !== "volcano_cross_section" && scene.objects.filter((object) => !visibleConstructionObjectIds || visibleConstructionObjectIds.has(object.id)).map((object) => {
               const position = sceneObjectPositions[object.id] || { x: object.x, y: object.y };
               const size = sceneObjectSizes[object.id] || { width: object.width, height: object.height };
               const rotation = (sceneObjectRotations[object.id] ?? object.rotation) || 0;
@@ -1388,8 +1531,9 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
             )}
 
             {!isTriangleConstruction && scene.targets.map((target) => {
-              const placedCorrectly = parts.some((p) => p.currentSlotId === target.id && p.correctSlotId === target.id);
-              const hasPart = parts.some((p) => p.currentSlotId === target.id);
+              const guidedPlaced = !constructionPracticeMode && !!visibleConstructionPartIds?.has(target.expectedPartId);
+              const placedCorrectly = parts.some((p) => p.currentSlotId === target.id && p.correctSlotId === target.id) || guidedPlaced;
+              const hasPart = parts.some((p) => p.currentSlotId === target.id) || guidedPlaced;
               const tx = percentX(target.x);
               const ty = percentY(target.y);
               const tw = percentX(target.width || 14);
@@ -1401,7 +1545,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
                     fillOpacity={placedCorrectly ? .2 : .09}
                     stroke={placedCorrectly ? "#34D399" : hasPart ? "#F87171" : "#A5B4FC"}
                     strokeWidth={placedCorrectly ? 3 : 2} strokeDasharray={hasPart && !placedCorrectly ? "0" : "7 5"} />
-                  {scene.sceneKind === "assembly" && (
+                  {(scene.sceneKind === "assembly" || (scene.discipline === "civil" && !!scene.constructionSteps?.length)) && (
                     <text x={tx} y={ty - th / 2 - 7} textAnchor="middle" fill={foreground} fontSize="12" fontWeight="700">
                       {target.label.length > 24 ? `${target.label.slice(0, 22)}…` : target.label}
                     </text>
@@ -1411,7 +1555,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
               );
             })}
 
-            {parts.map((part) => {
+            {parts.filter((part) => !visibleConstructionPartIds || visibleConstructionPartIds.has(part.id)).map((part) => {
               const point = partLocations[part.id];
               if (!point) return null;
               const x = percentX(point.x);
