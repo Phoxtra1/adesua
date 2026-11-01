@@ -362,3 +362,27 @@ describe("Adesua Practical Studio Data & Universal Intelligence Model", () => {
   });
 });
 
+
+describe("Guided practical sequence planning", () => {
+  it("assigns physical components to the relevant instruction in order", async () => {
+    const { buildGuidedPracticalSteps } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const steps = buildGuidedPracticalSteps(
+      [
+        "Identify the CPU and align it with the processor socket.",
+        "Install the RAM module in the correct DIMM slot.",
+        "Route the 24-pin power cable and inspect the cable path.",
+      ],
+      [
+        { id: "cpu", name: "CPU processor", category: "Compute", description: "Processor package" },
+        { id: "ram", name: "RAM module", category: "Memory", description: "DIMM memory module" },
+        { id: "power", name: "24-pin power cable", category: "Power", description: "Motherboard power lead" },
+      ],
+    );
+
+    expect(steps).toHaveLength(3);
+    expect(steps[0].requiredPartIds).toContain("cpu");
+    expect(steps[1].requiredPartIds).toContain("ram");
+    expect(steps[2].requiredPartIds).toContain("power");
+    expect(steps.flatMap((step) => step.requiredPartIds).sort()).toEqual(["cpu", "power", "ram"]);
+  });
+});
