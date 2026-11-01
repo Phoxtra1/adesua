@@ -110,14 +110,23 @@ describe("Adesua Practical Studio Data & Universal Intelligence Model", () => {
 
   it("generates a pie chart with separable sectors for manual reconstruction", async () => {
     const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
-    const sol = await solvePracticalTaskWithDipa("Draw and label a pie chart using supplied data.", "JHS");
+    const sol = await solvePracticalTaskWithDipa("Draw and label a pie chart with Agriculture=35, Services=25, Industry=20, Technology=20.", "JHS");
 
     expect(sol.taskType).toBe("pie_chart");
     expect(sol.matchedDiscipline).toBe("math");
     expect(sol.canDisassemble).toBe(true);
     expect(sol.parts.length).toBe(4);
     expect(sol.slots.length).toBe(4);
-    expect(sol.parts[0].angle).toBe(126); // Agriculture 35%
+    expect(sol.parts[0].angle).toBe(126); // Calculated from learner-supplied Agriculture=35 data.
+    expect(sol.parts[0].currentSlotId).toBeNull();
+  });
+
+  it("asks for real category values instead of inventing pie-chart data", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa("Draw a pie chart", "JHS");
+    expect(sol.taskType).toBe("clarification_needed");
+    expect(sol.parts).toHaveLength(0);
+    expect(sol.clarificationQuestion).toContain("category/value pairs");
   });
 
   it("solves linear equations algebraically without forcing a drawing canvas", async () => {
