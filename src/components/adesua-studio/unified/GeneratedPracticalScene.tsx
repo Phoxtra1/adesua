@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { buildGuidedPracticalSteps } from "@/lib/adesua-studio/dipaPracticalEngine";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -467,6 +468,8 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
   const [selectedSceneObjectId, setSelectedSceneObjectId] = useState<string | null>(null);
   const [canvasZoom, setCanvasZoom] = useState(defaultSceneZoom(scene));
   const [verification, setVerification] = useState<{ ok: boolean; message: string } | null>(null);
+  const [activeInstructionIndex, setActiveInstructionIndex] = useState(0);
+  const [acknowledgedInstructionIndexes, setAcknowledgedInstructionIndexes] = useState<number[]>([]);
 
   const notifyParts = useCallback((next: InteractivePartItem[]) => {
     setParts(next);
@@ -922,6 +925,10 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
     const target = nearestTarget(point);
     const part = parts.find((p) => p.id === partId);
     if (!part) return;
+    if (!isTriangleConstruction && !isPartInActiveGuidedStep(partId)) {
+      toast.info("Follow the highlighted instruction first. Return to an earlier instruction to edit its components.");
+      return;
+    }
 
     // Geometry construction points are physical handles, not labels that snap to a
     // preselected answer. Let learners freely place and move the vertices.
@@ -953,7 +960,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
       notifyParts(next);
       setFloatingPositions((prev) => ({ ...prev, [partId]: point }));
     }
-  }, [nearestTarget, notifyParts, parts, isTriangleConstruction]);
+  }, [nearestTarget, notifyParts, parts, isTriangleConstruction, isPartInActiveGuidedStep]);
 
   const onCanvasDrop = (event: React.DragEvent<SVGSVGElement>) => {
     event.preventDefault();
@@ -1068,6 +1075,8 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
     setLearnerCalculationAnswer("");
     setCalculationFeedback(null);
     setVerification(null);
+    setActiveInstructionIndex(0);
+    setAcknowledgedInstructionIndexes([]);
   };
 
   const partLocations = useMemo(() => {
@@ -1106,6 +1115,38 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
     };
     return { ab, bc, ca, area, angleA: toAngle(ab, ca, bc), angleB: toAngle(ab, bc, ca), angleC: toAngle(bc, ca, ab), perimeter: ab + bc + ca };
   }, [triangleVertices]);
+  const guidedPracticalSteps = useMemo(
+    () => buildGuidedPracticalSteps(scene.instructions, parts),
+    [scene.instructions, parts],
+  );
+  const activeGuidedStep = guidedPracticalSteps[activeInstructionIndex] || guidedPracticalSteps[0];
+  const activeStepParts = activeGuidedStep
+    ? parts.filter((part) => activeGuidedStep.requiredPartIds.includes(part.id))
+    : [];
+  const isPartInActiveGuidedStep = (partId: string) =>
+    !!activeGuidedStep?.requiredPartIds.includes(partId);
+  const activeGuidedStepComplete = activeStepParts.length > 0
+    ? activeStepParts.every((part) =>
+        isTriangleConstruction
+          ? part.currentSlotId === "free-canvas" && !!partLocations[part.id]
+          : part.currentSlotId === part.correctSlotId,
+      )
+    : acknowledgedInstructionIndexes.includes(activeInstructionIndex);
+  const advanceGuidedStep = () => {
+    if (!activeGuidedStep) return;
+    if (activeStepParts.length === 0 && !acknowledgedInstructionIndexes.includes(activeInstructionIndex)) {
+      setAcknowledgedInstructionIndexes((previous) => [...previous, activeInstructionIndex]);
+      return;
+    }
+    if (!activeGuidedStepComplete) {
+      toast.warning("Complete the required practical action before moving to the next instruction.");
+      return;
+    }
+    if (activeInstructionIndex < guidedPracticalSteps.length - 1) {
+      setActiveInstructionIndex((index) => index + 1);
+    }
+  };
+
 
   useEffect(() => {
     if (!isTriangleConstruction || triangleVertices.length !== 3 || !triangleMeasurements) return;
@@ -1226,7 +1267,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
             {parts.length === 0 ? <div className="rounded-lg border border-dashed border-stone-700 p-3 text-center text-[10px] text-stone-500">No movable parts were generated for this practical.</div> : parts.map((part) => {
               const placed = !!part.currentSlotId || !!floatingPositions[part.id];
               const correct = part.currentSlotId === part.correctSlotId;
-              return <div key={part.id} draggable role="button" tabIndex={0} aria-label={`Select or drag ${part.name}`} onClick={() => onSelectPart?.(part)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelectPart?.(part); } }} onDragStart={(event) => { event.dataTransfer.setData("partId", part.id); event.dataTransfer.setData("text/plain", part.id); event.dataTransfer.effectAllowed = "move"; onSelectPart?.(part); }} className={`cursor-grab rounded-lg border p-2 transition-colors active:cursor-grabbing ${selectedPartId === part.id ? "border-teal-400 ring-1 ring-teal-400/50" : isLightMode ? "border-slate-200 bg-white hover:bg-teal-50" : "border-stone-800 bg-[#10151E] hover:border-teal-500/50"}`}>
+              return <div key={part.id} draggable={isPartInActiveGuidedStep(part.id) || isTriangleConstruction} role="button" tabIndex={0} aria-disabled={!isPartInActiveGuidedStep(part.id) && !isTriangleConstruction} aria-label={`Select or drag ${part.name}`} onClick={() => { if (isPartInActiveGuidedStep(part.id) || isTriangleConstruction) onSelectPart?.(part); }} onKeyDown={(event) => { if ((event.key === "Enter" || event.key === " ") && (isPartInActiveGuidedStep(part.id) || isTriangleConstruction)) { event.preventDefault(); onSelectPart?.(part); } }} onDragStart={(event) => { if (!isPartInActiveGuidedStep(part.id) && !isTriangleConstruction) { event.preventDefault(); return; } event.dataTransfer.setData("partId", part.id); event.dataTransfer.setData("text/plain", part.id); event.dataTransfer.effectAllowed = "move"; onSelectPart?.(part); }} className={`cursor-grab rounded-lg border p-2 transition-colors active:cursor-grabbing ${selectedPartId === part.id ? "border-teal-400 ring-1 ring-teal-400/50" : isLightMode ? "border-slate-200 bg-white hover:bg-teal-50" : "border-stone-800 bg-[#10151E] hover:border-teal-500/50"}`}>
                 <div className="flex items-center gap-2"><ComponentThumbnail part={part} scene={scene} isLightMode={isLightMode} /><div className="min-w-0 flex-1"><div className="truncate text-[11px] font-semibold">{part.name}</div><span className={`text-[9px] ${correct ? "text-emerald-400" : placed ? "text-amber-300" : "text-stone-500"}`}>{correct ? "Correct" : placed ? "On canvas" : "In tray"}</span></div></div>
                 {part.description && <p className={`mt-1 text-[10px] leading-relaxed ${isLightMode ? "text-slate-500" : "text-stone-500"}`}>{part.description}</p>}
               </div>;
@@ -1448,6 +1489,10 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
                   onPointerDown={(event) => {
                     if (event.button !== 0) return;
                     event.stopPropagation();
+                    if (!isPartInActiveGuidedStep(part.id) && !isTriangleConstruction) {
+                      toast.info("Return to the instruction that owns this component before changing it.");
+                      return;
+                    }
                     const point = getSvgPoint(event.clientX, event.clientY);
                     if (!point) return;
                     recordUndoPoint();
@@ -1502,13 +1547,49 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide"><Layers3 className="h-4 w-4 text-teal-400" /> Scene guide</div>
           <p className={`text-xs leading-relaxed ${isLightMode ? "text-slate-600" : "text-stone-400"}`}>{scene.objective}</p>
           {diagramDescription.trim() && <p className={`text-[11px] leading-relaxed ${isLightMode ? "text-slate-500" : "text-stone-500"}`}>{diagramDescription}</p>}
-          <div className="space-y-2">
-            {scene.instructions.map((instruction, index) => (
-              <div key={`${scene.id}-step-${index}`} className={`rounded-lg border p-2 text-xs leading-relaxed ${isLightMode ? "border-slate-200 bg-slate-50" : "border-stone-800 bg-[#10151E]"}`}>
-                <span className="mr-1 font-mono text-teal-400">{index + 1}.</span>{instruction}
+          <section className={`rounded-xl border p-3 space-y-3 ${isLightMode ? "border-teal-200 bg-teal-50/70" : "border-teal-500/30 bg-teal-500/5"}`}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-wide text-teal-500">Guided practical sequence</span>
+              <span className={`text-[10px] font-mono ${isLightMode ? "text-slate-500" : "text-stone-400"}`}>Step {activeInstructionIndex + 1} / {guidedPracticalSteps.length}</span>
+            </div>
+            <div className={`h-1.5 overflow-hidden rounded-full ${isLightMode ? "bg-teal-100" : "bg-stone-800"}`}>
+              <div className="h-full rounded-full bg-teal-500 transition-all" style={{ width: `${((activeInstructionIndex + (activeGuidedStepComplete ? 1 : 0)) / Math.max(1, guidedPracticalSteps.length)) * 100}%` }} />
+            </div>
+            <div className="flex items-start gap-2">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-600 text-[11px] font-bold text-white">{activeInstructionIndex + 1}</span>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold leading-relaxed">{activeGuidedStep?.instruction}</p>
+                <p className={`mt-1 text-[10px] ${isLightMode ? "text-slate-500" : "text-stone-400"}`}>
+                  {activeStepParts.length
+                    ? `Work on: ${activeStepParts.map((part) => part.name).join(", ")}. Complete their placements to unlock the next instruction.`
+                    : "This is an observation or reasoning checkpoint. Read the instruction, complete the task mentally or in the workspace, then confirm it."}
+                </p>
               </div>
-            ))}
-          </div>
+            </div>
+            {activeStepParts.length > 0 && <div className="space-y-1">
+              {activeStepParts.map((part) => {
+                const complete = isTriangleConstruction
+                  ? part.currentSlotId === "free-canvas" && !!partLocations[part.id]
+                  : part.currentSlotId === part.correctSlotId;
+                return <div key={part.id} className="flex items-center gap-2 text-[10px]">
+                  <CheckCircle2 className={`h-3.5 w-3.5 ${complete ? "text-emerald-500" : "text-stone-500"}`} />
+                  <span className={complete ? "text-emerald-500" : ""}>{part.name}</span>
+                </div>;
+              })}
+            </div>}
+            <div className="flex items-center justify-between gap-2">
+              <Button size="sm" variant="outline" disabled={activeInstructionIndex === 0} onClick={() => setActiveInstructionIndex((index) => Math.max(0, index - 1))} className="h-7 px-2 text-[10px]">Previous</Button>
+              {activeInstructionIndex < guidedPracticalSteps.length - 1 ? (
+                <Button size="sm" onClick={advanceGuidedStep} disabled={activeStepParts.length > 0 && !activeGuidedStepComplete} className="h-7 px-3 text-[10px]">
+                  {activeStepParts.length === 0 && !activeGuidedStepComplete ? "Confirm step" : "Next instruction"}
+                </Button>
+              ) : (
+                <span className={`text-[10px] font-semibold ${activeGuidedStepComplete ? "text-emerald-500" : "text-stone-500"}`}>
+                  {activeGuidedStepComplete ? "Sequence complete — check your practical" : "Complete this final instruction"}
+                </span>
+              )}
+            </div>
+          </section>
           <div className="border-t border-stone-800 pt-3 space-y-3">
             <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide"><Ruler className="h-3.5 w-3.5 text-indigo-400" /> Editable properties & calculations</div>
             <p className={`text-[10px] leading-relaxed ${isLightMode ? "text-slate-500" : "text-stone-500"}`}>Change a value below to update the diagram. Drawings and calculations are assessed separately.</p>
