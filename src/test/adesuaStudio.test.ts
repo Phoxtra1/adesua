@@ -121,6 +121,12 @@ describe("Adesua Practical Studio Data & Universal Intelligence Model", () => {
     expect(sol.parts[0].currentSlotId).toBeNull();
   });
 
+  it("does not route bar-chart requests into the pie-chart practical", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa("Create a bar chart of monthly rainfall", "JHS");
+    expect(sol.taskType).not.toBe("pie_chart");
+  });
+
   it("asks for real category values instead of inventing pie-chart data", async () => {
     const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
     const sol = await solvePracticalTaskWithDipa("Draw a pie chart", "JHS");
