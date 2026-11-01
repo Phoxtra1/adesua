@@ -1224,7 +1224,11 @@ export function interpretFormulaQuery(
 
   // I. Generic user equation: e.g. Y = 3*X + 2 or custom user relationship
   if (query.includes("=") && !query.includes("==")) {
-    return parseGenericEquation(query, context);
+    try {
+      return parseGenericEquation(query, context);
+    } catch {
+      return generateCustomInterpretedFormula(query, context);
+    }
   }
 
   // J. Fallback keyword matching across static catalog
