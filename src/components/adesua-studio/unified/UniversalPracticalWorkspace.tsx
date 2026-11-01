@@ -932,27 +932,6 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
             </g>
           )}
 
-          {/* 8. CATCH-ALL UNIVERSAL PRACTICAL */}
-          {solution.taskType === "universal_simulation" && (
-            <g transform="translate(50, 40)">
-              <rect x="30" y="30" width="100" height="80" rx="8" fill="#1E293B" stroke="#38BDF8" strokeWidth="2" />
-              <text x="80" y="75" fill="#FFFFFF" fontSize="10" fontWeight="bold" textAnchor="middle">REGULATED INPUT</text>
-
-              <line x1="130" y1="70" x2="190" y2="70" stroke="#818CF8" strokeWidth="2.5" />
-              <polygon points="190,70 182,66 182,74" fill="#818CF8" />
-
-              <rect x="190" y="20" width="130" height="100" rx="10" fill="#0F172A" stroke="#10B981" strokeWidth="2.5" />
-              <text x="255" y="65" fill="#FFFFFF" fontSize="10" fontWeight="bold" textAnchor="middle">CENTRAL SPECIMEN</text>
-              <text x="255" y="82" fill="#10B981" fontSize="8" textAnchor="middle">Active Calibration Trial</text>
-
-              <line x1="320" y1="70" x2="370" y2="70" stroke="#818CF8" strokeWidth="2.5" />
-              <polygon points="370,70 362,66 362,74" fill="#818CF8" />
-
-              <rect x="370" y="35" width="80" height="70" rx="8" fill="#1E293B" stroke="#F59E0B" strokeWidth="2" />
-              <text x="410" y="75" fill="#F59E0B" fontSize="9" fontWeight="bold" textAnchor="middle">TELEMETRY</text>
-            </g>
-          )}
-
           {/* 9. CAR ENGINE ASSEMBLY & 4-STROKE OTTO CYCLE */}
           {solution.taskType === "engine_assembly" && (() => {
             const blockPlaced = currentParts.find((p) => p.id === "part-eng-block")?.currentSlotId !== null;
