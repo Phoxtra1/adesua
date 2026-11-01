@@ -1423,67 +1423,78 @@ export async function solvePracticalTaskWithDipa(
     };
   }
 
-  // 6. PIE CHART PRACTICAL
-  if (q.includes("pie") || q.includes("chart") || q.includes("sector") || (q.includes("data") && (q.includes("percent") || q.includes("share")))) {
-    const parts: InteractivePartItem[] = [
-      { id: "part-pie-1", name: "Agriculture Sector", category: "Economic Data", color: "#10B981", correctSlotId: "slot-pie-1", currentSlotId: "slot-pie-1", angle: 126, value: "35%", description: "Crop farming and cocoa exports (126° sector)" },
-      { id: "part-pie-2", name: "Services Sector", category: "Economic Data", color: "#6366F1", correctSlotId: "slot-pie-2", currentSlotId: "slot-pie-2", angle: 90, value: "25%", description: "Telecommunications, banking & retail (90° sector)" },
-      { id: "part-pie-3", name: "Industry & Mining", category: "Economic Data", color: "#F59E0B", correctSlotId: "slot-pie-3", currentSlotId: "slot-pie-3", angle: 72, value: "20%", description: "Gold, bauxite & manufacturing (72° sector)" },
-      { id: "part-pie-4", name: "Technology & Innovation", category: "Economic Data", color: "#06B6D4", correctSlotId: "slot-pie-4", currentSlotId: "slot-pie-4", angle: 72, value: "20%", description: "Software, fintech & solar engineering (72° sector)" },
-    ];
-
-    const slots: InteractiveSlotItem[] = [
-      { id: "slot-pie-1", name: "Sector 1 (0° - 126°)", expectedPartId: "part-pie-1", label: "Sector A (126°)" },
-      { id: "slot-pie-2", name: "Sector 2 (126° - 216°)", expectedPartId: "part-pie-2", label: "Sector B (90°)" },
-      { id: "slot-pie-3", name: "Sector 3 (216° - 288°)", expectedPartId: "part-pie-3", label: "Sector C (72°)" },
-      { id: "slot-pie-4", name: "Sector 4 (288° - 360°)", expectedPartId: "part-pie-4", label: "Sector D (72°)" },
-    ];
-
+  // 6. PIE CHART PRACTICAL — calculate from the learner's data, never substitute a made-up dataset.
+  if (q.includes('pie') || q.includes('chart') || q.includes('sector') || (q.includes('data') && (q.includes('percent') || q.includes('share')))) {
+    let dataText = query;
+    const dataHeading = /\\b(?:data|values|categories)\\s*:\\s*/i.exec(query);
+    if (dataHeading) {
+      dataText = query.slice(dataHeading.index + dataHeading[0].length);
+    } else {
+      const chartMarker = /\\b(?:pie\\s+chart|pie\\s+diagram|circle\\s+graph)\\b/i.exec(query);
+      if (chartMarker) dataText = query.slice(chartMarker.index + chartMarker[0].length);
+      dataText = dataText.replace(/^\\s*(?:showing|of|for|with|using|from|containing)\\s+/i, '');
+    }
+    const dataRows = dataText.split(/[,;\\n]+/).map((chunk) => {
+      const match = chunk.trim().match(/^(.*?)(?:\\s*(?:=|:|\\bis\\b)\\s*)(\\d+(?:\\.\\d+)?)\\s*%?$/i);
+      if (!match) return null;
+      const name = match[1].replace(/^.*\\b(?:pie\\s+chart|pie\\s+diagram|circle\\s+graph|showing|categories|values|data|with|using)\\b\\s*/i, '').trim();
+      const value = Number(match[2]);
+      return name && value >= 0 && name.length <= 48 ? { name, value } : null;
+    }).filter((row): row is { name: string; value: number } => Boolean(row)).slice(0, 8).filter((row) => row.value > 0);
+    const total = dataRows.reduce((sum, row) => sum + row.value, 0);
+    if (dataRows.length < 2 || total <= 0) {
+      return {
+        query, matchedDiscipline: 'math', targetMode: 'canvas', taskType: 'clarification_needed',
+        summary: 'Pie chart needs learner-supplied category values', educationalStageNote: stageDescriptor,
+        clarificationQuestion: 'Enter at least two category/value pairs, for example: Rent=40, Food=30, Transport=20, Savings=10. Should the values be counts, amounts or percentages?',
+        stepByStepSolution: ['List every category in the dataset.', 'Give the value for each category using the same unit or measurement basis.', 'Adesua will calculate each percentage and sector angle from your actual values.'],
+        formulaWorking: 'Sector angle θ = (category value ÷ total of all values) × 360°',
+        labeledVisual: { title: 'Pie Chart — Awaiting Data', type: 'pie_chart', diagramDescription: 'No sectors are generated until at least two valid category values are supplied.', labels: [], keyParameters: [{ label: 'Data rows', value: String(dataRows.length), unit: 'provided' }, { label: 'Required', value: 'At least 2', unit: 'categories' }] },
+        references: [], suggestedAction: 'Provide category/value pairs to create the chart.', canDisassemble: false, parts: [], slots: [],
+      };
+    }
+    const palette = ['#10B981', '#6366F1', '#F59E0B', '#06B6D4', '#A855F7', '#F97316', '#EC4899', '#84CC16'];
+    const parts: InteractivePartItem[] = dataRows.map((row, index) => {
+      const angle = row.value / total * 360;
+      const slotId = 'slot-pie-' + (index + 1);
+      return {
+        id: 'part-pie-' + (index + 1), name: row.name, category: 'Learner-supplied data', color: palette[index % palette.length],
+        correctSlotId: slotId, currentSlotId: null, angle, value: row.value,
+        description: row.value + ' of ' + total + ' total (' + (row.value / total * 100).toFixed(1) + '%; ' + angle.toFixed(1) + '°).',
+      };
+    });
+    const slots: InteractiveSlotItem[] = parts.map((part, index) => ({
+      id: part.correctSlotId, name: 'Sector ' + (index + 1) + ' — ' + part.name, expectedPartId: part.id,
+      label: part.name + ' (' + (part.angle || 0).toFixed(1) + '°)',
+      angle: part.angle,
+    }));
+    const angles = parts.map((part) => (part.angle || 0).toFixed(1) + '°');
     return {
-      query,
-      matchedDiscipline: "math",
-      targetMode: "canvas",
-      taskType: "pie_chart",
-      summary: "Proportional Sector Pie Chart Construction & Data Distribution",
+      query, matchedDiscipline: 'math', targetMode: 'canvas', taskType: 'pie_chart',
+      summary: 'Learner-data pie chart construction — ' + parts.length + ' categories',
       educationalStageNote: stageDescriptor,
       stepByStepSolution: [
-        "1. Sum the data values: Total = 35% + 25% + 20% + 20% = 100%.",
-        "2. Convert each percentage into circular sector degrees: θ = (Value ÷ Total) × 360°.",
-        "3. Sector 1 (Agriculture 35%): (35/100) × 360° = 126.0°.",
-        "4. Sector 2 (Services 25%): (25/100) × 360° = 90.0°.",
-        "5. Sector 3 (Industry 20%): (20/100) × 360° = 72.0°.",
-        "6. Sector 4 (Technology 20%): (20/100) × 360° = 72.0°.",
-        "7. Check sum of sector angles: 126° + 90° + 72° + 72° = 360° (Complete Circle)."
+        '1. Add all supplied values: total = ' + dataRows.map((row) => row.value).join(' + ') + ' = ' + total + '.',
+        '2. For each category, calculate its percentage: (category value ÷ ' + total + ') × 100%.',
+        ...parts.map((part, index) => (index + 3) + '. ' + part.name + ': (' + part.value + ' ÷ ' + total + ') × 360° = ' + (part.angle || 0).toFixed(1) + '°.'),
+        'Check: the sector angles total ' + angles.join(' + ') + ' = ' + parts.reduce((sum, part) => sum + (part.angle || 0), 0).toFixed(1) + '°.',
       ],
-      formulaWorking: `Sector Angle θ = (Frequency / Total N) × 360°\nSum of Angles = 126° + 90° + 72° + 72° = 360.0°`,
+      formulaWorking: 'Sector angle θ = (category value ÷ total) × 360°\\nTotal = ' + total + '\\n' + parts.map((part) => part.name + ': ' + part.value + ' → ' + (part.angle || 0).toFixed(1) + '°').join('\\n'),
       labeledVisual: {
-        title: "Proportional Data Pie Chart with Individually Identifiable Sectors",
-        type: "pie_chart",
-        diagramDescription: "Accurately proportioned 360° pie chart with separable sectors and color keys.",
-        labels: [
-          { text: "Agriculture (35% / 126°)", x: 280, y: 110, description: "Primary sector" },
-          { text: "Services (25% / 90°)", x: 210, y: 220, description: "Tertiary service sector" },
-          { text: "Industry (20% / 72°)", x: 130, y: 150, description: "Secondary manufacturing" },
-          { text: "Tech (20% / 72°)", x: 170, y: 70, description: "Emerging technological sector" },
-        ],
+        title: 'Pie Chart — ' + parts.length + ' Data Categories', type: 'pie_chart',
+        diagramDescription: 'Sectors are calculated from the values entered in the request. The learner must reconstruct the category-to-sector mapping.',
+        labels: parts.map((part, index) => ({ text: part.name + ' (' + (part.angle || 0).toFixed(1) + '°)', x: 90 + (index % 4) * 110, y: 80 + Math.floor(index / 4) * 55, description: String(part.value) + ' of ' + total })),
         keyParameters: [
-          { label: "Total Angle", value: "360°", unit: "deg" },
-          { label: "Total Share", value: "100%", unit: "pct" },
-          { label: "Largest Sector", value: "Agriculture (126°)", unit: "sector" },
-          { label: "Number of Slices", value: "4", unit: "count" }
-        ]
+          { label: 'Total value', value: String(total), unit: 'same unit as input' },
+          { label: 'Total angle', value: '360°', unit: 'deg' },
+          { label: 'Categories', value: String(parts.length), unit: 'count' },
+        ],
       },
-      references: [
-        { title: "GES Core Mathematics Syllabus (Statistics & Probability)", source: "Curriculum Research Division", relevance: "Core curriculum standard for pie chart construction" }
-      ],
-      suggestedAction: "Interactive Pie Chart loaded. Click 'Disassemble' to separate the sectors into individual parts, then drag them back into their correct slots to reconstruct the chart.",
-      canDisassemble: true,
-      parts,
-      slots,
-      interactiveState: { exploded: false }
+      references: [{ title: 'Core Mathematics — Statistics and Data Representation', source: 'Adesua curriculum mapping', relevance: 'Pie-chart sector angle and proportional representation' }],
+      suggestedAction: 'Disassemble the category sectors and reconstruct the chart using the calculated sector angles.',
+      canDisassemble: true, parts, slots, interactiveState: { total, learnerSuppliedData: true },
     };
   }
-
   // 7. BEARING & VECTOR PRACTICAL (e.g. 054°, 045°, or any angle)
   if (q.includes("bear") || q.includes("azimuth") || (q.includes("angle") && (q.includes("north") || q.includes("deg")))) {
     const rawMatch = q.match(/(\d{1,3})\s*(?:deg|°|degrees)?/i);
