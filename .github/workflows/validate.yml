@@ -1,0 +1,42 @@
+name: Validate Adesua
+
+on:
+  push:
+    branches:
+      - feat/procedural-practical-learning
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Typecheck, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: bun
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Type-check application and tooling
+        run: bunx tsc -b --pretty false
+
+      - name: Run unit tests
+        run: bun run test
+
+      - name: Build production application
+        run: bun run build
