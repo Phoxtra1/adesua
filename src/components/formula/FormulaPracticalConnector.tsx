@@ -34,8 +34,10 @@ export const FormulaPracticalConnector: React.FC<FormulaPracticalConnectorProps>
   if (!practicalLink) return null;
 
   const handleLaunchInPracticalIntelligence = () => {
-    // Construct rich natural language prompt with active variable values
-    const varSummary = Object.entries(currentInputs)
+    // This is a one-way launch handoff. The practical receives the current values
+    // as starting context; the two workspaces do not live-sync after navigation.
+    const launchInputs = { ...(practicalLink.sharedVariables || {}), ...currentInputs };
+    const varSummary = Object.entries(launchInputs)
       .map(([k, v]) => `${k} = ${v}`)
       .join(", ");
 
@@ -58,7 +60,7 @@ export const FormulaPracticalConnector: React.FC<FormulaPracticalConnectorProps>
           <Compass className="h-4 w-4 text-[#5B3E96] dark:text-purple-300" />
           <CardTitle className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-2">
             Adesua Practical Intelligence Integration
-            <Badge className="bg-emerald-600 text-white text-[10px]">Connected</Badge>
+            <Badge variant="outline" className="text-[10px]">Launch linked</Badge>
           </CardTitle>
         </div>
         <Badge variant="outline" className="text-[10px] capitalize">
@@ -73,7 +75,7 @@ export const FormulaPracticalConnector: React.FC<FormulaPracticalConnectorProps>
               Interactive Practical Simulation & Laboratory Representation
             </h4>
             <p className="text-xs text-muted-foreground leading-relaxed max-w-xl">
-              This formula is directly coupled with the Adesua Practical Intelligence Studio. Your active parameters and calculations are synchronized directly with physical workbench simulations.
+              Open the practical with this task and the current formula values as starting context. The Practical Studio runs its own interactive model; changes made there do not live-update this Formula System.
             </p>
           </div>
 
@@ -89,7 +91,7 @@ export const FormulaPracticalConnector: React.FC<FormulaPracticalConnectorProps>
         {/* Shared Parameters Display */}
         <div className="p-3 rounded-xl bg-card border border-border space-y-2">
           <div className="text-[11px] font-bold text-muted-foreground flex items-center justify-between">
-            <span>Synchronized Formula Parameters:</span>
+            <span>Values included in the launch request:</span>
             {calculatedResult && (
               <span className="text-[#5B3E96] dark:text-purple-300 font-mono font-bold">
                 Computed Output: {calculatedResult.result} {calculatedResult.unit || ""}
@@ -98,7 +100,7 @@ export const FormulaPracticalConnector: React.FC<FormulaPracticalConnectorProps>
           </div>
 
           <div className="flex flex-wrap gap-2 text-xs font-mono">
-            {Object.entries(currentInputs).map(([sym, val]) => (
+            {Object.entries({ ...(practicalLink.sharedVariables || {}), ...currentInputs }).map(([sym, val]) => (
               <Badge key={sym} variant="secondary" className="px-2.5 py-1 text-xs">
                 {sym} = <span className="font-bold ml-1 text-foreground">{val}</span>
               </Badge>
@@ -120,7 +122,7 @@ export const FormulaPracticalConnector: React.FC<FormulaPracticalConnectorProps>
             <br />
             • Governing Model: {formula.formulaDisplay}
             <br />
-            • State Synchronization: Bidirectional parameter sharing active.
+            • Launch handoff: starting values are included where the practical model recognises them.
           </div>
         </div>
       </CardContent>
