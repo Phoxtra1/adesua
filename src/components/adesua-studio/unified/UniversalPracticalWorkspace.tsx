@@ -97,7 +97,8 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
   const [valveOpen, setValveOpen] = useState(false);
 
   // Site plan building position
-  const [buildingPos, setBuildingPos] = useState({ x: 250, y: 100 });
+  const [buildingPos, setBuildingPos] = useState({ x: 125, y: 60 });
+  const buildingDragRef = useRef<{ pointerId: number; offsetX: number; offsetY: number } | null>(null);
 
   // Math expression dynamic coefficients
   const [coeffA, setCoeffA] = useState<number>(solution.interactiveState?.a ?? 1);
@@ -165,7 +166,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
     setValidationResult(null);
     setTitrationDrops(0);
     setValveOpen(false);
-    setBuildingPos({ x: 140, y: 100 });
+    setBuildingPos({ x: 125, y: 60 });
     setCoeffA(solution.interactiveState?.a ?? 1);
     setCoeffB(solution.interactiveState?.b ?? -4);
     setCoeffC(solution.interactiveState?.c ?? 3);
