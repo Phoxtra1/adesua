@@ -925,7 +925,8 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
     const target = nearestTarget(point);
     const part = parts.find((p) => p.id === partId);
     if (!part) return;
-    if (!isTriangleConstruction && !isPartInActiveGuidedStep(partId)) {
+    const activeStep = buildGuidedPracticalSteps(scene.instructions, parts)[activeInstructionIndex];
+    if (!isTriangleConstruction && !activeStep?.requiredPartIds.includes(partId)) {
       toast.info("Follow the highlighted instruction first. Return to an earlier instruction to edit its components.");
       return;
     }
@@ -960,7 +961,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
       notifyParts(next);
       setFloatingPositions((prev) => ({ ...prev, [partId]: point }));
     }
-  }, [nearestTarget, notifyParts, parts, isTriangleConstruction, isPartInActiveGuidedStep]);
+  }, [nearestTarget, notifyParts, parts, isTriangleConstruction, activeInstructionIndex, scene.instructions]);
 
   const onCanvasDrop = (event: React.DragEvent<SVGSVGElement>) => {
     event.preventDefault();
