@@ -103,9 +103,9 @@ function extractNumbersFromText(text: string): number[] {
  * Supports numbers, named variables, parentheses, + - * / and ^.
  */
 function evaluateArithmeticExpression(source: string, inputs: Record<string, number>, allowedVariables: string[]): number {
-  const compactSource = source.replace(/\\s+/g, '');
+  const compactSource = source.replace(/\s+/g, '');
   const tokens = compactSource.match(/(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|[A-Za-z][A-Za-z0-9_]*|[()+*/^-]/gi) || [];
-  if (!tokens.length || tokens.join('').replace(/\\s+/g, '') !== compactSource) {
+  if (!tokens.length || tokens.join('').replace(/\s+/g, '') !== compactSource) {
     throw new Error('Use only numbers, named variables, brackets and +, -, *, / or ^.');
   }
   const allowed = new Set(allowedVariables);
@@ -122,7 +122,7 @@ function evaluateArithmeticExpression(source: string, inputs: Record<string, num
     }
     if (token === '+') return primary();
     if (token === '-') return -primary();
-    if (/^(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?$/i.test(token)) return Number(token);
+    if (/^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(token)) return Number(token);
     if (/^[A-Za-z][A-Za-z0-9_]*$/.test(token)) {
       if (token.toLowerCase() === 'pi') return Math.PI;
       if (token.toLowerCase() === 'e') return Math.E;
