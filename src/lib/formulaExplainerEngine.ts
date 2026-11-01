@@ -1162,6 +1162,11 @@ export function interpretFormulaQuery(
       formulaLatex: "6\\text{CO}_2 + 6\\text{H}_2\\text{O} \\xrightarrow{\\text{Light, Chlorophyll}} \\text{C}_6\\text{H}_{12}\\text{O}_6 + 6\\text{O}_2",
       description:
         "Endothermic biochemical process by which autotrophic organisms (plants, algae, cyanobacteria) synthesize carbohydrate sugars from inorganic carbon dioxide and water, releasing oxygen as a byproduct.",
+      whenToUse: [
+        "Explaining how plants convert light energy into stored chemical energy.",
+        "Balancing the reactants and products in the photosynthesis equation.",
+        "Understanding primary productivity and the role of plants in the carbon cycle.",
+      ],
       derivation:
         "Divided into two distinct biochemical phases: 1) Light-dependent reactions in thylakoid membranes (photolysis of water releasing O₂, ATP, and NADPH); 2) Light-independent Calvin Cycle in stroma (carbon fixation catalyzed by RuBisCO converting CO₂ into G3P and glucose).",
       historicalOrigin:
