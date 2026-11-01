@@ -1435,7 +1435,8 @@ export async function solvePracticalTaskWithDipa(
       dataText = dataText.replace(/^\s*(?:showing|of|for|with|using|from|containing)\s+/i, '');
     }
     const dataRows = dataText.split(/[,;\n]+/).map((chunk) => {
-      const match = chunk.trim().match(/^(.*?)(?:\s*(?:=|:|\bis\b)\s*)(\d+(?:\.\d+)?)\s*%?$/i);
+      const cleanChunk = chunk.trim().replace(/[.!?]+$/, '');
+      const match = cleanChunk.match(/^(.*?)(?:\s*(?:=|:|\bis\b)\s*)(\d+(?:\.\d+)?)\s*%?$/i);
       if (!match) return null;
       const name = match[1].replace(/^.*\b(?:pie\s+chart|pie\s+diagram|circle\s+graph|showing|categories|values|data|with|using)\b\s*/i, '').trim();
       const value = Number(match[2]);
