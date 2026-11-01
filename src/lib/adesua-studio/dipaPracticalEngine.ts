@@ -1424,7 +1424,7 @@ export async function solvePracticalTaskWithDipa(
   }
 
   // 6. PIE CHART PRACTICAL — calculate from the learner's data, never substitute a made-up dataset.
-  if (/\\bpie\\b|\\bsector\\b|circle graph|pie diagram/.test(q) || (q.includes('data') && (q.includes('percent') || q.includes('share')))) {
+  if (/\bpie\b|\bsector\b|circle graph|pie diagram/.test(q) || (q.includes('data') && (q.includes('percent') || q.includes('share')))) {
     let dataText = query;
     const dataHeading = /\b(?:data|values|categories)\s*:\s*/i.exec(query);
     if (dataHeading) {
