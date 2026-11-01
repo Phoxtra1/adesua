@@ -199,17 +199,36 @@ export const HardwareAssemblyWorkbench: React.FC<HardwareAssemblyWorkbenchProps>
   // Keep custom teacher-added modules available as drop targets and discard
   // stale placements when a component is removed from the editable model.
   useEffect(() => {
-    const validIds = new Set(components.map((component) => component.id));
-    setSeatedSlots((previous) => {
-      const slotIds = new Set([...Object.keys(previous), ...components.map((component) => component.targetSlot)]);
-      const next: Record<string, string | null> = {};
-      slotIds.forEach((slotId) => {
-        const currentPart = previous[slotId];
-        next[slotId] = currentPart && validIds.has(currentPart) && components.some((component) => component.id === currentPart && component.targetSlot === slotId) ? currentPart : null;
+    if (!parts) {
+      const validIds = new Set(components.map((component) => component.id));
+      setSeatedSlots((previous) => {
+        const next: Record<string, string | null> = {};
+        [...Object.keys(previous), ...components.map((component) => component.targetSlot)].forEach((slotId) => {
+          const currentPart = previous[slotId];
+          next[slotId] = currentPart && validIds.has(currentPart)
+            && components.some((component) => component.id === currentPart && component.targetSlot === slotId)
+            ? currentPart
+            : null;
+        });
+        return next;
       });
-      return next;
+      return;
+    }
+
+    // The parent practical task is the source of truth. This keeps Reset,
+    // task switching and manual slotting consistent with the visible model.
+    const slotIds = new Set([...Object.keys(seatedSlots), ...components.map((component) => component.targetSlot)]);
+    const next: Record<string, string | null> = {};
+    slotIds.forEach((slotId) => {
+      const placedPart = parts.find((part) => part.correctSlotId === slotId && part.currentSlotId === slotId);
+      next[slotId] = placedPart?.id || null;
     });
-  }, [components]);
+    setSeatedSlots(next);
+    setIsPoweredOn(false);
+    setPostProgress("OFF");
+    setComponentCheckReport(null);
+    setActiveView("assembly");
+  }, [components, parts]);
 
   const syncPartsFromSlots = (nextSlots: Record<string, string | null>) => {
     if (!parts || !onPartsChange) return;
