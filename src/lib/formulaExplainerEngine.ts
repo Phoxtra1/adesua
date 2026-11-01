@@ -103,8 +103,8 @@ function extractNumbersFromText(text: string): number[] {
  * Supports numbers, named variables, parentheses, + - * / and ^.
  */
 function evaluateArithmeticExpression(source: string, inputs: Record<string, number>, allowedVariables: string[]): number {
-  const tokens = source.match(/(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?|[A-Za-z][A-Za-z0-9_]*|[()+*/^ -]/gi) || [];
   const compactSource = source.replace(/\\s+/g, '');
+  const tokens = compactSource.match(/(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|[A-Za-z][A-Za-z0-9_]*|[()+*/^-]/gi) || [];
   if (!tokens.length || tokens.join('').replace(/\\s+/g, '') !== compactSource) {
     throw new Error('Use only numbers, named variables, brackets and +, -, *, / or ^.');
   }
