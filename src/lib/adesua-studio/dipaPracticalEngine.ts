@@ -244,12 +244,12 @@ function positiveTaskText(query: string): string {
 function prefersGeneratedScene(query: string): boolean {
   const q = positiveTaskText(query).toLowerCase();
   const asksToCreate = /\b(create|make|draw|generate|show|design|visuali[sz]e|build|demonstrate|simulate|construct|prepare|perform|develop|teach|explain)\b|\bset up\b|\bhow do i\b|\bshow me how\b/.test(q);
-  const asksForScene = /\b(2d|3d|model|diagram|cross[- ]section|label(?:led|ed|ing)?|illustration|sketch|anatomy|structure|map|scene|visualization|visualisation|experiment|simulation|virtual lab|apparatus|workspace|practical environment|geometry|triangle|vertices?|coordinate plane|contour|site plan|site layout|pyramid|polyhedron|solid)\b/.test(q);
+  const asksForScene = /\b(2d|3d|model|diagram|cross[- ]section|label(?:led|ed|ing)?|illustration|sketch|anatomy|structure|map|scene|visualization|visualisation|experiment|simulation|virtual lab|apparatus|workspace|practical environment|geometry|triangle|vertices?|coordinate plane|contour|pyramid|polyhedron|solid)\b/.test(q);
   const explicitlyVisual = /\b(2d|3d|three[- ]?dimensional|two[- ]dimensional|model|diagram|cross[- ]section|illustration|sketch|workspace|practical environment)\b/.test(q);
   // Explicit scene-building requests take priority over incidental words such as "calculate"
   // in a geometry activity or "assemble" in an interactive 3D engineering model. Preserve the
   // existing dedicated engines for canonical equation, bearing, pie-chart and titration tasks.
-  const canonicalSpecialist = /\b(bearing|pie chart|linear equation|quadratic equation|titration apparatus)\b/.test(q);
+  const canonicalSpecialist = /\b(bearing|pie chart|linear equation|quadratic equation|titration apparatus|site plan|building site plan)\b/.test(q);
   if (asksToCreate && asksForScene && explicitlyVisual && !canonicalSpecialist) return true;
   const specialistAction = /\b(solve|calculate|compute|equation|bearing|pie chart|titration|pendulum|assemble|disassemble|reassemble|dismantle|wire|wiring|voltage|irrigation|diagnos(?:e|is|tic)|troubleshoot|fault isolation)\b/.test(q);
   return asksToCreate && asksForScene && !specialistAction;
@@ -609,6 +609,7 @@ function buildSitePlanConstructionScene(query: string, stage: EducationLevel): S
   const scale = scaleMatch ? Number(scaleMatch[1]) : 200;
   const objects: GeneratedSceneObject[] = [
     { id: "site-scale-note", name: "Drawing scale note", shape: "text", x: 18, y: 87, width: 35, height: 6, color: "#A5B4FC", label: `ILLUSTRATIVE SCALE 1:${scale}`, description: "Stated drawing scale for the educational example." },
+    { id: "site-boundary-top", name: "North boundary reference", shape: "line", x: 17, y: 19, width: 66, height: 2, color: "#38BDF8", label: "North boundary", description: "Initial reference baseline oriented along the north-west plot boundary." },
     { id: "site-clearance-envelope", name: "Illustrative clearance envelope", shape: "outlineRect", x: 24, y: 27, width: 52, height: 48, color: "#F59E0B", label: "Clearance zone", description: "Illustrative internal planning clearance. Actual setbacks must come from the site brief and applicable local authority." },
   ];
   const draftingComponents = [
@@ -889,14 +890,13 @@ function parseScenePlanReply(reply: string, query: string, stage: EducationLevel
   try { raw = JSON.parse(reply.slice(firstBrace, lastBrace + 1)); } catch { return null; }
   if (!raw || typeof raw !== "object" || !Array.isArray(raw.objects) || !Array.isArray(raw.components) || !Array.isArray(raw.targets)) return null;
 
-  const allowedDisciplines = new Set(["science", "math", "geography", "ict", "agriculture", "electrician", "history", "plumbing", "automotive", "healthcare", "civil", "accounting", "law"]);
   const positiveQuery = positiveTaskText(query);
   const disciplineGuess = sceneDisciplineForQuery(positiveQuery);
-  const rawDiscipline = allowedDisciplines.has(String(raw.discipline)) ? String(raw.discipline) : null;
-  // When the request has a clear discipline, never let the model override it.
-  if (disciplineGuess && rawDiscipline && rawDiscipline !== disciplineGuess) return null;
-  const discipline = disciplineGuess || rawDiscipline;
-  if (!discipline) return null;
+  const rawDiscipline = typeof raw.discipline === "string" && raw.discipline.trim()
+    ? raw.discipline.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "-").slice(0, 40)
+    : null;
+  // When the request has a recognized canonical discipline, adopt it; otherwise preserve the model's dynamic discipline.
+  const discipline = disciplineGuess || rawDiscipline || "universal";
   const explicitly3d = /\b3d\b|three[- ]?dimensional|3[- ]dimensional/i.test(positiveQuery);
   const explicitly2d = /\b2d\b|two[- ]dimensional|2[- ]dimensional/i.test(positiveQuery);
   const renderMode = explicitly3d ? "3d" : explicitly2d ? "2d" : raw.renderMode === "3d" ? "3d" : "2d";
@@ -1020,7 +1020,7 @@ async function createGeneratedScenePlan(query: string, stage: EducationLevel): P
   // Deterministic, domain-specific construction lessons take precedence over broad
   // keyword workbenches. These models are built progressively in the existing SVG studio.
   if (/\b(contour(?:\s+lines?)?|topographic contour|contour map)\b/i.test(q)) return buildContourLineConstructionScene(query, stage);
-  if (/\b(site plan|site layout|building site plan|plot layout)\b/i.test(q)) return buildSitePlanConstructionScene(query, stage);
+  if (/\b(scale|plot|draft|draw(?:ing)?|step-by-step)\b/i.test(q) && /\b(site plan|site layout|building site plan|plot layout)\b/i.test(q)) return buildSitePlanConstructionScene(query, stage);
 
   // Deterministic templates for common tasks guarantee correct routing and proper
   // manipulable component shapes, even when the scene-planning service is unavailable.
@@ -1300,7 +1300,7 @@ export async function solvePracticalTaskWithDipa(
   // Known science/geography diagram topics must be routed before broad keyword
   // workbenches: otherwise "water cycle" can be mistaken for plumbing and
   // "solar system" for solar-PV electrical equipment.
-  const knownSceneTopic = /\bvolcano\b|\bwater cycle\b|\b(?:plant|animal) cell\b|\bcell structure\b|\bflower(?: anatomy)?\b|\bsolar system\b|\blabel the planets\b|\bcontour(?:\s+lines?)?\b|\btopographic contour\b|\bsite plan\b|\bsite layout\b/i.test(q);
+  const knownSceneTopic = /\bvolcano\b|\bwater cycle\b|\b(?:plant|animal) cell\b|\bcell structure\b|\bflower(?: anatomy)?\b|\bsolar system\b|\blabel the planets\b|\bcontour(?:\s+lines?)?\b|\btopographic contour\b|(?:\b(?:scale|plot|draft|draw(?:ing)?)\b.*\b(?:site plan|site layout)\b)/i.test(q);
   const conflictingSpecialistAction = /\b(irrigation|assemble|disassemble|reassemble|dismantle|wire|wiring|diagnos(?:e|is|tic)|troubleshoot)\b/i.test(q);
   if (!attachedImage && knownSceneTopic && !conflictingSpecialistAction) {
     const plan = await createGeneratedScenePlan(query, stage);
