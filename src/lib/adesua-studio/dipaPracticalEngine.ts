@@ -2061,36 +2061,34 @@ export async function solvePracticalTaskWithDipa(
     summary: `${dynamicTitle} — Systematic Practical Analysis`,
     educationalStageNote: stageDescriptor,
     stepByStepSolution: [
-      `1. Review core principles and safety standards for: "${query}".`,
-      "2. Calibrate equipment zero-point and configure baseline operational parameters.",
-      "3. Execute systematic trial steps and capture live empirical telemetry readings.",
-      "4. Compare observed readings against theoretical standards and calculate percentage error.",
-      "5. Document findings, draw conclusions, and clean/store apparatus safely."
+      `1. Identify the apparatus and task-specific components for: "${query}".`,
+      "2. Review the component specifications and relevant safety precautions before assembly or operation.",
+      "3. Assemble the model by placing each component in its designated position.",
+      "4. Record real measurements separately with suitable instruments; this workspace does not capture live sensor readings.",
+      "5. Compare recorded values with the governing relationship only after the variables, units and conditions are known."
     ],
-    formulaWorking: "Empirical Mean = (Σ Observed Values) ÷ N trials\nRelative Percentage Error = (|Observed - Theoretical| / Theoretical) × 100%",
+    formulaWorking: "Training framework only — no trial has been performed and no measured values are available.\nMean of observations = Σ recorded values ÷ number of valid trials.\nPercentage error = |measured − theoretical| ÷ |theoretical| × 100%, when the theoretical value is non-zero.",
     labeledVisual: {
-      title: `Universal Practical Workbench: ${query.slice(0, 40)}`,
+      title: `Training Workbench: ${query.slice(0, 40)}`,
       type: "generic",
-      diagramDescription: "Modular schematic showing calibrated input source, reaction specimen, and digital telemetry sensors.",
+      diagramDescription: "A task-oriented training model for arranging the listed apparatus. It is not connected to physical instruments and does not generate measured telemetry.",
       labels: [
-        { text: "Regulated Input Source", x: 120, y: 90, description: "Signal or power feed" },
-        { text: "Calibrated Specimen Chamber", x: 250, y: 90, description: "Active operational subject" },
-        { text: "Telemetry Sensor Array", x: 380, y: 90, description: "Digital empirical readout" }
+        { text: "Input / Energy Source", x: 120, y: 90, description: "Task-specific source shown for training" },
+        { text: "Main Apparatus", x: 250, y: 90, description: "The equipment or specimen described in the task" },
+        { text: "Measurement Point", x: 380, y: 90, description: "Location where a learner would record a real measurement" }
       ],
       keyParameters: [
         { label: "Discipline", value: dynamicDiscipline.toUpperCase(), unit: "discipline" },
-        { label: "Workstation", value: dynamicMode.toUpperCase(), unit: "mode" },
-        { label: "Status", value: "Calibrated & Operational", unit: "state" },
+        { label: "Workbench", value: dynamicMode.toUpperCase(), unit: "training model" },
+        { label: "Status", value: "Not calibrated", unit: "learner action required" },
         { label: "Educational Tier", value: stage, unit: "tier" }
       ]
     },
-    references: [
-      { title: "Adesua Universal Practical Laboratory Manual", source: "Adesua Academic Board", relevance: "Interdisciplinary practical standards and safety codes" }
-    ],
-    suggestedAction: `Switched to ${dynamicMode.toUpperCase()} studio. You can manipulate apparatus and telemetry directly or click Disassemble to reconstruct the system.`,
+    references: [],
+    suggestedAction: `Task-specific ${dynamicMode.toUpperCase()} training model loaded. Place the components manually. The model does not connect to physical instruments or capture live telemetry; use real measured values before making empirical conclusions.`,
     canDisassemble: true,
     parts: universalParts,
     slots: universalSlots,
-    interactiveState: { calibrated: true, running: false }
+    interactiveState: { calibrated: false, running: false, trainingModel: true }
   };
 }
