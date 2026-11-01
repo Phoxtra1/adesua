@@ -1,6 +1,6 @@
 import { json, preflight, readBody } from "../_shared/admin.ts";
 
-const MODEL = "google/gemini-2.5-flash";
+const MODEL = "google/gemini-3.8-flash";
 
 /**
  * Admin-side content structurer. Takes raw chapter text and returns clean
