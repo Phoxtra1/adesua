@@ -86,7 +86,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
   const [validationResult, setValidationResult] = useState<{ success: boolean; message: string } | null>(null);
 
   // Chemistry specific state
-  const [titrationDrops, setTitrationDrops] = useState(25);
+  const [titrationDrops, setTitrationDrops] = useState(0);
   const [valveOpen, setValveOpen] = useState(false);
 
   // Site plan building position
@@ -109,7 +109,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
     setCurrentParts(solution.parts || []);
     setIsDisassembled(false);
     setValidationResult(null);
-    setTitrationDrops(25);
+    setTitrationDrops(0);
     setValveOpen(false);
     setBuildingPos({ x: 250, y: 100 });
     setCoeffA(solution.interactiveState?.a ?? 1);
@@ -151,7 +151,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
     setCurrentParts(solution.parts || []);
     setIsDisassembled(false);
     setValidationResult(null);
-    setTitrationDrops(25);
+    setTitrationDrops(0);
     setValveOpen(false);
     setBuildingPos({ x: 250, y: 100 });
     setCoeffA(solution.interactiveState?.a ?? 1);
@@ -236,25 +236,29 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
         toast.warning("Engine assembly incomplete. Review mechanical slots.");
       }
     } else if (solution.taskType === "math_expression") {
-      const disc = coeffB * coeffB - 4 * coeffA * coeffC;
-      setValidationResult({
-        success: true,
-        message: `Function f(x) = ${coeffA}x² + (${coeffB})x + (${coeffC}) verified. Discriminant Δ = ${disc}. ${disc >= 0 ? "Two real roots exist." : "Complex roots (parabola does not cross x-axis)."}`
-      });
-      toast.success("Mathematical expression verified!");
+      const discriminant = coeffB * coeffB - 4 * coeffA * coeffC;
+      const valid = Number.isFinite(discriminant) && coeffA !== 0
+        && Number.isFinite(coeffB) && Number.isFinite(coeffC);
+      const message = !valid
+        ? "The quadratic model is invalid: coefficient a must be non-zero and all coefficients must be finite."
+        : "The quadratic model is mathematically valid. Discriminant Δ = " + discriminant.toFixed(2)
+          + (discriminant > 0 ? " (two distinct real roots)." : discriminant === 0 ? " (one repeated real root)." : " (a complex-conjugate pair; no real x-intercepts).");
+      setValidationResult({ success: valid, message });
+      toast[valid ? "success" : "warning"](message);
     } else if (solution.taskType === "photo_diagnosis") {
-      setValidationResult({
-        success: true,
-        message: "Diagnostic fault isolated: Short circuit detected on 12V DC primary rail at Pin 3 (swollen capacitor breakdown). Solder bridge at Pin 4 flagged for rework."
-      });
-      toast.success("Diagnostic analysis verified!");
+      const message = "This workspace currently displays an image and illustrative training readouts; it does not run computer-vision fault detection or measure the uploaded hardware. No component fault can be certified by this check. Record real voltage and continuity readings with suitable instruments before diagnosing or repairing physical equipment.";
+      setValidationResult({ success: false, message });
+      toast.warning("No physical fault diagnosis has been verified.");
     } else if (solution.taskType === "history_investigation") {
-      setValidationResult({
-        success: true,
-        message: "Triangulation validated: High concordance between external Arabic chronicles (Al-Bakri), Soninke oral traditions, and bloomery metallurgy."
-      });
-      toast.success("Historical evidence triangulation verified!");
-    } else {
+      const evidenceIds = ["hist-evidence-text", "hist-evidence-oral", "hist-evidence-material"];
+      const placedCorrectly = currentParts.filter((part) => evidenceIds.includes(part.id) && part.currentSlotId === part.correctSlotId).length;
+      const valid = placedCorrectly === evidenceIds.length;
+      const message = valid
+        ? "All three evidence categories are organised in the correct matrix positions. This checks classification only; it does not authenticate the sources or prove that their accounts corroborate one another."
+        : placedCorrectly + " of " + evidenceIds.length + " evidence categories are correctly classified. Recheck the matrix before continuing.";
+      setValidationResult({ success: valid, message });
+      toast[valid ? "success" : "warning"](valid ? "Evidence classification complete." : "Evidence classification needs correction.");
+ else {
       const correctCount = currentParts.filter((p) => p.currentSlotId === p.correctSlotId).length;
       if (correctCount === currentParts.length) {
         setValidationResult({ success: true, message: "All components and stages validated successfully against educational standard." });
@@ -1310,37 +1314,37 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
                   className="cursor-pointer"
                   onClick={() => {
                     setActivePinId("slot-pin-3");
-                    toast.warning("Pin 3 Selected: Swollen Electrolytic Capacitor C104 [FAULT DETECTED]");
+                    toast.warning("Pin 3 Selected: suspect component zone. Compare the sample reading with the reference rail.");
                   }}
                   transform="translate(280, 85)"
                 >
                   <circle cx="0" cy="0" r="12" fill="#EF4444" fillOpacity="0.3" stroke="#EF4444" strokeWidth="2" className="animate-pulse" />
                   <circle cx="0" cy="0" r="4" fill="#EF4444" />
-                  <text x="16" y="4" fill="#EF4444" fontSize="8" fontWeight="bold">Pin 3: FAULT (C104)</text>
+                  <text x="16" y="4" fill="#EF4444" fontSize="8" fontWeight="bold">Pin 3: Suspect Zone</text>
                 </g>
 
                 <g
                   className="cursor-pointer"
                   onClick={() => {
                     setActivePinId("slot-pin-4");
-                    toast.warning("Pin 4 Selected: Solder Bridge Short Circuit [REWORK REQUIRED]");
+                    toast.warning("Pin 4 Selected: solder-joint inspection point. Confirm the condition with a real continuity test.");
                   }}
                   transform="translate(310, 145)"
                 >
                   <circle cx="0" cy="0" r="12" fill="#F59E0B" fillOpacity="0.3" stroke="#F59E0B" strokeWidth="2" className="animate-pulse" />
                   <circle cx="0" cy="0" r="4" fill="#F59E0B" />
-                  <text x="-12" y="22" fill="#F59E0B" fontSize="8" fontWeight="bold">Pin 4: Solder Short</text>
+                  <text x="-12" y="22" fill="#F59E0B" fontSize="8" fontWeight="bold">Pin 4: Joint Check</text>
                 </g>
 
                 {/* Right Side Multimeter Telemetry HUD */}
                 <g transform="translate(355, 15)">
                   <rect width="115" height="185" rx="8" fill="#0B0D13" stroke="#1E293B" strokeWidth="1" />
-                  <text x="8" y="16" fill="#38BDF8" fontSize="8" fontWeight="bold">DIGITAL MULTIMETER</text>
+                  <text x="8" y="16" fill="#38BDF8" fontSize="8" fontWeight="bold">SIMULATED METER</text>
                   <rect x="8" y="24" width="99" height="28" rx="4" fill="#022C22" stroke="#059669" strokeWidth="1" />
                   <text x="57" y="42" fill="#34D399" fontSize="12" fontWeight="bold" textAnchor="middle" fontFamily="monospace">
                     {activePinId === "slot-pin-1" ? "12.04 V" : activePinId === "slot-pin-2" ? "0.00 V" : activePinId === "slot-pin-3" ? "0.42 V ⚠" : "0.08 Ω ⚠"}
                   </text>
-                  <text x="8" y="66" fill="#94A3B8" fontSize="7">Status: <tspan fill={activePinId.includes("3") || activePinId.includes("4") ? "#EF4444" : "#10B981"}>{activePinId.includes("3") || activePinId.includes("4") ? "FAULT SHORT" : "NOMINAL"}</tspan></text>
+                  <text x="8" y="66" fill="#94A3B8" fontSize="7">Sample status: <tspan fill={activePinId.includes("3") || activePinId.includes("4") ? "#F59E0B" : "#10B981"}>{activePinId.includes("3") || activePinId.includes("4") ? "SUSPECT" : "REFERENCE"}</tspan></text>
                   <text x="8" y="80" fill="#94A3B8" fontSize="7">Rail: 12.0V DC Bus</text>
                   <text x="8" y="94" fill="#94A3B8" fontSize="7">Probe COM: Chassis GND</text>
                   <line x1="8" y1="104" x2="107" y2="104" stroke="#1E293B" strokeWidth="1" />
@@ -1372,7 +1376,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
                   HISTORICAL SYNTHESIS
                 </text>
                 <text x="250" y="142" fill="#10B981" fontSize="8" fontWeight="bold" textAnchor="middle">
-                  ✓ 94% Corroboration
+                  Evidence review required
                 </text>
 
                 {/* Node 1: External Textual Chronicle */}
