@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { useApp } from "@/lib/store";
 import { appwrite } from "@/lib/appwrite";
 import { setSimulatedPlan, getSimulatedPlan } from "@/hooks/useLiveSubscription";
-import { supabase } from "@/integrations/supabase/client";
 
 vi.mock("@/lib/edgeFn", () => ({
   callAdminFn: vi.fn().mockResolvedValue({ success: true }),
@@ -10,21 +9,8 @@ vi.mock("@/lib/edgeFn", () => ({
 
 describe("Published Content Stability & Test Mode Tests", () => {
   beforeEach(() => {
+    vi.restoreAllMocks();
     localStorage.clear();
-
-    // Mock supabase calls to resolve immediately without network delay
-    vi.spyOn(supabase, "from").mockImplementation((table: string) => {
-      const builder: any = {
-        select: vi.fn().mockReturnThis(),
-        order: vi.fn().mockReturnThis(),
-        limit: vi.fn().mockReturnThis(),
-        delete: vi.fn().mockReturnThis(),
-        eq: vi.fn().mockReturnThis(),
-        maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
-        then: (resolve: any) => Promise.resolve({ data: [], error: null }).then(resolve),
-      };
-      return builder;
-    });
 
     // Reset store state
     useApp.setState({
@@ -70,7 +56,8 @@ describe("Published Content Stability & Test Mode Tests", () => {
 
     useApp.setState({ books: [sampleBook] });
 
-    // Trigger refresh
+    // Appwrite returns an authoritative empty collection for this refresh.
+    vi.spyOn(appwrite, "listDocuments").mockImplementation(async () => ({ documents: [] }) as any);
     await useApp.getState().refresh();
 
     // A successful Appwrite response is authoritative, even when it is empty.
@@ -122,22 +109,9 @@ describe("Published Content Stability & Test Mode Tests", () => {
     expect(useApp.getState().books.some((b) => b.id === "book-to-delete-101")).toBe(false);
 
     // Mock remote backend returning the deleted item as if remote delete failed
-    vi.spyOn(supabase, "from").mockImplementation((table: string) => {
-      const builder: any = {
-        select: vi.fn().mockReturnThis(),
-        order: vi.fn().mockReturnThis(),
-        limit: vi.fn().mockReturnThis(),
-        delete: vi.fn().mockReturnThis(),
-        eq: vi.fn().mockReturnThis(),
-        maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
-        then: (resolve: any) =>
-          Promise.resolve({
-            data: table === "books" ? [sampleBook] : [],
-            error: null,
-          }).then(resolve),
-      };
-      return builder;
-    });
+    vi.spyOn(appwrite, "listDocuments").mockImplementation(async (collection: string) => ({
+      documents: collection === "books" ? [sampleBook] : [],
+    }) as any);
 
     // Refresh store
     await useApp.getState().refresh();
