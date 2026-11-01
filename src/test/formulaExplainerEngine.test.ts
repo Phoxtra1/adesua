@@ -141,7 +141,7 @@ describe("Universal Open-Ended Formula Explainer Engine Suite", () => {
   });
 
   it("refuses to invent a formula explanation for an unrecognised request", () => {
-    const result = interpretFormulaQuery("Explain the political causes of the 1948 riots");
+    const result = interpretFormulaQuery("Explain the ceramic lunar tides of Atlantis");
     expect(result.id).toContain("clarification-");
     expect(result.clarificationPrompt).toBeDefined();
     expect(result.formulaDisplay).toBe("No verified formula selected");
@@ -165,7 +165,7 @@ describe("Universal Open-Ended Formula Explainer Engine Suite", () => {
     expect(calculation.result).toBe(72.25);
   });
   it("does not fabricate a follow-up answer while the governing relationship is unresolved", async () => {
-    const formula = interpretFormulaQuery("Explain an unfamiliar engineering process");
+    const formula = interpretFormulaQuery("Explain the ceramic lunar tides of Atlantis");
     const reply = await generateFormulaFollowUpResponse(formula, "Give me an example", [], {});
     expect(reply).toContain("not identified a verified governing relationship");
     expect(reply).toContain("will not invent");
