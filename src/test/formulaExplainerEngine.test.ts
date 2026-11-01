@@ -164,6 +164,12 @@ describe("Universal Open-Ended Formula Explainer Engine Suite", () => {
     const calculation = result.calculate!({ X: 3 });
     expect(calculation.result).toBe(72.25);
   });
+  it("does not fabricate a follow-up answer while the governing relationship is unresolved", async () => {
+    const formula = interpretFormulaQuery("Explain an unfamiliar engineering process");
+    const reply = await generateFormulaFollowUpResponse(formula, "Give me an example", [], {});
+    expect(reply).toContain("not identified a verified governing relationship");
+    expect(reply).toContain("will not invent");
+  });
   it("generates context-aware follow-up answers for 'What if acceleration is negative?'", async () => {
     const formula = interpretFormulaQuery("v = u + at");
     const reply = await generateFormulaFollowUpResponse(
