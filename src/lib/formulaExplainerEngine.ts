@@ -1233,7 +1233,7 @@ export function interpretFormulaQuery(
 
   // J. Fallback keyword matching across static catalog
   const stopWords = new Set(['what', 'which', 'when', 'where', 'how', 'does', 'the', 'and', 'for', 'with', 'from', 'into', 'that', 'this', 'about', 'explain', 'formula', 'calculate', 'solve', 'find', 'show', 'give', 'please', 'me', 'using', 'apply', 'can', 'you']);
-  const queryWords = Array.from(new Set((q.match(/[a-z0-9]+/g) || []).filter((word) => word.length > 2 && !stopWords.has(word)));
+  const queryWords = Array.from(new Set((q.match(/[a-z0-9]+/g) || []).filter((word) => word.length > 2 && !stopWords.has(word))));
   const keywordMatches = FORMULAS_DATA.map((item) => {
     const title = item.title.toLowerCase();
     const searchable = (title + ' ' + item.summary + ' ' + item.description + ' ' + item.topic + ' ' + item.formulaDisplay).toLowerCase();
