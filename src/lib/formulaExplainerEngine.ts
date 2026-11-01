@@ -1249,8 +1249,8 @@ export function interpretFormulaQuery(
     .sort((a, b) => Number(b.explicitTitleMatch) - Number(a.explicitTitleMatch) || b.score - a.score)
     .map(({ item }) => item);
 
-  if (keywordMatches.length > 0) {
-    return enrichFormulaItem(keywordMatches[0]);
+  if (rankedMatches.length > 0 && rankedMatches[0].score >= 5) {
+    return enrichFormulaItem(rankedMatches[0].item);
   }
 
   // K. Ultimate open-ended synthesis for arbitrary query
