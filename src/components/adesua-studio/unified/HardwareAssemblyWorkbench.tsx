@@ -217,13 +217,15 @@ export const HardwareAssemblyWorkbench: React.FC<HardwareAssemblyWorkbenchProps>
 
     // The parent practical task is the source of truth. This keeps Reset,
     // task switching and manual slotting consistent with the visible model.
-    const slotIds = new Set([...Object.keys(seatedSlots), ...components.map((component) => component.targetSlot)]);
-    const next: Record<string, string | null> = {};
-    slotIds.forEach((slotId) => {
-      const placedPart = parts.find((part) => part.correctSlotId === slotId && part.currentSlotId === slotId);
-      next[slotId] = placedPart?.id || null;
+    setSeatedSlots((previous) => {
+      const slotIds = new Set([...Object.keys(previous), ...components.map((component) => component.targetSlot)]);
+      const next: Record<string, string | null> = {};
+      slotIds.forEach((slotId) => {
+        const placedPart = parts.find((part) => part.correctSlotId === slotId && part.currentSlotId === slotId);
+        next[slotId] = placedPart?.id || null;
+      });
+      return next;
     });
-    setSeatedSlots(next);
     setIsPoweredOn(false);
     setPostProgress("OFF");
     setComponentCheckReport(null);
