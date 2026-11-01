@@ -121,6 +121,14 @@ describe("Adesua Practical Studio Data & Universal Intelligence Model", () => {
     expect(sol.parts[0].currentSlotId).toBeNull();
   });
 
+  it("does not claim generic physics practicals are calibrated or producing live measurements", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa("Study pendulum physics with force and motion", "SHS");
+    expect(sol.interactiveState?.calibrated).toBe(false);
+    expect(sol.interactiveState?.trainingModel).toBe(true);
+    expect(sol.formulaWorking).toContain("Training framework only");
+    expect(sol.references).toHaveLength(0);
+  });
   it("does not route bar-chart requests into the pie-chart practical", async () => {
     const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
     const sol = await solvePracticalTaskWithDipa("Create a bar chart of monthly rainfall", "JHS");
