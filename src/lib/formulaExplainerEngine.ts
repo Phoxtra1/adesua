@@ -1410,6 +1410,12 @@ export async function generateFormulaFollowUpResponse(
 ): Promise<string> {
   const q = userQuestion.toLowerCase().trim();
 
+  if (formula.id.startsWith("clarification-")) {
+    return "I have not identified a verified governing relationship for the original request, so I will not invent a formula, calculation or example. " +
+      (formula.clarificationPrompt || "Please provide the quantities involved, the unknown you want to find, and the relevant subject or practical situation.") +
+      " Your follow-up was: " + userQuestion;
+  }
+
   // 1. Negative variable / edge cases
   if (q.includes("negative") || q.includes("minus") || q.includes("less than zero")) {
     if (formula.title.includes("Velocity") || formula.title.includes("Motion")) {
