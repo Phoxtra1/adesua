@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -78,9 +78,16 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
     solution.taskType === "universal_simulation" ? "workbench" : "schematic"
   );
 
-  // Disassembly & Reconstruction state
-  const [isDisassembled, setIsDisassembled] = useState(solution.taskType === "pie_chart");
-  const [currentParts, setCurrentParts] = useState<InteractivePartItem[]>(solution.parts || []);
+  // Preserve a clean task baseline separately from learner placements so Reset
+  // never restores the learner's latest edited state from the parent component.
+  const prepareInitialParts = (parts: InteractivePartItem[]) =>
+    parts.map((part) => ({ ...part, currentSlotId: null }));
+  const initialPartsRef = useRef<InteractivePartItem[]>(prepareInitialParts(solution.parts || []));
+
+  // Assembly-based practicals begin with components in the inventory, not already installed.
+  const initialAssemblyState = Boolean(solution.canDisassemble && initialPartsRef.current.length > 0);
+  const [isDisassembled, setIsDisassembled] = useState(initialAssemblyState);
+  const [currentParts, setCurrentParts] = useState<InteractivePartItem[]>(initialPartsRef.current);
   const [showLabels, setShowLabels] = useState(true);
   const [isWorkspaceMaximized, setIsWorkspaceMaximized] = useState(false);
   const [validationResult, setValidationResult] = useState<{ success: boolean; message: string } | null>(null);
@@ -104,14 +111,17 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
   // Diagnostic pin state
   const [activePinId, setActivePinId] = useState<string>(solution.interactiveState?.activePin ?? "slot-pin-3");
 
-  // Sync parts when solution changes
+  // Sync a new task to a clean, unplaced baseline.
   useEffect(() => {
-    setCurrentParts(solution.parts || []);
-    setIsDisassembled(solution.taskType === "pie_chart");
+    const initial = prepareInitialParts(solution.parts || []);
+    initialPartsRef.current = initial;
+    setCurrentParts(initial);
+    setIsDisassembled(Boolean(solution.canDisassemble && initial.length > 0));
+    onPartsChange?.(initial);
     setValidationResult(null);
     setTitrationDrops(0);
     setValveOpen(false);
-    setBuildingPos({ x: 250, y: 100 });
+    setBuildingPos({ x: 140, y: 100 });
     setCoeffA(solution.interactiveState?.a ?? 1);
     setCoeffB(solution.interactiveState?.b ?? -4);
     setCoeffC(solution.interactiveState?.c ?? 3);
@@ -119,10 +129,18 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
     setActivePinId(solution.interactiveState?.activePin ?? "slot-pin-3");
   }, [solution.query, solution.taskType]);
 
-  // Keep parent inspector edits to part names, colours and dimensions reflected
-  // in the workspace without resetting unrelated simulation controls.
+  // Propagate inspector edits while preserving the learner's current placements.
+  // The reset baseline tracks configuration edits but remains unplaced.
   useEffect(() => {
-    setCurrentParts(solution.parts || []);
+    const incoming = solution.parts || [];
+    initialPartsRef.current = prepareInitialParts(incoming);
+    setCurrentParts((previous) => {
+      const previousById = new Map(previous.map((part) => [part.id, part]));
+      return incoming.map((part) => ({
+        ...part,
+        currentSlotId: previousById.get(part.id)?.currentSlotId ?? null,
+      }));
+    });
   }, [solution.parts]);
 
   // Separate parts for learner-led reconstruction. Never auto-complete the task.
@@ -141,19 +159,20 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
 
   // Reset to original solution
   const handleReset = () => {
-    setCurrentParts(solution.parts || []);
-    setIsDisassembled(false);
+    const cleanBaseline = initialPartsRef.current.map((part) => ({ ...part, currentSlotId: null }));
+    setCurrentParts(cleanBaseline);
+    setIsDisassembled(Boolean(solution.canDisassemble && cleanBaseline.length > 0));
     setValidationResult(null);
     setTitrationDrops(0);
     setValveOpen(false);
-    setBuildingPos({ x: 250, y: 100 });
+    setBuildingPos({ x: 140, y: 100 });
     setCoeffA(solution.interactiveState?.a ?? 1);
     setCoeffB(solution.interactiveState?.b ?? -4);
     setCoeffC(solution.interactiveState?.c ?? 3);
     setEngineCycleIndex(0);
     setActivePinId(solution.interactiveState?.activePin ?? "slot-pin-3");
-    onPartsChange?.(solution.parts || []);
-    toast.info("Practical reset to initial state.");
+    onPartsChange?.(cleanBaseline);
+    toast.info("Practical reset to the original unassembled task state.");
   };
 
   // Manual slotting action: slot a part into a designated slot
@@ -214,11 +233,11 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
     } else if (solution.taskType === "building_site_plan") {
       const isCompliant = buildingPos.x >= 180 && buildingPos.x <= 320 && buildingPos.y >= 70 && buildingPos.y <= 130;
       if (isCompliant) {
-        setValidationResult({ success: true, message: "Site Plan verified: 3.0m statutory setbacks fully observed on all plot boundaries." });
-        toast.success("Statutory setbacks verified!");
+        setValidationResult({ success: true, message: "Building footprint is within the 3.0m setback envelope in this training model. This is an illustrative exercise, not legal approval for a real site." });
+        toast.success("Training setback check passed.");
       } else {
-        setValidationResult({ success: false, message: "Setback violation: Building footprint breaches mandatory 3.0m statutory boundary perimeter!" });
-        toast.error("Zoning setback violation!");
+        setValidationResult({ success: false, message: "The building footprint is outside the training model setback envelope. Reposition it and check again." });
+        toast.warning("Training setback check needs adjustment.");
       }
     } else if (solution.taskType === "engine_assembly") {
       const correctCount = currentParts.filter((p) => p.currentSlotId === p.correctSlotId).length;
@@ -822,12 +841,12 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
                 transform={`translate(${buildingPos.x - 70}, ${buildingPos.y - 35})`}
                 className="cursor-move"
                 onClick={() => {
-                  // Toggle position to demonstrate interactive setback compliance
+                  // Reposition the building footprint within the training plot.
                   setBuildingPos((prev) => ({
                     x: prev.x === 250 ? 210 : 250,
                     y: prev.y === 100 ? 95 : 100,
                   }));
-                  toast.info("Building positioned inside permissible envelope.");
+                  toast.info("Building footprint repositioned. Check the setback line before verifying.");
                 }}
               >
                 <rect width="140" height="70" rx="4" fill="#10B981" fillOpacity="0.8" stroke="#FFFFFF" strokeWidth="2" />
