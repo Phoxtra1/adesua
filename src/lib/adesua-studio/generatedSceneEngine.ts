@@ -91,6 +91,16 @@ function cleanScene(raw: any, query: string): GeneratedPracticalScene | null {
     { id: "stage-2", title: "Build the main structure", explanation: "Next, construct the central structure in the correct order. Each component has a specific role; use the labels and descriptions to place it accurately.", objectIds: objects.slice(2).map((o) => o.id) },
     { id: "stage-3", title: "Check and explain the result", explanation: "Finally, inspect how the parts relate to one another. Check the completed model against the objective and explain why the arrangement is correct.", objectIds: objects.map((o) => o.id) },
   ];
+  // The scene player progressively reveals only objects assigned to each stage.
+  // Fill missing AI assignments deterministically so a valid scene never renders blank.
+  const assignedObjectIds = new Set(safeSteps.flatMap((step) => step.objectIds || []));
+  const unassignedObjects = objects.filter((object) => !assignedObjectIds.has(object.id));
+  const renderSteps = safeSteps.map((step, index) => {
+    const additions = unassignedObjects.filter((_, objectIndex) =>
+      Math.floor(objectIndex * safeSteps.length / Math.max(unassignedObjects.length, 1)) === index
+    ).map((object) => object.id);
+    return { ...step, objectIds: [...(step.objectIds || []), ...additions] };
+  });
 
   return {
     id: safeId(raw.id, `scene-${Date.now()}`),
@@ -100,7 +110,7 @@ function cleanScene(raw: any, query: string): GeneratedPracticalScene | null {
     sceneKind: ["diagram", "volcano_cross_section", "concept_map", "assembly", "experiment", "geometry"].includes(raw.sceneKind) ? raw.sceneKind : "diagram",
     objective: String(raw.objective || `Explore and construct: ${query}`).slice(0, 500),
     instructions: Array.isArray(raw.instructions) ? raw.instructions.map((v: unknown) => String(v).trim()).filter(Boolean).slice(0, 16) : safeSteps.map((s) => s.explanation),
-    constructionSteps: safeSteps,
+    constructionSteps: renderSteps,
     objects,
     targets: targets.filter((target) => target.expectedPartId),
   };
