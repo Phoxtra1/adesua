@@ -193,7 +193,7 @@ export default async ({ req, res, log, error }) => {
         if (mode === 'institution_discovery' && replyText) {
           const groundedSources = (candidate?.groundingMetadata?.groundingChunks || [])
             .map((chunk) => chunk?.web?.uri)
-            .filter((uri) => typeof uri === 'string' && /^https?:\\/\\//i.test(uri));
+            .filter((uri) => typeof uri === 'string' && /^https?:\/\//i.test(uri));
           if (groundedSources.length) {
             try {
               const structured = JSON.parse(replyText);
