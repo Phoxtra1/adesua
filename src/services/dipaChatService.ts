@@ -87,7 +87,31 @@ export async function askDipa(payload: DipaPayload): Promise<DipaResponse> {
 
       if (geminiRes.ok) {
         const geminiJson = await geminiRes.json();
-        const geminiReply = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text;
+        const geminiCandidate = geminiJson?.candidates?.[0];
+        let geminiReply = geminiCandidate?.content?.parts?.[0]?.text;
+        if (payload.mode === "institution_discovery" && geminiReply) {
+          const groundedSources = (geminiCandidate?.groundingMetadata?.groundingChunks || [])
+            .map((chunk: any) => chunk?.web?.uri)
+            .filter((uri: unknown) => typeof uri === "string" && /^https?:\\/\\//i.test(uri));
+          if (groundedSources.length) {
+            try {
+              const structured = JSON.parse(geminiReply);
+              const sourceList = [...new Set(groundedSources)].join("; ");
+              if (Array.isArray(structured.institutions)) {
+                structured.institutions = structured.institutions.map((institution: any) => ({
+                  ...institution,
+                  sourceReferences: institution.sourceReferences || sourceList,
+                  sourceUrl: institution.sourceUrl || groundedSources[0],
+                }));
+              } else {
+                structured.sourceReferences = structured.sourceReferences || sourceList;
+              }
+              geminiReply = JSON.stringify(structured);
+            } catch {
+              // The institution lookup rejects malformed JSON rather than trusting unstructured data.
+            }
+          }
+        }
         if (geminiReply && typeof geminiReply === "string" && geminiReply.trim()) {
           const scoreMatch = geminiReply.match(/\[\[\s*SCORE\s*:\s*(\d{1,3})\s*\]\]/i);
           const score = scoreMatch ? Math.max(0, Math.min(100, parseInt(scoreMatch[1], 10))) : 85;
