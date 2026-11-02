@@ -476,7 +476,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
     // Route explicit coding prompts here before the generic generated-scene renderer.
     if (
       solution.taskType === "coding" ||
-      (solution.targetMode === "coding" && /\\b(code|program|python|javascript|terminal|script)\\b/i.test(solution.query))
+      (solution.targetMode === "coding" && /\b(code|program|python|javascript|terminal|script)\b/i.test(solution.query))
     ) {
       return (
         <div className="w-full h-full min-h-[520px]">
