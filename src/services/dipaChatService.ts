@@ -92,7 +92,7 @@ export async function askDipa(payload: DipaPayload): Promise<DipaResponse> {
         if (payload.mode === "institution_discovery" && geminiReply) {
           const groundedSources = (geminiCandidate?.groundingMetadata?.groundingChunks || [])
             .map((chunk: any) => chunk?.web?.uri)
-            .filter((uri: unknown) => typeof uri === "string" && /^https?:\\/\\//i.test(uri));
+            .filter((uri: unknown) => typeof uri === "string" && /^https?:\/\//i.test(uri));
           if (groundedSources.length) {
             try {
               const structured = JSON.parse(geminiReply);
