@@ -114,7 +114,7 @@ function fallbackScene(query: string, stage: EducationLevel): GeneratedPractical
   const isCell = /cell|organell|biology/.test(q);
   const title = isPlant ? "Plant Structure and Function" : isVolcano ? "Volcano Cross-section" : isCircuit ? "Electrical Circuit Model" : isCell ? "Cell Structure Model" : `Practical Model: ${query.slice(0, 55)}`;
   const names = isPlant ? ["Roots", "Stem", "Leaves", "Flower"] : isVolcano ? ["Magma chamber", "Main vent", "Crater", "Ash cloud"] : isCircuit ? ["Battery", "Connecting wire", "Switch", "Lamp"] : isCell ? ["Cell membrane", "Cytoplasm", "Nucleus", "Mitochondrion"] : ["Main structure", "Supporting element", "Input or source", "Output or result"];
-  const shapes: GeneratedSceneShape[] = isVolcano ? ["ellipse", "rect", "triangle", "cloud" as GeneratedSceneShape] : isPlant ? ["line", "rect", "ellipse", "circle"] : isCircuit ? ["rect", "line", "roundRect", "circle"] : isCell ? ["ellipse", "ellipse", "circle", "circle"] : ["rect", "line", "circle", "triangle"];
+  const shapes: GeneratedSceneShape[] = isVolcano ? ["ellipse", "rect", "triangle", "ellipse"] : isPlant ? ["line", "rect", "ellipse", "circle"] : isCircuit ? ["rect", "line", "roundRect", "circle"] : isCell ? ["ellipse", "ellipse", "circle", "circle"] : ["rect", "line", "circle", "triangle"];
   const colors = ["#38BDF8", "#34D399", "#F59E0B", "#A78BFA"];
   const objects = names.map((name, i) => ({
     id: `object-${i + 1}`, name, shape: shapes[i], x: [18, 43, 65, 78][i], y: [58, 35, 52, 22][i],
@@ -174,10 +174,10 @@ export async function createGeneratedScenePlan(query: string, stage: EducationLe
     try { parsed = JSON.parse(text); } catch {
       const start = text.indexOf("{");
       const end = text.lastIndexOf("}");
-      if (start < 0 || end <= start) return null;
-      parsed = JSON.parse(text.slice(start, end + 1));
+      if (start < 0 || end <= start) return fallbackScene(task, stage);
+      try { parsed = JSON.parse(text.slice(start, end + 1)); } catch { return fallbackScene(task, stage); }
     }
-    return cleanScene(parsed, task);
+    return cleanScene(parsed, task) || fallbackScene(task, stage);
   } catch (error) {
     console.warn("[Practical Studio] Scene generation failed; using topic-aware fallback.", error);
     return fallbackScene(task, stage);
@@ -195,7 +195,7 @@ export function generatedSceneToSolution(query: string, stage: EducationLevel, s
     x: target.x, y: target.y, width: target.width, height: target.height,
   }));
   const disciplineText = scene.discipline.toLowerCase();
-  const matchedDiscipline: DisciplineId = /bio/.test(disciplineText) ? "biology" : /chem/.test(disciplineText) ? "chemistry" : /geo/.test(disciplineText) ? "geography" : /math/.test(disciplineText) ? "math" : /ict|computer|electronic/.test(disciplineText) ? "ict" : "science";
+  const matchedDiscipline: DisciplineId = /geo/.test(disciplineText) ? "geography" : /math/.test(disciplineText) ? "math" : /ict|computer|electronic/.test(disciplineText) ? "ict" : /agri|farm/.test(disciplineText) ? "agriculture" : /history/.test(disciplineText) ? "history" : "science";
   const targetMode: DipaPracticalSolution["targetMode"] = /geo/.test(disciplineText) ? "geography" : /bio|chem|physics|science/.test(disciplineText) ? "science" : /ict|computer|electronic/.test(disciplineText) ? "coding" : "universal";
   return {
     query, matchedDiscipline, targetMode, taskType: "generated_scene",
