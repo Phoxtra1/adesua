@@ -100,7 +100,7 @@ export const AdesuaStudioHeader: React.FC<AdesuaStudioHeaderProps> = ({
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xs sm:text-sm font-extrabold tracking-wider uppercase text-white font-mono">
-              Practical Studio and Formula System
+              Practical Studio
             </h1>
           </div>
           <p className="text-[10px] font-mono tracking-tight text-stone-400">
