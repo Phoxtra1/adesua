@@ -3,6 +3,7 @@ name: Validate Adesua
 on:
   push:
     branches:
+      - main
       - feat/procedural-practical-learning
   pull_request:
     branches:
