@@ -37,6 +37,9 @@ export function usePracticalNarration(): PracticalNarrationController {
   const [currentCaption, setCurrentCaption] = useState("");
   const lastSpokenTextRef = useRef<string>("");
   const onEndCallbackRef = useRef<(() => void) | undefined>(undefined);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const requestRef = useRef(0);
+  const voiceRef = useRef<SpeechSynthesisVoice | null>(null);
 
   const hasSpeechSupport =
     typeof window !== "undefined" &&
@@ -44,6 +47,10 @@ export function usePracticalNarration(): PracticalNarrationController {
     typeof window.SpeechSynthesisUtterance !== "undefined";
 
   const stop = useCallback(() => {
+    requestRef.current += 1;
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = null;
+    onEndCallbackRef.current = undefined;
     if (hasSpeechSupport) {
       try {
         window.speechSynthesis.cancel();
@@ -57,6 +64,8 @@ export function usePracticalNarration(): PracticalNarrationController {
 
   const speak = useCallback(
     (text: string, options?: NarrationOptions) => {
+      stop();
+      const request = requestRef.current;
       const cleanText = (text || "").trim();
       setCurrentCaption(cleanText);
       lastSpokenTextRef.current = cleanText;
@@ -72,10 +81,9 @@ export function usePracticalNarration(): PracticalNarrationController {
         setIsSpeaking(false);
         setIsPaused(false);
         if (options?.onEnd) {
-          const timeout = setTimeout(() => {
-            options.onEnd?.();
-          }, Math.max(1500, Math.min(6000, cleanText.length * 40)));
-          return () => clearTimeout(timeout);
+          timerRef.current = setTimeout(() => {
+            if (request === requestRef.current) options.onEnd?.();
+          }, Math.max(2000, cleanText.split(/\s+/).length * 400) / (options.rate ?? rate));
         }
         return;
       }
@@ -90,12 +98,13 @@ export function usePracticalNarration(): PracticalNarrationController {
 
         // Try to select an English voice
         const voices = window.speechSynthesis.getVoices?.() || [];
-        const preferredVoice =
-          voices.find((v) => v.lang.startsWith("en") && (v.name.includes("Natural") || v.name.includes("Google") || v.name.includes("Samantha"))) ||
+        const preferredVoice = voiceRef.current ||
+          voices.find((v) => v.lang.startsWith("en") && /David|Daniel|James|George|Guy|Male/i.test(v.name) && !/female/i.test(v.name)) ||
           voices.find((v) => v.lang.startsWith("en")) ||
           voices[0];
 
         if (preferredVoice) {
+          voiceRef.current = preferredVoice;
           utterance.voice = preferredVoice;
         }
 
@@ -105,12 +114,14 @@ export function usePracticalNarration(): PracticalNarrationController {
         };
 
         utterance.onend = () => {
+          if (request !== requestRef.current) return;
           setIsSpeaking(false);
           setIsPaused(false);
           onEndCallbackRef.current?.();
         };
 
         utterance.onerror = (e) => {
+          if (request !== requestRef.current) return;
           setIsSpeaking(false);
           setIsPaused(false);
           options?.onError?.(e);
@@ -178,6 +189,8 @@ export function usePracticalNarration(): PracticalNarrationController {
   // Cleanup on unmount
   useEffect(() => {
     return () => {
+      requestRef.current += 1;
+      if (timerRef.current) clearTimeout(timerRef.current);
       if (hasSpeechSupport) {
         try {
           window.speechSynthesis.cancel();

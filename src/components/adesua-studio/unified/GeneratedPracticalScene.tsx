@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildGuidedPracticalSteps } from "@/lib/adesua-studio/dipaPracticalEngine";
+import { useProgressivePlayback } from "@/lib/useProgressivePlayback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -491,6 +492,20 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
   const [verification, setVerification] = useState<{ ok: boolean; message: string } | null>(null);
   const [activeInstructionIndex, setActiveInstructionIndex] = useState(0);
   const [acknowledgedInstructionIndexes, setAcknowledgedInstructionIndexes] = useState<number[]>([]);
+  const constructionSteps = useMemo(() => scene.constructionSteps || [], [scene.constructionSteps]);
+  const playback = useProgressivePlayback(constructionSteps, scene.id);
+  const { index: constructionIndex, setIndex: setConstructionIndex, playing: isConstructionPlaying,
+    setPlaying: setIsConstructionPlaying, audio: constructionNarration, setAudio: setConstructionNarration,
+    speed: constructionSpeed, setSpeed: setConstructionSpeed, complete: constructionComplete,
+    setComplete: setConstructionComplete, stage: activeConstructionStep,
+    moveTo: goToConstructionStep, restart: restartConstruction, stop: stopConstruction } = playback;
+  const [constructionPracticeMode, setConstructionPracticeMode] = useState(false);
+  const visibleConstructionObjectIds = useMemo(() => constructionPracticeMode || !constructionSteps.length ? null :
+    new Set(constructionSteps.slice(0, constructionIndex + 1).flatMap((step) => step.objectIds || [])),
+    [constructionSteps, constructionIndex, constructionPracticeMode]);
+  const visibleConstructionPartIds = useMemo(() => constructionPracticeMode || !constructionSteps.length ? null :
+    new Set(constructionSteps.slice(0, constructionIndex + 1).flatMap((step) => step.partIds || [])),
+    [constructionSteps, constructionIndex, constructionPracticeMode]);
 
   const notifyParts = useCallback((next: InteractivePartItem[]) => {
     setParts(next);
@@ -1299,7 +1314,7 @@ export const GeneratedPracticalScene: React.FC<GeneratedPracticalSceneProps> = (
                 {scene.targets.length > 0 && (
                   <Button size="sm" variant={constructionPracticeMode ? "default" : "outline"} title={constructionPracticeMode ? "Watch the guided construction" : "Try the construction yourself"} onClick={() => { stopConstruction(); handleReset(); setConstructionPracticeMode((value) => !value); setConstructionIndex(0); setConstructionComplete(false); }} className="h-7 px-2 text-[10px]">{constructionPracticeMode ? "Watch again" : "Practice"}</Button>
                 )}
-                <Button size="sm" variant={constructionNarration ? "default" : "outline"} title="Toggle spoken explanation" onClick={() => { const next = !constructionNarration; setConstructionNarration(next); if (next && activeConstructionStep && "speechSynthesis" in window) { window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance(activeConstructionStep.explanation)); } }} className="h-7 w-7 px-0"><BookOpen className="h-3 w-3"/></Button>
+                <Button size="sm" variant={constructionNarration ? "default" : "outline"} aria-label="Toggle spoken explanation" title="Toggle spoken explanation" onClick={() => setConstructionNarration(!constructionNarration)} className="h-7 w-7 px-0"><BookOpen className="h-3 w-3"/></Button>
                 <select aria-label="Construction playback speed" value={constructionSpeed} onChange={(event) => setConstructionSpeed(Number(event.target.value))} className={`h-7 rounded border px-1 text-[10px] ${isLightMode ? "bg-white border-slate-300" : "bg-slate-900 border-stone-700"}`}>
                   <option value={0.5}>0.5×</option><option value={1}>1×</option><option value={1.5}>1.5×</option><option value={2}>2×</option>
                 </select>
