@@ -1,5 +1,6 @@
 import { askDipa } from "@/services/dipaChatService";
 import { EducationLevel, DisciplineId } from "./adesuaStudioData";
+import { createGeneratedScenePlan, generatedSceneToSolution, buildSceneClarificationSolution, positiveTaskText } from "./generatedSceneEngine";
 
 export type PracticalTaskType =
   | "bearing"
@@ -184,6 +185,7 @@ export interface GeneratedPracticalScene {
 }
 
 export interface DipaPracticalSolution {
+  scene?: GeneratedPracticalScene;
   query: string;
   matchedDiscipline: DisciplineId;
   targetMode: "canvas" | "hardware" | "coding" | "agriculture" | "science" | "electrician" | "geography" | "history" | "universal";
