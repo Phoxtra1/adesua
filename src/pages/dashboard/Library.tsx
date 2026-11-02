@@ -30,6 +30,26 @@ import {
 export default function UserLibrary() {
   const navigate = useNavigate();
   const allBooks = useApp((s) => s.books);
+
+  // Refresh the shared catalog when learners open it or return to the tab.
+  // Local cached books render immediately while this background sync completes.
+  useEffect(() => {
+    const refreshCatalog = () => {
+      if (document.visibilityState === "hidden") return;
+      void useApp.getState().refresh().catch((error) => {
+        console.warn("Could not refresh the learner book catalog:", error);
+      });
+    };
+
+    refreshCatalog();
+    window.addEventListener("focus", refreshCatalog);
+    document.addEventListener("visibilitychange", refreshCatalog);
+    return () => {
+      window.removeEventListener("focus", refreshCatalog);
+      document.removeEventListener("visibilitychange", refreshCatalog);
+    };
+  }, []);
+
   const books = useMemo(
     () =>
       (Array.isArray(allBooks) ? allBooks : []).filter(
@@ -189,6 +209,9 @@ export default function UserLibrary() {
                   <img
                     src={coverUrl}
                     alt={b.title || "Book Cover"}
+                    onError={(e) => {
+                      (e.target as HTMLElement).style.display = "none";
+                    }}
                     className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent pointer-events-none" />

@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { sendViaAminevaComs, type ComsDeliveryJob } from "../lib/aminevaComs";
 
-describe("Script Delivery Real End-to-End Test (ayamediainc@gmail.com)", () => {
+const runLiveEmailDeliveryE2E = process.env.ADESUA_E2E_EMAIL_TESTS === "true";
+
+describe.skipIf(!runLiveEmailDeliveryE2E)("Script Delivery Real End-to-End Test", () => {
   it("dispatches real script delivery email to test student and receives valid reference number", async () => {
     const testCandidate = {
       name: "Aya Media Test Candidate",

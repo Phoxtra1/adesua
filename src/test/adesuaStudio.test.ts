@@ -110,14 +110,37 @@ describe("Adesua Practical Studio Data & Universal Intelligence Model", () => {
 
   it("generates a pie chart with separable sectors for manual reconstruction", async () => {
     const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
-    const sol = await solvePracticalTaskWithDipa("Draw and label a pie chart using supplied data.", "JHS");
+    const sol = await solvePracticalTaskWithDipa("Draw and label a pie chart with Agriculture=35, Services=25, Industry=20, Technology=20.", "JHS");
 
     expect(sol.taskType).toBe("pie_chart");
     expect(sol.matchedDiscipline).toBe("math");
     expect(sol.canDisassemble).toBe(true);
     expect(sol.parts.length).toBe(4);
     expect(sol.slots.length).toBe(4);
-    expect(sol.parts[0].angle).toBe(126); // Agriculture 35%
+    expect(sol.parts[0].angle).toBe(126); // Calculated from learner-supplied Agriculture=35 data.
+    expect(sol.parts[0].currentSlotId).toBeNull();
+  });
+
+  it("does not claim generic physics practicals are calibrated or producing live measurements", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa("Study pendulum physics with force and motion", "SHS");
+    expect(sol.interactiveState?.calibrated).toBe(false);
+    expect(sol.interactiveState?.trainingModel).toBe(true);
+    expect(sol.formulaWorking).toContain("Training framework only");
+    expect(sol.references).toHaveLength(0);
+  });
+  it("does not route bar-chart requests into the pie-chart practical", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa("Create a bar chart of monthly rainfall", "JHS");
+    expect(sol.taskType).not.toBe("pie_chart");
+  });
+
+  it("asks for real category values instead of inventing pie-chart data", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa("Draw a pie chart", "JHS");
+    expect(sol.taskType).toBe("clarification_needed");
+    expect(sol.parts).toHaveLength(0);
+    expect(sol.clarificationQuestion).toContain("category/value pairs");
   });
 
   it("solves linear equations algebraically without forcing a drawing canvas", async () => {
@@ -150,6 +173,134 @@ describe("Adesua Practical Studio Data & Universal Intelligence Model", () => {
     expect(sol.canDisassemble).toBe(true);
     expect(sol.formulaWorking).toContain("600 m²");
     expect(sol.formulaWorking).toContain("Setback");
+  });
+
+
+  it("generates a volcano-specific interactive scene instead of the generic telemetry rig", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa(
+      "Create an interactive, labelled cross-section of a volcano. Let me identify the magma chamber, main vent, crater, lava flow and ash cloud.",
+      "JHS",
+    );
+
+    expect(sol.taskType).toBe("generated_scene");
+    expect(sol.scene?.sceneKind).toBe("volcano_cross_section");
+    expect(sol.scene?.discipline).toBe("geography");
+    expect(sol.parts.map((part) => part.name)).toEqual([
+      "Magma chamber", "Main vent", "Crater", "Lava flow", "Ash cloud",
+    ]);
+    expect(sol.parts.every((part) => part.currentSlotId === null)).toBe(true);
+    expect(sol.parts.some((part) => /telemetry|microprocessor|power source/i.test(part.name))).toBe(false);
+    expect(sol.scene?.targets.length).toBe(5);
+  });
+
+  it("generates an interactive computer assembly scene for an explicit 2D/3D scene request", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa(
+      "Create an interactive 3D practical simulation of assembling a desktop computer.",
+      "JHS",
+    );
+
+    expect(sol.taskType).toBe("generated_scene");
+    expect(sol.scene?.sceneKind).toBe("assembly");
+    expect(sol.scene?.discipline).toBe("ict");
+    expect(sol.scene?.renderMode).toBe("3d");
+    expect(sol.parts.map((part) => part.name)).toEqual([
+      "CPU", "DDR5 RAM module", "M.2 NVMe SSD", "Graphics card",
+      "CPU cooler", "Power supply unit", "Power cables",
+    ]);
+    expect(sol.scene?.targets).toHaveLength(sol.parts.length);
+    expect(sol.parts.every((part) => part.currentSlotId === null)).toBe(true);
+    expect(sol.parts.some((part) => /telemetry sensor|specimen chamber|emergency safety interlock/i.test(part.name))).toBe(false);
+
+    // A short assembly command without an explicit scene request keeps the specialist rig.
+    const specialist = await solvePracticalTaskWithDipa("Assemble motherboard CPU and RAM desktop", "SHS");
+    expect(specialist.taskType).toBe("hardware_assembly");
+  });
+
+  it("builds task-specific fallback scenes for biology and astronomy instead of the universal rig", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+
+    const cell = await solvePracticalTaskWithDipa("Create an interactive labelled animal cell.", "JHS");
+    expect(cell.taskType).toBe("generated_scene");
+    expect(cell.scene?.discipline).toBe("science");
+    expect(cell.parts.map((part) => part.name)).toContain("Nucleus");
+    expect(cell.parts.map((part) => part.name)).toContain("Cell membrane");
+
+    const flower = await solvePracticalTaskWithDipa("Draw and label the parts of a flower.", "JHS");
+    expect(flower.taskType).toBe("generated_scene");
+    expect(flower.parts.map((part) => part.name)).toContain("Petal");
+    expect(flower.parts.map((part) => part.name)).toContain("Stigma");
+
+    const astronomy = await solvePracticalTaskWithDipa("Create an interactive 3D model of the solar system and label the planets.", "JHS");
+    expect(astronomy.taskType).toBe("generated_scene");
+    expect(astronomy.scene?.discipline).toBe("science");
+    expect(astronomy.scene?.renderMode).toBe("3d");
+    expect(astronomy.parts.map((part) => part.name)).toContain("Neptune");
+    expect(astronomy.parts.some((part) => /solar pv panel|inverter/i.test(part.name))).toBe(false);
+    expect(astronomy.scene?.objects.filter((object) => object.shape === "orbit").every((orbit) =>
+      orbit.x >= 0 && orbit.y >= 0 && orbit.x + orbit.width <= 100 && orbit.y + orbit.height <= 100,
+    )).toBe(true);
+
+    const waterCycle = await solvePracticalTaskWithDipa("Create an interactive 2D water cycle and label each stage.", "JHS");
+    expect(waterCycle.taskType).toBe("generated_scene");
+    expect(waterCycle.parts.map((part) => part.name)).toEqual([
+      "Evaporation", "Condensation", "Precipitation", "Collection",
+    ]);
+    expect(waterCycle.scene?.objects.some((object) => object.name === "Ocean")).toBe(true);
+  });
+
+  it("keeps triangle construction in mathematics even when the prompt excludes computer hardware", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa(
+      "Create an interactive 2D geometry workspace on a coordinate grid. Let me construct a triangle by dragging three vertices, display side lengths and angles, and calculate its area. When I move a vertex, update the measurements and area in real time. Do not display computer hardware or an unrelated predefined practical.",
+      "JHS",
+    );
+
+    expect(sol.taskType).toBe("generated_scene");
+    expect(sol.matchedDiscipline).toBe("math");
+    expect(sol.scene?.discipline).toBe("math");
+    expect(sol.scene?.sceneKind).toBe("geometry");
+    expect(sol.scene?.renderMode).toBe("2d");
+    expect(sol.parts.map((part) => part.name)).toEqual(["Vertex A", "Vertex B", "Vertex C"]);
+    expect(sol.parts.every((part) => part.shape === "circle" && part.currentSlotId === null)).toBe(true);
+    expect(sol.scene?.targets).toHaveLength(0);
+  });
+
+  it("routes a plain triangle-construction request to mathematics without needing technical keywords", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa("Draw a triangle.", "JHS");
+
+    expect(sol.taskType).toBe("generated_scene");
+    expect(sol.matchedDiscipline).toBe("math");
+    expect(sol.scene?.sceneKind).toBe("geometry");
+    expect(sol.parts.map((part) => part.name)).toEqual(["Vertex A", "Vertex B", "Vertex C"]);
+  });
+
+  it("builds a task-specific bridge assembly from physical draggable beam parts", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa(
+      "Create a 3D engineering assembly practical for building a small truss bridge. Show separate beams, joints and supports. Allow me to drag, rotate and connect each part in a 3D workspace. Validate the connections and let me correct misplaced parts myself. Do not assemble the bridge automatically.",
+      "Tertiary",
+    );
+
+    expect(sol.taskType).toBe("generated_scene");
+    expect(sol.matchedDiscipline).toBe("civil");
+    expect(sol.scene?.discipline).toBe("civil");
+    expect(sol.scene?.sceneKind).toBe("assembly");
+    expect(sol.scene?.renderMode).toBe("3d");
+    expect(sol.parts.length).toBeGreaterThanOrEqual(8);
+    expect(sol.parts.every((part) => part.shape === "roundRect" && part.currentSlotId === null)).toBe(true);
+    expect(sol.parts.some((part) => /beam|brace|crossbeam/i.test(part.name))).toBe(true);
+    expect(sol.scene?.objects.some((object) => /power source|telemetry|motherboard|cpu/i.test(object.name))).toBe(false);
+  });
+
+  it("honours a learner's explicit 3D request for generated scenes", async () => {
+    const { solvePracticalTaskWithDipa } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const sol = await solvePracticalTaskWithDipa("Create a 3D interactive volcano model and label its crater.", "SHS");
+
+    expect(sol.taskType).toBe("generated_scene");
+    expect(sol.scene?.renderMode).toBe("3d");
   });
 
   it("verifies result-only export services without exporting dashboard chrome", async () => {
@@ -223,6 +374,7 @@ describe("Adesua Practical Studio Data & Universal Intelligence Model", () => {
     expect(solarSol.canDisassemble).toBe(true);
     expect(solarSol.parts.some((p) => p.name.includes("Solar PV Panel"))).toBe(true);
     expect(solarSol.parts.some((p) => p.name.includes("Inverter"))).toBe(true);
+    expect(solarSol.parts.some((p) => /staircase|two-way.*switch/i.test(p.name))).toBe(false);
     expect(solarSol.slots.length).toBeGreaterThanOrEqual(4);
 
     // Physics pendulum practical
@@ -233,3 +385,27 @@ describe("Adesua Practical Studio Data & Universal Intelligence Model", () => {
   });
 });
 
+
+describe("Guided practical sequence planning", () => {
+  it("assigns physical components to the relevant instruction in order", async () => {
+    const { buildGuidedPracticalSteps } = await import("@/lib/adesua-studio/dipaPracticalEngine");
+    const steps = buildGuidedPracticalSteps(
+      [
+        "Identify the CPU and align it with the processor socket.",
+        "Install the RAM module in the correct DIMM slot.",
+        "Route the 24-pin power cable and inspect the cable path.",
+      ],
+      [
+        { id: "cpu", name: "CPU processor", category: "Compute", description: "Processor package" },
+        { id: "ram", name: "RAM module", category: "Memory", description: "DIMM memory module" },
+        { id: "power", name: "24-pin power cable", category: "Power", description: "Motherboard power lead" },
+      ],
+    );
+
+    expect(steps).toHaveLength(3);
+    expect(steps[0].requiredPartIds).toContain("cpu");
+    expect(steps[1].requiredPartIds).toContain("ram");
+    expect(steps[2].requiredPartIds).toContain("power");
+    expect(steps.flatMap((step) => step.requiredPartIds).sort()).toEqual(["cpu", "power", "ram"]);
+  });
+});

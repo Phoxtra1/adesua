@@ -140,6 +140,36 @@ describe("Universal Open-Ended Formula Explainer Engine Suite", () => {
     expect(calc.result).toBe(22); // 2*5 + 3*4 = 10 + 12 = 22
   });
 
+  it("refuses to invent a formula explanation for an unrecognised request", () => {
+    const result = interpretFormulaQuery("Explain the ceramic lunar tides of Atlantis");
+    expect(result.id).toContain("clarification-");
+    expect(result.clarificationPrompt).toBeDefined();
+    expect(result.formulaDisplay).toBe("No verified formula selected");
+    expect(result.derivation).toBeUndefined();
+    expect(result.workedExamples).toHaveLength(0);
+    expect(result.calculate).toBeUndefined();
+    expect(result.practicalIntelligenceLink).toBeUndefined();
+  });
+
+  it("rejects executable code and unsupported syntax in learner equations", () => {
+    const result = interpretFormulaQuery("Z = alert(1)");
+    expect(result.calculate).toBeDefined();
+    const calculation = result.calculate!({ alert: 2 });
+    expect(calculation.steps.some((step) => step.toLowerCase().includes("error"))).toBe(true);
+    expect(Number.isFinite(calculation.result)).toBe(true);
+  });
+
+  it("evaluates decimal, bracketed and exponent expressions safely", () => {
+    const result = interpretFormulaQuery("Z = (2.5 * X + 1)^2");
+    const calculation = result.calculate!({ X: 3 });
+    expect(calculation.result).toBe(72.25);
+  });
+  it("does not fabricate a follow-up answer while the governing relationship is unresolved", async () => {
+    const formula = interpretFormulaQuery("Explain the ceramic lunar tides of Atlantis");
+    const reply = await generateFormulaFollowUpResponse(formula, "Give me an example", [], {});
+    expect(reply).toContain("not identified a verified governing relationship");
+    expect(reply).toContain("will not invent");
+  });
   it("generates context-aware follow-up answers for 'What if acceleration is negative?'", async () => {
     const formula = interpretFormulaQuery("v = u + at");
     const reply = await generateFormulaFollowUpResponse(

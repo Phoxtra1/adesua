@@ -74,20 +74,29 @@ async function safeCreateDatabase() {
 }
 
 async function safeCreateBucket(bucketId: string, name: string, permissions: string[], fileSecurity = false) {
+  const maximumFileSize = 200 * 1024 * 1024;
   try {
-    await storage.getBucket(bucketId);
-    console.log(`Bucket '${bucketId}' already exists.`);
+    const existing = await storage.getBucket(bucketId);
+    const samePermissions =
+      JSON.stringify([...(existing.permissions || [])].sort()) === JSON.stringify([...permissions].sort());
+    if (existing.name !== name || existing.fileSecurity !== fileSecurity || !samePermissions ||
+        Number(existing.maximumFileSize) < maximumFileSize) {
+      await storage.updateBucket(bucketId, name, permissions, fileSecurity, existing.enabled, maximumFileSize);
+      console.log(`Bucket '${bucketId}' permissions/settings updated.`);
+    } else {
+      console.log(`Bucket '${bucketId}' already exists with expected settings.`);
+    }
   } catch (err: any) {
     if (err.code === 404) {
       console.log(`Creating bucket '${bucketId}'...`);
       try {
-        await storage.createBucket(bucketId, name, permissions, fileSecurity);
+        await storage.createBucket(bucketId, name, permissions, fileSecurity, true, maximumFileSize);
         console.log(`Bucket '${bucketId}' created.`);
       } catch (bErr: any) {
         console.warn(`Warning creating bucket '${bucketId}':`, bErr.message);
       }
     } else {
-      console.warn(`Error checking bucket '${bucketId}':`, err.message);
+      console.warn(`Error checking/updating bucket '${bucketId}':`, err.message);
     }
   }
 }
@@ -200,8 +209,8 @@ async function main() {
   await safeCreateDatabase();
 
   // Buckets
-  await safeCreateBucket('covers', 'Covers', [Permission.read(Role.any())], false);
-  await safeCreateBucket('materials', 'Materials', [Permission.read(Role.users())], true);
+  await safeCreateBucket('covers', 'Covers', [Permission.read(Role.any()), Permission.create(Role.users()), Permission.update(Role.users()), Permission.delete(Role.users())], false);
+  await safeCreateBucket('materials', 'Materials', [Permission.read(Role.any()), Permission.create(Role.users()), Permission.update(Role.users()), Permission.delete(Role.users())], true);
   await safeCreateBucket('verification', 'Verification Docs', [Permission.read(Role.users())], true);
 
   // Collections schema definition
@@ -887,6 +896,15 @@ async function main() {
         { type: 'str', key: 'created_at', size: 255 },
         { type: 'str', key: 'updated_at', size: 255 },
         { type: 'text', key: 'data_json' }
+      ]
+    },
+    {
+      id: 'examiner_capture_sessions',
+      name: 'Examiner Capture Sessions',
+      attrs: [
+        { type: 'str', key: 'session_id', size: 255 },
+        { type: 'text', key: 'data_json' },
+        { type: 'str', key: 'updated_at', size: 255 }
       ]
     },
     {

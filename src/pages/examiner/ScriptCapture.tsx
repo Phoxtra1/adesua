@@ -7,7 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { generateQrSvg } from "@/lib/qrCode";
-import { supabase } from "@/integrations/supabase/client";
+import { writeClient } from "@/integrations/appwrite/client";
+import { ID, Permission, Role } from "appwrite";
 import {
   analyzeDocumentFrame,
   DocumentDetectionResult,
@@ -205,9 +206,11 @@ export default function ScriptCapture() {
   }, [mobileSessionUrl]);
 
   // Real-time Session Sync
-  const remoteChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const remoteReadyRef = useRef(false);
+  const remoteUnsubscribeRef = useRef<(() => void) | null>(null);
   const sentPageIdsRef = useRef<Set<string>>(new Set());
+  const remoteImageIdsRef = useRef<Map<string, string>>(new Map());
+  const remoteImageSourcesRef = useRef<Map<string, string>>(new Map());
   const pageImageCacheRef = useRef<Map<string, string>>(new Map());
   const lastPayloadRef = useRef<SessionDataPayload | null>(null);
 
@@ -260,37 +263,54 @@ export default function ScriptCapture() {
       try { applyIncoming(JSON.parse(stored)); } catch {}
     }
 
-    const remote = supabase.channel(`script-capture-${sessionId}`, { config: { broadcast: { self: false, ack: true } } });
-    remote
-      .on("broadcast", { event: "page" }, ({ payload }) => {
-        if (payload?.id && payload?.imageUrl) {
-          pageImageCacheRef.current.set(payload.id, payload.imageUrl);
-          setCapturedPages((prev) => prev.map((p) => (p.id === payload.id ? { ...p, imageUrl: payload.imageUrl } : p)));
+    let disposed = false;
+    const databaseId = writeClient.databaseId;
+    const collectionId = "examiner_capture_sessions";
+    const documentId = sessionId;
+
+    const loadRemote = async () => {
+      try {
+        const doc = await writeClient.databases.getDocument(databaseId, collectionId, documentId);
+        if (disposed || !doc?.data_json) return;
+        const data = JSON.parse(doc.data_json) as SessionDataPayload;
+        if (data.sessionId === sessionId) applyIncoming(data);
+      } catch (error: any) {
+        if (error?.code !== 404 && error?.type !== "document_not_found") {
+          console.warn("[Script Capture] Could not load Appwrite capture session:", error?.message || error);
         }
-      })
-      .on("broadcast", { event: "state" }, ({ payload }) => applyIncoming(payload as SessionDataPayload))
-      .on("broadcast", { event: "hello" }, () => {
-        sentPageIdsRef.current = new Set();
-        if (lastPayloadRef.current) void pushRemote(lastPayloadRef.current);
-      })
-      .subscribe((status) => {
-        remoteReadyRef.current = status === "SUBSCRIBED";
-        if (status === "SUBSCRIBED") {
-          void remote.send({ type: "broadcast", event: "hello", payload: { at: Date.now() } });
-          if (isMobileDevice && sessionFromUrl) {
-            setIsMobileConnected(true);
-            syncSessionToRemote(capturedPages, "connected");
-          }
+      }
+    };
+
+    void loadRemote();
+    const unsubscribe = writeClient.client.subscribe(
+      [`databases.${databaseId}.collections.${collectionId}.documents.${documentId}`],
+      (event: any) => {
+        if (disposed) return;
+        const doc = event?.payload;
+        if (!doc?.data_json) return;
+        try {
+          const data = JSON.parse(doc.data_json) as SessionDataPayload;
+          if (data.sessionId === sessionId) applyIncoming(data);
+        } catch (error) {
+          console.warn("[Script Capture] Invalid Appwrite capture-session payload:", error);
         }
-      });
-    remoteChannelRef.current = remote;
+      },
+    );
+    remoteUnsubscribeRef.current = unsubscribe;
+    remoteReadyRef.current = true;
+
+    if (isMobileDevice && sessionFromUrl) {
+      setIsMobileConnected(true);
+      syncSessionToRemote(capturedPages, "connected");
+    }
 
     return () => {
+      disposed = true;
       if (broadcastChannelRef.current) broadcastChannelRef.current.close();
       window.removeEventListener("storage", handleStorageChange);
       remoteReadyRef.current = false;
-      void supabase.removeChannel(remote);
-      remoteChannelRef.current = null;
+      remoteUnsubscribeRef.current?.();
+      remoteUnsubscribeRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
@@ -313,23 +333,54 @@ export default function ScriptCapture() {
     });
 
   const pushRemote = async (payload: SessionDataPayload) => {
-    const remote = remoteChannelRef.current;
-    if (!remote || !remoteReadyRef.current) return;
+    if (!remoteReadyRef.current) return;
     try {
-      for (const p of payload.pages) {
-        if (!sentPageIdsRef.current.has(p.id) && p.imageUrl) {
-          const img = await shrinkImage(p.imageUrl);
-          await remote.send({ type: "broadcast", event: "page", payload: { id: p.id, imageUrl: img } });
-          sentPageIdsRef.current.add(p.id);
+      const remotePages = await Promise.all(payload.pages.map(async (page) => {
+        if (!page.imageUrl?.startsWith("data:image")) return page;
+        let fileId = remoteImageIdsRef.current.get(page.id);
+        const previousSource = remoteImageSourcesRef.current.get(page.id);
+        if (!fileId || previousSource !== page.imageUrl) {
+          const response = await fetch(page.imageUrl);
+          const blob = await response.blob();
+          const file = new File([blob], `script-${sessionId}-${page.id}.jpg`, { type: blob.type || "image/jpeg" });
+          const uploaded = await writeClient.storage.createFile(
+            "materials",
+            ID.unique(),
+            file,
+            [Permission.read(Role.any())],
+          );
+          fileId = uploaded.$id;
+          remoteImageIdsRef.current.set(page.id, fileId);
+          remoteImageSourcesRef.current.set(page.id, page.imageUrl);
         }
+        return { ...page, imageUrl: String(writeClient.storage.getFileView("materials", fileId)) };
+      }));
+      const remotePayload: SessionDataPayload = { ...payload, pages: remotePages };
+      const data = {
+        session_id: sessionId,
+        data_json: JSON.stringify(remotePayload),
+        updated_at: new Date(payload.updatedAt).toISOString(),
+      };
+      try {
+        await writeClient.databases.updateDocument(
+          writeClient.databaseId,
+          "examiner_capture_sessions",
+          sessionId,
+          data,
+        );
+      } catch (error: any) {
+        if (error?.code !== 404 && error?.type !== "document_not_found") throw error;
+        await writeClient.databases.createDocument(
+          writeClient.databaseId,
+          "examiner_capture_sessions",
+          sessionId,
+          data,
+          [Permission.read(Role.any()), Permission.update(Role.any()), Permission.delete(Role.any())],
+        );
       }
-      await remote.send({
-        type: "broadcast",
-        event: "state",
-        payload: { ...payload, pages: payload.pages.map((p) => ({ ...p, imageUrl: "" })) },
-      });
-    } catch (err) {
-      console.warn("Cross-device sync failed:", err);
+    } catch (error) {
+      console.warn("[Script Capture] Appwrite sync failed:", error);
+      setFeedbackMsg({ type: "error", text: "Could not sync this capture to Appwrite. Check your Appwrite session and storage permissions." });
     }
   };
 

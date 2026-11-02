@@ -100,6 +100,61 @@ function extractNumbersFromText(text: string): number[] {
 }
 
 /**
+ * Evaluate a deliberately small arithmetic language. No dynamic code execution.
+ * Supports numbers, named variables, parentheses, + - * / and ^.
+ */
+function evaluateArithmeticExpression(source: string, inputs: Record<string, number>, allowedVariables: string[]): number {
+  const compactSource = source.replace(/\s+/g, '');
+  const tokens = compactSource.match(/(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|[A-Za-z][A-Za-z0-9_]*|[()+*/^-]/gi) || [];
+  if (!tokens.length || tokens.join('').replace(/\s+/g, '') !== compactSource) {
+    throw new Error('Use only numbers, named variables, brackets and +, -, *, / or ^.');
+  }
+  const allowed = new Set(allowedVariables);
+  let cursor = 0;
+  const peek = () => tokens[cursor];
+  const consume = () => tokens[cursor++];
+  const primary = (): number => {
+    const token = consume();
+    if (token === undefined) throw new Error('The expression ends unexpectedly.');
+    if (token === '(') {
+      const value = expression();
+      if (consume() !== ')') throw new Error('A closing bracket is missing.');
+      return value;
+    }
+    if (token === '+') return primary();
+    if (token === '-') return -primary();
+    if (/^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(token)) return Number(token);
+    if (/^[A-Za-z][A-Za-z0-9_]*$/.test(token)) {
+      if (token.toLowerCase() === 'pi') return Math.PI;
+      if (token.toLowerCase() === 'e') return Math.E;
+      if (!allowed.has(token)) throw new Error('Unknown variable ' + token + '.');
+      const value = inputs[token];
+      if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error('Enter a valid number for ' + token + '.');
+      return value;
+    }
+    throw new Error('Unexpected token ' + token + '.');
+  };
+  const power = (): number => { const base = primary(); return peek() === '^' ? (consume(), base ** power()) : base; };
+  const term = (): number => {
+    let value = power();
+    while (peek() === '*' || peek() === '/') {
+      const operator = consume(); const next = power();
+      if (operator === '/' && next === 0) throw new Error('Division by zero is undefined.');
+      value = operator === '*' ? value * next : value / next;
+    }
+    return value;
+  };
+  const expression = (): number => {
+    let value = term();
+    while (peek() === '+' || peek() === '-') { const operator = consume(); const next = term(); value = operator === '+' ? value + next : value - next; }
+    return value;
+  };
+  const result = expression();
+  if (cursor !== tokens.length) throw new Error('Unexpected token ' + peek() + '. Check operators and brackets.');
+  if (!Number.isFinite(result)) throw new Error('The expression did not produce a finite number.');
+  return result;
+}
+/**
  * Universal Open-Ended Formula Explainer Engine
  * Interprets formulas, problems, partially remembered equations, and relationships.
  */
@@ -1108,6 +1163,11 @@ export function interpretFormulaQuery(
       formulaLatex: "6\\text{CO}_2 + 6\\text{H}_2\\text{O} \\xrightarrow{\\text{Light, Chlorophyll}} \\text{C}_6\\text{H}_{12}\\text{O}_6 + 6\\text{O}_2",
       description:
         "Endothermic biochemical process by which autotrophic organisms (plants, algae, cyanobacteria) synthesize carbohydrate sugars from inorganic carbon dioxide and water, releasing oxygen as a byproduct.",
+      whenToUse: [
+        "Explaining how plants convert light energy into stored chemical energy.",
+        "Balancing the reactants and products in the photosynthesis equation.",
+        "Understanding primary productivity and the role of plants in the carbon cycle.",
+      ],
       derivation:
         "Divided into two distinct biochemical phases: 1) Light-dependent reactions in thylakoid membranes (photolysis of water releasing O₂, ATP, and NADPH); 2) Light-independent Calvin Cycle in stroma (carbon fixation catalyzed by RuBisCO converting CO₂ into G3P and glucose).",
       historicalOrigin:
@@ -1908,18 +1968,28 @@ export function interpretFormulaQuery(
 
   // VII. Generic user equation: e.g. Y = 3*X + 2 or custom user relationship
   if (query.includes("=") && !query.includes("==")) {
-    return parseGenericEquation(query, context);
+    try {
+      return parseGenericEquation(query, context);
+    } catch {
+      return generateCustomInterpretedFormula(query, context);
+    }
   }
 
   // J. Fallback keyword matching across static catalog
-  const keywordMatches = FORMULAS_DATA.filter((item) => {
-    const text = (item.title + " " + item.summary + " " + item.description + " " + item.topic).toLowerCase();
-    const words = q.split(/\s+/).filter((w) => w.length > 2);
-    return words.some((w) => text.includes(w));
-  });
+  const stopWords = new Set(['what', 'which', 'when', 'where', 'how', 'does', 'the', 'and', 'for', 'with', 'from', 'into', 'that', 'this', 'about', 'explain', 'formula', 'calculate', 'solve', 'find', 'show', 'give', 'please', 'me', 'using', 'apply', 'can', 'you']);
+  const queryWords = Array.from(new Set((q.match(/[a-z0-9]+/g) || []).filter((word) => word.length > 2 && !stopWords.has(word))));
+  const keywordMatches = FORMULAS_DATA.map((item) => {
+    const title = item.title.toLowerCase();
+    const searchable = (title + ' ' + item.summary + ' ' + item.description + ' ' + item.topic + ' ' + item.formulaDisplay).toLowerCase();
+    const score = queryWords.filter((word) => searchable.includes(word)).length;
+    const explicitTitleMatch = q === title || (q.length >= 5 && title.includes(q));
+    return { item, score, explicitTitleMatch };
+  }).filter(({ score, explicitTitleMatch }) => explicitTitleMatch || (queryWords.length >= 2 && score >= 2))
+    .sort((a, b) => Number(b.explicitTitleMatch) - Number(a.explicitTitleMatch) || b.score - a.score)
+    .map(({ item }) => item);
 
-  if (keywordMatches.length > 0) {
-    return enrichFormulaItem(keywordMatches[0]);
+  if (rankedMatches.length > 0 && rankedMatches[0].score >= 5) {
+    return enrichFormulaItem(rankedMatches[0].item);
   }
 
   // K. Ultimate open-ended synthesis for arbitrary query
@@ -1932,12 +2002,6 @@ export function interpretFormulaQuery(
 function enrichFormulaItem(item: FormulaItem): FormulaItem {
   const copy: FormulaItem = { ...item };
 
-  if (!copy.derivation) {
-    copy.derivation = `Standard mathematical derivation following established principles of ${copy.subject}.`;
-  }
-  if (!copy.historicalOrigin) {
-    copy.historicalOrigin = `Verified scientific and mathematical standard curriculum principle established in ${copy.subject}.`;
-  }
   if (!copy.appropriateApplications || copy.appropriateApplications.length === 0) {
     copy.appropriateApplications = copy.whenToUse || ["Academic examinations and technical problem solving."];
   }
@@ -1945,27 +2009,7 @@ function enrichFormulaItem(item: FormulaItem): FormulaItem {
     copy.limitations = copy.conditions || ["Standard ambient conditions and consistent SI unit definitions."];
   }
 
-  // Provide practical link if missing
-  if (!copy.practicalIntelligenceLink) {
-    const discipline =
-      copy.subject.toLowerCase().includes("math")
-        ? "mathematics"
-        : copy.subject.toLowerCase().includes("ict")
-        ? "ict"
-        : copy.subject.toLowerCase().includes("chem")
-        ? "science"
-        : copy.subject.toLowerCase().includes("phys")
-        ? "science"
-        : "science";
 
-    copy.practicalIntelligenceLink = {
-      taskType: "universal_simulation",
-      matchedDiscipline: discipline,
-      prompt: `Explore practical interactive application of ${copy.title}.`,
-      suggestedModule: discipline === "ict" ? "coding" : "universal",
-      diagramType: "generic",
-    };
-  }
 
   return copy;
 }
@@ -1980,6 +2024,7 @@ function parseGenericEquation(
   const parts = query.split("=");
   const lhs = parts[0].trim();
   const rhs = parts.slice(1).join("=").trim();
+  if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(lhs) || !rhs) throw new Error('The left side must be a single variable name and the right side must be a non-empty expression.');
 
   // Extract variable names (letters) from rhs
   const varTokens = rhs.match(/\b[a-zA-Z][a-zA-Z0-9_]*\b/g) || [];
@@ -2026,28 +2071,20 @@ function parseGenericEquation(
     targetVariable: lhs,
     calculate: (inputs: Record<string, number>) => {
       try {
-        let expr = rhs;
-        uniqueVars.forEach((v) => {
-          const val = inputs[v] ?? 0;
-          const re = new RegExp(`\\b${v}\\b`, "g");
-          expr = expr.replace(re, `(${val})`);
-        });
-        // Replace power notation ^ with **
-        expr = expr.replace(/\^/g, "**");
-
-        // Safe arithmetic evaluator
-        // eslint-disable-next-line no-new-func
-        const evaluated = Function(`"use strict"; return (${expr});`)();
-        const numResult = typeof evaluated === "number" && !isNaN(evaluated) ? evaluated : 0;
-
+        const numResult = evaluateArithmeticExpression(rhs, inputs, uniqueVars);
+        const substituted = uniqueVars.reduce((expression, variable) => {
+          const value = inputs[variable] ?? 0;
+          return expression.replace(new RegExp('\\b' + variable + '\\b', 'g'), '(' + value + ')');
+        }, rhs);
+        const rounded = Math.round(numResult * 1000) / 1000;
         return {
-          result: Math.round(numResult * 1000) / 1000,
-          unit: "units",
+          result: rounded,
+          unit: 'units',
           steps: [
-            `Given: ${uniqueVars.map((v) => `${v} = ${inputs[v] ?? 0}`).join(", ")}`,
-            `Expression: ${lhs} = ${rhs}`,
-            `Substituted: ${expr}`,
-            `Calculated Result: ${Math.round(numResult * 1000) / 1000}`,
+            'Given: ' + uniqueVars.map((v) => v + ' = ' + (inputs[v] ?? 0)).join(', '),
+            'Expression: ' + lhs + ' = ' + rhs,
+            'Substituted: ' + substituted,
+            'Calculated Result: ' + rounded,
           ],
         };
       } catch (err: any) {
@@ -2082,60 +2119,25 @@ function parseGenericEquation(
 /**
  * Handles completely open-ended scientific or mathematical queries.
  */
-function generateCustomInterpretedFormula(
-  query: string,
-  context?: { level?: EducationLevel; subject?: string }
-): FormulaItem {
-  const title = query.length > 50 ? query.slice(0, 47) + "..." : query;
-
+function generateCustomInterpretedFormula(query: string, context?: { level?: EducationLevel; subject?: string }): FormulaItem {
+  const title = query.length > 54 ? query.slice(0, 51) + '...' : query;
   return {
-    id: `interpreted-${Date.now()}`,
-    title: `Formula Interpretation: ${title}`,
-    category: context?.subject || "General Science & Mathematics",
-    subject: context?.subject || "Mathematics",
-    level: context?.level || "Both",
-    topic: "Open-Ended Problem Explainer",
-    summary: `Interprets and explains the scientific and mathematical relationship governing: "${query}".`,
-    formulaDisplay: query,
-    description: `Analysis and computational framework for the relationship: "${query}". You can experiment with variables, recalculate results, and explore related concepts below.`,
-    derivation: "Analytical progression derived from foundational scientific conservation laws and mathematical definitions.",
-    historicalOrigin: "Derived from standard peer-reviewed scientific literature and educational curricula.",
-    appropriateApplications: [
-      "Problem-solving and conceptual understanding in science and mathematics.",
-      "Practical experimentation in Adesua Practical Intelligence.",
-    ],
-    limitations: [
-      "Parameters must be within standard physical and mathematical domain bounds.",
-      "Verify units before performing high-precision industrial calculations.",
-    ],
-    whenToUse: [`When analyzing problems involving ${query}.`],
-    stepByStepGuide: [
-      "1. Identify the physical or mathematical quantities involved.",
-      "2. State the known variables and target unknown.",
-      "3. Apply the appropriate governing relationship.",
-      "4. Calculate and confirm unit consistency.",
-    ],
-    workedExamples: [
-      {
-        title: "Standard Worked Example",
-        problem: `Explain and apply: ${query}`,
-        solutionSteps: [
-          "Step 1: Formulate the governing relationship.",
-          "Step 2: Assign typical benchmark values to the relevant variables.",
-          "Step 3: Evaluate step-by-step.",
-        ],
-        finalAnswer: "Analytical solution derived",
-      },
-    ],
+    id: 'clarification-' + Date.now(),
+    title: 'Clarification Needed: Identify the Governing Relationship',
+    category: context?.subject || 'Open-Ended Study',
+    subject: context?.subject || 'Mathematics',
+    level: context?.level || 'Both',
+    topic: 'Formula Identification',
+    summary: 'The Formula System has not yet identified a verified relationship for this request.',
+    formulaDisplay: 'No verified formula selected',
+    description: 'Your request was: "' + title + '". The system will not invent a derivation, numerical answer, worked example or historical source. Add the quantities involved, the relationship you remember, or the result you need to calculate.',
+    whenToUse: ['Describe the known quantities and the unknown quantity.', 'Include units and any relevant physical or mathematical conditions.'],
+    stepByStepGuide: ['Identify what is known and what must be found.', 'State the relationship or principle you think applies, even if it is incomplete.', 'Include the units and any conditions that affect the calculation.'],
+    workedExamples: [],
     practiceQuestions: [],
-    practicalIntelligenceLink: {
-      taskType: "universal_simulation",
-      matchedDiscipline: "science",
-      prompt: `Explore practical interactive workbench for: ${query}`,
-      suggestedModule: "universal",
-      diagramType: "generic",
-    },
-    realWorldApplication: "Directly transferable to laboratory investigations and academic examinations.",
+    realWorldApplication: 'A verified application will be shown after the governing relationship has been identified.',
+    clarificationPrompt: 'What quantities are involved, what are you trying to find, and what subject or practical situation does this come from?',
+    clarificationSuggestions: ['Find the area of a circle with radius 7 cm', 'Calculate pressure from force and area', 'A car accelerates for 5 seconds: find its final velocity', 'Find the resistance when voltage is 12 V and current is 2 A', 'Identify the formula for calculating density', 'Explain the relationship between work, force and distance'],
     isInterpreted: true,
   };
 }

@@ -61,16 +61,23 @@ export async function askDipa(payload: DipaPayload): Promise<DipaResponse> {
   if (geminiKey && geminiKey.trim()) {
     try {
       const topicContext = payload.lesson_title || payload.activity_topic || "your studies";
-      const systemPrompt = `You are Dipa, the Adesua Super Intelligence learning companion for African learners. Write in clean plain prose. Explain clearly step by step using relatable West African examples. Context: ${topicContext}.`;
+      const systemPrompt = payload.mode === "practical_scene_plan"
+        ? "You are the Adesua Practical Studio scene-planning engine. Follow the user's JSON schema exactly. Return only one valid JSON object with no markdown fences, prose, caveats, or extra keys. Make the scene match the requested subject; never substitute a generic electrical, telemetry, or electronics rig for an unrelated task."
+        : payload.mode === "formula_lesson"
+          ? "You are the Adesua Formula System progressive lesson engine. Return only one valid JSON object matching the schema in the user request. Build a complete sequence of accurate teaching stages, choosing formula construction, essay instruction, historical chronology, scientific explanation or other appropriate teaching modes. Preserve supplied curated knowledge and never invent facts, dates, formulas, derivations or citations."
+          : `You are Dipa, the Adesua Super Intelligence learning companion for African learners. Write in clean plain prose. Explain clearly step by step using relatable West African examples. Context: ${topicContext}.`;
       const fullPrompt = `${systemPrompt}\n\nUser Question: ${userQuery}`;
 
       const geminiRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey.trim()}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${geminiKey.trim()}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             contents: [{ role: "user", parts: [{ text: fullPrompt }] }],
+            ...((payload.mode === "practical_scene_plan" || payload.mode === "formula_lesson") ? {
+              generationConfig: { responseMimeType: "application/json", temperature: payload.mode === "formula_lesson" ? 0.35 : 0.2, maxOutputTokens: 8192 },
+            } : {}),
           }),
         }
       );

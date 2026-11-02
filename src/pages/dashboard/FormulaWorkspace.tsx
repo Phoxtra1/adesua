@@ -14,6 +14,9 @@ import {
   type DynamicGeneratedPractice,
 } from "@/lib/formulaData";
 import { interpretFormulaQuery } from "@/lib/formulaExplainerEngine";
+import { generateFormulaLesson, type FormulaLesson } from "@/lib/formulaLessonEngine";
+import { FormulaLessonPlayer } from "@/components/formula/FormulaLessonPlayer";
+import { toast } from "sonner";
 import { ScientificCalculator } from "@/components/formula/ScientificCalculator";
 import { FormulaExplainerBar } from "@/components/formula/FormulaExplainerBar";
 import { FormulaParameterGraph } from "@/components/formula/FormulaParameterGraph";
@@ -73,6 +76,7 @@ export default function FormulaWorkspace() {
   // Explored / custom open-ended formulas state
   const [exploredFormulas, setExploredFormulas] = useState<FormulaItem[]>([]);
   const [isExplaining, setIsExplaining] = useState<boolean>(false);
+  const [formulaLesson, setFormulaLesson] = useState<FormulaLesson | null>(null);
   const [targetVariable, setTargetVariable] = useState<string>("");
 
   // Mandatory Context Filter States (Educational Level -> Subject -> Topic -> Formula)
@@ -142,20 +146,27 @@ export default function FormulaWorkspace() {
   // Active formula selection state
   const [activeFormula, setActiveFormula] = useState<FormulaItem | null>(() => filteredFormulas[0] || null);
 
-  // Open-ended query interpretation handler
-  const handleOpenEndedExplain = (queryText: string) => {
+  // Open-ended requests now generate a complete lesson. The existing local
+  // formula interpreter supplies trusted catalogue context; Dipa supplies the
+  // staged teaching sequence for formulas, essays, history and other subjects.
+  const handleOpenEndedExplain = async (queryText: string) => {
     setIsExplaining(true);
+    setFormulaLesson(null);
+    let fallbackFormula: FormulaItem | null = null;
     try {
       const interpreted = interpretFormulaQuery(queryText, {
         level: selectedLevel as any,
         subject: selectedSubject,
       });
+      fallbackFormula = interpreted;
+      const knownFormula = interpreted.id === "clarification-needed" || interpreted.id.startsWith("interpreted-")
+        ? null
+        : interpreted;
 
       setExploredFormulas((prev) => {
         const filtered = prev.filter((item) => item.id !== interpreted.id && item.title !== interpreted.title);
-        return [interpreted, ...filtered];
+        return knownFormula ? [interpreted, ...filtered] : prev;
       });
-
       setActiveFormula(interpreted);
       const init: Record<string, number> = {};
       interpreted.variables?.forEach((v) => {
@@ -165,6 +176,18 @@ export default function FormulaWorkspace() {
       setTargetVariable(interpreted.targetVariable || interpreted.solvableVariables?.[0]?.symbol || "");
       setQuizAnswers({});
       setQuizSubmitted({});
+
+      const lesson = await generateFormulaLesson(
+        queryText,
+        { level: selectedLevel, subject: selectedSubject },
+        knownFormula,
+      );
+      setFormulaLesson(lesson);
+    } catch (error: any) {
+      // Do not fall back to a fabricated "custom formula" lesson. Keep curated
+      // records available, but clearly report when structured AI teaching failed.
+      setActiveFormula(fallbackFormula && !fallbackFormula.id.startsWith("interpreted-") && fallbackFormula.id !== "clarification-needed" ? fallbackFormula : null);
+      toast.error(error?.message || "Adesua could not generate this lesson. Please try again.");
     } finally {
       setIsExplaining(false);
     }
@@ -232,6 +255,7 @@ export default function FormulaWorkspace() {
 
   // Select formula handler
   const handleSelectFormula = (item: FormulaItem) => {
+    setFormulaLesson(null);
     setActiveFormula(item);
     const init: Record<string, number> = {};
     item.variables?.forEach((v) => {
@@ -612,7 +636,9 @@ export default function FormulaWorkspace() {
 
           {/* Right Column: Complete Teaching & Interactive Workspace (8 cols) */}
           <div className="lg:col-span-8 space-y-6">
-            {!activeFormula ? (
+            {formulaLesson ? (
+              <FormulaLessonPlayer lesson={formulaLesson} />
+            ) : !activeFormula ? (
               <Card className="p-12 text-center border-dashed space-y-3 bg-card">
                 <Info className="h-12 w-10 mx-auto text-muted-foreground opacity-40" />
                 <h3 className="text-base font-bold text-foreground">No Formula Selected</h3>

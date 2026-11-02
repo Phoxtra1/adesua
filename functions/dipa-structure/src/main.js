@@ -1,4 +1,4 @@
-const MODEL = 'google/gemini-2.5-flash';
+const MODEL = 'google/gemini-3.8-flash';
 
 export default async ({ req, res, log, error }) => {
   let body = {};

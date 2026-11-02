@@ -1,4 +1,4 @@
-const MODEL = 'google/gemini-2.5-flash';
+const MODEL = 'google/gemini-3.8-flash';
 
 function createDbClient(endpoint, project, apiKey, dbId) {
   const headers = {
@@ -126,7 +126,11 @@ export default async ({ req, res, log, error }) => {
   const profile = callerUserId ? await db.getDocument('profiles', callerUserId) : null;
 
   let pedagogicalInstructions = '';
-  if (mode === 'think_deeper') {
+  if (mode === 'practical_scene_plan') {
+    pedagogicalInstructions = 'MODE: PRACTICAL SCENE PLANNING. Follow the exact JSON schema in the user request. Return one valid JSON object only, without markdown fences or prose. Generate subject-specific objects, draggable parts, drop targets, and ordered construction steps. Do not reuse a generic electrical or telemetry rig unless the request is actually about electrical systems.';
+  } else if (mode === 'formula_lesson') {
+    pedagogicalInstructions = 'MODE: ADESUA FORMULA SYSTEM LESSON GENERATION. Return only one valid JSON object matching the schema in the learner request. Build a complete progressive lesson with 4-10 meaningful teaching stages, exact formula or subject content, symbol explanations, worked examples, and practice questions. Adapt the presentation to the topic: mathematical formula construction, essay structure, historical chronology with accurate dates, scientific explanation, or other suitable theoretical/practical teaching. Do not invent facts, dates, formulas, derivations, citations, or examples. Preserve supplied curated formula data.';
+  } else if (mode === 'think_deeper') {
     pedagogicalInstructions = 'MODE: THINK DEEPER. Help the learner analyze careers critically.';
   } else if (mode === 'apply_solve') {
     pedagogicalInstructions = 'MODE: DIPA CHALLENGE & APPLY IT. Ground learning in authentic real-life case studies.';
@@ -140,9 +144,15 @@ export default async ({ req, res, log, error }) => {
   const graded = gradedModes.includes(mode);
 
   const systemPrompt = [
-    'You are Dipa, the Adesua AI learning companion for African learners.',
-    'Write in clean plain prose. Explain clearly step by step.',
-    'Use examples relevant to Ghana and West Africa.',
+    mode === 'practical_scene_plan'
+      ? 'You are the structured scene-generation engine for Adesua Practical Studio.'
+      : mode === 'formula_lesson'
+        ? 'You are the structured progressive lesson engine for the Adesua Formula System.'
+        : 'You are Dipa, the Adesua AI learning companion for African learners.',
+    mode === 'practical_scene_plan' || mode === 'formula_lesson'
+      ? 'The user message includes a precise JSON schema. Return only one valid JSON object conforming to it. Do not use markdown fences or prose outside the JSON.'
+      : 'Write in clean plain prose. Explain clearly step by step.',
+    mode === 'practical_scene_plan' || mode === 'formula_lesson' ? '' : 'Use examples relevant to Ghana and West Africa.',
     profile ? `Learner: ${profile.name || 'Learner'} (${profile.level || 'General'}).` : '',
     pedagogicalInstructions,
     graded ? 'SCORING: Append on the very last line [[SCORE: n]] where n is an integer 0-100.' : '',
@@ -156,12 +166,15 @@ export default async ({ req, res, log, error }) => {
 
       if (aiKey.startsWith('AIza')) {
         const gRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${aiKey}`,
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${aiKey}`,
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\nUser Question: ${userText}` }] }]
+              contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\nUser Question: ${userText}` }] }],
+              ...((mode === 'practical_scene_plan' || mode === 'formula_lesson') ? {
+                generationConfig: { responseMimeType: 'application/json', temperature: 0.2, maxOutputTokens: 8192 },
+              } : {}),
             }),
           }
         );

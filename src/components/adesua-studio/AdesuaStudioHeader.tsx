@@ -118,15 +118,16 @@ export const AdesuaStudioHeader: React.FC<AdesuaStudioHeaderProps> = ({
       </div>
 
       {/* 2. Middle Navigation: Horizontal Module Tabs (Aerial Control layout) */}
-      <nav className="hidden xl:flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5">
+      <nav className="hidden lg:flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 max-w-[50vw]">
         {MODULE_TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = tab.id === activeModuleId;
           return (
             <button
               key={tab.id}
+              type="button"
               onClick={() => onSelectModule(tab.id)}
-              className={`px-3 py-1.5 rounded-lg text-[11px] font-mono tracking-wider uppercase font-semibold transition-all flex items-center gap-1.5 shrink-0 ${
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-mono tracking-wider uppercase font-semibold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer ${
                 isActive
                   ? "bg-teal-950/60 text-teal-300 border border-teal-500/40 shadow-xs shadow-teal-900/30 font-bold"
                   : isLightMode
@@ -135,7 +136,7 @@ export const AdesuaStudioHeader: React.FC<AdesuaStudioHeaderProps> = ({
               }`}
             >
               <Icon className={`w-3.5 h-3.5 ${isActive ? "text-teal-400" : "text-stone-400"}`} />
-              <span>{tab.label}</span>
+              <span className="whitespace-nowrap">{tab.label}</span>
             </button>
           );
         })}
@@ -144,7 +145,7 @@ export const AdesuaStudioHeader: React.FC<AdesuaStudioHeaderProps> = ({
       {/* 3. Right Controls: Subject Selector, Tier Selector, Theme, Fullscreen Icon */}
       <div className="flex items-center gap-2 shrink-0">
         {/* Module Selector for smaller screens */}
-        <div className="xl:hidden">
+        <div className="lg:hidden">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button

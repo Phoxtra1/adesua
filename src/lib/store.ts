@@ -181,7 +181,13 @@ async function persistRecord(collection: string, entity: string, id: string, row
   }
 
   if (!saved) {
-    console.warn(`[Local-First Fallback] ${entity} (${id}) persisted to local store & cache. Remote notice:`, lastErr?.message || "Function or backend unavailable");
+    const message = lastErr?.message || "Function or backend unavailable";
+    console.warn(`[Local-First Fallback] ${entity} (${id}) persisted to local store & cache. Remote notice:`, message);
+    // A locally cached book is not visible to other learners. Do not report a
+    // successful publication when the authoritative shared record was not saved.
+    if (collection === "books") {
+      throw new Error(`Book saved locally but could not be published to the shared library: ${message}`);
+    }
   }
 }
 
@@ -938,19 +944,21 @@ function fromBook(b: Book): Row {
     cover_url: b.cover ?? null,
     file_path: b.fileName ?? null,
     external_url: b.externalUrl ?? null,
-    lessons: b.lessons ?? [],
+    lessons_json: JSON.stringify(b.lessons ?? []),
     dipa_notes: b.dipaNotes ?? null,
     custom_apply_solve: b.customApplySolve ?? null,
     custom_reflection: b.customReflection ?? null,
     custom_leadership_scenario: b.customLeadershipScenario ?? null,
     access: b.access,
     status: b.status,
-    versions: b.versions ?? [],
+    versions_json: JSON.stringify(b.versions ?? []),
+    created_at: b.createdAt ?? new Date().toISOString(),
+    updated_at: b.updatedAt ?? new Date().toISOString(),
   };
 
-  if (b.lessonSource) row.lesson_source = b.lessonSource;
-  if (b.sourceSections) row.source_sections = b.sourceSections;
-  if (b.manifest) row.manifest = b.manifest;
+  if (b.lessonSource) row.lesson_source_json = JSON.stringify(b.lessonSource);
+  if (b.sourceSections) row.source_sections_json = JSON.stringify(b.sourceSections);
+  if (b.manifest) row.manifest_json = JSON.stringify(b.manifest);
 
   return row;
 }
@@ -1646,11 +1654,11 @@ export const useApp = create<State>()((set, get) => ({
     } catch (e) { /* ignore */ }
 
     try {
-      /* supabase feedback */
+      /* Persist feedback through Appwrite only. */
     } catch (e) { /* ignore */ }
 
     try {
-      /* supabase notification */
+      /* Persist notifications through Appwrite only. */
     } catch (e) { /* ignore */ }
   },
 
@@ -1680,7 +1688,7 @@ export const useApp = create<State>()((set, get) => ({
     } catch (e) { /* ignore */ }
 
     try {
-      /* supabase update */
+      /* Update Appwrite record. */
     } catch (e) { /* ignore */ }
   },
 
@@ -1694,7 +1702,7 @@ export const useApp = create<State>()((set, get) => ({
     } catch (e) { /* ignore */ }
 
     try {
-      /* supabase delete */
+      /* Delete Appwrite record. */
     } catch (e) { /* ignore */ }
   },
   settings: {
@@ -1799,6 +1807,37 @@ export const useApp = create<State>()((set, get) => ({
           appwrite.listDocuments("profiles", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
         ]);
 
+        // Some self-hosted Appwrite projects reject public collection reads even
+        // when the privileged server bridge can read the same collection. Retry
+        // the catalog read through that bridge if the direct client returns no
+        // books, so a permissions mismatch cannot silently render an empty shelf.
+        let booksReadResult = appwriteBooksRes;
+        if (!appwriteBooksRes?.error && (appwriteBooksRes?.documents ?? []).length === 0) {
+          try {
+            const bridgeResult = await callAdminFn<{ documents?: Row[] }>("appwrite-admin", {
+              action: "list_documents",
+              collection: "books",
+            });
+            if (Array.isArray(bridgeResult?.documents) && bridgeResult.documents.length > 0) {
+              booksReadResult = { documents: bridgeResult.documents };
+            }
+          } catch (bridgeError) {
+            console.warn("Privileged book catalog fallback failed:", bridgeError);
+          }
+        } else if (appwriteBooksRes?.error) {
+          try {
+            const bridgeResult = await callAdminFn<{ documents?: Row[] }>("appwrite-admin", {
+              action: "list_documents",
+              collection: "books",
+            });
+            if (Array.isArray(bridgeResult?.documents)) {
+              booksReadResult = { documents: bridgeResult.documents };
+            }
+          } catch (bridgeError) {
+            console.warn("Privileged book catalog fallback failed:", bridgeError);
+          }
+        }
+
         const prefs = readPrefs();
         const s = (appwriteSettingsRes?.documents?.[0] as any) ?? null;
         const isEditingAdmin = typeof window !== "undefined" && window.location?.pathname?.startsWith("/admin");
@@ -1821,13 +1860,13 @@ export const useApp = create<State>()((set, get) => ({
         const localSchols = readLocalScholarships();
         const localInsts = readLocalInstitutions();
 
-        const apBooksMapped = apDocsMapped(appwriteBooksRes, toBook, prev.books);
+        const apBooksMapped = apDocsMapped(booksReadResult, toBook, prev.books);
         const apCareersMapped = apDocsMapped(appwriteCareersRes, toCareer, prev.careers);
         const apOppsMapped = apDocsMapped(appwriteOppsRes, toOpportunity, prev.opportunities);
         const apScholsMapped = apDocsMapped(appwriteScholsRes, toScholarship, prev.scholarships);
         const apInstsMapped = apDocsMapped(appwriteInstsRes, toSchool, prev.institutions);
 
-        const mergedBooks = (appwriteBooksRes?.error ? prev.books : mergeByDocId(apBooksMapped, localBooks)).filter((item) => item?.id && !deletedIds.has(item.id));
+        const mergedBooks = (booksReadResult?.error ? prev.books : mergeByDocId(apBooksMapped, localBooks)).filter((item) => item?.id && !deletedIds.has(item.id));
         const mergedCareers = (appwriteCareersRes?.error ? prev.careers : mergeByDocId(apCareersMapped, localCareers)).filter((item) => item?.id && !deletedIds.has(item.id));
         const rawOpps = (appwriteOppsRes?.error ? prev.opportunities : mergeByDocId(apOppsMapped, localOpps)).filter((item) => item?.id && !deletedIds.has(item.id));
         const rawSchols = (appwriteScholsRes?.error ? prev.scholarships : mergeByDocId(apScholsMapped, localSchols)).filter((item) => item?.id && !deletedIds.has(item.id));
@@ -2028,8 +2067,23 @@ export const useApp = create<State>()((set, get) => ({
         return !Number.isNaN(created) && created >= weekAgo;
       }).length;
 
-      const resolvedBooks = booksRes.documents
-        ? booksRes.documents.map(toBook).filter((b) => !deletedIds.has(b.id))
+      let booksReadDocs = booksRes.documents;
+      if (!booksReadDocs || booksRes.error || booksReadDocs.length === 0) {
+        try {
+          const bridgeResult = await callAdminFn<{ documents?: Row[] }>("appwrite-admin", {
+            action: "list_documents",
+            collection: "books",
+          });
+          if (Array.isArray(bridgeResult?.documents) && bridgeResult.documents.length > 0) {
+            booksReadDocs = bridgeResult.documents;
+          }
+        } catch (bridgeError) {
+          console.warn("Privileged book catalog admin fallback failed:", bridgeError);
+        }
+      }
+
+      const resolvedBooks = booksReadDocs
+        ? booksReadDocs.map(toBook).filter((b) => !deletedIds.has(b.id))
         : snapNow.books;
       const totalBooks = resolvedBooks.length;
       const publishedCount = (list: any[] | undefined) =>
@@ -2510,6 +2564,36 @@ export const useApp = create<State>()((set, get) => ({
       useDipaVoice.getState().stop();
     } catch (e) { /* ignore */ }
 
+    // A locally cached PIN can validate while the browser has no Appwrite
+    // session. Re-establish the real Appwrite identity session after successful
+    // online sign-in so storage operations and JWT-protected admin uploads work.
+    // Failure here does not invalidate the existing offline/local login path.
+    if (verified && !isOffline) {
+      try {
+        const currentAccount = await account.get();
+        const expectedEmails = new Set([foundUser.email, derivedEmail].filter(Boolean));
+        if (!expectedEmails.has(currentAccount.email)) {
+          await account.deleteSession("current").catch(() => {});
+          throw new Error("Existing Appwrite session belongs to another account.");
+        }
+      } catch {
+        const email = foundUser.email || derivedEmail;
+        let sessionCreated = false;
+        for (const password of [`PIN_${pin}`, pin]) {
+          try {
+            await account.createEmailPasswordSession(email, password);
+            sessionCreated = true;
+            break;
+          } catch {
+            // Try the legacy PIN format next.
+          }
+        }
+        if (!sessionCreated) {
+          console.warn("Appwrite identity session could not be restored during sign-in.");
+        }
+      }
+    }
+
     const userId = foundUser.id;
     const nextUsers = mergeUsers([{ ...foundUser, online: true }], get().users);
     writeLastUserId(userId);
@@ -2854,7 +2938,7 @@ export const useApp = create<State>()((set, get) => ({
       console.warn("Appwrite user deletion error:", e);
     }
 
-    // 3. Delete from Supabase profiles table
+    // 3. Delete the profile document from Appwrite
     try {
       if (targetUser?.id) {
         /* delete profile */
@@ -3011,11 +3095,9 @@ export const useApp = create<State>()((set, get) => ({
       : [b, ...current];
     set({ books: nextBooks });
     writeCache({ ...readCache(), books: nextBooks });
-    try {
-      await persistRecord("books", "book", b.id, fromBook(b));
-    } catch (e: any) {
-      console.warn("Remote book persist notice:", e?.message || String(e));
-    }
+    // Let the admin form report remote persistence failures. Local state/cache
+    // remains available for recovery, but must not be mistaken for publication.
+    await persistRecord("books", "book", b.id, fromBook(b));
   },
   removeBook: async (id) => {
     recordDeletedId(id);
