@@ -25,6 +25,7 @@ import {
   Sun,
   Moon,
   Search,
+  Calculator,
 } from "lucide-react";
 import {
   DISCIPLINE_CATALOG,
@@ -69,7 +70,7 @@ const MODULE_TABS: { id: ConsoleModuleId; label: string; icon: any }[] = [
   { id: "electrician", label: "ELECTRICIAN", icon: Zap },
   { id: "geography", label: "GEOGRAPHY", icon: Mountain },
   { id: "history", label: "HISTORY", icon: BookOpenCheck },
-  { id: "universal", label: "DYNAMIC AI", icon: Sparkles },
+  { id: "universal", label: "UNIVERSAL LAB", icon: Sparkles },
 ];
 
 export const AdesuaStudioHeader: React.FC<AdesuaStudioHeaderProps> = ({
@@ -99,7 +100,7 @@ export const AdesuaStudioHeader: React.FC<AdesuaStudioHeaderProps> = ({
           : "bg-[#0B0D14] border-stone-800/80 text-stone-100"
       }`}
     >
-      {/* 1. Left Branding: Adesua Practical Studio (Aerial Control style) */}
+      {/* 1. Left Branding: Practical Studio and Formula System */}
       <div className="flex items-center gap-2.5 shrink-0">
         <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-purple-600 via-indigo-600 to-teal-500 flex items-center justify-center text-white shadow-md shadow-purple-900/20">
           <Sparkles className="w-4 h-4 text-teal-200" />
@@ -107,11 +108,11 @@ export const AdesuaStudioHeader: React.FC<AdesuaStudioHeaderProps> = ({
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xs sm:text-sm font-extrabold tracking-wider uppercase text-white font-mono">
-              Adesua Practical Studio
+              Practical Studio and Formula System
             </h1>
           </div>
           <p className="text-[10px] font-mono tracking-tight text-stone-400">
-            UNIVERSAL PRACTICAL CONSOLE · MULTI-DISCIPLINARY AI LAB
+            PRACTICAL WORKSPACE &amp; FORMULA SYSTEM · MULTI-DISCIPLINARY LAB
           </p>
         </div>
       </div>
@@ -265,6 +266,20 @@ export const AdesuaStudioHeader: React.FC<AdesuaStudioHeaderProps> = ({
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
+
+        {/* Direct Link to Formula System */}
+        <a
+          href="/formulas"
+          title="Switch to Formula System"
+          className={`h-8 px-2.5 rounded-lg border text-xs font-mono font-semibold flex items-center gap-1.5 transition-colors ${
+            isLightMode
+              ? "bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100"
+              : "bg-purple-950/40 border-purple-500/30 text-purple-300 hover:bg-purple-900/40"
+          }`}
+        >
+          <Calculator className="w-3.5 h-3.5 text-purple-400" />
+          <span className="hidden sm:inline">Formula System</span>
+        </a>
 
         {/* Theme Toggle Button */}
         {onToggleLightMode && (

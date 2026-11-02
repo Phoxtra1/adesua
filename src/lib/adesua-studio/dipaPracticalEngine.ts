@@ -44,6 +44,16 @@ export interface InteractiveSlotItem {
   angle?: number;
 }
 
+export interface PracticalDemoStep {
+  stepNumber: number;
+  title: string;
+  operation: string;
+  visualAction: string;
+  narration: string;
+  measurement?: string;
+  highlightPartId?: string;
+}
+
 export interface LabeledVisualObject {
   title: string;
   type: "geometry" | "archaeology" | "circuit" | "chemistry" | "hardware" | "agronomy" | "pie_chart" | "site_plan" | "photo" | "generic";
@@ -73,6 +83,10 @@ export interface DipaPracticalSolution {
   interactiveState?: Record<string, any>;
   attachedImageUrl?: string;
   clarificationQuestion?: string;
+  // Progressive demonstration & learner practice
+  demonstrationSteps?: PracticalDemoStep[];
+  learnerChecklist?: string[];
+  practicalPrinciples?: string[];
 }
 
 /**
@@ -84,7 +98,7 @@ export interface DipaPracticalSolution {
  * 4. Supports photo and camera uploads for technical diagnostics with overlaid component annotations.
  * 5. Restores coding terminal execution across 9 languages.
  */
-export async function solvePracticalTaskWithDipa(
+async function internalSolvePracticalTaskWithDipa(
   inputQuery: string,
   stage: EducationLevel,
   attachedImage?: string
@@ -1108,4 +1122,409 @@ export async function solvePracticalTaskWithDipa(
     slots: universalSlots,
     interactiveState: { calibrated: true, running: false }
   };
+}
+
+/**
+ * Universal Practical Intelligence Entry Point
+ * Synthesizes comprehensive practical learning experiences dynamically with
+ * progressive demonstration steps, learner practice checklists, and audio narration.
+ */
+export async function solvePracticalTaskWithDipa(
+  inputQuery: string,
+  stage: EducationLevel,
+  attachedImage?: string
+): Promise<DipaPracticalSolution> {
+  const sol = await internalSolvePracticalTaskWithDipa(inputQuery, stage, attachedImage);
+  sol.demonstrationSteps = ensureDemonstrationSteps(sol);
+  if (!sol.learnerChecklist || sol.learnerChecklist.length === 0) {
+    sol.learnerChecklist = [
+      "Assemble and position all required components into their target slots.",
+      "Calibrate apparatus zero-point and verify connection tolerances.",
+      "Perform hands-on operation and record empirical observations.",
+      "Verify completed practical results against curriculum standards."
+    ];
+  }
+  if (!sol.practicalPrinciples || sol.practicalPrinciples.length === 0) {
+    sol.practicalPrinciples = [
+      "Maintain systematic calibration and align all components according to tolerance specifications.",
+      "Observe conservation principles and statutory/safety guidelines throughout the procedure.",
+      "Verify empirical outputs against mathematical and physical models before final sign-off."
+    ];
+  }
+  return sol;
+}
+
+/**
+ * Generates progressive demonstration steps for any practical solution.
+ * Shows operations step by step as they happen, accompanied by spoken audio narration.
+ */
+export function ensureDemonstrationSteps(sol: DipaPracticalSolution): PracticalDemoStep[] {
+  if (sol.demonstrationSteps && sol.demonstrationSteps.length > 0) {
+    return sol.demonstrationSteps;
+  }
+
+  const { taskType, query } = sol;
+
+  if (taskType === "bearing") {
+    return [
+      {
+        stepNumber: 1,
+        title: "Establish Benchmark Station A and True North Meridian",
+        operation: "Draw True North vertical datum line at 000° from observation point",
+        visualAction: "Plot Station A coordinate origin and extend vertical North axis with red arrow",
+        narration: "First, we establish our fixed observation post, Station A, and draw the True North reference line pointing upwards at zero degrees.",
+        measurement: "Datum: 000° True North",
+        highlightPartId: "slot-station-a"
+      },
+      {
+        stepNumber: 2,
+        title: "Center 360° Circular Protractor on Station A",
+        operation: "Align protractor zero-degree index with North meridian line",
+        visualAction: "Overlay calibrated circular angle guide centered on Station A",
+        narration: "Next, we position our protractor directly over Station A, making sure its zero-degree mark aligns perfectly with True North.",
+        measurement: "Origin: (x=160, y=140)"
+      },
+      {
+        stepNumber: 3,
+        title: "Measure Clockwise Azimuth Angle to Desired Heading",
+        operation: "Sweep clockwise rotation angle from 000° to target azimuth",
+        visualAction: "Render illuminated radial sector sweeping clockwise from North to 054°",
+        narration: "We sweep clockwise from True North to our desired bearing of 054 degrees. In surveying and navigation, bearings are always measured clockwise from North.",
+        measurement: "Forward Bearing = 054°",
+        highlightPartId: "part-ray-vector"
+      },
+      {
+        stepNumber: 4,
+        title: "Plot Target Station B along Azimuth Ray",
+        operation: "Draw displacement vector terminating at Destination Station B",
+        visualAction: "Draw vector ray of designated length and mark Station B destination",
+        narration: "Now we draw the displacement vector ray along the 054 degree azimuth to locate Station B.",
+        measurement: "Vector Heading: 054°, Distance: 100m",
+        highlightPartId: "part-station-b"
+      },
+      {
+        stepNumber: 5,
+        title: "Calculate and Verify Reverse Heading (Back Bearing)",
+        operation: "Apply Back Bearing theorem: When forward bearing θ < 180°, add 180°",
+        visualAction: "Draw local North line at Station B and reverse angular arc of 234° back to Station A",
+        narration: "To determine the direction from Station B back to Station A, we compute the back bearing. Since 054 degrees is less than 180 degrees, we add 180 degrees: 054 plus 180 equals 234 degrees.",
+        measurement: "Back Bearing = 054° + 180° = 234°"
+      }
+    ];
+  }
+
+  if (taskType === "pie_chart") {
+    return [
+      {
+        stepNumber: 1,
+        title: "Calculate Total Dataset Sum and Degree Multiplier",
+        operation: "Sum all category frequencies and verify total equals 100% (360°)",
+        visualAction: "Render circular outline guideline and raw data table",
+        narration: "We begin by calculating the total sum of all values. A complete circle comprises 360 degrees, so each percentage point equals 3.6 degrees.",
+        measurement: "Total: 100% = 360°"
+      },
+      {
+        stepNumber: 2,
+        title: "Compute and Plot Primary Sector (Agriculture 35%)",
+        operation: "Calculate 35% × 3.6° = 126° and plot initial sector from baseline radius",
+        visualAction: "Draw horizontal baseline radius and sweep 126° emerald sector",
+        narration: "We calculate the first sector: 35 percent multiplied by 3.6 degrees gives 126 degrees. We sweep this sector clockwise from our initial baseline radius.",
+        measurement: "Agriculture: 126° (35%)",
+        highlightPartId: "part-pie-agri"
+      },
+      {
+        stepNumber: 3,
+        title: "Plot Adjacent Industry Sector (25%)",
+        operation: "Calculate 25% × 3.6° = 90° from the previous sector boundary",
+        visualAction: "Render 90° sky-blue sector adjacent to agriculture sector",
+        narration: "From the edge of the first sector, we construct the next sector for Industry: 25 percent equals 90 degrees.",
+        measurement: "Industry: 90° (25%)",
+        highlightPartId: "part-pie-ind"
+      },
+      {
+        stepNumber: 4,
+        title: "Plot Services and Trade Sectors",
+        operation: "Plot remaining 20% (72°) and 20% (72°) sectors",
+        visualAction: "Render purple and amber sectors completing the circular disc",
+        narration: "We plot the Services and Trade sectors at 72 degrees each, fitting seamlessly into the circle.",
+        measurement: "Services & Trade: 72° each"
+      },
+      {
+        stepNumber: 5,
+        title: "Verify Complete 360° Circular Closure and Apply Labels",
+        operation: "Verify 126° + 90° + 72° + 72° = 360° and display titles and percentages",
+        visualAction: "Add percentage callouts and category legend",
+        narration: "Finally, we verify that all four sectors sum exactly to 360 degrees with no overlap or gaps, and we apply clear category labels.",
+        measurement: "Sum: 360° Verified"
+      }
+    ];
+  }
+
+  if (taskType === "chemistry_titration") {
+    return [
+      {
+        stepNumber: 1,
+        title: "Pipette 25.0 mL Acid Analyte into Erlenmeyer Flask",
+        operation: "Transfer precisely measured acid and add 2 drops phenolphthalein indicator",
+        visualAction: "Conical flask rendered with clear liquid on magnetic stir plate",
+        narration: "First, we pipette exactly 25.0 mL of our hydrochloric acid solution into a clean conical flask and add two drops of phenolphthalein indicator, which remains colorless in acidic medium.",
+        measurement: "Volume = 25.0 mL, Initial pH = 1.0"
+      },
+      {
+        stepNumber: 2,
+        title: "Fill and Zero the 50 mL Glass Burette with Titrant",
+        operation: "Fill burette with 0.100 M NaOH standard solution and eliminate air bubbles",
+        visualAction: "Calibrated burette rendered above flask, fluid level aligned with 0.00 mL line",
+        narration: "Next, we fill the 50 mL burette with standard sodium hydroxide solution, checking that the burette tip is free of air bubbles and aligning the bottom of the meniscus with the zero mark.",
+        measurement: "Burette Meniscus: 0.00 mL"
+      },
+      {
+        stepNumber: 3,
+        title: "Dispense Titrant with Continuous Swirling",
+        operation: "Open burette stopcock valve to deliver sodium hydroxide into analyte",
+        visualAction: "Droplets fall into flask with transient pink clouds dissipating upon mixing",
+        narration: "We open the stopcock to dispense titrant while continuously swirling the flask. Notice transient pink clouds appearing where base enters, but dissolving rapidly as acid neutralizes it.",
+        measurement: "Dispensed: 18.0 mL, pH: 2.8"
+      },
+      {
+        stepNumber: 4,
+        title: "Approach Equivalence Drop-by-Drop to Pale Pink Endpoint",
+        operation: "Slow to single drops until a permanent faint pink tint persists for 30 seconds",
+        visualAction: "Solution turns to uniform permanent faint pink color",
+        narration: "As we near equivalence, we add titrant drop by drop. A single final drop turns the entire solution to a permanent faint pink tint that persists for at least 30 seconds, signaling neutralization.",
+        measurement: "Endpoint V = 25.0 mL, pH = 7.0"
+      },
+      {
+        stepNumber: 5,
+        title: "Calculate Unknown Concentration via Stoichiometric Equivalence",
+        operation: "Apply C_a × V_a = C_b × V_b calculation to determine unknown molarity",
+        visualAction: "Display balanced stoichiometric formula and calculated analyte molarity",
+        narration: "Using the molar relationship C_a times V_a equals C_b times V_b, we divide the base moles by acid volume to find the exact concentration of 0.100 moles per litre.",
+        measurement: "C_a = 0.100 mol/L"
+      }
+    ];
+  }
+
+  if (taskType === "engine_assembly") {
+    return [
+      {
+        stepNumber: 1,
+        title: "Mount Engine Cylinder Block and Inspect Main Journals",
+        operation: "Position cast iron cylinder block and clean all bearing saddles",
+        visualAction: "Cylinder block positioned on engine stand with 4 cylinder sleeves visible",
+        narration: "We begin by mounting the clean cylinder block on the engine assembly stand and inspecting the crankshaft bearing saddles.",
+        measurement: "Bore: 85 mm, 4 In-line Cylinders"
+      },
+      {
+        stepNumber: 2,
+        title: "Install Crankshaft and Torque Main Bearing Caps",
+        operation: "Lubricate journal bearings, position crankshaft, and torque main bolts to 75 Nm",
+        visualAction: "Forged crankshaft seated in block with lower bearing caps torqued",
+        narration: "We coat the main bearings with assembly lubricant, seat the forged crankshaft, and torque the main bearing caps to 75 Newton meters.",
+        measurement: "Torque: 75 Nm"
+      },
+      {
+        stepNumber: 3,
+        title: "Stagger Piston Rings and Insert Piston-Rod Assemblies",
+        operation: "Stagger ring gaps 120° apart; compress rings and slide into cylinder bores",
+        visualAction: "Pistons and connecting rods inserted down cylinder bores",
+        narration: "Piston ring gaps must be staggered 120 degrees apart to prevent combustion gas blow-by. We compress the rings and carefully guide each piston down its cylinder bore.",
+        measurement: "Gap Stagger: 120°"
+      },
+      {
+        stepNumber: 4,
+        title: "Mate Connecting Rods to Crankshaft Throws",
+        operation: "Attach connecting rod caps and torque rod bolts to 50 Nm",
+        visualAction: "Connecting rod lower journals bolted to crankshaft offset throws",
+        narration: "Each connecting rod is coupled to its corresponding crankshaft journal and torqued to 50 Newton meters.",
+        measurement: "Torque: 50 Nm"
+      },
+      {
+        stepNumber: 5,
+        title: "Mount Cylinder Head, Camshaft, and Valvetrain",
+        operation: "Install cylinder head gasket, overhead camshaft, and spring-loaded poppet valves",
+        visualAction: "Overhead camshaft and valves positioned above combustion chamber",
+        narration: "We fit the cylinder head gasket, install the overhead camshaft, and seat the intake and exhaust valves, aligning the timing belt at Top Dead Center.",
+        measurement: "Timing: TDC Aligned"
+      },
+      {
+        stepNumber: 6,
+        title: "Verify Four-Stroke Otto Combustion Cycle",
+        operation: "Cycle engine through Intake, Compression, Power, and Exhaust strokes",
+        visualAction: "Animated strokes showing reciprocating piston, valve actuation, and spark ignition",
+        narration: "Finally, we rotate the engine through all four strokes: Intake draws air and fuel, Compression pressurizes the mixture, Power fires the spark plug driving the piston down, and Exhaust expels burnt gases.",
+        measurement: "Displacement: 1,997 cc (2.0 L)"
+      }
+    ];
+  }
+
+  if (taskType === "building_site_plan") {
+    return [
+      {
+        stepNumber: 1,
+        title: "Delineate Cadastral Boundary Dimensions",
+        operation: "Survey and plot 30.0m frontage by 20.0m depth property boundary",
+        visualAction: "Plot perimeter rectangle of 30m x 20m rendered with dimension callouts",
+        narration: "First, we survey and lay out the legal property boundary: 30 metres frontage by 20 metres depth, giving a total plot area of 600 square metres.",
+        measurement: "Plot Area: 600 m² (30m × 20m)"
+      },
+      {
+        stepNumber: 2,
+        title: "Establish Mandatory Statutory 3.0m Boundary Setbacks",
+        operation: "Offset 3.0m setback perimeter inside all plot boundaries",
+        visualAction: "Dotted amber boundary offset 3.0m inside plot perimeter",
+        narration: "According to municipal building regulations, we establish a mandatory 3.0-metre setback on all boundaries. This creates a permissible building envelope of 336 square metres.",
+        measurement: "Permissible Envelope: 24m × 14m = 336 m²"
+      },
+      {
+        stepNumber: 3,
+        title: "Position Residential Building Footprint Within Envelope",
+        operation: "Place 15.0m × 10.0m structure observing all setback clearances",
+        visualAction: "Green building footprint positioned centrally inside the amber setback line",
+        narration: "We position our proposed 15 by 10 metre residential dwelling strictly within the permissible envelope, maintaining at least 3 metres clearance from every property boundary.",
+        measurement: "Footprint = 150 m², Plot Coverage = 25%"
+      },
+      {
+        stepNumber: 4,
+        title: "Align Driveway Access and Cartographic North Orientation",
+        operation: "Plot 6.0m vehicular ingress from public road and True North cartographic arrow",
+        visualAction: "Driveway access road rendered at bottom and red North arrow rendered at top right",
+        narration: "Finally, we orient the site plan with a True North arrow and connect a 6-metre paved driveway to the public access road.",
+        measurement: "Access: 6.0m Roadway, Orientation: 000° North"
+      }
+    ];
+  }
+
+  // Generic dynamic fallback for any other experiment or construction
+  const steps = sol.stepByStepSolution || [];
+  return [
+    {
+      stepNumber: 1,
+      title: "Equipment Inspection & Baseline Zero-Point Calibration",
+      operation: steps[0] || `Inspect apparatus and calibrate baseline parameters for "${query}".`,
+      visualAction: "Render structural apparatus framework and baseline instruments",
+      narration: `We begin by inspecting our apparatus, verifying safety protocols, and setting our baseline reference point for ${query}.`,
+      measurement: "Zero-Point Calibrated"
+    },
+    {
+      stepNumber: 2,
+      title: "Assembly & Primary Component Interconnection",
+      operation: steps[1] || "Mount core operational specimens and connect signal or material feeds.",
+      visualAction: "Seat primary components and establish structural or electrical connections",
+      narration: "Next, we mount the core operational components, making sure all connections and mounting fixtures are secure.",
+      measurement: "Assembly Integrity: 100%"
+    },
+    {
+      stepNumber: 3,
+      title: "Stimulus Application & Controlled Operation",
+      operation: steps[2] || "Apply controlled input and observe system response.",
+      visualAction: "Activate operational cycle and display dynamic response indicators",
+      narration: "We apply our controlled stimulus and monitor the system response in real time as the operation proceeds.",
+      measurement: "Active Operational State"
+    },
+    {
+      stepNumber: 4,
+      title: "Empirical Telemetry Capture & Precision Measurement",
+      operation: steps[3] || "Record experimental measurements and telemetry data.",
+      visualAction: "Display digital telemetry readings and measurement parameter readouts",
+      narration: "We capture high-precision empirical measurements and compare our observed telemetry against theoretical standards.",
+      measurement: sol.formulaWorking ? sol.formulaWorking.split("\n")[0] : "Empirical Telemetry OK"
+    },
+    {
+      stepNumber: 5,
+      title: "Verification & Principle Validation",
+      operation: steps[4] || "Validate results against standard curriculum benchmarks and secure apparatus.",
+      visualAction: "Display verification seal and final summary conclusions",
+      narration: "Finally, we verify that the observed findings conform to the underlying scientific principles, and we document our experimental conclusions.",
+      measurement: "Verification: Complete"
+    }
+  ];
+}
+
+/**
+ * Context-aware learner assistance for questions asked during practical activities.
+ * Connects to Dipa behind the scenes to provide instant, specific guidance.
+ */
+export async function answerPracticalQuestion(
+  solution: DipaPracticalSolution,
+  userQuestion: string,
+  context?: { activeStep?: number; placedPartsCount?: number; totalPartsCount?: number }
+): Promise<string> {
+  const q = userQuestion.trim();
+  if (!q) return "Please ask a question about this practical activity, experiment, or procedure.";
+
+  // 1. Try Dipa chat client
+  try {
+    const isTest = (typeof process !== "undefined" && process.env?.NODE_ENV === "test") || (typeof import.meta !== "undefined" && (import.meta as any).env?.MODE === "test");
+    if (!isTest) {
+      const askPromise = askDipa({
+        messages: [
+          {
+            role: "system",
+            content: `You are Dipa, providing context-aware guidance inside the Adesua Practical Studio.
+Active Practical: "${solution.summary}"
+Discipline: ${solution.matchedDiscipline}
+Task Type: ${solution.taskType}
+Stage: ${solution.educationalStageNote}
+Active Demonstration Step: Step ${((context?.activeStep ?? 0) + 1)}
+Parts Status: ${context?.placedPartsCount ?? 0}/${context?.totalPartsCount ?? (solution.parts?.length || 0)} placed.
+Write concise, accurate, and practically instructive responses. Explain the scientific, mathematical, or vocational rationale clearly.`
+          },
+          {
+            role: "user",
+            content: q
+          }
+        ],
+        activity_topic: solution.summary,
+        activity_type: solution.taskType,
+        prompt: q,
+      });
+
+      const timeoutPromise = new Promise<{ reply: string }>((_, reject) =>
+        setTimeout(() => reject(new Error("askDipa practical timeout")), 2000)
+      );
+
+      const res = await Promise.race([askPromise, timeoutPromise]);
+
+      if (res?.reply && res.reply.trim()) {
+        return res.reply.trim();
+      }
+    }
+  } catch (err) {
+    console.warn("[Practical Intelligence] askDipa request notice:", err);
+  }
+
+  // 2. Offline contextual intelligence
+  const qLower = q.toLowerCase();
+
+  if (qLower.includes("why") && (qLower.includes("ground") || qLower.includes("earth"))) {
+    return "Earthing or connecting ground first provides a zero-volt potential reference plane and dissipates static charges, protecting sensitive electronic components from electrostatic discharge (ESD) and preventing electrical shock.";
+  }
+
+  if (qLower.includes("back bearing") || (qLower.includes("reverse") && qLower.includes("bearing"))) {
+    return `In navigation and surveying, the back bearing is the reverse angle from destination to origin. If your forward bearing is θ < 180°, Back Bearing = θ + 180°. If forward bearing is θ ≥ 180°, Back Bearing = θ - 180°. For 054°, Back Bearing = 054° + 180° = 234°.`;
+  }
+
+  if (qLower.includes("ring") || qLower.includes("stagger") || qLower.includes("piston")) {
+    return "Piston ring gaps are staggered 120° apart around the piston circumference to prevent combustion blow-by gases and engine oil from escaping into the crankcase through aligned gaps.";
+  }
+
+  if (qLower.includes("setback") || qLower.includes("boundary") || qLower.includes("statutory")) {
+    return "Statutory 3.0m building setbacks are required by town planning codes to ensure fire separation distances between buildings, allow vehicular and pedestrian emergency access, provide natural light and ventilation, and maintain room for underground municipal utilities.";
+  }
+
+  if (qLower.includes("indicator") || qLower.includes("phenolphthalein") || qLower.includes("color") || qLower.includes("colour")) {
+    return "Phenolphthalein is an acid-base indicator with a pH transition range between 8.2 and 10.0. It is colorless in acidic solutions and turns pale pink at the exact equivalence endpoint where the acid has been completely neutralized by base.";
+  }
+
+  if (qLower.includes("step") || qLower.includes("next") || qLower.includes("how to") || qLower.includes("what should i do")) {
+    const steps = solution.stepByStepSolution || [];
+    return `For this activity (${solution.summary}), here is the recommended sequence:\n${steps.slice(0, 4).join("\n")}`;
+  }
+
+  if (qLower.includes("formula") || qLower.includes("calculate") || qLower.includes("equation")) {
+    return `Governing relationship for this practical:\n${solution.formulaWorking || "Refer to the formula working panel in the telemetry sidebar."}`;
+  }
+
+  return `Regarding "${q}" in ${solution.summary}: The primary principle is to maintain systematic calibration, follow proper assembly sequence, and verify each measurement against standard tolerances (${solution.formulaWorking ? solution.formulaWorking.split("\n")[0] : "as detailed in the steps"}).`;
 }

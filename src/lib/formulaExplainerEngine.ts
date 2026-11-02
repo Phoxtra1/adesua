@@ -7,6 +7,7 @@ import type {
   QuestionDifficulty,
 } from "./formulaData";
 import { FORMULAS_DATA } from "./formulaData";
+import { askDipa } from "@/services/dipaChatService";
 
 export interface FollowUpMessage {
   id: string;
@@ -1167,7 +1168,745 @@ export function interpretFormulaQuery(
     };
   }
 
-  // I. Generic user equation: e.g. Y = 3*X + 2 or custom user relationship
+  // I. Economics: Price Elasticity of Demand (PED)
+  if (
+    q.includes("elasticity") ||
+    q.includes("ped") ||
+    (q.includes("demand") && q.includes("price") && (q.includes("change") || q.includes("percent")))
+  ) {
+    const nums = extractNumbersFromText(query);
+    const p1 = nums.length > 0 ? nums[0] : 10;
+    const p2 = nums.length > 1 ? nums[1] : 12;
+    const q1 = nums.length > 2 ? nums[2] : 100;
+    const q2 = nums.length > 3 ? nums[3] : 80;
+
+    return {
+      id: "price-elasticity-demand",
+      title: "Price Elasticity of Demand (PED)",
+      category: "Economics",
+      subject: "Economics",
+      level: context?.level || "SHS",
+      topic: "Microeconomics & Market Equilibrium",
+      summary: "Measures the responsiveness of quantity demanded of a good to a percentage change in its selling price.",
+      formulaDisplay: "PED = (%ΔQ_d) / (%ΔP) = [(Q₂ - Q₁) / Q₁] ÷ [(P₂ - P₁) / P₁]",
+      formulaLatex: "\\text{PED} = \\frac{\\%\\Delta Q_d}{\\%\\Delta P} = \\frac{(Q_2 - Q_1)/Q_1}{(P_2 - P_1)/P_1}",
+      description:
+        "Price elasticity quantifies how consumer demand shifts when price changes. |PED| > 1 indicates elastic demand; |PED| < 1 indicates inelastic demand; |PED| = 1 indicates unitary elasticity.",
+      derivation:
+        "Percentage change in quantity is %ΔQ = ((Q₂ - Q₁) / Q₁) × 100%. Percentage change in price is %ΔP = ((P₂ - P₁) / P₁) × 100%. Dividing %ΔQ by %ΔP cancels the 100 multiplier, yielding: PED = ((Q₂ - Q₁) · P₁) / ((P₂ - P₁) · Q₁). By the Law of Demand, price and quantity move inversely, so PED is typically negative, but economists often evaluate its absolute magnitude |PED|.",
+      historicalOrigin:
+        "Formally defined and popularized by British economist Alfred Marshall in his seminal treatise 'Principles of Economics' (1890).",
+      appropriateApplications: [
+        "Business pricing strategies and revenue maximization decisions.",
+        "Government taxation policy (taxing inelastic goods to generate steady public revenue).",
+        "International trade import/export exchange rate sensitivity (Marshall-Lerner condition).",
+      ],
+      limitations: [
+        "Point elasticity versus arc elasticity: Large price changes require midpoint formula.",
+        "Assumes ceteris paribus (all other factors, such as consumer incomes and substitute prices, remain constant).",
+      ],
+      solvableVariables: [
+        { symbol: "PED", name: "Price Elasticity of Demand", unit: "ratio" },
+        { symbol: "P1", name: "Initial Price", unit: "currency" },
+        { symbol: "P2", name: "New Price", unit: "currency" },
+        { symbol: "Q1", name: "Initial Quantity", unit: "units" },
+        { symbol: "Q2", name: "New Quantity", unit: "units" },
+      ],
+      meaningOfSymbols: [
+        { symbol: "PED", meaning: "Price Elasticity of Demand coefficient", unit: "dimensionless" },
+        { symbol: "P₁", meaning: "Original selling price", unit: "GHS / $" },
+        { symbol: "P₂", meaning: "New modified selling price", unit: "GHS / $" },
+        { symbol: "Q₁", meaning: "Original quantity demanded", unit: "units" },
+        { symbol: "Q₂", meaning: "New quantity demanded", unit: "units" },
+      ],
+      units: "Dimensionless ratio. Prices in currency units, quantities in count/volume units.",
+      whenToUse: [
+        "When analyzing whether raising a price will increase or reduce total business revenue.",
+        "When examining luxury versus necessity goods in economics examinations.",
+      ],
+      stepByStepGuide: [
+        "1. Calculate change in quantity: ΔQ = Q₂ - Q₁ and %ΔQ = ΔQ / Q₁.",
+        "2. Calculate change in price: ΔP = P₂ - P₁ and %ΔP = ΔP / P₁.",
+        "3. Divide %ΔQ by %ΔP to obtain PED.",
+        "4. Interpret elasticity: |PED| > 1 is Elastic; |PED| < 1 is Inelastic.",
+      ],
+      variables: [
+        { symbol: "P1", name: "Initial Price (P1)", unit: "GHS", defaultValue: p1 },
+        { symbol: "P2", name: "New Price (P2)", unit: "GHS", defaultValue: p2 },
+        { symbol: "Q1", name: "Initial Quantity (Q1)", unit: "units", defaultValue: q1 },
+        { symbol: "Q2", name: "New Quantity (Q2)", unit: "units", defaultValue: q2 },
+      ],
+      targetVariable: "PED",
+      calculate: (inputs: Record<string, number>) => {
+        const P1 = inputs.P1 ?? 10;
+        const P2 = inputs.P2 ?? 12;
+        const Q1 = inputs.Q1 ?? 100;
+        const Q2 = inputs.Q2 ?? 80;
+
+        if (P1 <= 0 || Q1 <= 0) {
+          return { result: 0, unit: "ratio", steps: ["Error: Initial price and quantity must be positive."] };
+        }
+        const deltaP = P2 - P1;
+        const deltaQ = Q2 - Q1;
+        if (deltaP === 0) {
+          return { result: 0, unit: "ratio", steps: ["Price change is zero: Elasticity is undefined."] };
+        }
+
+        const pctDeltaQ = deltaQ / Q1;
+        const pctDeltaP = deltaP / P1;
+        const ped = pctDeltaQ / pctDeltaP;
+        const absPed = Math.abs(ped);
+        const classification =
+          absPed > 1 ? "Price Elastic (|PED| > 1)" : absPed < 1 ? "Price Inelastic (|PED| < 1)" : "Unitary Elastic (|PED| = 1)";
+
+        return {
+          result: Math.round(ped * 100) / 100,
+          unit: "ratio",
+          steps: [
+            `Given: P₁ = ${P1}, P₂ = ${P2}, Q₁ = ${Q1}, Q₂ = ${Q2}`,
+            `Change in Price: ΔP = ${P2} - ${P1} = ${deltaP} (${(pctDeltaP * 100).toFixed(1)}%)`,
+            `Change in Quantity: ΔQ = ${Q2} - ${Q1} = ${deltaQ} (${(pctDeltaQ * 100).toFixed(1)}%)`,
+            `PED = %ΔQ / %ΔP = ${(pctDeltaQ * 100).toFixed(1)}% ÷ ${(pctDeltaP * 100).toFixed(1)}% = ${(Math.round(ped * 100) / 100)}`,
+            `Classification: ${classification}`,
+          ],
+        };
+      },
+      workedExamples: [
+        {
+          title: "Beverage price increase elasticity",
+          problem: "When the price of a beverage rises from GHS 10 to GHS 12, sales fall from 100 bottles to 80 bottles. Calculate and interpret the PED.",
+          solutionSteps: [
+            "%ΔQ = (80 - 100) / 100 = -20 / 100 = -20%",
+            "%ΔP = (12 - 10) / 10 = +2 / 10 = +20%",
+            "PED = -20% / +20% = -1.0",
+            "|PED| = 1.0 -> Demand is Unitary Elastic.",
+          ],
+          finalAnswer: "-1.0 (Unitary Elastic)",
+        },
+      ],
+      practiceQuestions: [
+        {
+          id: "pq-ped-1",
+          question: "If a 10% increase in price leads to a 5% decrease in quantity demanded, demand is:",
+          options: ["Inelastic (|PED| = 0.5)", "Elastic (|PED| = 2.0)", "Unitary (|PED| = 1.0)", "Perfectively Elastic"],
+          correctAnswer: "Inelastic (|PED| = 0.5)",
+          explanation: "PED = -5% / +10% = -0.5. Since |PED| < 1, demand is inelastic.",
+        },
+      ],
+      graphConfig: {
+        xAxis: { key: "P2", label: "New Price (P2)", min: 5, max: 20, step: 1, default: 12 },
+        yAxis: { label: "Elasticity (|PED|)", unit: "" },
+        generatePoints: (inputs) => {
+          const P1 = inputs.P1 ?? 10;
+          const Q1 = inputs.Q1 ?? 100;
+          const points = [];
+          for (let p = 5; p <= 20; p += 1) {
+            if (p === P1) continue;
+            // Linear demand assumption Q = 200 - 10P
+            const q = Math.max(10, 200 - 10 * p);
+            const ped = Math.abs(((q - Q1) / Q1) / ((p - P1) / P1));
+            points.push({ x: p, y: Math.round(ped * 100) / 100 });
+          }
+          return points;
+        },
+      },
+      practicalIntelligenceLink: {
+        taskType: "universal_simulation",
+        matchedDiscipline: "accounting",
+        prompt: "Simulate price elasticity shifts, market demand curves, and total revenue maximization.",
+        suggestedModule: "universal",
+        diagramType: "generic",
+      },
+      realWorldApplication: "Used by businesses to optimize revenue and governments to evaluate excise taxes on petrol, tobacco, and luxury items.",
+      isInterpreted: true,
+    };
+  }
+
+  // II. Finance & Mathematics: Compound Interest & Future Value
+  if (
+    q.includes("compound interest") ||
+    q.includes("future value") ||
+    q.includes("p(1+r/n)") ||
+    (q.includes("principal") && q.includes("interest") && q.includes("rate") && q.includes("year"))
+  ) {
+    const nums = extractNumbersFromText(query);
+    const pVal = nums.length > 0 ? nums[0] : 1000;
+    const rVal = nums.length > 1 ? nums[1] : 8; // 8%
+    const tVal = nums.length > 2 ? nums[2] : 5; // 5 years
+    const nVal = nums.length > 3 ? nums[3] : 1; // compounded annually
+
+    return {
+      id: "compound-interest",
+      title: "Compound Interest & Future Value Formula",
+      category: "Mathematics",
+      subject: "Mathematics",
+      level: context?.level || "Both",
+      topic: "Financial Mathematics & Exponential Growth",
+      summary: "Calculates accumulated future value (A) where interest earned is reinvested and generates further interest over time.",
+      formulaDisplay: "A = P · (1 + r/n)^(n · t)",
+      formulaLatex: "A = P\\left(1 + \\frac{r}{n}\\right)^{nt}",
+      description:
+        "The standard formula for exponential capital accumulation. Interest earned in each compounding interval is added to the principal balance for subsequent periods.",
+      derivation:
+        "At period 1: A₁ = P(1 + r/n). At period 2: A₂ = A₁(1 + r/n) = P(1 + r/n)². By mathematical induction across (n · t) total compounding cycles, the future value equals A = P(1 + r/n)^(nt).",
+      historicalOrigin:
+        "Earliest documented compounding tables trace back to ancient Babylonian cuneiform tablets (c. 2000 BCE) and were formalized in European banking by Leonardo Fibonacci (1202) and Richard Witt (1613).",
+      appropriateApplications: [
+        "Retirement savings accounts, treasury bonds, and fixed deposits.",
+        "Bank loan amortization and compounding interest charges.",
+        "Macroeconomic capital growth and inflation modeling.",
+      ],
+      limitations: [
+        "Assumes a constant interest rate throughout the entire investment duration.",
+        "Does not account for periodic additional deposits or withdrawals (annuities).",
+      ],
+      solvableVariables: [
+        { symbol: "A", name: "Accumulated Future Value", unit: "currency" },
+        { symbol: "P", name: "Principal Sum", unit: "currency" },
+        { symbol: "r", name: "Annual Interest Rate", unit: "decimal" },
+        { symbol: "t", name: "Time in Years", unit: "years" },
+        { symbol: "n", name: "Compounding frequency per year", unit: "cycles/yr" },
+      ],
+      meaningOfSymbols: [
+        { symbol: "A", meaning: "Final future amount", unit: "GHS / $" },
+        { symbol: "P", meaning: "Initial principal invested", unit: "GHS / $" },
+        { symbol: "r", meaning: "Nominal annual interest rate (decimal: e.g. 8% = 0.08)", unit: "rate" },
+        { symbol: "n", meaning: "Compounding periods per year (1=annual, 12=monthly)", unit: "count" },
+        { symbol: "t", meaning: "Duration in years", unit: "years" },
+      ],
+      units: "Amount in currency, r as decimal (r%/100), t in years, n in cycles/year",
+      whenToUse: [
+        "When computing the maturity value of an investment or loan balance with compounding interest.",
+      ],
+      stepByStepGuide: [
+        "1. Convert annual interest rate percentage into decimal: r = rate / 100.",
+        "2. Divide rate by compounding periods per year: (r / n).",
+        "3. Add 1: (1 + r / n).",
+        "4. Raise to the power of total cycles: (1 + r / n)^(n · t).",
+        "5. Multiply by initial principal P to get final balance A.",
+        "6. Compound Interest earned = A - P.",
+      ],
+      variables: [
+        { symbol: "P", name: "Principal (P)", unit: "GHS", defaultValue: pVal },
+        { symbol: "r", name: "Interest Rate % (r)", unit: "%", defaultValue: rVal },
+        { symbol: "t", name: "Time in Years (t)", unit: "years", defaultValue: tVal },
+        { symbol: "n", name: "Compounds / Year (n)", unit: "n", defaultValue: nVal },
+      ],
+      targetVariable: "A",
+      calculate: (inputs: Record<string, number>) => {
+        const P = inputs.P ?? 1000;
+        const ratePct = inputs.r ?? 8;
+        const t = inputs.t ?? 5;
+        const n = inputs.n && inputs.n > 0 ? inputs.n : 1;
+        const r = ratePct / 100;
+
+        const base = 1 + r / n;
+        const exponent = n * t;
+        const A = P * Math.pow(base, exponent);
+        const CI = A - P;
+
+        return {
+          result: Math.round(A * 100) / 100,
+          unit: "GHS",
+          steps: [
+            `Given: Principal P = ${P}, Rate r = ${ratePct}% (0.${ratePct}), Time t = ${t} yrs, n = ${n}`,
+            `Rate per Period: r/n = ${r} ÷ ${n} = ${(r / n).toFixed(4)}`,
+            `Compounding Factor: (1 + r/n) = ${(base).toFixed(4)}`,
+            `Total Periods: n × t = ${n} × ${t} = ${exponent}`,
+            `Accumulated Balance: A = ${P} × (${base.toFixed(4)})^${exponent} = ${Math.round(A * 100) / 100} GHS`,
+            `Total Compound Interest Earned: CI = A - P = ${Math.round(CI * 100) / 100} GHS`,
+          ],
+        };
+      },
+      workedExamples: [
+        {
+          title: "5-Year Investment at 8% Compound Interest",
+          problem: "Calculate the future value of GHS 1,000 invested at 8% annual compound interest compounded annually for 5 years.",
+          solutionSteps: [
+            "Given: P = 1000, r = 0.08, n = 1, t = 5",
+            "Formula: A = P(1 + r/n)^(nt)",
+            "Substitute: A = 1000 × (1 + 0.08/1)^(1 × 5) = 1000 × (1.08)⁵",
+            "(1.08)⁵ ≈ 1.4693",
+            "A = 1000 × 1.4693 = GHS 1,469.33",
+            "Interest earned = 1469.33 - 1000 = GHS 469.33",
+          ],
+          finalAnswer: "GHS 1,469.33",
+        },
+      ],
+      practiceQuestions: [
+        {
+          id: "pq-ci-1",
+          question: "Compared to simple interest, compound interest over multiple years produces:",
+          options: ["A higher final balance", "An identical final balance", "A lower final balance", "Zero interest"],
+          correctAnswer: "A higher final balance",
+          explanation: "Compound interest pays interest on previously earned interest, creating exponential growth.",
+        },
+      ],
+      graphConfig: {
+        xAxis: { key: "t", label: "Years (t)", min: 1, max: 20, step: 1, default: 5 },
+        yAxis: { label: "Balance (GHS)", unit: "GHS" },
+        generatePoints: (inputs) => {
+          const P = inputs.P ?? 1000;
+          const ratePct = inputs.r ?? 8;
+          const r = ratePct / 100;
+          const n = inputs.n && inputs.n > 0 ? inputs.n : 1;
+          const points = [];
+          for (let yr = 1; yr <= 20; yr += 1) {
+            const val = P * Math.pow(1 + r / n, n * yr);
+            points.push({ x: yr, y: Math.round(val) });
+          }
+          return points;
+        },
+      },
+      practicalIntelligenceLink: {
+        taskType: "universal_simulation",
+        matchedDiscipline: "accounting",
+        prompt: "Simulate compound interest accumulation, monthly amortization, and investment growth over time.",
+        suggestedModule: "universal",
+        diagramType: "generic",
+      },
+      realWorldApplication: "Core engine of wealth accumulation in pension portfolios, mortgage loan payoff schedules, and sovereign debt service.",
+      isInterpreted: true,
+    };
+  }
+
+  // III. Chemistry: Solution Concentration & Molarity
+  if (
+    q.includes("molarity") ||
+    (q.includes("concentration") && q.includes("mol")) ||
+    q.includes("c = n/v") ||
+    q.includes("molar solution")
+  ) {
+    const nums = extractNumbersFromText(query);
+    const nMoles = nums.length > 0 ? nums[0] : 0.5;
+    const vLitres = nums.length > 1 ? nums[1] : 1.0;
+
+    return {
+      id: "solution-molarity",
+      title: "Molarity & Solution Concentration Formula",
+      category: "Chemistry",
+      subject: "Chemistry",
+      level: context?.level || "SHS",
+      topic: "Stoichiometry & Analytical Solutions",
+      summary: "Defines molarity (M) as the number of moles of solute dissolved per litre of solution.",
+      formulaDisplay: "C = n / V = m / (M · V)",
+      formulaLatex: "C = \\frac{n}{V} = \\frac{m}{M \\cdot V}",
+      description:
+        "The primary standard measure of chemical concentration in aqueous laboratory solutions, relating moles of solute directly to liquid volume.",
+      derivation:
+        "Molarity C is defined as moles of solute per unit volume of solution (litres): C = n / V. Since number of moles n equals solute mass m divided by molar mass M (n = m / M), substituting n yields C = m / (M · V).",
+      historicalOrigin:
+        "Introduced by German chemist Wilhelm Ostwald in 1889 as part of early physical chemistry foundations.",
+      appropriateApplications: [
+        "Preparing standard laboratory bench reagents for titrations.",
+        "Intravenous (IV) saline drip preparations in healthcare and pharmacy.",
+        "Chemical reaction rate kinetics calculations.",
+      ],
+      limitations: [
+        "Molarity is slightly temperature-dependent because liquid volume expands with increasing temperature.",
+        "Volume V represents the TOTAL solution volume, not the volume of solvent alone.",
+      ],
+      solvableVariables: [
+        { symbol: "C", name: "Molar Concentration", unit: "mol/L" },
+        { symbol: "n", name: "Moles of solute", unit: "mol" },
+        { symbol: "V", name: "Solution Volume", unit: "L" },
+      ],
+      meaningOfSymbols: [
+        { symbol: "C", meaning: "Molar Concentration (Molarity)", unit: "mol/L (or M)" },
+        { symbol: "n", meaning: "Amount of substance in moles", unit: "mol" },
+        { symbol: "V", meaning: "Total volume of solution in litres", unit: "L (or dm³)" },
+        { symbol: "m", meaning: "Mass of dissolved solute", unit: "grams (g)" },
+        { symbol: "M", meaning: "Molar mass of solute", unit: "g/mol" },
+      ],
+      units: "C in mol/L (M), n in mol, V in litres (L)",
+      whenToUse: ["When preparing chemical solutions or calculating stoichiometric reaction proportions."],
+      stepByStepGuide: [
+        "1. Identify moles of solute n (or divide mass by molar mass: n = m / M).",
+        "2. Convert solution volume to litres (e.g. 500 mL = 0.500 L).",
+        "3. Divide moles by volume in litres: C = n / V.",
+      ],
+      variables: [
+        { symbol: "n", name: "Solute Moles (n)", unit: "mol", defaultValue: nMoles },
+        { symbol: "V", name: "Volume (V)", unit: "L", defaultValue: vLitres },
+      ],
+      targetVariable: "C",
+      calculate: (inputs: Record<string, number>) => {
+        const n = inputs.n ?? 0.5;
+        const V = inputs.V ?? 1.0;
+        if (V <= 0) {
+          return { result: 0, unit: "mol/L", steps: ["Error: Volume must be greater than zero."] };
+        }
+        const C = n / V;
+        return {
+          result: Math.round(C * 1000) / 1000,
+          unit: "mol/L (M)",
+          steps: [
+            `Given: Solute n = ${n} mol, Volume V = ${V} L`,
+            `Formula: C = n / V`,
+            `Calculation: C = ${n} ÷ ${V} = ${Math.round(C * 1000) / 1000} mol/L`,
+            `Final Concentration: ${Math.round(C * 1000) / 1000} M`,
+          ],
+        };
+      },
+      workedExamples: [
+        {
+          title: "Sodium chloride solution preparation",
+          problem: "Find the molarity of a solution prepared by dissolving 0.25 moles of NaCl in 500 mL (0.5 L) of distilled water.",
+          solutionSteps: [
+            "Given: n = 0.25 mol, V = 0.500 L",
+            "Formula: C = n / V",
+            "Calculation: C = 0.25 / 0.500 = 0.500 mol/L",
+          ],
+          finalAnswer: "0.500 M",
+        },
+      ],
+      practiceQuestions: [
+        {
+          id: "pq-mol-1",
+          question: "If 1.0 mole of solute is dissolved in 2.0 litres of solution, the molarity is:",
+          options: ["0.5 mol/L", "2.0 mol/L", "1.0 mol/L", "0.25 mol/L"],
+          correctAnswer: "0.5 mol/L",
+          explanation: "C = n / V = 1.0 mol / 2.0 L = 0.5 mol/L.",
+        },
+      ],
+      practicalIntelligenceLink: {
+        taskType: "chemistry_titration",
+        matchedDiscipline: "science",
+        prompt: "Perform bench acid-base titration and determine analyte molarity.",
+        suggestedModule: "science",
+        diagramType: "chemistry",
+      },
+      realWorldApplication: "Standard for manufacturing pharmaceutical liquid medications, saline drip bags, and agricultural liquid fertilizer solutions.",
+      isInterpreted: true,
+    };
+  }
+
+  // IV. Biology: Hardy-Weinberg Population Genetics Equilibrium
+  if (
+    q.includes("hardy") ||
+    q.includes("weinberg") ||
+    q.includes("p^2 + 2pq + q^2") ||
+    q.includes("allele frequency")
+  ) {
+    const nums = extractNumbersFromText(query);
+    const pVal = nums.length > 0 ? nums[0] : 0.6;
+
+    return {
+      id: "hardy-weinberg-equilibrium",
+      title: "Hardy-Weinberg Principle of Population Genetics",
+      category: "Biology",
+      subject: "Biology",
+      level: context?.level || "SHS",
+      topic: "Genetics & Evolutionary Biology",
+      summary: "States that allele and genotype frequencies remain constant across generations in the absence of evolutionary influences.",
+      formulaDisplay: "p² + 2pq + q² = 1    and    p + q = 1",
+      formulaLatex: "p^2 + 2pq + q^2 = 1 \\quad \\text{and} \\quad p + q = 1",
+      description:
+        "Describes the genetic equilibrium of a non-evolving diploid population: p represents dominant allele frequency (A); q represents recessive allele frequency (a); p² is homozygous dominant (AA); 2pq is heterozygous (Aa); q² is homozygous recessive (aa).",
+      derivation:
+        "In a diploid sexual population with random mating, alleles A and a occur with probabilities p and q where p + q = 1. The probability of an offspring inheriting AA is p × p = p²; inheriting aa is q × q = q²; inheriting Aa or aA is (p × q) + (q × p) = 2pq. The sum of all genotype frequencies equals the square of the binomial: (p + q)² = p² + 2pq + q² = 1² = 1.",
+      historicalOrigin:
+        "Formulated independently in 1908 by English mathematician G. H. Hardy and German physician Wilhelm Weinberg.",
+      appropriateApplications: [
+        "Calculating carrier frequencies for recessive genetic conditions (e.g. sickle cell trait, cystic fibrosis).",
+        "Determining if natural selection, genetic drift, or non-random mating is occurring in a natural population.",
+      ],
+      limitations: [
+        "Holds strictly only when 5 assumptions are met: 1) Large population (no genetic drift); 2) Random mating; 3) No mutations; 4) No gene flow/migration; 5) No natural selection.",
+      ],
+      solvableVariables: [
+        { symbol: "p", name: "Dominant Allele Frequency (A)", unit: "ratio" },
+        { symbol: "q", name: "Recessive Allele Frequency (a)", unit: "ratio" },
+        { symbol: "p2", name: "Homozygous Dominant (AA)", unit: "ratio" },
+        { symbol: "2pq", name: "Heterozygous (Aa)", unit: "ratio" },
+        { symbol: "q2", name: "Homozygous Recessive (aa)", unit: "ratio" },
+      ],
+      meaningOfSymbols: [
+        { symbol: "p", meaning: "Frequency of dominant allele (A)", unit: "0.0 to 1.0" },
+        { symbol: "q", meaning: "Frequency of recessive allele (a)", unit: "0.0 to 1.0" },
+        { symbol: "p²", meaning: "Genotype frequency of homozygous dominant (AA)", unit: "proportion" },
+        { symbol: "2pq", meaning: "Genotype frequency of heterozygous carriers (Aa)", unit: "proportion" },
+        { symbol: "q²", meaning: "Genotype frequency of homozygous recessive (aa)", unit: "proportion" },
+      ],
+      units: "Dimensionless frequencies between 0.0 and 1.0 (or percentages 0% to 100%)",
+      whenToUse: ["When predicting carrier frequencies or testing for evolutionary change in biology."],
+      stepByStepGuide: [
+        "1. Identify homozygous recessive proportion: q² = number of affected individuals / total population.",
+        "2. Take the square root to find recessive allele frequency: q = √(q²).",
+        "3. Find dominant allele frequency: p = 1 - q.",
+        "4. Calculate carrier frequency: 2pq = 2 × p × q.",
+        "5. Calculate homozygous dominant: p² = p × p.",
+      ],
+      variables: [
+        { symbol: "p", name: "Dominant Allele (p)", unit: "ratio", defaultValue: pVal },
+      ],
+      targetVariable: "2pq",
+      calculate: (inputs: Record<string, number>) => {
+        const p = Math.max(0, Math.min(1, inputs.p ?? 0.6));
+        const q = 1 - p;
+        const p2 = p * p;
+        const twoPq = 2 * p * q;
+        const q2 = q * q;
+
+        return {
+          result: Math.round(twoPq * 1000) / 1000,
+          unit: "ratio",
+          steps: [
+            `Given: Dominant allele p = ${p}`,
+            `Recessive allele: q = 1 - p = 1 - ${p} = ${q.toFixed(3)}`,
+            `Homozygous Dominant (AA): p² = (${p})² = ${(p2 * 100).toFixed(1)}%`,
+            `Heterozygous Carriers (Aa): 2pq = 2 × ${p} × ${q.toFixed(3)} = ${(twoPq * 100).toFixed(1)}%`,
+            `Homozygous Recessive (aa): q² = (${q.toFixed(3)})² = ${(q2 * 100).toFixed(1)}%`,
+            `Sum Check: p² + 2pq + q² = ${(p2 + twoPq + q2).toFixed(3)} = 1.0 ✓`,
+          ],
+        };
+      },
+      workedExamples: [
+        {
+          title: "Carrier frequency calculation for sickle cell",
+          problem: "In a population, 9% of individuals have homozygous sickle cell disease (q² = 0.09). Find the frequency of heterozygous carriers (2pq).",
+          solutionSteps: [
+            "Given: q² = 0.09",
+            "Step 1: q = √0.09 = 0.30",
+            "Step 2: p = 1 - q = 1 - 0.30 = 0.70",
+            "Step 3: Carrier frequency 2pq = 2 × (0.70) × (0.30) = 0.42 (42%)",
+          ],
+          finalAnswer: "42% (0.42)",
+        },
+      ],
+      practiceQuestions: [
+        {
+          id: "pq-hw-1",
+          question: "If dominant allele frequency p = 0.8, what is recessive allele frequency q?",
+          options: ["0.2", "0.64", "0.16", "0.04"],
+          correctAnswer: "0.2",
+          explanation: "p + q = 1. Therefore q = 1 - 0.8 = 0.2.",
+        },
+      ],
+      practicalIntelligenceLink: {
+        taskType: "universal_simulation",
+        matchedDiscipline: "science",
+        prompt: "Simulate population genetics allele frequency shifts across generations.",
+        suggestedModule: "science",
+        diagramType: "generic",
+      },
+      realWorldApplication: "Essential in genetic epidemiology, medical counseling for hereditary diseases, and wildlife conservation genetics.",
+      isInterpreted: true,
+    };
+  }
+
+  // V. Geography: Map Scale RF & Ground Distance
+  if (
+    q.includes("map scale") ||
+    q.includes("representative fraction") ||
+    q.includes("rf scale") ||
+    (q.includes("ground distance") && q.includes("map"))
+  ) {
+    const nums = extractNumbersFromText(query);
+    const mapDistCm = nums.length > 0 ? nums[0] : 5; // 5 cm
+    const rfDenominator = nums.length > 1 ? nums[1] : 50000; // 1:50,000
+
+    return {
+      id: "geography-map-scale",
+      title: "Map Scale Representative Fraction (RF) & Distance Conversion",
+      category: "Geography",
+      subject: "Geography",
+      level: context?.level || "Both",
+      topic: "Cartography & Practical Map Reading",
+      summary: "Converts measured map distance into actual horizontal ground distance using the representative fraction scale ratio.",
+      formulaDisplay: "Ground Distance = Map Distance × RF Denominator",
+      formulaLatex: "\\text{Ground Distance} = \\text{Map Distance} \\times \\text{Scale Denominator}",
+      description:
+        "The fundamental mathematical scale conversion in cartography. An RF of 1 : 50,000 means 1 unit on the map represents 50,000 identical units on the actual Earth surface.",
+      derivation:
+        "By definition of map scale: Scale = Map Distance (MD) / Ground Distance (GD) = 1 / RF_Denominator. Rearranging for Ground Distance gives GD = MD × RF_Denominator. To convert centimetres to kilometres, divide by 100,000 (100 cm/m × 1000 m/km).",
+      historicalOrigin:
+        "Developed during European military topographical surveying in the late 18th century and standardized internationally by national survey departments.",
+      appropriateApplications: [
+        "Topographical map reading, route march distance planning, and spatial GIS analysis.",
+        "Municipal town planning and cadaster boundary surveys.",
+      ],
+      limitations: [
+        "On global projection maps, map distortion (Mercator exaggeration) causes scale to vary across latitudes.",
+        "Measures straight-line distance ('as the crow flies'), which must be corrected for road winding and elevation relief.",
+      ],
+      solvableVariables: [
+        { symbol: "GD", name: "Ground Distance", unit: "km" },
+        { symbol: "MD", name: "Map Distance", unit: "cm" },
+        { symbol: "RF", name: "RF Denominator", unit: "ratio" },
+      ],
+      meaningOfSymbols: [
+        { symbol: "MD", meaning: "Distance measured with ruler on map sheet", unit: "centimetres (cm)" },
+        { symbol: "RF", meaning: "Scale denominator ratio (e.g. 50,000 for 1:50,000)", unit: "scale factor" },
+        { symbol: "GD", meaning: "Actual horizontal ground distance", unit: "kilometres (km)" },
+      ],
+      units: "MD in cm, RF dimensionless, GD in km or meters",
+      whenToUse: ["When measuring distances between landmarks on a topographical survey map."],
+      stepByStepGuide: [
+        "1. Measure the straight-line distance on the map in centimetres (MD).",
+        "2. Multiply by the scale denominator: Total cm on ground = MD × RF.",
+        "3. Convert to meters (divide by 100) or kilometres (divide by 100,000).",
+      ],
+      variables: [
+        { symbol: "MD", name: "Map Distance (MD)", unit: "cm", defaultValue: mapDistCm },
+        { symbol: "RF", name: "Scale Denominator (1:RF)", unit: "scale", defaultValue: rfDenominator },
+      ],
+      targetVariable: "GD",
+      calculate: (inputs: Record<string, number>) => {
+        const MD = inputs.MD ?? 5;
+        const RF = inputs.RF ?? 50000;
+        const groundCm = MD * RF;
+        const groundKm = groundCm / 100000;
+        const groundMeters = groundCm / 100;
+
+        return {
+          result: Math.round(groundKm * 100) / 100,
+          unit: "km",
+          steps: [
+            `Given: Map Distance = ${MD} cm, Scale = 1 : ${RF}`,
+            `Ground Distance (cm) = ${MD} × ${RF} = ${groundCm.toLocaleString()} cm`,
+            `Convert to Metres: ${groundCm.toLocaleString()} ÷ 100 = ${groundMeters.toLocaleString()} m`,
+            `Convert to Kilometres: ${groundMeters.toLocaleString()} ÷ 1000 = ${Math.round(groundKm * 100) / 100} km`,
+          ],
+        };
+      },
+      workedExamples: [
+        {
+          title: "1:50,000 Topographical Sheet measurement",
+          problem: "On a 1 : 50,000 survey map, two towns are separated by 8 cm. Calculate the real ground distance in kilometres.",
+          solutionSteps: [
+            "Given: MD = 8 cm, Scale = 1 : 50,000",
+            "Ground distance in cm = 8 × 50,000 = 400,000 cm",
+            "Convert to km: 400,000 ÷ 100,000 = 4.0 km",
+          ],
+          finalAnswer: "4.0 km",
+        },
+      ],
+      practiceQuestions: [
+        {
+          id: "pq-rf-1",
+          question: "On a map of scale 1 : 25,000, a measured distance of 4 cm represents how many kilometres on the ground?",
+          options: ["1.0 km", "2.5 km", "0.5 km", "10.0 km"],
+          correctAnswer: "1.0 km",
+          explanation: "4 cm × 25,000 = 100,000 cm = 1.0 km.",
+        },
+      ],
+      practicalIntelligenceLink: {
+        taskType: "geography_diagram",
+        matchedDiscipline: "geography",
+        prompt: "Draw and calculate contour elevations, transects, and map distance conversions.",
+        suggestedModule: "geography",
+        diagramType: "generic",
+      },
+      realWorldApplication: "Civil engineering route feasibility, national boundary cartography, and emergency disaster relief navigation.",
+      isInterpreted: true,
+    };
+  }
+
+  // VI. Geography: Population Density
+  if (
+    q.includes("population density") ||
+    (q.includes("density") && q.includes("population"))
+  ) {
+    const nums = extractNumbersFromText(query);
+    const pop = nums.length > 0 ? nums[0] : 32000000; // Ghana ~32 million
+    const area = nums.length > 1 ? nums[1] : 238535; // 238,535 km²
+
+    return {
+      id: "geography-population-density",
+      title: "Population Density Calculation",
+      category: "Geography",
+      subject: "Geography",
+      level: context?.level || "Both",
+      topic: "Human Geography & Settlement Demography",
+      summary: "Measures the number of human inhabitants residing per unit of land area (usually persons per square kilometre).",
+      formulaDisplay: "Population Density = Total Population / Total Land Area (km²)",
+      formulaLatex: "\\text{Density} = \\frac{\\text{Total Population}}{\\text{Land Area (km}^2)}",
+      description:
+        "The principal demographic indicator of settlement concentration, urbanization intensity, and land carrying capacity pressure.",
+      derivation:
+        "Derived directly as a spatial ratio dividing total enumerated population count by the territorial land area expressed in square kilometres or square miles.",
+      historicalOrigin:
+        "Formalized during the advent of national demographic censuses in the 19th century.",
+      appropriateApplications: [
+        "Urban planning, infrastructure resource allocation, and school/hospital provisioning.",
+        "Ecological resource stress and agricultural land carrying capacity analysis.",
+      ],
+      limitations: [
+        "Crude population density treats all land as uniformly habitable, disregarding uninhabitable mountains, deserts, and water bodies. Physiological density (people per arable land) provides a clearer picture of food security.",
+      ],
+      solvableVariables: [
+        { symbol: "D", name: "Population Density", unit: "people/km²" },
+        { symbol: "P", name: "Total Population", unit: "inhabitants" },
+        { symbol: "A", name: "Land Area", unit: "km²" },
+      ],
+      meaningOfSymbols: [
+        { symbol: "P", meaning: "Total population count", unit: "people" },
+        { symbol: "A", meaning: "Total land area", unit: "square kilometres (km²)" },
+        { symbol: "D", meaning: "Population density", unit: "persons/km²" },
+      ],
+      units: "Density in persons/km², Population in head count, Area in km²",
+      whenToUse: ["When analyzing demographic concentration in human geography."],
+      stepByStepGuide: [
+        "1. Identify total population count (P).",
+        "2. Identify total land area in square kilometres (A).",
+        "3. Divide P by A.",
+      ],
+      variables: [
+        { symbol: "P", name: "Population (P)", unit: "people", defaultValue: pop },
+        { symbol: "A", name: "Land Area (A)", unit: "km²", defaultValue: area },
+      ],
+      targetVariable: "D",
+      calculate: (inputs: Record<string, number>) => {
+        const P = inputs.P ?? 32000000;
+        const A = inputs.A ?? 238535;
+        if (A <= 0) {
+          return { result: 0, unit: "people/km²", steps: ["Error: Land area must be greater than zero."] };
+        }
+        const D = P / A;
+        return {
+          result: Math.round(D * 10) / 10,
+          unit: "people/km²",
+          steps: [
+            `Given: Population P = ${P.toLocaleString()} people, Area A = ${A.toLocaleString()} km²`,
+            `Formula: Density = Population ÷ Land Area`,
+            `Calculation: ${P.toLocaleString()} ÷ ${A.toLocaleString()} = ${(Math.round(D * 10) / 10)} people/km²`,
+          ],
+        };
+      },
+      workedExamples: [
+        {
+          title: "Regional Density Calculation",
+          problem: "A region has a population of 2,400,000 living in a land area of 12,000 km². Calculate its population density.",
+          solutionSteps: [
+            "Given: P = 2,400,000, A = 12,000 km²",
+            "Density = 2,400,000 ÷ 12,000 = 200 persons/km²",
+          ],
+          finalAnswer: "200 persons/km²",
+        },
+      ],
+      practiceQuestions: [
+        {
+          id: "pq-den-1",
+          question: "If 500,000 people reside in a district of 2,500 km², the population density is:",
+          options: ["200 persons/km²", "2,000 persons/km²", "50 persons/km²", "125 persons/km²"],
+          correctAnswer: "200 persons/km²",
+          explanation: "500,000 / 2,500 = 200 persons/km².",
+        },
+      ],
+      practicalIntelligenceLink: {
+        taskType: "geography_diagram",
+        matchedDiscipline: "geography",
+        prompt: "Analyze geographical population density and settlement transects.",
+        suggestedModule: "geography",
+        diagramType: "generic",
+      },
+      realWorldApplication: "Guides national budgetary allocations, highway network planning, and demographic census analysis.",
+      isInterpreted: true,
+    };
+  }
+
+  // VII. Generic user equation: e.g. Y = 3*X + 2 or custom user relationship
   if (query.includes("=") && !query.includes("==")) {
     return parseGenericEquation(query, context);
   }
@@ -1413,7 +2152,49 @@ export async function generateFormulaFollowUpResponse(
 ): Promise<string> {
   const q = userQuestion.toLowerCase().trim();
 
-  // 1. Negative variable / edge cases
+  // 1. Dipa Intelligence Query
+  try {
+    const isTest = (typeof process !== "undefined" && process.env?.NODE_ENV === "test") || (typeof import.meta !== "undefined" && (import.meta as any).env?.MODE === "test");
+    if (!isTest) {
+      const inputEntries = Object.entries(currentInputs);
+      const inputContext = inputEntries.length > 0
+        ? `Active parameter values: ${inputEntries.map(([k, v]) => `${k} = ${v}`).join(", ")}.`
+        : "";
+
+      const askPromise = askDipa({
+        messages: [
+          {
+            role: "system",
+            content: `You are Dipa, providing intelligent educational guidance inside the Adesua Formula System.
+Formula Context: "${formula.title}" (${formula.formulaDisplay}).
+Subject: ${formula.subject}, Topic: ${formula.topic}, Level: ${formula.level}.
+Summary: ${formula.summary}.
+${inputContext}
+Answer the learner's question clearly, practically, and concisely with sound mathematical and scientific reasoning. Write in clear Markdown.`
+          },
+          ...history.slice(-4).map((h) => ({ role: h.role, content: h.content })),
+          { role: "user", content: userQuestion }
+        ],
+        activity_topic: formula.title,
+        activity_type: "formula_explainer",
+        prompt: userQuestion,
+      });
+
+      const timeoutPromise = new Promise<{ reply: string }>((_, reject) =>
+        setTimeout(() => reject(new Error("askDipa formula timeout")), 2000)
+      );
+
+      const res = await Promise.race([askPromise, timeoutPromise]);
+
+      if (res?.reply && res.reply.trim()) {
+        return res.reply.trim();
+      }
+    }
+  } catch (err) {
+    console.warn("[Formula Intelligence] askDipa request notice:", err);
+  }
+
+  // 2. Offline contextual intelligence
   if (q.includes("negative") || q.includes("minus") || q.includes("less than zero")) {
     if (formula.title.includes("Velocity") || formula.title.includes("Motion")) {
       return `Great question! In physics kinematics (such as ${formula.formulaDisplay}), a **negative acceleration** signifies that the acceleration vector opposes the direction of positive velocity. This corresponds to **deceleration** or braking. If an object is moving forward at +20 m/s with an acceleration of -5 m/s², its speed decreases by 5 m/s every second until it momentarily stops (at t = 4 s) and then accelerates in the reverse direction.`;

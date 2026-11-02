@@ -19,6 +19,7 @@ import { FormulaExplainerBar } from "@/components/formula/FormulaExplainerBar";
 import { FormulaParameterGraph } from "@/components/formula/FormulaParameterGraph";
 import { FormulaFollowUpChat } from "@/components/formula/FormulaFollowUpChat";
 import { FormulaPracticalConnector } from "@/components/formula/FormulaPracticalConnector";
+import { FormulaProgressiveWalkthrough } from "@/components/formula/FormulaProgressiveWalkthrough";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -51,6 +52,7 @@ import {
   FilterX,
   Book,
   Lock,
+  Wrench,
 } from "lucide-react";
 
 export default function FormulaWorkspace() {
@@ -306,14 +308,25 @@ export default function FormulaWorkspace() {
         <div className="rounded-2xl bg-gradient-to-r from-[#5B3E96] via-[#4A327A] to-[#3B2563] p-6 text-white shadow-lg relative overflow-hidden">
           <div className="relative z-10 max-w-3xl space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-white text-xs font-semibold backdrop-blur-md">
-              <Sparkles className="h-3.5 w-3.5 text-amber-300" /> Educational Level → Subject → Topic → Formula Hierarchy
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" /> Practical Studio and Formula System · Multi-Disciplinary Formula Engine
             </div>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
-              Adesua Formula System & Interactive Solvers
+              Formula System &amp; Subject Explainer
             </h1>
             <p className="text-sm text-purple-100 leading-relaxed">
-              Select Educational Level, Subject, and Topic. Formula explanations, worked examples, practice questions, and solvers strictly match your chosen context.
+              Explore mathematical, scientific, and subject formulas with step-by-step derivations, dynamic illustrations, validated solvers, and guided practice.
             </p>
+            <div className="pt-2 flex items-center gap-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate("/practical")}
+                className="bg-white/10 hover:bg-white/20 border-white/30 text-white text-xs font-semibold gap-1.5 h-8"
+              >
+                <Wrench className="h-3.5 w-3.5 text-teal-300" />
+                <span>Switch to Practical Studio</span>
+              </Button>
+            </div>
           </div>
         </div>
 
@@ -730,17 +743,8 @@ export default function FormulaWorkspace() {
                         </div>
                       )}
 
-                      {/* SECTION 4: MATHEMATICAL DERIVATION & HISTORICAL ORIGIN */}
-                      {activeFormula.derivation && (
-                        <div className="space-y-1.5 p-4 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/30 dark:bg-purple-950/10">
-                          <h3 className="text-xs font-extrabold text-[#5B3E96] dark:text-purple-300 uppercase tracking-wider flex items-center gap-1.5">
-                            <Sparkles className="h-4 w-4 text-[#5B3E96]" /> Mathematical Derivation & Proof
-                          </h3>
-                          <div className="text-xs text-foreground leading-relaxed font-mono whitespace-pre-wrap bg-background p-3 rounded-lg border">
-                            {activeFormula.derivation}
-                          </div>
-                        </div>
-                      )}
+                      {/* SECTION 4: PROGRESSIVE DERIVATION & CONCEPTUAL VISUALIZER */}
+                      <FormulaProgressiveWalkthrough formula={activeFormula} currentInputs={variableInputs} />
 
                       {activeFormula.historicalOrigin && (
                         <div className="space-y-1.5 p-4 rounded-xl border bg-muted/30">

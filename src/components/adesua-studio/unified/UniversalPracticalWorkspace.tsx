@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -38,12 +38,24 @@ import {
   Zap,
   Move,
   Calculator,
+  Volume2,
+  VolumeX,
+  SkipBack,
+  SkipForward,
+  HelpCircle,
+  MessageSquare,
+  Send,
+  X,
 } from "lucide-react";
 import {
   DipaPracticalSolution,
   InteractivePartItem,
   InteractiveSlotItem,
+  ensureDemonstrationSteps,
+  answerPracticalQuestion,
+  PracticalDemoStep,
 } from "@/lib/adesua-studio/dipaPracticalEngine";
+import { usePracticalNarration } from "@/lib/usePracticalNarration";
 import {
   exportPracticalResultAsImage,
   exportPracticalResultAsPdf,
@@ -103,6 +115,144 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
   // Diagnostic pin state
   const [activePinId, setActivePinId] = useState<string>(solution.interactiveState?.activePin ?? "slot-pin-3");
 
+  // Demonstration vs Learner Practice state
+  const demoSteps: PracticalDemoStep[] = useMemo(() => {
+    return ensureDemonstrationSteps(solution);
+  }, [solution]);
+
+  const [workspaceStage, setWorkspaceStage] = useState<"demonstration" | "practice">("demonstration");
+  const [demoStepIndex, setDemoStepIndex] = useState(0);
+  const [isAutoPlaying, setIsAutoPlaying] = useState(false);
+  const [playbackSpeed, setPlaybackSpeed] = useState<number>(1.0);
+
+  // Spoken audio narration hook
+  const narration = usePracticalNarration({
+    rate: playbackSpeed,
+    onEnd: () => {
+      if (isAutoPlaying) {
+        if (demoStepIndex < demoSteps.length - 1) {
+          setDemoStepIndex((prev) => prev + 1);
+        } else {
+          setIsAutoPlaying(false);
+        }
+      }
+    },
+  });
+
+  // Dynamic Context-aware Practical Assistant state
+  const [isAssistantOpen, setIsAssistantOpen] = useState(false);
+  const [assistantInput, setAssistantInput] = useState("");
+  const [isAskingAssistant, setIsAskingAssistant] = useState(false);
+  const [assistantHistory, setAssistantHistory] = useState<
+    Array<{ role: "user" | "assistant"; text: string; time: string }>
+  >([
+    {
+      role: "assistant",
+      text: `Hello! I am your dynamic practical guide for "${solution.summary || solution.labeledVisual.title}". Ask me any question about the steps, calculations, scientific principles, or statutory requirements!`,
+      time: "Just now",
+    },
+  ]);
+
+  // Handle asking practical assistant
+  const handleAskAssistant = async (qText?: string) => {
+    const queryToAsk = (qText || assistantInput).trim();
+    if (!queryToAsk) return;
+
+    const userMsg = {
+      role: "user" as const,
+      text: queryToAsk,
+      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    };
+    setAssistantHistory((prev) => [...prev, userMsg]);
+    setAssistantInput("");
+    setIsAskingAssistant(true);
+
+    try {
+      const answer = await answerPracticalQuestion(solution, queryToAsk, {
+        activeStep: demoStepIndex,
+        placedPartsCount: currentParts.filter((p) => p.currentSlotId !== null).length,
+        totalPartsCount: currentParts.length,
+      });
+
+      const assistantMsg = {
+        role: "assistant" as const,
+        text: answer,
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      };
+      setAssistantHistory((prev) => [...prev, assistantMsg]);
+    } catch {
+      setAssistantHistory((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          text: "I am ready to assist with this practical step. Review the component alignments and governing principles in the checklist.",
+          time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        },
+      ]);
+    } finally {
+      setIsAskingAssistant(false);
+    }
+  };
+
+  // Synchronized spoken narration when demonstration step changes
+  useEffect(() => {
+    if (workspaceStage === "demonstration" && demoSteps.length > 0) {
+      const step = demoSteps[demoStepIndex];
+      if (step) {
+        narration.speak(step.narration || step.operation);
+      }
+    }
+  }, [demoStepIndex, workspaceStage, solution]);
+
+  // When stage changes, halt narration if moving to practice
+  useEffect(() => {
+    if (workspaceStage === "practice") {
+      narration.stop();
+      setIsAutoPlaying(false);
+    } else if (workspaceStage === "demonstration") {
+      const step = demoSteps[demoStepIndex];
+      if (step) {
+        narration.speak(step.narration || step.operation);
+      }
+    }
+  }, [workspaceStage]);
+
+  // Demo playback controls
+  const handleTogglePlay = () => {
+    if (isAutoPlaying) {
+      setIsAutoPlaying(false);
+      narration.pause();
+    } else {
+      if (demoStepIndex >= demoSteps.length - 1) {
+        setDemoStepIndex(0);
+      }
+      setIsAutoPlaying(true);
+      narration.resume();
+      if (!narration.isPlaying) {
+        const step = demoSteps[demoStepIndex >= demoSteps.length - 1 ? 0 : demoStepIndex];
+        if (step) narration.speak(step.narration || step.operation);
+      }
+    }
+  };
+
+  const handlePrevStep = () => {
+    setIsAutoPlaying(false);
+    narration.stop();
+    setDemoStepIndex((prev) => Math.max(0, prev - 1));
+  };
+
+  const handleNextStep = () => {
+    setIsAutoPlaying(false);
+    narration.stop();
+    setDemoStepIndex((prev) => Math.min(demoSteps.length - 1, prev + 1));
+  };
+
+  const handleRestartDemo = () => {
+    narration.stop();
+    setDemoStepIndex(0);
+    setIsAutoPlaying(true);
+  };
+
   // Sync parts when solution changes
   useEffect(() => {
     setCurrentParts(solution.parts || []);
@@ -116,6 +266,9 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
     setCoeffC(solution.interactiveState?.c ?? 3);
     setEngineCycleIndex(0);
     setActivePinId(solution.interactiveState?.activePin ?? "slot-pin-3");
+    setDemoStepIndex(0);
+    setIsAutoPlaying(false);
+    narration.stop();
   }, [solution.query, solution.taskType]);
 
   // Handle disassembly toggle
@@ -444,12 +597,14 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
               )}
 
               {/* Individual Pie Sectors */}
-              {currentParts.map((part) => {
+              {currentParts.map((part, pIdx) => {
+                if (workspaceStage === "demonstration" && pIdx > demoStepIndex) return null;
+
                 const isPlaced = part.currentSlotId !== null;
                 const slotIndex = solution.slots.findIndex((s) => s.id === part.currentSlotId);
 
-                // If disassembled and not placed, don't show inside circle
-                if (isDisassembled && !isPlaced) return null;
+                // If disassembled and not placed in practice mode, don't show inside circle
+                if (isDisassembled && !isPlaced && workspaceStage === "practice") return null;
 
                 // Slice angles based on assigned slot or default
                 const sliceConfigs = [
@@ -471,9 +626,9 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
                     <path
                       d={cfg.d}
                       fill={part.color}
-                      fillOpacity={selectedPartId === part.id ? 0.95 : 0.8}
-                      stroke={selectedPartId === part.id ? "#FFFFFF" : "#0F172A"}
-                      strokeWidth={selectedPartId === part.id ? "2.5" : "1.5"}
+                      fillOpacity={selectedPartId === part.id || (workspaceStage === "demonstration" && pIdx === demoStepIndex) ? 0.95 : 0.8}
+                      stroke={selectedPartId === part.id || (workspaceStage === "demonstration" && pIdx === demoStepIndex) ? "#FFFFFF" : "#0F172A"}
+                      strokeWidth={selectedPartId === part.id || (workspaceStage === "demonstration" && pIdx === demoStepIndex) ? "2.5" : "1.5"}
                     />
                     {showLabels && (
                       <text
@@ -498,17 +653,20 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
                 <text x="0" y="0" fill="#94A3B8" fontSize="10" fontWeight="bold" letterSpacing="1">
                   SECTOR BREAKDOWN:
                 </text>
-                {currentParts.map((p, idx) => (
-                  <g key={p.id} transform={`translate(0, ${18 + idx * 24})`}>
-                    <rect width="12" height="12" rx="3" fill={p.color} />
-                    <text x="18" y="10" fill="#F1F5F9" fontSize="10" fontWeight="600">
-                      {p.name}
-                    </text>
-                    <text x="18" y="21" fill="#94A3B8" fontSize="8">
-                      {p.value} ({p.angle}°) {p.currentSlotId ? "✓ Positioned" : "⚠ In Tray"}
-                    </text>
-                  </g>
-                ))}
+                {currentParts.map((p, idx) => {
+                  if (workspaceStage === "demonstration" && idx > demoStepIndex) return null;
+                  return (
+                    <g key={p.id} transform={`translate(0, ${18 + idx * 24})`}>
+                      <rect width="12" height="12" rx="3" fill={p.color} />
+                      <text x="18" y="10" fill="#F1F5F9" fontSize="10" fontWeight="600">
+                        {p.name}
+                      </text>
+                      <text x="18" y="21" fill="#94A3B8" fontSize="8">
+                        {p.value} ({p.angle}°) {p.currentSlotId || workspaceStage === "demonstration" ? "✓ Positioned" : "⚠ In Tray"}
+                      </text>
+                    </g>
+                  );
+                })}
               </g>
             </g>
           )}
@@ -520,7 +678,10 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
             const rad = (bearingAngle * Math.PI) / 180;
             const targetX = 220 + 95 * Math.sin(rad);
             const targetY = 160 - 95 * Math.cos(rad);
-            const isTargetPlaced = currentParts.find((p) => p.id === "part-target-waypoint")?.currentSlotId !== null;
+            const isTargetPlaced = currentParts.find((p) => p.id === "part-target-waypoint")?.currentSlotId !== null || workspaceStage === "demonstration";
+            const showAngle = workspaceStage !== "demonstration" || demoStepIndex >= 1;
+            const showVector = workspaceStage !== "demonstration" || demoStepIndex >= 2;
+            const showTarget = workspaceStage !== "demonstration" || demoStepIndex >= 3;
 
             return (
               <g>
@@ -543,50 +704,60 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
                 <text x="205" y="178" fill="#F59E0B" fontSize="10" fontWeight="bold">Station A (0,0)</text>
 
                 {/* Departure & Latitude Orthogonal Legs */}
-                <line x1="220" y1="160" x2={targetX} y2="160" stroke="#38BDF8" strokeWidth="1.5" strokeDasharray="3 3" />
-                <line x1={targetX} y1="160" x2={targetX} y2={targetY} stroke="#A855F7" strokeWidth="1.5" strokeDasharray="3 3" />
-                {showLabels && (
+                {showTarget && (
                   <>
-                    <text x={(220 + targetX) / 2} y="172" fill="#38BDF8" fontSize="8" textAnchor="middle">ΔX Departure</text>
-                    <text x={targetX + 6} y={(160 + targetY) / 2} fill="#A855F7" fontSize="8">ΔY Latitude</text>
+                    <line x1="220" y1="160" x2={targetX} y2="160" stroke="#38BDF8" strokeWidth="1.5" strokeDasharray="3 3" />
+                    <line x1={targetX} y1="160" x2={targetX} y2={targetY} stroke="#A855F7" strokeWidth="1.5" strokeDasharray="3 3" />
+                    {showLabels && (
+                      <>
+                        <text x={(220 + targetX) / 2} y="172" fill="#38BDF8" fontSize="8" textAnchor="middle">ΔX Departure</text>
+                        <text x={targetX + 6} y={(160 + targetY) / 2} fill="#A855F7" fontSize="8">ΔY Latitude</text>
+                      </>
+                    )}
                   </>
                 )}
 
                 {/* Azimuth Clockwise Arc */}
-                <path
-                  d={`M 220 110 A 50 50 0 0 1 ${220 + 50 * Math.sin(rad)} ${160 - 50 * Math.cos(rad)}`}
-                  fill="none"
-                  stroke="#F59E0B"
-                  strokeWidth="2"
-                />
-                <text x="235" y="105" fill="#F59E0B" fontSize="9" fontWeight="bold">θ = {bearingAngle}°</text>
+                {showAngle && (
+                  <>
+                    <path
+                      d={`M 220 110 A 50 50 0 0 1 ${220 + 50 * Math.sin(rad)} ${160 - 50 * Math.cos(rad)}`}
+                      fill="none"
+                      stroke="#F59E0B"
+                      strokeWidth="2"
+                    />
+                    <text x="235" y="105" fill="#F59E0B" fontSize="9" fontWeight="bold">θ = {bearingAngle}°</text>
+                  </>
+                )}
 
                 {/* Main Vector Ray & Target Station B */}
-                {isTargetPlaced ? (
-                  <g>
-                    <line x1="220" y1="160" x2={targetX} y2={targetY} stroke="#10B981" strokeWidth="3" />
-                    <circle cx={targetX} cy={targetY} r="6" fill="#10B981" />
-                    <polygon
-                      points={`${targetX},${targetY} ${targetX - 7 * Math.sin(rad - 0.4)},${targetY + 7 * Math.cos(rad - 0.4)} ${targetX - 7 * Math.sin(rad + 0.4)},${targetY + 7 * Math.cos(rad + 0.4)}`}
-                      fill="#10B981"
-                    />
-                    <text x={targetX + 10} y={targetY - 5} fill="#10B981" fontSize="10" fontWeight="bold">
-                      Station B (Target)
-                    </text>
-                    <text x={targetX + 10} y={targetY + 8} fill="#94A3B8" fontSize="8">
-                      Back Bearing: {backBearing}°
-                    </text>
-                  </g>
-                ) : (
-                  <g
-                    className="cursor-pointer"
-                    onClick={() => handleSlotPart("part-target-waypoint", "slot-waypoint")}
-                  >
-                    <circle cx={targetX} cy={targetY} r="10" fill="#EF4444" fillOpacity="0.3" stroke="#EF4444" strokeWidth="2" strokeDasharray="3 3" />
-                    <text x={targetX + 12} y={targetY} fill="#EF4444" fontSize="9" fontWeight="bold">
-                      Click to Place Station B at {bearingAngle}°
-                    </text>
-                  </g>
+                {showVector && (
+                  isTargetPlaced || showTarget ? (
+                    <g>
+                      <line x1="220" y1="160" x2={targetX} y2={targetY} stroke="#10B981" strokeWidth="3" />
+                      <circle cx={targetX} cy={targetY} r="6" fill="#10B981" />
+                      <polygon
+                        points={`${targetX},${targetY} ${targetX - 7 * Math.sin(rad - 0.4)},${targetY + 7 * Math.cos(rad - 0.4)} ${targetX - 7 * Math.sin(rad + 0.4)},${targetY + 7 * Math.cos(rad + 0.4)}`}
+                        fill="#10B981"
+                      />
+                      <text x={targetX + 10} y={targetY - 5} fill="#10B981" fontSize="10" fontWeight="bold">
+                        Station B (Target)
+                      </text>
+                      <text x={targetX + 10} y={targetY + 8} fill="#94A3B8" fontSize="8">
+                        Back Bearing: {backBearing}°
+                      </text>
+                    </g>
+                  ) : (
+                    <g
+                      className="cursor-pointer"
+                      onClick={() => handleSlotPart("part-target-waypoint", "slot-waypoint")}
+                    >
+                      <circle cx={targetX} cy={targetY} r="10" fill="#EF4444" fillOpacity="0.3" stroke="#EF4444" strokeWidth="2" strokeDasharray="3 3" />
+                      <text x={targetX + 12} y={targetY} fill="#EF4444" fontSize="9" fontWeight="bold">
+                        Click to Place Station B at {bearingAngle}°
+                      </text>
+                    </g>
+                  )
                 )}
 
                 {/* Right side Formula Card */}
@@ -1490,16 +1661,321 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
 
   return (
     <div
-      className={`flex flex-col h-full rounded-2xl border transition-colors ${
+      className={`flex flex-col h-full rounded-2xl border transition-colors relative overflow-hidden ${
         isLightMode
           ? "bg-white border-slate-200 shadow-sm text-slate-900"
           : "bg-[#090B10] border-white/5 text-stone-100 shadow-2xl"
       }`}
     >
+      {/* Top Stage & Demonstration Control Bar */}
+      <div
+        className={`px-3 py-2 border-b flex items-center justify-between gap-3 text-xs shrink-0 flex-wrap transition-colors z-20 ${
+          isLightMode
+            ? "bg-slate-50 border-slate-200 text-slate-800"
+            : "bg-[#0A0D15] border-stone-800/80 text-stone-200"
+        }`}
+      >
+        {/* Left: Stage Switcher Tabs */}
+        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-black/40 border border-stone-800/80">
+          <button
+            type="button"
+            onClick={() => {
+              setWorkspaceStage("demonstration");
+              toast.info("Switched to Guided Progressive Demonstration.");
+            }}
+            className={`px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
+              workspaceStage === "demonstration"
+                ? "bg-purple-600 text-white shadow-md shadow-purple-600/30"
+                : "text-stone-400 hover:text-stone-200"
+            }`}
+          >
+            <Play className="w-3 h-3 text-purple-300" />
+            <span>Demonstration</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setWorkspaceStage("practice");
+              toast.info("Switched to Learner Practice mode. Construct and verify components yourself.");
+            }}
+            className={`px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
+              workspaceStage === "practice"
+                ? "bg-teal-600 text-white shadow-md shadow-teal-600/30"
+                : "text-stone-400 hover:text-stone-200"
+            }`}
+          >
+            <Wrench className="w-3 h-3 text-teal-300" />
+            <span>Learner Practice</span>
+          </button>
+        </div>
+
+        {/* Center: In Demonstration Mode, render playback controls */}
+        {workspaceStage === "demonstration" && demoSteps.length > 0 && (
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-1 bg-stone-900/80 border border-stone-800 rounded-lg p-1">
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={handlePrevStep}
+                disabled={demoStepIndex <= 0}
+                title="Previous Demonstration Step"
+                className="h-6 w-6 p-0 text-stone-300 hover:text-white"
+              >
+                <SkipBack className="w-3.5 h-3.5" />
+              </Button>
+
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={handleTogglePlay}
+                title={isAutoPlaying ? "Pause Demonstration" : "Play Progressive Demonstration"}
+                className="h-6 px-2 text-[11px] font-semibold text-purple-300 hover:text-purple-100 bg-purple-500/10 hover:bg-purple-500/20"
+              >
+                {isAutoPlaying ? <Pause className="w-3.5 h-3.5 mr-1" /> : <Play className="w-3.5 h-3.5 mr-1" />}
+                <span>{isAutoPlaying ? "Pause" : "Play"}</span>
+              </Button>
+
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={handleNextStep}
+                disabled={demoStepIndex >= demoSteps.length - 1}
+                title="Next Demonstration Step"
+                className="h-6 w-6 p-0 text-stone-300 hover:text-white"
+              >
+                <SkipForward className="w-3.5 h-3.5" />
+              </Button>
+
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={handleRestartDemo}
+                title="Restart Demonstration from Step 1"
+                className="h-6 w-6 p-0 text-stone-400 hover:text-white"
+              >
+                <RotateCcw className="w-3 h-3" />
+              </Button>
+            </div>
+
+            {/* Step Pills Scrubber */}
+            <div className="hidden md:flex items-center gap-1">
+              {demoSteps.map((step, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    setIsAutoPlaying(false);
+                    narration.stop();
+                    setDemoStepIndex(idx);
+                  }}
+                  className={`px-2 py-0.5 rounded text-[10px] font-mono transition-all ${
+                    demoStepIndex === idx
+                      ? "bg-purple-500 text-white font-bold ring-2 ring-purple-400/50"
+                      : idx < demoStepIndex
+                      ? "bg-purple-950/60 text-purple-300 hover:bg-purple-900/60"
+                      : "bg-stone-900/60 text-stone-400 hover:bg-stone-800"
+                  }`}
+                  title={`${step.title}: ${step.operation}`}
+                >
+                  {idx + 1}
+                </button>
+              ))}
+            </div>
+
+            {/* Speed Selector */}
+            <div className="flex items-center gap-1">
+              <select
+                value={playbackSpeed}
+                onChange={(e) => setPlaybackSpeed(parseFloat(e.target.value))}
+                aria-label="Demonstration playback speed"
+                className="h-6 px-1.5 text-[10px] font-mono rounded bg-stone-900 border border-stone-800 text-stone-300 focus:outline-none"
+              >
+                <option value="0.75">0.75x</option>
+                <option value="1">1.0x</option>
+                <option value="1.25">1.25x</option>
+                <option value="1.5">1.5x</option>
+              </select>
+
+              {/* Spoken Narration Toggle */}
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={narration.toggleMute}
+                title={narration.isMuted ? "Unmute spoken narration" : "Mute spoken narration"}
+                className={`h-6 w-6 p-0 ${
+                  narration.isMuted ? "text-stone-500 hover:text-stone-300" : "text-teal-400 hover:text-teal-300"
+                }`}
+              >
+                {narration.isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Right: Ask Practical Help */}
+        <div className="flex items-center gap-2 ml-auto">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setIsAssistantOpen(!isAssistantOpen)}
+            className={`h-7 px-2.5 text-[11px] font-semibold rounded-lg flex items-center gap-1.5 border transition-all ${
+              isAssistantOpen
+                ? "bg-purple-500 text-white border-purple-400 shadow-md shadow-purple-500/20"
+                : "bg-purple-500/10 text-purple-300 border-purple-500/30 hover:bg-purple-500/20"
+            }`}
+          >
+            <HelpCircle className="w-3.5 h-3.5 text-purple-400" />
+            <span>Ask Practical Help</span>
+            {solution.practicalPrinciples && (
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            )}
+          </Button>
+        </div>
+      </div>
+
       {/* Central Practical Workspace Body */}
       <div className="flex-1 relative overflow-auto custom-scrollbar flex flex-col justify-center">
         {renderPracticalCanvas()}
+
+        {/* Progressive Demonstration Captions / Narration HUD */}
+        {workspaceStage === "demonstration" && demoSteps[demoStepIndex] && (
+          <div className="absolute bottom-3 left-4 right-4 bg-[#0B0F1A]/95 border border-purple-500/30 rounded-xl p-3 backdrop-blur-md shadow-2xl flex items-center justify-between gap-3 text-xs z-20">
+            <div className="flex items-center gap-3 flex-1 min-w-0">
+              <div
+                className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                  narration.isPlaying
+                    ? "bg-purple-500 text-white animate-pulse"
+                    : "bg-purple-950/80 text-purple-300 border border-purple-500/30"
+                }`}
+                title={narration.isPlaying ? "Speaking explanation" : "Audio narration idle"}
+              >
+                <Volume2 className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-bold text-white text-[11px]">
+                    Step {demoStepIndex + 1}: {demoSteps[demoStepIndex].title}
+                  </span>
+                  {demoSteps[demoStepIndex].measurement && (
+                    <Badge variant="outline" className="text-[10px] font-mono bg-purple-950/50 text-purple-300 border-purple-500/40">
+                      {demoSteps[demoStepIndex].measurement}
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-[11px] text-stone-300 truncate mt-0.5">
+                  {demoSteps[demoStepIndex].narration || demoSteps[demoStepIndex].operation}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => narration.speak(demoSteps[demoStepIndex].narration || demoSteps[demoStepIndex].operation)}
+                className="h-6 px-2 text-[10px] text-purple-300 hover:text-white hover:bg-purple-500/20 rounded"
+                title="Replay Spoken Audio"
+              >
+                Replay Audio
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
+
+      {/* Contextual Practical Assistance Drawer */}
+      {isAssistantOpen && (
+        <div className="absolute top-12 bottom-12 right-0 w-full sm:w-96 bg-[#0E131F]/98 border-l border-purple-500/30 backdrop-blur-lg shadow-2xl z-30 flex flex-col">
+          <div className="p-3 border-b border-stone-800 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="w-6 h-6 rounded-lg bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-purple-400">
+                <Sparkles className="w-3.5 h-3.5" />
+              </div>
+              <div>
+                <h4 className="text-xs font-bold text-white">Practical Assistant</h4>
+                <p className="text-[10px] text-stone-400">Contextual scientific & procedure guidance</p>
+              </div>
+            </div>
+            <button
+              onClick={() => setIsAssistantOpen(false)}
+              className="text-stone-400 hover:text-white p-1 rounded"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Quick Prompts */}
+          <div className="p-2.5 border-b border-stone-800/80 bg-black/20 flex flex-wrap gap-1.5">
+            {[
+              "Why is this step necessary?",
+              "What scientific principle applies here?",
+              "What happens if tolerance is exceeded?",
+              "How do I verify the final measurement?",
+            ].map((suggested, idx) => (
+              <button
+                key={idx}
+                onClick={() => handleAskAssistant(suggested)}
+                className="text-[10px] px-2 py-1 rounded bg-stone-900 border border-stone-800 text-stone-300 hover:text-white hover:border-purple-500/50 transition-all text-left"
+              >
+                {suggested}
+              </button>
+            ))}
+          </div>
+
+          {/* Chat Messages */}
+          <div className="flex-1 overflow-y-auto p-3 space-y-3 custom-scrollbar text-xs">
+            {assistantHistory.map((msg, idx) => (
+              <div
+                key={idx}
+                className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}
+              >
+                <div
+                  className={`p-2.5 rounded-xl max-w-[90%] leading-relaxed ${
+                    msg.role === "user"
+                      ? "bg-purple-600 text-white rounded-br-xs"
+                      : "bg-stone-900/90 border border-stone-800 text-stone-200 rounded-bl-xs"
+                  }`}
+                >
+                  <p className="whitespace-pre-line text-[11px]">{msg.text}</p>
+                </div>
+                <span className="text-[9px] text-stone-500 mt-1 px-1">{msg.time}</span>
+              </div>
+            ))}
+            {isAskingAssistant && (
+              <div className="text-[11px] text-purple-400 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 animate-spin" />
+                <span>Consulting practical principles...</span>
+              </div>
+            )}
+          </div>
+
+          {/* Input Box */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleAskAssistant();
+            }}
+            className="p-3 border-t border-stone-800 flex items-center gap-2 bg-stone-950/80"
+          >
+            <input
+              type="text"
+              value={assistantInput}
+              onChange={(e) => setAssistantInput(e.target.value)}
+              placeholder="Ask about this practical step, formula or safety..."
+              className="flex-1 bg-stone-900 border border-stone-800 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-stone-500 focus:outline-none focus:border-purple-500"
+            />
+            <Button
+              type="submit"
+              size="sm"
+              disabled={!assistantInput.trim() || isAskingAssistant}
+              className="h-8 px-2.5 bg-purple-600 hover:bg-purple-700 text-white"
+            >
+              <Send className="w-3.5 h-3.5" />
+            </Button>
+          </form>
+        </div>
+      )}
 
       {/* Aerial Control Bottom Toolbar Strip */}
       <div
