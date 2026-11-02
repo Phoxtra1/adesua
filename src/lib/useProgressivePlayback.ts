@@ -5,7 +5,7 @@ import { usePracticalNarration } from "./usePracticalNarration";
 export function useProgressivePlayback(stages: Array<{ title: string; explanation: string }>, identity: string) {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [audio, setAudio] = useState(false);
+  const [audio, setAudio] = useState(true);
   const [speed, setSpeed] = useState(1);
   const [complete, setComplete] = useState(false);
   const voice = usePracticalNarration();
