@@ -62,7 +62,7 @@ export default async ({ req, res, log, error }) => {
   const project = process.env.APPWRITE_FUNCTION_PROJECT_ID || process.env.APPWRITE_PROJECT_ID || process.env.VITE_APPWRITE_PROJECT_ID || 'adesua';
   const apiKey = process.env.APPWRITE_API_KEY || process.env.VITE_APPWRITE_API_KEY || '';
   const dbId = process.env.APPWRITE_DATABASE_ID || process.env.VITE_APPWRITE_DATABASE_ID || 'adesua-db';
-  const aiKey = process.env.LOVABLE_API_KEY || process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY || '';
+  const aiKey = process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY || process.env.LOVABLE_API_KEY || '';
 
   const db = createDbClient(endpoint, project, apiKey, dbId);
 
@@ -82,6 +82,10 @@ export default async ({ req, res, log, error }) => {
   const customContent = typeof body.custom_content === 'string' ? body.custom_content : null;
   const lessonTitle = typeof body.lesson_title === 'string' ? body.lesson_title : null;
   const lessonBody = typeof body.lesson_body === 'string' ? body.lesson_body : null;
+
+  if (mode === 'institution_discovery' && !aiKey.startsWith('AIza')) {
+    return res.json({ error: 'Live institution discovery requires a Google Gemini API key for grounded search.' }, 503);
+  }
 
   if (!messages.length && !body.prompt) {
     return res.json({ error: 'messages or prompt is required' }, 400);
