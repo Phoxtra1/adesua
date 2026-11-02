@@ -320,7 +320,27 @@ ${rec.entryRequirements}`;
       if (res.entryRequirements) setIntelRequirements(res.entryRequirements);
       if (res.institutionClass) setIntelClass(res.institutionClass);
       if (res.qualityRating) setIntelQuality(res.qualityRating);
-      toast.success(`Dipa updated details for "${res.institutionName || queryTarget}" with live online intelligence!`);
+      // Persist live research immediately. The store synchronizes verified changes
+      // into a linked published institution, including tuition and school details.
+      if (activeIntel) {
+        await updateIntelRecord(activeIntel.id, {
+          institutionName: res.institutionName || intelName,
+          location: res.location || intelLocation,
+          category: res.category || intelCategory,
+          estimatedCost: res.estimatedCost || intelCost,
+          officialWebsiteUrl: res.officialWebsiteUrl || intelWebsite,
+          coverImage: res.coverImage || intelCover,
+          campusDescription: res.campusDescription || intelDescription,
+          availablePrograms: res.availablePrograms || intelPrograms,
+          entryRequirements: res.entryRequirements || intelRequirements,
+          institutionClass: res.institutionClass || intelClass,
+          qualityRating: res.qualityRating || intelQuality,
+          sourceReferences: res.sourceReferences || activeIntel.sourceReferences,
+          sourceUpdateDate: res.sourceUpdateDate || new Date().toISOString().slice(0, 10),
+          lastVerifiedDate: new Date().toISOString(),
+        });
+      }
+      toast.success(`Dipa refreshed institution details from current online sources for "${res.institutionName || queryTarget}".`);
     } catch (err) {
       toast.error("Failed to fetch institution details online.");
     } finally {
@@ -329,19 +349,20 @@ ${rec.entryRequirements}`;
   };
 
   const handleOpenReview = (record: InstitutionIntelRecord) => {
+    const linkedInstitution = institutions.find((item) => item.id === record.existingInstitutionId || item.name.toLowerCase() === record.institutionName.toLowerCase());
     setActiveIntel(record);
     setAdminNotes(record.reviewNotes || "");
     setIntelName(record.institutionName || "");
     setIntelLocation(record.location || "");
     setIntelCategory(record.category || "University");
-    setIntelCost(record.estimatedCost || "GHS 2,800 - GHS 5,200 / Academic Year (Subsidized Rate)");
+    setIntelCost(record.estimatedCost || linkedInstitution?.fees || "");
     setIntelWebsite(record.officialWebsiteUrl || "");
     setIntelCover(record.coverImage || "");
     setIntelDescription(record.campusDescription || "");
     setIntelPrograms(record.availablePrograms || "");
     setIntelRequirements(record.entryRequirements || "");
-    setIntelClass(record.institutionClass || "Flagship Accredited Institution");
-    setIntelQuality(record.qualityRating || "4.8/5 Stars - Top Tier Accredited");
+    setIntelClass(record.institutionClass || linkedInstitution?.institutionClass || "");
+    setIntelQuality(record.qualityRating || linkedInstitution?.qualityRating || "");
     setReviewModalOpen(true);
   };
 
