@@ -239,68 +239,7 @@ export const INITIAL_INSTITUTIONS: Institution[] = [
   }
 ];
 
-export const INITIAL_INSTITUTION_INTEL: InstitutionIntelRecord[] = [
-  {
-    id: "iintel-global-001",
-    institutionName: "ETH Zurich (Swiss Federal Institute of Technology)",
-    location: "Zurich, Switzerland",
-    category: "University",
-    estimatedCost: "CHF 1,460 / Academic Year (Tuition) | CHF 18,000 - 24,000 / Year (Living Expenses)",
-    officialWebsiteUrl: "https://ethz.ch",
-    coverImage: "https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?w=800&auto=format&fit=crop&q=60",
-    campusDescription: "ETH Zurich is one of the world's leading universities in science and technology, known for cutting-edge research in robotics, computer science, quantum physics, and civil engineering.",
-    availablePrograms: "B.Sc & M.Sc in Mechanical Engineering, Computer Science, Cyber Security, Architecture, Robotics, Systems & Control.",
-    entryRequirements: "Swiss Maturity or Recognized International High School Diploma with top grades in Mathematics and Natural Sciences; German (C1) for undergraduate / English (C1) for graduate.",
-    sourceUrl: "https://www.topuniversities.com/universities/eth-zurich",
-    dateDiscovered: "2026-08-20T08:00:00Z",
-    lastVerifiedDate: "2026-08-23T10:00:00Z",
-    detectionType: "NEW",
-    status: "PENDING_REVIEW",
-    confidence: 99,
-    country: "Switzerland",
-    region: "Europe",
-    institutionType: "Public Federal Technical University",
-    qualificationLevels: "B.Sc, M.Sc, PhD",
-    requiredSubjectsGrades: "Mathematics (Grade A / 6.0), Physics (A), Chemistry/Informatics (A)",
-    applicationProcess: "Direct online application via ETH Zurich admissions portal. Master's deadline Dec 15; Undergraduate Nov 30.",
-    applicationDeadlinesIntake: "Dec 15 (Master's Fall Intake), Nov 30 (B.Sc Intake)",
-    scholarshipsFundingInfo: "Excellence Scholarship & Opportunity Programme (ESOP) covering full study and living costs for top 2% Master's admits.",
-    studentSupportInfo: "Language Center, Career Center, ETH Student Project House, Housing Office",
-    studentEligibility: "Open to international candidates meeting Swiss equivalency standards",
-    sourceReferences: "ETH Zurich Official Academic Portal; Swiss Secretariat for Education",
-    sourceUpdateDate: "2026-08-23"
-  },
-  {
-    id: "iintel-global-002",
-    institutionName: "Alliance High School",
-    location: "Kikuyu, Kiambu County, Kenya",
-    category: "SHS",
-    estimatedCost: "KES 75,000 - 120,000 / Year (Subsidized Public Secondary School)",
-    officialWebsiteUrl: "https://alliancehighschool.ac.ke",
-    coverImage: "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=800&auto=format&fit=crop&q=60",
-    campusDescription: "Alliance High School is a premier public national secondary school for boys in Kenya, established in 1926. It is renowned across East Africa for academic excellence and leadership production.",
-    availablePrograms: "Kenya Certificate of Secondary Education (KCSE) Curriculum: Pure Sciences, Mathematics, Computer Studies, Agriculture, Humanities.",
-    entryRequirements: "KCPE / KPSEA top percentile scores via Ministry of Education national selection.",
-    sourceUrl: "https://education.go.ke/alliance-high-school",
-    dateDiscovered: "2026-08-21T11:00:00Z",
-    lastVerifiedDate: "2026-08-23T09:30:00Z",
-    detectionType: "NEW",
-    status: "PENDING_REVIEW",
-    confidence: 97,
-    country: "Kenya",
-    region: "East Africa",
-    institutionType: "Public National Senior High School",
-    qualificationLevels: "KCSE High School Certificate",
-    requiredSubjectsGrades: "KPSEA/KCPE Score above 380/500 in Core Subjects",
-    applicationProcess: "Ministry of Education Kenya National Secondary School Placement System (NEMIS portal).",
-    applicationDeadlinesIntake: "January Annual Intake post KCPE/KPSEA release",
-    scholarshipsFundingInfo: "Ministry of Education Capitation + Elimu / Equity Wings to Fly Bursaries",
-    studentSupportInfo: "Guidance and Counseling Center, STEM Club, Boarding House Advisory",
-    studentEligibility: "Kenyan nationals and East African Community (EAC) secondary candidates",
-    sourceReferences: "Ministry of Education Kenya Portal; Alliance High Board of Management",
-    sourceUpdateDate: "2026-08-23"
-  }
-];
+export const INITIAL_INSTITUTION_INTEL: InstitutionIntelRecord[] = [];
 
 const dipaInstitutionMemorySignatures = new Set<string>();
 
