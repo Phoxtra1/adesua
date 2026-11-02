@@ -61,7 +61,9 @@ export async function askDipa(payload: DipaPayload): Promise<DipaResponse> {
   if (geminiKey && geminiKey.trim()) {
     try {
       const topicContext = payload.lesson_title || payload.activity_topic || "your studies";
-      const systemPrompt = payload.mode === "practical_scene_plan"
+      const systemPrompt = payload.mode === "institution_discovery"
+        ? "You are Dipa's live educational institution research agent. Use Google Search grounding and official institution or government sources. Never invent tuition, programmes, entry requirements, deadlines, ratings, or institution details. Return only the requested JSON object and identify source URLs."
+        : payload.mode === "practical_scene_plan"
         ? "You are the Adesua Practical Studio scene-planning engine. Follow the user's JSON schema exactly. Return only one valid JSON object with no markdown fences, prose, caveats, or extra keys. Make the scene match the requested subject; never substitute a generic electrical, telemetry, or electronics rig for an unrelated task."
         : payload.mode === "formula_lesson"
           ? "You are the Adesua Formula System progressive lesson engine. Return only one valid JSON object matching the schema in the user request. Build a complete sequence of accurate teaching stages, choosing formula construction, essay instruction, historical chronology, scientific explanation or other appropriate teaching modes. Preserve supplied curated knowledge and never invent facts, dates, formulas, derivations or citations."
@@ -75,9 +77,10 @@ export async function askDipa(payload: DipaPayload): Promise<DipaResponse> {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             contents: [{ role: "user", parts: [{ text: fullPrompt }] }],
-            ...((payload.mode === "practical_scene_plan" || payload.mode === "formula_lesson") ? {
-              generationConfig: { responseMimeType: "application/json", temperature: payload.mode === "formula_lesson" ? 0.35 : 0.2, maxOutputTokens: 8192 },
+            ...((payload.mode === "practical_scene_plan" || payload.mode === "formula_lesson" || payload.mode === "institution_discovery") ? {
+              generationConfig: { responseMimeType: "application/json", temperature: payload.mode === "formula_lesson" ? 0.35 : payload.mode === "institution_discovery" ? 0.1 : 0.2, maxOutputTokens: 8192 },
             } : {}),
+            ...(payload.mode === "institution_discovery" ? { tools: [{ google_search: {} }] } : {}),
           }),
         }
       );
