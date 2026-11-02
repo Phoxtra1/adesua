@@ -472,6 +472,19 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
     // Request-specific 2D/3D scene generated from an open-ended learner prompt.
     // This branch must run before the generic universal workbench so it cannot
     // accidentally render the default electrical/telemetry rig for unrelated tasks.
+    // Code Terminal is the only legacy workstation retained in Practical Studio.
+    // Route explicit coding prompts here before the generic generated-scene renderer.
+    if (
+      solution.taskType === "coding" ||
+      (solution.targetMode === "coding" && /\\b(code|program|python|javascript|terminal|script)\\b/i.test(solution.query))
+    ) {
+      return (
+        <div className="w-full h-full min-h-[520px]">
+          <CodingTerminalStudio />
+        </div>
+      );
+    }
+
     if (solution.taskType === "generated_scene" && solution.scene) {
       return (
         <div id="practical-result-viewport" className="w-full h-full min-h-[520px]">
