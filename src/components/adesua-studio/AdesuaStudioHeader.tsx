@@ -62,15 +62,7 @@ interface AdesuaStudioHeaderProps {
 }
 
 const MODULE_TABS: { id: ConsoleModuleId; label: string; icon: any }[] = [
-  { id: "hardware", label: "HARDWARE RIG", icon: Cpu },
-  { id: "canvas", label: "MATH & DRAWING", icon: PenTool },
   { id: "coding", label: "CODE TERMINAL", icon: Terminal },
-  { id: "science", label: "SCIENCE LAB", icon: FlaskConical },
-  { id: "agriculture", label: "AGRICULTURE", icon: Sprout },
-  { id: "electrician", label: "ELECTRICIAN", icon: Zap },
-  { id: "geography", label: "GEOGRAPHY", icon: Mountain },
-  { id: "history", label: "HISTORY", icon: BookOpenCheck },
-  { id: "universal", label: "UNIVERSAL LAB", icon: Sparkles },
 ];
 
 export const AdesuaStudioHeader: React.FC<AdesuaStudioHeaderProps> = ({
@@ -100,7 +92,7 @@ export const AdesuaStudioHeader: React.FC<AdesuaStudioHeaderProps> = ({
           : "bg-[#0B0D14] border-stone-800/80 text-stone-100"
       }`}
     >
-      {/* 1. Left Branding: Practical Studio and Formula System */}
+      {/* 1. Left Branding: Practical Studio */}
       <div className="flex items-center gap-2.5 shrink-0">
         <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-purple-600 via-indigo-600 to-teal-500 flex items-center justify-center text-white shadow-md shadow-purple-900/20">
           <Sparkles className="w-4 h-4 text-teal-200" />
@@ -112,7 +104,7 @@ export const AdesuaStudioHeader: React.FC<AdesuaStudioHeaderProps> = ({
             </h1>
           </div>
           <p className="text-[10px] font-mono tracking-tight text-stone-400">
-            PRACTICAL WORKSPACE &amp; FORMULA SYSTEM · MULTI-DISCIPLINARY LAB
+            INTERACTIVE PRACTICAL LEARNING WORKSPACE
           </p>
         </div>
       </div>
