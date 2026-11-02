@@ -188,7 +188,31 @@ export default async ({ req, res, log, error }) => {
           }
         );
         const gJson = await gRes.json();
-        replyText = gJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const candidate = gJson?.candidates?.[0];
+        replyText = candidate?.content?.parts?.[0]?.text || '';
+        if (mode === 'institution_discovery' && replyText) {
+          const groundedSources = (candidate?.groundingMetadata?.groundingChunks || [])
+            .map((chunk) => chunk?.web?.uri)
+            .filter((uri) => typeof uri === 'string' && /^https?:\\/\\//i.test(uri));
+          if (groundedSources.length) {
+            try {
+              const structured = JSON.parse(replyText);
+              const sourceList = [...new Set(groundedSources)].join('; ');
+              if (Array.isArray(structured.institutions)) {
+                structured.institutions = structured.institutions.map((institution) => ({
+                  ...institution,
+                  sourceReferences: institution.sourceReferences || sourceList,
+                  sourceUrl: institution.sourceUrl || groundedSources[0],
+                }));
+              } else {
+                structured.sourceReferences = structured.sourceReferences || sourceList;
+              }
+              replyText = JSON.stringify(structured);
+            } catch {
+              // Preserve the original model response; the client will reject malformed JSON.
+            }
+          }
+        }
       } else {
         const aiRes = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
           method: 'POST',
