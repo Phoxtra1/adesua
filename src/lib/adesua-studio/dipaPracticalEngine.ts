@@ -1295,7 +1295,18 @@ export async function solvePracticalTaskWithDipa(
   stage: EducationLevel,
   attachedImage?: string
 ): Promise<DipaPracticalSolution> {
-  const sol = await internalSolvePracticalTaskWithDipa(inputQuery, stage, attachedImage);
+  let sol: DipaPracticalSolution;
+  try {
+    sol = await internalSolvePracticalTaskWithDipa(inputQuery, stage, attachedImage);
+  } catch (error) {
+    console.error("[Practical Studio] Synthesis failed; returning a topic-aware scene instead.", error);
+    sol = buildSceneClarificationSolution(inputQuery, stage);
+    sol.attachedImageUrl = attachedImage;
+    if (sol.scene) {
+      sol.scene.generationNotice = "Dipa's live synthesis service was unavailable. A topic-aware practical scene is shown so the learner can continue.";
+    }
+    sol.suggestedAction = "A topic-aware fallback model is ready. Review the scene and retry generation when Dipa is available.";
+  }
   sol.demonstrationSteps = ensureDemonstrationSteps(sol);
   if (!sol.learnerChecklist || sol.learnerChecklist.length === 0) {
     sol.learnerChecklist = [
