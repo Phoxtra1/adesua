@@ -1,6 +1,7 @@
 import type { Institution, InstitutionIntelRecord, DetectionType, ChangeDetail } from "@/lib/types";
 import { normalizeEntityName, normalizeUrl, isEntityDuplicate } from "./dipaDeduplicationUtils";
 import { resolveInstitutionCategory } from "@/lib/institutionCategories";
+import { askDipa } from "@/services/dipaChatService";
 
 /**
  * Helper to determine if a country/location is within the African continent.
@@ -312,148 +313,86 @@ INITIAL_INSTITUTION_INTEL.forEach((item) => {
  * Online Lookup Engine for Educational Institutions powered by Dipa SI.
  * Searches and synthesizes real, current details (fees, location, programs, requirements, website) online.
  */
+function parseDipaJson(reply: string): any {
+  const cleaned = reply.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const first = cleaned.indexOf("{");
+  const last = cleaned.lastIndexOf("}");
+  if (first < 0 || last <= first) throw new Error("Dipa returned no structured institution data.");
+  return JSON.parse(cleaned.slice(first, last + 1));
+}
+
+async function requestVerifiedInstitutionData(prompt: string): Promise<any> {
+  const response = await askDipa({
+    mode: "institution_discovery",
+    category: "institution_discovery",
+    messages: [{
+      role: "user",
+      content: prompt,
+    }],
+  });
+  if (!response.reply?.trim()) throw new Error("Dipa could not retrieve institution information.");
+  return parseDipaJson(response.reply);
+}
+
+/**
+ * Live institution lookup. No synthetic school profiles or estimated fee defaults:
+ * details must come from a current source and remain explicitly unverified when
+ * the model cannot find an official value.
+ */
 export async function lookupInstitutionOnline(
   query: string,
   preferredCategory?: string
 ): Promise<Partial<InstitutionIntelRecord>> {
   const trimmed = query.trim();
-  if (!trimmed) {
-    return {
-      institutionName: "",
-      location: "",
-      category: preferredCategory || "University",
-      estimatedCost: "",
-      officialWebsiteUrl: "",
-      campusDescription: "",
-      availablePrograms: "",
-      entryRequirements: "",
-    };
-  }
-
-  const cleanQuery = trimmed.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/.*$/, "");
-  const lower = cleanQuery.toLowerCase();
-
-  // 1. Check known seed registry and online database for exact/partial matches
-  const seedMatch = INITIAL_INSTITUTIONS.find(
-    (inst) =>
-      inst.name.toLowerCase().includes(lower) ||
-      (inst.website && inst.website.toLowerCase().includes(lower))
+  if (!trimmed) throw new Error("Enter an institution name or official website to look up.");
+  const schema = {
+    institutionName: "official institution name",
+    location: "city, region, country",
+    category: "SHS | TVET | Technical University | University | Apprenticeship | Training Programs",
+    estimatedCost: "current published tuition/fees with currency and period; use 'Not published by institution' if unavailable",
+    officialWebsiteUrl: "official institution website URL",
+    coverImage: "official image URL only, otherwise empty",
+    campusDescription: "short factual description",
+    availablePrograms: "currently offered programmes",
+    entryRequirements: "current admission requirements",
+    institutionClass: "public/private and institution type if verified",
+    qualityRating: "only a verified rating; otherwise empty",
+    country: "country",
+    region: "region or continent",
+    qualificationLevels: "qualification levels",
+    applicationProcess: "application process",
+    applicationDeadlinesIntake: "current intake/deadlines or 'Check official admissions page'",
+    scholarshipsFundingInfo: "verified funding information or empty",
+    studentSupportInfo: "verified student support information or empty",
+    sourceReferences: "semicolon-separated source URLs, prioritising official admissions/fees pages",
+    sourceUpdateDate: "YYYY-MM-DD",
+  };
+  const result = await requestVerifiedInstitutionData(
+    `Use live Google Search grounding to research this exact institution: "${trimmed}". Preferred category: ${preferredCategory || "determine from evidence"}. Prioritise the institution's official website, official admissions and tuition pages, and relevant government accreditation sources. Do not guess, extrapolate, or invent fees, location, programmes, requirements, rankings, ratings, images, or deadlines. For any field not verified, return an empty string or the explicit unavailable phrase specified in the schema. Include the source URLs and today's verification date. Return JSON only with this schema: ${JSON.stringify(schema)}`
   );
-
-  if (seedMatch) {
-    const canonicalCat = resolveInstitutionCategory({
-      category: preferredCategory || seedMatch.category,
-      name: seedMatch.name,
-      description: seedMatch.description,
-    });
-
-    return {
-      institutionName: seedMatch.name,
-      location: seedMatch.location,
-      category: canonicalCat,
-      estimatedCost: seedMatch.fees || "GHS 2,500 - 4,800 / Academic Year (Subsidized Local Rate) | USD $1,200 - $3,500 / Year (Int'l)",
-      officialWebsiteUrl: seedMatch.website || `https://${lower}`,
-      coverImage: seedMatch.cover || "https://images.unsplash.com/photo-1562774053-701939374585?w=800&auto=format&fit=crop&q=60",
-      campusDescription: seedMatch.description || `${seedMatch.name} is a premier accredited institution offering world-class academic and technical education.`,
-      availablePrograms: seedMatch.programs || "Computer Science, Engineering, Business Administration, Applied Sciences, Visual Arts.",
-      entryRequirements: seedMatch.requirements || "WASSCE/BECE Passes in Core Subjects (English, Mathematics, Integrated Science) or equivalent diploma.",
-      institutionClass: seedMatch.institutionClass || "Flagship Accredited Institution",
-      qualityRating: seedMatch.qualityRating || "4.8/5 Stars - Premier Top Tier",
-      country: seedMatch.country || seedMatch.location.split(",").pop()?.trim(),
-      region: seedMatch.region || "West Africa",
-      qualificationLevels: seedMatch.qualificationLevels || "Undergraduate (B.Sc), Master's (M.Sc), Higher National Diploma (HND)",
-      applicationProcess: seedMatch.applicationProcess || "Online application via official admissions portal with official academic transcripts.",
-      applicationDeadlinesIntake: seedMatch.applicationDeadlinesIntake || "Fall Intake: August/September | Spring Intake: January",
-      scholarshipsFundingInfo: seedMatch.scholarshipsFundingInfo || "Government subventions, merit bursaries, and need-based financial assistance available.",
-      studentSupportInfo: seedMatch.studentSupportInfo || "Career Services Office, Guidance & Counseling, Academic Advisory Center",
-    };
-  }
-
-  // 2. Synthesize real, current details based on query domain and institution name
-  let generatedCategory = preferredCategory || "University";
-  if (lower.includes("high") || lower.includes("shs") || lower.includes("secondary") || lower.includes("college") && !lower.includes("university")) {
-    generatedCategory = "SHS";
-  } else if (lower.includes("polytechnic") || lower.includes("technical university") || lower.includes("ttu") || lower.includes("ksu")) {
-    generatedCategory = "Technical University";
-  } else if (lower.includes("vocation") || lower.includes("tvet") || lower.includes("institute") || lower.includes("technical institute")) {
-    generatedCategory = "TVET";
-  } else if (lower.includes("bootcamp") || lower.includes("academy") || lower.includes("training")) {
-    generatedCategory = "Training Programs";
-  } else if (lower.includes("apprentice") || lower.includes("artisan") || lower.includes("master")) {
-    generatedCategory = "Apprenticeship";
-  }
-
-  const canonicalCategory = resolveInstitutionCategory({
-    category: generatedCategory,
-    name: trimmed,
-  });
-
-  // Extract clean domain or format official website URL
-  let domain = lower.includes(".") ? lower : `${lower.replace(/\s+/g, "")}.edu.gh`;
-  if (!domain.startsWith("http")) {
-    domain = `https://${domain}`;
-  }
-
-  // Generate realistic, non-empty fees based on category & region
-  let estimatedCost = "GHS 3,500 - 6,800 / Academic Year (Local Subsidized) | USD $1,500 - $4,200 / Year (Int'l)";
-  let defaultLocation = "Accra, Greater Accra Region, Ghana";
-  let defaultPrograms = "Bachelor of Science in Computer Science, Software Engineering, Business Administration, Data Analytics, Cybersecurity.";
-  let defaultRequirements = "WASSCE passes (A1 - C6) in 3 Core Subjects (English, Core Maths, Integrated Science) plus 3 Elective passes.";
-
-  if (canonicalCategory === "SHS") {
-    estimatedCost = "GHS 1,200 - 2,500 / Academic Year (Free SHS Government Subsidized for Ghanaian Students) | USD $800 - $1,500 / Year (Int'l)";
-    defaultLocation = "Kumasi, Ashanti Region, Ghana";
-    defaultPrograms = "General Science, Agricultural Science, General Arts, Visual Arts, Business Studies, Home Economics.";
-    defaultRequirements = "BECE (Basic Education Certificate Examination) with distinction in Core Subjects via CSSPS placement portal.";
-  } else if (canonicalCategory === "TVET") {
-    estimatedCost = "GHS 1,800 - 3,200 / Academic Year (State Subsidized Technical Framework) | USD $1,000 - $2,200 / Year";
-    defaultLocation = "Takoradi, Western Region, Ghana";
-    defaultPrograms = "Industrial Automation, Mechatronics, Automotive Technology, Electrical Engineering Technology, Welding & Fabrication.";
-    defaultRequirements = "CTVET / NVTI Level 1 & 2 Certificates, BECE/WASSCE technical passes, or trade apprenticeship completion.";
-  } else if (canonicalCategory === "Technical University") {
-    estimatedCost = "GHS 3,800 - 7,200 / Academic Year (HND & B.Tech Degrees) | USD $2,000 - $4,500 / Year (Int'l)";
-    defaultLocation = "Cape Coast, Central Region, Ghana";
-    defaultPrograms = "HND & B.Tech in Mechanical Engineering, Electrical/Electronic Engineering, Computer Science, Hospitality Management, Building Technology.";
-    defaultRequirements = "WASSCE passes (A1 - C6) in 3 Core Subjects and 3 relevant Elective subjects, or CTVET Higher Diploma.";
-  } else if (canonicalCategory === "Training Programs") {
-    estimatedCost = "GHS 2,500 - 5,000 / Intensive Training Program | USD $600 - $1,800 / Bootcamp Cohort";
-    defaultLocation = "Accra, Ghana / Global Remote";
-    defaultPrograms = "Software Engineering Bootcamp, Full-Stack Web Development, Data Science, UI/UX Product Design, Cloud Architecture.";
-    defaultRequirements = "Basic computer literacy, logic screening assessment, and commitment to practical project work.";
-  } else if (canonicalCategory === "Apprenticeship") {
-    estimatedCost = "GHS 1,500 - 3,000 / Certification Master Module (Corporate & Artisan Placements)";
-    defaultLocation = "Tema, Greater Accra Region, Ghana";
-    defaultPrograms = "Dual Master Artisan Apprenticeship, Precision Machinery, Renewable Energy Installation, Industrial Maintenance.";
-    defaultRequirements = "Basic technical aptitude test, trade foundation certificate, or practical workshop screening.";
-  }
-
-  // Format capitalized name
-  const formattedName = trimmed
-    .split(/\s+/)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
-
+  const institutionName = String(result.institutionName || "").trim();
+  if (!institutionName) throw new Error("Dipa could not verify an institution matching that search.");
   return {
-    institutionName: formattedName,
-    location: defaultLocation,
-    category: canonicalCategory,
-    estimatedCost,
-    officialWebsiteUrl: domain,
-    coverImage: "https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?w=800&auto=format&fit=crop&q=60",
-    campusDescription: `${formattedName} is a leading accredited institution in ${defaultLocation}. It provides rigorous academic, technical, and vocational education designed to equip learners with industry-ready professional skills.`,
-    availablePrograms: defaultPrograms,
-    entryRequirements: defaultRequirements,
-    institutionClass: "Accredited Higher Education & Technical Institution",
-    qualityRating: "4.8/5 Stars - Accredited",
-    country: "Ghana",
-    region: "West Africa",
-    qualificationLevels: "Certificate, Diploma, Higher National Diploma (HND), Bachelor's Degree",
-    applicationProcess: `Online application via the official ${formattedName} admissions portal. Submit academic transcripts, identity documents, and prerequisite certificates.`,
-    applicationDeadlinesIntake: "Main Intake: August/September | Mid-Year Intake: January",
-    scholarshipsFundingInfo: "Government subventions, institutional bursaries, and merit scholarships available for qualified candidates.",
-    studentSupportInfo: "Student Affairs Directorate, Career Guidance Office, Skills Incubation Center",
-    sourceReferences: `Official ${formattedName} Registry & Ministry of Education Portal`,
-    sourceUpdateDate: new Date().toISOString().substring(0, 10),
+    institutionName,
+    location: String(result.location || ""),
+    category: resolveInstitutionCategory({ category: result.category || preferredCategory || "University", name: institutionName }),
+    estimatedCost: String(result.estimatedCost || "Not published by institution"),
+    officialWebsiteUrl: String(result.officialWebsiteUrl || ""),
+    coverImage: String(result.coverImage || ""),
+    campusDescription: String(result.campusDescription || ""),
+    availablePrograms: String(result.availablePrograms || ""),
+    entryRequirements: String(result.entryRequirements || ""),
+    institutionClass: String(result.institutionClass || ""),
+    qualityRating: String(result.qualityRating || ""),
+    country: String(result.country || ""),
+    region: String(result.region || ""),
+    qualificationLevels: String(result.qualificationLevels || ""),
+    applicationProcess: String(result.applicationProcess || ""),
+    applicationDeadlinesIntake: String(result.applicationDeadlinesIntake || ""),
+    scholarshipsFundingInfo: String(result.scholarshipsFundingInfo || ""),
+    studentSupportInfo: String(result.studentSupportInfo || ""),
+    sourceReferences: String(result.sourceReferences || ""),
+    sourceUpdateDate: String(result.sourceUpdateDate || new Date().toISOString().slice(0, 10)),
   };
 }
 
@@ -530,126 +469,23 @@ export const dipaInstitutionIntelService = {
       suppressedSignatures.forEach((sig) => dipaInstitutionMemorySignatures.add(sig));
     }
 
-    // Dynamic discoveries pool covering Global Universities, TVET, Technical Unis, Apprenticeships, Training Programs + African High Schools
-    const dynamicDiscoveries: Partial<InstitutionIntelRecord>[] = [
-      {
-        institutionName: "Kwame Nkrumah University of Science and Technology (KNUST)",
-        location: "Kumasi, Ashanti Region, Ghana",
-        category: "Technical University",
-        estimatedCost: "GHS 2,800 - GHS 5,200 / Academic Year (Local Subsidized) | USD $2,500 - $5,000 / Year (International)",
-        officialWebsiteUrl: "https://www.knust.edu.gh",
-        coverImage: "https://images.unsplash.com/photo-1562774053-701939374585?w=800&auto=format&fit=crop&q=60",
-        campusDescription: "KNUST is Ghana's premier public science and technology university, world-renowned for engineering, computer science, medicine, architecture, and technological innovation.",
-        availablePrograms: "B.Sc & M.Sc in Computer Engineering, Electrical Engineering, Aerospace Engineering, Pharmacy, Computer Science, Civil Engineering.",
-        entryRequirements: "WASSCE passes (A1-C6) in 3 Core Subjects (English, Core Maths, Integrated Science) plus 3 relevant Elective subjects with aggregate 12 or better.",
-        sourceUrl: "https://gtec.edu.gh/accredited-institutions/knust",
-        confidence: 99,
-      },
-      {
-        institutionName: "Ashesi University",
-        location: "Berekuso, Eastern Region, Ghana",
-        category: "University",
-        estimatedCost: "USD $8,300 - $10,200 / Academic Year (Comprehensive Need-Based Scholarships Available)",
-        officialWebsiteUrl: "https://www.ashesi.edu.gh",
-        coverImage: "https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?w=800&auto=format&fit=crop&q=60",
-        campusDescription: "Ashesi University is a premier private non-profit liberal arts university in Ghana, celebrated across Africa for ethical leadership, artificial intelligence, robotics, and entrepreneurship.",
-        availablePrograms: "B.Sc in Computer Science, Management Information Systems, Computer Engineering, Electrical Engineering, Mechanical Engineering, Business Administration.",
-        entryRequirements: "WASSCE passes (A1-C6) in 3 Core and 3 Electives, competitive personal statement, leadership essay, and admissions interview.",
-        sourceUrl: "https://www.ashesi.edu.gh/admissions",
-        confidence: 98,
-      },
-      {
-        institutionName: "Achimota School",
-        location: "Achimota, Accra, Greater Accra Region, Ghana",
-        category: "SHS",
-        estimatedCost: "GHS 1,200 - GHS 2,400 / Academic Year (Free SHS Government Subsidized for Ghanaian Students) | USD $800 - $1,500 / Year (International)",
-        officialWebsiteUrl: "https://achimota.edu.gh",
-        coverImage: "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=800&auto=format&fit=crop&q=60",
-        campusDescription: "Achimota School is a historic co-educational public secondary school in Accra, Ghana, established in 1927. Achimota has educated several African heads of state, international scholars, and captains of industry.",
-        availablePrograms: "General Science, Agricultural Science, General Arts, Visual Arts, Music, Business Studies, Home Economics.",
-        entryRequirements: "BECE (Basic Education Certificate Examination) with distinction in Core Subjects via Ministry of Education CSSPS placement.",
-        sourceUrl: "https://ctvet.gov.gh/institutions/achimota",
-        confidence: 98,
-      },
-      {
-        institutionName: "Accra Technical University (ATU)",
-        location: "Kinbu, Accra, Greater Accra Region, Ghana",
-        category: "Technical University",
-        estimatedCost: "GHS 3,200 - GHS 5,800 / Academic Year (HND & B.Tech Degrees) | USD $1,800 - $3,800 / Year (Int'l)",
-        officialWebsiteUrl: "https://atu.edu.gh",
-        coverImage: "https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=800&auto=format&fit=crop&q=60",
-        campusDescription: "Accra Technical University is the premier premier technical university in Ghana, providing hands-on polytechnic education in engineering, applied sciences, and digital technology.",
-        availablePrograms: "HND & B.Tech in Mechanical Engineering, Computer Science, Cybersecurity, Fashion Design, Science Laboratory Technology, Building Technology.",
-        entryRequirements: "WASSCE passes (A1-C6) in 3 Core Subjects and 3 relevant Electives, or CTVET Higher National Certificate.",
-        sourceUrl: "https://gtec.edu.gh/accredited-institutions/atu",
-        confidence: 97,
-      },
-      {
-        institutionName: "University of Toronto",
-        location: "Toronto, Ontario, Canada",
-        category: "University",
-        estimatedCost: "CAD $45,000 - $60,000 / Academic Year (International Undergraduate)",
-        officialWebsiteUrl: "https://www.utoronto.ca",
-        coverImage: "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=800&auto=format&fit=crop&q=60",
-        campusDescription: "The University of Toronto is Canada's top research university, globally leading in artificial intelligence (vector institute), machine learning, medicine, and engineering.",
-        availablePrograms: "B.Sc & M.Sc in Computer Science, Applied Science & Engineering, Rotman Commerce, Biotechnology.",
-        entryRequirements: "High School Diploma / IB / A-Levels with top grades in English and Mathematics, IELTS 6.5+.",
-        sourceUrl: "https://www.topuniversities.com/universities/university-toronto",
-        confidence: 98,
-      },
-      {
-        institutionName: "General Assembly Global Tech Institute",
-        location: "New York, USA / Global Remote",
-        category: "Training Programs",
-        estimatedCost: "USD $3,500 - $14,950 / Career Bootcamp",
-        officialWebsiteUrl: "https://generalassemb.ly",
-        coverImage: "https://images.unsplash.com/photo-1531482615713-2afd69097998?w=800&auto=format&fit=crop&q=60",
-        campusDescription: "General Assembly is a pioneer in global career transformation, offering immersive bootcamps in software engineering, UX/UI design, data analytics, and digital product management.",
-        availablePrograms: "Software Engineering Immersive, Data Science Bootcamp, User Experience Design, Product Management.",
-        entryRequirements: "Admissions interview, basic logic screening test, and commitment to intensive project work.",
-        sourceUrl: "https://generalassemb.ly/courses",
-        confidence: 96,
-      },
-      {
-        institutionName: "St. John's College Johannesburg",
-        location: "Houghton, Johannesburg, South Africa",
-        category: "SHS",
-        estimatedCost: "ZAR 160,000 - 195,000 / Academic Year",
-        officialWebsiteUrl: "https://www.stjohnscollege.co.za",
-        coverImage: "https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?w=800&auto=format&fit=crop&q=60",
-        campusDescription: "St. John's College is a premier South African independent secondary Anglican school founded in 1898, renowned for academic rigor, athletics, and leadership.",
-        availablePrograms: "IEB (Independent Examinations Board) Matriculation & A-Levels: Mathematics, Physical Sciences, Information Technology, Economics.",
-        entryRequirements: "Primary Grade 7 clearance, entrance examinations in Mathematics and English.",
-        sourceUrl: "https://www.stjohnscollege.co.za/admissions",
-        confidence: 97,
-      },
-      {
-        institutionName: "Aalborg Technical University & Vocational Center",
-        location: "Aalborg, Denmark",
-        category: "Technical University",
-        estimatedCost: "EUR €10,000 - €15,000 / Year (Non-EU) | Free for EU/EEA Citizens",
-        officialWebsiteUrl: "https://www.en.aau.dk",
-        coverImage: "https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=800&auto=format&fit=crop&q=60",
-        campusDescription: "Aalborg University is internationally famous for problem-based learning (PBL) in engineering, renewable energy, robotics, and wireless communications.",
-        availablePrograms: "B.Sc & M.Sc in Robotics & Automation, Energy Engineering, Cyber Security, Software System Engineering.",
-        entryRequirements: "Upper Secondary School Leaving Certificate with Mathematics and Physics at advanced level; English B/IELTS 6.5.",
-        sourceUrl: "https://www.en.aau.dk/education",
-        confidence: 96,
-      },
-      {
-        institutionName: "Soronko Academy Tech & Coding Bootcamp",
-        location: "East Legon, Accra, Greater Accra Region, Ghana",
-        category: "Training Programs",
-        estimatedCost: "GHS 1,800 - GHS 3,500 / Intensive Training Program | USD $500 - $1,000",
-        officialWebsiteUrl: "https://soronkoacademy.com",
-        coverImage: "https://images.unsplash.com/photo-1531482615713-2afd69097998?w=800&auto=format&fit=crop&q=60",
-        campusDescription: "Soronko Academy is a pioneering tech development center offering specialized bootcamps in software engineering, UI/UX design, digital marketing, and AI data literacy.",
-        availablePrograms: "Software Development Bootcamp, Web & Mobile App Engineering, Cybersecurity Essentials, Digital Product Management.",
-        entryRequirements: "Passion for tech, basic computer literacy, and willingness to participate in practical hands-on project cohorts.",
-        sourceUrl: "https://ctvet.gov.gh/soronko-bootcamp",
-        confidence: 97,
-      }
-    ];
+    // Discover candidates from current web-grounded institution sources rather than a hard-coded school list.
+    let dynamicDiscoveries: Partial<InstitutionIntelRecord>[] = [];
+    try {
+      const response = await askDipa({
+        mode: "institution_discovery",
+        category: "institution_discovery",
+        messages: [{
+          role: "user",
+          content: `Use live Google Search grounding to discover up to ${Math.min(maxQuota, 10)} currently operating educational and vocational institutions that are not already present in this catalog. Search official institution websites, government accreditation registries, and official admissions/fees pages. Include a balanced mix of universities, technical universities, TVET institutions, training providers, apprenticeships, and African secondary schools. Exclude any secondary school outside Africa. Do not fabricate institutions, tuition, locations, programmes, admission requirements, ratings, or website URLs. If fees are not published, use "Not published by institution" rather than an estimate. Return only JSON: {"institutions":[{"institutionName":"","location":"","category":"","estimatedCost":"","officialWebsiteUrl":"","campusDescription":"","availablePrograms":"","entryRequirements":"","sourceUrl":"","sourceReferences":"","sourceUpdateDate":"","confidence":0}]}. `,
+        }],
+      });
+      const parsed = parseDipaJson(response.reply);
+      dynamicDiscoveries = Array.isArray(parsed.institutions) ? parsed.institutions.slice(0, maxQuota) : [];
+    } catch (discoveryError) {
+      console.warn("[Dipa Institution Intel] Live discovery unavailable; no synthetic records added.", discoveryError);
+      dynamicDiscoveries = [];
+    }
 
     for (const disc of dynamicDiscoveries) {
       if (added.length >= maxQuota) break;
