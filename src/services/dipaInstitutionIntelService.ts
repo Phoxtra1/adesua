@@ -428,6 +428,12 @@ export const dipaInstitutionIntelService = {
 
     for (const disc of dynamicDiscoveries) {
       if (added.length >= maxQuota) break;
+      const officialUrl = String(disc.officialWebsiteUrl || disc.sourceUrl || "").trim();
+      const evidenceUrls = String(disc.sourceReferences || disc.sourceUrl || "").trim();
+      // Reject model output without a verifiable institution name and source URL.
+      if (!String(disc.institutionName || "").trim() || !/^https?:\/\//i.test(officialUrl) || !/https?:\/\//i.test(evidenceUrls)) {
+        continue;
+      }
 
       // Ensure proper category resolution
       const canonicalCategory = resolveInstitutionCategory({
