@@ -220,7 +220,7 @@ export interface DipaPracticalSolution {
  * 4. Supports photo and camera uploads for technical diagnostics with overlaid component annotations.
  * 5. Restores coding terminal execution across 9 languages.
  */
-async function prefersGeneratedScene(query: string): boolean {
+function prefersGeneratedScene(query: string): boolean {
   const q = positiveTaskText(query).toLowerCase();
   const asksToCreate = /\b(create|make|draw|generate|show|design|visuali[sz]e|build|demonstrate|simulate|construct|prepare|perform|develop|teach|explain)\b|\bset up\b|\bhow do i\b|\bshow me how\b/.test(q);
   const asksForScene = /\b(2d|3d|model|diagram|cross[- ]section|label(?:led|ed|ing)?|illustration|sketch|anatomy|structure|map|scene|visualization|visualisation|experiment|simulation|virtual lab|apparatus|workspace|practical environment|geometry|triangle|vertices?|coordinate plane|contour|site plan|site layout|pyramid|polyhedron|solid)\b/.test(q);
@@ -231,7 +231,7 @@ async function prefersGeneratedScene(query: string): boolean {
   return asksToCreate && asksForScene && !specialistAction;
 }
 
-function internalSolvePracticalTaskWithDipa(
+async function internalSolvePracticalTaskWithDipa(
   inputQuery: string,
   stage: EducationLevel,
   attachedImage?: string
