@@ -135,18 +135,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1.0);
 
   // Spoken audio narration hook
-  const narration = usePracticalNarration({
-    rate: playbackSpeed,
-    onEnd: () => {
-      if (isAutoPlaying) {
-        if (demoStepIndex < demoSteps.length - 1) {
-          setDemoStepIndex((prev) => prev + 1);
-        } else {
-          setIsAutoPlaying(false);
-        }
-      }
-    },
-  });
+  const narration = usePracticalNarration();
 
   // Dynamic Context-aware Practical Assistant state
   const [isAssistantOpen, setIsAssistantOpen] = useState(false);
@@ -208,21 +197,26 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
     if (workspaceStage === "demonstration" && demoSteps.length > 0) {
       const step = demoSteps[demoStepIndex];
       if (step) {
-        narration.speak(step.narration || step.operation);
+        narration.speak(step.narration || step.operation, {
+          rate: playbackSpeed,
+          onEnd: () => {
+            if (!isAutoPlaying) return;
+            if (demoStepIndex < demoSteps.length - 1) {
+              setDemoStepIndex((prev) => prev + 1);
+            } else {
+              setIsAutoPlaying(false);
+            }
+          },
+        });
       }
     }
-  }, [demoStepIndex, workspaceStage, solution]);
+  }, [demoStepIndex, workspaceStage, solution, isAutoPlaying, playbackSpeed]);
 
   // When stage changes, halt narration if moving to practice
   useEffect(() => {
     if (workspaceStage === "practice") {
       narration.stop();
       setIsAutoPlaying(false);
-    } else if (workspaceStage === "demonstration") {
-      const step = demoSteps[demoStepIndex];
-      if (step) {
-        narration.speak(step.narration || step.operation);
-      }
     }
   }, [workspaceStage]);
 
@@ -237,7 +231,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
       }
       setIsAutoPlaying(true);
       narration.resume();
-      if (!narration.isPlaying) {
+      if (!narration.isSpeaking) {
         const step = demoSteps[demoStepIndex >= demoSteps.length - 1 ? 0 : demoStepIndex];
         if (step) narration.speak(step.narration || step.operation);
       }
@@ -528,7 +522,7 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
     }
 
     // If coding REPL is requested
-    if (solution.taskType === "coding") {
+    if (solution.targetMode === "coding") {
       return (
         <div className="w-full h-full min-h-[520px]">
           <CodingTerminalStudio />
@@ -700,19 +694,19 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
                 return (
                   <g
                     key={part.id}
-                    transform={`translate(${offset.x}, ${offset.y})`}
+                    transform={`translate(${cfg.offset.x}, ${cfg.offset.y})`}
                     className="cursor-pointer transition-transform duration-300"
                     onClick={() => onSelectPart?.(part)}
                   >
                     <path
-                      d={path}
+                      d={cfg.d}
                       fill={part.color}
                       fillOpacity={selectedPartId === part.id || (workspaceStage === "demonstration" && pIdx === demoStepIndex) ? 0.95 : 0.8}
                       stroke={selectedPartId === part.id || (workspaceStage === "demonstration" && pIdx === demoStepIndex) ? "#FFFFFF" : "#0F172A"}
                       strokeWidth={selectedPartId === part.id || (workspaceStage === "demonstration" && pIdx === demoStepIndex) ? "2.5" : "1.5"}
                     />
                     {showLabels && (
-                      <text x={label.x} y={label.y} fill="#FFFFFF" fontSize="9" fontWeight="bold" textAnchor="middle">
+                      <text x={cfg.labelX} y={cfg.labelY} fill="#FFFFFF" fontSize="9" fontWeight="bold" textAnchor="middle">
                         {part.name.length > 14 ? part.name.slice(0, 12) + "…" : part.name}
                       </text>
                     )}
@@ -1922,11 +1916,11 @@ export const UniversalPracticalWorkspace: React.FC<UniversalPracticalWorkspacePr
             <div className="flex items-center gap-3 flex-1 min-w-0">
               <div
                 className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                  narration.isPlaying
+                  narration.isSpeaking
                     ? "bg-purple-500 text-white animate-pulse"
                     : "bg-purple-950/80 text-purple-300 border border-purple-500/30"
                 }`}
-                title={narration.isPlaying ? "Speaking explanation" : "Audio narration idle"}
+                title={narration.isSpeaking ? "Speaking explanation" : "Audio narration idle"}
               >
                 <Volume2 className="w-4 h-4" />
               </div>

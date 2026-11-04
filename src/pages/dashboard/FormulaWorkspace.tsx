@@ -207,7 +207,7 @@ export default function FormulaWorkspace() {
         userId: currentUser.id,
         userName: currentUser.name || "Learner",
         userLevel: currentUser.level || "SHS",
-        type: "formula_access",
+        type: "session",
         action: "Accessed Formula System",
         details: activeFormula ? `Active formula: ${activeFormula.title}` : "Browsing formulas",
       });

@@ -714,8 +714,7 @@ function toUser(r: Row): User {
     status: r.status || "pending",
     createdAt: createdAt,
     lastSeen: r.last_seen || createdAt,
-    plan: r.plan || "free",
-    pinHash: r.pin_hash ?? r.pinHash ?? r.pin_hash_v1 ?? undefined,
+    plan: r.plan || "none",
     pin: r.pin ?? undefined,
     photo: (photoFromDb && typeof photoFromDb === "string" && photoFromDb.trim()) ? photoFromDb : (persistentPhoto || ""),
     bio: r.bio ?? undefined,
@@ -1819,7 +1818,7 @@ export const useApp = create<State>()((set, get) => ({
               collection: "books",
             });
             if (Array.isArray(bridgeResult?.documents) && bridgeResult.documents.length > 0) {
-              booksReadResult = { documents: bridgeResult.documents };
+              booksReadResult = { documents: bridgeResult.documents, error: undefined };
             }
           } catch (bridgeError) {
             console.warn("Privileged book catalog fallback failed:", bridgeError);
@@ -2178,7 +2177,7 @@ export const useApp = create<State>()((set, get) => ({
             level,
             status: "pending",
             account_type: "individual",
-            plan: "free",
+            plan: "none",
             online: true,
             created_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
@@ -2204,7 +2203,7 @@ export const useApp = create<State>()((set, get) => ({
       status: "pending",
       createdAt: new Date().toISOString(),
       lastSeen: new Date().toISOString(),
-      plan: "free",
+      plan: "none",
       pinHash: hashedPin,
       online: true,
       skills: [],

@@ -1978,7 +1978,7 @@ export function interpretFormulaQuery(
   // J. Fallback keyword matching across static catalog
   const stopWords = new Set(['what', 'which', 'when', 'where', 'how', 'does', 'the', 'and', 'for', 'with', 'from', 'into', 'that', 'this', 'about', 'explain', 'formula', 'calculate', 'solve', 'find', 'show', 'give', 'please', 'me', 'using', 'apply', 'can', 'you']);
   const queryWords = Array.from(new Set((q.match(/[a-z0-9]+/g) || []).filter((word) => word.length > 2 && !stopWords.has(word))));
-  const keywordMatches = FORMULAS_DATA.map((item) => {
+  const rankedMatches = FORMULAS_DATA.map((item) => {
     const title = item.title.toLowerCase();
     const searchable = (title + ' ' + item.summary + ' ' + item.description + ' ' + item.topic + ' ' + item.formulaDisplay).toLowerCase();
     const score = queryWords.filter((word) => searchable.includes(word)).length;
@@ -1986,7 +1986,7 @@ export function interpretFormulaQuery(
     return { item, score, explicitTitleMatch };
   }).filter(({ score, explicitTitleMatch }) => explicitTitleMatch || (queryWords.length >= 2 && score >= 2))
     .sort((a, b) => Number(b.explicitTitleMatch) - Number(a.explicitTitleMatch) || b.score - a.score)
-    .map(({ item }) => item);
+    ;
 
   if (rankedMatches.length > 0 && rankedMatches[0].score >= 5) {
     return enrichFormulaItem(rankedMatches[0].item);
