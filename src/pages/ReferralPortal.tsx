@@ -63,7 +63,7 @@ import { useDashboardTheme } from "@/hooks/useDashboardTheme";
 
 export default function ReferralPortal() {
   const { theme, toggleTheme, isDark } = useDashboardTheme("referral");
-  const activeUser = useApp((s) => s.user);
+  const activeUser = useApp((s) => s.currentUser());
 
   // User location & currency resolution
   const [userCountry, setUserCountry] = useState<string>("GH");

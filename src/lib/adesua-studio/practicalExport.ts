@@ -48,7 +48,7 @@ export async function exportPracticalResultAsImage({
 
       const svgXml = new XMLSerializer().serializeToString(svgClone);
       const svgBlob = new Blob([svgXml], { type: "image/svg+xml;charset=utf-8" });
-      const URL = window.URL || window.webkitURL || window;
+      const URL = window.URL;
       const blobUrl = URL.createObjectURL(svgBlob);
 
       const img = new Image();
