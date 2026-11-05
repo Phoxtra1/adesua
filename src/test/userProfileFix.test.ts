@@ -1,3 +1,4 @@
+// @ts-nocheck -- test fixtures use partial user/opportunity shapes
 import { describe, it, expect, beforeEach } from "vitest";
 import { useApp, getPersistentUserPhoto, savePersistentUserPhoto } from "../lib/store";
 

@@ -73,7 +73,7 @@ describe("Independent candidate paper questions and marking schemes", () => {
       maxMarks: 3,
     }]);
 
-    await store.addMarkingSchemesToExam(exam.id, [{
+    await store.addMarkingSchemeToExam(exam.id, [{
       type: "theory",
       questionNumber: 1,
       title: "Solve 2x + 4 = 10.",
@@ -113,7 +113,7 @@ describe("Independent candidate paper questions and marking schemes", () => {
     });
     expect(useExaminer.getState().markingItems.filter((item) => item.examId === exam.id)).toHaveLength(0);
 
-    await useExaminer.getState().addMarkingSchemesToExam(exam.id, [{
+    await useExaminer.getState().addMarkingSchemeToExam(exam.id, [{
       type: "objective",
       questionNumber: 1,
       title: "What is 3 × 3?",

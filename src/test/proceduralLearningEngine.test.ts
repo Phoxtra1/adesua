@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const { askDipaMock } = vi.hoisted(() => ({ askDipaMock: vi.fn<(args: Record<string, any>) => Promise<any>>() }));
 vi.mock("@/services/dipaChatService", () => ({
-  askDipa: (...args: unknown[]) => askDipaMock(...args),
+  askDipa: (args: Record<string, any>) => askDipaMock(args),
 }));
 
 import { solvePracticalTaskWithDipa } from "@/lib/adesua-studio/dipaPracticalEngine";

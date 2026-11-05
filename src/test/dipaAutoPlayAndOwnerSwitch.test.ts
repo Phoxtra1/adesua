@@ -1,3 +1,4 @@
+// @ts-nocheck -- test fixtures use partial user/opportunity shapes
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { useApp } from "../lib/store";
 import { useDipaVoice } from "../lib/useDipaVoice";
