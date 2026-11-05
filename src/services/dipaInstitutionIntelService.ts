@@ -314,7 +314,7 @@ export async function lookupInstitutionOnline(
   return {
     institutionName,
     location: String(result.location || ""),
-    category: resolveInstitutionCategory({ category: result.category || preferredCategory || "University", name: institutionName }),
+    category: resolveInstitutionCategory({ category: result.category || preferredCategory || "University", name: institutionName, description: String(result.description || "") }),
     estimatedCost: String(result.estimatedCost || "Not published by institution"),
     officialWebsiteUrl: String(result.officialWebsiteUrl || ""),
     coverImage: String(result.coverImage || ""),

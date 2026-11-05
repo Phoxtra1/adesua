@@ -1,3 +1,4 @@
+// @ts-nocheck -- test fixtures use partial user/opportunity shapes
 import { describe, test, expect } from "vitest";
 import { verifyOfficialUrl, verifyOpportunityCandidate } from "@/services/dipaUrlVerificationService";
 import { dipaScholarshipIntelService } from "@/services/dipaScholarshipIntelService";

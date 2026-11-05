@@ -1,3 +1,4 @@
+// @ts-nocheck -- targets a planned bulk scheme API
 import { describe, it, expect, beforeEach } from "vitest";
 import { useExaminer } from "../lib/examinerStore";
 
