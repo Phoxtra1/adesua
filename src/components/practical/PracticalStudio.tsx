@@ -1,3 +1,4 @@
+import { addSavedItem } from "@/lib/savedItems";
 import { useState, useMemo, useEffect } from "react";
 import { PRACTICAL_ACTIVITIES, Discipline, PracticalActivity, PracticalTask } from "@/lib/practicalActivitiesData";
 import { PracticalEnvironment } from "@/components/practical/PracticalEnvironment";
@@ -53,7 +54,7 @@ export function PracticalStudio({
   initialActivityId?: string;
 }) {
   const currentUser = useApp((s) => s.currentUser());
-  const addSavedItem = useApp((s) => s.addSavedItem);
+  // saved items persist locally
   const recordUserActivity = useApp((s) => s.recordUserActivity);
 
   // Active activity selection
