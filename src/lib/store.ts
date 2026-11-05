@@ -1830,7 +1830,7 @@ export const useApp = create<State>()((set, get) => ({
               collection: "books",
             });
             if (Array.isArray(bridgeResult?.documents)) {
-              booksReadResult = { documents: bridgeResult.documents };
+              booksReadResult = { documents: bridgeResult.documents, error: null } as any;
             }
           } catch (bridgeError) {
             console.warn("Privileged book catalog fallback failed:", bridgeError);

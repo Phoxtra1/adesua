@@ -21,6 +21,7 @@ export interface UploadedDoc {
 
 export interface User {
   id: string;
+  pinHash?: string;
   adesuaId: string;
   email: string;
   recoveryCode?: string;
@@ -703,7 +704,7 @@ export interface UserActivityLog {
   userId: string;
   userName?: string;
   userLevel?: string;
-  type: "session" | "material_access" | "material_complete" | "career_activity" | "assessment";
+  type: "session" | "formula_access" | "material_access" | "material_complete" | "career_activity" | "assessment";
   action: string;
   details?: string;
   itemId?: string;
