@@ -21,12 +21,10 @@ function readQueueStorage(): QueuedSubmission[] {
     const raw = localStorage.getItem(OFFLINE_QUEUE_KEY);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed)
-      ? parsed.filter((item): item is QueuedSubmission =>
-          Boolean(item && typeof item === "object" && typeof (item as QueuedSubmission).id === "string" &&
-            typeof (item as QueuedSubmission).type === "string" && "payload" in item)
-        )
-      : [];
+    // Keep every parsed queue entry, including malformed/unknown records.
+    // The processor will retain entries it cannot safely handle instead of
+    // silently deleting learner work during a read/upgrade.
+    return Array.isArray(parsed) ? parsed as QueuedSubmission[] : [];
   } catch (error) {
     console.error("Could not read Adesua offline queue:", error);
     return [];
@@ -144,7 +142,7 @@ async function syncRegistration(item: QueuedSubmission) {
     await withTimeout(account.createEmailPasswordSession(p.syntheticEmail, p.authPassword));
   } catch (error) {
     const currentUser = await withTimeout(appwrite.getCurrentUser()).catch(() => null);
-    if (!currentUser) throw error;
+    if (!currentUser || currentUser.$id !== p.docId) throw error;
   }
 
   const profile = {
