@@ -178,7 +178,7 @@ function fallbackScene(query: string, stage: EducationLevel): GeneratedPractical
     return scene;
   }
   if (/site plan|site layout|building site/.test(q)) {
-    const names = ["Plot boundary", "North boundary", "East boundary", "South boundary", "Setback envelope", "Building footprint", "Length dimension", "Width dimension", "Access road"];
+    const names = ["Plot boundary", "North boundary", "East boundary", "South boundary", "Setback envelope", "Building footprint", "Length dimension 30 m", "Width dimension 20 m", "Access road"];
     const ids = ["site-part-boundary", "site-part-north", "site-part-east", "site-part-south", "site-part-setback", "site-part-building", "site-part-dimension-length", "site-part-dimension-width", "site-part-access"];
     const scene = make("Dimensioned Building Site Plan", "Civil Engineering", "diagram", "2d", names,
       ["outlineRect", "line", "line", "line", "outlineRect", "rect", "text", "text", "arrow"],
@@ -293,7 +293,13 @@ export async function createGeneratedScenePlan(query: string, stage: EducationLe
 }
 
 export function generatedSceneToSolution(query: string, stage: EducationLevel, scene: GeneratedPracticalScene, attachedImage?: string): DipaPracticalSolution {
-  const parts: InteractivePartItem[] = scene.targets.map((target, index) => ({
+  const parts: InteractivePartItem[] = scene.sceneKind === "geometry" && scene.targets.length === 0
+    ? scene.objects.filter((object) => /^Vertex [ABC]$/.test(object.name)).map((object) => ({
+        id: object.id, name: object.name, category: scene.discipline,
+        color: object.color, correctSlotId: object.id, currentSlotId: null,
+        description: "Movable coordinate point for constructing the triangle.", shape: "circle" as GeneratedSceneShape,
+      }))
+    : scene.targets.map((target, index) => ({
     id: target.expectedPartId, name: target.name, category: scene.discipline, color: ["#38BDF8", "#34D399", "#F59E0B", "#A78BFA"][index % 4],
     correctSlotId: target.id, currentSlotId: null, description: target.description || target.label,
     shape: target.shape || "cube",
