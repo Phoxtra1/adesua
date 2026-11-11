@@ -1,12 +1,8 @@
-import { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
-import { useExaminer } from "@/lib/examinerStore";
-import { appwrite } from "@/lib/appwrite";
-import { callAdminFn } from "@/lib/edgeFn";
 import { AdminLayout } from "./AdminLayout";
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
-import { Users, BookOpen, ArrowRight, Building2, Share2, ShieldCheck, CreditCard } from "lucide-react";
+import { Users, BookOpen, ArrowRight, CreditCard } from "lucide-react";
 
 import { PhaseActivationPanel } from "@/components/admin/PhaseActivationPanel";
 
@@ -20,57 +16,6 @@ export default function AdminOverview() {
   const books = Array.isArray(rawBooks) ? rawBooks : [];
   const adminMetrics = useApp((s) => s.metrics);
 
-  const rawOrganizations = useExaminer((s) => s.organizations);
-  const organizations = Array.isArray(rawOrganizations) ? rawOrganizations : [];
-  const rawExaminerSubs = useExaminer((s) => s.subscriptions);
-  const examinerSubs = Array.isArray(rawExaminerSubs) ? rawExaminerSubs : [];
-
-  const [realtimeReferrerCount, setRealtimeReferrerCount] = useState<number | null>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const cached = localStorage.getItem("adesua_cached_referrer_count_v1");
-        if (cached) return JSON.parse(cached);
-      } catch { /* ignore */ }
-    }
-    return null;
-  });
-
-  useEffect(() => {
-    let active = true;
-    const fetchReferrers = async () => {
-      try {
-        const data = await callAdminFn("referral-admin", { action: "get-admin-referral-data" });
-        if (active && data) {
-          if (Array.isArray(data.referrers)) {
-            setRealtimeReferrerCount(data.referrers.length);
-            localStorage.setItem("adesua_cached_referrer_count_v1", JSON.stringify(data.referrers.length));
-            localStorage.setItem("adesua_cached_referrers_v1", JSON.stringify(data.referrers));
-          }
-          if (data.metrics) {
-            localStorage.setItem("adesua_cached_referral_metrics_v1", JSON.stringify(data.metrics));
-          }
-          return;
-        }
-      } catch {}
-
-      try {
-        const res = await appwrite.listDocuments("referrers");
-        if (active && Array.isArray(res?.documents)) {
-          setRealtimeReferrerCount(res.documents.length);
-          localStorage.setItem("adesua_cached_referrer_count_v1", JSON.stringify(res.documents.length));
-          localStorage.setItem("adesua_cached_referrers_v1", JSON.stringify(res.documents));
-        }
-      } catch {}
-    };
-
-    void fetchReferrers();
-    const timer = setInterval(() => void fetchReferrers(), 10000);
-    return () => {
-      active = false;
-      clearInterval(timer);
-    };
-  }, []);
-
   const learners = users.filter((u) => u.accountType !== "admin");
   const pendingCount = learners.filter((u) => u.status === "pending" || u.status === "info_requested").length;
   const onlineCount = learners.filter((u) => isUserOnline(u)).length;
@@ -80,10 +25,6 @@ export default function AdminOverview() {
   const learnersOnline = onlineCount;
   const totalBooks = books.length;
 
-  const totalInstitutions = organizations.length;
-  const fallbackReferrerCount = users.filter((u) => u.referralCode || u.isReferrer).length;
-  const totalReferrers = realtimeReferrerCount ?? fallbackReferrerCount;
-  const institutionSubscribers = examinerSubs.filter((s) => s.status === "active").length;
   const learnerSubscribers = learners.filter((u) => u.subscriptionStatus === "active" || u.isPro).length;
 
   const metrics = [
@@ -91,9 +32,6 @@ export default function AdminOverview() {
     { label: "Pending Approvals", value: pendingApprovals, icon: Users, color: "text-amber-600 bg-amber-50" },
     { label: "Learners Online", value: learnersOnline, icon: Users, color: "text-emerald-600 bg-emerald-50" },
     { label: "Learning Materials", value: totalBooks, icon: BookOpen, color: "text-blue-600 bg-blue-50" },
-    { label: "Total Institutions", value: totalInstitutions, icon: Building2, color: "text-indigo-600 bg-indigo-50" },
-    { label: "Total Referrers", value: totalReferrers, icon: Share2, color: "text-teal-600 bg-teal-50" },
-    { label: "Institution Subscribers", value: institutionSubscribers, icon: ShieldCheck, color: "text-violet-600 bg-violet-50" },
     { label: "Learner Subscribers", value: learnerSubscribers, icon: CreditCard, color: "text-rose-600 bg-rose-50" },
   ];
 
