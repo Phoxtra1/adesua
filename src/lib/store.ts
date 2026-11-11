@@ -185,9 +185,9 @@ async function persistRecord(collection: string, entity: string, id: string, row
     console.warn(`[Local-First Fallback] ${entity} (${id}) persisted to local store & cache. Remote notice:`, message);
     // A locally cached book is not visible to other learners. Do not report a
     // successful publication when the authoritative shared record was not saved.
-    if (collection === "books") {
-      throw new Error(`Book saved locally but could not be published to the shared library: ${message}`);
-    }
+    // Never report success when the shared record was not saved — otherwise the
+    // change vanishes on refresh or on another device.
+    throw new Error(`Could not save ${entity} permanently: ${message}`);
   }
 }
 
