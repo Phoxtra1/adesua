@@ -1,9 +1,95 @@
-import { describe, it, expect } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
+
+const { askDipaMock } = vi.hoisted(() => ({ askDipaMock: vi.fn() }));
+vi.mock("@/services/dipaChatService", () => ({
+  askDipa: askDipaMock,
+}));
 import { dipaCareerIntelService } from "@/services/dipaCareerIntelService";
 import { dipaOpportunityIntelService } from "@/services/dipaOpportunityIntelService";
 import { dipaInstitutionIntelService, INITIAL_INSTITUTIONS } from "@/services/dipaInstitutionIntelService";
 import { resolveInstitutionCategory } from "@/lib/institutionCategories";
 import type { Career, Opportunity, CareerIntelRecord, OpportunityIntelRecord } from "@/lib/types";
+beforeEach(() => {
+  askDipaMock.mockReset();
+  askDipaMock.mockImplementation(async ({ messages }: { messages?: Array<{ content?: string }> }) => {
+    const prompt = messages?.[0]?.content || "";
+    if (prompt.includes("discover up to")) {
+      return {
+        reply: JSON.stringify({
+          institutions: [
+            {
+              institutionName: "Takoradi Technical University",
+              location: "Takoradi, Ghana",
+              category: "Technical University",
+              estimatedCost: "GHS 3,500 per academic year",
+              officialWebsiteUrl: "https://ttu.edu.gh",
+              sourceUrl: "https://ttu.edu.gh",
+              sourceReferences: "https://ttu.edu.gh",
+              campusDescription: "A technical university in Takoradi.",
+              availablePrograms: "Engineering, Applied Sciences and Business",
+              entryRequirements: "WASSCE or equivalent qualification",
+              confidence: 95
+            },
+            {
+              institutionName: "Accra Technical University",
+              location: "Accra, Ghana",
+              category: "Technical University",
+              estimatedCost: "GHS 3,800 per academic year",
+              officialWebsiteUrl: "https://atu.edu.gh",
+              sourceUrl: "https://atu.edu.gh",
+              sourceReferences: "https://atu.edu.gh",
+              campusDescription: "A technical university in Accra.",
+              availablePrograms: "Engineering, Applied Sciences and Business",
+              entryRequirements: "WASSCE or equivalent qualification",
+              confidence: 94
+            },
+            {
+              institutionName: "Wesley Girls' High School",
+              location: "Cape Coast, Ghana",
+              category: "SHS",
+              estimatedCost: "GHS 1,800 per academic year",
+              officialWebsiteUrl: "https://wesleygirls.edu.gh",
+              sourceUrl: "https://wesleygirls.edu.gh",
+              sourceReferences: "https://wesleygirls.edu.gh",
+              campusDescription: "A senior high school in Cape Coast.",
+              availablePrograms: "General Arts, General Science and Business",
+              entryRequirements: "BECE placement and published admission requirements",
+              confidence: 93
+            }
+          ]
+        })
+      };
+    }
+    const match = prompt.match(/exact institution: "([^"]+)"/i);
+    const institutionName = match?.[1] || "Sample Test Institution";
+    const categoryMatch = prompt.match(/Preferred category: ([^.]+)/i);
+    const category = categoryMatch?.[1]?.trim() || "University";
+    const isShs = /SHS|High School/i.test(category + " " + institutionName);
+    return {
+      reply: JSON.stringify({
+        institutionName,
+        location: isShs ? "Cape Coast, Ghana" : "Ghana",
+        category,
+        estimatedCost: isShs ? "GHS 1,800 per academic year" : "GHS 3,500 per academic year",
+        officialWebsiteUrl: "https://example.edu.gh",
+        campusDescription: "A recognised educational institution with academic and practical training facilities.",
+        availablePrograms: "Science, Business, Engineering and Technical Programmes",
+        entryRequirements: isShs ? "BECE placement and WASSCE progression requirements" : "WASSCE, HND or equivalent entry requirements",
+        country: "Ghana",
+        region: "West Africa",
+        qualificationLevels: "Secondary, diploma and degree programmes",
+        applicationProcess: "Apply through the institution's official admissions portal",
+        applicationDeadlinesIntake: "Check the official admissions page",
+        scholarshipsFundingInfo: "See official scholarship announcements",
+        studentSupportInfo: "Academic counselling and student support services",
+        studentEligibility: "Applicants meeting the published entry requirements",
+        sourceReferences: "https://example.edu.gh/admissions",
+        sourceUpdateDate: "2026-11-11"
+      })
+    };
+  });
+});
+
 
 describe("Dipa Career & Intel Service", () => {
   it("runs Dipa detection and surfaces non-duplicate emerging careers", async () => {
