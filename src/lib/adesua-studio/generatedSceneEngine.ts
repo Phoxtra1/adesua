@@ -110,7 +110,7 @@ function cleanScene(raw: any, query: string): GeneratedPracticalScene | null {
         title: String(step?.title || `Stage ${index + 1}`).slice(0, 120),
         explanation: String(step?.explanation || step?.instruction || "").trim().slice(0, 1200),
         objectIds: Array.isArray(step?.objectIds) ? step.objectIds.map(String).filter((id: string) => objectIds.has(id)) : [],
-        partIds: Array.isArray(step?.partIds) ? step.partIds.map(String).filter((id: string) => targets.some((target) => target.expectedPartId === id)) : [],
+        partIds: Array.isArray(step?.partIds) ? step.partIds.map(String).filter((id: string) => components.some((component) => component.id === id) || targets.some((target) => target.expectedPartId === id)) : [],
       })).filter((step: GeneratedConstructionStep) => step.explanation.length > 12)
     : [];
 
@@ -453,18 +453,30 @@ export async function createGeneratedScenePlan(query: string, stage: EducationLe
 }
 
 export function generatedSceneToSolution(query: string, stage: EducationLevel, scene: GeneratedPracticalScene, attachedImage?: string): DipaPracticalSolution {
-  const parts: InteractivePartItem[] = scene.targets.map((target, index) => ({
-    id: target.expectedPartId, name: target.name, category: scene.discipline, color: ["#38BDF8", "#34D399", "#F59E0B", "#A78BFA"][index % 4],
-    correctSlotId: target.id, currentSlotId: null, description: target.description || target.label,
-    shape: "cube",
-  }));
+  const components = scene.components || [];
+  const componentById = new Map(components.map((item) => [item.id, item]));
+  const targetByPartId = new Map(scene.targets.map((target) => [target.expectedPartId, target]));
+  const allPartIds = Array.from(new Set([...components.map((item) => item.id), ...scene.targets.map((target) => target.expectedPartId)]));
+  const parts: InteractivePartItem[] = allPartIds.map((id, index) => {
+    const component = componentById.get(id);
+    const target = targetByPartId.get(id);
+    const name = component?.name || target?.name || id;
+    return {
+      id, name, category: component?.category || target?.category || scene.discipline,
+      color: component?.color || target?.color || ["#38BDF8", "#34D399", "#F59E0B", "#A78BFA"][index % 4],
+      correctSlotId: target?.id || "unassigned-" + id,
+      currentSlotId: null,
+      description: component?.description || target?.description || target?.label || name,
+      shape: component?.shape || target?.shape || "cube",
+    };
+  });
   const slots: InteractiveSlotItem[] = scene.targets.map((target) => ({
     id: target.id, name: target.name, expectedPartId: target.expectedPartId, label: target.label,
     x: target.x, y: target.y, width: target.width, height: target.height,
   }));
   const disciplineText = scene.discipline.toLowerCase();
-  const matchedDiscipline: DisciplineId = /geo/.test(disciplineText) ? "geography" : /math/.test(disciplineText) ? "math" : /ict|computer|electronic/.test(disciplineText) ? "ict" : /agri|farm/.test(disciplineText) ? "agriculture" : /history/.test(disciplineText) ? "history" : "science";
-  const targetMode: DipaPracticalSolution["targetMode"] = /geo/.test(disciplineText) ? "geography" : /bio|chem|physics|science/.test(disciplineText) ? "science" : /ict|computer|electronic/.test(disciplineText) ? "coding" : "universal";
+  const matchedDiscipline: DisciplineId = /geo/.test(disciplineText) ? "geography" : /civil|bridge|structural/.test(disciplineText) ? "civil" : /math/.test(disciplineText) ? "math" : /ict|computer|electronic/.test(disciplineText) ? "ict" : /agri|farm/.test(disciplineText) ? "agriculture" : /history/.test(disciplineText) ? "history" : "science";
+  const targetMode: DipaPracticalSolution["targetMode"] = /geo/.test(disciplineText) ? "geography" : /civil|bridge|structural/.test(disciplineText) ? "universal" : /bio|chem|physics|science/.test(disciplineText) ? "science" : /ict|computer|electronic/.test(disciplineText) ? "coding" : "universal";
   return {
     query, matchedDiscipline, targetMode, taskType: "generated_scene",
     summary: scene.title, educationalStageNote: `${stage} learning level · ${scene.discipline}`,
