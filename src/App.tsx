@@ -20,7 +20,6 @@ import NotFound from "./pages/NotFound";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import ResetPin from "./pages/ResetPin";
-import ReferralPortal from "./pages/ReferralPortal";
 
 import UserOverview from "./pages/dashboard/Overview";
 import PracticalSpace from "./pages/dashboard/PracticalSpace";
@@ -48,7 +47,6 @@ import AdesuaStudioPage from "./pages/dashboard/AdesuaStudio";
 import AdminOverview from "./pages/admin/Overview";
 import AdminAnalytics from "./pages/admin/Analytics";
 import AdminUsers from "./pages/admin/Users";
-import AdminReferrals from "./pages/admin/Referrals";
 import AdminBilling from "./pages/admin/Billing";
 import AdminMaterials from "./pages/admin/Materials";
 import AdminCareers from "./pages/admin/Careers";
@@ -60,26 +58,8 @@ import AdminAnnouncements from "./pages/admin/Announcements";
 import AdminSettings from "./pages/admin/Settings";
 import AdminFeedback from "./pages/admin/Feedback";
 import AdminDemoVideo from "./pages/admin/DemoVideo";
-import AdminExaminers from "./pages/admin/AdminExaminers";
 import AdminDiscount from "./pages/admin/Discount";
 import AdminFormulaManagement from "./pages/admin/FormulaManagement";
-
-// Examiner Subsystem pages & guards
-import { ExaminerGuard } from "./components/examiner/ExaminerGuard";
-import ExaminerAuth from "./pages/examiner/ExaminerAuth";
-import ExaminerLayout from "./components/examiner/ExaminerLayout";
-import ExaminerDashboard from "./pages/examiner/ExaminerDashboard";
-import ExamManagement from "./pages/examiner/ExamManagement";
-import ScriptCapture from "./pages/examiner/ScriptCapture";
-import PhoneScanner from "./pages/examiner/PhoneScanner";
-import MarkingEngine from "./pages/examiner/MarkingEngine";
-import MarkerPortal from "./pages/examiner/MarkerPortal";
-import ModerationWorkspace from "./pages/examiner/ModerationWorkspace";
-import ResultsManagement from "./pages/examiner/ResultsManagement";
-import DeliveryWorkspace from "./pages/examiner/DeliveryWorkspace";
-import ExaminerSubscriptions from "./pages/examiner/ExaminerSubscriptions";
-import ExaminerAuditTrail from "./pages/examiner/ExaminerAuditTrail";
-import ExaminerAdminConsole from "./pages/examiner/ExaminerAdminConsole";
 
 const queryClient = new QueryClient();
 
@@ -213,8 +193,8 @@ function ApprovalRedirect() {
   useEffect(() => {
     if (!currentUserId) return;
     const path = location.pathname;
-    const exempt = ["/pending", "/login", "/register", "/reset-pin", "/referral", "/demo"];
-    if (exempt.includes(path) || path.startsWith("/examiner") || path.startsWith("/admin")) return;
+    const exempt = ["/pending", "/login", "/register", "/reset-pin", "/demo"];
+    if (exempt.includes(path) || path.startsWith("/admin")) return;
     let cancelled = false;
     void (async () => {
       const doc: any = await appwrite.getDocument("profiles", currentUserId).catch(() => null);
@@ -255,7 +235,6 @@ const App = () => (
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/reset-pin" element={<ResetPin />} />
-          <Route path="/referral" element={<ReferralPortal />} />
 
           {/* User authenticated dashboard section */}
           <Route path="/dashboard" element={<RequireUser><UserOverview /></RequireUser>} />
@@ -324,7 +303,6 @@ const App = () => (
           <Route path="/admin/overview" element={<RequireAdmin><AdminOverview /></RequireAdmin>} />
           <Route path="/admin/analytics" element={<RequireAdmin><AdminAnalytics /></RequireAdmin>} />
           <Route path="/admin/billing" element={<RequireAdmin><AdminBilling /></RequireAdmin>} />
-          <Route path="/admin/subscriptions" element={<RequireAdmin><AdminBilling /></RequireAdmin>} />
           <Route path="/admin/discount" element={<RequireAdmin><AdminDiscount /></RequireAdmin>} />
           <Route path="/admin/discounts" element={<RequireAdmin><AdminDiscount /></RequireAdmin>} />
           <Route path="/admin/formula" element={<RequireAdmin><AdminFormulaManagement /></RequireAdmin>} />
@@ -376,12 +354,6 @@ const App = () => (
           <Route path="/admin/users/:id/approval" element={<RequireAdmin><AdminUsers /></RequireAdmin>} />
           <Route path="/admin/users/:id/request-info" element={<RequireAdmin><AdminUsers /></RequireAdmin>} />
 
-          <Route path="/admin/examiners" element={<RequireAdmin><AdminExaminers /></RequireAdmin>} />
-          <Route path="/admin/examiner" element={<RequireAdmin><AdminExaminers /></RequireAdmin>} />
-          <Route path="/admin/examiners/:id" element={<RequireAdmin><AdminExaminers /></RequireAdmin>} />
-
-          <Route path="/admin/referrals" element={<RequireAdmin><AdminReferrals /></RequireAdmin>} />
-
           <Route path="/admin/settings" element={<RequireAdmin><AdminSettings /></RequireAdmin>} />
           <Route path="/admin/settings/platform" element={<RequireAdmin><AdminSettings /></RequireAdmin>} />
           <Route path="/admin/settings/test-mode" element={<RequireAdmin><AdminSettings /></RequireAdmin>} />
@@ -391,28 +363,6 @@ const App = () => (
           <Route path="/admin/settings/preferences" element={<RequireAdmin><AdminSettings /></RequireAdmin>} />
           <Route path="/admin/settings/account" element={<RequireAdmin><AdminSettings /></RequireAdmin>} />
           <Route path="/admin/settings/audit-logs" element={<RequireAdmin><AdminSettings /></RequireAdmin>} />
-
-          {/* ADESUA EXAMINER SUBSYSTEM ROUTES */}
-          {/* Public / Landing or Auth */}
-          <Route path="/examiner" element={<ExaminerGuard allowUnauthenticated={true}><ExaminerAuth /></ExaminerGuard>} />
-          <Route path="/examiner/auth" element={<ExaminerGuard allowUnauthenticated={true}><ExaminerAuth /></ExaminerGuard>} />
-          
-          {/* Authenticated Examiner Workspace */}
-          <Route path="/examiner/workspace" element={<ExaminerGuard><ExaminerDashboard /></ExaminerGuard>} />
-          <Route path="/examiner/exams" element={<ExaminerGuard allowedRoles={['chief_examiner', 'moderator', 'platform_manager']}><ExamManagement /></ExaminerGuard>} />
-          <Route path="/examiner/capture" element={<ExaminerGuard><ScriptCapture /></ExaminerGuard>} />
-          <Route path="/examiner/scanner" element={<ExaminerGuard><ScriptCapture /></ExaminerGuard>} />
-          <Route path="/examiner/document-scanner" element={<ExaminerGuard><ScriptCapture /></ExaminerGuard>} />
-          <Route path="/examiner/marking" element={<ExaminerGuard><MarkingEngine /></ExaminerGuard>} />
-          <Route path="/examiner/marker" element={<ExaminerGuard><MarkerPortal /></ExaminerGuard>} />
-          <Route path="/examiner/portal" element={<ExaminerGuard><MarkerPortal /></ExaminerGuard>} />
-          <Route path="/examiner/marker-portal" element={<ExaminerGuard><MarkerPortal /></ExaminerGuard>} />
-          <Route path="/examiner/moderation" element={<ExaminerGuard allowedRoles={['chief_examiner', 'moderator', 'platform_manager']}><ModerationWorkspace /></ExaminerGuard>} />
-          <Route path="/examiner/results" element={<ExaminerGuard allowedRoles={['chief_examiner', 'results_officer', 'platform_manager']}><ResultsManagement /></ExaminerGuard>} />
-          <Route path="/examiner/delivery" element={<ExaminerGuard><DeliveryWorkspace /></ExaminerGuard>} />
-          <Route path="/examiner/subscriptions" element={<ExaminerGuard allowedRoles={['chief_examiner', 'platform_manager']}><ExaminerSubscriptions /></ExaminerGuard>} />
-          <Route path="/examiner/audit" element={<ExaminerGuard allowedRoles={['chief_examiner', 'moderator', 'platform_manager']}><ExaminerAuditTrail /></ExaminerGuard>} />
-          <Route path="/examiner/admin" element={<ExaminerGuard allowedRoles={['platform_manager']}><ExaminerAdminConsole /></ExaminerGuard>} />
 
           {/* Catch-all Not Found Route */}
           <Route path="*" element={<NotFound />} />

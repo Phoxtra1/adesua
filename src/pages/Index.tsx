@@ -165,22 +165,6 @@ export default function Index() {
 
           {/* Right-side actions */}
           <nav className="flex items-center gap-4 sm:gap-6">
-            <Link
-              to="/referral"
-              className="relative text-sm font-bold text-[#E87A24] hover:text-[#0F172A] transition-colors duration-200 py-1.5 group font-sans flex items-center gap-1.5"
-            >
-              <Sparkles className="h-4 w-4 text-[#E87A24] animate-pulse" />
-              <span>Referral</span>
-              <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-[#E87A24] transition-all duration-300 group-hover:w-full" />
-            </Link>
-            <Link
-              to="/examiner"
-              className="relative text-sm font-bold text-[#5B3E96] hover:text-[#0F172A] transition-colors duration-200 py-1.5 group font-sans flex items-center gap-1.5"
-            >
-              <ShieldCheck className="h-4 w-4 text-[#5B3E96]" />
-              <span>Examiner</span>
-              <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-[#5B3E96] transition-all duration-300 group-hover:w-full" />
-            </Link>
             <Button
               className="rounded-full bg-[#E87A24] hover:bg-[#0F172A] text-white px-6 py-2.5 text-sm font-bold shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 active:scale-95"
               onClick={() => open("signup")}
@@ -208,7 +192,7 @@ export default function Index() {
             {/* 1. Badge (Fades & slides in first) */}
             <div className="self-start inline-flex items-center gap-2 rounded-full border border-amber-300/40 bg-[#F7EEDD]/90 px-4 py-1.5 text-xs font-bold text-amber-900 shadow-sm animate-in fade-in slide-in-from-bottom-3 delay-150 duration-700 fill-mode-both">
               <Sparkles className="h-3.5 w-3.5 text-amber-600 animate-pulse" />
-              <span>Practical Learning Environment &amp; Examiner System</span>
+              <span>Practical Learning Environment</span>
             </div>
 
             {/* 2. Headline (EXISTING TAGLINE PRESERVED) */}
@@ -222,7 +206,7 @@ export default function Index() {
 
             {/* 3. Description */}
             <p className="max-w-xl text-base md:text-lg text-slate-600 leading-relaxed font-sans animate-in fade-in slide-in-from-bottom-4 delay-500 duration-700 fill-mode-both">
-              Adesua is an interactive practical learning environment that enables learners to practise, test, and develop their understanding across different disciplines, whenever and wherever they need, complemented by Adesua Examiner, an independent examination system that enables educational institutions to prepare examinations.
+              Adesua is an interactive practical learning environment that helps learners practise, test, and deepen their understanding across different disciplines, whenever and wherever they need.
             </p>
 
             {/* 4. Main CTAs */}

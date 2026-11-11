@@ -1,6 +1,5 @@
 import { useState, useMemo } from "react";
 import { useApp } from "@/lib/store";
-import { useExaminer } from "@/lib/examinerStore";
 import { AdminLayout } from "./AdminLayout";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -17,8 +16,6 @@ export default function AdminSettings() {
   const setSettings = useApp((s) => s.setSettings);
   const generalAuditLogs = useApp((s) => s.audit || []);
 
-  const examinerAuditLogs = useExaminer((s) => s.auditLogs || []);
-
   const [platformName, setPlatformName] = useState(settings.platformName || "Adesua");
   const [supportEmail, setSupportEmail] = useState(settings.supportEmail || "support@amineva.com");
   const [updating, setUpdating] = useState(false);
@@ -34,15 +31,6 @@ export default function AdminSettings() {
       timestamp: new Date(a.at).getTime(),
     }));
 
-    const examinerMapped = (examinerAuditLogs || []).map((e) => ({
-      id: e.id,
-      action: e.action,
-      details: `${e.actorName} (${e.actorId}): ${e.details}`,
-      actor: e.actorName,
-      domain: "Examiner",
-      timestamp: new Date(e.timestamp).getTime(),
-    }));
-
     const careerLedger = getDipaLedger() || [];
     const careerMapped = careerLedger.map((c) => ({
       id: c.id,
@@ -53,8 +41,8 @@ export default function AdminSettings() {
       timestamp: new Date(c.timestamp || Date.now()).getTime(),
     }));
 
-    return [...generalMapped, ...examinerMapped, ...careerMapped].sort((a, b) => b.timestamp - a.timestamp);
-  }, [generalAuditLogs, examinerAuditLogs]);
+    return [...generalMapped, ...careerMapped].sort((a, b) => b.timestamp - a.timestamp);
+  }, [generalAuditLogs]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
