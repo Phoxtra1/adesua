@@ -101,13 +101,8 @@ export function usePaymentCheckout(options?: UsePaymentCheckoutOptions) {
       if (method === "card") {
         // Card -> Stripe Checkout Session
         try {
-          const isExaminer = target.itemType === "examiner_sub";
-          const cancelUrl = isExaminer
-            ? `${window.location.origin}/examiner/subscriptions`
-            : `${window.location.origin}/dashboard/subscription`;
-          const successUrl = isExaminer
-            ? `${window.location.origin}/examiner/subscriptions?status=success`
-            : `${window.location.origin}/dashboard/subscription?status=success`;
+          const cancelUrl = `${window.location.origin}/dashboard/subscription`;
+          const successUrl = `${window.location.origin}/dashboard/subscription?status=success`;
 
           const res = await startStripeCheckout({
             plan: target.plan,
@@ -135,10 +130,7 @@ export function usePaymentCheckout(options?: UsePaymentCheckoutOptions) {
       } else if (method === "mobile_money") {
         // Mobile Money -> Paystack Mobile Money
         try {
-          const isExaminer = target.itemType === "examiner_sub";
-          const callbackUrl = isExaminer
-            ? `${window.location.origin}/examiner/subscriptions`
-            : `${window.location.origin}/dashboard/subscription`;
+          const callbackUrl = `${window.location.origin}/dashboard/subscription`;
 
           const res = await startCheckout({
             plan: target.plan,
