@@ -1,8 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useApp } from "@/lib/store";
-import { useExaminer } from "@/lib/examinerStore";
-import { appwrite } from "@/lib/appwrite";
-import { callAdminFn } from "@/lib/edgeFn";
 import { analyticsService } from "@/services/analyticsService";
 import { AdminLayout } from "./AdminLayout";
 import { Button } from "@/components/ui/button";
@@ -14,8 +11,6 @@ import {
   BarChart3,
   PieChart,
   ScrollText,
-  Building2,
-  Share2,
   Users,
   Activity,
   UserCheck,
@@ -41,94 +36,6 @@ export default function AdminAnalytics() {
   const userActivityLogs = useApp((s) => s.userActivityLogs);
   const generalAudit = useApp((s) => s.audit || []);
 
-  const organizations = useExaminer((s) => s.organizations || []);
-  const examinerSubscriptions = useExaminer((s) => s.subscriptions || []);
-  const examinerAuditLogs = useExaminer((s) => s.auditLogs || []);
-
-  const [activeTab, setActiveTab] = useState<"overview" | "engagement">("overview");
-
-  // Real engagement metrics calculated by analyticsService from real state
-  const engagementMetrics = useMemo(() => {
-    return analyticsService.getAnalyticsData();
-  }, [rawUsers, userActivityLogs, useApp.getState().progress]);
-
-  const learners = useMemo(
-    () => rawUsers.filter((u) => u.accountType !== "admin"),
-    [rawUsers],
-  );
-
-  const [realtimeReferrers, setRealtimeReferrers] = useState<any[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const cached = localStorage.getItem("adesua_cached_referrers_v1");
-        if (cached) return JSON.parse(cached);
-      } catch { /* ignore */ }
-    }
-    return [];
-  });
-
-  const [realtimeReferralMetrics, setRealtimeReferralMetrics] = useState<any>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const cached = localStorage.getItem("adesua_cached_referral_metrics_v1");
-        if (cached) return JSON.parse(cached);
-      } catch { /* ignore */ }
-    }
-    return null;
-  });
-
-  useEffect(() => {
-    let active = true;
-    const fetchReferrers = async () => {
-      try {
-        const data = await callAdminFn("referral-admin", { action: "get-admin-referral-data" });
-        if (active && data) {
-          if (Array.isArray(data.referrers)) {
-            setRealtimeReferrers(data.referrers);
-            localStorage.setItem("adesua_cached_referrers_v1", JSON.stringify(data.referrers));
-            localStorage.setItem("adesua_cached_referrer_count_v1", JSON.stringify(data.referrers.length));
-          }
-          if (data.metrics) {
-            setRealtimeReferralMetrics(data.metrics);
-            localStorage.setItem("adesua_cached_referral_metrics_v1", JSON.stringify(data.metrics));
-          }
-          return;
-        }
-      } catch {}
-
-      try {
-        const res = await appwrite.listDocuments("referrers");
-        if (active && Array.isArray(res?.documents)) {
-          setRealtimeReferrers(res.documents);
-          localStorage.setItem("adesua_cached_referrers_v1", JSON.stringify(res.documents));
-          localStorage.setItem("adesua_cached_referrer_count_v1", JSON.stringify(res.documents.length));
-        }
-      } catch {}
-    };
-
-    void fetchReferrers();
-    const timer = setInterval(() => void fetchReferrers(), 10000);
-    return () => {
-      active = false;
-      clearInterval(timer);
-    };
-  }, []);
-
-  const referrers = useMemo(
-    () => (realtimeReferrers.length > 0 ? realtimeReferrers : rawUsers.filter((u) => u.referralCode || u.isReferrer)),
-    [realtimeReferrers, rawUsers],
-  );
-
-  const activeInstitutionsCount = useMemo(() => {
-    const activeSubOrgIds = new Set(
-      examinerSubscriptions.filter((s) => s.status === "active").map((s) => s.organizationId)
-    );
-    const activeOrgs = organizations.filter(
-      (o) => activeSubOrgIds.has(o.id) || (o.subscriptionStatus === "active" && o.subscriptionPlan && o.subscriptionPlan !== "none")
-    );
-    return activeOrgs.length;
-  }, [examinerSubscriptions, organizations]);
-
   const cohorts = useMemo(() => {
     const counts = LEVELS.map((level) => ({
       level,
@@ -151,44 +58,23 @@ export default function AdminAnalytics() {
       .map(([cat, count]) => ({ cat, count, pct: Math.round((count / total) * 100) }));
   }, [books]);
 
-  // Unified Audit Trail combining General Admin Audit and Examiner Audit Logs
+  // General platform administrative audit trail.
   const combinedAuditTrail = useMemo(() => {
-    const generalMapped = (generalAudit || []).map((a) => ({
+    return (generalAudit || []).map((a) => ({
       id: a.id,
       action: a.action,
       details: a.target,
       actor: "Admin",
       domain: "Platform",
       at: new Date(a.at).getTime(),
-    }));
-
-    const examinerMapped = (examinerAuditLogs || []).map((e) => ({
-      id: e.id,
-      action: e.action,
-      details: `${e.actorName} (${e.actorId}): ${e.details}`,
-      actor: e.actorName,
-      domain: "Examiner",
-      at: new Date(e.timestamp).getTime(),
-    }));
-
-    return [...generalMapped, ...examinerMapped].sort((a, b) => b.at - a.at);
-  }, [generalAudit, examinerAuditLogs]);
+    })).sort((a, b) => b.at - a.at);
+  }, [generalAudit]);
 
   const cards = [
     {
       label: "Total Learners",
       val: String(metrics?.total_users ?? learners.length),
       text: `${metrics?.new_users_7d ?? 0} new registrations in the last 7 days.`,
-    },
-    {
-      label: "Subscribed Institutions",
-      val: String(organizations.length),
-      text: `${activeInstitutionsCount} active term subscriptions live.`,
-    },
-    {
-      label: "Referral Ecosystem",
-      val: String(referrers.length),
-      text: `${referrers.length} registered affiliate referrers active.`,
     },
     {
       label: "Published Catalog",
@@ -291,7 +177,7 @@ ${JSON.stringify(tractionReport.metricsBreakdown, null, 2)}
         <div>
           <h1 className="display text-2xl font-semibold text-[#0F172A]">Platform Analytics</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Live tracking metrics for Learners, Real User Engagement over time, Subscribed Institutions, Referrers, and unified platform records
+            Live tracking metrics for learners, real user engagement, learning materials, and platform activity
           </p>
         </div>
 
@@ -365,111 +251,6 @@ ${JSON.stringify(tractionReport.metricsBreakdown, null, 2)}
                 <p className="text-[10px] text-muted-foreground leading-relaxed">{m.text}</p>
               </div>
             ))}
-          </div>
-
-          {/* Institutions & Referrers Detailed Breakdown */}
-          <div className="grid gap-6 md:grid-cols-2">
-            <div className="surface p-6 rounded-2xl border bg-card space-y-4 shadow-sm">
-              <div>
-                <h3 className="font-bold font-serif text-sm text-slate-900 flex items-center gap-1.5">
-                  <Building2 className="h-4 w-4 text-[#5B3E96]" /> Institutional Subscriber Analytics
-                </h3>
-                <p className="text-[10px] text-muted-foreground mt-0.5">Overview of registered institutions and subscription tiers</p>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3 text-center py-2 bg-slate-50 rounded-xl border">
-                <div>
-                  <p className="text-lg font-bold text-slate-900">{organizations.length}</p>
-                  <p className="text-[10px] text-muted-foreground">Institutions</p>
-                </div>
-                <div>
-                  <p className="text-lg font-bold text-emerald-700">{activeInstitutionsCount}</p>
-                  <p className="text-[10px] text-muted-foreground">Active Subscriptions</p>
-                </div>
-                <div>
-                  <p className="text-lg font-bold text-purple-700">
-                    {organizations.reduce((acc, o) => acc + (o.allocatedSeats || 25), 0)}
-                  </p>
-                  <p className="text-[10px] text-muted-foreground">License Seats</p>
-                </div>
-              </div>
-
-              <div className="space-y-2 text-xs">
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-600 font-medium">Standard Term Plan</span>
-                  <Badge className="bg-purple-100 text-[#5B3E96] border-none font-bold">
-                    {organizations.filter((o) => !o.subscriptionPlan || o.subscriptionPlan.includes("standard")).length} Orgs
-                  </Badge>
-                </div>
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-600 font-medium">Premium Term Plan</span>
-                  <Badge className="bg-blue-100 text-blue-800 border-none font-bold">
-                    {organizations.filter((o) => o.subscriptionPlan?.includes("premium")).length} Orgs
-                  </Badge>
-                </div>
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-600 font-medium">Annual Enterprise Plan</span>
-                  <Badge className="bg-emerald-100 text-emerald-800 border-none font-bold">
-                    {organizations.filter((o) => o.subscriptionPlan?.includes("enterprise")).length} Orgs
-                  </Badge>
-                </div>
-              </div>
-            </div>
-
-            <div className="surface p-6 rounded-2xl border bg-card space-y-4 shadow-sm">
-              <div>
-                <h3 className="font-bold font-serif text-sm text-slate-900 flex items-center gap-1.5">
-                  <Share2 className="h-4 w-4 text-[#E87A24]" /> Referrer & Affiliate Analytics
-                </h3>
-                <p className="text-[10px] text-muted-foreground mt-0.5">Overview of affiliate referrers, real-time commissions, and payouts</p>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3 text-center py-2 bg-slate-50 rounded-xl border">
-                <div>
-                  <p className="text-lg font-bold text-slate-900">{referrers.length}</p>
-                  <p className="text-[10px] text-muted-foreground">Active Referrers</p>
-                </div>
-                <div>
-                  <p className="text-lg font-bold text-teal-700">
-                    {rawUsers.filter((u) => u.referredBy).length}
-                  </p>
-                  <p className="text-[10px] text-muted-foreground">Referred Users</p>
-                </div>
-                <div>
-                  <p className="text-lg font-bold text-amber-700">
-                    GH₵ {(
-                      realtimeReferralMetrics?.total_paid_out ??
-                      referrers.reduce((acc, u) => acc + Number(u.total_paid_out || u.referralEarnings || 0), 0)
-                    ).toFixed(2)}
-                  </p>
-                  <p className="text-[10px] text-muted-foreground">Total Paid</p>
-                </div>
-              </div>
-
-              <div className="space-y-2 text-xs">
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-600 font-medium">Registered Affiliates</span>
-                  <Badge className="bg-teal-100 text-teal-800 border-none font-bold">
-                    {referrers.length} Active
-                  </Badge>
-                </div>
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-600 font-medium">Network Liability</span>
-                  <Badge className="bg-purple-100 text-[#5B3E96] border-none font-bold">
-                    GH₵ {(
-                      realtimeReferralMetrics?.total_liabilities ??
-                      referrers.reduce((acc, u) => acc + Number(u.available_balance || 0) + Number(u.pending_balance || 0), 0)
-                    ).toFixed(2)}
-                  </Badge>
-                </div>
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-600 font-medium">Conversion Rate</span>
-                  <Badge className="bg-emerald-100 text-emerald-800 border-none font-bold">
-                    {learners.length > 0 ? `${Math.round((rawUsers.filter((u) => u.referredBy).length / learners.length) * 100)}%` : "0%"}
-                  </Badge>
-                </div>
-              </div>
-            </div>
           </div>
 
           {/* Formula System Usage & Real-Time Frequent Users Indicator */}
