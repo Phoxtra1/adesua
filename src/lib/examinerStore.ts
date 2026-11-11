@@ -1559,7 +1559,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       }));
 
       const newMarkingSchemes: ExamMarkingScheme[] = questionsList.flatMap((question, index) => {
-        const hasMarkingCriteria = Boolean(question.markingScheme || question.markingDescription || question.markingInstructions || question.rubrics?.length || question.correctOption);
+        const hasMarkingCriteria = Boolean(question.markingScheme || question.markingDescription || question.markingInstructions || question.rubrics?.length);
         if (!hasMarkingCriteria) return [];
         return [{
           id: `MS-${examId}-Q${currentQCount + index + 1}`,
