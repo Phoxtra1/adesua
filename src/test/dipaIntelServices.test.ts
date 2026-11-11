@@ -1,4 +1,9 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const { askDipaMock } = vi.hoisted(() => ({ askDipaMock: vi.fn<(args: Record<string, any>) => Promise<any>>() }));
+vi.mock("@/services/dipaChatService", () => ({
+  askDipa: (args: Record<string, any>) => askDipaMock(args),
+}));
 import { dipaCareerIntelService } from "@/services/dipaCareerIntelService";
 import { dipaOpportunityIntelService } from "@/services/dipaOpportunityIntelService";
 import { dipaInstitutionIntelService, INITIAL_INSTITUTIONS } from "@/services/dipaInstitutionIntelService";
@@ -133,6 +138,40 @@ describe("Dipa Opportunity & Intel Service", () => {
 });
 
 describe("Dipa Institution & Category Service", () => {
+  beforeEach(() => {
+    askDipaMock.mockReset();
+    askDipaMock.mockImplementation(async (args: Record<string, any>) => {
+      const prompt = String(args.messages?.[0]?.content || "");
+      const match = prompt.match(/exact institution:\\s*"([^"]+)"/i);
+      const institutionName = match?.[1] || "Sample Test Institution";
+      const categoryMatch = prompt.match(/Preferred category:\\s*([^.]*)/i);
+      const category = categoryMatch?.[1]?.trim() || "University";
+      const isShs = category.toLowerCase() === "shs";
+      return {
+        reply: JSON.stringify({
+          institutionName,
+          location: "Accra, Greater Accra, Ghana",
+          category,
+          estimatedCost: isShs ? "GHS 1,500 per academic year" : "GHS 8,000 per academic year",
+          officialWebsiteUrl: "https://example.edu.gh",
+          campusDescription: "A verified test fixture describing the institution and its campus.",
+          availablePrograms: "Science, business, engineering and professional programmes",
+          entryRequirements: isShs ? "BECE results and school placement" : "Published programme-specific entry requirements",
+          country: "Ghana",
+          region: "West Africa",
+          qualificationLevels: "Certificate, diploma and degree",
+          applicationProcess: "Apply through the official admissions portal",
+          applicationDeadlinesIntake: "Check official admissions page",
+          scholarshipsFundingInfo: "See official scholarship notices",
+          studentSupportInfo: "Academic and student support services",
+          sourceReferences: "https://example.edu.gh/admissions",
+          sourceUpdateDate: "2026-11-01"
+        })
+      };
+    });
+  });
+
+
   it("resolves institution categories correctly across all 6 targeted types", () => {
     expect(resolveInstitutionCategory({ category: "SHS", name: "Prempeh", description: "" })).toBe("SHS");
     expect(resolveInstitutionCategory({ category: "TVET", name: "ATTC", description: "" })).toBe("TVET");
@@ -144,15 +183,44 @@ describe("Dipa Institution & Category Service", () => {
 
   it("runs Dipa institution detection across categories and prevents duplicate records", async () => {
     const currentIntel: any[] = [];
-    const result = await dipaInstitutionIntelService.runDipaDetection(INITIAL_INSTITUTIONS, currentIntel, 100);
+    askDipaMock.mockResolvedValueOnce({ reply: JSON.stringify({ institutions: [
+      {
+        institutionName: "Accra Technical Institute",
+        location: "Accra, Ghana",
+        category: "TVET",
+        estimatedCost: "Published fees vary by programme",
+        officialWebsiteUrl: "https://ati.edu.gh",
+        campusDescription: "A technical and vocational training institution in Accra.",
+        availablePrograms: "Engineering and applied technical programmes",
+        entryRequirements: "Programme-specific entry requirements",
+        sourceUrl: "https://ati.edu.gh/admissions",
+        sourceReferences: "https://ati.edu.gh/admissions",
+        sourceUpdateDate: "2026-11-01",
+        confidence: 95
+      },
+      {
+        institutionName: "West Africa Research University",
+        location: "Cape Coast, Ghana",
+        category: "University",
+        estimatedCost: "Published fees vary by programme",
+        officialWebsiteUrl: "https://waru.edu.gh",
+        campusDescription: "A university offering research-led higher education.",
+        availablePrograms: "Science, humanities and professional programmes",
+        entryRequirements: "Programme-specific admission requirements",
+        sourceUrl: "https://waru.edu.gh/admissions",
+        sourceReferences: "https://waru.edu.gh/admissions",
+        sourceUpdateDate: "2026-11-01",
+        confidence: 94
+      }
+    ] }) });
 
-    expect(result.added.length).toBeGreaterThan(0);
+    const result = await dipaInstitutionIntelService.runDipaDetection(INITIAL_INSTITUTIONS, currentIntel, 100);
+    expect(result.added).toHaveLength(2);
     const categoriesDiscovered = new Set(result.added.map((item: any) => item.category));
     expect(categoriesDiscovered.size).toBeGreaterThan(1);
 
-    // Re-running detection should yield 0 new items because all were saved in memory
     const secondResult = await dipaInstitutionIntelService.runDipaDetection(INITIAL_INSTITUTIONS, [...currentIntel, ...result.added], 100);
-    expect(secondResult.added.length).toBe(0);
+    expect(secondResult.added).toHaveLength(0);
   });
 
   it("fetches real, current details online via lookupInstitutionOnline and populates non-empty cost and requirements", async () => {

@@ -109,10 +109,19 @@ export interface Examination {
 function ensureLegacyMarkingSchemes(exam: Examination): Examination {
   if (Array.isArray(exam.markingSchemes) && exam.markingSchemes.length > 0) return exam;
   const legacyQuestions = Array.isArray(exam.questions) ? exam.questions : [];
-  if (legacyQuestions.length === 0) return { ...exam, markingSchemes: exam.markingSchemes || [] };
+  const questionsWithLegacyMarking = legacyQuestions.filter((question) =>
+    Boolean(
+      question.markingScheme?.trim() ||
+      question.markingDescription?.trim() ||
+      question.markingInstructions?.trim() ||
+      question.correctOption?.trim() ||
+      (Array.isArray(question.rubrics) && question.rubrics.length > 0)
+    )
+  );
+  if (questionsWithLegacyMarking.length === 0) return { ...exam, markingSchemes: exam.markingSchemes || [] };
   return {
     ...exam,
-    markingSchemes: legacyQuestions.map((question, index) => ({
+    markingSchemes: questionsWithLegacyMarking.map((question, index) => ({
       id: `MS-${question.id}`,
       examId: exam.id,
       questionLabel: String(question.questionNumber || index + 1),
@@ -280,7 +289,7 @@ function createMarkingItemsForScript(
         : ["Criterion matched"];
     const maxMarks = scheme.maxMarks || 10;
     const suggestedMark = Math.min(maxMarks, Math.max(1, Math.round(maxMarks * 0.85)));
-    const qTitle = scheme.questionLabel ? `${scheme.questionLabel}. ${scheme.title}` : scheme.title;
+    const qTitle = scheme.title;
     return {
       id: generateMarkingItemId(),
       examId: exam.id,
@@ -1285,7 +1294,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         scriptId: script.id,
         questionId: scheme.id,
         candidateId: script.candidateId,
-        questionTitle: `${scheme.questionLabel}. ${scheme.title}`,
+        questionTitle: scheme.title,
         maxMarks: scheme.maxMarks,
         markingDescription: scheme.markingDescription || scheme.markingScheme,
         markingInstructions: scheme.markingInstructions || "",
