@@ -226,7 +226,7 @@ function fallbackScene(query: string, stage: EducationLevel): GeneratedPractical
     const scene = make("Solar System Model", "Science", "diagram", /\b3d|three[- ]dimensional\b/.test(q) ? "3d" : "2d", names, names.map(()=>"sphere"));
     scene.objects = [
       { id: "sun", name: "Sun", shape: "sphere", x: 44, y: 44, width: 12, height: 12, color: "#F59E0B", label: "Sun" },
-      ...names.map((name,i)=>({ id: "orbit-" + (i+1), name: name + " orbit", shape: "orbit" as GeneratedSceneShape, x: 4+i*3, y: 4+i*3, width: 30+i*7, height: 30+i*7, color: "#64748B", label: name + " orbit" })),
+      ...names.map((name,i)=>({ id: "orbit-" + (i+1), name: name + " orbit", shape: "orbit" as GeneratedSceneShape, x: 3+i*2, y: 3+i*2, width: 24+i*7, height: 24+i*7, color: "#64748B", label: name + " orbit" })),
       ...names.map((name,i)=>({ id: "planet-" + (i+1), name, shape: "sphere" as GeneratedSceneShape, x: 12+i*10, y: 20+i*6, width: 4, height: 4, color: colors[i], label: name })),
     ];
     return scene;
