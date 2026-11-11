@@ -16,7 +16,6 @@ import {
   X,
   Calendar,
   Users as UsersIcon,
-  Building,
   ShieldAlert,
   ArrowRight,
   Clock,
@@ -50,11 +49,10 @@ export interface PromotionRecord {
   id: string;
   code: string;
   title: string;
-  product: "EXAMINER" | "CAREER_DEVELOPMENT";
+  product: "CAREER_DEVELOPMENT";
   is_active: boolean;
   discount_percent: number;
-  eligibility_type: "everyone" | "selected_institutions" | "selected_users";
-  target_institution_ids?: string[];
+  eligibility_type: "everyone" | "selected_users";
   target_user_ids?: string[];
   start_date?: string | null;
   end_date?: string | null;
@@ -85,23 +83,6 @@ export interface RedemptionRecord {
 
 const DEFAULT_PROMOTIONS: PromotionRecord[] = [
   {
-    id: "promo-examiner-initial",
-    code: "EXAMINER_INITIAL",
-    title: "Examiner Launch Promotion",
-    product: "EXAMINER",
-    is_active: true,
-    discount_percent: 34,
-    eligibility_type: "everyone",
-    target_institution_ids: [],
-    target_user_ids: [],
-    start_date: null,
-    end_date: null,
-    max_redemptions: null,
-    current_redemptions: 0,
-    first_period_only: true,
-    renewal_behavior: "normal_price",
-  },
-  {
     id: "promo-career-initial",
     code: "CAREER_INITIAL",
     title: "Career Development Launch Promotion",
@@ -109,7 +90,6 @@ const DEFAULT_PROMOTIONS: PromotionRecord[] = [
     is_active: true,
     discount_percent: 50,
     eligibility_type: "everyone",
-    target_institution_ids: [],
     target_user_ids: [],
     start_date: null,
     end_date: null,
@@ -122,7 +102,6 @@ const DEFAULT_PROMOTIONS: PromotionRecord[] = [
 
 export default function AdminDiscount() {
   const users = useApp((s) => s.users);
-  const institutions = useApp((s) => s.institutions);
 
   const [promotions, setPromotions] = useState<PromotionRecord[]>([]);
   const [redemptions] = useState<RedemptionRecord[]>([]);
@@ -132,14 +111,14 @@ export default function AdminDiscount() {
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editingPromo, setEditingPromo] = useState<Partial<PromotionRecord> | null>(null);
 
-  // Search states for institution and user pickers
-  const [instSearch, setInstSearch] = useState("");
+  // Search state for optional learner-specific promotion targeting.
   const [userSearch, setUserSearch] = useState("");
 
   const loadData = async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      setPromotions((await listPromotions()) as PromotionRecord[]);
+      const availablePromotions = (await listPromotions()) as PromotionRecord[];
+      setPromotions(availablePromotions.filter((promotion) => promotion.product === "CAREER_DEVELOPMENT"));
     } catch (e: any) {
       if (!silent) toast.error(`Could not load promotions: ${e?.message || e}`);
     } finally {
@@ -164,18 +143,17 @@ export default function AdminDiscount() {
     }
   };
 
-  const handleOpenEdit = (promo?: PromotionRecord, defaultProduct?: "EXAMINER" | "CAREER_DEVELOPMENT") => {
+  const handleOpenEdit = (promo?: PromotionRecord) => {
     if (promo) {
       setEditingPromo({ ...promo });
     } else {
       setEditingPromo({
         code: `PROMO_${Date.now().toString().slice(-6)}`,
-        title: defaultProduct === "EXAMINER" ? "Examiner Promotion" : "Career Development Promotion",
-        product: defaultProduct || "CAREER_DEVELOPMENT",
+        title: "Career Development Promotion",
+        product: "CAREER_DEVELOPMENT",
         is_active: true,
         discount_percent: 10,
         eligibility_type: "everyone",
-        target_institution_ids: [],
         target_user_ids: [],
         start_date: null,
         end_date: null,
@@ -184,7 +162,6 @@ export default function AdminDiscount() {
         renewal_behavior: "normal_price",
       });
     }
-    setInstSearch("");
     setUserSearch("");
     setEditDialogOpen(true);
   };
@@ -205,11 +182,10 @@ export default function AdminDiscount() {
       id: editingPromo.id || `promo-${Date.now()}`,
       title: editingPromo.title,
       code: editingPromo.code || `PROMO_${Date.now()}`,
-      product: editingPromo.product as "EXAMINER" | "CAREER_DEVELOPMENT",
+      product: "CAREER_DEVELOPMENT",
       is_active: editingPromo.is_active ?? true,
       discount_percent: discountPercent,
       eligibility_type: editingPromo.eligibility_type || "everyone",
-      target_institution_ids: editingPromo.target_institution_ids || [],
       target_user_ids: editingPromo.target_user_ids || [],
       start_date: editingPromo.start_date || null,
       end_date: editingPromo.end_date || null,
@@ -242,12 +218,7 @@ export default function AdminDiscount() {
     }
   };
 
-  const examinerPromos = promotions.filter((p) => p.product === "EXAMINER");
   const careerPromos = promotions.filter((p) => p.product === "CAREER_DEVELOPMENT");
-
-  const filteredInstitutions = institutions.filter((i) =>
-    (i.name || "").toLowerCase().includes(instSearch.toLowerCase()),
-  );
 
   const filteredUsers = users.filter(
     (u) =>
@@ -269,7 +240,7 @@ export default function AdminDiscount() {
               <h1 className="text-2xl font-bold tracking-tight text-foreground">Discount</h1>
             </div>
             <p className="text-sm text-muted-foreground mt-1">
-              Configure dynamic promotional discounts and eligibility rules across Examiner and Career Development products.
+              Configure promotional discounts and eligibility rules for Career Development.
             </p>
           </div>
 
@@ -284,118 +255,8 @@ export default function AdminDiscount() {
           </div>
         </div>
 
-        {/* Product Separation Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* EXAMINER SYSTEM CARD */}
-          <Card className="border border-border/80 shadow-sm relative overflow-hidden">
-            <div className="absolute top-0 left-0 w-1.5 h-full bg-[#5B3E96]" />
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="border-purple-200 bg-purple-50 text-purple-700 dark:bg-purple-950 dark:text-purple-300 font-medium">
-                    Examiner System
-                  </Badge>
-                  <span className="text-xs text-muted-foreground font-mono">Standard: $150/semester | Premium: $300/semester</span>
-                </div>
-              </div>
-              <CardTitle className="text-lg font-semibold mt-2">Examiner System Promotion</CardTitle>
-              <CardDescription>
-                Initial discount: <span className="font-semibold text-foreground">34%</span> (Applies exclusively to Examiner plans)
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {examinerPromos.length === 0 ? (
-                <div className="text-sm text-muted-foreground py-4 text-center border border-dashed rounded-lg">
-                  No Examiner promotions configured.
-                  <Button
-                    variant="link"
-                    size="sm"
-                    onClick={() => handleOpenEdit(undefined, "EXAMINER")}
-                    className="block mx-auto mt-1 text-purple-600 dark:text-purple-400"
-                  >
-                    + Add Examiner Promotion
-                  </Button>
-                </div>
-              ) : (
-                examinerPromos.map((promo) => (
-                  <div
-                    key={promo.id}
-                    className={`p-4 rounded-xl border transition-all ${
-                      promo.is_active
-                        ? "bg-purple-500/5 border-purple-200 dark:border-purple-900/50"
-                        : "bg-muted/40 border-border opacity-75"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h4 className="font-semibold text-foreground">{promo.title}</h4>
-                          <Badge
-                            variant={promo.is_active ? "default" : "secondary"}
-                            className={promo.is_active ? "bg-emerald-600 hover:bg-emerald-700 text-white" : ""}
-                          >
-                            {promo.is_active ? "ON" : "OFF"}
-                          </Badge>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">Code: {promo.code}</p>
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        <div className="flex items-center gap-2 bg-card px-2.5 py-1 rounded-lg border border-border">
-                          <span className="text-xs text-muted-foreground">Status:</span>
-                          <Switch
-                            checked={promo.is_active}
-                            onCheckedChange={() => handleToggleActive(promo)}
-                          />
-                        </div>
-
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleOpenEdit(promo)}
-                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                        >
-                          <Edit2 className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleDeletePromo(promo.id)}
-                          className="h-8 w-8 text-destructive hover:text-destructive"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 text-xs pt-3 border-t border-border/50">
-                      <div>
-                        <span className="text-muted-foreground block">Discount:</span>
-                        <span className="font-bold text-lg text-purple-600 dark:text-purple-400">{promo.discount_percent}%</span>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground block">Eligibility:</span>
-                        <span className="font-medium text-foreground capitalize">
-                          {String(promo.eligibility_type || "everyone").replace("_", " ")}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground block">First Period Only:</span>
-                        <span className="font-medium text-foreground">{promo.first_period_only ? "Yes ($99 / $198)" : "No"}</span>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground block">Redemptions:</span>
-                        <span className="font-medium text-foreground">
-                          {promo.current_redemptions ?? 0} {promo.max_redemptions ? `/ ${promo.max_redemptions}` : ""}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                ))
-              )}
-            </CardContent>
-          </Card>
-
+        {/* Career Development Promotion */}
+        <div className="grid grid-cols-1 gap-6">
           {/* CAREER DEVELOPMENT CARD */}
           <Card className="border border-border/80 shadow-sm relative overflow-hidden">
             <div className="absolute top-0 left-0 w-1.5 h-full bg-orange-500" />
@@ -420,7 +281,7 @@ export default function AdminDiscount() {
                   <Button
                     variant="link"
                     size="sm"
-                    onClick={() => handleOpenEdit(undefined, "CAREER_DEVELOPMENT")}
+                    onClick={() => handleOpenEdit()}
                     className="block mx-auto mt-1 text-orange-600 dark:text-orange-400"
                   >
                     + Add Career Development Promotion
@@ -602,24 +463,9 @@ export default function AdminDiscount() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <Label>Product Target</Label>
-                  <Select
-                    value={editingPromo.product || "CAREER_DEVELOPMENT"}
-                    onValueChange={(val: "EXAMINER" | "CAREER_DEVELOPMENT") =>
-                      setEditingPromo({
-                        ...editingPromo,
-                        product: val,
-                        discount_percent: editingPromo.discount_percent || (val === "EXAMINER" ? 34 : 50),
-                      })
-                    }
-                  >
-                    <SelectTrigger className="mt-1.5">
-                      <SelectValue placeholder="Select product" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="EXAMINER">Examiner System ($150 / $300)</SelectItem>
-                      <SelectItem value="CAREER_DEVELOPMENT">Career Development ($6.99 / $12.99 / $19.99)</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <div className="mt-1.5 rounded-md border border-border bg-muted/30 px-3 py-2 text-sm font-medium">
+                    Career Development
+                  </div>
                 </div>
 
                 <div className="flex flex-col justify-end">
@@ -653,7 +499,7 @@ export default function AdminDiscount() {
                     className="mt-1.5 font-mono"
                     value={editingPromo.code || ""}
                     onChange={(e) => setEditingPromo({ ...editingPromo, code: e.target.value })}
-                    placeholder="e.g. EXAMINER34"
+                    placeholder="e.g. CAREER50"
                   />
                 </div>
               </div>
@@ -683,15 +529,9 @@ export default function AdminDiscount() {
                   />
                   <span className="font-bold text-xl text-purple-600 dark:text-purple-400">%</span>
                   <div className="text-xs text-muted-foreground pl-3 border-l border-border">
-                    {editingPromo.product === "EXAMINER" ? (
-                      <>
-                        Standard ($150) → <strong className="text-foreground">${Math.round(150 * (1 - (editingPromo.discount_percent || 0) / 100))}</strong> | Premium ($300) → <strong className="text-foreground">${Math.round(300 * (1 - (editingPromo.discount_percent || 0) / 100))}</strong>
-                      </>
-                    ) : (
-                      <>
-                        $6.99 → <strong className="text-foreground">${(6.99 * (1 - (editingPromo.discount_percent || 0) / 100)).toFixed(2)}</strong> | $12.99 → <strong className="text-foreground">${(12.99 * (1 - (editingPromo.discount_percent || 0) / 100)).toFixed(2)}</strong> | $19.99 → <strong className="text-foreground">${(19.99 * (1 - (editingPromo.discount_percent || 0) / 100)).toFixed(2)}</strong>
-                      </>
-                    )}
+                    <>
+                      $6.99 → <strong className="text-foreground">${(6.99 * (1 - (editingPromo.discount_percent || 0) / 100)).toFixed(2)}</strong> | $12.99 → <strong className="text-foreground">${(12.99 * (1 - (editingPromo.discount_percent || 0) / 100)).toFixed(2)}</strong> | $19.99 → <strong className="text-foreground">${(19.99 * (1 - (editingPromo.discount_percent || 0) / 100)).toFixed(2)}</strong>
+                    </>
                   </div>
                 </div>
               </div>
@@ -699,7 +539,7 @@ export default function AdminDiscount() {
               {/* Eligibility Mode */}
               <div className="space-y-3">
                 <Label className="font-semibold">Eligibility Mode</Label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button
                     type="button"
                     onClick={() => setEditingPromo({ ...editingPromo, eligibility_type: "everyone" })}
@@ -718,22 +558,6 @@ export default function AdminDiscount() {
 
                   <button
                     type="button"
-                    onClick={() => setEditingPromo({ ...editingPromo, eligibility_type: "selected_institutions" })}
-                    className={`p-3 rounded-xl border text-left transition-all ${
-                      editingPromo.eligibility_type === "selected_institutions"
-                        ? "border-[#5B3E96] bg-[#5B3E96]/10 font-semibold text-foreground ring-2 ring-[#5B3E96]/20"
-                        : "border-border hover:bg-muted text-muted-foreground"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 mb-1">
-                      <Building className="h-4 w-4 text-[#5B3E96]" />
-                      <span className="text-xs font-bold text-foreground">Selected Institution</span>
-                    </div>
-                    <p className="text-[11px] text-muted-foreground">Qualifies registered Adesua examiner institutions</p>
-                  </button>
-
-                  <button
-                    type="button"
                     onClick={() => setEditingPromo({ ...editingPromo, eligibility_type: "selected_users" })}
                     className={`p-3 rounded-xl border text-left transition-all ${
                       editingPromo.eligibility_type === "selected_users"
@@ -748,54 +572,6 @@ export default function AdminDiscount() {
                     <p className="text-[11px] text-muted-foreground">Qualifies specific individual Adesua learners</p>
                   </button>
                 </div>
-
-                {/* INSTITUTION SELECTION SEARCH */}
-                {editingPromo.eligibility_type === "selected_institutions" && (
-                  <div className="p-3 rounded-xl border border-border bg-card space-y-3 mt-2">
-                    <Label className="text-xs font-semibold">Select Institutions</Label>
-                    <div className="relative">
-                      <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        placeholder="Search institution name or ID..."
-                        className="pl-9 h-9 text-xs"
-                        value={instSearch}
-                        onChange={(e) => setInstSearch(e.target.value)}
-                      />
-                    </div>
-                    <div className="max-h-40 overflow-y-auto space-y-1 pr-1 border rounded-md p-2">
-                      {filteredInstitutions.length === 0 ? (
-                        <p className="text-xs text-muted-foreground p-2">No institutions found.</p>
-                      ) : (
-                        filteredInstitutions.map((inst) => {
-                          const isSelected = editingPromo.target_institution_ids?.includes(inst.id);
-                          return (
-                            <div
-                              key={inst.id}
-                              onClick={() => {
-                                const list = editingPromo.target_institution_ids || [];
-                                const next = isSelected
-                                  ? list.filter((id) => id !== inst.id)
-                                  : [...list, inst.id];
-                                setEditingPromo({ ...editingPromo, target_institution_ids: next });
-                              }}
-                              className={`flex items-center justify-between p-2 rounded-md text-xs cursor-pointer transition-colors ${
-                                isSelected
-                                  ? "bg-purple-500/15 font-semibold text-foreground"
-                                  : "hover:bg-muted text-muted-foreground"
-                              }`}
-                            >
-                              <span>{inst.name}</span>
-                              {isSelected ? <Check className="h-3.5 w-3.5 text-purple-600" /> : <Plus className="h-3.5 w-3.5" />}
-                            </div>
-                          );
-                        })
-                      )}
-                    </div>
-                    <p className="text-[11px] text-muted-foreground">
-                      Selected: {editingPromo.target_institution_ids?.length || 0} institution(s)
-                    </p>
-                  </div>
-                )}
 
                 {/* USER SELECTION SEARCH */}
                 {editingPromo.eligibility_type === "selected_users" && (
