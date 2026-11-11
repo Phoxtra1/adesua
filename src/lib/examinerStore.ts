@@ -109,10 +109,19 @@ export interface Examination {
 function ensureLegacyMarkingSchemes(exam: Examination): Examination {
   if (Array.isArray(exam.markingSchemes) && exam.markingSchemes.length > 0) return exam;
   const legacyQuestions = Array.isArray(exam.questions) ? exam.questions : [];
-  if (legacyQuestions.length === 0) return { ...exam, markingSchemes: exam.markingSchemes || [] };
+  const questionsWithLegacyMarking = legacyQuestions.filter((question) =>
+    Boolean(
+      question.markingScheme?.trim() ||
+      question.markingDescription?.trim() ||
+      question.markingInstructions?.trim() ||
+      question.correctOption?.trim() ||
+      (Array.isArray(question.rubrics) && question.rubrics.length > 0)
+    )
+  );
+  if (questionsWithLegacyMarking.length === 0) return { ...exam, markingSchemes: exam.markingSchemes || [] };
   return {
     ...exam,
-    markingSchemes: legacyQuestions.map((question, index) => ({
+    markingSchemes: questionsWithLegacyMarking.map((question, index) => ({
       id: `MS-${question.id}`,
       examId: exam.id,
       questionLabel: String(question.questionNumber || index + 1),
