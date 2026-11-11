@@ -36,6 +36,18 @@ export default function AdminAnalytics() {
   const userActivityLogs = useApp((s) => s.userActivityLogs);
   const generalAudit = useApp((s) => s.audit || []);
 
+  const [activeTab, setActiveTab] = useState<"overview" | "engagement">("overview");
+
+  // Keep learner engagement analytics independent of the disabled Examiner and Referral systems.
+  const engagementMetrics = useMemo(() => {
+    return analyticsService.getAnalyticsData();
+  }, [rawUsers, userActivityLogs, useApp.getState().progress]);
+
+  const learners = useMemo(
+    () => rawUsers.filter((u) => u.accountType !== "admin"),
+    [rawUsers],
+  );
+
   const cohorts = useMemo(() => {
     const counts = LEVELS.map((level) => ({
       level,
