@@ -227,6 +227,9 @@ function prefersGeneratedScene(query: string): boolean {
   const asksForScene = /\b(2d|3d|model|diagram|cross[- ]section|label(?:led|ed|ing)?|illustration|sketch|anatomy|structure|map|scene|visualization|visualisation|experiment|simulation|virtual lab|apparatus|workspace|practical environment|geometry|triangle|vertices?|coordinate plane|contour|site plan|site layout|pyramid|polyhedron|solid)\b/.test(q);
   const explicitlyVisual = /\b(2d|3d|three[- ]?dimensional|two[- ]dimensional|model|diagram|cross[- ]section|illustration|sketch|workspace|practical environment)\b/.test(q);
   const canonicalSpecialist = /\b(bearing|pie chart|linear equation|quadratic equation|titration apparatus|site plan|building site plan)\b/.test(q);
+  // A simple request to create a site plan belongs to the specialist site-plan
+  // workbench; explicit drawing/drafting lessons use the progressive scene player.
+  if (canonicalSpecialist && /\bsite plan\b/.test(q) && !/\b(draw|draft|construct|scale)\b/.test(q)) return false;
   if (asksToCreate && asksForScene && explicitlyVisual && !canonicalSpecialist) return true;
   const specialistAction = /\b(solve|calculate|compute|equation|bearing|pie chart|titration|pendulum|assemble|disassemble|reassemble|dismantle|wire|wiring|voltage|irrigation|diagnos(?:e|is|tic)|troubleshoot|fault isolation)\b/.test(q);
   return asksToCreate && asksForScene && !specialistAction;
