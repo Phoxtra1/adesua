@@ -53,7 +53,7 @@ function cleanObject(value: any, index: number): GeneratedSceneObject | null {
   };
 }
 
-function cleanTarget(value: any, index: number): GeneratedSceneTarget | null {
+function cleanTarget(value: any, index: number, componentShapes: Map<string, GeneratedSceneShape> = new Map()): GeneratedSceneTarget | null {
   if (!value || typeof value !== "object" || !String(value.name || value.label || "").trim()) return null;
   return {
     id: safeId(value.id, `target-${index + 1}`),
@@ -65,13 +65,21 @@ function cleanTarget(value: any, index: number): GeneratedSceneTarget | null {
     width: clamp(value.width, 16, 4, 60),
     height: clamp(value.height, 12, 4, 60),
     expectedPartId: safeId(value.expectedPartId, `part-${index + 1}`),
+    shape: SHAPES.has(value.shape) ? value.shape : componentShapes.get(String(value.expectedPartId || "")),
   };
 }
 
 function cleanScene(raw: any, query: string): GeneratedPracticalScene | null {
   if (!raw || typeof raw !== "object") return null;
   const objects = Array.isArray(raw.objects) ? raw.objects.map(cleanObject).filter(Boolean) as GeneratedSceneObject[] : [];
-  const targets = Array.isArray(raw.targets) ? raw.targets.map(cleanTarget).filter(Boolean) as GeneratedSceneTarget[] : [];
+  const componentShapes = new Map<string, GeneratedSceneShape>(
+    (Array.isArray(raw.components) ? raw.components : [])
+      .filter((component: any) => component?.id && SHAPES.has(component.shape))
+      .map((component: any) => [String(component.id), component.shape as GeneratedSceneShape]),
+  );
+  const targets = Array.isArray(raw.targets)
+    ? raw.targets.map((target: any, index: number) => cleanTarget(target, index, componentShapes)).filter(Boolean) as GeneratedSceneTarget[]
+    : [];
   if (objects.length < 2) return null;
 
   const objectIds = new Set(objects.map((item) => item.id));
@@ -118,41 +126,131 @@ function cleanScene(raw: any, query: string): GeneratedPracticalScene | null {
 
 function fallbackScene(query: string, stage: EducationLevel): GeneratedPracticalScene {
   const q = query.toLowerCase();
-  const isPlant = /plant|photosynthesis|crop|flower|seed/.test(q);
-  const isVolcano = /volcano|eruption|magma/.test(q);
-  const isCircuit = /circuit|electric|switch|battery|resistor/.test(q);
-  const isCell = /cell|organell|biology/.test(q);
-  const title = isPlant ? "Plant Structure and Function" : isVolcano ? "Volcano Cross-section" : isCircuit ? "Electrical Circuit Model" : isCell ? "Cell Structure Model" : `Practical Model: ${query.slice(0, 55)}`;
-  const names = isPlant ? ["Roots", "Stem", "Leaves", "Flower"] : isVolcano ? ["Magma chamber", "Main vent", "Crater", "Ash cloud"] : isCircuit ? ["Battery", "Connecting wire", "Switch", "Lamp"] : isCell ? ["Cell membrane", "Cytoplasm", "Nucleus", "Mitochondrion"] : ["Main structure", "Supporting element", "Input or source", "Output or result"];
-  const shapes: GeneratedSceneShape[] = isVolcano ? ["ellipse", "rect", "triangle", "ellipse"] : isPlant ? ["line", "rect", "ellipse", "circle"] : isCircuit ? ["rect", "line", "roundRect", "circle"] : isCell ? ["ellipse", "ellipse", "circle", "circle"] : ["rect", "line", "circle", "triangle"];
-  const colors = ["#38BDF8", "#34D399", "#F59E0B", "#A78BFA"];
-  const objects = names.map((name, i) => ({
-    id: `object-${i + 1}`, name, shape: shapes[i], x: [18, 43, 65, 78][i], y: [58, 35, 52, 22][i],
-    width: [18, 14, 16, 12][i], height: [14, 26, 14, 12][i], color: colors[i], label: name,
-    description: `${name} — a key element in the ${title.toLowerCase()}.`,
-  }));
-  const targets: GeneratedSceneTarget[] = names.map((name, i) => ({
-    id: `target-${i + 1}`, name, label: name, x: objects[i].x, y: Math.min(88, objects[i].y + 14),
-    width: 18, height: 12, expectedPartId: `part-${i + 1}`,
-    description: `Place or identify the ${name.toLowerCase()} in the model.`,
-  }));
-  return {
-    id: `scene-${Date.now()}`, title, discipline: isPlant ? "Biology" : isVolcano ? "Geography" : isCircuit ? "Electronics" : isCell ? "Biology" : "General",
-    renderMode: "2d", sceneKind: isVolcano ? "volcano_cross_section" : isCell ? "diagram" : isCircuit ? "assembly" : "diagram",
-    objective: `Build and understand ${title.toLowerCase()} for the ${stage} learning level.`,
-    instructions: [
-      `Identify each part of the ${title.toLowerCase()} and read its label.`,
-      "Arrange the components in their correct relationship and observe how they interact.",
-      "Explain the function of each component and verify the completed model.",
-    ],
-    constructionSteps: [
-      { id: "stage-1", title: "Identify the components", explanation: `Begin by identifying the parts of the ${title.toLowerCase()}. ${names.slice(0, 2).join(" and ")} are important elements to locate first.`, objectIds: objects.slice(0, 2).map((o) => o.id) },
-      { id: "stage-2", title: "Construct the model", explanation: `Now add ${names.slice(2).join(" and ")}. Observe how each component is positioned in relation to the others.`, objectIds: objects.slice(2).map((o) => o.id) },
-      { id: "stage-3", title: "Explain and verify", explanation: `Review the complete ${title.toLowerCase()}. Describe the role of ${names.join(", ")} and check that the model meets the objective.`, objectIds: objects.map((o) => o.id) },
-    ],
-    objects, targets,
-    generationNotice: "Dipa's live scene planner was unavailable. A topic-aware fallback model has been generated; retry when the AI service is available for a richer scene.",
+  const colors = ["#38BDF8", "#34D399", "#F59E0B", "#A78BFA", "#F472B6", "#F97316", "#22C55E", "#60A5FA"];
+  const make = (
+    title: string, discipline: string, sceneKind: GeneratedPracticalScene["sceneKind"],
+    renderMode: "2d" | "3d", names: string[], shapes: GeneratedSceneShape[],
+    stepTitles?: string[], objectNames?: string[],
+  ): GeneratedPracticalScene => {
+    const objects: GeneratedSceneObject[] = (objectNames || names).map((name, i) => ({
+      id: name === "Contour 1" ? "contour-1" : "object-" + (i + 1),
+      name, shape: name === "Contour 1" ? "contour" : (shapes[i % shapes.length] || "rect"),
+      x: 8 + (i % 4) * 22, y: 12 + Math.floor(i / 4) * 35, width: 15, height: 14,
+      color: colors[i % colors.length], label: name,
+      description: name + " is a component of " + title + ".",
+    }));
+    const targets: GeneratedSceneTarget[] = names.map((name, i) => ({
+      id: "target-" + (i + 1), name, label: name,
+      x: 10 + (i % 4) * 22, y: 70 + Math.floor(i / 4) * 12, width: 16, height: 10,
+      expectedPartId: name === "CPU" ? "pc-part-cpu" : name === "Contour 1" ? "contour-1" : "part-" + (i + 1),
+      shape: shapes[i % shapes.length],
+      description: "Identify and position " + name + " in the " + title.toLowerCase() + ".",
+    }));
+    const titles = stepTitles || ["Identify the components", "Construct the model", "Explain and verify"];
+    const constructionSteps: GeneratedConstructionStep[] = titles.map((stepTitle, index) => ({
+      id: "stage-" + (index + 1), title: stepTitle,
+      explanation: stepTitle + ". " + (index === 0 ? "Inspect the relevant elements and their purpose." : index === titles.length - 1 ? "Check the completed model and explain the relationships." : "Add the next elements in the correct order and verify their positions."),
+      objectIds: index === 0
+        ? objects.slice(0, Math.max(1, Math.ceil(objects.length / titles.length))).map(o => o.id)
+        : index === 1 && objects.some(o => o.id === "contour-1")
+          ? ["contour-1"]
+          : objects.slice(Math.floor(index * objects.length / titles.length), Math.ceil((index + 1) * objects.length / titles.length)).map(o => o.id),
+      partIds: index === 0 ? targets.slice(0, Math.max(1, Math.ceil(targets.length / titles.length))).map(t => t.expectedPartId) : [],
+    }));
+    return {
+      id: "fallback-" + Date.now(), title, discipline, renderMode, sceneKind,
+      objective: "Build and understand " + title.toLowerCase() + " at " + stage + " level.",
+      instructions: constructionSteps.map(s => s.explanation), constructionSteps, objects, targets,
+      generationNotice: "Dipa's live scene planner was unavailable. A task-specific offline model is shown; retry generation when the AI service is available for richer detail.",
+    };
   };
+
+  if (/\btriangle\b/.test(q) && /\b(draw|construct|create|geometry|workspace)\b/.test(q)) {
+    const scene = make("Triangle Construction Workspace", "Mathematics", "geometry", "2d",
+      ["Vertex A", "Vertex B", "Vertex C"], ["circle", "circle", "circle"],
+      ["Plot the vertices", "Connect the three sides", "Measure and verify the triangle"]);
+    scene.targets = [];
+    scene.objects = [
+      { id: "vertex-a", name: "Vertex A", shape: "circle", x: 20, y: 25, width: 5, height: 5, color: colors[0], label: "A" },
+      { id: "vertex-b", name: "Vertex B", shape: "circle", x: 75, y: 30, width: 5, height: 5, color: colors[1], label: "B" },
+      { id: "vertex-c", name: "Vertex C", shape: "circle", x: 48, y: 78, width: 5, height: 5, color: colors[2], label: "C" },
+    ];
+    return scene;
+  }
+  if (/site plan|site layout|building site/.test(q)) {
+    const names = ["Plot boundary", "North boundary", "East boundary", "South boundary", "Setback envelope", "Building footprint", "Length dimension", "Width dimension", "Access road"];
+    const ids = ["site-part-boundary", "site-part-north", "site-part-east", "site-part-south", "site-part-setback", "site-part-building", "site-part-dimension-length", "site-part-dimension-width", "site-part-access"];
+    const scene = make("Dimensioned Building Site Plan", "Civil Engineering", "diagram", "2d", names,
+      ["outlineRect", "line", "line", "line", "outlineRect", "rect", "text", "text", "arrow"],
+      ["Set the drawing scale", "Draw the first plot boundary", "Draw the eastern boundary", "Draw the southern boundary", "Close the plot boundary", "Add dimensions", "Establish a clearance envelope", "Position the building footprint", "Add access and orientation"]);
+    scene.objects[0] = { ...scene.objects[0], id: "site-boundary-top", description: "The north-west corner is the origin for the plot boundary; set out the first boundary to scale." };
+    scene.targets = scene.targets.map((t,i)=>({...t,expectedPartId:ids[i]}));
+    scene.targets[6].name = "Length dimension 30 m";
+    scene.targets[7].name = "Width dimension 20 m";
+    return scene;
+  }
+  if (/contour/.test(q)) {
+    const names = ["100m contour", "Contour 1", "200m contour", "300m contour", "400m summit"];
+    const scene = make("Topographic Contour Construction", "Geography", "diagram", "2d", names,
+      ["contour", "contour", "contour", "contour", "mountain"],
+      ["Establish the map scale", "Draw the first contour line", "Add the next elevation contour", "Construct the upper contour", "Mark the summit", "Check contour intervals"]);
+    scene.objects[1].id = "contour-1";
+    return scene;
+  }
+  if (/desktop computer|personal computer|computer assembly|pc assembly|assemble a computer/.test(q)) {
+    const names = ["CPU", "DDR5 RAM module", "M.2 NVMe SSD", "Graphics card", "CPU cooler", "Power supply unit", "Power cables"];
+    const ids = ["pc-part-cpu", "pc-part-ram", "pc-part-ssd", "pc-part-gpu", "pc-part-cooler", "pc-part-psu", "pc-part-cables"];
+    const scene = make("Desktop Computer Assembly", "ICT", "assembly", /\b3d|three[- ]dimensional\b/.test(q) ? "3d" : "2d", names,
+      ["cube", "rect", "rect", "cube", "cylinder", "cube", "line"],
+      ["Prepare the motherboard", "Install the CPU", "Install memory and storage", "Fit the graphics card", "Install cooling", "Connect the power supply", "Verify all connections", "Explain the completed assembly"]);
+    scene.targets = scene.targets.map((t,i)=>({...t,expectedPartId:ids[i]}));
+    return scene;
+  }
+  if (/bridge|truss/.test(q)) {
+    const names = ["Main beam", "Upper chord", "Lower chord", "Diagonal brace", "Crossbeam", "Joint plate", "Support pier", "Deck beam"];
+    return make("Truss Bridge Assembly", "Civil Engineering", "assembly", "3d", names, names.map(()=>"roundRect"),
+      ["Review the bridge layout", "Position the main beams", "Connect the upper and lower chords", "Install diagonal braces", "Fit crossbeams and joints", "Mount the deck", "Position the supports", "Inspect and validate connections"]);
+  }
+  if (/coral reef|marine biology/.test(q)) {
+    return make("Coral Reef Zonation & Biodiversity Ecosystem", "Marine Biology", "diagram", "2d",
+      ["Acropora Branching Coral", "Barrel Sponge"], ["plant", "cylinder"],
+      ["Establish bathymetric depth zones", "Colonize high-energy reef crest", "Inhabit mesophotic outer slope"],
+      ["Sea Surface", "Reef Crest Zone", "Outer Reef Slope"]);
+  }
+  if (/volcano|eruption|magma/.test(q)) {
+    return make("Volcano Cross-section", "Geography", "volcano_cross_section", /\b3d|three[- ]dimensional\b/.test(q) ? "3d" : "2d",
+      ["Magma chamber", "Main vent", "Crater", "Lava flow", "Ash cloud"], ["ellipse", "rect", "triangle", "line", "ellipse"]);
+  }
+  if (/solar system|planets/.test(q)) {
+    const names = ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"];
+    const scene = make("Solar System Model", "Science", "diagram", /\b3d|three[- ]dimensional\b/.test(q) ? "3d" : "2d", names, names.map(()=>"sphere"));
+    scene.objects = [
+      { id: "sun", name: "Sun", shape: "sphere", x: 44, y: 44, width: 12, height: 12, color: "#F59E0B", label: "Sun" },
+      ...names.map((name,i)=>({ id: "orbit-" + (i+1), name: name + " orbit", shape: "orbit" as GeneratedSceneShape, x: 4+i*3, y: 4+i*3, width: 30+i*7, height: 30+i*7, color: "#64748B", label: name + " orbit" })),
+      ...names.map((name,i)=>({ id: "planet-" + (i+1), name, shape: "sphere" as GeneratedSceneShape, x: 12+i*10, y: 20+i*6, width: 4, height: 4, color: colors[i], label: name })),
+    ];
+    return scene;
+  }
+  if (/water cycle/.test(q)) {
+    return make("Water Cycle", "Geography", "diagram", /\b3d\b/.test(q) ? "3d" : "2d",
+      ["Evaporation", "Condensation", "Precipitation", "Collection"], ["arrow", "ellipse", "arrow", "ellipse"],
+      ["Heat the surface water", "Form water vapour and clouds", "Return water as precipitation", "Collect water in rivers and oceans"],
+      ["Ocean", "Water vapour", "Cloud", "Rain"]);
+  }
+  if (/flower|plant|photosynthesis|crop|seed/.test(q)) {
+    return make("Plant Structure and Function", "Biology", "diagram", "2d",
+      ["Petal", "Stigma", "Stem", "Roots"], ["ellipse", "circle", "rect", "line"]);
+  }
+  if (/cell|organell|biology/.test(q)) {
+    return make("Cell Structure Model", "Science", "diagram", "2d",
+      ["Cell membrane", "Cytoplasm", "Nucleus", "Mitochondrion"], ["ellipse", "ellipse", "sphere", "ellipse"]);
+  }
+  if (/circuit|electric|switch|battery|resistor/.test(q)) {
+    return make("Electrical Circuit Model", "Electronics", "assembly", "2d",
+      ["Battery", "Connecting wire", "Switch", "Lamp"], ["rect", "line", "roundRect", "circle"]);
+  }
+  return make("Practical Model: " + query.slice(0, 55), "General", "diagram", /\b3d|three[- ]dimensional\b/.test(q) ? "3d" : "2d",
+    ["Main structure", "Supporting element", "Input or source", "Output or result"], ["rect", "line", "circle", "triangle"]);
 }
 
 export async function createGeneratedScenePlan(query: string, stage: EducationLevel): Promise<GeneratedPracticalScene | null> {
@@ -198,14 +296,14 @@ export function generatedSceneToSolution(query: string, stage: EducationLevel, s
   const parts: InteractivePartItem[] = scene.targets.map((target, index) => ({
     id: target.expectedPartId, name: target.name, category: scene.discipline, color: ["#38BDF8", "#34D399", "#F59E0B", "#A78BFA"][index % 4],
     correctSlotId: target.id, currentSlotId: null, description: target.description || target.label,
-    shape: "cube",
+    shape: target.shape || "cube",
   }));
   const slots: InteractiveSlotItem[] = scene.targets.map((target) => ({
     id: target.id, name: target.name, expectedPartId: target.expectedPartId, label: target.label,
     x: target.x, y: target.y, width: target.width, height: target.height,
   }));
   const disciplineText = scene.discipline.toLowerCase();
-  const matchedDiscipline: DisciplineId = /geo/.test(disciplineText) ? "geography" : /math/.test(disciplineText) ? "math" : /ict|computer|electronic/.test(disciplineText) ? "ict" : /agri|farm/.test(disciplineText) ? "agriculture" : /history/.test(disciplineText) ? "history" : "science";
+  const matchedDiscipline: DisciplineId = /geo/.test(disciplineText) ? "geography" : /math/.test(disciplineText) ? "math" : /ict|computer|electronic/.test(disciplineText) ? "ict" : /civil|architect|engineering/.test(disciplineText) ? "civil" : /agri|farm/.test(disciplineText) ? "agriculture" : /history|archaeo/.test(disciplineText) ? "history" : "science";
   const targetMode: DipaPracticalSolution["targetMode"] = /geo/.test(disciplineText) ? "geography" : /bio|chem|physics|science/.test(disciplineText) ? "science" : /ict|computer|electronic/.test(disciplineText) ? "coding" : "universal";
   return {
     query, matchedDiscipline, targetMode, taskType: "generated_scene",
