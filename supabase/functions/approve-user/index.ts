@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
         .select("id, name, status")
         .eq("id", userId)
         .maybeSingle();
-      profile = data as typeof profile;
+      profile = data as { id: string; name: string | null; status: string } | null;
     }
     if (!profile) {
       const { data } = await admin
@@ -52,7 +52,7 @@ Deno.serve(async (req) => {
         .select("id, name, status")
         .eq("adesua_id", userId)
         .maybeSingle();
-      profile = data as typeof profile;
+      profile = data as { id: string; name: string | null; status: string } | null;
     }
 
     // Deletion must always succeed from the admin's point of view: if the
