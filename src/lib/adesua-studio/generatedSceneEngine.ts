@@ -75,7 +75,7 @@ function cleanScene(raw: any, query: string): GeneratedPracticalScene | null {
   const componentShapes = new Map<string, GeneratedSceneShape>(
     (Array.isArray(raw.components) ? raw.components : [])
       .filter((component: any) => component?.id && SHAPES.has(component.shape))
-      .map((component: any) => [String(component.id), component.shape as GeneratedSceneShape]),
+      .map((component: any) => [String(component.id), component.shape as GeneratedSceneShape] as [string, GeneratedSceneShape]),
   );
   const targets = Array.isArray(raw.targets)
     ? raw.targets.map((target: any, index: number) => cleanTarget(target, index, componentShapes)).filter(Boolean) as GeneratedSceneTarget[]
