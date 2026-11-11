@@ -15,6 +15,7 @@ import {
   Megaphone,
   LineChart,
   Settings,
+  CreditCard,
   LogOut,
   Menu,
   MessageSquare,
@@ -33,6 +34,7 @@ import { SyncStatusBadge } from "@/components/site/SyncStatusBadge";
 const nav = [
   { key: "overview", path: "/admin", label: "Overview", icon: LayoutDashboard },
   { key: "analytics", path: "/admin/analytics", label: "Analytics", icon: LineChart },
+  { key: "billing", path: "/admin/billing", label: "Billing & Payments", icon: CreditCard },
   { key: "discount", path: "/admin/discount", label: "Discount", icon: Tag },
   { key: "users", path: "/admin/users", label: "Users & Approvals", icon: Users },
   { key: "formula", path: "/admin/formula", label: "Formula System", icon: BookOpen },
