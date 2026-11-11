@@ -1,6 +1,5 @@
 import { useState, useMemo } from "react";
 import { useApp } from "@/lib/store";
-import { useExaminer } from "@/lib/examinerStore";
 import { AdminLayout } from "./AdminLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,24 +16,19 @@ interface UnifiedFeedbackItem {
   message: string;
   userName: string;
   userEmail: string;
-  source: "Learner" | "Examiner" | "Institution";
+  source: "Learner" | "Institution";
   category: string;
   status: "pending" | "reviewed" | "resolved" | "open" | "investigating";
   createdAt: string;
   adminNotes?: string;
   userLevel?: string;
   userInstitution?: string;
-  isExaminer: boolean;
 }
 
 export default function AdminFeedback() {
   const learnerFeedbackList = useApp((s) => s.feedbackList || []);
   const updateLearnerFeedbackStatus = useApp((s) => s.updateFeedbackStatus);
   const deleteLearnerFeedback = useApp((s) => s.deleteFeedback);
-
-  const examinerFeedbackList = useExaminer((s) => s.feedbacks || []);
-  const updateExaminerFeedbackStatus = useExaminer((s) => s.updateFeedbackStatus);
-  const deleteExaminerFeedback = useExaminer((s) => s.deleteFeedback);
 
   const [q, setQ] = useState("");
   const [selectedSource, setSelectedSource] = useState<string>("all");
@@ -57,27 +51,12 @@ export default function AdminFeedback() {
       adminNotes: fb.adminNotes,
       userLevel: fb.userLevel,
       userInstitution: fb.userInstitution,
-      isExaminer: false,
     }));
 
-    const examinerMapped: UnifiedFeedbackItem[] = examinerFeedbackList.map((ef) => ({
-      id: ef.id,
-      subject: `[Examiner Subsystem] ${ef.category.replace(/_/g, " ").toUpperCase()}`,
-      message: ef.message,
-      userName: ef.examinerName,
-      userEmail: ef.examinerId,
-      source: ef.organizationName ? "Institution" : "Examiner",
-      category: ef.category,
-      status: ef.status === "open" ? "pending" : ef.status === "investigating" ? "reviewed" : "resolved",
-      createdAt: ef.createdAt,
-      userInstitution: ef.organizationName,
-      isExaminer: true,
-    }));
-
-    return [...learnerMapped, ...examinerMapped].sort(
+    return learnerMapped.sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
-  }, [learnerFeedbackList, examinerFeedbackList]);
+  }, [learnerFeedbackList]);
 
   const filtered = useMemo(() => {
     return unifiedList.filter((fb) => {
@@ -97,12 +76,7 @@ export default function AdminFeedback() {
   const handleUpdateStatus = async (status: "pending" | "reviewed" | "resolved") => {
     if (!activeFeedback) return;
 
-    if (activeFeedback.isExaminer) {
-      const examinerStatus = status === "resolved" ? "resolved" : status === "reviewed" ? "investigating" : "open";
-      await updateExaminerFeedbackStatus(activeFeedback.id, examinerStatus);
-    } else {
-      await updateLearnerFeedbackStatus(activeFeedback.id, status as UserFeedback["status"], adminNotes);
-    }
+    await updateLearnerFeedbackStatus(activeFeedback.id, status as UserFeedback["status"], adminNotes);
 
     toast.success(`Feedback status updated to ${status}`);
     setActiveFeedback(null);
@@ -112,8 +86,7 @@ export default function AdminFeedback() {
   const handleDelete = async (item: UnifiedFeedbackItem) => {
     if (!confirm(`Are you sure you want to permanently delete feedback "${item.subject}"?`)) return;
     try {
-      if (item.isExaminer) await deleteExaminerFeedback(item.id);
-      else await deleteLearnerFeedback(item.id);
+      await deleteLearnerFeedback(item.id);
       toast.success("Feedback entry removed");
       if (activeFeedback?.id === item.id) setActiveFeedback(null);
     } catch (error) {
@@ -126,7 +99,7 @@ export default function AdminFeedback() {
       <div className="mb-6">
         <h1 className="display text-2xl font-semibold text-[#0F172A]">Central User Feedback Repository</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Review, categorize, and respond to feedback submitted by Learners, Examiners, and Subscribed Institutions
+          Review, categorize, and respond to feedback submitted by learners and institutions
         </p>
       </div>
 
@@ -149,9 +122,8 @@ export default function AdminFeedback() {
             onChange={(e) => setSelectedSource(e.target.value)}
             className="h-9 rounded-xl border bg-card px-3 text-xs font-semibold text-slate-700 shadow-sm"
           >
-            <option value="all">All Sources (Learner, Examiner, Inst)</option>
+            <option value="all">All Sources</option>
             <option value="Learner">Learners</option>
-            <option value="Examiner">Examiners</option>
             <option value="Institution">Subscribed Institutions</option>
           </select>
 
@@ -174,7 +146,7 @@ export default function AdminFeedback() {
         <div className="surface p-12 rounded-2xl border bg-card text-center space-y-3">
           <MessageSquare className="h-10 w-10 text-muted-foreground mx-auto" />
           <h3 className="font-bold text-slate-800 text-sm">No feedback submissions found</h3>
-          <p className="text-xs text-muted-foreground">Submissions from learners, examiners, and institutions will appear here.</p>
+          <p className="text-xs text-muted-foreground">Submissions from learners and institutions will appear here.</p>
         </div>
       ) : (
         <div className="grid gap-4">
