@@ -47,6 +47,7 @@ import AdesuaStudioPage from "./pages/dashboard/AdesuaStudio";
 import AdminOverview from "./pages/admin/Overview";
 import AdminAnalytics from "./pages/admin/Analytics";
 import AdminUsers from "./pages/admin/Users";
+import AdminBilling from "./pages/admin/Billing";
 import AdminMaterials from "./pages/admin/Materials";
 import AdminCareers from "./pages/admin/Careers";
 import AdminOpportunities from "./pages/admin/Opportunities";
@@ -301,6 +302,7 @@ const App = () => (
           <Route path="/admin" element={<RequireAdmin><AdminOverview /></RequireAdmin>} />
           <Route path="/admin/overview" element={<RequireAdmin><AdminOverview /></RequireAdmin>} />
           <Route path="/admin/analytics" element={<RequireAdmin><AdminAnalytics /></RequireAdmin>} />
+          <Route path="/admin/billing" element={<RequireAdmin><AdminBilling /></RequireAdmin>} />
           <Route path="/admin/discount" element={<RequireAdmin><AdminDiscount /></RequireAdmin>} />
           <Route path="/admin/discounts" element={<RequireAdmin><AdminDiscount /></RequireAdmin>} />
           <Route path="/admin/formula" element={<RequireAdmin><AdminFormulaManagement /></RequireAdmin>} />
