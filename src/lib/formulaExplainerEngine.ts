@@ -226,7 +226,7 @@ export function interpretFormulaQuery(
 
   // Natural-language references to a curated formula should resolve to that
   // verified record before asking the open-ended interpreter to clarify.
-  if (/\\bquadratic formula\\b/.test(q)) {
+  if (/\bquadratic formula\b/.test(q)) {
     const curatedQuadratic = FORMULAS_DATA.find((item) => item.id === "quadratic-formula");
     if (curatedQuadratic) return enrichFormulaItem(curatedQuadratic);
   }
