@@ -175,6 +175,7 @@ interface ExaminerState {
   addQuestionsToExam: (examId: string, questionsList: Array<Partial<ExamQuestion> & { title: string; maxMarks: number; markingScheme?: string; markingDescription?: string; markingInstructions?: string; rubrics?: string[] }>) => Promise<void>;
   updateQuestionMarkingScheme: (examId: string, questionId: string, scheme: { title?: string; maxMarks?: number; markingScheme?: string; markingDescription?: string; markingInstructions?: string; rubrics?: string[] }) => Promise<void>;
   addMarkingSchemeToExam: (examId: string, scheme: Omit<ExamMarkingScheme, "id" | "examId">) => Promise<void>;
+  addMarkingSchemesToExam: (examId: string, schemes: Array<Omit<ExamMarkingScheme, "id" | "examId" | "questionLabel"> & { questionNumber?: number | string; questionLabel?: string }>) => Promise<void>;
   updateMarkingScheme: (examId: string, schemeId: string, changes: Partial<Omit<ExamMarkingScheme, "id" | "examId">>) => Promise<void>;
   deleteMarkingSchemeFromExam: (examId: string, schemeId: string) => Promise<void>;
   updateExaminationPaperConfig: (examId: string, paperConfig: ExaminationPaperConfig) => Promise<void>;
@@ -1223,6 +1224,20 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       return;
     }
     await get().addMarkingSchemeToExam(examId, schemeFields);
+  },
+
+  addMarkingSchemesToExam: async (examId, schemes) => {
+    if (!Array.isArray(schemes)) throw new Error("Marking schemes must be supplied as a list.");
+    // Persist each scheme through the existing single-scheme workflow so that
+    // legacy migration, local persistence, cloud persistence and script
+    // backfilling remain identical for both single and bulk creation.
+    for (const input of schemes) {
+      const { questionNumber, questionLabel, ...fields } = input;
+      await get().addMarkingSchemeToExam(examId, {
+        ...fields,
+        questionLabel: String(questionLabel ?? questionNumber ?? ""),
+      });
+    }
   },
 
   addMarkingSchemeToExam: async (examId, schemeInput) => {
