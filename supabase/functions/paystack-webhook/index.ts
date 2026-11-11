@@ -348,11 +348,11 @@ Deno.serve(async (req) => {
 
         if (!existingComm) {
           // Determine actual paid currency & verified transaction amount directly from Paystack event data
-          const eventData = body?.data || {};
-          const verifiedCurrency = String(eventData?.currency || record?.currency || "GHS").toUpperCase();
+          const paidData = parsed?.data || {};
+          const verifiedCurrency = String(paidData?.currency || record?.currency || "GHS").toUpperCase();
           const verifiedAmount = Number(
-            eventData?.amount
-              ? eventData.amount / 100
+            paidData?.amount
+              ? paidData.amount / 100
               : record?.amount_local || record?.amount_usd || 0
           );
 
