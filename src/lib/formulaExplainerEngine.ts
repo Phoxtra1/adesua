@@ -214,7 +214,8 @@ export function interpretFormulaQuery(
 
   // 2. Check existing static catalog in FORMULAS_DATA first
   const exactMatch = FORMULAS_DATA.find((item) => {
-    const titleMatch = item.title.toLowerCase() === q;
+    const normalizedTitle = item.title.toLowerCase();
+    const titleMatch = normalizedTitle === q || (q.includes("quadratic formula") && item.id === "quadratic-formula");
     const idMatch = item.id.toLowerCase() === q;
     const formulaMatch = item.formulaDisplay.toLowerCase().replace(/\s+/g, "") === q.replace(/\s+/g, "");
     return titleMatch || idMatch || formulaMatch;
@@ -2153,6 +2154,11 @@ export async function generateFormulaFollowUpResponse(
   currentInputs: Record<string, number>
 ): Promise<string> {
   const q = userQuestion.toLowerCase().trim();
+
+  // An unresolved topic must never be presented as if a governing formula were known.
+  if (formula.id === "clarification-needed" || formula.id.startsWith("clarification-")) {
+    return `I have not identified a verified governing relationship for this topic, so I will not invent a formula or example. Please provide a recognised formula, a source, or more detail about the relationship you want to examine.`;
+  }
 
   // 1. Dipa Intelligence Query
   try {
