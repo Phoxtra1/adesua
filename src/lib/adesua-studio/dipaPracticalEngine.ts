@@ -158,6 +158,7 @@ export interface GeneratedSceneTarget {
   width?: number;
   height?: number;
   expectedPartId: string;
+  shape?: GeneratedSceneShape;
 }
 
 export interface GeneratedConstructionStep {
