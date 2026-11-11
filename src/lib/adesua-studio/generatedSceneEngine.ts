@@ -308,8 +308,16 @@ export function generatedSceneToSolution(query: string, stage: EducationLevel, s
     id: target.id, name: target.name, expectedPartId: target.expectedPartId, label: target.label,
     x: target.x, y: target.y, width: target.width, height: target.height,
   }));
-  const disciplineText = scene.discipline.toLowerCase();
-  const matchedDiscipline: DisciplineId = /geo/.test(disciplineText) ? "geography" : /math/.test(disciplineText) ? "math" : /ict|computer|electronic/.test(disciplineText) ? "ict" : /civil|architect|engineering/.test(disciplineText) ? "civil" : /agri|farm/.test(disciplineText) ? "agriculture" : /history|archaeo/.test(disciplineText) ? "history" : "science";
+  const rawDiscipline = scene.discipline.toLowerCase();
+  const disciplineText = /geo/.test(rawDiscipline) ? "geography"
+    : /math/.test(rawDiscipline) ? "math"
+    : /ict|computer|electronic/.test(rawDiscipline) ? "ict"
+    : /civil|architect|engineering/.test(rawDiscipline) ? "civil"
+    : /agri|farm/.test(rawDiscipline) ? "agriculture"
+    : /history|archaeo/.test(rawDiscipline) ? "history"
+    : "science";
+  scene.discipline = disciplineText;
+  const matchedDiscipline: DisciplineId = disciplineText as DisciplineId;
   const targetMode: DipaPracticalSolution["targetMode"] = /geo/.test(disciplineText) ? "geography" : /bio|chem|physics|science/.test(disciplineText) ? "science" : /ict|computer|electronic/.test(disciplineText) ? "coding" : "universal";
   return {
     query, matchedDiscipline, targetMode, taskType: "generated_scene",
