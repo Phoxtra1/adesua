@@ -1136,7 +1136,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         : current?.organizationId || currentOrg?.id || "ORG-DEFAULT";
 
     const legacySchemes: ExamMarkingScheme[] = (examData.questions || [])
-      .filter((question) => Boolean(question.markingScheme || question.markingDescription || question.markingInstructions || question.rubrics?.length || question.correctOption))
+      .filter((question) => Boolean(question.markingScheme || question.markingDescription || question.markingInstructions || question.rubrics?.length))
       .map((question, index) => ({
         id: `MS-${question.id || index + 1}`,
         examId: "pending",
