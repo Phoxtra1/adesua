@@ -2167,7 +2167,7 @@ export async function generateFormulaFollowUpResponse(
     formula.id.startsWith("clarification-") ||
     formula.formulaDisplay === "No verified formula selected"
   ) {
-    return `The governing relationship has not been identified as a verified formula. I will not invent a formula, derivation, or worked example. Please provide a recognised equation or a clearer description of the quantities involved.`;
+    return `The governing relationship has not been identified as a verified governing relationship. I will not invent a formula, derivation, or worked example. Please provide a recognised equation or a clearer description of the quantities involved.`;
   }
 
   // 1. Dipa Intelligence Query
