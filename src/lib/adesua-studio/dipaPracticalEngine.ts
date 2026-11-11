@@ -361,8 +361,8 @@ async function internalSolvePracticalTaskWithDipa(
   // Known science/geography diagram topics must be routed before broad keyword
   // workbenches: otherwise "water cycle" can be mistaken for plumbing and
   // "solar system" for solar-PV electrical equipment.
-  const knownSceneTopic = /\bvolcano\b|\bwater cycle\b|\b(?:plant|animal) cell\b|\bcell structure\b|\bflower(?: anatomy)?\b|\bsolar system\b|\blabel the planets\b|\bcontour(?:\s+lines?)?\b|\btopographic contour\b|(?:\b(?:scale|plot|draft|draw(?:ing)?)\b.*\b(?:site plan|site layout)\b)/i.test(q);
-  const conflictingSpecialistAction = /\b(irrigation|assemble|disassemble|reassemble|dismantle|wire|wiring|diagnos(?:e|is|tic)|troubleshoot)\b/i.test(q);
+  const knownSceneTopic = /\bvolcano\b|\bwater cycle\b|\b(?:plant|animal) cell\b|\bcell structure\b|\bflower(?: anatomy)?\b|\bsolar system\b|\blabel the planets\b|\bcontour(?:\s+lines?)?\b|\btopographic contour\b|\btriangle\b|\bbridge\b|\btruss\b|(?:\b(?:scale|plot|draft|draw(?:ing)?)\b.*\b(?:site plan|site layout)\b)/i.test(q);
+  const conflictingSpecialistAction = /\b(irrigation|wire|wiring|diagnos(?:e|is|tic)|troubleshoot)\b/i.test(q);
   if (!attachedImage && knownSceneTopic && !conflictingSpecialistAction) {
     const plan = await createGeneratedScenePlan(query, stage);
     return plan ? generatedSceneToSolution(query, stage, plan) : buildSceneClarificationSolution(query, stage);
