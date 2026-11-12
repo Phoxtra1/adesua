@@ -183,8 +183,6 @@ export interface GeneratedPracticalScene {
   generationNotice?: string;
   objects: GeneratedSceneObject[];
   targets: GeneratedSceneTarget[];
-  /** Draggable components that may exist without placement targets (for example, geometry vertices). */
-  components?: GeneratedSceneComponent[];
 }
 
 export interface DipaPracticalSolution {
