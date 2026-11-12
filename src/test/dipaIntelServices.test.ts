@@ -223,9 +223,9 @@ describe("Dipa Institution & Category Service", () => {
     askDipaMock.mockReset();
     askDipaMock.mockImplementation(async (args: Record<string, any>) => {
       const prompt = String(args.messages?.[0]?.content || "");
-      const match = prompt.match(/exact institution:\\s*"([^"]+)"/i);
+      const match = prompt.match(/exact institution:\s*"([^"]+)"/i);
       const institutionName = match?.[1] || "Sample Test Institution";
-      const categoryMatch = prompt.match(/Preferred category:\\s*([^.]*)/i);
+      const categoryMatch = prompt.match(/Preferred category:\s*([^.]*)/i);
       const category = categoryMatch?.[1]?.trim() || "University";
       const isShs = category.toLowerCase() === "shs";
       return {
