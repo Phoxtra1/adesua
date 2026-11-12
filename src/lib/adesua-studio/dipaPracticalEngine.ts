@@ -159,17 +159,6 @@ export interface GeneratedSceneTarget {
   height?: number;
   expectedPartId: string;
   shape?: GeneratedSceneShape;
-  category?: string;
-  color?: string;
-}
-
-export interface GeneratedSceneComponent {
-  id: string;
-  name: string;
-  shape: GeneratedSceneShape;
-  category?: string;
-  color?: string;
-  description?: string;
 }
 
 export interface GeneratedConstructionStep {
@@ -240,6 +229,9 @@ function prefersGeneratedScene(query: string): boolean {
   const asksForScene = /\b(2d|3d|model|diagram|cross[- ]section|label(?:led|ed|ing)?|illustration|sketch|anatomy|structure|map|scene|visualization|visualisation|experiment|simulation|virtual lab|apparatus|workspace|practical environment|geometry|triangle|vertices?|coordinate plane|contour|site plan|site layout|pyramid|polyhedron|solid)\b/.test(q);
   const explicitlyVisual = /\b(2d|3d|three[- ]?dimensional|two[- ]dimensional|model|diagram|cross[- ]section|illustration|sketch|workspace|practical environment)\b/.test(q);
   const canonicalSpecialist = /\b(bearing|pie chart|linear equation|quadratic equation|titration apparatus|site plan|building site plan)\b/.test(q);
+  // A simple request to create a site plan belongs to the specialist site-plan
+  // workbench; explicit drawing/drafting lessons use the progressive scene player.
+  if (canonicalSpecialist && /\bsite plan\b/.test(q) && !/\b(draw|draft|construct|scale)\b/.test(q)) return false;
   if (asksToCreate && asksForScene && explicitlyVisual && !canonicalSpecialist) return true;
   const specialistAction = /\b(solve|calculate|compute|equation|bearing|pie chart|titration|pendulum|assemble|disassemble|reassemble|dismantle|wire|wiring|voltage|irrigation|diagnos(?:e|is|tic)|troubleshoot|fault isolation)\b/.test(q);
   return asksToCreate && asksForScene && !specialistAction && !canonicalSpecialist;
@@ -375,8 +367,8 @@ async function internalSolvePracticalTaskWithDipa(
   // Known science/geography diagram topics must be routed before broad keyword
   // workbenches: otherwise "water cycle" can be mistaken for plumbing and
   // "solar system" for solar-PV electrical equipment.
-  const knownSceneTopic = /\bvolcano\b|\bwater cycle\b|\b(?:plant|animal) cell\b|\bcell structure\b|\bflower(?: anatomy)?\b|\bsolar system\b|\blabel the planets\b|\bcontour(?:\s+lines?)?\b|\btopographic contour\b|(?:\b(?:scale|plot|draft|draw(?:ing)?)\b.*\b(?:site plan|site layout)\b)/i.test(q);
-  const conflictingSpecialistAction = /\b(irrigation|assemble|disassemble|reassemble|dismantle|wire|wiring|diagnos(?:e|is|tic)|troubleshoot)\b/i.test(q);
+  const knownSceneTopic = /\bvolcano\b|\bwater cycle\b|\b(?:plant|animal) cell\b|\bcell structure\b|\bflower(?: anatomy)?\b|\bsolar system\b|\blabel the planets\b|\bcontour(?:\s+lines?)?\b|\btopographic contour\b|\btriangle\b|\bbridge\b|\btruss\b|(?:\b(?:scale|plot|draft|draw(?:ing)?)\b.*\b(?:site plan|site layout)\b)/i.test(q);
+  const conflictingSpecialistAction = /\b(irrigation|wire|wiring|diagnos(?:e|is|tic)|troubleshoot)\b/i.test(q);
   if (!attachedImage && knownSceneTopic && !conflictingSpecialistAction) {
     const plan = await createGeneratedScenePlan(query, stage);
     return plan ? generatedSceneToSolution(query, stage, plan) : buildSceneClarificationSolution(query, stage);

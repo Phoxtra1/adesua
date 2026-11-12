@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { askDipaMock } = vi.hoisted(() => ({ askDipaMock: vi.fn<(args: Record<string, any>) => Promise<any>>() }));
 vi.mock("@/services/dipaChatService", () => ({
@@ -8,6 +8,10 @@ vi.mock("@/services/dipaChatService", () => ({
 import { solvePracticalTaskWithDipa } from "@/lib/adesua-studio/dipaPracticalEngine";
 import { generateFormulaLesson } from "@/lib/formulaLessonEngine";
 import { interpretFormulaQuery } from "@/lib/formulaExplainerEngine";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
 describe("Adesua progressive practical construction", () => {
   it("routes a natural contour-line teaching request to an ordered geography construction", async () => {

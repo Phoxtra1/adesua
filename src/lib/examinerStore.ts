@@ -107,7 +107,9 @@ export interface Examination {
 
 /** One-time compatibility migration for pre-existing mixed question/scheme records. */
 function ensureLegacyMarkingSchemes(exam: Examination): Examination {
-  if (Array.isArray(exam.markingSchemes) && exam.markingSchemes.length > 0) return exam;
+  // An explicitly saved empty list means the exam has no marking schemes yet.
+  // Only records that predate this field should be migrated from legacy questions.
+  if (Array.isArray(exam.markingSchemes)) return exam;
   const legacyQuestions = Array.isArray(exam.questions) ? exam.questions : [];
   const questionsWithLegacyMarking = legacyQuestions.filter((question) =>
     Boolean(
@@ -1142,11 +1144,29 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         ? examData.organizationId
         : current?.organizationId || currentOrg?.id || "ORG-DEFAULT";
 
+    const legacySchemes: ExamMarkingScheme[] = (examData.questions || [])
+      .filter((question) => Boolean(question.markingScheme || question.markingDescription || question.markingInstructions || question.rubrics?.length))
+      .map((question, index) => ({
+        id: `MS-${question.id || index + 1}`,
+        examId: "pending",
+        questionLabel: String(question.questionNumber || index + 1),
+        type: question.type || "theory",
+        title: question.title,
+        maxMarks: question.maxMarks,
+        markingScheme: question.markingScheme || question.markingDescription || "",
+        markingDescription: question.markingDescription || question.markingScheme || "",
+        markingInstructions: question.markingInstructions || "",
+        rubrics: question.rubrics || [],
+        correctOption: question.type === "objective" ? question.correctOption : undefined,
+        options: question.options,
+      }));
+    const examId = generateExamId();
     const newExam: Examination = {
       ...examData,
-      markingSchemes: examData.markingSchemes || [],
+      markingSchemes: (examData.markingSchemes?.length ? examData.markingSchemes : legacySchemes)
+        .map((scheme) => ({ ...scheme, examId })),
       organizationId: resolvedOrgId,
-      id: generateExamId(),
+      id: examId,
       scriptsCount: 0,
       markedCount: 0,
       moderatedCount: 0,
@@ -1547,6 +1567,24 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         sectionInstructions: q.sectionInstructions,
       }));
 
+      const newMarkingSchemes: ExamMarkingScheme[] = questionsList.flatMap((question, index) => {
+        const hasMarkingCriteria = Boolean(question.markingScheme || question.markingDescription || question.markingInstructions || question.rubrics?.length);
+        if (!hasMarkingCriteria) return [];
+        return [{
+          id: `MS-${examId}-Q${currentQCount + index + 1}`,
+          examId,
+          questionLabel: String(currentQCount + index + 1),
+          type: question.type || "theory",
+          title: question.title,
+          maxMarks: question.maxMarks,
+          markingScheme: question.markingScheme || question.markingDescription || "",
+          markingDescription: question.markingDescription || question.markingScheme || "",
+          markingInstructions: question.markingInstructions || "",
+          rubrics: question.rubrics || [],
+          correctOption: question.type === "objective" ? question.correctOption : undefined,
+        }];
+      });
+
       const allQuestions = [...updated[idx].questions, ...newQs];
       const objMarks = allQuestions.filter(q => q.type === "objective").reduce((sum, q) => sum + q.maxMarks, 0);
       const theoryMarks = allQuestions.filter(q => q.type !== "objective").reduce((sum, q) => sum + q.maxMarks, 0);
@@ -1554,6 +1592,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
       updated[idx] = {
         ...updated[idx],
         questions: allQuestions,
+        markingSchemes: [...(updated[idx].markingSchemes || []), ...newMarkingSchemes],
         questionsCount: allQuestions.length,
         totalMarks: objMarks + theoryMarks,
         objectiveMarks: objMarks,
@@ -1631,7 +1670,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         const maxM = scheme.maxMarks || 10;
         const calculatedMark = Math.min(maxM, Math.max(0, Math.round(maxM * 0.85)));
         const schemeDescription = scheme.markingDescription || scheme.markingScheme || scheme.title;
-        const qTitle = scheme.questionLabel ? `${scheme.questionLabel}. ${scheme.title}` : scheme.title;
+        const qTitle = scheme.title;
         return {
           id: generateMarkingItemId(), examId, scriptId: newScript.id, questionId: scheme.id, candidateId,
           questionTitle: qTitle, maxMarks: maxM,
@@ -1889,7 +1928,7 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
         scriptId,
         questionId: scheme.id,
         candidateId,
-        questionTitle: `${scheme.questionLabel}. ${scheme.title}`,
+        questionTitle: scheme.title,
         maxMarks: maxM,
         markingDescription: scheme.markingDescription || scheme.markingScheme,
         markingInstructions: scheme.markingInstructions || "",

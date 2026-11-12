@@ -28,30 +28,38 @@ describe("Refined Dipa Discovery Extended Intel & Cross-Intel Linking", () => {
 
   it("Institution Intel captures extended intelligence and cross-intel fields", () => {
     const record = {
-      id: "institution-intel-fixture",
-      institutionName: "Example Technical University",
+      id: "iintel-test",
+      institutionName: "Accra Technical University",
       location: "Accra, Ghana",
       category: "Technical University",
-      estimatedCost: "GHS 8,000 per academic year",
-      officialWebsiteUrl: "https://example.edu.gh",
-      campusDescription: "A technical university fixture for service mapping tests.",
-      availablePrograms: "Engineering and applied sciences",
-      entryRequirements: "Published programme-specific entry requirements",
-      dateDiscovered: "2026-11-01T00:00:00.000Z",
-      lastVerifiedDate: "2026-11-01T00:00:00.000Z",
+      estimatedCost: "See official fees schedule",
+      officialWebsiteUrl: "https://atu.edu.gh",
+      campusDescription: "A public technical university in Accra.",
+      availablePrograms: "Engineering, Applied Sciences and Business",
+      entryRequirements: "WASSCE or equivalent qualification",
+      dateDiscovered: "2026-11-11T00:00:00.000Z",
+      lastVerifiedDate: "2026-11-11T00:00:00.000Z",
       detectionType: "NEW" as const,
       status: "PENDING_REVIEW" as const,
       confidence: 95,
       country: "Ghana",
       region: "West Africa",
-      qualificationLevels: "Diploma, degree and postgraduate",
+      qualificationLevels: "HND, Bachelor's and postgraduate",
       applicationProcess: "Apply through the official admissions portal",
-      applicationDeadlinesIntake: "Check official admissions page",
-      scholarshipsFundingInfo: "Institutional scholarships",
-      studentSupportInfo: "Academic advising and student services",
-      studentEligibility: "Applicants meeting published entry requirements",
-      sourceReferences: "https://example.edu.gh/admissions",
+      applicationDeadlinesIntake: "Check the official admissions page",
+      scholarshipsFundingInfo: "See official scholarship notices",
+      studentSupportInfo: "Student counselling and support services",
+      studentEligibility: "Applicants meeting the published entry requirements",
+      sourceReferences: "https://atu.edu.gh",
     };
+    expect(record.country).toBeDefined();
+    expect(record.qualificationLevels).toBeDefined();
+    expect(record.applicationProcess).toBeDefined();
+    expect(record.applicationDeadlinesIntake).toBeDefined();
+    expect(record.scholarshipsFundingInfo).toBeDefined();
+    expect(record.studentSupportInfo).toBeDefined();
+    expect(record.studentEligibility).toBeDefined();
+    expect(record.sourceReferences).toBeDefined();
 
     const published = dipaInstitutionIntelService.createInstitutionFromIntelRecord(record);
     expect(published.country).toEqual(record.country);

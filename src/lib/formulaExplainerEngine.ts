@@ -225,6 +225,13 @@ export function interpretFormulaQuery(
     return enrichFormulaItem(exactMatch);
   }
 
+  // Natural-language references to a curated formula should resolve to that
+  // verified record before asking the open-ended interpreter to clarify.
+  if (/\bquadratic formula\b/.test(q)) {
+    const curatedQuadratic = FORMULAS_DATA.find((item) => item.id === "quadratic-formula");
+    if (curatedQuadratic) return enrichFormulaItem(curatedQuadratic);
+  }
+
   // 3. Dynamic Knowledge Base & Pattern Interpreters
 
   // A. Kinematics: v = u + at
@@ -2155,9 +2162,13 @@ export async function generateFormulaFollowUpResponse(
 ): Promise<string> {
   const q = userQuestion.toLowerCase().trim();
 
-  // An unresolved topic must never be presented as if a governing formula were known.
-  if (formula.id === "clarification-needed" || formula.id.startsWith("clarification-")) {
-    return `I have not identified a verified governing relationship for this topic, so I will not invent a formula or example. Please provide a recognised formula, a source, or more detail about the relationship you want to examine.`;
+  // An unresolved formula must remain unresolved. Do not let a generic
+  // language-model response fabricate an example for an unverified relationship.
+  if (
+    formula.id.startsWith("clarification-") ||
+    formula.formulaDisplay === "No verified formula selected"
+  ) {
+    return `We have not identified a verified governing relationship for this formula. I will not invent a formula, derivation, or worked example. Please provide a recognised equation or a clearer description of the quantities involved.`;
   }
 
   // 1. Dipa Intelligence Query
