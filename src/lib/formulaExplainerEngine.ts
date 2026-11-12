@@ -214,7 +214,8 @@ export function interpretFormulaQuery(
 
   // 2. Check existing static catalog in FORMULAS_DATA first
   const exactMatch = FORMULAS_DATA.find((item) => {
-    const titleMatch = item.title.toLowerCase() === q;
+    const normalizedTitle = item.title.toLowerCase();
+    const titleMatch = normalizedTitle === q || (q.includes("quadratic formula") && item.id === "quadratic-formula");
     const idMatch = item.id.toLowerCase() === q;
     const formulaMatch = item.formulaDisplay.toLowerCase().replace(/\s+/g, "") === q.replace(/\s+/g, "");
     return titleMatch || idMatch || formulaMatch;

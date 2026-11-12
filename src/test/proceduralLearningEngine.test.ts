@@ -83,6 +83,7 @@ describe("Adesua Formula System structured lesson generation", () => {
         finalSummary: "The formula solves any quadratic equation with a non-zero leading coefficient.",
       }),
     });
+    askDipaMock.mockClear();
     const lesson = await generateFormulaLesson("Teach me the quadratic formula", { level: "SHS", subject: "Mathematics" }, {
       id: "quadratic-formula", title: "Quadratic Formula", category: "Mathematics", subject: "Mathematics", level: "SHS",
       topic: "Quadratic equations", summary: "Solves quadratic equations.", formulaDisplay: "x = (-b ± √(b² - 4ac)) / 2a",

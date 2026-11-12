@@ -183,6 +183,8 @@ export interface GeneratedPracticalScene {
   generationNotice?: string;
   objects: GeneratedSceneObject[];
   targets: GeneratedSceneTarget[];
+  /** Draggable components that may exist without placement targets (for example, geometry vertices). */
+  components?: GeneratedSceneComponent[];
 }
 
 export interface DipaPracticalSolution {
@@ -232,7 +234,7 @@ function prefersGeneratedScene(query: string): boolean {
   if (canonicalSpecialist && /\bsite plan\b/.test(q) && !/\b(draw|draft|construct|scale)\b/.test(q)) return false;
   if (asksToCreate && asksForScene && explicitlyVisual && !canonicalSpecialist) return true;
   const specialistAction = /\b(solve|calculate|compute|equation|bearing|pie chart|titration|pendulum|assemble|disassemble|reassemble|dismantle|wire|wiring|voltage|irrigation|diagnos(?:e|is|tic)|troubleshoot|fault isolation)\b/.test(q);
-  return asksToCreate && asksForScene && !specialistAction;
+  return asksToCreate && asksForScene && !specialistAction && !canonicalSpecialist;
 }
 
 async function internalSolvePracticalTaskWithDipa(
