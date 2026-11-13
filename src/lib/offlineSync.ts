@@ -128,47 +128,16 @@ async function syncRegistration(item: QueuedSubmission) {
     throw new Error("Registration queue item is missing required account details.");
   }
 
-  const { appwrite, account } = await import("@/lib/appwrite");
-
-  try {
-    await withTimeout(account.create(p.docId, p.syntheticEmail, p.authPassword, p.name));
-  } catch (error) {
-    if (!isAlreadyExists(error)) throw error;
+  const { cloudAccountRequest } = await import("@/lib/cloudAuth");
+  const pin = String(p.authPassword).replace(/^PIN_/, "");
+  const result = await cloudAccountRequest({ action: "register", docId: p.docId, adesuaId: p.adesuaId, recoveryId: p.recoveryId, pin, name: p.name, institution: p.institution, level: p.level });
+  const { useApp } = await import("@/lib/store");
+  if (useApp.getState().currentUserId === p.docId) {
+    useApp.setState(state => ({ currentUserId: result.profile.id, users: state.users.map(user => user.id === p.docId ? { ...user, id: result.profile.id } : user) }));
+    localStorage.setItem("adesua_current_user_id", result.profile.id);
+    localStorage.setItem("adesua-last-active-user-id", result.profile.id);
   }
 
-  // A successful login confirms that an existing account with these
-  // credentials is usable; do not silently ignore a failed session attempt.
-  try {
-    await withTimeout(account.createEmailPasswordSession(p.syntheticEmail, p.authPassword));
-  } catch (error) {
-    const currentUser = await withTimeout(appwrite.getCurrentUser()).catch(() => null);
-    if (!currentUser || currentUser.$id !== p.docId) throw error;
-  }
-
-  const profile = {
-    adesua_id: p.adesuaId,
-    recovery_code: p.recoveryId,
-    email: p.syntheticEmail,
-    name: p.name,
-    institution_name: p.institution,
-    level: p.level,
-    status: "pending",
-    account_type: "individual",
-    plan: "free",
-    online: true,
-    created_at: item.timestamp,
-    updated_at: new Date().toISOString(),
-  };
-
-  try {
-    await withTimeout(appwrite.createDocument("profiles", profile, p.docId));
-  } catch (error) {
-    if (!isAlreadyExists(error)) throw error;
-    const existing = await withTimeout(appwrite.getDocument("profiles", p.docId));
-    if (!existing || existing.adesua_id !== p.adesuaId) {
-      throw new Error("A profile with this document ID exists but could not be verified as this learner's profile.");
-    }
-  }
 }
 
 async function syncProgress(item: QueuedSubmission) {

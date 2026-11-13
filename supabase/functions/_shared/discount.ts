@@ -16,11 +16,6 @@ const getEnv = (key: string): string | undefined => {
   return undefined;
 };
 
-const ENDPOINT = getEnv("APPWRITE_ENDPOINT") ?? "https://cloud.phoxtra.com/v1";
-const PROJECT = getEnv("APPWRITE_PROJECT_ID") ?? "adesua";
-const DATABASE = getEnv("APPWRITE_DATABASE_ID") ?? "adesua-db";
-const API_KEY = getEnv("APPWRITE_API_KEY") ?? "";
-
 type Product = "EXAMINER" | "CAREER_DEVELOPMENT";
 
 export interface DiscountEvalResult {
@@ -36,32 +31,15 @@ export interface DiscountEvalResult {
   reason?: string;
 }
 
-const docsPath = `/databases/${DATABASE}/collections/promotions/documents`;
-
-async function aw(path: string, init: RequestInit = {}) {
-  const res = await fetch(`${ENDPOINT}${path}`, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      "X-Appwrite-Project": PROJECT,
-      "X-Appwrite-Key": API_KEY,
-    },
-  });
-  const text = await res.text();
-  let payload: any = null;
-  try { payload = text ? JSON.parse(text) : null; } catch { /* ignore */ }
-  return { ok: res.ok, payload };
-}
-
 export async function loadPromotions(): Promise<any[]> {
-  const q = encodeURIComponent(JSON.stringify({ method: "limit", values: [200] }));
-  const res = await aw(`${docsPath}?queries[]=${q}`);
-  if (!res.ok) return [];
-  return (res.payload?.documents ?? []).map((d: any) => {
-    let data: any = {};
-    try { data = JSON.parse(d.data_json || "{}"); } catch { /* ignore */ }
-    return { ...data, id: d.$id };
+  const url = getEnv("SUPABASE_URL");
+  const key = getEnv("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key) throw new Error("Promotion service unavailable");
+  const res = await fetch(`${url}/rest/v1/promotions?select=id,data&deleted_at=is.null`, {
+    headers: { apikey: key, Authorization: `Bearer ${key}` },
   });
+  if (!res.ok) throw new Error("Promotions could not be loaded");
+  return (await res.json()).map((row: any) => ({ ...row.data, id: row.id }));
 }
 
 export function applyPromotion(
@@ -135,12 +113,14 @@ export async function recordPromotionRedemption(
 ) {
   try {
     if (!params.promotionId) return;
-    const res = await aw(`${docsPath}/${params.promotionId}`);
-    if (!res.ok) return;
-    let data: any = {};
-    try { data = JSON.parse(res.payload?.data_json || "{}"); } catch { /* ignore */ }
-    data.current_redemptions = (data.current_redemptions || 0) + 1;
-    await aw(`${docsPath}/${params.promotionId}`, { method: "PATCH", body: JSON.stringify({ data: { data_json: JSON.stringify(data) } }) });
+    const url = getEnv("SUPABASE_URL");
+    const key = getEnv("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !key) throw new Error("Promotion service unavailable");
+    const res = await fetch(`${url}/rest/v1/rpc/record_promotion_redemption`, {
+      method: "POST", headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ _id: params.promotionId }),
+    });
+    if (!res.ok) throw new Error("Could not record promotion redemption");
   } catch (err) {
     console.error("Error recording promotion redemption:", err);
   }

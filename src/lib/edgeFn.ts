@@ -1,4 +1,5 @@
 import { appwrite } from "@/lib/appwrite";
+import { supabase } from '@/integrations/supabase/client';
 
 /**
  * Server-action transport for Adesua.
@@ -20,8 +21,14 @@ async function callAppwriteFn<T>(name: string, body: Record<string, unknown>): P
 }
 
 export async function callCloudFn<T>(name: string, body: Record<string, unknown>): Promise<T> {
-  // Kept as a compatibility export for callers; it still executes Appwrite only.
-  return callAppwriteFn<T>(name, body);
+  const { data, error } = await supabase.functions.invoke(name, { body });
+  if (error) {
+    let message = error.message;
+    try { message = (await error.context?.json())?.error || message; } catch { /* preserve error */ }
+    throw new Error(message);
+  }
+  if (data?.error) throw new Error(data.error);
+  return data as T;
 }
 
 export async function callAdminFn<T = any>(
@@ -29,6 +36,9 @@ export async function callAdminFn<T = any>(
   body: Record<string, unknown>,
   attempts = 2,
 ): Promise<T> {
+  if (name === 'appwrite-admin' && (body.collection === 'promotions' || body.action === 'delete_user' || (body.collection === 'profiles' && body.action === 'delete_document'))) return callCloudFn<T>('cloud-data', body);
+  if (name === 'appwrite-admin' && body.action === 'reset_pin') return callCloudFn<T>('reset-pin', body);
+  if (name !== 'appwrite-admin') return callCloudFn<T>(name, body);
   let lastMessage = "";
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {

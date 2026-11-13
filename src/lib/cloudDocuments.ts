@@ -1,0 +1,66 @@
+import { supabase } from '@/integrations/supabase/client';
+
+export const cloudCollections = new Set(['profiles', 'notifications', 'platform_settings', 'verification_docs']);
+const table = (collection: string) => collection as 'profiles' | 'notifications' | 'platform_settings' | 'verification_docs';
+export function cloudDocument(row: Record<string, any>) {
+  const out: Record<string, any> = { ...row, $id: String(row.id), $createdAt: row.created_at, $updatedAt: row.updated_at };
+  if (row.response !== undefined) out.response_json = JSON.stringify(row.response);
+  return out;
+}
+function payload(data: Record<string, any>) {
+  const out: Record<string, any> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (key.startsWith('$') || value === undefined || key === 'pin' || key === 'pin_hash' || key === 'pinHash') continue;
+    if (key.endsWith('_json')) {
+      try { out[key.slice(0, -5)] = typeof value === 'string' ? JSON.parse(value) : value; } catch { throw new Error('Invalid saved record.'); }
+    } else out[key] = value;
+  }
+  return out;
+}
+function cacheKey(collection: string, userId: string | null) { return `adesua-cloud:${userId || 'public'}:${collection}`; }
+export async function cloudList(collection: string, queries: string[] = []) {
+  const { data: identity } = await supabase.auth.getUser();
+  const key = cacheKey(collection, identity.user?.id || null);
+  try {
+    let query: any = supabase.from(table(collection)).select('*');
+    for (const encoded of queries) {
+      const q = JSON.parse(encoded);
+      const attr = q.attribute === '$createdAt' ? 'created_at' : q.attribute === '$id' ? 'id' : q.attribute;
+      if (q.method === 'equal') query = query.in(attr, q.values);
+      if (q.method === 'isNull') query = query.is(attr, null);
+      if (q.method === 'orderDesc' || q.method === 'orderAsc') query = query.order(attr, { ascending: q.method === 'orderAsc' });
+      if (q.method === 'limit') query = query.limit(Math.min(q.values[0], 1000));
+    }
+    const { data, error } = await query;
+    if (error) throw error;
+    const documents = (data || []).map(cloudDocument);
+    // Cache a full collection only; filtered inbox calls must not replace each other.
+    if (!queries.some(q => ['equal','isNull'].includes(JSON.parse(q).method))) localStorage.setItem(key, JSON.stringify(documents));
+    return { documents, total: documents.length, error: null };
+  } catch (error) {
+    // Signal failed reads so the store keeps its last good filtered snapshot.
+    let documents: any[] = [];
+    try { documents = JSON.parse(localStorage.getItem(key) || '[]'); } catch { /* no cache */ }
+    return { documents, total: documents.length, error };
+  }
+}
+export async function cloudGet(collection: string, id: string) {
+  const { data, error } = await supabase.from(table(collection)).select('*').eq('id', collection === 'platform_settings' ? true : id).maybeSingle();
+  if (error) throw error;
+  return data ? cloudDocument(data) : null;
+}
+export async function cloudWrite(collection: string, id: string, data: Record<string, any>, create = false) {
+  const row = payload(data);
+  // The collection is allowlisted above; this boundary translates heterogeneous legacy rows.
+  const target: any = supabase.from(table(collection));
+  const query: any = create
+    ? target.upsert({ ...row, id: collection === 'platform_settings' ? true : id }, { onConflict: 'id', ignoreDuplicates: collection === 'notifications' })
+    : target.update(row).eq('id', collection === 'platform_settings' ? true : id);
+  const { error } = await query;
+  if (error) throw error;
+  return { ...row, $id: id };
+}
+export async function cloudDelete(collection: string, id: string) {
+  const { error } = await supabase.from(table(collection)).delete().eq('id', id);
+  if (error) throw error;
+}

@@ -47,6 +47,8 @@ export default function Pending() {
     let cancelled = false;
 
     const checkStatus = async () => {
+      if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+      try {
       const doc: any = await appwrite.getDocument("profiles", currentUserId);
       if (cancelled || !doc) return;
       setLiveStatus(doc.status ?? null);
@@ -61,7 +63,7 @@ export default function Pending() {
         const res: any = await appwrite.listDocuments("notifications", [
           Query.equal("user_id", currentUserId), Query.orderDesc("$createdAt"), Query.limit(50),
         ]);
-        if (!cancelled && res?.documents) {
+        if (!cancelled && !res?.error && res?.documents) {
           const mine = res.documents.map((r: any) => ({
             id: r.$id,
             audience: r.user_id,
@@ -77,6 +79,7 @@ export default function Pending() {
           useApp.setState((st) => ({
             notifications: [...mine, ...st.notifications.filter((n) => n.audience !== currentUserId)],
           }));
+          localStorage.setItem(`adesua-inbox:${currentUserId}`, JSON.stringify(mine));
         }
       } catch { /* keep the current list */ }
       if (doc.status !== "approved") {
@@ -116,10 +119,11 @@ export default function Pending() {
       } catch { /* keep the current list */ }
         setApprovedTick((n) => n + 1);
       }
+      } catch { /* preserve the learner's device snapshot while unavailable */ }
     };
 
     void checkStatus();
-    const interval = window.setInterval(() => void checkStatus(), 8000);
+    const interval = window.setInterval(() => void checkStatus(), 30000);
     return () => {
       cancelled = true;
       window.clearInterval(interval);

@@ -1,0 +1,6 @@
+CREATE TABLE public.account_attempt_limits (key text PRIMARY KEY, started_at timestamptz NOT NULL DEFAULT now(), attempts integer NOT NULL DEFAULT 0);
+GRANT ALL ON public.account_attempt_limits TO service_role;
+ALTER TABLE public.account_attempt_limits ENABLE ROW LEVEL SECURITY;
+CREATE OR REPLACE FUNCTION public.consume_account_attempt(_key text) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE count_now integer; BEGIN INSERT INTO public.account_attempt_limits(key,attempts) VALUES(_key,1) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN account_attempt_limits.started_at < now()-interval '5 minutes' THEN 1 ELSE account_attempt_limits.attempts+1 END, started_at=CASE WHEN account_attempt_limits.started_at < now()-interval '5 minutes' THEN now() ELSE account_attempt_limits.started_at END RETURNING attempts INTO count_now; RETURN count_now <= 20; END $$;
+REVOKE ALL ON FUNCTION public.consume_account_attempt(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.consume_account_attempt(text) TO service_role;

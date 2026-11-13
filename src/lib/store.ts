@@ -2,6 +2,8 @@ import { create } from "zustand";
 import { appwrite, account, databases, Query, ID } from "@/lib/appwrite";
 import { deleteAppwriteUserAccount, resetPinWithRecoveryCodeServer, appwriteUpsertDocument, appwriteDeleteDocument } from "./appwriteServer";
 import { callAdminFn } from "./edgeFn";
+import { supabase } from "@/integrations/supabase/client";
+import { cloudAccountRequest } from "./cloudAuth";
 
 export { callAdminFn };
 import { claimSession } from "@/lib/sessionGuard";
@@ -737,133 +739,20 @@ function toUser(r: Row): User {
  * or transient socket drops), existing users and approved statuses are strictly preserved.
  */
 function mergeUsers(incoming: User[], existing: User[]): User[] {
-  if (!incoming || incoming.length === 0) return existing;
-
-  const combined = [...incoming, ...existing];
-  const mergedMap = new Map<string, User>();
-
-  for (const u of combined) {
-    if (!u) continue;
-    const cleanAdesuaId = u.adesuaId ? u.adesuaId.trim().toUpperCase() : "";
-    const cleanEmail = u.email ? u.email.trim().toLowerCase() : "";
-    const key = cleanAdesuaId || cleanEmail || u.id;
-
-    if (!key) continue;
-
-    const old = mergedMap.get(key);
-    if (!old) {
-      const isLocallyApproved =
-        localStorage.getItem(`adesua_approved_user_${u.id}`) === "true" ||
-        (cleanAdesuaId && localStorage.getItem(`adesua_approved_user_${cleanAdesuaId}`) === "true");
-      // Explicit non-pending statuses (suspended, rejected, info_requested, approved) take precedence
-      const finalStatus =
-        u.status && u.status !== "pending"
-          ? u.status
-          : isLocallyApproved
-          ? "approved"
-          : u.status || "pending";
-      const userObj = { ...u, status: finalStatus };
-      if (userObj.status === "approved") {
-        try {
-          localStorage.setItem(`adesua_approved_user_${userObj.id}`, "true");
-          if (cleanAdesuaId) localStorage.setItem(`adesua_approved_user_${cleanAdesuaId}`, "true");
-        } catch (e) { /* ignore */ }
-      }
-      if (userObj.id) {
-        try {
-          localStorage.setItem(`adesua_user_${userObj.id}`, JSON.stringify(userObj));
-          if (cleanAdesuaId) {
-            const cleanAId = cleanAdesuaId.toLowerCase().replace(/[^a-z0-9]/g, "");
-            localStorage.setItem(`adesua_user_${cleanAdesuaId}`, JSON.stringify(userObj));
-            localStorage.setItem(`adesua_user_${cleanAId}`, JSON.stringify(userObj));
-          }
-        } catch (e) { /* ignore */ }
-      }
-      mergedMap.set(key, userObj);
-    } else {
-      // If either old or new record is explicitly suspended/rejected/info_requested, preserve that status!
-      const nonApprovedStatus =
-        (u.status && u.status !== "pending" && u.status !== "approved")
-          ? u.status
-          : (old.status && old.status !== "pending" && old.status !== "approved")
-          ? old.status
-          : null;
-
-      const wasApproved =
-        !nonApprovedStatus &&
-        (old.status === "approved" ||
-        u.status === "approved" ||
-        localStorage.getItem(`adesua_approved_user_${old.id}`) === "true" ||
-        localStorage.getItem(`adesua_approved_user_${u.id}`) === "true" ||
-        (cleanAdesuaId && localStorage.getItem(`adesua_approved_user_${cleanAdesuaId}`) === "true"));
-
-      const finalStatus = nonApprovedStatus
-        ? nonApprovedStatus
-        : wasApproved
-        ? "approved"
-        : u.status !== "pending"
-        ? u.status
-        : old.status || "pending";
-
-      // Prefer meaningful non-"Learner" / non-empty name
-      const incName = (u.name || "").trim();
-      const oldName = (old.name || "").trim();
-      let mergedName = incName;
-      if (!incName || incName === "Learner") {
-        mergedName = (oldName && oldName !== "Learner") ? oldName : (incName || oldName || "Learner");
-      }
-
-      // Prefer meaningful non-empty institution
-      const incInst = (u.institution || "").trim();
-      const oldInst = (old.institution || "").trim();
-      const mergedInst = incInst || oldInst || "";
-
-      const mergedUser: User = {
-        ...old,
-        ...u,
-        id: old.id || u.id,
-        adesuaId: old.adesuaId || u.adesuaId,
-        email: old.email || u.email,
-        name: mergedName,
-        institution: mergedInst,
-        bio: u.bio !== undefined ? u.bio : old.bio,
-        status: finalStatus as UserStatus,
-        accountType: u.accountType || old.accountType,
-        photo: u.photo || old.photo || getPersistentUserPhoto(u.id, u.adesuaId, u.email, old.id, old.adesuaId, old.email) || "",
-        documents: u.documents?.length ? u.documents : old.documents ?? [],
-        notes: u.notes ?? old.notes,
-        rejectionReason: u.rejectionReason ?? old.rejectionReason,
-        requiredDocuments: u.requiredDocuments ?? old.requiredDocuments,
-        verificationHistory: [
-          ...(old.verificationHistory || []),
-          ...(u.verificationHistory || []).filter(
-            (vh) => !(old.verificationHistory || []).some((ovh) => ovh.at === vh.at && ovh.action === vh.action)
-          ),
-        ],
-      };
-
-      if (mergedUser.status === "approved") {
-        try {
-          localStorage.setItem(`adesua_approved_user_${mergedUser.id}`, "true");
-          if (cleanAdesuaId) localStorage.setItem(`adesua_approved_user_${cleanAdesuaId}`, "true");
-        } catch (e) { /* ignore */ }
-      }
-      if (mergedUser.id) {
-        try {
-          localStorage.setItem(`adesua_user_${mergedUser.id}`, JSON.stringify(mergedUser));
-          if (cleanAdesuaId) {
-            const cleanAId = cleanAdesuaId.toLowerCase().replace(/[^a-z0-9]/g, "");
-            localStorage.setItem(`adesua_user_${cleanAdesuaId}`, JSON.stringify(mergedUser));
-            localStorage.setItem(`adesua_user_${cleanAId}`, JSON.stringify(mergedUser));
-          }
-        } catch (e) { /* ignore */ }
-      }
-
-      mergedMap.set(key, mergedUser);
-    }
+  const removed = readDeletedIds();
+  const byIdentity = new Map<string, User>();
+  for (const user of [...existing, ...incoming]) {
+    if (removed.has(user.id) || removed.has(user.adesuaId)) continue;
+    const key = normalizeAdesuaId(user.adesuaId) || user.id;
+    const previous = byIdentity.get(key);
+    const merged = { ...previous, ...user, photo: user.photo || previous?.photo };
+    byIdentity.set(key, merged);
+    try {
+      localStorage.setItem(`adesua_user_${key}`, JSON.stringify(merged));
+      localStorage.setItem(`adesua_user_${key.toLowerCase().replace(/[^a-z0-9]/g, "")}`, JSON.stringify(merged));
+    } catch { /* retain in-memory copy */ }
   }
-
-  return Array.from(mergedMap.values());
+  return [...byIdentity.values()];
 }
 
 function fromUser(patch: Partial<User>): Row {
@@ -1375,6 +1264,7 @@ const savedKindToType: Record<keyof SavedState, string> = {
 
 /** Guards against concurrent refresh() runs (prevents render flicker). */
 let refreshRunning = false;
+let settingsRevision = 0;
 
 /**
  * Structural identity guard. Zustand triggers a re-render for every selector
@@ -1786,6 +1676,7 @@ export const useApp = create<State>()((set, get) => ({
           }
         };
 
+        const refreshSettingsRevision = settingsRevision;
         const [
           appwriteSettingsRes,
           appwriteBooksRes,
@@ -1893,7 +1784,7 @@ export const useApp = create<State>()((set, get) => ({
 
         const localTestModeRaw = readTestModeRaw();
         let resolvedTestMode = prev.settings.testMode;
-        if (s?.test_mode !== undefined && s?.test_mode !== null) {
+        if (refreshSettingsRevision === settingsRevision && s?.test_mode !== undefined && s?.test_mode !== null) {
           resolvedTestMode = !!s.test_mode;
         } else if (localTestModeRaw !== null) {
           resolvedTestMode = JSON.parse(localTestModeRaw) === true;
@@ -1944,7 +1835,7 @@ export const useApp = create<State>()((set, get) => ({
           const mergedAnns = mergeByDocId(apAnns, prev.announcements).filter((a) => !deletedIds.has(a.id));
           set({
             ready: true,
-            isAdmin: isEditingAdmin,
+            isAdmin: false,
             scholarshipIntel: prev.scholarshipIntel.filter((x) => x?.id && !deletedIds.has(x.id)),
             careerIntel: prev.careerIntel.filter((x) => x?.id && !deletedIds.has(x.id)),
             opportunityIntel: prev.opportunityIntel.filter((x) => x?.id && !deletedIds.has(x.id)),
@@ -1959,7 +1850,8 @@ export const useApp = create<State>()((set, get) => ({
         }
 
         const currentUserObj = prev.users.find((u) => u.id === uidNow);
-        const isAdmin = isEditingAdmin || currentUserObj?.accountType === "admin";
+        const { data: validatedRole } = await supabase.rpc("is_admin");
+        const isAdmin = validatedRole === true;
         const mergedAnns = mergeByDocId(apAnns, prev.announcements).filter((a) => !deletedIds.has(a.id));
 
         let learnerSaved = prev.saved;
@@ -2155,44 +2047,20 @@ export const useApp = create<State>()((set, get) => ({
     const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
     let registeredOnServer = false;
 
+    let cloudProfile: Record<string, any> | undefined;
     if (!isOffline) {
-      // 1. Appwrite primary identity attempt
       try {
-        await account.deleteSession("current").catch(() => {});
-        await account.create(docId, syntheticEmail, authPassword, name);
-        await account.createEmailPasswordSession(syntheticEmail, authPassword);
-      } catch (aErr: any) {
-        console.warn("Appwrite user account creation notice:", aErr?.message || aErr);
-      }
-
-      try {
-        await appwrite.createDocument(
-          "profiles",
-          {
-            adesua_id: adesuaId,
-            recovery_code: recoveryId,
-            email: syntheticEmail,
-            name,
-            institution_name: institution,
-            level,
-            status: "pending",
-            account_type: "individual",
-            plan: "none",
-            online: true,
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          },
-          docId
-        );
+        const result = await cloudAccountRequest({ action: "register", docId, adesuaId, recoveryId, pin, name, institution, level });
+        cloudProfile = result.profile;
         registeredOnServer = true;
-      } catch (e: any) {
-        console.warn("Server registration unreachable, storing pending offline registration:", e?.message || e);
+      } catch (error: any) {
+        return { ok: false, error: error?.message || "Account creation could not finish. Please retry." };
       }
     }
 
     // Secure local profile record
     const newUser: User = {
-      id: docId,
+      id: cloudProfile?.id || docId,
       adesuaId,
       recoveryCode: recoveryId,
       email: syntheticEmail,
@@ -2231,12 +2099,12 @@ export const useApp = create<State>()((set, get) => ({
     }
 
     const nextUsers = mergeUsers([newUser], get().users);
-    writeLastUserId(docId);
-    set({ users: nextUsers, currentUserId: docId, ready: true });
+    writeLastUserId(newUser.id);
+    set({ users: nextUsers, currentUserId: newUser.id, ready: true, isAdmin: false });
     writeCache({ ...readCache(), users: nextUsers });
 
     try {
-      localStorage.setItem("adesua_current_user_id", docId);
+      localStorage.setItem("adesua_current_user_id", newUser.id);
       localStorage.setItem(`adesua_user_${cleanId}`, JSON.stringify(newUser));
       localStorage.setItem(`adesua_user_${clean}`, JSON.stringify(newUser));
       localStorage.setItem(`adesua_pinhash_${cleanId}`, hashedPin);
@@ -2322,182 +2190,26 @@ export const useApp = create<State>()((set, get) => ({
       (storePinHash && storePinHash === enteredHash)
     );
 
-    let verified = isLocalPinValid;
-    let appwriteDoc: any = null;
-
     const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
-
-    if (!verified && !isOffline) {
-      // 1. Check Appwrite profile document across multiple candidate ID queries
-      const idQueries = Array.from(
-        new Set([
-          clean,
-          rawInput.toUpperCase(),
-          clean.replace(/-/g, ""),
-          rawInput.replace(/[^a-zA-Z0-9]/g, "").toUpperCase(),
-        ])
-      ).filter(Boolean);
-
-      for (const qId of idQueries) {
-        try {
-          const appwriteRes = await appwrite.listDocuments("profiles", [
-            Query.equal("adesua_id", qId),
-          ]);
-          if (appwriteRes.documents.length > 0) {
-            appwriteDoc = appwriteRes.documents[0];
-            break;
-          }
-        } catch (aErr) {
-          console.warn(`Appwrite profile lookup notice for ${qId}:`, aErr);
-        }
-      }
-
-      // 2. Verify PIN against Appwrite Auth with increased timeout guard
-      const primaryEmail: string = appwriteDoc?.email || derivedEmail;
-
+    let foundUser: User | null = null;
+    let verified = false;
+    let cloudAdmin = false;
+    if (!isOffline) {
       try {
-        const currentAcc = await Promise.race([
-          account.get(),
-          new Promise<null>((resolve) => setTimeout(() => resolve(null), 1000)),
-        ]);
-        if (currentAcc && currentAcc.email !== primaryEmail && currentAcc.email !== derivedEmail) {
-          await Promise.race([
-            account.deleteSession("current"),
-            new Promise<null>((resolve) => setTimeout(() => resolve(null), 1000)),
-          ]).catch(() => {});
-        }
-      } catch { /* ignore session cleanup errors */ }
-
-      const candidates: { email: string; pass: string }[] = [
-        { email: primaryEmail, pass: `PIN_${pin}` },
-        { email: primaryEmail, pass: pin },
-      ];
-      if (appwriteDoc?.email && appwriteDoc.email !== derivedEmail) {
-        candidates.push({ email: derivedEmail, pass: `PIN_${pin}` });
-        candidates.push({ email: derivedEmail, pass: pin });
-      }
-      candidates.push({ email: `adesua_${cleanId}@adesua.internal`, pass: `PIN_${pin}` });
-
-      for (const cand of candidates) {
-        try {
-          await Promise.race([
-            account.createEmailPasswordSession(cand.email, cand.pass),
-            new Promise<null>((_, reject) => setTimeout(() => reject(new Error("Timeout")), 6000)),
-          ]);
-          verified = true;
-          break;
-        } catch { /* try next candidate */ }
-      }
-    }
-
-    // Check remote profile document pin_hash if Auth session timed out or failed
-    if (!verified && appwriteDoc) {
-      const docPinHash = appwriteDoc.pin_hash || appwriteDoc.pinHash;
-      if (
-        (docPinHash && docPinHash === enteredHash) ||
-        (appwriteDoc.pin && appwriteDoc.pin === pin)
-      ) {
+        const result = await cloudAccountRequest({ action: "login", adesuaId: clean, pin });
+        foundUser = { ...toUser({ ...result.profile, $id: result.profile.id }), pinHash: enteredHash };
         verified = true;
+        cloudAdmin = result.isAdmin;
+      } catch (error: any) {
+        // A device cache is not permission to bypass a rejected server login.
+        return { ok: false, error: error?.message || "Sign-in could not be verified." };
       }
-    }
-
-    // 3. Offline & Local PIN Fallback verification
-    if (!verified && isLocalPinValid) {
+    } else {
+      if (!isLocalPinValid || !storeUser) return { ok: false, error: "Connect to the internet to sign in on this device." };
+      foundUser = { ...storeUser, online: false };
       verified = true;
     }
-
-    let foundUser: User | null = null;
-    if (appwriteDoc) {
-      foundUser = {
-        id: appwriteDoc.$id,
-        adesuaId: appwriteDoc.adesua_id || clean,
-        recoveryCode: appwriteDoc.recovery_code || "",
-        email: appwriteDoc.email || derivedEmail,
-        name: appwriteDoc.name || "Learner",
-        institution: appwriteDoc.institution_name || "",
-        level: appwriteDoc.level || "SHS",
-        accountType: appwriteDoc.account_type || "individual",
-        status: appwriteDoc.status || "pending",
-        createdAt: appwriteDoc.created_at || new Date().toISOString(),
-        lastSeen: new Date().toISOString(),
-        plan: appwriteDoc.plan || "none",
-        pinHash: appwriteDoc.pin_hash || appwriteDoc.pinHash || undefined,
-        online: true,
-        skills: [],
-        goals: [],
-        careerInterests: [],
-        documents: [],
-        verificationHistory: [],
-      };
-    }
-
-    if (!foundUser) {
-      const allKnownUsers = get().users.length > 0 ? get().users : readCache().users;
-      const localMatch = allKnownUsers.find(
-        (u) =>
-          u.adesuaId &&
-          (normalizeAdesuaId(u.adesuaId) === clean ||
-            u.adesuaId.trim().toUpperCase() === rawInput.toUpperCase() ||
-            u.adesuaId.replace(/[^a-zA-Z0-9]/g, "").toUpperCase() === clean.replace(/[^a-zA-Z0-9]/g, ""))
-      );
-      if (localMatch) foundUser = localMatch;
-    }
-
-    if (!foundUser) {
-      try {
-        const rawLocalUser =
-          localStorage.getItem(`adesua_user_${cleanId}`) ||
-          localStorage.getItem(`adesua_user_${clean}`);
-        if (rawLocalUser) foundUser = JSON.parse(rawLocalUser);
-      } catch { /* ignore */ }
-    }
-
-    if (!verified && foundUser) {
-      const userPinHash = (foundUser as any).pinHash || (foundUser as any).pin_hash || ((foundUser as any).pin ? hashPinSync((foundUser as any).pin) : "");
-      if (
-        (foundUser as any).pin === pin ||
-        isLocalPinValid ||
-        (userPinHash && userPinHash === enteredHash)
-      ) {
-        verified = true;
-      }
-    }
-
-    // Fallback profile if verified online but profile doc missing
-    if (!foundUser && verified) {
-      foundUser = {
-        id: ID.unique(),
-        adesuaId: clean,
-        recoveryCode: "",
-        email: derivedEmail,
-        name: "Learner",
-        institution: "",
-        level: "SHS",
-        accountType: "individual",
-        status: "approved",
-        createdAt: new Date().toISOString(),
-        lastSeen: new Date().toISOString(),
-        plan: "none",
-        online: true,
-        skills: [],
-        goals: [],
-        careerInterests: [],
-        documents: [],
-        verificationHistory: [],
-      };
-    }
-
-    if (!verified && !foundUser) {
-      return { ok: false, error: "Adesua ID or PIN is incorrect." };
-    }
-
-    if (!foundUser) {
-      return { ok: false, error: "This Adesua ID is no longer active. Contact support." };
-    }
-
-    if (!verified && isLocalPinValid === false) {
-      return { ok: false, error: "Adesua ID or PIN is incorrect." };
-    }
+    if (!foundUser || !verified) return { ok: false, error: "Adesua ID or PIN is incorrect." };
 
     // Security check: Only require owner acceptance when a THIRD-PARTY (different/untrusted device)
     // attempts to sign in into the owner's account.
@@ -2563,40 +2275,10 @@ export const useApp = create<State>()((set, get) => ({
       useDipaVoice.getState().stop();
     } catch (e) { /* ignore */ }
 
-    // A locally cached PIN can validate while the browser has no Appwrite
-    // session. Re-establish the real Appwrite identity session after successful
-    // online sign-in so storage operations and JWT-protected admin uploads work.
-    // Failure here does not invalidate the existing offline/local login path.
-    if (verified && !isOffline) {
-      try {
-        const currentAccount = await account.get();
-        const expectedEmails = new Set([foundUser.email, derivedEmail].filter(Boolean));
-        if (!expectedEmails.has(currentAccount.email)) {
-          await account.deleteSession("current").catch(() => {});
-          throw new Error("Existing Appwrite session belongs to another account.");
-        }
-      } catch {
-        const email = foundUser.email || derivedEmail;
-        let sessionCreated = false;
-        for (const password of [`PIN_${pin}`, pin]) {
-          try {
-            await account.createEmailPasswordSession(email, password);
-            sessionCreated = true;
-            break;
-          } catch {
-            // Try the legacy PIN format next.
-          }
-        }
-        if (!sessionCreated) {
-          console.warn("Appwrite identity session could not be restored during sign-in.");
-        }
-      }
-    }
-
     const userId = foundUser.id;
     const nextUsers = mergeUsers([{ ...foundUser, online: true }], get().users);
     writeLastUserId(userId);
-    set({ users: nextUsers, currentUserId: userId, ready: true });
+    set({ users: nextUsers, currentUserId: userId, ready: true, isAdmin: cloudAdmin });
     writeCache({ ...readCache(), users: nextUsers });
 
     void get().recordUserActivity({
@@ -2688,7 +2370,7 @@ export const useApp = create<State>()((set, get) => ({
 
     // End the Appwrite identity session first — it is the auth authority.
     try {
-      await account.deleteSession("current");
+      await supabase.auth.signOut();
     } catch (e) { /* ignore */ }
     /* out */
     set({ currentUserId: null, isAdmin: false });
@@ -3041,22 +2723,8 @@ export const useApp = create<State>()((set, get) => ({
       }).catch(() => {});
     }
 
-    await appwrite.updateDocument("notifications", notificationId, {
-      needs_response: false, read: true,
-      response_json: JSON.stringify({ message, docs: uploadedDocs, at: now }),
-    });
-    // Learner has replied: move the application back into the review queue.
-    await appwrite.updateDocument("profiles", userId, { status: "pending", updated_at: now }).catch(() => {});
-    await appwrite.createDocument("notifications", {
-      user_id: null, to_admin: true, from_user_id: userId, kind: "reply",
-      title: "Verification response received", body: message || `${uploadedDocs.length} document(s) uploaded`,
-      read: false, needs_response: false, created_at: now,
-    }).catch(() => {});
-    await appwrite.createDocument("notifications", {
-      user_id: userId, kind: "system", title: "Response submitted",
-      body: "Your information was sent to the review team. Your application is back under review.",
-      read: false, needs_response: false, created_at: now,
-    }).catch(() => {});
+    const { error } = await supabase.rpc("respond_to_request", { _notification_id: notificationId, _message: message, _docs: uploadedDocs });
+    if (error) throw error;
 
     set((s) => ({ users: s.users.map((u) => (u.id === userId ? { ...u, status: "pending" as UserStatus } : u)) }));
     await get().refresh();
@@ -3670,6 +3338,7 @@ export const useApp = create<State>()((set, get) => ({
   /* ------------------------------ settings ------------------------------- */
 
   setSettings: async (patch) => {
+    settingsRevision += 1;
     const next = { ...get().settings, ...patch };
     set({ settings: next });
     writePrefs({
@@ -3689,7 +3358,7 @@ export const useApp = create<State>()((set, get) => ({
       window.dispatchEvent(new CustomEvent("adesua_demo_video_updated", { detail: demoPrefs }));
     }
 
-    const remote: Row = {};
+    const remote: import('@/integrations/supabase/types').Database['public']['Tables']['platform_settings']['Update'] = {};
     if (patch.platformName !== undefined) remote.platform_name = patch.platformName;
     if (patch.supportEmail !== undefined) remote.support_email = patch.supportEmail;
     if (patch.testMode !== undefined) {
@@ -3706,18 +3375,14 @@ export const useApp = create<State>()((set, get) => ({
     if (patch.demoVideoTitle !== undefined) remote.demo_video_title = patch.demoVideoTitle;
 
     if (Object.keys(remote).length) {
-      try {
-        void (async () => {
-          const settingsDocs = await appwrite.listDocuments("platform_settings", [Query.limit(1)]).catch(() => ({ documents: [] }));
-          if (settingsDocs.documents?.length) {
-            await appwrite.updateDocument("platform_settings", settingsDocs.documents[0].$id, remote).catch(() => {});
-          } else {
-            await appwrite.createDocument("platform_settings", remote).catch(() => {});
-          }
-        })();
-        await get().refresh();
-      } catch (e) {
-        console.warn("Server settings update notice:", e);
+      const { error } = await supabase.from("platform_settings").update(remote).eq("id", true);
+      if (error) {
+        // Restore only the explicitly attempted change; never let a refresh race it.
+        if (patch.testMode !== undefined) {
+          writeTestMode(!patch.testMode);
+          set((state) => ({ settings: { ...state.settings, testMode: !patch.testMode } }));
+        }
+        throw new Error("Settings could not be saved. Please reconnect and try again.");
       }
     }
   },

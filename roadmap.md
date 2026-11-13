@@ -1,4 +1,7 @@
 ## Active work
+- [ ] Move learner sign-in/accounts, promotions and approval messages to Lovable Cloud with device caches
+- [ ] Make Test Mode an explicit, durable admin action and verify refresh stability
+- [ ] Verify migrated flows; identify accounts/data unavailable while Appwrite is off
 - [ ] Restore practical construction playback and accurate task-specific narration
 - [ ] Refine formula stages, live graph construction, and synchronized narration
 - [ ] Run practical/formula tests and check the learner experience

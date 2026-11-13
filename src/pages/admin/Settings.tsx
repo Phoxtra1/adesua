@@ -19,6 +19,7 @@ export default function AdminSettings() {
   const [platformName, setPlatformName] = useState(settings.platformName || "Adesua");
   const [supportEmail, setSupportEmail] = useState(settings.supportEmail || "support@amineva.com");
   const [updating, setUpdating] = useState(false);
+  const [changingTestMode, setChangingTestMode] = useState(false);
   const { isDark, setTheme } = useDashboardTheme("admin");
 
   const combinedAuditLogs = useMemo(() => {
@@ -95,13 +96,20 @@ export default function AdminSettings() {
               <div className="flex items-center justify-between py-1 border-t border-border pt-4">
                 <div className="space-y-0.5">
                   <Label className="text-xs font-bold text-foreground">Central Platform Test Mode</Label>
-                  <p className="text-[10px] text-muted-foreground">Unlocks mock access and test mode functionality platform-wide</p>
+                  <p className="text-[10px] text-muted-foreground">On: subscriptions bypassed. Off: subscriptions required.</p>
                 </div>
                 <Switch
+                  aria-label="Central Platform Test Mode"
+                  disabled={changingTestMode}
                   checked={settings.testMode}
-                  onCheckedChange={(v) => {
-                    setSettings({ testMode: v });
-                    toast.success(v ? "Central Test Mode ENABLED." : "Test Mode DISABLED.");
+                  onCheckedChange={async (v) => {
+                    setChangingTestMode(true);
+                    try {
+                      await setSettings({ testMode: v });
+                      toast.success(v ? "Central Test Mode ENABLED." : "Test Mode DISABLED.");
+                    } catch {
+                      toast.error("Test Mode could not be saved. Please reconnect and try again.");
+                    } finally { setChangingTestMode(false); }
                   }}
                 />
               </div>

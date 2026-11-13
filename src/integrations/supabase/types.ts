@@ -14,6 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_attempt_limits: {
+        Row: {
+          attempts: number
+          key: string
+          started_at: string
+        }
+        Insert: {
+          attempts?: number
+          key: string
+          started_at?: string
+        }
+        Update: {
+          attempts?: number
+          key?: string
+          started_at?: string
+        }
+        Relationships: []
+      }
+      account_tombstones: {
+        Row: {
+          adesua_id: string
+          deleted_at: string
+        }
+        Insert: {
+          adesua_id: string
+          deleted_at?: string
+        }
+        Update: {
+          adesua_id?: string
+          deleted_at?: string
+        }
+        Relationships: []
+      }
       active_sessions: {
         Row: {
           device: string
@@ -1173,6 +1206,7 @@ export type Database = {
           bio: string | null
           career_interests: string[]
           created_at: string
+          device_registration_id: string | null
           email: string | null
           goals: string[]
           id: string
@@ -1195,6 +1229,7 @@ export type Database = {
           bio?: string | null
           career_interests?: string[]
           created_at?: string
+          device_registration_id?: string | null
           email?: string | null
           goals?: string[]
           id: string
@@ -1217,6 +1252,7 @@ export type Database = {
           bio?: string | null
           career_interests?: string[]
           created_at?: string
+          device_registration_id?: string | null
           email?: string | null
           goals?: string[]
           id?: string
@@ -1265,6 +1301,27 @@ export type Database = {
           streak?: number
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      promotions: {
+        Row: {
+          data: Json
+          deleted_at: string | null
+          id: string
+          updated_at: string
+        }
+        Insert: {
+          data?: Json
+          deleted_at?: string | null
+          id: string
+          updated_at?: string
+        }
+        Update: {
+          data?: Json
+          deleted_at?: string | null
+          id?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -1854,6 +1911,7 @@ export type Database = {
     Functions: {
       accept_institution_invitation: { Args: { _token: string }; Returns: Json }
       admin_metrics: { Args: never; Returns: Json }
+      consume_account_attempt: { Args: { _key: string }; Returns: boolean }
       generate_adesua_id: { Args: never; Returns: string }
       generate_institution_id: { Args: never; Returns: string }
       has_role: {
@@ -1881,6 +1939,7 @@ export type Database = {
         Args: { _institution_id: string }
         Returns: boolean
       }
+      record_promotion_redemption: { Args: { _id: string }; Returns: undefined }
       remove_institution_member: {
         Args: { _member_id: string }
         Returns: undefined

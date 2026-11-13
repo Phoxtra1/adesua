@@ -1,4 +1,6 @@
 import { Client, Account, Databases, Storage, Functions, ID, Query } from 'appwrite';
+import { cloudCollections, cloudList, cloudGet, cloudWrite, cloudDelete } from './cloudDocuments';
+import { supabase } from '@/integrations/supabase/client';
 import {
   primaryClient,
   getActiveClient,
@@ -53,8 +55,9 @@ export const appwrite = {
 
   async listDocuments(collectionId: string, queries: string[] = []) {
     if (import.meta.env.MODE === 'test') {
-      return { documents: [] as any[], total: 0 };
+      return { documents: [] as any[], total: 0, error: null };
     }
+    if (cloudCollections.has(collectionId)) return cloudList(collectionId, queries);
     const currentDb = getActiveDatabases();
     try {
       const res: any = await withTimeout(
@@ -72,6 +75,7 @@ export const appwrite = {
     if (import.meta.env.MODE === 'test') {
       return null;
     }
+    if (cloudCollections.has(collectionId)) return cloudGet(collectionId, documentId);
     const currentDb = getActiveDatabases();
     try {
       return await withTimeout(
@@ -87,6 +91,7 @@ export const appwrite = {
     if (import.meta.env.MODE === 'test') {
       return { $id: documentId, ...data };
     }
+    if (cloudCollections.has(collectionId)) return cloudWrite(collectionId, documentId === 'unique()' || !/^[0-9a-f-]{36}$/i.test(documentId) ? crypto.randomUUID() : documentId, data, true);
     const currentDb = getActiveDatabases();
     return await withTimeout(
       currentDb.createDocument(APPWRITE_DATABASE_ID, collectionId, documentId, data),
@@ -98,6 +103,7 @@ export const appwrite = {
     if (import.meta.env.MODE === 'test') {
       return { $id: documentId, ...data };
     }
+    if (cloudCollections.has(collectionId)) return cloudWrite(collectionId, documentId, data);
     const currentDb = getActiveDatabases();
     return await withTimeout(
       currentDb.updateDocument(APPWRITE_DATABASE_ID, collectionId, documentId, data),
@@ -109,6 +115,7 @@ export const appwrite = {
     if (import.meta.env.MODE === 'test') {
       return { $id: documentId };
     }
+    if (cloudCollections.has(collectionId)) return cloudDelete(collectionId, documentId);
     const currentDb = getActiveDatabases();
     return await withTimeout(
       currentDb.deleteDocument(APPWRITE_DATABASE_ID, collectionId, documentId),
@@ -118,21 +125,12 @@ export const appwrite = {
 
   // Auth Helpers
   async getCurrentUser() {
-    const currentAccount = getActiveAccount();
-    try {
-      return await withTimeout(currentAccount.get(), "Getting user");
-    } catch {
-      return null;
-    }
+    const { data } = await supabase.auth.getUser();
+    return data.user ? { ...data.user, $id: data.user.id } : null;
   },
 
   async logout() {
-    const currentAccount = getActiveAccount();
-    try {
-      return await withTimeout(currentAccount.deleteSession('current'), "Logout");
-    } catch {
-      return null;
-    }
+    return supabase.auth.signOut();
   },
 
   // Storage Helpers
@@ -154,6 +152,14 @@ export const appwrite = {
     fileId: string = ID.unique(),
     permissions?: string[],
   ) {
+    if (bucketId === 'verification' || bucketId === 'avatars') {
+      const { data: identity } = await supabase.auth.getUser();
+      if (!identity.user) throw new Error('Sign in before uploading a document.');
+      const path = `${identity.user.id}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+      const { error } = await supabase.storage.from(bucketId).upload(path, file);
+      if (error) throw error;
+      return { $id: path };
+    }
     const currentStorage = getActiveStorage();
     return await currentStorage.createFile(bucketId, fileId, file, permissions);
   }
