@@ -36,7 +36,7 @@ export async function callAdminFn<T = any>(
   body: Record<string, unknown>,
   attempts = 2,
 ): Promise<T> {
-  if (name === 'appwrite-admin' && (body.collection === 'promotions' || body.action === 'delete_user' || (body.collection === 'profiles' && body.action === 'delete_document'))) return callCloudFn<T>('cloud-data', body);
+  if (name === 'appwrite-admin' && (body.action === 'list_users' || body.collection === 'promotions' || body.action === 'delete_user' || (body.collection === 'profiles' && body.action === 'delete_document'))) return callCloudFn<T>('cloud-data', body);
   if (name === 'appwrite-admin' && body.action === 'reset_pin') return callCloudFn<T>('reset-pin', body);
   if (name !== 'appwrite-admin') return callCloudFn<T>(name, body);
   let lastMessage = "";
