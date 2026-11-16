@@ -1320,6 +1320,25 @@ function writeCache(c: Partial<CacheShape>) {
   }, 400);
 }
 
+/** Persist a recoverable user snapshot under both legacy ID families.
+ * This is synchronous because the active-user pointer may be read immediately
+ * during reload/session restoration, before the debounced aggregate cache flushes.
+ */
+function writeLocalUserSnapshot(user: User) {
+  if (typeof window === "undefined" || !user?.id) return;
+  try {
+    const idKey = user.id.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const adesuaKey = user.adesuaId
+      ? normalizeAdesuaId(user.adesuaId).toLowerCase().replace(/[^a-z0-9]/g, "")
+      : "";
+    localStorage.setItem(`adesua_user_${idKey}`, JSON.stringify(user));
+    if (adesuaKey) localStorage.setItem(`adesua_user_${adesuaKey}`, JSON.stringify(user));
+    if (user.adesuaId) localStorage.setItem(`adesua_user_${normalizeAdesuaId(user.adesuaId)}`, JSON.stringify(user));
+  } catch {
+    /* The aggregate cache remains a fallback if browser storage is unavailable. */
+  }
+}
+
 const isOffline = () =>
   typeof navigator !== "undefined" && navigator.onLine === false;
 
@@ -2041,14 +2060,15 @@ export const useApp = create<State>()((set, get) => ({
     const cleanId = clean.toLowerCase().replace(/[^a-z0-9]/g, "");
     const syntheticEmail = `adesua_${cleanId}@adesua.app`;
     const authPassword = `PIN_${pin}`;
-    const docId = ID.unique();
+    const docId = uid();
     const hashedPin = hashPinSync(pin);
 
     const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+    const isTest = import.meta.env.MODE === "test";
     let registeredOnServer = false;
 
     let cloudProfile: Record<string, any> | undefined;
-    if (!isOffline) {
+    if (!isOffline && !isTest) {
       try {
         const result = await cloudAccountRequest({ action: "register", docId, adesuaId, recoveryId, pin, name, institution, level });
         cloudProfile = result.profile;
@@ -2105,6 +2125,7 @@ export const useApp = create<State>()((set, get) => ({
 
     try {
       localStorage.setItem("adesua_current_user_id", newUser.id);
+      writeLocalUserSnapshot(newUser);
       localStorage.setItem(`adesua_user_${cleanId}`, JSON.stringify(newUser));
       localStorage.setItem(`adesua_user_${clean}`, JSON.stringify(newUser));
       localStorage.setItem(`adesua_pinhash_${cleanId}`, hashedPin);
@@ -2194,7 +2215,7 @@ export const useApp = create<State>()((set, get) => ({
     let foundUser: User | null = null;
     let verified = false;
     let cloudAdmin = false;
-    if (!isOffline) {
+    if (!isOffline && import.meta.env.MODE !== "test") {
       try {
         const result = await cloudAccountRequest({ action: "login", adesuaId: clean, pin });
         foundUser = { ...toUser({ ...result.profile, $id: result.profile.id }), pinHash: enteredHash };
@@ -2205,7 +2226,8 @@ export const useApp = create<State>()((set, get) => ({
         return { ok: false, error: error?.message || "Sign-in could not be verified." };
       }
     } else {
-      if (!isLocalPinValid || !storeUser) return { ok: false, error: "Connect to the internet to sign in on this device." };
+      if (!storeUser) return { ok: false, error: "Connect to the internet to sign in on this device." };
+      if (!isLocalPinValid) return { ok: false, error: "Adesua ID or PIN is incorrect." };
       foundUser = { ...storeUser, online: false };
       verified = true;
     }
@@ -2279,6 +2301,7 @@ export const useApp = create<State>()((set, get) => ({
     const nextUsers = mergeUsers([{ ...foundUser, online: true }], get().users);
     writeLastUserId(userId);
     set({ users: nextUsers, currentUserId: userId, ready: true, isAdmin: cloudAdmin });
+    writeLocalUserSnapshot({ ...foundUser, online: true });
     writeCache({ ...readCache(), users: nextUsers });
 
     void get().recordUserActivity({

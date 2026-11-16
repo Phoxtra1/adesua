@@ -41,6 +41,16 @@ export async function listPromotions(): Promise<Promotion[]> {
     } catch { return new Set<string>(); }
   })() : new Set<string>();
 
+  if (typeof navigator !== "undefined" && navigator.onLine === false && typeof window !== "undefined") {
+    try {
+      const cached = localStorage.getItem("adesua_cached_promotions_v1");
+      if (cached) {
+        const list: Promotion[] = JSON.parse(cached);
+        return list.filter((promotion) => !deletedIds.has(promotion.id));
+      }
+    } catch { /* use the normal request/error path if the cache is unreadable */ }
+  }
+
   try {
     const res = await callAdminFn<{ documents?: any[]; error?: string }>("appwrite-admin", {
       action: "list_documents",

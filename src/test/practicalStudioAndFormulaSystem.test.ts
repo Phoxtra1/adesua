@@ -1,4 +1,10 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+
+// These integration tests validate local task routing and teaching steps;
+// keep the remote Dipa dependency deterministic for CI.
+vi.mock("@/services/dipaChatService", () => ({
+  askDipa: vi.fn().mockRejectedValue(new Error("Dipa is not called by deterministic practical tests")),
+}));
 import {
   solvePracticalTaskWithDipa,
   ensureDemonstrationSteps,
