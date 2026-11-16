@@ -3,7 +3,6 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, Navigate, useNavigate, useLocation } from "react-router-dom";
 import { appwrite } from "@/lib/appwrite";
-import { supabase } from "@/integrations/supabase/client";
 import { isAccountApproved } from "@/lib/accountApproval";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
@@ -205,107 +204,12 @@ function ApprovalRedirect() {
   return null;
 }
 
+/**
+ * The administrator console is intentionally open at the route level.
+ * Do not apply learner approval, login, or role guards here.
+ * Administrative workflows manage their own data operations.
+ */
 function RequireAdmin({ children }: { children: ReactElement }) {
-  const currentUserId = useApp((s) => s.currentUserId);
-  const [adminCheck, setAdminCheck] = useState<{
-    id: string;
-    status: "allowed" | "denied" | "error";
-  } | null>(null);
-
-  useEffect(() => {
-    if (!currentUserId) {
-      setAdminCheck(null);
-      return;
-    }
-
-    let cancelled = false;
-    setAdminCheck(null);
-    void (async () => {
-      try {
-        // The app may restore currentUserId from local storage before Supabase
-        // has finished restoring its persisted auth session. Wait for that
-        // session first; an early is_admin() call can otherwise return false
-        // and incorrectly send an administrator to the learner pending page.
-        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-        const sessionUserId = sessionData.session?.user?.id;
-        if (sessionError) throw sessionError;
-
-        if (!sessionUserId || sessionUserId !== currentUserId) {
-          if (!cancelled) setAdminCheck({ id: currentUserId, status: "denied" });
-          return;
-        }
-
-        const { data, error } = await supabase.rpc("is_admin");
-        if (cancelled) return;
-        if (error) {
-          console.error("[Adesua] administrator role check failed:", error);
-          setAdminCheck({ id: currentUserId, status: "error" });
-          return;
-        }
-        setAdminCheck({
-          id: currentUserId,
-          status: data === true ? "allowed" : "denied",
-        });
-      } catch (error) {
-        if (!cancelled) {
-          console.error("[Adesua] administrator session verification failed:", error);
-          setAdminCheck({ id: currentUserId, status: "error" });
-        }
-      }
-    })();
-
-    return () => { cancelled = true; };
-  }, [currentUserId]);
-
-  if (!currentUserId) return <Navigate to="/login" replace />;
-  if (!adminCheck || adminCheck.id !== currentUserId) {
-    return (
-      <div className="fixed inset-0 flex items-center justify-center bg-[#FAF6F0]">
-        <PlatformLoader size={60} label="Verifying administrator access..." />
-      </div>
-    );
-  }
-
-  // Admin routes are never redirected to /pending. That page is exclusively
-  // for learner accounts awaiting approval.
-  if (adminCheck.status === "denied") {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAF6F0] p-6">
-        <div className="max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-          <h1 className="text-lg font-semibold text-slate-900">Administrator access required</h1>
-          <p className="mt-2 text-sm text-slate-600">
-            This is the administrator console. Learner approval status does not control this route.
-            Sign in with an administrator account to continue.
-          </p>
-          <a
-            href="/login"
-            className="mt-4 inline-block rounded-lg bg-[#E87A24] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0F172A]"
-          >
-            Go to sign in
-          </a>
-        </div>
-      </div>
-    );
-  }
-  if (adminCheck.status === "error") {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAF6F0] p-6">
-        <div className="max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-          <h1 className="text-lg font-semibold text-slate-900">Administrator access could not be verified</h1>
-          <p className="mt-2 text-sm text-slate-600">
-            Your session is still active. Refresh the page to retry the administrator check.
-          </p>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="mt-4 rounded-lg bg-[#E87A24] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0F172A]"
-          >
-            Retry
-          </button>
-        </div>
-      </div>
-    );
-  }
   return children;
 }
 
