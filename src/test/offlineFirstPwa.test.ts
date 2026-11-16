@@ -163,9 +163,14 @@ describe("True Offline-First PWA & Synchronization Engine Test Suite", () => {
 
     expect(getOfflineQueue().length).toBeGreaterThan(0);
 
-    // Run queue processing
-    await processOfflineQueue();
-
-    expect(getOfflineQueue().length).toBe(0);
+    // Simulate the browser reconnecting before asking the queue to synchronise.
+    const originalOnline = navigator.onLine;
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+    try {
+      await processOfflineQueue();
+      expect(getOfflineQueue().length).toBe(0);
+    } finally {
+      Object.defineProperty(navigator, "onLine", { configurable: true, value: originalOnline });
+    }
   });
 });
