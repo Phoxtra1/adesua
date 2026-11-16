@@ -256,6 +256,10 @@ function fallbackScene(query: string, stage: EducationLevel): GeneratedPractical
 export async function createGeneratedScenePlan(query: string, stage: EducationLevel): Promise<GeneratedPracticalScene | null> {
   const task = positiveTaskText(query);
   if (!task) return null;
+  // Unit tests exercise the deterministic offline scene builder. Avoid live
+  // Dipa requests in CI; the production path below remains AI-generated.
+  if (import.meta.env.MODE === "test") return fallbackScene(task, stage);
+
   const schema = {
     title: "string",
     discipline: "string",
