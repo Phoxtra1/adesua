@@ -1,4 +1,4 @@
-import { json, preflight, serviceClient } from "../_shared/admin.ts";
+import { callerId, json, preflight, serviceClient } from "../_shared/admin.ts";
 
 /**
  * Read-only administrative dataset. RLS keeps these rows invisible to learners
@@ -11,6 +11,16 @@ Deno.serve(async (req) => {
 
   try {
     const admin = serviceClient();
+    const actor = await callerId(req);
+    if (!actor) return json({ error: "Administrator sign-in required." }, 401);
+    const { data: adminRole, error: roleError } = await admin
+      .from("user_roles")
+      .select("id")
+      .eq("user_id", actor)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (roleError) return json({ error: "Administrator permissions could not be verified." }, 500);
+    if (!adminRole) return json({ error: "Administrator sign-in required." }, 403);
 
     const body = await req.json().catch(() => ({} as Record<string, unknown>));
 

@@ -14,6 +14,25 @@ Deno.serve(async req => {
       return json({ documents: (data || []).map(p => ({ $id: p.id, data_json: JSON.stringify(p.data), $createdAt: p.updated_at })) });
     }
     if (!isAdmin) return json({ error: 'Administrator sign-in required.' },403);
+
+    if (b.action === 'list_users') {
+      const { data, error } = await admin
+        .from('profiles')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(5000);
+      if (error) throw error;
+      return json({
+        documents: (data || []).map((profile) => ({
+          ...profile,
+          $id: profile.id,
+          $createdAt: profile.created_at,
+          $updatedAt: profile.updated_at,
+        })),
+        total: (data || []).length,
+      });
+    }
+
     if (b.collection === 'promotions' && typeof b.id === 'string' && b.id.length > 0 && b.id.length <= 100) {
       if (b.action === 'upsert_document') {
         const data = JSON.parse(b.data?.data_json || '{}');

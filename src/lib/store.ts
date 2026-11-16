@@ -1950,16 +1950,22 @@ export const useApp = create<State>()((set, get) => ({
     try {
       const snapNow = get();
       const [profilesRes, booksRes, annsRes, notifsRes] = await Promise.all([
-        appwrite.listDocuments("profiles", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ error, documents: undefined })),
+        callAdminFn<{ documents?: Row[]; total?: number }>("appwrite-admin", { action: "list_users" })
+          .then((result) => ({ documents: result.documents || [], error: undefined as unknown }))
+          .catch((error) => ({ error, documents: undefined })),
         appwrite.listDocuments("books", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ error, documents: undefined })),
         appwrite.listDocuments("announcements", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ error, documents: undefined })),
         appwrite.listDocuments("notifications", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ error, documents: undefined })),
       ]);
 
+      if (profilesRes.error || !Array.isArray(profilesRes.documents)) {
+        const detail = profilesRes.error instanceof Error ? profilesRes.error.message : "Unknown profile listing error";
+        throw new Error(`The approval queue could not be loaded: ${detail}`);
+      }
       const deletedIds = readDeletedIds();
       const apUsers = profilesRes.documents
-        ? profilesRes.documents.map(toUser).filter((user) => !deletedIds.has(user.id) && !deletedIds.has(user.adesuaId))
-        : [];
+        .map(toUser)
+        .filter((user) => !deletedIds.has(user.id) && !deletedIds.has(user.adesuaId));
       const usersList = mergeUsers(apUsers, snapNow.users);
       const totalUsers = usersList.length;
       const pendingUsers = usersList.filter((u) => u.status === "pending").length;
@@ -2044,6 +2050,7 @@ export const useApp = create<State>()((set, get) => ({
       });
     } catch (e) {
       console.error("admin data load failed", e);
+      throw e;
     }
   },
 

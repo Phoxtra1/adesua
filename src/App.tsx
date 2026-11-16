@@ -1,8 +1,10 @@
-import { Component, useEffect, type ReactElement, type ReactNode } from "react";
+import { Component, useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, Navigate, useNavigate, useLocation } from "react-router-dom";
 import { appwrite } from "@/lib/appwrite";
+import { supabase } from "@/integrations/supabase/client";
+import { isAccountApproved } from "@/lib/accountApproval";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -109,9 +111,22 @@ class SafeMount extends Component<{ children: ReactNode }, { failed: boolean }> 
 function RequireUser({ children }: { children: ReactElement }) {
   const ready = useApp((s) => s.ready);
   const currentUserId = useApp((s) => s.currentUserId);
-  const users = useApp((s) => s.users);
-  const user = users.find((u) => u.id === currentUserId);
-  const currentPath = window.location.pathname;
+  const [profileCheck, setProfileCheck] = useState<{ id: string; profile: any } | null>(null);
+
+  useEffect(() => {
+    if (!currentUserId) {
+      setProfileCheck(null);
+      return;
+    }
+    let cancelled = false;
+    setProfileCheck(null);
+    void appwrite.getDocument("profiles", currentUserId).then((profile) => {
+      if (!cancelled) setProfileCheck({ id: currentUserId, profile });
+    }).catch(() => {
+      if (!cancelled) setProfileCheck({ id: currentUserId, profile: null });
+    });
+    return () => { cancelled = true; };
+  }, [currentUserId]);
 
   if (!ready) {
     return (
@@ -120,46 +135,21 @@ function RequireUser({ children }: { children: ReactElement }) {
       </div>
     );
   }
+  if (!currentUserId) return <Navigate to="/login" replace />;
 
-  const hasSessionInStorage = typeof window !== "undefined" && Boolean(
-    localStorage.getItem("adesua-last-active-user-id") ||
-    localStorage.getItem("adesua_current_user_id") ||
-    (currentUserId && localStorage.getItem(`adesua_approved_user_${currentUserId}`) === "true")
-  );
-
-  // Not signed in at all and no active session stored
-  if (!currentUserId && !user && !hasSessionInStorage) return <Navigate to="/login" replace />;
-
-  if (user?.accountType === "admin") {
-    if (currentPath.startsWith("/admin")) {
-      return children;
-    }
-    return <Navigate to="/admin" replace />;
+  if (!profileCheck || profileCheck.id !== currentUserId) {
+    return (
+      <div className="fixed inset-0 flex items-center justify-center bg-[#FAF6F0]">
+        <PlatformLoader size={60} label="Verifying account approval..." />
+      </div>
+    );
   }
 
-  const blockedStatuses = ["pending", "info_requested", "rejected", "suspended"];
-  // A loaded profile is the source of truth: an old "approved" flag on this
-  // device must never let an unapproved or suspended learner through.
-  if (user && blockedStatuses.includes(user.status as string)) {
-    try { localStorage.removeItem(`adesua_approved_user_${user.id}`); } catch {}
-    return <Navigate to="/pending" replace />;
-  }
+  const profile = profileCheck.profile;
+  if (!profile) return <Navigate to="/pending" replace />;
+  if (profile.account_type === "admin") return <Navigate to="/admin" replace />;
+  if (!isAccountApproved(profile.status)) return <Navigate to="/pending" replace />;
 
-  const isLocallyApproved =
-    user?.status === "approved" ||
-    (currentUserId && localStorage.getItem(`adesua_approved_user_${currentUserId}`) === "true") ||
-    (!user && hasSessionInStorage);
-
-  if (isLocallyApproved) {
-    if (user && user.status === "approved") {
-      try {
-        localStorage.setItem(`adesua_approved_user_${user.id}`, "true");
-      } catch {}
-    }
-    return children;
-  }
-
-  // Explicitly pending/rejected/info requested states
   return children;
 }
 
@@ -198,8 +188,13 @@ function ApprovalRedirect() {
     let cancelled = false;
     void (async () => {
       const doc: any = await appwrite.getDocument("profiles", currentUserId).catch(() => null);
-      if (cancelled || !doc || doc.account_type === "admin") return;
-      if (["pending", "info_requested", "rejected", "suspended"].includes(doc.status)) {
+      if (cancelled) return;
+      if (!doc) {
+        navigate("/pending", { replace: true });
+        return;
+      }
+      if (doc.account_type === "admin") return;
+      if (!isAccountApproved(doc.status)) {
         try { localStorage.removeItem(`adesua_approved_user_${currentUserId}`); } catch {}
         navigate("/pending", { replace: true });
       }
@@ -211,6 +206,36 @@ function ApprovalRedirect() {
 }
 
 function RequireAdmin({ children }: { children: ReactElement }) {
+  const currentUserId = useApp((s) => s.currentUserId);
+  const [adminCheck, setAdminCheck] = useState<{ id: string; allowed: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!currentUserId) {
+      setAdminCheck(null);
+      return;
+    }
+    let cancelled = false;
+    setAdminCheck(null);
+    void (async () => {
+      try {
+        const { data, error } = await supabase.rpc("is_admin");
+        if (!cancelled) setAdminCheck({ id: currentUserId, allowed: !error && data === true });
+      } catch {
+        if (!cancelled) setAdminCheck({ id: currentUserId, allowed: false });
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [currentUserId]);
+
+  if (!currentUserId) return <Navigate to="/login" replace />;
+  if (!adminCheck || adminCheck.id !== currentUserId) {
+    return (
+      <div className="fixed inset-0 flex items-center justify-center bg-[#FAF6F0]">
+        <PlatformLoader size={60} label="Verifying administrator access..." />
+      </div>
+    );
+  }
+  if (!adminCheck.allowed) return <Navigate to="/pending" replace />;
   return children;
 }
 

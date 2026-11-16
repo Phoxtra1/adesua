@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { LearnerThread } from "@/components/admin/LearnerThread";
 import type { User } from "@/lib/types";
 import { useApp } from "@/lib/store";
@@ -43,6 +43,7 @@ import {
 import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
 import { isUserOnline } from "@/lib/types";
+import { supabase } from "@/integrations/supabase/client";
 
 export default function AdminUsers() {
   const rawUsers = useApp((s) => s.users);
@@ -53,7 +54,30 @@ export default function AdminUsers() {
   const setStatus = useApp((s) => s.setUserStatus);
   const deleteUser = useApp((s) => s.deleteUser);
   const sendMessage = useApp((s) => s.sendMessage);
-  const refresh = useApp((s) => s.refresh);
+  const refreshAdmin = useApp((s) => s.refreshAdmin);
+
+  useEffect(() => {
+    void refreshAdmin().catch((error) => {
+      toast.error(error instanceof Error ? error.message : "Could not load pending registrations.");
+    });
+
+    const channel = supabase
+      .channel("admin-user-approval-queue")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "profiles" },
+        () => {
+          void refreshAdmin().catch((error) => {
+            toast.error(error instanceof Error ? error.message : "Could not update the approval queue.");
+          });
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [refreshAdmin]);
 
   const [q, setQ] = useState("");
   const [showFilters, setShowFilters] = useState(false);
@@ -103,7 +127,7 @@ export default function AdminUsers() {
 
   const handleRefresh = async () => {
     try {
-      await refresh();
+      await refreshAdmin();
       toast.success("User records successfully updated.");
     } catch {
       toast.error("Failed to reload users.");
