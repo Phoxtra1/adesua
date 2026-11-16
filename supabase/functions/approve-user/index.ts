@@ -25,6 +25,16 @@ Deno.serve(async (req) => {
   try {
     const admin = serviceClient();
     const actor = await callerId(req);
+    if (!actor) return json({ error: "Administrator sign-in required." }, 401);
+    const { data: adminRole, error: roleError } = await admin
+      .from("user_roles")
+      .select("id")
+      .eq("user_id", actor)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (roleError) return json({ error: "Administrator permissions could not be verified." }, 500);
+    if (!adminRole) return json({ error: "Administrator sign-in required." }, 403);
+
     const body = await readBody<Record<string, unknown>>(req);
 
     const action = String(body.action ?? "").toLowerCase();
