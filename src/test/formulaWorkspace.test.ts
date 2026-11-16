@@ -323,23 +323,27 @@ describe("Adesua Formula System - Strict Refinement & Hierarchy Test Suite", () 
     };
     localStorage.setItem("adesua_cached_quote_v1", JSON.stringify(mockQuote));
 
-    // Evaluate discount offline
-    const evalRes = await evaluateDiscount({ product: "CAREER_DEVELOPMENT", originalPrice: 12.99 });
-    expect(evalRes.applicable).toBe(true);
-    expect(evalRes.discountPercent).toBe(50);
-    expect(evalRes.finalAmount).toBe(6.5);
-
-    // Evaluate quote offline by simulating network failure
-    const origFetch = globalThis.fetch;
-    globalThis.fetch = () => Promise.reject(new Error("Offline Network Error")) as any;
-
+    // Evaluate both cached promotions and quotes in an explicitly offline browser.
+    const originalOnline = navigator.onLine;
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
     try {
-      const quoteRes = await getQuote(12.99);
-      expect(quoteRes.currency).toBe("GHS");
-      expect(quoteRes.rate).toBe(15.8);
-      expect(quoteRes.plan_quotes.growth).toBe(205.25);
+      const evalRes = await evaluateDiscount({ product: "CAREER_DEVELOPMENT", originalPrice: 12.99 });
+      expect(evalRes.applicable).toBe(true);
+      expect(evalRes.discountPercent).toBe(50);
+      expect(evalRes.finalAmount).toBe(6.5);
+
+      const origFetch = globalThis.fetch;
+      globalThis.fetch = () => Promise.reject(new Error("Offline Network Error")) as any;
+      try {
+        const quoteRes = await getQuote(12.99);
+        expect(quoteRes.currency).toBe("GHS");
+        expect(quoteRes.rate).toBe(15.8);
+        expect(quoteRes.plan_quotes.growth).toBe(205.25);
+      } finally {
+        globalThis.fetch = origFetch;
+      }
     } finally {
-      globalThis.fetch = origFetch;
+      Object.defineProperty(navigator, "onLine", { configurable: true, value: originalOnline });
     }
   }, 15000);
 
