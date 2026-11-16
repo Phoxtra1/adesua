@@ -224,19 +224,19 @@ describe("Reusable Discount System Test Suite", () => {
 
   // 15 & 16. Authoritative Backend Calculation
   it("15, 16. Backend evaluateBackendDiscount calculates authoritative payable amount", async () => {
-    // Global fetch mock to simulate Appwrite REST API response for promotions
+    // The backend now reads the authoritative Supabase promotions table.
     const originalFetch = global.fetch;
-    global.fetch = vi.fn().mockImplementation(async () => {
-      const docs = mockPromotions.map((p) => ({
-        $id: p.id,
-        $createdAt: new Date().toISOString(),
-        data_json: JSON.stringify(p),
-      }));
-      return {
-        ok: true,
-        text: async () => JSON.stringify({ documents: docs }),
-      } as any;
-    });
+    const originalSupabaseUrl = process.env.SUPABASE_URL;
+    const originalServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    process.env.SUPABASE_URL = "https://supabase.test";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role-key";
+    global.fetch = vi.fn().mockImplementation(async () => ({
+      ok: true,
+      json: async () => mockPromotions.map((promotion) => ({
+        id: promotion.id,
+        data: promotion,
+      })),
+    }));
 
     try {
       const backendRes = await evaluateBackendDiscount(null, {
@@ -250,6 +250,10 @@ describe("Reusable Discount System Test Suite", () => {
       expect(backendRes.finalAmount).toBe(99);
     } finally {
       global.fetch = originalFetch;
+      if (originalSupabaseUrl === undefined) delete process.env.SUPABASE_URL;
+      else process.env.SUPABASE_URL = originalSupabaseUrl;
+      if (originalServiceKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+      else process.env.SUPABASE_SERVICE_ROLE_KEY = originalServiceKey;
     }
   });
 });
