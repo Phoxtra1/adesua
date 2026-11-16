@@ -1,4 +1,4 @@
-import { json, preflight, serviceClient } from "../_shared/admin.ts";
+import { callerId, json, preflight, serviceClient } from "../_shared/admin.ts";
 
 /**
  * Read-only administrative dataset. RLS keeps these rows invisible to learners
