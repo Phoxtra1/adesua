@@ -216,11 +216,14 @@ function RequireAdmin({ children }: { children: ReactElement }) {
     }
     let cancelled = false;
     setAdminCheck(null);
-    void supabase.rpc("is_admin").then(({ data, error }) => {
-      if (!cancelled) setAdminCheck({ id: currentUserId, allowed: !error && data === true });
-    }).catch(() => {
-      if (!cancelled) setAdminCheck({ id: currentUserId, allowed: false });
-    });
+    void (async () => {
+      try {
+        const { data, error } = await supabase.rpc("is_admin");
+        if (!cancelled) setAdminCheck({ id: currentUserId, allowed: !error && data === true });
+      } catch {
+        if (!cancelled) setAdminCheck({ id: currentUserId, allowed: false });
+      }
+    })();
     return () => { cancelled = true; };
   }, [currentUserId]);
 
