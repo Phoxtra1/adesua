@@ -269,7 +269,23 @@ function RequireAdmin({ children }: { children: ReactElement }) {
   // Admin routes are never redirected to /pending. That page is exclusively
   // for learner accounts awaiting approval.
   if (adminCheck.status === "denied") {
-    return <Navigate to="/login?reason=admin_required" replace />;
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#FAF6F0] p-6">
+        <div className="max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+          <h1 className="text-lg font-semibold text-slate-900">Administrator access required</h1>
+          <p className="mt-2 text-sm text-slate-600">
+            This is the administrator console. Learner approval status does not control this route.
+            Sign in with an administrator account to continue.
+          </p>
+          <a
+            href="/login"
+            className="mt-4 inline-block rounded-lg bg-[#E87A24] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0F172A]"
+          >
+            Go to sign in
+          </a>
+        </div>
+      </div>
+    );
   }
   if (adminCheck.status === "error") {
     return (
