@@ -35,13 +35,51 @@ Deno.serve(async req => {
     if (b.action === 'register' && !profile) {
       const email = `adesua_${identity.toLowerCase().replace(/[^a-z0-9]/g, '')}@adesua.app`;
       // ID/PIN-only accounts have no inbox; confirmation applies only to this server-created synthetic identity.
-      const { data: created, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { adesua_id: identity, recovery_code: b.recoveryId, name: b.name, institution_name: b.institution, level: b.level } });
-      if (error || !created.user) return send({ error: 'Account creation could not finish. Retry with the same IDs.' }, 400);
-      const { error: updateError } = await admin.from('profiles').update({ device_registration_id: b.docId }).eq('id', created.user.id);
-      if (updateError) throw updateError;
-      const result = await admin.from('profiles').select('*').eq('id', created.user.id).single();
-      if (result.error) throw result.error;
-      profile = result.data;
+      const { data: created, error } = await admin.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: {
+          adesua_id: identity,
+          recovery_code: b.recoveryId,
+          name: b.name,
+          institution_name: b.institution,
+          level: b.level,
+          account_type: 'individual',
+        },
+      });
+      if (error || !created.user) {
+        return send({ error: 'Account creation could not finish. Retry with the same IDs.' }, 400);
+      }
+
+      // Persist the pending profile explicitly instead of relying only on the
+      // auth.users trigger. This is the row consumed by the admin approval page.
+      const { data: savedProfile, error: profileError } = await admin
+        .from('profiles')
+        .upsert({
+          id: created.user.id,
+          adesua_id: identity,
+          recovery_code: b.recoveryId,
+          email,
+          name: b.name,
+          institution_name: b.institution,
+          level: b.level,
+          account_type: 'individual',
+          status: 'pending',
+          plan: 'none',
+        }, { onConflict: 'id' })
+        .select('*')
+        .single();
+      if (profileError || !savedProfile) throw profileError || new Error('Pending profile could not be saved.');
+
+      // Make the standard learner role durable even if the profile trigger
+      // was not deployed with the latest schema.
+      const { error: roleError } = await admin
+        .from('user_roles')
+        .upsert({ user_id: created.user.id, role: 'user' }, { onConflict: 'user_id,role' });
+      if (roleError) throw roleError;
+
+      profile = savedProfile;
     }
     if (!profile?.email) return send({ error: 'Adesua ID or PIN is incorrect. Accounts stored only in the switched-off service cannot yet be recovered.' }, 401);
     const { data, error } = await auth.auth.signInWithPassword({ email: profile.email, password });
