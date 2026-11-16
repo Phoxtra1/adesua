@@ -1,4 +1,10 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+
+// Practical scene tests use the deterministic fallback when Dipa is unavailable.
+// Dipa response-shape and integration tests are covered separately.
+vi.mock("@/services/dipaChatService", () => ({
+  askDipa: vi.fn().mockRejectedValue(new Error("Dipa is not called by deterministic scene tests")),
+}));
 import {
   DISCIPLINE_CATALOG,
   EDUCATION_LEVELS,
