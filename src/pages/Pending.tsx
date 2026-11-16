@@ -1,6 +1,7 @@
 import { useNavigate, Navigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
+import { isAccountApproved } from "@/lib/accountApproval";
 import { appwrite, Query } from "@/lib/appwrite";
 import { Logo } from "@/components/site/Logo";
 import { Button } from "@/components/ui/button";
@@ -163,10 +164,7 @@ export default function Pending() {
   }
 
   // 3. If user is approved (or cached as approved), redirect to dashboard or admin
-  const isLocallyApproved = liveStatus
-    ? liveStatus === "approved"
-    : user?.status === "approved" ||
-      (currentUserId && localStorage.getItem(`adesua_approved_user_${currentUserId}`) === "true");
+  const isLocallyApproved = isAccountApproved(liveStatus);
 
   if (isLocallyApproved) {
     return <Navigate to={user?.accountType === "admin" ? "/admin" : "/dashboard"} replace />;
