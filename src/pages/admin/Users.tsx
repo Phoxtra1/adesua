@@ -61,11 +61,18 @@ export default function AdminUsers() {
       toast.error(error instanceof Error ? error.message : "Could not load pending registrations.");
     });
 
+    const onLocalEvent = () => {
+      void refreshAdmin().catch(() => {});
+    };
+    window.addEventListener("adesua:user-registered", onLocalEvent);
+    window.addEventListener("adesua:status-change", onLocalEvent);
+    window.addEventListener("storage", onLocalEvent);
+
     const channel = supabase
       .channel("admin-user-approval-queue")
       .on(
         "postgres_changes",
-        { event: "INSERT", schema: "public", table: "profiles" },
+        { event: "*", schema: "public", table: "profiles" },
         () => {
           void refreshAdmin().catch((error) => {
             toast.error(error instanceof Error ? error.message : "Could not update the approval queue.");
@@ -75,6 +82,9 @@ export default function AdminUsers() {
       .subscribe();
 
     return () => {
+      window.removeEventListener("adesua:user-registered", onLocalEvent);
+      window.removeEventListener("adesua:status-change", onLocalEvent);
+      window.removeEventListener("storage", onLocalEvent);
       void supabase.removeChannel(channel);
     };
   }, [refreshAdmin]);

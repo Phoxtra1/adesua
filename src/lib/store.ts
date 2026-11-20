@@ -2139,6 +2139,11 @@ export const useApp = create<State>()((set, get) => ({
       localStorage.setItem(`adesua_pinhash_by_id_${adesuaId}`, hashedPin);
       localStorage.removeItem(`adesua_pin_${cleanId}`);
       localStorage.removeItem(`adesua_pin_by_id_${adesuaId}`);
+      localStorage.removeItem(`adesua_approved_user_${newUser.id}`);
+      localStorage.removeItem(`adesua_approved_user_${cleanId}`);
+      localStorage.removeItem(`adesua_approved_user_${clean}`);
+      localStorage.removeItem(`adesua_approved_user_${adesuaId}`);
+      window.dispatchEvent(new CustomEvent("adesua:user-registered", { detail: newUser }));
     } catch (e) { /* ignore */ }
 
     void get().recordUserActivity({
@@ -2565,6 +2570,13 @@ export const useApp = create<State>()((set, get) => ({
         if (cleanAdesuaId) localStorage.removeItem(`adesua_approved_user_${cleanAdesuaId}`);
       } catch (e) { /* ignore */ }
     }
+
+    try {
+      window.dispatchEvent(new CustomEvent("adesua:status-change", { detail: { id, adesuaId: cleanAdesuaId, status: confirmedStatus } }));
+      if (confirmedStatus === "approved") {
+        window.dispatchEvent(new CustomEvent("adesua:approval", { detail: { id, adesuaId: cleanAdesuaId } }));
+      }
+    } catch { /* ignore */ }
 
     // 4. Mutate local state using confirmed status
     const timestamp = new Date().toISOString();

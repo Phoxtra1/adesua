@@ -8,8 +8,8 @@ import { claimSession, watchSession } from "@/lib/sessionGuard";
  * Enforces one active device per Adesua ID: the newest sign-in takes the
  * account and every older device is signed out.
  *
- * This device always claims the account first — it is never signed out on the
- * strength of a session row that existed before it signed in.
+ * Open administrator console and public routes are exempted so administrative
+ * operations and public registration are never interrupted.
  */
 export function SessionGuard() {
   const navigate = useNavigate();
@@ -25,6 +25,10 @@ export function SessionGuard() {
     let disposed = false;
 
     const evict = async () => {
+      const path = typeof window !== "undefined" ? window.location.pathname : "";
+      if (path.startsWith("/admin") || path === "/" || path === "/pending" || path === "/login" || path === "/register" || path === "/demo") {
+        return;
+      }
       if (evicting.current || disposed) return;
       evicting.current = true;
       await useApp.getState().signOut("another_device");

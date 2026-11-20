@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
 import { isAccountApproved } from "@/lib/accountApproval";
 import { appwrite, Query } from "@/lib/appwrite";
+import { supabase } from "@/integrations/supabase/client";
 import { Logo } from "@/components/site/Logo";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { PlatformLoader } from "@/components/ui/platform-loader";
 import { MessageDialog, MessageList } from "@/components/site/MessageCenter";
 import type { Notification } from "@/lib/types";
-import { Clock, FileUp, LogOut, ShieldCheck, AlertCircle, Bell, MessageSquare } from "lucide-react";
+import { Clock, FileUp, LogOut, ShieldCheck, AlertCircle, Bell, MessageSquare, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 
 export default function Pending() {
@@ -26,14 +27,10 @@ export default function Pending() {
   const [docs, setDocs] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [active, setActive] = useState<Notification | null>(null);
-  // profile row has been synced into the store.
   const [graceOver, setGraceOver] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  // Bumped when the live watcher detects approval, forcing a re-render so the
-  // cached-approval check below redirects to the dashboard.
   const [, setApprovedTick] = useState(0);
   const [liveStatus, setLiveStatus] = useState<string | null>(null);
-
 
   useEffect(() => {
     const t = window.setTimeout(() => setGraceOver(true), 4000);
@@ -41,98 +38,117 @@ export default function Pending() {
   }, []);
 
   // Live approval watcher: while the learner waits on this page, poll the
-  // profile record so an admin approval redirects to the dashboard within
-  // seconds, without the learner needing to refresh.
+  // profile record every 2.5s and listen for live realtime updates so an admin
+  // approval redirects to the dashboard instantly without needing a manual refresh.
   useEffect(() => {
     if (!currentUserId) return;
     let cancelled = false;
 
-    const checkStatus = async () => {
-      if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+    const handleApproved = (adesuaId?: string) => {
       try {
-      const doc: any = await appwrite.getDocument("profiles", currentUserId);
-      if (cancelled || !doc) return;
-      setLiveStatus(doc.status ?? null);
-      // Keep the store's copy of this learner in step with the server.
-      useApp.setState((st) => ({
-        users: st.users.some((u) => u.id === currentUserId)
-          ? st.users.map((u) => (u.id === currentUserId && u.status !== doc.status ? { ...u, status: doc.status } : u))
-          : st.users,
-      }));
-      // Pull the latest admin messages so they land here within seconds.
-      try {
-        const res: any = await appwrite.listDocuments("notifications", [
-          Query.equal("user_id", currentUserId), Query.orderDesc("$createdAt"), Query.limit(50),
-        ]);
-        if (!cancelled && !res?.error && res?.documents) {
-          const mine = res.documents.map((r: any) => ({
-            id: r.$id,
-            audience: r.user_id,
-            kind: r.kind,
-            title: r.title,
-            body: r.body ?? "",
-            createdAt: r.$createdAt || r.created_at,
-            read: !!r.read,
-            needsResponse: !!r.needs_response,
-            response: r.response_json ? (() => { try { return JSON.parse(r.response_json); } catch { return undefined; } })() : undefined,
-            fromUserId: r.from_user_id ?? undefined,
-          })) as Notification[];
-          useApp.setState((st) => ({
-            notifications: [...mine, ...st.notifications.filter((n) => n.audience !== currentUserId)],
-          }));
-          localStorage.setItem(`adesua-inbox:${currentUserId}`, JSON.stringify(mine));
+        localStorage.setItem(`adesua_approved_user_${currentUserId}`, "true");
+        if (adesuaId) {
+          localStorage.setItem(`adesua_approved_user_${adesuaId}`, "true");
         }
-      } catch { /* keep the current list */ }
-      if (doc.status !== "approved") {
-        try { localStorage.removeItem(`adesua_approved_user_${currentUserId}`); } catch { /* ignore */ }
+      } catch { /* ignore */ }
+      setLiveStatus("approved");
+      toast.success("Your account has been approved! Opening your dashboard...");
+      setApprovedTick((n) => n + 1);
+      setTimeout(() => {
+        navigate("/dashboard", { replace: true });
+      }, 400);
+    };
+
+    const checkStatus = async () => {
+      // 1. Check local store & localStorage flags for instant reactivity
+      const stUser = useApp.getState().users.find((u) => u.id === currentUserId || (currentUserId && u.adesuaId === currentUserId));
+      const isApprovedInStore = stUser?.status === "approved" ||
+        localStorage.getItem(`adesua_approved_user_${currentUserId}`) === "true" ||
+        (stUser?.adesuaId && localStorage.getItem(`adesua_approved_user_${stUser.adesuaId}`) === "true");
+
+      if (isApprovedInStore) {
+        handleApproved(stUser?.adesuaId);
         return;
       }
-      if (doc.status === "approved") {
+
+      if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+
+      try {
+        const doc: any = await appwrite.getDocument("profiles", currentUserId);
+        if (cancelled || !doc) return;
+        setLiveStatus(doc.status ?? null);
+
+        // Keep the store's copy of this learner in step with the server
+        useApp.setState((st) => ({
+          users: st.users.some((u) => u.id === currentUserId)
+            ? st.users.map((u) => (u.id === currentUserId && u.status !== doc.status ? { ...u, status: doc.status } : u))
+            : st.users,
+        }));
+
+        // Pull the latest admin messages
         try {
-          localStorage.setItem(`adesua_approved_user_${currentUserId}`, "true");
-          if (doc.adesua_id) {
-            localStorage.setItem(`adesua_approved_user_${doc.adesua_id}`, "true");
+          const res: any = await appwrite.listDocuments("notifications", [
+            Query.equal("user_id", currentUserId), Query.orderDesc("$createdAt"), Query.limit(50),
+          ]);
+          if (!cancelled && !res?.error && res?.documents) {
+            const mine = res.documents.map((r: any) => ({
+              id: r.$id,
+              audience: r.user_id,
+              kind: r.kind,
+              title: r.title,
+              body: r.body ?? "",
+              createdAt: r.$createdAt || r.created_at,
+              read: !!r.read,
+              needsResponse: !!r.needs_response,
+              response: r.response_json ? (() => { try { return JSON.parse(r.response_json); } catch { return undefined; } })() : undefined,
+              fromUserId: r.from_user_id ?? undefined,
+            })) as Notification[];
+            useApp.setState((st) => ({
+              notifications: [...mine, ...st.notifications.filter((n) => n.audience !== currentUserId)],
+            }));
+            localStorage.setItem(`adesua-inbox:${currentUserId}`, JSON.stringify(mine));
           }
-        } catch { /* ignore */ }
-        toast.success("Your account has been approved! Opening your dashboard...");
-        // Refresh the store so the dashboard loads with the approved profile.
-        try {
-        const res: any = await appwrite.listDocuments("notifications", [
-          Query.equal("user_id", currentUserId), Query.orderDesc("$createdAt"), Query.limit(50),
-        ]);
-        if (!cancelled && res?.documents) {
-          const mine = res.documents.map((r: any) => ({
-            id: r.$id,
-            audience: r.user_id,
-            kind: r.kind,
-            title: r.title,
-            body: r.body ?? "",
-            createdAt: r.$createdAt || r.created_at,
-            read: !!r.read,
-            needsResponse: !!r.needs_response,
-            response: r.response_json ? (() => { try { return JSON.parse(r.response_json); } catch { return undefined; } })() : undefined,
-            fromUserId: r.from_user_id ?? undefined,
-          })) as Notification[];
-          useApp.setState((st) => ({
-            notifications: [...mine, ...st.notifications.filter((n) => n.audience !== currentUserId)],
-          }));
+        } catch { /* keep current notifications */ }
+
+        if (doc.status !== "approved") {
+          try { localStorage.removeItem(`adesua_approved_user_${currentUserId}`); } catch { /* ignore */ }
+          return;
         }
-      } catch { /* keep the current list */ }
-        setApprovedTick((n) => n + 1);
-      }
-      } catch { /* preserve the learner's device snapshot while unavailable */ }
+
+        if (doc.status === "approved") {
+          handleApproved(doc.adesua_id);
+        }
+      } catch { /* preserve snapshot while server unreachable */ }
     };
 
     void checkStatus();
-    const interval = window.setInterval(() => void checkStatus(), 30000);
+    const interval = window.setInterval(() => void checkStatus(), 2500);
+
+    const onEvent = () => void checkStatus();
+    window.addEventListener("adesua:approval", onEvent);
+    window.addEventListener("adesua:status-change", onEvent);
+    window.addEventListener("storage", onEvent);
+
+    const channel = supabase
+      .channel(`pending-user-${currentUserId}`)
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "profiles", filter: `id=eq.${currentUserId}` },
+        () => { void checkStatus(); },
+      )
+      .subscribe();
+
     return () => {
       cancelled = true;
       window.clearInterval(interval);
+      window.removeEventListener("adesua:approval", onEvent);
+      window.removeEventListener("adesua:status-change", onEvent);
+      window.removeEventListener("storage", onEvent);
+      void supabase.removeChannel(channel);
     };
-  }, [currentUserId]);
+  }, [currentUserId, navigate]);
 
-  // 0. Signing out: hold a stable screen so the approval card never flickers
-  // through intermediate states while the session is being cleared.
+  // 0. Signing out
   if (leaving) {
     return (
       <div className="fixed inset-0 flex flex-col items-center justify-center bg-[#FAF6F0]">
@@ -150,8 +166,7 @@ export default function Pending() {
     );
   }
 
-  // 2. Not logged in guard (only after the grace period, so the page never
-  // flashes back to the homepage while the session/profile is still resolving)
+  // 2. Not logged in guard
   if (!user && !currentUserId) {
     if (!graceOver) {
       return (
@@ -163,8 +178,9 @@ export default function Pending() {
     return <Navigate to="/" replace />;
   }
 
-  // 3. If user is approved (or cached as approved), redirect to dashboard or admin
-  const isLocallyApproved = isAccountApproved(liveStatus);
+  // 3. If user is approved, redirect to dashboard or admin
+  const isLocallyApproved = isAccountApproved(liveStatus) ||
+    (currentUserId && localStorage.getItem(`adesua_approved_user_${currentUserId}`) === "true");
 
   if (isLocallyApproved) {
     return <Navigate to={user?.accountType === "admin" ? "/admin" : "/dashboard"} replace />;
@@ -189,52 +205,39 @@ export default function Pending() {
       toast.error("Please enter a response message or attach supporting documents.");
       return;
     }
-
     setSubmitting(true);
     try {
       await respond(request.id, message, docs);
+      toast.success("Response sent to the review team.");
       setMessage("");
       setDocs([]);
-      toast.success("Response sent to the review team successfully!");
-    } catch (err: any) {
-      toast.error(err.message || "Failed to send response");
+    } catch {
+      toast.error("Failed to send response. Please try again.");
     } finally {
       setSubmitting(false);
     }
   };
 
-  // Status configuration details
   const getStatusContent = () => {
     if (!user) {
       return {
-        title: "Account Initialization in Progress",
-        description: "Your session is initializing. Please wait a moment while we retrieve your application status.",
-        badge: "Initializing",
+        title: "Account Status",
+        description: "Reviewing your account details...",
+        badge: "Under Review",
         badgeVariant: "secondary" as const,
         icon: Clock,
-        iconBg: "bg-amber-500/10 text-amber-600",
+        iconBg: "bg-amber-500/20 text-[#E87A24]",
       };
     }
 
     if (user.status === "info_requested") {
       return {
-        title: "Additional Information Requested",
-        description: "An administrator has reviewed your application and requested further details or verification documents before final approval.",
+        title: "Information Requested",
+        description: "The administrator requires additional verification details before activating your account. Please review the message below and reply.",
         badge: "Action Required",
-        badgeVariant: "default" as const,
-        icon: AlertCircle,
-        iconBg: "bg-amber-500/20 text-amber-600 dark:bg-amber-500/30 dark:text-amber-400",
-      };
-    }
-
-    if (((liveStatus ?? user.status) as string) === "suspended") {
-      return {
-        title: "Account Suspended",
-        description: "Your account has been suspended by an administrator. Check the messages below for details.",
-        badge: "Suspended",
         badgeVariant: "destructive" as const,
         icon: AlertCircle,
-        iconBg: "bg-rose-500/10 text-rose-600",
+        iconBg: "bg-amber-500/20 text-[#E87A24]",
       };
     }
 
@@ -251,7 +254,7 @@ export default function Pending() {
 
     return {
       title: "Your Account is Awaiting Approval",
-      description: "An administrator is reviewing your details. You will be notified here as soon as your workspace opens.",
+      description: "An administrator is reviewing your registration details. Your account will automatically activate as soon as an admin approves your request.",
       badge: "Pending Approval",
       badgeVariant: "secondary" as const,
       icon: Clock,
@@ -302,24 +305,36 @@ export default function Pending() {
           </p>
 
           {user && (
-            <dl className="mt-6 grid grid-cols-2 gap-4 rounded-xl border border-slate-200/70 bg-slate-50/70 p-4 text-sm">
-              <div>
-                <dt className="text-xs font-medium text-slate-500">Adesua ID</dt>
-                <dd className="font-mono font-bold text-slate-900 mt-0.5">{user.adesuaId}</dd>
+            <div className="mt-6 rounded-xl border border-slate-200/70 bg-slate-50/70 p-4">
+              <div className="border-b border-slate-200/60 pb-3 mb-3 flex items-center justify-between">
+                <div>
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Applicant Name</span>
+                  <p className="text-base font-bold text-slate-900 mt-0.5">{user.name}</p>
+                </div>
+                <div className="flex items-center gap-1.5 text-xs font-medium text-amber-800 bg-amber-100/70 px-2.5 py-1 rounded-full border border-amber-200">
+                  <UserCheck className="h-3.5 w-3.5" />
+                  <span>Awaiting Admin Approval</span>
+                </div>
               </div>
-              <div>
-                <dt className="text-xs font-medium text-slate-500">Recovery Code</dt>
-                <dd className="font-mono font-bold text-amber-700 mt-0.5">{user.recoveryCode}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-medium text-slate-500">Institution</dt>
-                <dd className="font-medium text-slate-800 mt-0.5">{user.institution || "Not specified"}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-medium text-slate-500">Education Level</dt>
-                <dd className="font-medium text-slate-800 mt-0.5">{user.level || "General"}</dd>
-              </div>
-            </dl>
+              <dl className="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <dt className="text-xs font-medium text-slate-500">Adesua ID</dt>
+                  <dd className="font-mono font-bold text-slate-900 mt-0.5">{user.adesuaId}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-slate-500">Recovery Code</dt>
+                  <dd className="font-mono font-bold text-amber-700 mt-0.5">{user.recoveryCode}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-slate-500">Institution</dt>
+                  <dd className="font-medium text-slate-800 mt-0.5">{user.institution || "Not specified"}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-slate-500">Education Level</dt>
+                  <dd className="font-medium text-slate-800 mt-0.5">{user.level || "General"}</dd>
+                </div>
+              </dl>
+            </div>
           )}
 
           <section aria-live="polite" className="mt-6">
@@ -348,7 +363,6 @@ export default function Pending() {
             ))}
             <MessageDialog notification={active} onOpenChange={(o) => !o && setActive(null)} />
           </section>
-
 
           {/* Active Verification Request Box */}
           {request && user && (
