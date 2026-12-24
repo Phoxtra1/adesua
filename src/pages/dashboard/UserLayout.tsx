@@ -43,6 +43,8 @@ import { useDashboardTheme } from "@/hooks/useDashboardTheme";
 const nav = [
   { key: "overview", path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { key: "capacity", path: "/capacity", label: "Capacity", icon: BrainCircuit, need: "growth" },
+  { key: "career-center", path: "/career-center", label: "Career Center", icon: Compass },
+  { key: "assessment", path: "/assessment", label: "Assessment", icon: BrainCircuit },
   { key: "library", path: "/library", label: "Library", icon: BookOpen },
   { key: "portfolio", path: "/portfolio", label: "Portfolio", icon: UserRound },
   { key: "saved", path: "/saved-items", label: "Saved", icon: Bookmark },
