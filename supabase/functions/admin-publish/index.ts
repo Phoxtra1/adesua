@@ -3,16 +3,8 @@ import { audit, callerId, json, preflight, readBody, serviceClient } from "../_s
 const TABLES: Record<string, string> = {
   book: "books",
   books: "books",
-  career: "careers",
-  careers: "careers",
-  school: "schools",
-  schools: "schools",
-  institution: "schools",
-  institutions: "schools",
-  opportunity: "opportunities",
-  opportunities: "opportunities",
-  scholarship: "scholarships",
-  scholarships: "scholarships",
+  institution: "institutions",
+  institutions: "institutions",
   announcement: "announcements",
   announcements: "announcements",
   settings: "platform_settings",
@@ -20,7 +12,7 @@ const TABLES: Record<string, string> = {
 };
 
 /** Tables where "published" is a boolean rather than a status enum. */
-const BOOLEAN_PUBLISH = new Set(["careers", "schools", "scholarships", "opportunities"]);
+const BOOLEAN_PUBLISH = new Set<string>();
 
 Deno.serve(async (req) => {
   const pre = preflight(req);
@@ -63,7 +55,7 @@ Deno.serve(async (req) => {
       if (!id) return json({ error: "id is required" }, 400);
       const publish = operation === "publish";
       const patch = BOOLEAN_PUBLISH.has(table)
-        ? { published: publish, ...(table === "opportunities" ? { status: publish ? "published" : "draft" } : {}) }
+        ? { published: publish,  }
         : { status: publish ? "published" : "draft" };
       const { error } = await admin.from(table).update(patch).eq("id", id);
       if (error) return json({ error: error.message }, 400);
