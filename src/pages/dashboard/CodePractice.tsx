@@ -95,7 +95,7 @@ export default function CodePracticePage() {
   // Enforce Access Control check
   if (planReady && !hasAccess("basic")) {
     return (
-      <UserLayout activeKey="library">
+      <UserLayout activeKey="code-practice">
         <div className="flex flex-col items-center justify-center min-h-[60vh] p-6 text-center max-w-md mx-auto space-y-4">
           <div className="h-16 w-16 rounded-full bg-purple-100 text-[#5B3E96] flex items-center justify-center shadow-xs">
             <Lock className="h-8 w-8" />
@@ -119,7 +119,7 @@ export default function CodePracticePage() {
   }
 
   return (
-    <UserLayout activeKey="library">
+    <UserLayout activeKey="code-practice">
       {viewMode === "catalog" ? (
         <div className="space-y-6">
           <div className="rounded-3xl border border-purple-200/70 bg-gradient-to-r from-purple-900/10 via-[#5B3E96]/10 to-teal-900/10 p-6 md:p-8">
