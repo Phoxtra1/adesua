@@ -92,9 +92,6 @@ Deno.serve(async (req) => {
       Promise.all([
         admin.from("profiles").select("id, status, online, created_at"),
         admin.from("books").select("id, status"),
-        admin.from("careers").select("id, published"),
-        admin.from("schools").select("id, published"),
-        admin.from("scholarships").select("id, published"),
         admin.from("announcements").select("id, status"),
         admin.from("assessments").select("id"),
         admin.from("progress").select("completed_lessons"),
@@ -103,7 +100,7 @@ Deno.serve(async (req) => {
       ]),
     ]);
 
-    const [p, books, careers, schools, scholarships, anns, assess, progress, insts, subs] = counts;
+    const [p, books, anns, assess, progress, insts, subs] = counts;
 
     const rows = p.data ?? [];
     const since = Date.now() - 7 * 24 * 60 * 60 * 1000;
@@ -220,9 +217,6 @@ Deno.serve(async (req) => {
         new_users_7d: rows.filter((r: { created_at: string }) => Date.parse(r.created_at) > since).length,
         books_total: (books.data ?? []).length,
         books_published: (books.data ?? []).filter((b: { status: string }) => b.status === "published").length,
-        careers_published: (careers.data ?? []).filter((c: { published: boolean }) => c.published).length,
-        schools_published: (schools.data ?? []).filter((c: { published: boolean }) => c.published).length,
-        scholarships_published: (scholarships.data ?? []).filter((c: { published: boolean }) => c.published).length,
         announcements_published: (anns.data ?? []).filter((a: { status: string }) => a.status === "published").length,
         unread_admin_notifications: (notifications.data ?? []).filter(
           (n: { to_admin: boolean; read: boolean }) => n.to_admin && !n.read,
