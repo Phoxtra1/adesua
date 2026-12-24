@@ -95,11 +95,11 @@ export default function AdminSettings() {
 
               <div className="flex items-center justify-between py-1 border-t border-border pt-4">
                 <div className="space-y-0.5">
-                  <Label className="text-xs font-bold text-foreground">Central Platform Test Mode</Label>
+                  <Label className="text-xs font-bold text-foreground">Test Mode</Label>
                   <p className="text-[10px] text-muted-foreground">On: subscriptions bypassed. Off: subscriptions required.</p>
                 </div>
                 <Switch
-                  aria-label="Central Platform Test Mode"
+                  aria-label="Test Mode"
                   disabled={changingTestMode}
                   checked={settings.testMode}
                   onCheckedChange={async (v) => {
