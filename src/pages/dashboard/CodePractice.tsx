@@ -92,13 +92,6 @@ export default function CodePracticePage() {
     setTimeout(() => setCopiedCode(false), 2000);
   };
 
-  const handleLaunchInPracticalStudio = (lessonToLaunch?: PracticeLesson) => {
-    const target = lessonToLaunch || currentLesson;
-    const promptText = `Write, execute, and test a ${currentTech.name} program: ${target.lessonTitle}. Exercise: ${target.steps.challengeInstruction}`;
-    navigate(`/practical?module=coding&lang=${encodeURIComponent(currentTech.id)}&prompt=${encodeURIComponent(promptText)}`);
-    toast.success("Redirecting to Adesua Practical Studio Coding Console...");
-  };
-
   // Enforce Access Control check
   if (planReady && !hasAccess("basic")) {
     return (
@@ -144,16 +137,10 @@ export default function CodePracticePage() {
                   Programming Languages & Code Architecture
                 </h1>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  Deep theoretical foundations, memory models, runtime architectures, syntax blueprints, and enterprise patterns across every language. Hands-on coding and compilation are practiced inside Adesua Practical Studio.
+                  Deep theoretical foundations, memory models, runtime architectures, syntax blueprints, and enterprise patterns across every language.
                 </p>
               </div>
 
-              <Button
-                onClick={() => navigate("/practical?module=coding")}
-                className="action-bg font-bold text-xs px-5 py-3 gap-2 shadow-sm shrink-0"
-              >
-                <Terminal className="h-4 w-4" /> Open Practical Studio Console
-              </Button>
             </div>
           </div>
 
@@ -209,14 +196,6 @@ export default function CodePracticePage() {
               </div>
             </div>
 
-            {/* Quick Practice Redirect in Header */}
-            <Button
-              className="action-bg h-8 text-xs font-bold gap-1.5 px-4 shadow-sm"
-              onClick={() => handleLaunchInPracticalStudio()}
-            >
-              <Terminal className="h-3.5 w-3.5" />
-              Practice in Practical Studio →
-            </Button>
           </div>
 
           {/* 2-Column Responsive Layout: Lesson Navigator + Rich Educational Content */}
@@ -517,27 +496,20 @@ export default function CodePracticePage() {
                       <Terminal className="h-4 w-4" />
                     </span>
                     <h4 className="font-serif font-bold text-slate-900 text-base">
-                      Ready to Practice and Run this Code Live?
+                      Practice challenge
                     </h4>
                     <Badge className="bg-purple-100 text-[#5B3E96] border-purple-200 text-[10px] font-bold">
-                      INTERACTIVE STUDIO
+                      CHALLENGE
                     </Badge>
                   </div>
                   <p className="text-xs text-slate-600 max-w-xl leading-relaxed">
-                    Put theory into practice! Launch this exercise directly into Adesua Practical Studio's interactive coding terminal with live multi-file editing, real-time compilation, terminal execution, and Dipa AI intelligent assistance.
+                    Use the challenge objective below to practise this lesson.
                   </p>
                   <div className="text-xs font-semibold text-slate-700 bg-white/70 rounded-lg p-2.5 border border-purple-200/50">
                     <strong>Challenge Objective:</strong> {currentLesson.steps.challengeInstruction}
                   </div>
                 </div>
 
-                <Button
-                  onClick={() => handleLaunchInPracticalStudio()}
-                  className="action-bg text-xs font-bold px-6 py-3.5 shrink-0 shadow-md flex items-center gap-2 hover:scale-[1.02] transition-transform"
-                >
-                  <Terminal className="h-4 w-4" />
-                  Launch in Practical Studio <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
               </div>
 
               {/* Bottom Pagination & Navigation */}

@@ -42,13 +42,8 @@ import { useDashboardTheme } from "@/hooks/useDashboardTheme";
 
 const nav = [
   { key: "overview", path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { key: "adesua-studio", path: "/practical", label: "Practical Studio", icon: Wrench },
-  { key: "formulas", path: "/formulas", label: "Formula System", icon: Calculator, need: "growth" },
   { key: "capacity", path: "/capacity", label: "Capacity", icon: BrainCircuit, need: "growth" },
   { key: "library", path: "/library", label: "Library", icon: BookOpen },
-  { key: "careers", path: "/career-pathways", label: "Career Pathways", icon: Compass, need: "growth" },
-  { key: "opportunities", path: "/dashboard/opportunities", label: "Opportunities", icon: Landmark, need: "pro" },
-  { key: "scholarships", path: "/scholarships", label: "Scholarships", icon: GraduationCap, need: "pro" },
   { key: "portfolio", path: "/portfolio", label: "Portfolio", icon: UserRound },
   { key: "saved", path: "/saved-items", label: "Saved", icon: Bookmark },
   { key: "subscription", path: "/dashboard/subscription", label: "Subscription", icon: CreditCard },
@@ -309,16 +304,6 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
       <div className="fixed top-0 left-0 right-0 z-40 flex items-center justify-between border-b bg-card px-4 py-3 md:hidden">
         <Logo />
         <div className="flex items-center gap-1.5">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => navigate("/dashboard/formula")}
-            title="Adesua Formula System"
-            className="h-8 px-2 text-xs font-semibold text-[#5B3E96] dark:text-purple-300 flex items-center gap-1 hover:bg-purple-50 dark:hover:bg-purple-950/50"
-          >
-            <Calculator className="h-4 w-4" />
-            Formula
-          </Button>
           <Button variant="ghost" size="icon" onClick={toggleTheme} title={isDark ? "Use light learner theme" : "Use dark learner theme"}>
             {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
           </Button>
@@ -390,16 +375,6 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
               Feedback
             </Button>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => navigate("/dashboard/formula")}
-              title="Adesua Formula System"
-              className="h-9 text-xs font-semibold text-[#5B3E96] dark:text-purple-300 border-purple-200 dark:border-purple-800 hover:bg-purple-50 dark:hover:bg-purple-950/50 flex items-center gap-1.5 shadow-sm"
-            >
-              <Calculator className="h-3.5 w-3.5" />
-              Formula
-            </Button>
 
             <NotificationBell />
 
