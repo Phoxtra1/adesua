@@ -28,10 +28,7 @@ import UserCapacity from "./pages/dashboard/Capacity";
 import UserLibrary from "./pages/dashboard/Library";
 import LibraryItemRouter from "./pages/dashboard/LibraryItemRouter";
 import UserAssessment from "./pages/dashboard/Assessment";
-import UserCareers from "./pages/dashboard/Careers";
-import UserOpportunities from "./pages/dashboard/Opportunities";
 import UserInstitutions from "./pages/dashboard/Institutions";
-import UserScholarships from "./pages/dashboard/Scholarships";
 import UserPortfolio from "./pages/dashboard/Portfolio";
 import UserSavedItems from "./pages/dashboard/SavedItems";
 import UserSubscription from "./pages/dashboard/Subscription";
@@ -41,8 +38,6 @@ import UserProgress from "./pages/dashboard/Progress";
 import UserProfile from "./pages/dashboard/Profile";
 import CodePracticePage from "./pages/dashboard/CodePractice";
 import AdesuaArena from "./pages/dashboard/Arena";
-import FormulaWorkspace from "./pages/dashboard/FormulaWorkspace";
-import AdesuaStudioPage from "./pages/dashboard/AdesuaStudio";
 
 // Admin pages (clean direct access, no auth blocks on /admin)
 import AdminOverview from "./pages/admin/Overview";
@@ -50,17 +45,12 @@ import AdminAnalytics from "./pages/admin/Analytics";
 import AdminUsers from "./pages/admin/Users";
 import AdminBilling from "./pages/admin/Billing";
 import AdminMaterials from "./pages/admin/Materials";
-import AdminCareers from "./pages/admin/Careers";
-import AdminOpportunities from "./pages/admin/Opportunities";
 import AdminInstitutions from "./pages/admin/Institutions";
-import AdminScholarships from "./pages/admin/Scholarships";
-import AdminScholarshipsIntel from "./pages/admin/ScholarshipIntel";
 import AdminAnnouncements from "./pages/admin/Announcements";
 import AdminSettings from "./pages/admin/Settings";
 import AdminFeedback from "./pages/admin/Feedback";
 import AdminDemoVideo from "./pages/admin/DemoVideo";
 import AdminDiscount from "./pages/admin/Discount";
-import AdminFormulaManagement from "./pages/admin/FormulaManagement";
 
 const queryClient = new QueryClient();
 
@@ -247,12 +237,6 @@ const App = () => (
           <Route path="/assessment/continue" element={<RequireUser><UserAssessment /></RequireUser>} />
           <Route path="/assessment/history" element={<RequireUser><UserProgress /></RequireUser>} />
           <Route path="/assessment/results/:id" element={<RequireUser><UserProgress /></RequireUser>} />
-          <Route path="/career-pathways" element={<RequireUser><UserCareers /></RequireUser>} />
-          <Route path="/career-pathway" element={<RequireUser><UserCareers /></RequireUser>} />
-          <Route path="/dashboard/career-pathway" element={<RequireUser><UserCareers /></RequireUser>} />
-          <Route path="/dashboard/career-pathways" element={<RequireUser><UserCareers /></RequireUser>} />
-          <Route path="/dashboard/careers" element={<RequireUser><UserCareers /></RequireUser>} />
-          <Route path="/dashboard/career" element={<RequireUser><UserCareers /></RequireUser>} />
           <Route path="/institutions" element={<RequireUser><UserInstitutions /></RequireUser>} />
           <Route path="/institutions-intel" element={<RequireUser><UserInstitutions /></RequireUser>} />
           <Route path="/institution-intel" element={<RequireUser><UserInstitutions /></RequireUser>} />
@@ -260,14 +244,6 @@ const App = () => (
           <Route path="/dashboard/institutions" element={<RequireUser><UserInstitutions /></RequireUser>} />
           <Route path="/dashboard/institutions-intel" element={<RequireUser><UserInstitutions /></RequireUser>} />
 
-          <Route path="/opportunities" element={<RequireUser><UserOpportunities /></RequireUser>} />
-          <Route path="/opportunities-intel" element={<RequireUser><UserOpportunities /></RequireUser>} />
-          <Route path="/opportunity-intel" element={<RequireUser><UserOpportunities /></RequireUser>} />
-          <Route path="/opportunities/:id" element={<RequireUser><UserOpportunities /></RequireUser>} />
-          <Route path="/dashboard/opportunities" element={<RequireUser><UserOpportunities /></RequireUser>} />
-          <Route path="/dashboard/opportunities-intel" element={<RequireUser><UserOpportunities /></RequireUser>} />
-          <Route path="/scholarships" element={<RequireUser><UserScholarships /></RequireUser>} />
-          <Route path="/scholarships/:id" element={<RequireUser><UserScholarships /></RequireUser>} />
           <Route path="/progress" element={<RequireUser><UserProgress /></RequireUser>} />
           <Route path="/saved-items" element={<RequireUser><UserSavedItems /></RequireUser>} />
           <Route path="/saved" element={<RequireUser><UserSavedItems /></RequireUser>} />
@@ -276,11 +252,6 @@ const App = () => (
           <Route path="/portfolio" element={<RequireUser><UserPortfolio /></RequireUser>} />
           <Route path="/arena" element={<RequireUser><AdesuaArena /></RequireUser>} />
           <Route path="/dashboard/arena" element={<RequireUser><AdesuaArena /></RequireUser>} />
-          <Route path="/practical" element={<RequireUser><AdesuaStudioPage /></RequireUser>} />
-          <Route path="/adesua-studio" element={<RequireUser><AdesuaStudioPage /></RequireUser>} />
-          <Route path="/practical-studio" element={<RequireUser><AdesuaStudioPage /></RequireUser>} />
-          <Route path="/dashboard/practical" element={<RequireUser><AdesuaStudioPage /></RequireUser>} />
-          <Route path="/dashboard/adesua-studio" element={<RequireUser><AdesuaStudioPage /></RequireUser>} />
           <Route path="/profile" element={<RequireUser><UserProfile /></RequireUser>} />
           <Route path="/settings" element={<RequireUser><UserSettings /></RequireUser>} />
 
@@ -292,10 +263,6 @@ const App = () => (
           <Route path="/code-practice/:lang" element={<RequireUser><CodePracticePage /></RequireUser>} />
           <Route path="/dashboard/code-practice" element={<RequireUser><CodePracticePage /></RequireUser>} />
           <Route path="/dashboard/code-practice/:lang" element={<RequireUser><CodePracticePage /></RequireUser>} />
-          <Route path="/formulas" element={<RequireUser><FormulaWorkspace /></RequireUser>} />
-          <Route path="/formula" element={<RequireUser><FormulaWorkspace /></RequireUser>} />
-          <Route path="/dashboard/formulas" element={<RequireUser><FormulaWorkspace /></RequireUser>} />
-          <Route path="/dashboard/formula" element={<RequireUser><FormulaWorkspace /></RequireUser>} />
 
           {/* Admin console section (Direct clean access, no auth blockers) */}
           <Route path="/admin" element={<RequireAdmin><AdminOverview /></RequireAdmin>} />
@@ -304,8 +271,6 @@ const App = () => (
           <Route path="/admin/billing" element={<RequireAdmin><AdminBilling /></RequireAdmin>} />
           <Route path="/admin/discount" element={<RequireAdmin><AdminDiscount /></RequireAdmin>} />
           <Route path="/admin/discounts" element={<RequireAdmin><AdminDiscount /></RequireAdmin>} />
-          <Route path="/admin/formula" element={<RequireAdmin><AdminFormulaManagement /></RequireAdmin>} />
-          <Route path="/admin/formulas" element={<RequireAdmin><AdminFormulaManagement /></RequireAdmin>} />
           <Route path="/admin/feedback" element={<RequireAdmin><AdminFeedback /></RequireAdmin>} />
           <Route path="/admin/demo-video" element={<RequireAdmin><AdminDemoVideo /></RequireAdmin>} />
 
@@ -317,9 +282,6 @@ const App = () => (
           <Route path="/admin/learning-materials/review" element={<RequireAdmin><AdminMaterials /></RequireAdmin>} />
           <Route path="/admin/learning-materials/history" element={<RequireAdmin><AdminMaterials /></RequireAdmin>} />
 
-          <Route path="/admin/career-pathways" element={<RequireAdmin><AdminCareers /></RequireAdmin>} />
-          <Route path="/admin/career-pathways/create" element={<RequireAdmin><AdminCareers /></RequireAdmin>} />
-          <Route path="/admin/career-pathways/:id/edit" element={<RequireAdmin><AdminCareers /></RequireAdmin>} />
 
           <Route path="/admin/institutions" element={<RequireAdmin><AdminInstitutions /></RequireAdmin>} />
           <Route path="/admin/institutions-intel" element={<RequireAdmin><AdminInstitutions /></RequireAdmin>} />
@@ -328,18 +290,8 @@ const App = () => (
           <Route path="/admin/institutions/create" element={<RequireAdmin><AdminInstitutions /></RequireAdmin>} />
           <Route path="/admin/institutions/:id/edit" element={<RequireAdmin><AdminInstitutions /></RequireAdmin>} />
 
-          <Route path="/admin/opportunities" element={<RequireAdmin><AdminOpportunities /></RequireAdmin>} />
-          <Route path="/admin/opportunities-intel" element={<RequireAdmin><AdminOpportunities /></RequireAdmin>} />
-          <Route path="/admin/opportunity-intel" element={<RequireAdmin><AdminOpportunities /></RequireAdmin>} />
-          <Route path="/admin/opportunities/intel" element={<RequireAdmin><AdminOpportunities /></RequireAdmin>} />
-          <Route path="/admin/opportunities/create" element={<RequireAdmin><AdminOpportunities /></RequireAdmin>} />
-          <Route path="/admin/opportunities/:id/edit" element={<RequireAdmin><AdminOpportunities /></RequireAdmin>} />
 
-          <Route path="/admin/scholarships" element={<RequireAdmin><AdminScholarships /></RequireAdmin>} />
-          <Route path="/admin/scholarships/create" element={<RequireAdmin><AdminScholarships /></RequireAdmin>} />
-          <Route path="/admin/scholarships/:id/edit" element={<RequireAdmin><AdminScholarships /></RequireAdmin>} />
 
-          <Route path="/admin/scholarship-intel" element={<RequireAdmin><AdminScholarshipsIntel /></RequireAdmin>} />
 
           <Route path="/admin/announcements" element={<RequireAdmin><AdminAnnouncements /></RequireAdmin>} />
           <Route path="/admin/announcements/create" element={<RequireAdmin><AdminAnnouncements /></RequireAdmin>} />
