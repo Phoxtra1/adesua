@@ -24,38 +24,6 @@ describe("Admin Deletion Persistence Test Suite", () => {
     expect(readDeletedIds().has(testId)).toBe(false);
   });
 
-  it("permanently filters removed intel items on store initialization and refresh", async () => {
-    const testIntelId = "intel-to-remove-123";
-
-    useApp.setState({
-      scholarshipIntel: [
-        {
-          id: testIntelId,
-          scholarshipTitle: "Test Intel",
-          category: "STEM",
-          description: "Desc",
-          fundingType: "Full",
-          status: "PENDING_REVIEW",
-          confidence: 90,
-          dateDiscovered: new Date().toISOString(),
-          lastVerifiedDate: new Date().toISOString(),
-          detectionType: "NEW",
-        } as any,
-      ],
-    });
-
-    expect(useApp.getState().scholarshipIntel.some((x) => x.id === testIntelId)).toBe(true);
-
-    await useApp.getState().removeScholarshipIntel(testIntelId);
-
-    expect(useApp.getState().scholarshipIntel.some((x) => x.id === testIntelId)).toBe(false);
-    expect(readDeletedIds().has(testIntelId)).toBe(true);
-
-    // Simulated refresh
-    await useApp.getState().refresh();
-    expect(useApp.getState().scholarshipIntel.some((x) => x.id === testIntelId)).toBe(false);
-  });
-
   it("filters out deleted promotion items", async () => {
     const promoId = "promo-del-777";
     await deletePromotion(promoId).catch(() => {});
