@@ -44,7 +44,6 @@ Deno.serve(async (req) => {
     const messages = Array.isArray(body.messages) ? body.messages : [];
     const threadId: string = typeof body.thread_id === "string" ? body.thread_id : crypto.randomUUID();
     const bookId: string | null = typeof body.book_id === "string" ? body.book_id : null;
-    const careerId: string | null = typeof body.career_id === "string" ? body.career_id : null;
     const mode: string = typeof body.mode === "string" ? body.mode : "general";
     const customContent: string | null = typeof body.custom_content === "string" ? body.custom_content : null;
     const lessonTitle: string | null = typeof body.lesson_title === "string" ? body.lesson_title : null;
@@ -59,26 +58,7 @@ Deno.serve(async (req) => {
     // Context resolution
     let context = "";
 
-    if (careerId) {
-      const { data: career } = await admin
-        .from("careers")
-        .select("name, description, focus_programs, income, training, apprenticeships, opportunities, benefits, risks, challenges, custom_think_deeper")
-        .eq("id", careerId)
-        .maybeSingle();
-      if (career) {
-        context = [
-          `Career Pathway: ${career.name}`,
-          `Focus: ${career.focus_programs}`,
-          `Description: ${career.description ?? ""}`,
-          `Income: ${career.income ?? ""}`,
-          `Training: ${career.training ?? ""}`,
-          `Apprenticeships: ${career.apprenticeships ?? ""}`,
-          `Opportunities: ${career.opportunities ?? ""}`,
-          `Risks & Challenges: ${career.risks ?? ""} | ${career.challenges ?? ""}`,
-          career.custom_think_deeper ? `Admin Custom Think Deeper Guidance: ${career.custom_think_deeper}` : "",
-        ].filter(Boolean).join("\n");
-      }
-    } else if (bookId) {
+    if (bookId) {
       const { data: book } = await admin
         .from("books")
         .select("title, author, category, description, objectives, lessons, dipa_notes, level, custom_apply_solve, custom_reflection, custom_leadership_scenario")
