@@ -36,9 +36,6 @@ import type {
   UserActivityLog,
 } from "./types";
 import { useDipaVoice } from "./useDipaVoice";
-import { dipaScholarshipIntelService, INITIAL_SCHOLARSHIP_INTEL } from "@/services/dipaScholarshipIntelService";
-import { dipaCareerIntelService, INITIAL_CAREER_INTEL } from "@/services/dipaCareerIntelService";
-import { dipaOpportunityIntelService, INITIAL_OPPORTUNITY_INTEL } from "@/services/dipaOpportunityIntelService";
 import { dipaInstitutionIntelService, INITIAL_INSTITUTION_INTEL, INITIAL_INSTITUTIONS } from "@/services/dipaInstitutionIntelService";
 import { computeRemainingWeeklyQuota, recordDipaLedgerAction, getSuppressedSignatures } from "@/services/dipaQuotaService";
 import { detectLanguage, type LangCode } from "./i18n";
@@ -541,120 +538,6 @@ export function removeLocalInstitution(id: string): void {
   } catch (e) { /* ignore */ }
 }
 
-export const LOCAL_CAREERS_KEY = "adesua_local_careers";
-
-export function readLocalCareers(): Career[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(LOCAL_CAREERS_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch (e) { /* ignore */ }
-  return [];
-}
-
-export function saveLocalCareer(c: Career): void {
-  if (typeof window === "undefined" || !c || !c.id) return;
-  try {
-    const list = readLocalCareers();
-    const existingIdx = list.findIndex((x) => x.id === c.id);
-    if (existingIdx >= 0) {
-      list[existingIdx] = c;
-    } else {
-      list.unshift(c);
-    }
-    localStorage.setItem(LOCAL_CAREERS_KEY, JSON.stringify(list));
-  } catch (e) {
-    console.warn("Failed to write career to local persistent store:", e);
-  }
-}
-
-export function removeLocalCareer(id: string): void {
-  if (typeof window === "undefined" || !id) return;
-  try {
-    const list = readLocalCareers().filter((x) => x.id !== id);
-    localStorage.setItem(LOCAL_CAREERS_KEY, JSON.stringify(list));
-  } catch (e) { /* ignore */ }
-}
-
-export const LOCAL_SCHOLARSHIPS_KEY = "adesua_local_scholarships";
-
-export function readLocalScholarships(): Scholarship[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(LOCAL_SCHOLARSHIPS_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch (e) { /* ignore */ }
-  return [];
-}
-
-export function saveLocalScholarship(s: Scholarship): void {
-  if (typeof window === "undefined" || !s || !s.id) return;
-  try {
-    const list = readLocalScholarships();
-    const existingIdx = list.findIndex((x) => x.id === s.id);
-    if (existingIdx >= 0) {
-      list[existingIdx] = s;
-    } else {
-      list.unshift(s);
-    }
-    localStorage.setItem(LOCAL_SCHOLARSHIPS_KEY, JSON.stringify(list));
-  } catch (e) {
-    console.warn("Failed to write scholarship to local persistent store:", e);
-  }
-}
-
-export function removeLocalScholarship(id: string): void {
-  if (typeof window === "undefined" || !id) return;
-  try {
-    const list = readLocalScholarships().filter((x) => x.id !== id);
-    localStorage.setItem(LOCAL_SCHOLARSHIPS_KEY, JSON.stringify(list));
-  } catch (e) { /* ignore */ }
-}
-
-export const LOCAL_OPPORTUNITIES_KEY = "adesua_local_opportunities";
-
-export function readLocalOpportunities(): Opportunity[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(LOCAL_OPPORTUNITIES_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch (e) { /* ignore */ }
-  return [];
-}
-
-export function saveLocalOpportunity(o: Opportunity): void {
-  if (typeof window === "undefined" || !o || !o.id) return;
-  try {
-    const list = readLocalOpportunities();
-    const existingIdx = list.findIndex((x) => x.id === o.id);
-    if (existingIdx >= 0) {
-      list[existingIdx] = o;
-    } else {
-      list.unshift(o);
-    }
-    localStorage.setItem(LOCAL_OPPORTUNITIES_KEY, JSON.stringify(list));
-  } catch (e) {
-    console.warn("Failed to write opportunity to local persistent store:", e);
-  }
-}
-
-export function removeLocalOpportunity(id: string): void {
-  if (typeof window === "undefined" || !id) return;
-  try {
-    const list = readLocalOpportunities().filter((x) => x.id !== id);
-    localStorage.setItem(LOCAL_OPPORTUNITIES_KEY, JSON.stringify(list));
-  } catch (e) { /* ignore */ }
-}
-
 /* ------------------------------ row mappers ------------------------------ */
 
 export function getPersistentUserPhoto(...keys: (string | undefined)[]): string | undefined {
@@ -851,158 +734,6 @@ function fromBook(b: Book): Row {
   return row;
 }
 
-function toCareer(r: Row): Career {
-  const docId = r.$id || r.id;
-  const createdAt = r.$createdAt || r.created_at || new Date().toISOString();
-  return {
-    id: docId,
-    name: r.name,
-    category: r.category ?? undefined,
-    focusPrograms: r.focus_programs ?? "",
-    cover: r.cover_url ?? undefined,
-    description: r.description ?? "",
-    income: r.income ?? "",
-    training: r.training ?? "",
-    apprenticeships: r.apprenticeships ?? "",
-    startingAfterJhs: r.starting_after_jhs ?? undefined,
-    partTime: r.part_time ?? "",
-    opportunities: r.opportunities ?? "",
-    benefits: r.benefits ?? "",
-    risks: r.risks ?? "",
-    challenges: r.challenges ?? "",
-    jurisdictions: r.jurisdictions ?? "",
-    published: r.published !== undefined ? !!r.published : true,
-    customThinkDeeper: r.custom_think_deeper ?? undefined,
-    createdAt: createdAt,
-  };
-}
-function fromCareer(c: Career): Row {
-  return {
-    id: c.id,
-    name: c.name,
-    category: c.category ?? null,
-    focus_programs: c.focusPrograms,
-    cover_url: c.cover ?? null,
-    cover: c.cover ?? null,
-    description: c.description,
-    income: c.income,
-    training: c.training,
-    apprenticeships: c.apprenticeships,
-    starting_after_jhs: c.startingAfterJhs ?? null,
-    part_time: c.partTime,
-    opportunities: c.opportunities,
-    benefits: c.benefits,
-    risks: c.risks,
-    challenges: c.challenges,
-    jurisdictions: c.jurisdictions,
-    published: c.published !== false,
-    custom_think_deeper: c.customThinkDeeper ?? null,
-  };
-}
-
-function toOpportunity(r: Row): Opportunity {
-  const docId = r.$id || r.id;
-  const createdAt = r.$createdAt || r.created_at || new Date().toISOString();
-  return {
-    id: docId,
-    name: r.name ?? r.opportunity_name ?? "",
-    provider: r.provider ?? r.organization ?? "",
-    category: r.category ?? "General Opportunity",
-    country: r.country ?? "Ghana",
-    location: r.location ?? "",
-    locationMode: r.location_mode ?? r.locationMode ?? "Remote",
-    description: r.description ?? "",
-    eligibility: r.eligibility ?? "",
-    requirements: r.requirements ?? "",
-    requiredSkills: r.required_skills ?? r.requiredSkills ?? "",
-    careerRelevance: r.career_relevance ?? r.careerRelevance ?? "",
-    funding: r.funding ?? "",
-    duration: r.duration ?? "",
-    deadline: r.deadline ?? r.application_deadline ?? "",
-    status: r.status ?? (r.published !== false ? "published" : "draft"),
-    published: r.published !== undefined ? !!r.published : true,
-    officialWebsite: r.official_website ?? r.website ?? "",
-    officialApplicationUrl: r.official_application_url ?? r.application_url ?? r.website ?? "",
-    contactEmail: r.contact_email ?? r.email ?? "",
-    contactPage: r.contact_page ?? "",
-    sourceUrl: r.source_url ?? "",
-    dateDiscovered: r.date_discovered ?? createdAt,
-    lastVerifiedDate: r.last_verified_date ?? r.updated_at ?? createdAt,
-    createdAt: createdAt,
-  };
-}
-function fromOpportunity(o: Opportunity): Row {
-  return {
-    id: o.id,
-    name: o.name,
-    provider: o.provider,
-    category: o.category,
-    country: o.country,
-    location: o.location,
-    cover_url: o.cover ?? null,
-    cover: o.cover ?? null,
-    location_mode: o.locationMode ?? "Remote",
-    description: o.description,
-    eligibility: o.eligibility,
-    requirements: o.requirements,
-    required_skills: o.requiredSkills ?? null,
-    career_relevance: o.careerRelevance ?? null,
-    funding: o.funding ?? null,
-    duration: o.duration ?? null,
-    deadline: o.deadline ?? null,
-    status: o.status,
-    published: o.published !== false,
-    official_website: o.officialWebsite ?? null,
-    official_application_url: o.officialApplicationUrl,
-    contact_email: o.contactEmail ?? null,
-    contact_page: o.contactPage ?? null,
-    source_url: o.sourceUrl ?? null,
-    date_discovered: o.dateDiscovered,
-    last_verified_date: o.lastVerifiedDate,
-  };
-}
-
-function toScholarship(r: Row): Scholarship {
-  const docId = r.$id || r.id;
-  const createdAt = r.$createdAt || r.created_at || new Date().toISOString();
-  return {
-    id: docId,
-    name: r.name,
-    location: r.location ?? "",
-    category: r.category ?? "",
-    eligibility: r.eligibility ?? "",
-    programsCovered: r.programs_covered ?? "",
-    website: r.website ?? "",
-    cover: r.cover_url ?? r.cover ?? undefined,
-    description: r.description ?? "",
-    duration: r.duration ?? "",
-    funding: r.funding,
-    published: r.published !== undefined ? !!r.published : true,
-    createdAt: createdAt,
-    openingAt: r.opening_at ?? undefined,
-    closingAt: r.closing_at ?? undefined,
-  };
-}
-function fromScholarship(s: Scholarship): Row {
-  return {
-    id: s.id,
-    name: s.name,
-    location: s.location,
-    category: s.category,
-    eligibility: s.eligibility,
-    programs_covered: s.programsCovered,
-    website: s.website,
-    cover_url: s.cover ?? null,
-    cover: s.cover ?? null,
-    description: s.description,
-    duration: s.duration,
-    funding: s.funding,
-    published: s.published !== false,
-    opening_at: s.openingAt ?? null,
-    closing_at: s.closingAt ?? null,
-  };
-}
-
 function toSchool(r: Row): Institution {
   const docId = r.$id || r.id;
   const createdAt = r.$createdAt || r.created_at || new Date().toISOString();
@@ -1133,31 +864,6 @@ interface State {
   ) => Promise<void>;
   deleteFeedback: (id: string) => Promise<void>;
 
-  runDipaIntelScan: () => Promise<{ addedCount: number; totalScanned: number; quotaReached?: boolean; noNewItems?: boolean }>;
-  updateScholarshipIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
-  updateScholarshipIntelRecord: (id: string, patch: Partial<ScholarshipIntelRecord>) => Promise<void>;
-  removeScholarshipIntel: (id: string) => Promise<void>;
-  createScholarshipFromIntel: (intelId: string) => Promise<Scholarship | null>;
-  applyIntelUpdateToScholarship: (intelId: string) => Promise<Scholarship | null>;
-
-  runDipaCareerIntelScan: () => Promise<{ addedCount: number; totalScanned: number; quotaReached?: boolean; noNewItems?: boolean }>;
-  updateCareerIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
-  updateCareerIntelRecord: (id: string, patch: Partial<CareerIntelRecord>) => Promise<void>;
-  removeCareerIntel: (id: string) => Promise<void>;
-  createCareerFromIntel: (intelId: string) => Promise<Career | null>;
-  applyIntelUpdateToCareer: (intelId: string) => Promise<Career | null>;
-
-  runDipaOpportunityScan: () => Promise<{ added: OpportunityIntelRecord[]; totalScanned: number; quotaReached?: boolean; noNewItems?: boolean }>;
-  updateOpportunityIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
-  updateOpportunityIntelRecord: (id: string, patch: Partial<OpportunityIntelRecord>) => Promise<void>;
-  removeOpportunityIntel: (id: string) => Promise<void>;
-  publishOpportunityIntel: (intelId: string) => Promise<Opportunity | null>;
-  createOpportunityFromIntel: (intelId: string) => Promise<Opportunity | null>;
-  applyIntelUpdateToOpportunity: (intelId: string) => Promise<Opportunity | null>;
-  addOpportunity: (o: Opportunity) => Promise<void>;
-  updateOpportunity: (id: string, patch: Partial<Opportunity>) => Promise<void>;
-  deleteOpportunity: (id: string) => Promise<void>;
-
   runDipaInstitutionScan: () => Promise<{ addedCount: number; totalScanned: number; quotaReached?: boolean; noNewItems?: boolean }>;
   updateInstitutionIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
   updateInstitutionIntelRecord: (id: string, patch: Partial<InstitutionIntelRecord>) => Promise<void>;
@@ -1226,12 +932,6 @@ interface State {
 
   saveBook: (b: Book) => Promise<void>;
   removeBook: (id: string) => Promise<void>;
-  saveCareer: (c: Career) => Promise<void>;
-  removeCareer: (id: string) => Promise<void>;
-  saveOpportunity: (o: Opportunity) => Promise<void>;
-  removeOpportunity: (id: string) => Promise<void>;
-  saveScholarship: (s: Scholarship) => Promise<void>;
-  removeScholarship: (id: string) => Promise<void>;
   saveInstitution: (i: Institution) => Promise<void>;
   removeInstitution: (id: string) => Promise<void>;
   saveAnnouncement: (a: Announcement) => Promise<void>;
@@ -1452,27 +1152,10 @@ export const useApp = create<State>()((set, get) => ({
   currentUserId: readLastUserId(),
   notifications: [],
   books: mergeByDocId(INITIAL_BOOKS, readLocalBooks(), cachedBoot.books ?? []).filter((x) => x?.id && !readDeletedIds().has(x.id)),
-  careers: mergeByDocId(readLocalCareers(), cachedBoot.careers ?? []).filter((x) => x?.id && !readDeletedIds().has(x.id)),
-  opportunities: mergeByDocId(readLocalOpportunities(), cachedBoot.opportunities ?? [])
-    .filter((x) => x?.id && !readDeletedIds().has(x.id))
-    .map((opp) => {
-      if (opp.deadline && isDeadlinePassed(opp.deadline)) {
-        return { ...opp, published: false, status: "expired" as const };
-      }
-      return opp;
-    }),
-  scholarships: mergeByDocId(readLocalScholarships(), cachedBoot.scholarships ?? [])
-    .filter((x) => x?.id && !readDeletedIds().has(x.id))
-    .map((schol) => {
-      if (schol.closingAt && isDeadlinePassed(schol.closingAt)) {
-        return { ...schol, published: false };
-      }
-      return schol;
-    }),
   institutions: mergeByDocId(INITIAL_INSTITUTIONS, readLocalInstitutions(), cachedBoot.institutions ?? []).filter((x) => x?.id && !readDeletedIds().has(x.id)),
-  scholarshipIntel: (cachedBoot.scholarshipIntel ?? INITIAL_SCHOLARSHIP_INTEL).filter((x) => x?.id && !readDeletedIds().has(x.id)),
-  careerIntel: (cachedBoot.careerIntel ?? INITIAL_CAREER_INTEL).filter((x) => x?.id && !readDeletedIds().has(x.id)),
-  opportunityIntel: (cachedBoot.opportunityIntel ?? INITIAL_OPPORTUNITY_INTEL).filter((x) => x?.id && !readDeletedIds().has(x.id)),
+  scholarshipIntel: [],
+  careerIntel: [],
+  opportunityIntel: [],
   institutionIntel: (cachedBoot.institutionIntel ?? INITIAL_INSTITUTION_INTEL).filter((x) => x?.id && !readDeletedIds().has(x.id)),
   announcements: (cachedBoot.announcements ?? []).filter((x) => x?.id && !readDeletedIds().has(x.id)),
   audit: [],
@@ -1699,19 +1382,13 @@ export const useApp = create<State>()((set, get) => ({
         const [
           appwriteSettingsRes,
           appwriteBooksRes,
-          appwriteCareersRes,
-          appwriteOppsRes,
-          appwriteScholsRes,
           appwriteInstsRes,
           appwriteAnnsRes,
           appwriteProfilesRes,
         ] = await Promise.all([
           appwrite.listDocuments("platform_settings", [Query.limit(1)]).catch((error) => ({ documents: [], error })),
           appwrite.listDocuments("books", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
-          appwrite.listDocuments("careers", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
-          appwrite.listDocuments("opportunities", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
-          appwrite.listDocuments("scholarships", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
-          appwrite.listDocuments("institutions", [Query.orderDesc("$createdAt"), Query.limit(5000)]).then((res: any) => res?.documents?.length ? res : appwrite.listDocuments("schools", [Query.orderDesc("$createdAt"), Query.limit(5000)])).catch((error) => ({ documents: [], error })),
+          appwrite.listDocuments("institutions", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
           appwrite.listDocuments("announcements", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
           appwrite.listDocuments("profiles", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
         ]);
@@ -1764,36 +1441,13 @@ export const useApp = create<State>()((set, get) => ({
 
         const deletedIds = readDeletedIds();
         const localBooks = readLocalBooks();
-        const localCareers = readLocalCareers();
-        const localOpps = readLocalOpportunities();
-        const localSchols = readLocalScholarships();
         const localInsts = readLocalInstitutions();
 
         const apBooksMapped = apDocsMapped(booksReadResult, toBook, prev.books);
-        const apCareersMapped = apDocsMapped(appwriteCareersRes, toCareer, prev.careers);
-        const apOppsMapped = apDocsMapped(appwriteOppsRes, toOpportunity, prev.opportunities);
-        const apScholsMapped = apDocsMapped(appwriteScholsRes, toScholarship, prev.scholarships);
         const apInstsMapped = apDocsMapped(appwriteInstsRes, toSchool, prev.institutions);
 
         const mergedBooks = (booksReadResult?.error ? prev.books : mergeByDocId(apBooksMapped, localBooks)).filter((item) => item?.id && !deletedIds.has(item.id));
-        const mergedCareers = (appwriteCareersRes?.error ? prev.careers : mergeByDocId(apCareersMapped, localCareers)).filter((item) => item?.id && !deletedIds.has(item.id));
-        const rawOpps = (appwriteOppsRes?.error ? prev.opportunities : mergeByDocId(apOppsMapped, localOpps)).filter((item) => item?.id && !deletedIds.has(item.id));
-        const rawSchols = (appwriteScholsRes?.error ? prev.scholarships : mergeByDocId(apScholsMapped, localSchols)).filter((item) => item?.id && !deletedIds.has(item.id));
 
-        // Automatically unpublish expired opportunities and scholarships
-        const mergedOpps = rawOpps.map((opp) => {
-          if (opp.deadline && isDeadlinePassed(opp.deadline)) {
-            return { ...opp, published: false, status: "expired" as const };
-          }
-          return opp;
-        });
-
-        const mergedSchols = rawSchols.map((schol) => {
-          if (schol.closingAt && isDeadlinePassed(schol.closingAt)) {
-            return { ...schol, published: false };
-          }
-          return schol;
-        });
         // Seed data first so it can never overwrite an admin's saved edits (the old order made edits revert).
         const mergedInsts = (appwriteInstsRes?.error ? prev.institutions : mergeByDocId(INITIAL_INSTITUTIONS, apInstsMapped, localInsts)).filter((item) => item?.id && !deletedIds.has(item.id));
         const apUsersMapped = apDocsMapped(appwriteProfilesRes, toUser, prev.users);
@@ -1825,9 +1479,9 @@ export const useApp = create<State>()((set, get) => ({
             ...prefs,
           }, prev.settings),
           books: stable(mergedBooks, prev.books),
-          careers: stable(mergedCareers, prev.careers),
-          opportunities: stable(mergedOpps, prev.opportunities),
-          scholarships: stable(mergedSchols, prev.scholarships),
+          careers: [],
+          opportunities: [],
+          scholarships: [],
           institutions: stable(mergedInsts, prev.institutions),
           users: stable(mergedUsersList, prev.users),
         });
@@ -2816,314 +2470,8 @@ export const useApp = create<State>()((set, get) => ({
     writeCache({ ...readCache(), books: nextBooks });
     await purgeRecord("books", "book", id);
   },
-  saveCareer: async (c) => {
-    unrecordDeletedId(c.id);
-    saveLocalCareer(c);
-    const current = get().careers;
-    const exists = current.some((x) => x.id === c.id);
-    const nextCareers = exists
-      ? current.map((x) => (x.id === c.id ? c : x))
-      : [c, ...current];
-    set({ careers: nextCareers });
-    writeCache({ ...readCache(), careers: nextCareers });
-    try {
-      await persistRecord("careers", "career", c.id, fromCareer(c));
-    } catch (e: any) {
-      console.warn("Remote career persist notice:", e?.message || String(e));
-    }
-  },
-  removeCareer: async (id) => {
-    recordDeletedId(id);
-    removeLocalCareer(id);
-    const nextCareers = get().careers.filter((x) => x.id !== id);
-    set({ careers: nextCareers });
-    writeCache({ ...readCache(), careers: nextCareers });
-    await purgeRecord("careers", "career", id);
-  },
-  saveOpportunity: async (o) => {
-    unrecordDeletedId(o.id);
-    saveLocalOpportunity(o);
-    const opps = get().opportunities;
-    const exists = opps.some((item) => item.id === o.id);
-    const nextOpps = exists
-      ? opps.map((item) => (item.id === o.id ? o : item))
-      : [o, ...opps];
-    set({ opportunities: nextOpps });
-    writeCache({ ...readCache(), opportunities: nextOpps });
-    try {
-      await persistRecord("opportunities", "opportunity", o.id, fromOpportunity(o));
-    } catch (e: any) {
-      console.warn("Remote opportunity persist notice:", e?.message || String(e));
-    }
-  },
-  removeOpportunity: async (id) => {
-    recordDeletedId(id);
-    removeLocalOpportunity(id);
-    const nextOpps = get().opportunities.filter((x) => x.id !== id);
-    set({ opportunities: nextOpps });
-    writeCache({ ...readCache(), opportunities: nextOpps });
-    await purgeRecord("opportunities", "opportunity", id);
-  },
-  addOpportunity: async (o) => {
-    await get().saveOpportunity(o);
-  },
-  updateOpportunity: async (id, patch) => {
-    const existing = get().opportunities.find((x) => x.id === id);
-    if (!existing) return;
-    const updated = { ...existing, ...patch, updatedAt: new Date().toISOString() };
-    await get().saveOpportunity(updated);
-  },
-  deleteOpportunity: async (id) => {
-    await get().removeOpportunity(id);
-  },
-  saveScholarship: async (s) => {
-    unrecordDeletedId(s.id);
-    saveLocalScholarship(s);
-    const current = get().scholarships;
-    const exists = current.some((x) => x.id === s.id);
-    const nextSchols = exists
-      ? current.map((x) => (x.id === s.id ? s : x))
-      : [s, ...current];
-    set({ scholarships: nextSchols });
-    writeCache({ ...readCache(), scholarships: nextSchols });
-    try {
-      await persistRecord("scholarships", "scholarship", s.id, fromScholarship(s));
-    } catch (e: any) {
-      console.warn("Remote scholarship persist notice:", e?.message || String(e));
-    }
-  },
-  removeScholarship: async (id) => {
-    recordDeletedId(id);
-    removeLocalScholarship(id);
-    const nextSchols = get().scholarships.filter((x) => x.id !== id);
-    set({ scholarships: nextSchols });
-    writeCache({ ...readCache(), scholarships: nextSchols });
-    await purgeRecord("scholarships", "scholarship", id);
-  },
-
-  /* ------------------------ Scholarship Intel ------------------------ */
-  runDipaIntelScan: async () => {
-    const remainingQuota = computeRemainingWeeklyQuota(get(), "scholarships");
-    if (remainingQuota <= 0) {
-      return { addedCount: 0, totalScanned: 0, quotaReached: true, noNewItems: false };
-    }
-    const { scholarships, scholarshipIntel } = get();
-    const suppressedSignatures = getSuppressedSignatures(scholarships, scholarshipIntel);
-    const result = await dipaScholarshipIntelService.runDipaDetection(scholarships, scholarshipIntel, remainingQuota, suppressedSignatures);
-
-    if (result.added.length > 0) {
-      result.added.forEach((rec) => {
-        recordDipaLedgerAction("scholarships", "DISCOVERED", rec.scholarshipTitle);
-      });
-      const nextIntel = [...result.added, ...scholarshipIntel];
-      set({ scholarshipIntel: nextIntel });
-      writeCache({ ...readCache(), scholarshipIntel: nextIntel });
-    }
-    return {
-      addedCount: result.added.length,
-      totalScanned: result.totalScanned,
-      quotaReached: false,
-      noNewItems: result.noNewItems,
-    };
-  },
-
-  updateScholarshipIntelStatus: async (id, status, reviewNotes) => {
-    const nextIntel = get().scholarshipIntel.map((item) => {
-      if (item.id === id) {
-        return {
-          ...item,
-          status,
-          reviewNotes: reviewNotes !== undefined ? reviewNotes : item.reviewNotes,
-          lastVerifiedDate: new Date().toISOString(),
-        };
-      }
-      return item;
-    });
-    set({ scholarshipIntel: nextIntel });
-    writeCache({ ...readCache(), scholarshipIntel: nextIntel });
-  },
-
-  updateScholarshipIntelRecord: async (id, patch) => {
-    const nextIntel = get().scholarshipIntel.map((item) => {
-      if (item.id === id) {
-        return {
-          ...item,
-          ...patch,
-          lastVerifiedDate: new Date().toISOString(),
-        };
-      }
-      return item;
-    });
-    set({ scholarshipIntel: nextIntel });
-    writeCache({ ...readCache(), scholarshipIntel: nextIntel });
-  },
-
-  removeScholarshipIntel: async (id) => {
-    recordDeletedId(id);
-    const nextIntel = get().scholarshipIntel.filter((item) => item.id !== id);
-    set({ scholarshipIntel: nextIntel });
-    writeCache({ ...readCache(), scholarshipIntel: nextIntel });
-  },
-
-  createScholarshipFromIntel: async (intelId) => {
-    const intel = get().scholarshipIntel.find((x) => x.id === intelId);
-    if (!intel) return null;
-    recordDeletedId(intelId);
-    const newSchol = dipaScholarshipIntelService.createScholarshipFromIntelRecord(intel);
-    await get().saveScholarship(newSchol);
-    recordDipaLedgerAction("scholarships", "PUBLISHED", intel.scholarshipTitle);
-    // Drop published record from active discovery queue
-    const nextIntel = get().scholarshipIntel.filter((x) => x.id !== intelId);
-    set({ scholarshipIntel: nextIntel });
-    writeCache({ ...readCache(), scholarshipIntel: nextIntel });
-    return newSchol;
-  },
-
-  applyIntelUpdateToScholarship: async (intelId) => {
-    const intel = get().scholarshipIntel.find((x) => x.id === intelId);
-    if (!intel || !intel.existingScholarshipId) return null;
-    recordDeletedId(intelId);
-    const existingSchol = get().scholarships.find((s) => s.id === intel.existingScholarshipId);
-    if (!existingSchol) return null;
-    const updatedSchol = dipaScholarshipIntelService.applyIntelUpdateToScholarship(intel, existingSchol);
-    await get().saveScholarship(updatedSchol);
-    recordDipaLedgerAction("scholarships", "PUBLISHED", intel.scholarshipTitle);
-    // Drop published record from active discovery queue
-    const nextIntel = get().scholarshipIntel.filter((x) => x.id !== intelId);
-    set({ scholarshipIntel: nextIntel });
-    writeCache({ ...readCache(), scholarshipIntel: nextIntel });
-    return updatedSchol;
-  },
-
-  /* -------------------------- Career Intel -------------------------- */
-  runDipaCareerIntelScan: async () => {
-    const remainingQuota = computeRemainingWeeklyQuota(get(), "careers");
-    if (remainingQuota <= 0) {
-      return { addedCount: 0, totalScanned: 0, quotaReached: true, noNewItems: false };
-    }
-    const { careers, careerIntel } = get();
-    const suppressedSignatures = getSuppressedSignatures(careers, careerIntel);
-    const result = await dipaCareerIntelService.runDipaDetection(careers, careerIntel, remainingQuota, suppressedSignatures);
-
-    if (result.added.length > 0) {
-      result.added.forEach((rec) => {
-        recordDipaLedgerAction("careers", "DISCOVERED", rec.careerTitle);
-      });
-      const nextIntel = [...result.added, ...careerIntel];
-      set({ careerIntel: nextIntel });
-      writeCache({ ...readCache(), careerIntel: nextIntel });
-    }
-    return {
-      addedCount: result.added.length,
-      totalScanned: result.totalScanned,
-      quotaReached: false,
-      noNewItems: result.noNewItems,
-    };
-  },
-
-  updateCareerIntelStatus: async (id, status, reviewNotes) => {
-    const nextIntel = get().careerIntel.map((item) => {
-      if (item.id === id) {
-        return {
-          ...item,
-          status,
-          reviewNotes: reviewNotes !== undefined ? reviewNotes : item.reviewNotes,
-          lastVerifiedDate: new Date().toISOString(),
-        };
-      }
-      return item;
-    });
-    set({ careerIntel: nextIntel });
-    writeCache({ ...readCache(), careerIntel: nextIntel });
-  },
-
-  updateCareerIntelRecord: async (id, patch) => {
-    const nextIntel = get().careerIntel.map((item) => {
-      if (item.id === id) {
-        return {
-          ...item,
-          ...patch,
-          lastVerifiedDate: new Date().toISOString(),
-        };
-      }
-      return item;
-    });
-    set({ careerIntel: nextIntel });
-    writeCache({ ...readCache(), careerIntel: nextIntel });
-  },
-
-  removeCareerIntel: async (id) => {
-    recordDeletedId(id);
-    await purgeRecord("careerIntel", "careerIntel", id);
-    const nextIntel = get().careerIntel.filter((item) => item.id !== id);
-    set({ careerIntel: nextIntel });
-    writeCache({ ...readCache(), careerIntel: nextIntel });
-  },
-
-  createCareerFromIntel: async (intelId) => {
-    const intel = get().careerIntel.find((x) => x.id === intelId);
-    if (!intel) return null;
-    recordDeletedId(intelId);
-    const newCareer = dipaCareerIntelService.createCareerFromIntelRecord(intel);
-    await get().saveCareer(newCareer);
-    recordDipaLedgerAction("careers", "PUBLISHED", intel.careerTitle);
-    // Drop published record from active discovery queue
-    const nextIntel = get().careerIntel.filter((x) => x.id !== intelId);
-    set({ careerIntel: nextIntel });
-    writeCache({ ...readCache(), careerIntel: nextIntel });
-    return newCareer;
-  },
-
-  applyIntelUpdateToCareer: async (intelId) => {
-    const intel = get().careerIntel.find((x) => x.id === intelId);
-    if (!intel || !intel.existingCareerId) return null;
-    recordDeletedId(intelId);
-    const existing = get().careers.find((c) => c.id === intel.existingCareerId);
-    if (!existing) return null;
-    const updated = dipaCareerIntelService.applyIntelUpdateToCareer(intel, existing);
-    await get().saveCareer(updated);
-    recordDipaLedgerAction("careers", "PUBLISHED", intel.careerTitle);
-    // Drop published record from active discovery queue
-    const nextIntel = get().careerIntel.filter((x) => x.id !== intelId);
-    set({ careerIntel: nextIntel });
-    writeCache({ ...readCache(), careerIntel: nextIntel });
-    return updated;
-  },
-
-  /* ------------------------ Opportunity Intel ------------------------ */
-  runDipaOpportunityScan: async () => {
-    const remainingQuota = computeRemainingWeeklyQuota(get(), "opportunities");
-    if (remainingQuota <= 0) {
-      return { added: [], totalScanned: 0, quotaReached: true, noNewItems: false };
-    }
-    const { opportunities, opportunityIntel } = get();
-    const suppressedSignatures = getSuppressedSignatures(opportunities, opportunityIntel);
-    const result = await dipaOpportunityIntelService.runDipaDetection(opportunities, opportunityIntel, remainingQuota, suppressedSignatures);
-
-    if (result.added.length > 0) {
-      result.added.forEach((rec) => {
-        recordDipaLedgerAction("opportunities", "DISCOVERED", rec.opportunityName);
-      });
-      const nextIntel = [...result.added, ...opportunityIntel];
-      set({ opportunityIntel: nextIntel });
-      writeCache({ ...readCache(), opportunityIntel: nextIntel });
-    }
-    return {
-      added: result.added,
-      totalScanned: result.totalScanned,
-      quotaReached: false,
-      noNewItems: result.noNewItems,
-    };
-  },
-
   runUnifiedDipaScan: async () => {
     let totalAdded = 0;
-    const scholRes = await get().runDipaIntelScan();
-    totalAdded += scholRes.addedCount;
-    const careerRes = await get().runDipaCareerIntelScan();
-    totalAdded += careerRes.addedCount;
-    const oppRes = await get().runDipaOpportunityScan();
-    totalAdded += oppRes.added.length;
     const instRes = await get().runDipaInstitutionScan();
     totalAdded += instRes.addedCount;
 
@@ -3153,11 +2501,7 @@ export const useApp = create<State>()((set, get) => ({
     const nextInsts = get().institutions.filter((x) => x.id !== id);
     set({ institutions: nextInsts });
     writeCache({ ...readCache(), institutions: nextInsts });
-    try {
-      await purgeRecord("institutions", "school", id);
-    } catch {
-      await purgeRecord("schools", "school", id).catch(() => {});
-    }
+    await purgeRecord("institutions", "school", id);
   },
 
   /* ------------------------ Institution Intel ------------------------ */
@@ -3273,78 +2617,6 @@ export const useApp = create<State>()((set, get) => ({
     return updated;
   },
 
-  updateOpportunityIntelStatus: async (id, status, reviewNotes) => {
-    const nextIntel = get().opportunityIntel.map((item) => {
-      if (item.id === id) {
-        return {
-          ...item,
-          status,
-          reviewNotes: reviewNotes !== undefined ? reviewNotes : item.reviewNotes,
-          lastVerifiedDate: new Date().toISOString(),
-        };
-      }
-      return item;
-    });
-    set({ opportunityIntel: nextIntel });
-    writeCache({ ...readCache(), opportunityIntel: nextIntel });
-  },
-
-  updateOpportunityIntelRecord: async (id, patch) => {
-    const nextIntel = get().opportunityIntel.map((item) => {
-      if (item.id === id) {
-        return {
-          ...item,
-          ...patch,
-          lastVerifiedDate: new Date().toISOString(),
-        };
-      }
-      return item;
-    });
-    set({ opportunityIntel: nextIntel });
-    writeCache({ ...readCache(), opportunityIntel: nextIntel });
-  },
-
-  removeOpportunityIntel: async (id) => {
-    recordDeletedId(id);
-    const nextIntel = get().opportunityIntel.filter((item) => item.id !== id);
-    set({ opportunityIntel: nextIntel });
-    writeCache({ ...readCache(), opportunityIntel: nextIntel });
-  },
-
-  publishOpportunityIntel: async (intelId) => {
-    const intel = get().opportunityIntel.find((x) => x.id === intelId);
-    if (!intel) return null;
-    recordDeletedId(intelId);
-    let publishedOpp: Opportunity | null = null;
-    if (intel.existingOpportunityId) {
-      const existing = get().opportunities.find((o) => o.id === intel.existingOpportunityId);
-      if (existing) {
-        publishedOpp = dipaOpportunityIntelService.applyIntelUpdateToOpportunity(intel, existing);
-      } else {
-        publishedOpp = dipaOpportunityIntelService.createOpportunityFromIntelRecord(intel);
-      }
-    } else {
-      publishedOpp = dipaOpportunityIntelService.createOpportunityFromIntelRecord(intel);
-    }
-
-    if (publishedOpp) {
-      await get().saveOpportunity(publishedOpp);
-      recordDipaLedgerAction("opportunities", "PUBLISHED", intel.opportunityName);
-      // Drop published record from active discovery queue
-      const nextIntel = get().opportunityIntel.filter((x) => x.id !== intelId);
-      set({ opportunityIntel: nextIntel });
-      writeCache({ ...readCache(), opportunityIntel: nextIntel });
-    }
-    return publishedOpp;
-  },
-
-  createOpportunityFromIntel: async (intelId) => {
-    return get().publishOpportunityIntel(intelId);
-  },
-
-  applyIntelUpdateToOpportunity: async (intelId) => {
-    return get().publishOpportunityIntel(intelId);
-  },
   saveAnnouncement: async (a) => {
     const current = get().announcements;
     const exists = current.some((x) => x.id === a.id);
