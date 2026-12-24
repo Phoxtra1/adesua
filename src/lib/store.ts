@@ -41,7 +41,6 @@ import { computeRemainingWeeklyQuota, recordDipaLedgerAction, getSuppressedSigna
 import { detectLanguage, type LangCode } from "./i18n";
 import { generateAdesuaId, generateRecoveryId, isValidPin, normalizeAdesuaId, normalizeRecoveryCode, hashPinSync } from "./id-generator";
 import { queueOfflineSubmission } from "./offlineSync";
-import { isDeadlinePassed } from "./scholarshipUtils";
 
 export const uid = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
@@ -148,15 +147,6 @@ async function persistRecord(collection: string, entity: string, id: string, row
   } catch (e: any) {
     lastErr = e instanceof Error ? e : new Error(String(e?.message || e));
     console.warn(`Appwrite edge upsert notice for ${collection}/${id}:`, e?.message || String(e));
-  }
-
-  if (!saved && collection === "institutions") {
-    try {
-      await appwriteUpsertDocument("schools", id, doc);
-      saved = true;
-    } catch (e: any) {
-      console.warn(`Appwrite edge upsert fallback notice for schools/${id}:`, e?.message || String(e));
-    }
   }
 
   if (!saved) {
