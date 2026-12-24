@@ -56,7 +56,7 @@ export function CompetencyHeatmap() {
   useEffect(() => {
     const unsubscribe = appwrite.client.subscribe(
       `databases.${appwrite.databaseId}.collections.activity_submissions.documents`,
-      () => void refreshAdmin()
+      () => void refreshAdmin().catch(() => {})
     );
     return () => {
       unsubscribe();

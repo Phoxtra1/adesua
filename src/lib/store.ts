@@ -1392,7 +1392,6 @@ export const useApp = create<State>()((set, get) => ({
 
         const prefs = readPrefs();
         const s = (appwriteSettingsRes?.documents?.[0] as any) ?? null;
-        const isEditingAdmin = typeof window !== "undefined" && window.location?.pathname?.startsWith("/admin");
         const prev = get();
 
         const apDocsMapped = <T extends { id: string }>(
@@ -1482,9 +1481,6 @@ export const useApp = create<State>()((set, get) => ({
             announcements: stable(mergedAnns, prev.announcements),
             metrics: prev.metrics ?? null,
           });
-          if (isEditingAdmin) {
-            await get().refreshAdmin().catch(() => {});
-          }
           return;
         }
 
@@ -1567,6 +1563,18 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   refreshAdmin: async () => {
+    // The console can be opened directly, but its private data needs a live
+    // Cloud session and role. Never infer permission from a URL or device cache.
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError || !sessionData.session) {
+      set({ isAdmin: false });
+      throw new Error("Sign in with your administrator account to load user records. Your device copy is retained.");
+    }
+    const { data: role, error: roleError } = await supabase.rpc("is_admin");
+    if (roleError || role !== true) {
+      set({ isAdmin: false });
+      throw new Error("An administrator account is required to load user records. Your device copy is retained.");
+    }
     try {
       const snapNow = get();
       const [profilesRes, booksRes, annsRes, notifsRes] = await Promise.all([

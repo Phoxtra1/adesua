@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { useApp } from "@/lib/store";
 import { appwrite } from "@/lib/appwrite";
 import { callAdminFn } from "@/lib/edgeFn";
+import { supabase } from "@/integrations/supabase/client";
 import { setSimulatedPlan, getSimulatedPlan } from "@/hooks/useLiveSubscription";
 
 vi.mock("@/lib/edgeFn", () => ({
@@ -88,6 +89,33 @@ describe("Published Content Stability & Test Mode Tests", () => {
 
     // Verify testMode remains true
     expect(useApp.getState().settings.testMode).toBe(true);
+  });
+
+  it("does not request private user records without a Cloud session", async () => {
+    vi.mocked(callAdminFn).mockClear();
+    vi.spyOn(supabase.auth, "getSession").mockResolvedValue({ data: { session: null }, error: null });
+    useApp.setState({ isAdmin: true }); // A cached flag is not permission.
+    await expect(useApp.getState().refreshAdmin()).rejects.toThrow("Sign in with your administrator account");
+    expect(callAdminFn).not.toHaveBeenCalled();
+    expect(useApp.getState().isAdmin).toBe(false);
+  });
+
+  it("does not request private user records for a non-administrator session", async () => {
+    vi.mocked(callAdminFn).mockClear();
+    vi.spyOn(supabase.auth, "getSession").mockResolvedValue({ data: { session: { user: { id: "learner" } } }, error: null } as any);
+    vi.spyOn(supabase, "rpc").mockResolvedValue({ data: false, error: null } as any);
+    await expect(useApp.getState().refreshAdmin()).rejects.toThrow("An administrator account is required");
+    expect(callAdminFn).not.toHaveBeenCalled();
+  });
+
+  it("loads private user records for a validated administrator session", async () => {
+    vi.mocked(callAdminFn).mockClear();
+    vi.spyOn(supabase.auth, "getSession").mockResolvedValue({ data: { session: { user: { id: "admin" } } }, error: null } as any);
+    vi.spyOn(supabase, "rpc").mockResolvedValue({ data: true, error: null } as any);
+    vi.mocked(callAdminFn).mockResolvedValue({ documents: [] });
+    vi.spyOn(appwrite, "listDocuments").mockResolvedValue({ documents: [] } as any);
+    await useApp.getState().refreshAdmin();
+    expect(callAdminFn).toHaveBeenCalledWith("appwrite-admin", { action: "list_users" });
   });
 
   it("handles simulated plan storage correctly", () => {
