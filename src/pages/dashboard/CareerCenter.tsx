@@ -9,7 +9,7 @@ type Opportunity = { name: string; programme?: string; details?: string; deadlin
 type CareerResult = {
   title: string; overview: string; roles: string[]; education: string[];
   institutions: Opportunity[]; scholarships: Opportunity[]; training: Opportunity[];
-  duration: string; income: string; risks: string[]; ethics: string[];
+  duration: string; income: string; benefits: string[]; jurisdiction: string[]; risks: string[]; ethics: string[];
 };
 type SearchResponse = { result: CareerResult; sources: {uri: string; title?: string}[]; level?: string };
 const sections = ["Overview", "Education", "Opportunities", "Professional practice"] as const;
@@ -71,8 +71,8 @@ export default function CareerCenter() {
       <h2 className="text-2xl font-semibold">{f.title}</h2>
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Career information">{sections.map(t=><button key={t} role="tab" aria-selected={tab===t} className={`rounded-full border px-3 py-2 text-sm ${tab===t?"bg-primary text-primary-foreground":""}`} onClick={()=>setTab(t)}>{t}</button>)}</div>
       <div role="tabpanel" className="space-y-3">
-        {tab==="Overview" && <><p>{f.overview}</p><h3 className="font-semibold">Career directions</h3><Points items={f.roles}/><h3 className="font-semibold">Duration</h3><p>{f.duration}</p><h3 className="font-semibold">Estimated annual income</h3><p>{f.income}</p></>}
-        {tab==="Education" && <><h3 className="font-semibold">Education pathways</h3><Points items={f.education}/><h3 className="font-semibold">Relevant institutions</h3><Opportunities items={f.institutions}/></>}
+        {tab==="Overview" && <><p>{f.overview}</p><h3 className="font-semibold">Career directions</h3><Points items={f.roles}/><h3 className="font-semibold">Benefits and career prospects</h3><Points items={f.benefits}/><h3 className="font-semibold">Duration</h3><p>{f.duration}</p><h3 className="font-semibold">Estimated annual income</h3><p>{f.income}</p></>}
+        {tab==="Education" && <><h3 className="font-semibold">Education pathways</h3><Points items={f.education}/><h3 className="font-semibold">Jurisdiction and professional requirements</h3><Points items={f.jurisdiction}/><h3 className="font-semibold">Relevant institutions</h3><Opportunities items={f.institutions}/></>}
         {tab==="Opportunities" && <><h3 className="font-semibold">Scholarships</h3><Opportunities items={f.scholarships}/><h3 className="font-semibold">Training and apprenticeships</h3><Opportunities items={f.training}/></>}
         {tab==="Professional practice" && <><h3 className="font-semibold">Risks and challenges</h3><Points items={f.risks}/><h3 className="font-semibold">Ethics and code of conduct</h3><Points items={f.ethics}/></>}
       </div>
