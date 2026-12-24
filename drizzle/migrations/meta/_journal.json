@@ -15,6 +15,13 @@
       "when": 1794546969852,
       "tag": "0001_account_request_rate_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798135144549,
+      "tag": "0002_restrict_feedback_and_file_reads",
+      "breakpoints": true
     }
   ]
 }
