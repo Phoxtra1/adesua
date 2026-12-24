@@ -1,7 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 
-export const cloudCollections = new Set(['profiles', 'notifications', 'platform_settings', 'verification_docs']);
-const table = (collection: string) => collection as 'profiles' | 'notifications' | 'platform_settings' | 'verification_docs';
+export const cloudCollections = new Set(['profiles', 'notifications', 'platform_settings', 'verification_docs', 'books']);
+const table = (collection: string) => collection as 'profiles' | 'notifications' | 'platform_settings' | 'verification_docs' | 'books';
 export function cloudDocument(row: Record<string, any>) {
   const out: Record<string, any> = { ...row, $id: String(row.id), $createdAt: row.created_at, $updatedAt: row.updated_at };
   if (row.response !== undefined) out.response_json = JSON.stringify(row.response);

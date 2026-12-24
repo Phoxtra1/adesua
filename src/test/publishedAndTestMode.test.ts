@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { useApp } from "@/lib/store";
 import { appwrite } from "@/lib/appwrite";
+import { callAdminFn } from "@/lib/edgeFn";
 import { setSimulatedPlan, getSimulatedPlan } from "@/hooks/useLiveSubscription";
 
 vi.mock("@/lib/edgeFn", () => ({
@@ -63,6 +64,18 @@ describe("Published Content Stability & Test Mode Tests", () => {
     // A successful Appwrite response is authoritative, even when it is empty.
     const currentBooks = useApp.getState().books;
     expect(currentBooks.some((b) => b.id === "book-101")).toBe(false);
+  });
+
+  it("does not request administrator access for an empty public book catalog", async () => {
+    vi.mocked(callAdminFn).mockClear();
+    vi.spyOn(appwrite, "listDocuments").mockResolvedValue({ documents: [], total: 0, error: null } as any);
+
+    await useApp.getState().refresh();
+
+    expect(callAdminFn).not.toHaveBeenCalledWith(
+      "appwrite-admin",
+      expect.objectContaining({ action: "list_documents", collection: "books" }),
+    );
   });
 
   it("persists testMode setting when configured locally", async () => {

@@ -1386,36 +1386,9 @@ export const useApp = create<State>()((set, get) => ({
           appwrite.listDocuments("profiles", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
         ]);
 
-        // Some self-hosted Appwrite projects reject public collection reads even
-        // when the privileged server bridge can read the same collection. Retry
-        // the catalog read through that bridge if the direct client returns no
-        // books, so a permissions mismatch cannot silently render an empty shelf.
-        let booksReadResult = appwriteBooksRes;
-        if (!appwriteBooksRes?.error && (appwriteBooksRes?.documents ?? []).length === 0) {
-          try {
-            const bridgeResult = await callAdminFn<{ documents?: Row[] }>("appwrite-admin", {
-              action: "list_documents",
-              collection: "books",
-            });
-            if (Array.isArray(bridgeResult?.documents) && bridgeResult.documents.length > 0) {
-              booksReadResult = { documents: bridgeResult.documents, error: undefined };
-            }
-          } catch (bridgeError) {
-            console.warn("Privileged book catalog fallback failed:", bridgeError);
-          }
-        } else if (appwriteBooksRes?.error) {
-          try {
-            const bridgeResult = await callAdminFn<{ documents?: Row[] }>("appwrite-admin", {
-              action: "list_documents",
-              collection: "books",
-            });
-            if (Array.isArray(bridgeResult?.documents)) {
-              booksReadResult = { documents: bridgeResult.documents, error: null } as any;
-            }
-          } catch (bridgeError) {
-            console.warn("Privileged book catalog fallback failed:", bridgeError);
-          }
-        }
+        // Book reads use the catalog's public/admin row access rules directly.
+        // An empty or failed public read must never become an administrator request.
+        const booksReadResult = appwriteBooksRes;
 
         const prefs = readPrefs();
         const s = (appwriteSettingsRes?.documents?.[0] as any) ?? null;
@@ -1630,20 +1603,7 @@ export const useApp = create<State>()((set, get) => ({
         return !Number.isNaN(created) && created >= weekAgo;
       }).length;
 
-      let booksReadDocs = booksRes.documents;
-      if (!booksReadDocs || booksRes.error || booksReadDocs.length === 0) {
-        try {
-          const bridgeResult = await callAdminFn<{ documents?: Row[] }>("appwrite-admin", {
-            action: "list_documents",
-            collection: "books",
-          });
-          if (Array.isArray(bridgeResult?.documents) && bridgeResult.documents.length > 0) {
-            booksReadDocs = bridgeResult.documents;
-          }
-        } catch (bridgeError) {
-          console.warn("Privileged book catalog admin fallback failed:", bridgeError);
-        }
-      }
+      const booksReadDocs = booksRes.documents;
 
       const resolvedBooks = booksReadDocs
         ? booksReadDocs.map(toBook).filter((b) => !deletedIds.has(b.id))
