@@ -36,9 +36,6 @@ import type {
   UserActivityLog,
 } from "./types";
 import { useDipaVoice } from "./useDipaVoice";
-import { dipaScholarshipIntelService, INITIAL_SCHOLARSHIP_INTEL } from "@/services/dipaScholarshipIntelService";
-import { dipaCareerIntelService, INITIAL_CAREER_INTEL } from "@/services/dipaCareerIntelService";
-import { dipaOpportunityIntelService, INITIAL_OPPORTUNITY_INTEL } from "@/services/dipaOpportunityIntelService";
 import { dipaInstitutionIntelService, INITIAL_INSTITUTION_INTEL, INITIAL_INSTITUTIONS } from "@/services/dipaInstitutionIntelService";
 import { computeRemainingWeeklyQuota, recordDipaLedgerAction, getSuppressedSignatures } from "@/services/dipaQuotaService";
 import { detectLanguage, type LangCode } from "./i18n";
@@ -541,120 +538,6 @@ export function removeLocalInstitution(id: string): void {
   } catch (e) { /* ignore */ }
 }
 
-export const LOCAL_CAREERS_KEY = "adesua_local_careers";
-
-export function readLocalCareers(): Career[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(LOCAL_CAREERS_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch (e) { /* ignore */ }
-  return [];
-}
-
-export function saveLocalCareer(c: Career): void {
-  if (typeof window === "undefined" || !c || !c.id) return;
-  try {
-    const list = readLocalCareers();
-    const existingIdx = list.findIndex((x) => x.id === c.id);
-    if (existingIdx >= 0) {
-      list[existingIdx] = c;
-    } else {
-      list.unshift(c);
-    }
-    localStorage.setItem(LOCAL_CAREERS_KEY, JSON.stringify(list));
-  } catch (e) {
-    console.warn("Failed to write career to local persistent store:", e);
-  }
-}
-
-export function removeLocalCareer(id: string): void {
-  if (typeof window === "undefined" || !id) return;
-  try {
-    const list = readLocalCareers().filter((x) => x.id !== id);
-    localStorage.setItem(LOCAL_CAREERS_KEY, JSON.stringify(list));
-  } catch (e) { /* ignore */ }
-}
-
-export const LOCAL_SCHOLARSHIPS_KEY = "adesua_local_scholarships";
-
-export function readLocalScholarships(): Scholarship[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(LOCAL_SCHOLARSHIPS_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch (e) { /* ignore */ }
-  return [];
-}
-
-export function saveLocalScholarship(s: Scholarship): void {
-  if (typeof window === "undefined" || !s || !s.id) return;
-  try {
-    const list = readLocalScholarships();
-    const existingIdx = list.findIndex((x) => x.id === s.id);
-    if (existingIdx >= 0) {
-      list[existingIdx] = s;
-    } else {
-      list.unshift(s);
-    }
-    localStorage.setItem(LOCAL_SCHOLARSHIPS_KEY, JSON.stringify(list));
-  } catch (e) {
-    console.warn("Failed to write scholarship to local persistent store:", e);
-  }
-}
-
-export function removeLocalScholarship(id: string): void {
-  if (typeof window === "undefined" || !id) return;
-  try {
-    const list = readLocalScholarships().filter((x) => x.id !== id);
-    localStorage.setItem(LOCAL_SCHOLARSHIPS_KEY, JSON.stringify(list));
-  } catch (e) { /* ignore */ }
-}
-
-export const LOCAL_OPPORTUNITIES_KEY = "adesua_local_opportunities";
-
-export function readLocalOpportunities(): Opportunity[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(LOCAL_OPPORTUNITIES_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch (e) { /* ignore */ }
-  return [];
-}
-
-export function saveLocalOpportunity(o: Opportunity): void {
-  if (typeof window === "undefined" || !o || !o.id) return;
-  try {
-    const list = readLocalOpportunities();
-    const existingIdx = list.findIndex((x) => x.id === o.id);
-    if (existingIdx >= 0) {
-      list[existingIdx] = o;
-    } else {
-      list.unshift(o);
-    }
-    localStorage.setItem(LOCAL_OPPORTUNITIES_KEY, JSON.stringify(list));
-  } catch (e) {
-    console.warn("Failed to write opportunity to local persistent store:", e);
-  }
-}
-
-export function removeLocalOpportunity(id: string): void {
-  if (typeof window === "undefined" || !id) return;
-  try {
-    const list = readLocalOpportunities().filter((x) => x.id !== id);
-    localStorage.setItem(LOCAL_OPPORTUNITIES_KEY, JSON.stringify(list));
-  } catch (e) { /* ignore */ }
-}
-
 /* ------------------------------ row mappers ------------------------------ */
 
 export function getPersistentUserPhoto(...keys: (string | undefined)[]): string | undefined {
@@ -851,158 +734,6 @@ function fromBook(b: Book): Row {
   return row;
 }
 
-function toCareer(r: Row): Career {
-  const docId = r.$id || r.id;
-  const createdAt = r.$createdAt || r.created_at || new Date().toISOString();
-  return {
-    id: docId,
-    name: r.name,
-    category: r.category ?? undefined,
-    focusPrograms: r.focus_programs ?? "",
-    cover: r.cover_url ?? undefined,
-    description: r.description ?? "",
-    income: r.income ?? "",
-    training: r.training ?? "",
-    apprenticeships: r.apprenticeships ?? "",
-    startingAfterJhs: r.starting_after_jhs ?? undefined,
-    partTime: r.part_time ?? "",
-    opportunities: r.opportunities ?? "",
-    benefits: r.benefits ?? "",
-    risks: r.risks ?? "",
-    challenges: r.challenges ?? "",
-    jurisdictions: r.jurisdictions ?? "",
-    published: r.published !== undefined ? !!r.published : true,
-    customThinkDeeper: r.custom_think_deeper ?? undefined,
-    createdAt: createdAt,
-  };
-}
-function fromCareer(c: Career): Row {
-  return {
-    id: c.id,
-    name: c.name,
-    category: c.category ?? null,
-    focus_programs: c.focusPrograms,
-    cover_url: c.cover ?? null,
-    cover: c.cover ?? null,
-    description: c.description,
-    income: c.income,
-    training: c.training,
-    apprenticeships: c.apprenticeships,
-    starting_after_jhs: c.startingAfterJhs ?? null,
-    part_time: c.partTime,
-    opportunities: c.opportunities,
-    benefits: c.benefits,
-    risks: c.risks,
-    challenges: c.challenges,
-    jurisdictions: c.jurisdictions,
-    published: c.published !== false,
-    custom_think_deeper: c.customThinkDeeper ?? null,
-  };
-}
-
-function toOpportunity(r: Row): Opportunity {
-  const docId = r.$id || r.id;
-  const createdAt = r.$createdAt || r.created_at || new Date().toISOString();
-  return {
-    id: docId,
-    name: r.name ?? r.opportunity_name ?? "",
-    provider: r.provider ?? r.organization ?? "",
-    category: r.category ?? "General Opportunity",
-    country: r.country ?? "Ghana",
-    location: r.location ?? "",
-    locationMode: r.location_mode ?? r.locationMode ?? "Remote",
-    description: r.description ?? "",
-    eligibility: r.eligibility ?? "",
-    requirements: r.requirements ?? "",
-    requiredSkills: r.required_skills ?? r.requiredSkills ?? "",
-    careerRelevance: r.career_relevance ?? r.careerRelevance ?? "",
-    funding: r.funding ?? "",
-    duration: r.duration ?? "",
-    deadline: r.deadline ?? r.application_deadline ?? "",
-    status: r.status ?? (r.published !== false ? "published" : "draft"),
-    published: r.published !== undefined ? !!r.published : true,
-    officialWebsite: r.official_website ?? r.website ?? "",
-    officialApplicationUrl: r.official_application_url ?? r.application_url ?? r.website ?? "",
-    contactEmail: r.contact_email ?? r.email ?? "",
-    contactPage: r.contact_page ?? "",
-    sourceUrl: r.source_url ?? "",
-    dateDiscovered: r.date_discovered ?? createdAt,
-    lastVerifiedDate: r.last_verified_date ?? r.updated_at ?? createdAt,
-    createdAt: createdAt,
-  };
-}
-function fromOpportunity(o: Opportunity): Row {
-  return {
-    id: o.id,
-    name: o.name,
-    provider: o.provider,
-    category: o.category,
-    country: o.country,
-    location: o.location,
-    cover_url: o.cover ?? null,
-    cover: o.cover ?? null,
-    location_mode: o.locationMode ?? "Remote",
-    description: o.description,
-    eligibility: o.eligibility,
-    requirements: o.requirements,
-    required_skills: o.requiredSkills ?? null,
-    career_relevance: o.careerRelevance ?? null,
-    funding: o.funding ?? null,
-    duration: o.duration ?? null,
-    deadline: o.deadline ?? null,
-    status: o.status,
-    published: o.published !== false,
-    official_website: o.officialWebsite ?? null,
-    official_application_url: o.officialApplicationUrl,
-    contact_email: o.contactEmail ?? null,
-    contact_page: o.contactPage ?? null,
-    source_url: o.sourceUrl ?? null,
-    date_discovered: o.dateDiscovered,
-    last_verified_date: o.lastVerifiedDate,
-  };
-}
-
-function toScholarship(r: Row): Scholarship {
-  const docId = r.$id || r.id;
-  const createdAt = r.$createdAt || r.created_at || new Date().toISOString();
-  return {
-    id: docId,
-    name: r.name,
-    location: r.location ?? "",
-    category: r.category ?? "",
-    eligibility: r.eligibility ?? "",
-    programsCovered: r.programs_covered ?? "",
-    website: r.website ?? "",
-    cover: r.cover_url ?? r.cover ?? undefined,
-    description: r.description ?? "",
-    duration: r.duration ?? "",
-    funding: r.funding,
-    published: r.published !== undefined ? !!r.published : true,
-    createdAt: createdAt,
-    openingAt: r.opening_at ?? undefined,
-    closingAt: r.closing_at ?? undefined,
-  };
-}
-function fromScholarship(s: Scholarship): Row {
-  return {
-    id: s.id,
-    name: s.name,
-    location: s.location,
-    category: s.category,
-    eligibility: s.eligibility,
-    programs_covered: s.programsCovered,
-    website: s.website,
-    cover_url: s.cover ?? null,
-    cover: s.cover ?? null,
-    description: s.description,
-    duration: s.duration,
-    funding: s.funding,
-    published: s.published !== false,
-    opening_at: s.openingAt ?? null,
-    closing_at: s.closingAt ?? null,
-  };
-}
-
 function toSchool(r: Row): Institution {
   const docId = r.$id || r.id;
   const createdAt = r.$createdAt || r.created_at || new Date().toISOString();
@@ -1133,31 +864,6 @@ interface State {
   ) => Promise<void>;
   deleteFeedback: (id: string) => Promise<void>;
 
-  runDipaIntelScan: () => Promise<{ addedCount: number; totalScanned: number; quotaReached?: boolean; noNewItems?: boolean }>;
-  updateScholarshipIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
-  updateScholarshipIntelRecord: (id: string, patch: Partial<ScholarshipIntelRecord>) => Promise<void>;
-  removeScholarshipIntel: (id: string) => Promise<void>;
-  createScholarshipFromIntel: (intelId: string) => Promise<Scholarship | null>;
-  applyIntelUpdateToScholarship: (intelId: string) => Promise<Scholarship | null>;
-
-  runDipaCareerIntelScan: () => Promise<{ addedCount: number; totalScanned: number; quotaReached?: boolean; noNewItems?: boolean }>;
-  updateCareerIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
-  updateCareerIntelRecord: (id: string, patch: Partial<CareerIntelRecord>) => Promise<void>;
-  removeCareerIntel: (id: string) => Promise<void>;
-  createCareerFromIntel: (intelId: string) => Promise<Career | null>;
-  applyIntelUpdateToCareer: (intelId: string) => Promise<Career | null>;
-
-  runDipaOpportunityScan: () => Promise<{ added: OpportunityIntelRecord[]; totalScanned: number; quotaReached?: boolean; noNewItems?: boolean }>;
-  updateOpportunityIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
-  updateOpportunityIntelRecord: (id: string, patch: Partial<OpportunityIntelRecord>) => Promise<void>;
-  removeOpportunityIntel: (id: string) => Promise<void>;
-  publishOpportunityIntel: (intelId: string) => Promise<Opportunity | null>;
-  createOpportunityFromIntel: (intelId: string) => Promise<Opportunity | null>;
-  applyIntelUpdateToOpportunity: (intelId: string) => Promise<Opportunity | null>;
-  addOpportunity: (o: Opportunity) => Promise<void>;
-  updateOpportunity: (id: string, patch: Partial<Opportunity>) => Promise<void>;
-  deleteOpportunity: (id: string) => Promise<void>;
-
   runDipaInstitutionScan: () => Promise<{ addedCount: number; totalScanned: number; quotaReached?: boolean; noNewItems?: boolean }>;
   updateInstitutionIntelStatus: (id: string, status: IntelStatus, reviewNotes?: string) => Promise<void>;
   updateInstitutionIntelRecord: (id: string, patch: Partial<InstitutionIntelRecord>) => Promise<void>;
@@ -1226,12 +932,6 @@ interface State {
 
   saveBook: (b: Book) => Promise<void>;
   removeBook: (id: string) => Promise<void>;
-  saveCareer: (c: Career) => Promise<void>;
-  removeCareer: (id: string) => Promise<void>;
-  saveOpportunity: (o: Opportunity) => Promise<void>;
-  removeOpportunity: (id: string) => Promise<void>;
-  saveScholarship: (s: Scholarship) => Promise<void>;
-  removeScholarship: (id: string) => Promise<void>;
   saveInstitution: (i: Institution) => Promise<void>;
   removeInstitution: (id: string) => Promise<void>;
   saveAnnouncement: (a: Announcement) => Promise<void>;
@@ -2801,11 +2501,7 @@ export const useApp = create<State>()((set, get) => ({
     const nextInsts = get().institutions.filter((x) => x.id !== id);
     set({ institutions: nextInsts });
     writeCache({ ...readCache(), institutions: nextInsts });
-    try {
-      await purgeRecord("institutions", "school", id);
-    } catch {
-      await purgeRecord("schools", "school", id).catch(() => {});
-    }
+    await purgeRecord("institutions", "school", id);
   },
 
   /* ------------------------ Institution Intel ------------------------ */
