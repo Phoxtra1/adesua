@@ -27,7 +27,7 @@ import UserCapacity from "./pages/dashboard/Capacity";
 import UserLibrary from "./pages/dashboard/Library";
 import LibraryItemRouter from "./pages/dashboard/LibraryItemRouter";
 import UserAssessment from "./pages/dashboard/Assessment";
-import UserInstitutions from "./pages/dashboard/Institutions";
+import CareerCenter from "./pages/dashboard/CareerCenter";
 import UserPortfolio from "./pages/dashboard/Portfolio";
 import UserSavedItems from "./pages/dashboard/SavedItems";
 import UserSubscription from "./pages/dashboard/Subscription";
@@ -44,7 +44,7 @@ import AdminAnalytics from "./pages/admin/Analytics";
 import AdminUsers from "./pages/admin/Users";
 import AdminBilling from "./pages/admin/Billing";
 import AdminMaterials from "./pages/admin/Materials";
-import AdminInstitutions from "./pages/admin/Institutions";
+
 import AdminAnnouncements from "./pages/admin/Announcements";
 import AdminSettings from "./pages/admin/Settings";
 import AdminFeedback from "./pages/admin/Feedback";
@@ -229,17 +229,20 @@ const App = () => (
           <Route path="/capacity" element={<RequireUser><UserCapacity /></RequireUser>} />
           <Route path="/library" element={<RequireUser><UserLibrary /></RequireUser>} />
           <Route path="/library/:id" element={<RequireUser><LibraryItemRouter /></RequireUser>} />
+          <Route path="/career-center" element={<RequireUser><CareerCenter /></RequireUser>} />
+          <Route path="/dashboard/career-pathway" element={<Navigate to="/career-center" replace />} />
+          <Route path="/career-pathway" element={<Navigate to="/career-center" replace />} />
           <Route path="/assessment" element={<RequireUser><UserAssessment /></RequireUser>} />
           <Route path="/assessment/start" element={<RequireUser><UserAssessment /></RequireUser>} />
           <Route path="/assessment/continue" element={<RequireUser><UserAssessment /></RequireUser>} />
           <Route path="/assessment/history" element={<RequireUser><UserProgress /></RequireUser>} />
           <Route path="/assessment/results/:id" element={<RequireUser><UserProgress /></RequireUser>} />
-          <Route path="/institutions" element={<RequireUser><UserInstitutions /></RequireUser>} />
-          <Route path="/institutions-intel" element={<RequireUser><UserInstitutions /></RequireUser>} />
-          <Route path="/institution-intel" element={<RequireUser><UserInstitutions /></RequireUser>} />
-          <Route path="/institutions/:id" element={<RequireUser><UserInstitutions /></RequireUser>} />
-          <Route path="/dashboard/institutions" element={<RequireUser><UserInstitutions /></RequireUser>} />
-          <Route path="/dashboard/institutions-intel" element={<RequireUser><UserInstitutions /></RequireUser>} />
+          <Route path="/institutions" element={<Navigate to="/career-center" replace />} />
+          <Route path="/institutions-intel" element={<Navigate to="/career-center" replace />} />
+          <Route path="/institution-intel" element={<Navigate to="/career-center" replace />} />
+          <Route path="/institutions/:id" element={<Navigate to="/career-center" replace />} />
+          <Route path="/dashboard/institutions" element={<Navigate to="/career-center" replace />} />
+          <Route path="/dashboard/institutions-intel" element={<Navigate to="/career-center" replace />} />
 
           <Route path="/progress" element={<RequireUser><UserProgress /></RequireUser>} />
           <Route path="/saved-items" element={<RequireUser><UserSavedItems /></RequireUser>} />
@@ -280,12 +283,12 @@ const App = () => (
           <Route path="/admin/learning-materials/history" element={<RequireAdmin><AdminMaterials /></RequireAdmin>} />
 
 
-          <Route path="/admin/institutions" element={<RequireAdmin><AdminInstitutions /></RequireAdmin>} />
-          <Route path="/admin/institutions-intel" element={<RequireAdmin><AdminInstitutions /></RequireAdmin>} />
-          <Route path="/admin/institution-intel" element={<RequireAdmin><AdminInstitutions /></RequireAdmin>} />
-          <Route path="/admin/institutions/intel" element={<RequireAdmin><AdminInstitutions /></RequireAdmin>} />
-          <Route path="/admin/institutions/create" element={<RequireAdmin><AdminInstitutions /></RequireAdmin>} />
-          <Route path="/admin/institutions/:id/edit" element={<RequireAdmin><AdminInstitutions /></RequireAdmin>} />
+          <Route path="/admin/institutions" element={<Navigate to="/admin" replace />} />
+          <Route path="/admin/institutions-intel" element={<Navigate to="/admin" replace />} />
+          <Route path="/admin/institution-intel" element={<Navigate to="/admin" replace />} />
+          <Route path="/admin/institutions/intel" element={<Navigate to="/admin" replace />} />
+          <Route path="/admin/institutions/create" element={<Navigate to="/admin" replace />} />
+          <Route path="/admin/institutions/:id/edit" element={<Navigate to="/admin" replace />} />
 
 
 
