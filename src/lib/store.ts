@@ -1699,19 +1699,13 @@ export const useApp = create<State>()((set, get) => ({
         const [
           appwriteSettingsRes,
           appwriteBooksRes,
-          appwriteCareersRes,
-          appwriteOppsRes,
-          appwriteScholsRes,
           appwriteInstsRes,
           appwriteAnnsRes,
           appwriteProfilesRes,
         ] = await Promise.all([
           appwrite.listDocuments("platform_settings", [Query.limit(1)]).catch((error) => ({ documents: [], error })),
           appwrite.listDocuments("books", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
-          appwrite.listDocuments("careers", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
-          appwrite.listDocuments("opportunities", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
-          appwrite.listDocuments("scholarships", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
-          appwrite.listDocuments("institutions", [Query.orderDesc("$createdAt"), Query.limit(5000)]).then((res: any) => res?.documents?.length ? res : appwrite.listDocuments("schools", [Query.orderDesc("$createdAt"), Query.limit(5000)])).catch((error) => ({ documents: [], error })),
+          appwrite.listDocuments("institutions", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
           appwrite.listDocuments("announcements", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
           appwrite.listDocuments("profiles", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
         ]);
@@ -1764,36 +1758,13 @@ export const useApp = create<State>()((set, get) => ({
 
         const deletedIds = readDeletedIds();
         const localBooks = readLocalBooks();
-        const localCareers = readLocalCareers();
-        const localOpps = readLocalOpportunities();
-        const localSchols = readLocalScholarships();
         const localInsts = readLocalInstitutions();
 
         const apBooksMapped = apDocsMapped(booksReadResult, toBook, prev.books);
-        const apCareersMapped = apDocsMapped(appwriteCareersRes, toCareer, prev.careers);
-        const apOppsMapped = apDocsMapped(appwriteOppsRes, toOpportunity, prev.opportunities);
-        const apScholsMapped = apDocsMapped(appwriteScholsRes, toScholarship, prev.scholarships);
         const apInstsMapped = apDocsMapped(appwriteInstsRes, toSchool, prev.institutions);
 
         const mergedBooks = (booksReadResult?.error ? prev.books : mergeByDocId(apBooksMapped, localBooks)).filter((item) => item?.id && !deletedIds.has(item.id));
-        const mergedCareers = (appwriteCareersRes?.error ? prev.careers : mergeByDocId(apCareersMapped, localCareers)).filter((item) => item?.id && !deletedIds.has(item.id));
-        const rawOpps = (appwriteOppsRes?.error ? prev.opportunities : mergeByDocId(apOppsMapped, localOpps)).filter((item) => item?.id && !deletedIds.has(item.id));
-        const rawSchols = (appwriteScholsRes?.error ? prev.scholarships : mergeByDocId(apScholsMapped, localSchols)).filter((item) => item?.id && !deletedIds.has(item.id));
 
-        // Automatically unpublish expired opportunities and scholarships
-        const mergedOpps = rawOpps.map((opp) => {
-          if (opp.deadline && isDeadlinePassed(opp.deadline)) {
-            return { ...opp, published: false, status: "expired" as const };
-          }
-          return opp;
-        });
-
-        const mergedSchols = rawSchols.map((schol) => {
-          if (schol.closingAt && isDeadlinePassed(schol.closingAt)) {
-            return { ...schol, published: false };
-          }
-          return schol;
-        });
         // Seed data first so it can never overwrite an admin's saved edits (the old order made edits revert).
         const mergedInsts = (appwriteInstsRes?.error ? prev.institutions : mergeByDocId(INITIAL_INSTITUTIONS, apInstsMapped, localInsts)).filter((item) => item?.id && !deletedIds.has(item.id));
         const apUsersMapped = apDocsMapped(appwriteProfilesRes, toUser, prev.users);
@@ -1825,9 +1796,9 @@ export const useApp = create<State>()((set, get) => ({
             ...prefs,
           }, prev.settings),
           books: stable(mergedBooks, prev.books),
-          careers: stable(mergedCareers, prev.careers),
-          opportunities: stable(mergedOpps, prev.opportunities),
-          scholarships: stable(mergedSchols, prev.scholarships),
+          careers: [],
+          opportunities: [],
+          scholarships: [],
           institutions: stable(mergedInsts, prev.institutions),
           users: stable(mergedUsersList, prev.users),
         });
