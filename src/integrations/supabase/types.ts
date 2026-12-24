@@ -20,6 +20,7 @@ export type Database = {
           key: string
           started_at: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           key: string
@@ -37,6 +38,7 @@ export type Database = {
           adesua_id: string
           deleted_at: string
         }
+        ComputedFields: never
         Insert: {
           adesua_id: string
           deleted_at?: string
@@ -54,6 +56,7 @@ export type Database = {
           session_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           device?: string
           last_seen?: string
@@ -84,6 +87,7 @@ export type Database = {
           topic: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           activity_type: string
           book_id?: string | null
@@ -137,6 +141,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           audience?: string
           body?: string
@@ -173,7 +178,7 @@ export type Database = {
       }
       assessments: {
         Row: {
-          answers: Json
+          answers: NonNullable<Json>
           completed_at: string
           id: string
           score: number
@@ -181,8 +186,9 @@ export type Database = {
           total: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          answers?: Json
+          answers?: NonNullable<Json>
           completed_at?: string
           id?: string
           score?: number
@@ -191,7 +197,7 @@ export type Database = {
           user_id: string
         }
         Update: {
-          answers?: Json
+          answers?: NonNullable<Json>
           completed_at?: string
           id?: string
           score?: number
@@ -207,15 +213,16 @@ export type Database = {
           actor_id: string | null
           created_at: string
           id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           target: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
           created_at?: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           target?: string
         }
         Update: {
@@ -223,7 +230,7 @@ export type Database = {
           actor_id?: string | null
           created_at?: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           target?: string
         }
         Relationships: []
@@ -246,7 +253,7 @@ export type Database = {
           id: string
           kind: Database["public"]["Enums"]["content_kind"]
           lesson_source: Json | null
-          lessons: Json
+          lessons: NonNullable<Json>
           level: string
           manifest: Json | null
           objectives: string | null
@@ -257,8 +264,9 @@ export type Database = {
           subject_tag: string | null
           title: string
           updated_at: string
-          versions: Json
+          versions: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           access?: Database["public"]["Enums"]["access_tier"]
           author?: string
@@ -276,7 +284,7 @@ export type Database = {
           id?: string
           kind?: Database["public"]["Enums"]["content_kind"]
           lesson_source?: Json | null
-          lessons?: Json
+          lessons?: NonNullable<Json>
           level?: string
           manifest?: Json | null
           objectives?: string | null
@@ -287,7 +295,7 @@ export type Database = {
           subject_tag?: string | null
           title: string
           updated_at?: string
-          versions?: Json
+          versions?: NonNullable<Json>
         }
         Update: {
           access?: Database["public"]["Enums"]["access_tier"]
@@ -306,7 +314,7 @@ export type Database = {
           id?: string
           kind?: Database["public"]["Enums"]["content_kind"]
           lesson_source?: Json | null
-          lessons?: Json
+          lessons?: NonNullable<Json>
           level?: string
           manifest?: Json | null
           objectives?: string | null
@@ -317,76 +325,7 @@ export type Database = {
           subject_tag?: string | null
           title?: string
           updated_at?: string
-          versions?: Json
-        }
-        Relationships: []
-      }
-      careers: {
-        Row: {
-          apprenticeships: string
-          benefits: string
-          category: string | null
-          challenges: string
-          cover_url: string | null
-          created_at: string
-          created_by: string | null
-          custom_think_deeper: string | null
-          description: string
-          focus_programs: string
-          id: string
-          income: string
-          jurisdictions: string
-          name: string
-          opportunities: string
-          part_time: string
-          published: boolean
-          risks: string
-          training: string
-          updated_at: string
-        }
-        Insert: {
-          apprenticeships?: string
-          benefits?: string
-          category?: string | null
-          challenges?: string
-          cover_url?: string | null
-          created_at?: string
-          created_by?: string | null
-          custom_think_deeper?: string | null
-          description?: string
-          focus_programs?: string
-          id?: string
-          income?: string
-          jurisdictions?: string
-          name: string
-          opportunities?: string
-          part_time?: string
-          published?: boolean
-          risks?: string
-          training?: string
-          updated_at?: string
-        }
-        Update: {
-          apprenticeships?: string
-          benefits?: string
-          category?: string | null
-          challenges?: string
-          cover_url?: string | null
-          created_at?: string
-          created_by?: string | null
-          custom_think_deeper?: string | null
-          description?: string
-          focus_programs?: string
-          id?: string
-          income?: string
-          jurisdictions?: string
-          name?: string
-          opportunities?: string
-          part_time?: string
-          published?: boolean
-          risks?: string
-          training?: string
-          updated_at?: string
+          versions?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -400,6 +339,7 @@ export type Database = {
           thread_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           book_id?: string | null
           content: string
@@ -440,6 +380,7 @@ export type Database = {
           instructions: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           book_id?: string | null
           cohort_id?: string | null
@@ -494,6 +435,7 @@ export type Database = {
           location: string | null
           name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -527,6 +469,7 @@ export type Database = {
           institution_id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           academic_year?: string | null
           created_at?: string
@@ -568,6 +511,7 @@ export type Database = {
           institution_id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           campus_id?: string | null
           created_at?: string
@@ -612,6 +556,7 @@ export type Database = {
           role: Database["public"]["Enums"]["institution_role"]
           token: string
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           cohort_id?: string | null
@@ -665,6 +610,7 @@ export type Database = {
           status: Database["public"]["Enums"]["user_status"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           campus_id?: string | null
           cohort_id?: string | null
@@ -721,7 +667,7 @@ export type Database = {
       institutions: {
         Row: {
           address: string | null
-          ai_config: Json
+          ai_config: NonNullable<Json>
           brand_primary: string | null
           brand_secondary: string | null
           contact_email: string | null
@@ -742,9 +688,10 @@ export type Database = {
           updated_at: string
           website: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
-          ai_config?: Json
+          ai_config?: NonNullable<Json>
           brand_primary?: string | null
           brand_secondary?: string | null
           contact_email?: string | null
@@ -767,7 +714,7 @@ export type Database = {
         }
         Update: {
           address?: string | null
-          ai_config?: Json
+          ai_config?: NonNullable<Json>
           brand_primary?: string | null
           brand_secondary?: string | null
           contact_email?: string | null
@@ -798,6 +745,7 @@ export type Database = {
           source_character_count: number
           source_content: string
         }
+        ComputedFields: never
         Insert: {
           course_id?: string | null
           created_at?: string
@@ -836,6 +784,7 @@ export type Database = {
           to_admin: boolean
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           body?: string
           created_at?: string
@@ -864,99 +813,6 @@ export type Database = {
         }
         Relationships: []
       }
-      opportunities: {
-        Row: {
-          career_relevance: string
-          category: string
-          contact_email: string | null
-          contact_page: string | null
-          country: string
-          cover_url: string | null
-          created_at: string
-          created_by: string | null
-          date_discovered: string | null
-          deadline: string | null
-          description: string
-          duration: string
-          eligibility: string
-          funding: string
-          id: string
-          last_verified_date: string | null
-          location: string
-          location_mode: string
-          name: string
-          official_application_url: string | null
-          official_website: string | null
-          provider: string
-          published: boolean
-          required_skills: string
-          requirements: string
-          source_url: string | null
-          status: string
-          updated_at: string
-        }
-        Insert: {
-          career_relevance?: string
-          category?: string
-          contact_email?: string | null
-          contact_page?: string | null
-          country?: string
-          cover_url?: string | null
-          created_at?: string
-          created_by?: string | null
-          date_discovered?: string | null
-          deadline?: string | null
-          description?: string
-          duration?: string
-          eligibility?: string
-          funding?: string
-          id?: string
-          last_verified_date?: string | null
-          location?: string
-          location_mode?: string
-          name: string
-          official_application_url?: string | null
-          official_website?: string | null
-          provider?: string
-          published?: boolean
-          required_skills?: string
-          requirements?: string
-          source_url?: string | null
-          status?: string
-          updated_at?: string
-        }
-        Update: {
-          career_relevance?: string
-          category?: string
-          contact_email?: string | null
-          contact_page?: string | null
-          country?: string
-          cover_url?: string | null
-          created_at?: string
-          created_by?: string | null
-          date_discovered?: string | null
-          deadline?: string | null
-          description?: string
-          duration?: string
-          eligibility?: string
-          funding?: string
-          id?: string
-          last_verified_date?: string | null
-          location?: string
-          location_mode?: string
-          name?: string
-          official_application_url?: string | null
-          official_website?: string | null
-          provider?: string
-          published?: boolean
-          required_skills?: string
-          requirements?: string
-          source_url?: string | null
-          status?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
       payments: {
         Row: {
           amount_local: number
@@ -972,12 +828,13 @@ export type Database = {
           plan: Database["public"]["Enums"]["plan_tier"] | null
           provider: string
           purchase_type: string
-          raw: Json
+          raw: NonNullable<Json>
           reference: string
           status: string
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount_local: number
           amount_usd: number
@@ -992,7 +849,7 @@ export type Database = {
           plan?: Database["public"]["Enums"]["plan_tier"] | null
           provider?: string
           purchase_type?: string
-          raw?: Json
+          raw?: NonNullable<Json>
           reference: string
           status?: string
           updated_at?: string
@@ -1012,7 +869,7 @@ export type Database = {
           plan?: Database["public"]["Enums"]["plan_tier"] | null
           provider?: string
           purchase_type?: string
-          raw?: Json
+          raw?: NonNullable<Json>
           reference?: string
           status?: string
           updated_at?: string
@@ -1028,7 +885,7 @@ export type Database = {
           event_type: string
           id: string
           outcome: string
-          payload: Json
+          payload: NonNullable<Json>
           payment_status: string
           plan: string | null
           reference: string
@@ -1036,6 +893,7 @@ export type Database = {
           subscription_updated: boolean
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           amount_local?: number | null
           created_at?: string
@@ -1043,7 +901,7 @@ export type Database = {
           event_type?: string
           id?: string
           outcome?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           payment_status?: string
           plan?: string | null
           reference?: string
@@ -1058,7 +916,7 @@ export type Database = {
           event_type?: string
           id?: string
           outcome?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           payment_status?: string
           plan?: string | null
           reference?: string
@@ -1083,6 +941,7 @@ export type Database = {
           test_mode: boolean
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           demo_video_enabled?: boolean
           demo_video_provider?: string | null
@@ -1125,6 +984,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string
@@ -1163,6 +1023,7 @@ export type Database = {
           started_at: string
           total_sections: number
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           completed_sections?: number
@@ -1223,6 +1084,7 @@ export type Database = {
           status: Database["public"]["Enums"]["user_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_type?: Database["public"]["Enums"]["account_type"]
           adesua_id: string
@@ -1274,30 +1136,31 @@ export type Database = {
       progress: {
         Row: {
           achievements: string[]
-          answers: Json
+          answers: NonNullable<Json>
           completed_lessons: number
           last_active_date: string | null
-          reading: Json
+          reading: NonNullable<Json>
           streak: number
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           achievements?: string[]
-          answers?: Json
+          answers?: NonNullable<Json>
           completed_lessons?: number
           last_active_date?: string | null
-          reading?: Json
+          reading?: NonNullable<Json>
           streak?: number
           updated_at?: string
           user_id: string
         }
         Update: {
           achievements?: string[]
-          answers?: Json
+          answers?: NonNullable<Json>
           completed_lessons?: number
           last_active_date?: string | null
-          reading?: Json
+          reading?: NonNullable<Json>
           streak?: number
           updated_at?: string
           user_id?: string
@@ -1306,19 +1169,20 @@ export type Database = {
       }
       promotions: {
         Row: {
-          data: Json
+          data: NonNullable<Json>
           deleted_at: string | null
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          data?: Json
+          data?: NonNullable<Json>
           deleted_at?: string | null
           id: string
           updated_at?: string
         }
         Update: {
-          data?: Json
+          data?: NonNullable<Json>
           deleted_at?: string | null
           id?: string
           updated_at?: string
@@ -1340,6 +1204,7 @@ export type Database = {
           status: string
           subscription_plan: string
         }
+        ComputedFields: never
         Insert: {
           commission_amount: number
           commission_rate?: number
@@ -1396,6 +1261,7 @@ export type Database = {
           status: string
           withdrawal_reference: string
         }
+        ComputedFields: never
         Insert: {
           account_name: string
           account_number: string
@@ -1449,6 +1315,7 @@ export type Database = {
           referrer_id: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1489,6 +1356,7 @@ export type Database = {
           referrer_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_name: string
           account_number: string
@@ -1544,6 +1412,7 @@ export type Database = {
           total_paid_out: number
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           available_balance?: number
           created_at?: string
@@ -1590,6 +1459,7 @@ export type Database = {
           item_type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1606,117 +1476,6 @@ export type Database = {
         }
         Relationships: []
       }
-      scholarships: {
-        Row: {
-          category: string
-          closing_at: string | null
-          cover_url: string | null
-          created_at: string
-          created_by: string | null
-          description: string
-          duration: string
-          eligibility: string
-          funding: string
-          id: string
-          location: string
-          name: string
-          opening_at: string | null
-          programs_covered: string
-          published: boolean
-          updated_at: string
-          website: string
-        }
-        Insert: {
-          category?: string
-          closing_at?: string | null
-          cover_url?: string | null
-          created_at?: string
-          created_by?: string | null
-          description?: string
-          duration?: string
-          eligibility?: string
-          funding?: string
-          id?: string
-          location?: string
-          name: string
-          opening_at?: string | null
-          programs_covered?: string
-          published?: boolean
-          updated_at?: string
-          website?: string
-        }
-        Update: {
-          category?: string
-          closing_at?: string | null
-          cover_url?: string | null
-          created_at?: string
-          created_by?: string | null
-          description?: string
-          duration?: string
-          eligibility?: string
-          funding?: string
-          id?: string
-          location?: string
-          name?: string
-          opening_at?: string | null
-          programs_covered?: string
-          published?: boolean
-          updated_at?: string
-          website?: string
-        }
-        Relationships: []
-      }
-      schools: {
-        Row: {
-          category: string
-          cover_url: string | null
-          created_at: string
-          created_by: string | null
-          description: string
-          fees: string
-          id: string
-          location: string
-          name: string
-          programs: string
-          published: boolean
-          requirements: string
-          updated_at: string
-          website: string
-        }
-        Insert: {
-          category?: string
-          cover_url?: string | null
-          created_at?: string
-          created_by?: string | null
-          description?: string
-          fees?: string
-          id?: string
-          location?: string
-          name: string
-          programs?: string
-          published?: boolean
-          requirements?: string
-          updated_at?: string
-          website?: string
-        }
-        Update: {
-          category?: string
-          cover_url?: string | null
-          created_at?: string
-          created_by?: string | null
-          description?: string
-          fees?: string
-          id?: string
-          location?: string
-          name?: string
-          programs?: string
-          published?: boolean
-          requirements?: string
-          updated_at?: string
-          website?: string
-        }
-        Relationships: []
-      }
       source_sections: {
         Row: {
           chapter_number: number
@@ -1729,6 +1488,7 @@ export type Database = {
           source_content: string
           source_id: string | null
         }
+        ComputedFields: never
         Insert: {
           chapter_number?: number
           error_message?: string | null
@@ -1776,6 +1536,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1829,6 +1590,7 @@ export type Database = {
           user_level: string | null
           user_name: string | null
         }
+        ComputedFields: never
         Insert: {
           admin_notes?: string | null
           category?: string
@@ -1866,6 +1628,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1888,6 +1651,7 @@ export type Database = {
           uploaded_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           file_name?: string
           file_path: string
@@ -1910,10 +1674,13 @@ export type Database = {
     }
     Functions: {
       accept_institution_invitation: { Args: { _token: string }; Returns: Json }
-      admin_metrics: { Args: never; Returns: Json }
+      admin_metrics: { Args: Record<PropertyKey, never>; Returns: Json }
       consume_account_attempt: { Args: { _key: string }; Returns: boolean }
-      generate_adesua_id: { Args: never; Returns: string }
-      generate_institution_id: { Args: never; Returns: string }
+      generate_adesua_id: { Args: Record<PropertyKey, never>; Returns: string }
+      generate_institution_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1929,8 +1696,8 @@ export type Database = {
         Args: { _institution_id: string }
         Returns: number
       }
-      is_admin: { Args: never; Returns: boolean }
-      is_approved: { Args: never; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_approved: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_institution_admin: {
         Args: { _institution_id: string }
         Returns: boolean
@@ -1989,7 +1756,7 @@ export type Database = {
         }
         Returns: undefined
       }
-      touch_progress: { Args: never; Returns: Json }
+      touch_progress: { Args: Record<PropertyKey, never>; Returns: Json }
       write_audit: {
         Args: { _action: string; _metadata?: Json; _target: string }
         Returns: undefined
