@@ -44,7 +44,6 @@ import { toast } from "sonner";
 import { EmptyState } from "@/components/States";
 import { isUserOnline } from "@/lib/types";
 import { supabase } from "@/integrations/supabase/client";
-import { Link } from "react-router-dom";
 
 export default function AdminUsers() {
   const rawUsers = useApp((s) => s.users);
@@ -56,11 +55,10 @@ export default function AdminUsers() {
   const deleteUser = useApp((s) => s.deleteUser);
   const sendMessage = useApp((s) => s.sendMessage);
   const refreshAdmin = useApp((s) => s.refreshAdmin);
-  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    void refreshAdmin().then(() => setLoadError(null)).catch((error) => {
-      setLoadError(error instanceof Error ? error.message : "Could not load pending registrations.");
+    void refreshAdmin().catch(() => {
+      toast.error("Unable to refresh learner records. Existing records remain available.");
     });
 
     const onLocalEvent = () => {
@@ -140,10 +138,9 @@ export default function AdminUsers() {
   const handleRefresh = async () => {
     try {
       await refreshAdmin();
-      setLoadError(null);
       toast.success("User records successfully updated.");
-    } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Failed to reload users.");
+    } catch {
+      toast.error("Unable to refresh learner records. Please try again.");
     }
   };
 
@@ -426,14 +423,6 @@ export default function AdminUsers() {
 
   return (
     <AdminLayout activeKey="users">
-      {loadError && (
-        <div role="alert" className="mb-4 rounded-lg border border-border bg-muted p-4">
-          <p>{loadError}</p>
-          <Button asChild variant="outline" className="mt-3">
-            <Link to="/">Go to sign in</Link>
-          </Button>
-        </div>
-      )}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="display text-2xl font-semibold text-[#0F172A]">
