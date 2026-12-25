@@ -1,5 +1,5 @@
 ## Active work
-- [ ] Restore private administrator approval access — waiting for the owner's verified Lovable account email
+- [ ] Restore the pending-registrations list in /admin — waiting for the owner's choice of how /admin recognises their device (no sign-in screen, no email; never open to all visitors)
 - [ ] Move learner sign-in/accounts, promotions and approval messages to Lovable Cloud with device caches
 - [ ] Make Test Mode an explicit, durable admin action and verify refresh stability
 - [ ] Verify migrated flows; identify accounts/data unavailable while Appwrite is off
