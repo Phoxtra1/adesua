@@ -112,10 +112,15 @@ describe("Published Content Stability & Test Mode Tests", () => {
     vi.mocked(callAdminFn).mockClear();
     vi.spyOn(supabase.auth, "getSession").mockResolvedValue({ data: { session: { user: { id: "admin" } } }, error: null } as any);
     vi.spyOn(supabase, "rpc").mockResolvedValue({ data: true, error: null } as any);
-    vi.mocked(callAdminFn).mockResolvedValue({ documents: [] });
+    vi.mocked(callAdminFn).mockResolvedValue({ documents: [{
+      $id: "pending-learner", name: "Pending Learner", status: "pending", account_type: "individual",
+    }] });
     vi.spyOn(appwrite, "listDocuments").mockResolvedValue({ documents: [] } as any);
     await useApp.getState().refreshAdmin();
     expect(callAdminFn).toHaveBeenCalledWith("appwrite-admin", { action: "list_users" });
+    expect(useApp.getState().users).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: "pending-learner", status: "pending" }),
+    ]));
   });
 
   it("handles simulated plan storage correctly", () => {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { LearnerThread } from "@/components/admin/LearnerThread";
 import type { User } from "@/lib/types";
 import { useApp } from "@/lib/store";
@@ -55,14 +55,28 @@ export default function AdminUsers() {
   const deleteUser = useApp((s) => s.deleteUser);
   const sendMessage = useApp((s) => s.sendMessage);
   const refreshAdmin = useApp((s) => s.refreshAdmin);
+  const [queueState, setQueueState] = useState<"loading" | "ready" | "unavailable">("loading");
+  const loadQueue = useCallback(async () => {
+    setQueueState("loading");
+    try {
+      await refreshAdmin();
+      setQueueState("ready");
+      return true;
+    } catch {
+      setQueueState("unavailable");
+      return false;
+    }
+  }, [refreshAdmin]);
 
   useEffect(() => {
-    void refreshAdmin().catch(() => {
-      toast.error("Unable to refresh learner records. Existing records remain available.");
+    void loadQueue();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
+      // Run outside the auth callback so session validation cannot deadlock.
+      queueMicrotask(() => { void loadQueue(); });
     });
 
     const onLocalEvent = () => {
-      void refreshAdmin().catch(() => {});
+      void loadQueue();
     };
     window.addEventListener("adesua:user-registered", onLocalEvent);
     window.addEventListener("adesua:status-change", onLocalEvent);
@@ -74,9 +88,7 @@ export default function AdminUsers() {
         "postgres_changes",
         { event: "*", schema: "public", table: "profiles" },
         () => {
-          void refreshAdmin().catch(() => {
-            toast.error("Unable to refresh learner records. Existing records remain available.");
-          });
+          void loadQueue();
         },
       )
       .subscribe();
@@ -85,9 +97,10 @@ export default function AdminUsers() {
       window.removeEventListener("adesua:user-registered", onLocalEvent);
       window.removeEventListener("adesua:status-change", onLocalEvent);
       window.removeEventListener("storage", onLocalEvent);
+      subscription.unsubscribe();
       void supabase.removeChannel(channel);
     };
-  }, [refreshAdmin]);
+  }, [loadQueue]);
 
   const [q, setQ] = useState("");
   const [showFilters, setShowFilters] = useState(false);
@@ -136,10 +149,9 @@ export default function AdminUsers() {
     setBusyMap((prev) => ({ ...prev, [id]: v }));
 
   const handleRefresh = async () => {
-    try {
-      await refreshAdmin();
+    if (await loadQueue()) {
       toast.success("User records successfully updated.");
-    } catch {
+    } else {
       toast.error("Unable to refresh learner records. Please try again.");
     }
   };
@@ -454,6 +466,14 @@ export default function AdminUsers() {
         </div>
       </div>
 
+      {queueState !== "ready" && (
+        <div role="status" className="surface mb-6 rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
+          {queueState === "loading"
+            ? "Loading the registration queue…"
+            : "The registration queue is unavailable in this session. This does not mean registrations were removed. Any previously loaded records remain below."}
+        </div>
+      )}
+
       {/* Summary metrics */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 mb-6">
         {[
@@ -493,7 +513,7 @@ export default function AdminUsers() {
             className="p-4 rounded-xl border bg-card shadow-xs flex items-center justify-between"
           >
             <div>
-              <p className="text-xl font-bold text-slate-800">{m.v}</p>
+              <p className="text-xl font-bold text-slate-800">{queueState !== "ready" && users.length === 0 ? "—" : m.v}</p>
               <p className="text-[11px] text-muted-foreground font-medium mt-0.5">
                 {m.l}
               </p>
@@ -570,7 +590,7 @@ export default function AdminUsers() {
         />
       </div>
 
-      {filteredUsers.length === 0 ? (
+      {filteredUsers.length === 0 && queueState !== "ready" ? null : filteredUsers.length === 0 ? (
         <EmptyState
           title="No registered learners found"
           description="No user records match your search criteria."
