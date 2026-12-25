@@ -74,8 +74,8 @@ export default function AdminUsers() {
         "postgres_changes",
         { event: "*", schema: "public", table: "profiles" },
         () => {
-          void refreshAdmin().catch((error) => {
-            toast.error(error instanceof Error ? error.message : "Could not update the approval queue.");
+          void refreshAdmin().catch(() => {
+            toast.error("Unable to refresh learner records. Existing records remain available.");
           });
         },
       )
