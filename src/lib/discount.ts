@@ -103,10 +103,18 @@ function broadcastPromotionsChanged() {
 
 export async function savePromotion(p: Promotion): Promise<void> {
   const { id, ...rest } = p;
+  const res = await callAdminFn<{ error?: string }>("appwrite-admin", {
+    action: "upsert_document",
+    collection: "promotions",
+    id,
+    data: { data_json: JSON.stringify({ ...rest, created_at: rest.created_at ?? new Date().toISOString() }) },
+  });
+  if (res?.error) throw new Error(res.error);
+
   if (typeof window !== "undefined") {
     try {
       const cached = localStorage.getItem("adesua_cached_promotions_v1");
-      let list: Promotion[] = cached ? JSON.parse(cached) : [];
+      const list: Promotion[] = cached ? JSON.parse(cached) : [];
       const idx = list.findIndex((item) => item.id === id);
       if (idx >= 0) {
         list[idx] = p;
@@ -116,22 +124,17 @@ export async function savePromotion(p: Promotion): Promise<void> {
       localStorage.setItem("adesua_cached_promotions_v1", JSON.stringify(list));
     } catch { /* ignore */ }
   }
-
-  try {
-    const res = await callAdminFn<{ error?: string }>("appwrite-admin", {
-      action: "upsert_document",
-      collection: "promotions",
-      id,
-      data: { data_json: JSON.stringify({ ...rest, created_at: rest.created_at ?? new Date().toISOString() }) },
-    });
-    if (res?.error) throw new Error(res.error);
-  } catch (err) {
-    console.warn("Server save promotion notice (persisted offline):", err);
-  }
   broadcastPromotionsChanged();
 }
 
 export async function deletePromotion(id: string): Promise<void> {
+  const res = await callAdminFn<{ error?: string }>("appwrite-admin", {
+    action: "delete_document",
+    collection: "promotions",
+    id,
+  });
+  if (res?.error) throw new Error(res.error);
+
   if (typeof window !== "undefined") {
     try {
       const raw = localStorage.getItem("adesua_deleted_ids_v1");
@@ -148,17 +151,6 @@ export async function deletePromotion(id: string): Promise<void> {
         localStorage.setItem("adesua_cached_promotions_v1", JSON.stringify(filtered));
       }
     } catch { /* ignore */ }
-  }
-
-  try {
-    const res = await callAdminFn<{ error?: string }>("appwrite-admin", {
-      action: "delete_document",
-      collection: "promotions",
-      id,
-    });
-    if (res?.error) throw new Error(res.error);
-  } catch (err) {
-    console.warn("Server delete promotion notice (removed offline):", err);
   }
   broadcastPromotionsChanged();
 }

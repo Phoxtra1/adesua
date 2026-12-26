@@ -41,23 +41,23 @@ Deno.serve(async (req) => {
 
     // The admin UI may pass either the auth uuid or the human-readable Adesua ID.
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId);
-    let profile: { id: string; name: string | null; status: string } | null = null;
+    let profile: { id: string; adesua_id: string | null; name: string | null; status: string } | null = null;
 
     if (isUuid) {
       const { data } = await admin
         .from("profiles")
-        .select("id, name, status")
+        .select("id, adesua_id, name, status")
         .eq("id", userId)
         .maybeSingle();
-      profile = data as { id: string; name: string | null; status: string } | null;
+      profile = data as { id: string; adesua_id: string | null; name: string | null; status: string } | null;
     }
     if (!profile) {
       const { data } = await admin
         .from("profiles")
-        .select("id, name, status")
+        .select("id, adesua_id, name, status")
         .eq("adesua_id", userId)
         .maybeSingle();
-      profile = data as { id: string; name: string | null; status: string } | null;
+      profile = data as { id: string; adesua_id: string | null; name: string | null; status: string } | null;
     }
 
     // Deletion must always succeed from the admin's point of view: if the
@@ -111,6 +111,13 @@ Deno.serve(async (req) => {
       if (!targetId) {
         // Nothing left to remove — treat as already deleted so the UI settles.
         return json({ ok: true, user_id: targetId, deleted: true, already_absent: true });
+      }
+      // Record server deletion tombstone before removing the account so deleted IDs cannot resurrect.
+      if (profile?.adesua_id) {
+        const { error: tombErr } = await admin
+          .from("account_tombstones")
+          .upsert({ adesua_id: profile.adesua_id });
+        if (tombErr) return json({ error: tombErr.message }, 500);
       }
       // Remove the auth identity too — the profile row cascades from auth.users.
       const { error: authErr } = await admin.auth.admin.deleteUser(targetId);

@@ -1,4 +1,4 @@
-import { audit, callerId, json, preflight, readBody, serviceClient } from "../_shared/admin.ts";
+import { audit, callerId, hasAdminAccess, json, preflight, readBody, serviceClient } from "../_shared/admin.ts";
 
 Deno.serve(async (req) => {
   const pre = preflight(req);
@@ -6,6 +6,7 @@ Deno.serve(async (req) => {
 
   try {
     const admin = serviceClient();
+    if (!await hasAdminAccess(req, admin)) return json({ error: "Private admin access is unavailable." }, 403);
     const actor = await callerId(req);
     const body = await readBody<Record<string, unknown>>(req);
 

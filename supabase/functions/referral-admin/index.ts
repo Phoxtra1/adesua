@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { hasAdminAccess, json, preflight } from "../_shared/admin.ts";
 
 /**
  * Adesua Referral Admin Finance Gateway.
@@ -11,14 +11,9 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
  * - Configure Minimum / Maximum Payout Limits
  */
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const pre = preflight(req);
+  if (pre) return pre;
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -28,6 +23,8 @@ Deno.serve(async (req) => {
     const admin = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
+
+    if (!await hasAdminAccess(req, admin)) return json({ error: "Private admin access is unavailable." }, 403);
 
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "");

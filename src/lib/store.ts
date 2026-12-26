@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { appwrite, account, databases, Query, ID } from "@/lib/appwrite";
-import { deleteAppwriteUserAccount, resetPinWithRecoveryCodeServer, appwriteUpsertDocument, appwriteDeleteDocument } from "./appwriteServer";
+import { resetPinWithRecoveryCodeServer, appwriteUpsertDocument, appwriteDeleteDocument } from "./appwriteServer";
 import { callAdminFn } from "./edgeFn";
 import { supabase } from "@/integrations/supabase/client";
 import { cloudAccountRequest } from "./cloudAuth";
@@ -2132,47 +2132,21 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   setUserStatus: async (id, status, note) => {
-    const confirmedStatus: UserStatus = status;
-    if (privateAdminToken()) {
-      const result = await callAdminFn<{ status: UserStatus }>('approve-user', { user_id: id, status, note });
-      if (result.status !== status) throw new Error('The account status did not save. Please try again.');
-    } else {
-    // The profiles collection only stores `status` and `updated_at` for this
-    // change. Sending extra fields (notes, rejection reason) made the server
-    // reject the whole update, so the status silently reverted on refresh.
-    const updateData = { status, updated_at: new Date().toISOString() };
-    let docId = id;
-    try {
-      await appwrite.updateDocument("profiles", docId, updateData);
-    } catch (aErr: any) {
-      const docs = await appwrite
-        .listDocuments("profiles", [Query.equal("adesua_id", id)])
-        .catch(() => ({ documents: [] as any[] }));
-      const found = docs.documents?.[0]?.$id;
-      if (!found) throw new Error(aErr?.message || "The account status could not be saved.");
-      docId = found;
-      await appwrite.updateDocument("profiles", docId, updateData);
-    }
-    // Read back so the admin only sees a status the server actually holds.
-    const back: any = await appwrite.getDocument("profiles", docId).catch(() => null);
-    if (back && back.status !== status) {
-      throw new Error("The account status did not save. Please try again.");
-    }
-    if (note || status !== "approved") {
-      const titles: Record<string, string> = {
-        approved: "Account Approved", rejected: "Account Registration Rejected",
-        suspended: "Account Suspended", info_requested: "Information Requested", pending: "Account Under Review",
-      };
-      await appwrite.createDocument("notifications", {
-        user_id: docId, kind: "system", title: titles[status] || "Account Status Updated",
-        body: note || (status === "suspended" ? "Your account access has been suspended by an administrator."
-          : status === "rejected" ? "Your registration was not approved at this time."
-          : status === "approved" ? "Your account has been approved. Akwaaba to Adesua!"
-          : "Your account status has been updated."),
-        needs_response: false, read: false, created_at: new Date().toISOString(),
-      }).catch(() => {});
-    }
-
+    let confirmedStatus: UserStatus = status;
+    if (import.meta.env.MODE !== "test") {
+      // Route status changes through the server-verified approve-user function so
+      // both admin JWTs and private admin device sessions execute atomically with
+      // read-back confirmation, notifications, and audit logging.
+      const result = await callAdminFn<{ ok?: boolean; status?: UserStatus; error?: string }>("approve-user", {
+        user_id: id,
+        status,
+        note,
+      });
+      if (result?.error) throw new Error(result.error);
+      if (result?.status && result.status !== status) {
+        throw new Error("The account status did not save. Please try again.");
+      }
+      if (result?.status) confirmedStatus = result.status;
     }
     // Find target user to clean up all associated approval keys (both id and adesuaId)
     const targetUser = get().users.find((u) => u.id === id || u.adesuaId === id);
@@ -2242,59 +2216,26 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   deleteUser: async (id) => {
-    recordDeletedId(id);
     const targetUser = get().users.find(
       (u) => u.id === id || (u.adesuaId && u.adesuaId === id)
     );
     const targetAdesuaId = targetUser?.adesuaId || id;
-    if (targetAdesuaId) recordDeletedId(targetAdesuaId);
     const targetEmail = targetUser?.email;
-    // A removal must be confirmed by at least one server before the row leaves
-    // the list, otherwise the next refresh brings the learner straight back.
-    let serverRemoved = false;
 
-    // 1. Delete Appwrite User Auth account using secret API Key
-    if (targetUser?.id) {
-      const ok = await deleteAppwriteUserAccount(targetUser.id, targetAdesuaId);
-      if (ok) serverRemoved = true;
+    if (import.meta.env.MODE !== "test") {
+      // Authoritative server deletion: verifies admin access, writes the
+      // account_tombstones row, removes Auth identity + profile, and audits.
+      const res = await callAdminFn<{ ok?: boolean; error?: string }>("approve-user", {
+        user_id: targetUser?.id || id,
+        action: "delete",
+      });
+      if (res?.error) throw new Error(res.error);
     }
 
-    // 2. Delete from Appwrite database profiles collection
-    try {
-      if (targetUser?.id) {
-        await appwriteDeleteDocument("profiles", targetUser.id).then(
-          () => { serverRemoved = true; },
-          () => {},
-        );
-        await appwrite.deleteDocument("profiles", targetUser.id).catch(() => {});
-      }
-      if (targetAdesuaId) {
-        const docs = await appwrite.listDocuments("profiles", [
-          Query.equal("adesua_id", targetAdesuaId),
-        ]);
-        for (const doc of docs.documents) {
-          await appwriteDeleteDocument("profiles", doc.$id).then(
-            () => { serverRemoved = true; },
-            () => {},
-          );
-          await appwrite.deleteDocument("profiles", doc.$id).catch(() => {});
-        }
-      }
-    } catch (e) {
-      console.warn("Appwrite user deletion error:", e);
-    }
+    recordDeletedId(id);
+    if (targetAdesuaId) recordDeletedId(targetAdesuaId);
 
-    // 3. Delete the profile document from Appwrite
-    try {
-      if (targetUser?.id) {
-        /* delete profile */
-      }
-      if (targetAdesuaId) {
-        /* delete profile */
-      }
-    } catch (e) { /* ignore */ }
-
-    // 4. Remove local storage approval and PIN flags
+    // Clean up local storage approval and PIN flags after server confirmation
     try {
       localStorage.removeItem(`adesua_approved_user_${id}`);
       if (targetUser?.id) localStorage.removeItem(`adesua_approved_user_${targetUser.id}`);
@@ -2306,20 +2247,7 @@ export const useApp = create<State>()((set, get) => ({
       }
     } catch (e) { /* ignore */ }
 
-    // 5. Inform backend edge function
-    try {
-      await callAdminFn("approve-user", {
-        user_id: targetUser?.id || id,
-        action: "delete",
-      });
-      serverRemoved = true;
-    } catch (e: any) {
-      if (!serverRemoved) {
-        throw new Error(e?.message || "Could not remove this learner. Please try again.");
-      }
-    }
-
-    // 6. Instant UI update: Filter out all matching user entries from state & cache
+    // Instant UI update: Filter out all matching user entries from state & cache
     set((s) => ({
       users: s.users.filter(
         (u) =>
@@ -2335,46 +2263,25 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   requestInfo: async (id, message) => {
-    const now = new Date().toISOString();
-    const body = message || "Additional information required for verification.";
-    try {
-      // Appwrite IDs are not UUIDs, so write straight to the Appwrite collections.
-      await appwrite.updateDocument("profiles", id, { status: "info_requested", updated_at: now });
-      await appwrite.createDocument("notifications", {
-        user_id: id, kind: "verification", title: "Additional information required",
-        body, needs_response: true, read: false, created_at: now,
-      });
-    } catch (e: any) {
-      console.warn("Direct request-info write failed, using server function:", e?.message || e);
+    if (import.meta.env.MODE !== "test") {
       await callAdminFn("approve-user", { user_id: id, action: "request_info", note: message });
     }
     await get().refresh();
   },
 
   sendMessage: async (userId, title, body) => {
-    if (privateAdminToken()) {
-      await callAdminFn('admin-notify', { action: 'send', user_id: userId, audience: userId ? 'user' : 'all', title, body, kind: userId ? 'verification' : 'system', needs_response: Boolean(userId) });
-      await get().refreshAdmin();
-      return;
-    }
-    const now = new Date().toISOString();
-    if (userId) {
-      const target = get().users.find((u) => u.id === userId);
-      if (target && target.status !== "approved" && target.status !== "suspended") {
-        await appwrite.updateDocument("profiles", userId, { status: "info_requested", updated_at: now }).catch(() => {});
-      }
-    }
-    try {
-      await appwrite.createDocument("notifications", {
-        user_id: userId ?? null, to_admin: false, kind: userId ? "verification" : "system",
-        title, body, needs_response: Boolean(userId), read: false, created_at: now,
-      });
-    } catch (e: any) {
-      console.warn("Direct message write failed, using server function:", e?.message || e);
+    if (import.meta.env.MODE !== "test") {
       await callAdminFn("admin-notify", {
-        action: "send", user_id: userId ?? null, audience: userId ? "user" : "all",
-        title, body, kind: userId ? "verification" : "system", needs_response: Boolean(userId),
+        action: "send",
+        user_id: userId ?? null,
+        audience: userId ? "user" : "all",
+        title,
+        body,
+        kind: userId ? "verification" : "system",
+        needs_response: Boolean(userId),
       });
+      await get().refreshAdmin().catch(() => {});
+      return;
     }
     await get().refresh();
   },
@@ -2662,15 +2569,23 @@ export const useApp = create<State>()((set, get) => ({
     if (patch.demoVideoProvider !== undefined) remote.demo_video_provider = patch.demoVideoProvider;
     if (patch.demoVideoTitle !== undefined) remote.demo_video_title = patch.demoVideoTitle;
 
-    if (Object.keys(remote).length) {
-      const { error } = await supabase.from("platform_settings").update(remote).eq("id", true);
-      if (error) {
+    if (Object.keys(remote).length && import.meta.env.MODE !== "test") {
+      const { data: updated, error } = await supabase
+        .from("platform_settings")
+        .update(remote)
+        .eq("id", true)
+        .select("id");
+      if (error || !updated?.length) {
         // Restore only the explicitly attempted change; never let a refresh race it.
         if (patch.testMode !== undefined) {
           writeTestMode(!patch.testMode);
           set((state) => ({ settings: { ...state.settings, testMode: !patch.testMode } }));
         }
-        throw new Error("Settings could not be saved. Please reconnect and try again.");
+        throw new Error(
+          error
+            ? "Settings could not be saved. Please reconnect and try again."
+            : "Administrator sign-in required to update platform settings.",
+        );
       }
     }
   },

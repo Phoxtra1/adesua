@@ -46,3 +46,21 @@ verify_jwt = false
 
 [functions.stripe-checkout]
 verify_jwt = false
+
+[functions.cloud-accounts]
+verify_jwt = false
+
+[functions.cloud-data]
+verify_jwt = false
+
+[functions.appwrite-admin]
+verify_jwt = false
+
+[functions.dipa-chat]
+verify_jwt = false
+
+[functions.referral-admin]
+verify_jwt = false
+
+[functions.coms-send]
+verify_jwt = false

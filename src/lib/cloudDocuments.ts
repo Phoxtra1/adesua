@@ -73,9 +73,12 @@ export async function cloudWrite(collection: string, id: string, data: Record<st
   const target: any = supabase.from(table(collection));
   const query: any = create
     ? target.upsert({ ...row, id: collection === 'platform_settings' ? true : id }, { onConflict: 'id', ignoreDuplicates: collection === 'notifications' })
-    : target.update(row).eq('id', collection === 'platform_settings' ? true : id);
-  const { error } = await query;
+    : target.update(row).eq('id', collection === 'platform_settings' ? true : id).select('id');
+  const { data: updated, error } = await query;
   if (error) throw error;
+  if (!create && (!Array.isArray(updated) || updated.length === 0)) {
+    throw new Error('Permission denied or record not found.');
+  }
   return { ...row, $id: id };
 }
 export async function cloudDelete(collection: string, id: string) {
