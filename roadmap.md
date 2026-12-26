@@ -1,5 +1,5 @@
 ## Active work
-- [ ] Restore the pending-registrations list in /admin — waiting for the owner's choice of how /admin recognises their device (no sign-in screen, no email; never open to all visitors)
+- [ ] Restore the pending-registrations list in /admin through the chosen private link; verify queue reads, approvals, refresh, and public denial
 - [ ] Move learner sign-in/accounts, promotions and approval messages to Lovable Cloud with device caches
 - [ ] Make Test Mode an explicit, durable admin action and verify refresh stability
 - [ ] Verify migrated flows; identify accounts/data unavailable while Appwrite is off

@@ -123,6 +123,38 @@ describe("Published Content Stability & Test Mode Tests", () => {
     ]));
   });
 
+  it('loads the pending queue with a private device session and no account sign-in', async () => {
+    localStorage.setItem('adesua-private-admin-session', JSON.stringify({ token: 'a'.repeat(64), expiresAt: new Date(Date.now() + 100000).toISOString() }));
+    vi.mocked(callAdminFn).mockClear();
+    vi.mocked(callAdminFn).mockResolvedValue({ documents: [{ $id: 'private-pending', name: 'Pending Learner', status: 'pending', account_type: 'individual' }] });
+    vi.spyOn(appwrite, 'listDocuments').mockResolvedValue({ documents: [] } as any);
+    const session = vi.spyOn(supabase.auth, 'getSession');
+    await useApp.getState().refreshAdmin();
+    expect(session).not.toHaveBeenCalled();
+    expect(callAdminFn).toHaveBeenCalledWith('appwrite-admin', { action: 'list_users' });
+    expect(useApp.getState().users).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'private-pending', status: 'pending' })]));
+  });
+
+  it('approves learners through the private server action and confirms the saved status', async () => {
+    localStorage.setItem('adesua-private-admin-session', JSON.stringify({ token: 'a'.repeat(64), expiresAt: new Date(Date.now() + 100000).toISOString() }));
+    useApp.setState({ users: [{ id: 'private-pending', name: 'Pending Learner', status: 'pending' } as any] });
+    vi.mocked(callAdminFn).mockResolvedValueOnce({ status: 'approved' }).mockResolvedValue({ documents: [{ $id: 'private-pending', status: 'approved' }] });
+    vi.spyOn(appwrite, 'listDocuments').mockResolvedValue({ documents: [] } as any);
+    const directWrite = vi.spyOn(appwrite, 'updateDocument');
+    await useApp.getState().setUserStatus('private-pending', 'approved');
+    expect(callAdminFn).toHaveBeenCalledWith('approve-user', { user_id: 'private-pending', status: 'approved', note: undefined });
+    expect(directWrite).not.toHaveBeenCalled();
+    expect(useApp.getState().users.find(user => user.id === 'private-pending')?.status).toBe('approved');
+  });
+
+  it('does not show approval when the private server action rejects the change', async () => {
+    localStorage.setItem('adesua-private-admin-session', JSON.stringify({ token: 'a'.repeat(64), expiresAt: new Date(Date.now() + 100000).toISOString() }));
+    useApp.setState({ users: [{ id: 'private-pending', status: 'pending' } as any] });
+    vi.mocked(callAdminFn).mockRejectedValueOnce(new Error('Private access is unavailable'));
+    await expect(useApp.getState().setUserStatus('private-pending', 'approved')).rejects.toThrow('Private access');
+    expect(useApp.getState().users[0].status).toBe('pending');
+  });
+
   it("handles simulated plan storage correctly", () => {
     setSimulatedPlan("pro");
     expect(getSimulatedPlan()).toBe("pro");

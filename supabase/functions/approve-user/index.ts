@@ -1,4 +1,5 @@
 import { audit, callerId, hasAdminAccess, json, preflight, readBody, serviceClient } from "../_shared/admin.ts";
+import { z } from 'npm:zod@3';
 
 const STATUSES = ["pending", "info_requested", "approved", "rejected", "suspended"] as const;
 type Status = (typeof STATUSES)[number];
@@ -27,7 +28,9 @@ Deno.serve(async (req) => {
     const actor = await callerId(req);
     if (!await hasAdminAccess(req, admin)) return json({ error: "Private admin access is unavailable." }, 403);
 
-    const body = await readBody<Record<string, unknown>>(req);
+    const parsed = z.object({ user_id: z.string().min(1).max(100), action: z.enum(['pending','info_requested','approved','rejected','suspended','update_profile','set_role','delete_user','delete','request_info','request_user_info']).optional(), status: z.enum(STATUSES).optional(), note: z.string().max(10000).nullable().optional(), message: z.string().max(10000).optional(), role: z.enum(['admin','moderator','user']).optional(), grant: z.boolean().optional(), patch: z.record(z.unknown()).optional() }).refine(body => !!body.action || !!body.status).safeParse(await readBody(req));
+    if (!parsed.success) return json({ error: 'Invalid account action.' }, 400);
+    const body = parsed.data;
 
     const action = String(body.action ?? "").toLowerCase();
     const userId = String(body.user_id ?? "");

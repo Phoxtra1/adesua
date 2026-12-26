@@ -2133,6 +2133,10 @@ export const useApp = create<State>()((set, get) => ({
 
   setUserStatus: async (id, status, note) => {
     const confirmedStatus: UserStatus = status;
+    if (privateAdminToken()) {
+      const result = await callAdminFn<{ status: UserStatus }>('approve-user', { user_id: id, status, note });
+      if (result.status !== status) throw new Error('The account status did not save. Please try again.');
+    } else {
     // The profiles collection only stores `status` and `updated_at` for this
     // change. Sending extra fields (notes, rejection reason) made the server
     // reject the whole update, so the status silently reverted on refresh.
@@ -2169,6 +2173,7 @@ export const useApp = create<State>()((set, get) => ({
       }).catch(() => {});
     }
 
+    }
     // Find target user to clean up all associated approval keys (both id and adesuaId)
     const targetUser = get().users.find((u) => u.id === id || u.adesuaId === id);
     const targetAdesuaId = targetUser?.adesuaId || (id.startsWith("AS-") ? id : undefined);
@@ -2347,6 +2352,11 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   sendMessage: async (userId, title, body) => {
+    if (privateAdminToken()) {
+      await callAdminFn('admin-notify', { action: 'send', user_id: userId, audience: userId ? 'user' : 'all', title, body, kind: userId ? 'verification' : 'system', needs_response: Boolean(userId) });
+      await get().refreshAdmin();
+      return;
+    }
     const now = new Date().toISOString();
     if (userId) {
       const target = get().users.find((u) => u.id === userId);

@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { privateAdminToken, privateAdminHeaders } from './adminSession';
 
 export const cloudCollections = new Set(['profiles', 'notifications', 'platform_settings', 'verification_docs', 'books']);
 const table = (collection: string) => collection as 'profiles' | 'notifications' | 'platform_settings' | 'verification_docs' | 'books';
@@ -19,6 +20,18 @@ function payload(data: Record<string, any>) {
 }
 function cacheKey(collection: string, userId: string | null) { return `adesua-cloud:${userId || 'public'}:${collection}`; }
 export async function cloudList(collection: string, queries: string[] = []) {
+  if (privateAdminToken() && window.location.pathname.startsWith('/admin') && ['profiles', 'notifications'].includes(collection)) {
+    const { data, error } = await supabase.functions.invoke('cloud-data', { body: {
+      action: collection === 'profiles' ? 'list_users' : 'list_notifications', queries,
+    }, headers: privateAdminHeaders() });
+    if (error || data?.error) return { documents: [], total: 0, error: error || new Error(data.error) };
+    let documents = data.documents || [];
+    if (collection === 'profiles') for (const encoded of queries) {
+      const q = JSON.parse(encoded);
+      if (q.method === 'equal') documents = documents.filter((row: any) => q.values.includes(row[q.attribute === '$id' ? 'id' : q.attribute]));
+    }
+    return { documents, total: documents.length, error: null };
+  }
   const { data: identity } = await supabase.auth.getUser();
   const key = cacheKey(collection, identity.user?.id || null);
   try {
@@ -45,6 +58,11 @@ export async function cloudList(collection: string, queries: string[] = []) {
   }
 }
 export async function cloudGet(collection: string, id: string) {
+  if (collection === 'profiles' && privateAdminToken() && window.location.pathname.startsWith('/admin')) {
+    const result = await cloudList(collection);
+    if (result.error) throw result.error;
+    return result.documents.find((row: any) => row.id === id) || null;
+  }
   const { data, error } = await supabase.from(table(collection)).select('*').eq('id', collection === 'platform_settings' ? true : id).maybeSingle();
   if (error) throw error;
   return data ? cloudDocument(data) : null;

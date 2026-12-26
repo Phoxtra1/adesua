@@ -1,4 +1,5 @@
-import { audit, callerId, json, preflight, readBody, serviceClient } from "../_shared/admin.ts";
+import { audit, callerId, hasAdminAccess, json, preflight, readBody, serviceClient } from "../_shared/admin.ts";
+import { z } from 'npm:zod@3';
 
 const KINDS = ["system", "verification", "announcement", "reply", "assignment"] as const;
 
@@ -10,18 +11,27 @@ Deno.serve(async (req) => {
   try {
     const admin = serviceClient();
     const actor = await callerId(req);
-    const body = await readBody<Record<string, unknown>>(req);
+    const parsed = z.object({ action: z.enum(['send','mark_read']).optional(), notification_id: z.string().uuid().optional(), user_id: z.string().uuid().nullable().optional(), audience: z.string().max(100).optional(), title: z.string().max(300).optional(), body: z.string().max(10000).optional(), message: z.string().max(10000).optional(), kind: z.enum(KINDS).optional(), needs_response: z.boolean().optional() }).safeParse(await readBody(req));
+    if (!parsed.success) return json({ error: 'Invalid message request.' }, 400);
+    const body = parsed.data;
+    const privateAccess = await hasAdminAccess(req, admin);
 
     const action = String(body.action ?? "send").toLowerCase();
 
     if (action === "mark_read") {
       const id = String(body.notification_id ?? "");
       if (!id) return json({ error: "notification_id is required" }, 400);
+      if (!privateAccess) {
+        if (!actor) return json({ error: 'Private access is unavailable.' }, 403);
+        const { data } = await admin.from('notifications').select('user_id').eq('id', id).maybeSingle();
+        if (data?.user_id !== actor) return json({ error: 'Private access is unavailable.' }, 403);
+      }
       const { error } = await admin.from("notifications").update({ read: true }).eq("id", id);
       if (error) return json({ error: error.message }, 400);
       return json({ ok: true });
     }
 
+    if (!privateAccess) return json({ error: 'Private admin access is unavailable.' }, 403);
     const title = String(body.title ?? "").trim();
     const message = String(body.body ?? body.message ?? "").trim();
     const kindInput = String(body.kind ?? "system");

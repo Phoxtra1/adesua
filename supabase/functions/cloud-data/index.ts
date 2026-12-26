@@ -41,7 +41,7 @@ Deno.serve(async req => {
     }
 
     if (b.action === 'list_notifications') {
-      let query = admin.from('notifications').select('*').order('created_at', { ascending: false }).order('id').limit(1000);
+      let query: any = admin.from('notifications').select('*').order('created_at', { ascending: false }).order('id').limit(1000);
       for (const encoded of b.queries || []) {
         const q = JSON.parse(encoded);
         if (q.method === 'equal' && ['user_id','from_user_id','to_admin'].includes(q.attribute) && Array.isArray(q.values)) query = query.in(q.attribute, q.values);
@@ -54,7 +54,7 @@ Deno.serve(async req => {
 
     if (b.collection === 'promotions' && typeof b.id === 'string' && b.id.length > 0 && b.id.length <= 100) {
       if (b.action === 'upsert_document') {
-        const data = JSON.parse(b.data?.data_json || '{}');
+        const data = JSON.parse(typeof b.data?.data_json === 'string' ? b.data.data_json : '{}');
         if (!['EXAMINER','CAREER_DEVELOPMENT'].includes(data.product) || !Number.isFinite(data.discount_percent) || data.discount_percent < 0 || data.discount_percent > 100) return json({ error: 'Invalid subscription promotion.' },400);
         const { data: existing } = await admin.from('promotions').select('deleted_at').eq('id',b.id).maybeSingle();
         if (existing?.deleted_at) return json({ error: 'This promotion has been removed. Create a new promotion.' },409);
