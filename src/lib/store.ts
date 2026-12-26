@@ -4,6 +4,7 @@ import { deleteAppwriteUserAccount, resetPinWithRecoveryCodeServer, appwriteUpse
 import { callAdminFn } from "./edgeFn";
 import { supabase } from "@/integrations/supabase/client";
 import { cloudAccountRequest } from "./cloudAuth";
+import { initializePrivateAdmin, privateAdminToken } from './adminSession';
 
 export { callAdminFn };
 import { claimSession } from "@/lib/sessionGuard";
@@ -1563,8 +1564,9 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   refreshAdmin: async () => {
-    // The console can be opened directly, but its private data needs a live
-    // Cloud session and role. Never infer permission from a URL or device cache.
+    // A device credential is only a transport hint; the server checks every request.
+    await initializePrivateAdmin();
+    if (!privateAdminToken()) {
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
     if (sessionError || !sessionData.session) {
       set({ isAdmin: false });
@@ -1574,6 +1576,7 @@ export const useApp = create<State>()((set, get) => ({
     if (roleError || role !== true) {
       set({ isAdmin: false });
       throw new Error("An administrator account is required to load user records. Your device copy is retained.");
+    }
     }
     try {
       const snapNow = get();

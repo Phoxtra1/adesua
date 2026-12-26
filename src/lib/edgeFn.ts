@@ -1,5 +1,6 @@
 import { appwrite } from "@/lib/appwrite";
 import { supabase } from '@/integrations/supabase/client';
+import { privateAdminHeaders } from './adminSession';
 
 /**
  * Server-action transport for Adesua.
@@ -26,7 +27,7 @@ export async function callCloudFn<T>(name: string, body: Record<string, unknown>
   if (import.meta.env.MODE === "test") {
     return { ok: true, success: true } as unknown as T;
   }
-  const { data, error } = await supabase.functions.invoke(name, { body });
+  const { data, error } = await supabase.functions.invoke(name, { body, headers: privateAdminHeaders() });
   if (error) {
     let message = error.message;
     try { message = (await error.context?.json())?.error || message; } catch { /* preserve error */ }

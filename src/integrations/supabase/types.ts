@@ -128,6 +128,47 @@ export type Database = {
           },
         ]
       }
+      admin_device_sessions: {
+        Row: {
+          created_at: string
+          expires_at: string
+          key_version: string
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at: string
+          key_version: string
+          token_hash: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          key_version?: string
+          token_hash?: string
+        }
+        Relationships: []
+      }
+      admin_link_attempts: {
+        Row: {
+          attempts: number
+          key: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts: number
+          key: string
+          window_start?: string
+        }
+        Update: {
+          attempts?: number
+          key?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
       announcements: {
         Row: {
           audience: string
@@ -1719,6 +1760,7 @@ export type Database = {
         Args: { _docs?: Json; _message: string; _notification_id: string }
         Returns: undefined
       }
+      return_admin_link_attempt: { Args: { _key: string }; Returns: undefined }
       set_institution_license: {
         Args: {
           _expires_at?: string
@@ -1755,6 +1797,10 @@ export type Database = {
           _user_id: string
         }
         Returns: undefined
+      }
+      take_admin_link_attempt: {
+        Args: { _key: string; _limit: number; _window: string }
+        Returns: boolean
       }
       touch_progress: { Args: Record<PropertyKey, never>; Returns: Json }
       write_audit: {

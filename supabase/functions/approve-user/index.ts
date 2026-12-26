@@ -1,4 +1,4 @@
-import { audit, callerId, json, preflight, readBody, serviceClient } from "../_shared/admin.ts";
+import { audit, callerId, hasAdminAccess, json, preflight, readBody, serviceClient } from "../_shared/admin.ts";
 
 const STATUSES = ["pending", "info_requested", "approved", "rejected", "suspended"] as const;
 type Status = (typeof STATUSES)[number];
@@ -25,15 +25,7 @@ Deno.serve(async (req) => {
   try {
     const admin = serviceClient();
     const actor = await callerId(req);
-    if (!actor) return json({ error: "Administrator sign-in required." }, 401);
-    const { data: adminRole, error: roleError } = await admin
-      .from("user_roles")
-      .select("id")
-      .eq("user_id", actor)
-      .eq("role", "admin")
-      .maybeSingle();
-    if (roleError) return json({ error: "Administrator permissions could not be verified." }, 500);
-    if (!adminRole) return json({ error: "Administrator sign-in required." }, 403);
+    if (!await hasAdminAccess(req, admin)) return json({ error: "Private admin access is unavailable." }, 403);
 
     const body = await readBody<Record<string, unknown>>(req);
 

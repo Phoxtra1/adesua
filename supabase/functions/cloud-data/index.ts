@@ -1,27 +1,34 @@
-import { serviceClient, callerId, json, preflight } from '../_shared/admin.ts';
+import { serviceClient, hasAdminAccess, json, preflight } from '../_shared/admin.ts';
+import { exchangePrivateLink } from '../_shared/private-admin.ts';
+import { z } from 'npm:zod@3';
 
 Deno.serve(async req => {
   const options = preflight(req); if (options) return options;
   const admin = serviceClient();
   try {
-    const b = await req.json();
-    const uid = await callerId(req);
-    const { data: role } = uid ? await admin.from('user_roles').select('id').eq('user_id', uid).eq('role','admin').maybeSingle() : { data: null };
-    const isAdmin = Boolean(role);
+    const parsed = z.object({ action: z.string().min(1).max(80), key: z.string().min(32).max(512).optional(), collection: z.string().max(80).optional(), id: z.string().max(100).optional(), user_id: z.string().max(100).optional(), data: z.record(z.unknown()).optional(), queries: z.array(z.string().max(1000)).max(20).optional() }).safeParse(await req.json());
+    if (!parsed.success) return json({ error: 'Invalid request.' }, 400);
+    const b = parsed.data;
+    if (b.action === 'admin_link_exchange') {
+      if (!b.key) return json({ error: 'Invalid private link.' }, 400);
+      const result = await exchangePrivateLink(admin, b.key, Deno.env.get('ADMIN_LINK_KEY'), req.headers.get('cf-connecting-ip') || 'none');
+      return json(result, result.status);
+    }
     if (b.action === 'list_documents' && b.collection === 'promotions') {
       const { data, error } = await admin.from('promotions').select('*').is('deleted_at',null);
       if (error) throw error;
       return json({ documents: (data || []).map(p => ({ $id: p.id, data_json: JSON.stringify(p.data), $createdAt: p.updated_at })) });
     }
-    if (!isAdmin) return json({ error: 'Administrator sign-in required.' },403);
+    if (!await hasAdminAccess(req, admin)) return json({ error: 'Private admin access is unavailable.' },403);
 
     if (b.action === 'list_users') {
-      const { data, error } = await admin
-        .from('profiles')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(5000);
-      if (error) throw error;
+      const data: Record<string, unknown>[] = [];
+      for (let offset = 0;;) {
+        const { data: page, error } = await admin.from('profiles').select('id,adesua_id,email,name,institution_name,level,account_type,status,plan,photo_url,bio,skills,goals,career_interests,language,last_seen,online,created_at,updated_at').order('created_at', { ascending: false }).order('id').range(offset, offset + 499);
+        if (error) throw error;
+        if (!page?.length) break;
+        data.push(...page); offset += page.length;
+      }
       return json({
         documents: (data || []).map((profile) => ({
           ...profile,
@@ -31,6 +38,18 @@ Deno.serve(async req => {
         })),
         total: (data || []).length,
       });
+    }
+
+    if (b.action === 'list_notifications') {
+      let query = admin.from('notifications').select('*').order('created_at', { ascending: false }).order('id').limit(1000);
+      for (const encoded of b.queries || []) {
+        const q = JSON.parse(encoded);
+        if (q.method === 'equal' && ['user_id','from_user_id','to_admin'].includes(q.attribute) && Array.isArray(q.values)) query = query.in(q.attribute, q.values);
+        else if (q.method === 'limit' && Number.isInteger(q.values?.[0])) query = query.limit(Math.min(Math.max(q.values[0], 1), 1000));
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      return json({ documents: (data || []).map(row => ({ ...row, $id: row.id, $createdAt: row.created_at, $updatedAt: row.created_at, response_json: row.response ? JSON.stringify(row.response) : undefined })) });
     }
 
     if (b.collection === 'promotions' && typeof b.id === 'string' && b.id.length > 0 && b.id.length <= 100) {

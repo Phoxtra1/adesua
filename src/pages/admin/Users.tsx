@@ -81,6 +81,7 @@ export default function AdminUsers() {
     window.addEventListener("adesua:user-registered", onLocalEvent);
     window.addEventListener("adesua:status-change", onLocalEvent);
     window.addEventListener("storage", onLocalEvent);
+    window.addEventListener("adesua:admin-session", onLocalEvent);
 
     const channel = supabase
       .channel("admin-user-approval-queue")
@@ -97,6 +98,7 @@ export default function AdminUsers() {
       window.removeEventListener("adesua:user-registered", onLocalEvent);
       window.removeEventListener("adesua:status-change", onLocalEvent);
       window.removeEventListener("storage", onLocalEvent);
+      window.removeEventListener("adesua:admin-session", onLocalEvent);
       subscription.unsubscribe();
       void supabase.removeChannel(channel);
     };

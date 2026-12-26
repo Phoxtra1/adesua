@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { validPrivateSession } from './private-admin.ts';
 
 export { corsHeaders };
 
@@ -18,12 +19,12 @@ export function serviceClient(): SupabaseClient {
 export function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsHeaders, "Access-Control-Allow-Headers": `${corsHeaders['Access-Control-Allow-Headers'] || 'authorization, apikey, content-type, x-client-info'}, x-admin-session`, "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }
 
 export function preflight(req: Request) {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: { ...corsHeaders, 'Access-Control-Allow-Headers': `${corsHeaders['Access-Control-Allow-Headers'] || 'authorization, apikey, content-type, x-client-info'}, x-admin-session` } });
   return null;
 }
 
@@ -61,4 +62,16 @@ export async function audit(
     target,
     metadata,
   });
+}
+
+/** Both personal accounts and private owner links are verified server-side. */
+export async function hasAdminAccess(req: Request, admin: SupabaseClient): Promise<boolean> {
+  if (await validPrivateSession(admin, req.headers.get('x-admin-session'), Deno.env.get('ADMIN_LINK_KEY'))) return true;
+  const authorization = req.headers.get('Authorization');
+  if (!authorization || !await callerId(req)) return false;
+  const caller = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    global: { headers: { Authorization: authorization } }, auth: { persistSession: false },
+  });
+  const { data, error } = await caller.rpc('is_admin');
+  return !error && data === true;
 }
