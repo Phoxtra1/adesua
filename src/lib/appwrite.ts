@@ -136,6 +136,9 @@ export const appwrite = {
   // Storage Helpers
   getFileViewUrl(bucketId: string, fileId: string) {
     if (!fileId) return '';
+    if (bucketId === BUCKET_MATERIALS || bucketId === BUCKET_COVERS) {
+      return supabase.storage.from(bucketId).getPublicUrl(fileId).data.publicUrl;
+    }
     try {
       const currentStorage = getActiveStorage();
       const res = currentStorage.getFileView(bucketId, fileId);
@@ -159,6 +162,21 @@ export const appwrite = {
       const { error } = await supabase.storage.from(bucketId).upload(path, file);
       if (error) throw error;
       return { $id: path };
+    }
+    if (bucketId === BUCKET_MATERIALS || bucketId === BUCKET_COVERS) {
+      const { data: identity, error: identityError } = await supabase.auth.getUser();
+      if (identityError || !identity.user) {
+        throw new Error('Sign in with the Adesua administrator account before uploading files.');
+      }
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const path = `${identity.user.id}/${crypto.randomUUID()}-${safeName}`;
+      const { data, error } = await supabase.storage.from(bucketId).upload(path, file, {
+        cacheControl: '3600',
+        upsert: false,
+        contentType: file.type || undefined,
+      });
+      if (error) throw new Error(error.message || 'Supabase Storage could not save this file.');
+      return { $id: data.path, name: file.name, sizeOriginal: file.size };
     }
     const currentStorage = getActiveStorage();
     return await currentStorage.createFile(bucketId, fileId, file, permissions);
