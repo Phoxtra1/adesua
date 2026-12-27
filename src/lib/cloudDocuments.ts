@@ -43,7 +43,7 @@ export async function cloudList(collection: string, queries: string[] = []) {
     }
     return { documents, total: documents.length, error: null };
   }
-  if (collection !== 'books' && viaOwnerDevice() && ['verification_docs'].includes(collection)) {
+  if (collection !== 'books' && viaOwnerDevice() && ['verification_docs', 'platform_settings'].includes(collection)) {
     try {
       const data = await ownerRequest({ action: 'admin_list', collection, queries });
       return { documents: data.documents || [], total: (data.documents || []).length, error: null };
