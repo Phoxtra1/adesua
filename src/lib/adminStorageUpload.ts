@@ -13,12 +13,10 @@ export interface AdminStorageUpload {
 
 /**
  * All learning material bytes are uploaded through the existing storage adapter
- * to the independent Supabase Storage buckets. Appwrite's SDK handles
- * chunked uploads; no second backend or storage proxy is involved.
+ * to the independent Supabase Storage buckets; no legacy storage proxy is involved.
  *
- * The admin route guards access to this helper. Bucket permissions are still
- * enforced by Appwrite, and every new book file is explicitly readable by
- * learners because the reader opens the canonical Appwrite file-view URL.
+ * The admin route remains accessible. Supabase Storage policies authorize
+ * uploads for admin users, and learners read files through public Supabase URLs.
  */
 export async function uploadAdminStorageFile(
   bucket: AdminStorageBucket,
