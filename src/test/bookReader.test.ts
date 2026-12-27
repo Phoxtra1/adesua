@@ -13,21 +13,20 @@ describe("Book Reader EPUB & Document URL Resolution Tests", () => {
     expect(isEpub2).toBe(false);
   });
 
-  it("constructs canonical Appwrite storage view URL when file ID is provided", () => {
+  it("constructs canonical Supabase public storage URL when file ID is provided", () => {
     const fileId = "65e8a90123";
     const viewUrl = appwrite.getFileViewUrl("materials", fileId);
 
-    expect(viewUrl).toContain("storage/buckets/materials/files/65e8a90123/view");
-    expect(viewUrl).toContain("project=");
+    expect(viewUrl).toContain("/storage/v1/object/public/materials/65e8a90123");
   });
 
-  it("encodes filenames with spaces into valid Appwrite storage view URLs", () => {
+  it("encodes filenames with spaces into valid Supabase public storage URLs", () => {
     const fileName = "The African Brain.epub";
     const viewUrl = appwrite.getFileViewUrl("materials", fileName);
 
     expect(viewUrl).toContain("The%20African%20Brain.epub");
-    expect(viewUrl).toContain("storage/buckets/materials/files/");
-    expect(viewUrl.startsWith("https://")).toBe(true);
+    expect(viewUrl).toContain("/storage/v1/object/public/materials/");
+    expect(viewUrl.startsWith("http")).toBe(true);
   });
 
   it("handles missing or empty file ID gracefully", () => {
