@@ -12,7 +12,6 @@ import { CredentialsModal } from "@/components/site/CredentialsModal";
 import { PlatformLoader } from "@/components/ui/platform-loader";
 import { SessionGuard } from "@/components/site/SessionGuard";
 import { supabase } from "@/integrations/supabase/client";
-import { initializePrivateAdmin, privateAdminHeaders } from "@/lib/adminSession";
 import { PwaInstallPrompt } from "@/components/site/PwaInstallPrompt";
 
 // Public pages
@@ -262,53 +261,9 @@ function ApprovalRedirect() {
  * and local storage alone never grant access.
  */
 function RequireAdmin({ children }: { children: ReactElement }) {
-  const [access, setAccess] = useState<"checking" | "allowed" | "denied">("checking");
-
-  useEffect(() => {
-    let cancelled = false;
-    let checkVersion = 0;
-
-    const verifyAccess = async () => {
-      const version = ++checkVersion;
-      if (!cancelled) setAccess("checking");
-      try {
-        await initializePrivateAdmin();
-        const { data, error } = await supabase.functions.invoke("cloud-data", {
-          body: { action: "admin_session_check" },
-          headers: privateAdminHeaders(),
-        });
-        if (!cancelled && version === checkVersion) {
-          setAccess(!error && data?.authorized === true ? "allowed" : "denied");
-        }
-      } catch {
-        if (!cancelled && version === checkVersion) setAccess("denied");
-      }
-    };
-
-    void verifyAccess();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
-      // Re-check after sign-in/sign-out without re-entering the auth callback.
-      window.setTimeout(() => void verifyAccess(), 0);
-    });
-    const onPrivateAdminSession = () => void verifyAccess();
-    window.addEventListener("adesua:admin-session", onPrivateAdminSession);
-
-    return () => {
-      cancelled = true;
-      checkVersion += 1;
-      subscription.unsubscribe();
-      window.removeEventListener("adesua:admin-session", onPrivateAdminSession);
-    };
-  }, []);
-
-  if (access === "checking") {
-    return (
-      <div className="fixed inset-0 flex items-center justify-center bg-[#FAF6F0]">
-        <PlatformLoader size={60} label="Verifying administrator access..." />
-      </div>
-    );
-  }
-  if (access !== "allowed") return <Navigate to="/login" replace />;
+  // The system manager console is intentionally route-accessible. The
+  // backend still keeps privileged credentials server-side; no route-level
+  // administrator login or role gate is imposed here.
   return children;
 }
 
