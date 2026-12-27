@@ -1,6 +1,5 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
-import { validPrivateSession } from './private-admin.ts';
 
 export { corsHeaders };
 
@@ -64,9 +63,10 @@ export async function audit(
   });
 }
 
-/** Both personal accounts and private owner links are verified server-side. */
+/** Optional Supabase-role check for functions that explicitly choose to use it.
+ * The internal testing endpoints cloud-data and approve-user do not call this helper.
+ */
 export async function hasAdminAccess(req: Request, admin: SupabaseClient): Promise<boolean> {
-  if (await validPrivateSession(admin, req.headers.get('x-admin-session'), Deno.env.get('ADMIN_LINK_KEY'))) return true;
   const authorization = req.headers.get('Authorization');
   if (!authorization || !await callerId(req)) return false;
   const caller = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
