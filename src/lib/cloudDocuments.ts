@@ -1,5 +1,4 @@
 import { supabase } from '@/integrations/supabase/client';
-import { privateAdminHeaders } from './adminSession';
 
 export const cloudCollections = new Set(['profiles', 'notifications', 'platform_settings', 'verification_docs', 'books']);
 const table = (collection: string) => collection as 'profiles' | 'notifications' | 'platform_settings' | 'verification_docs' | 'books';
@@ -21,7 +20,7 @@ function payload(data: Record<string, any>) {
 // Admin data requests use the Adesua cloud functions during internal testing.
 const viaOwnerDevice = () => window.location.pathname.startsWith('/admin');
 async function ownerRequest(body: Record<string, unknown>) {
-  const { data, error } = await supabase.functions.invoke('cloud-data', { body, headers: privateAdminHeaders() });
+  const { data, error } = await supabase.functions.invoke('cloud-data', { body });
   if (error) {
     let message = error.message;
     try { message = (await (error as any).context?.json())?.error || message; } catch { /* keep message */ }
