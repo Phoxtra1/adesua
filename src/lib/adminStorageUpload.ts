@@ -12,8 +12,8 @@ export interface AdminStorageUpload {
 }
 
 /**
- * All learning material bytes go straight to the configured self-hosted
- * Appwrite Storage bucket through the Appwrite SDK. Appwrite's SDK handles
+ * All learning material bytes are uploaded through the existing storage adapter
+ * to the independent Supabase Storage buckets. Appwrite's SDK handles
  * chunked uploads; no second backend or storage proxy is involved.
  *
  * The admin route guards access to this helper. Bucket permissions are still
@@ -24,12 +24,12 @@ export async function uploadAdminStorageFile(
   bucket: AdminStorageBucket,
   file: File,
 ): Promise<AdminStorageUpload> {
-  const MAX_FILE_SIZE = 200 * 1024 * 1024;
+  const MAX_FILE_SIZE = bucket === "covers" ? 10 * 1024 * 1024 : 50 * 1024 * 1024;
   if (!file || file.size <= 0) {
     throw new Error("Choose a non-empty file to upload.");
   }
   if (file.size > MAX_FILE_SIZE) {
-    throw new Error("Learning materials must be 200 MB or smaller.");
+    throw new Error(bucket === "covers" ? "Cover images must be 10 MB or smaller." : "Learning materials must be 50 MB or smaller.");
   }
 
   let uploaded;
@@ -43,14 +43,14 @@ export async function uploadAdminStorageFile(
   } catch (error: any) {
     const message = error?.message || error?.response?.message;
     if (error?.code === 401 || error?.code === 403) {
-      throw new Error("Appwrite denied this upload. Sign in with an active account and confirm the materials bucket has authenticated create/update permissions.");
+      throw new Error("Supabase denied this upload. Sign in with the Adesua administrator account and confirm it has the admin role.");
     }
-    throw new Error(message || "Appwrite Storage could not save this file.");
+    throw new Error(message || "Supabase Storage could not save this file.");
   }
 
   const url = appwrite.getFileViewUrl(bucket, uploaded.$id);
   if (!url) {
-    throw new Error("Appwrite stored the file but did not return a readable file URL.");
+    throw new Error("Supabase stored the file but did not return a readable file URL.");
   }
   return {
     $id: uploaded.$id,
