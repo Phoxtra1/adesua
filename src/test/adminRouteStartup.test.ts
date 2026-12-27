@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resolveSupabaseRuntimeConfig, DEFAULT_SUPABASE_RUNTIME_CONFIG } from "@/integrations/supabase/runtimeConfig";
 
 describe("Admin route startup configuration", () => {
-  it("uses the existing public Supabase project config when deployment variables are missing", () => {
+  it("uses the independent Adesua Supabase project when deployment variables are missing", () => {
+    expect(DEFAULT_SUPABASE_RUNTIME_CONFIG).toEqual({
+      url: "https://xgiitouvyifxrjvrxokb.supabase.co",
+      publishableKey: "sb_publishable_SX-xaJLuuES-mzKnW-k33A_AqO8zpYC",
+    });
     expect(resolveSupabaseRuntimeConfig({ mode: "production" })).toEqual(
       DEFAULT_SUPABASE_RUNTIME_CONFIG,
     );
