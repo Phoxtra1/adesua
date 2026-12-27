@@ -22,7 +22,7 @@ import {
   Moon,
   Sun,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useDashboardTheme } from "@/hooks/useDashboardTheme";
 import { SyncStatusBadge } from "@/components/site/SyncStatusBadge";
 
