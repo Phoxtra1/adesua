@@ -142,6 +142,12 @@ export function toAppwriteDoc(row: Row): Row {
  */
 async function persistRecord(collection: string, entity: string, id: string, row: Row) {
   if (import.meta.env.MODE === "test") return;
+  if (collection === "books") {
+    // Books/publications are authoritative in the independent Supabase project.
+    // Use the existing adapter contract so JSON fields and current IDs are mapped.
+    await appwrite.createDocument("books", row, id);
+    return;
+  }
   const doc = toAppwriteDoc(row);
   let saved = false;
   let lastErr: Error | null = null;
@@ -186,6 +192,10 @@ async function persistRecord(collection: string, entity: string, id: string, row
 
 async function purgeRecord(collection: string, entity: string, id: string) {
   if (import.meta.env.MODE === "test") return;
+  if (collection === "books") {
+    await appwrite.deleteDocument("books", id);
+    return;
+  }
   let lastErr: Error | null = null;
   try {
     await appwriteDeleteDocument(collection, id);
