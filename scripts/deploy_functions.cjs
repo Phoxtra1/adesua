@@ -29,7 +29,8 @@ const ENDPOINT = process.env.VITE_APPWRITE_ENDPOINT || 'https://cloud.phoxtra.co
 const PROJECT_ID = process.env.VITE_APPWRITE_PROJECT_ID || 'adesua';
 const API_KEY = process.env.VITE_APPWRITE_API_KEY || '';
 const DB_ID = process.env.VITE_APPWRITE_DATABASE_ID || 'adesua-db';
-const PAYSTACK_KEY = process.env.PAYSTACK_SECRET_KEY || 'sk_test_614b136ea58619623e1f0e4b2d56a2ee1b753fa9';
+const PAYSTACK_KEY = process.env.PAYSTACK_SECRET_KEY || '';
+if (!PAYSTACK_KEY) throw new Error('PAYSTACK_SECRET_KEY must be supplied as a deployment secret before deploying payment functions.');
 const AI_KEY = process.env.LOVABLE_API_KEY || process.env.GEMINI_API_KEY || '';
 
 const ALL_FUNCTIONS = [
