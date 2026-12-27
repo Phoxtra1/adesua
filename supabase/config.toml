@@ -1,1 +1,4 @@
 project_id = "xgiitouvyifxrjvrxokb"
+
+[functions.cloud-accounts]
+verify_jwt = false
