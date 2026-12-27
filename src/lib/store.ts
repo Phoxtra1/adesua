@@ -2133,21 +2133,20 @@ export const useApp = create<State>()((set, get) => ({
 
   setUserStatus: async (id, status, note) => {
     let confirmedStatus: UserStatus = status;
-    if (import.meta.env.MODE !== "test") {
-      // Route status changes through the server-verified approve-user function so
-      // both admin JWTs and private admin device sessions execute atomically with
-      // read-back confirmation, notifications, and audit logging.
-      const result = await callAdminFn<{ ok?: boolean; status?: UserStatus; error?: string }>("approve-user", {
-        user_id: id,
-        status,
-        note,
-      });
-      if (result?.error) throw new Error(result.error);
-      if (result?.status && result.status !== status) {
-        throw new Error("The account status did not save. Please try again.");
-      }
-      if (result?.status) confirmedStatus = result.status;
+    // Always exercise the server action. Tests mock this transport, so skipping it
+    // in test mode would hide approval regressions and bypass the write contract.
+    // Production requests are authorized by the edge function for either an admin
+    // JWT or a validated private administrator device session.
+    const result = await callAdminFn<{ ok?: boolean; status?: UserStatus; error?: string }>("approve-user", {
+      user_id: id,
+      status,
+      note,
+    });
+    if (result?.error) throw new Error(result.error);
+    if (result?.status && result.status !== status) {
+      throw new Error("The account status did not save. Please try again.");
     }
+    if (result?.status) confirmedStatus = result.status;
     // Find target user to clean up all associated approval keys (both id and adesuaId)
     const targetUser = get().users.find((u) => u.id === id || u.adesuaId === id);
     const targetAdesuaId = targetUser?.adesuaId || (id.startsWith("AS-") ? id : undefined);
