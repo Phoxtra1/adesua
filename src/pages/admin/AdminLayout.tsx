@@ -23,7 +23,6 @@ import {
   Sun,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { initializePrivateAdmin } from '@/lib/adminSession';
 import { useDashboardTheme } from "@/hooks/useDashboardTheme";
 import { SyncStatusBadge } from "@/components/site/SyncStatusBadge";
 
@@ -41,7 +40,6 @@ const nav = [
 ];
 
 export function AdminLayout({ children, activeKey }: { children: React.ReactNode; activeKey: string }) {
-  useEffect(() => { void initializePrivateAdmin().catch(() => {}); }, []);
   const navigate = useNavigate();
   const admin = useApp((s) => s.users.find((u) => u.id === s.currentUserId && u.accountType === "admin"));
   const signOut = useApp((s) => s.signOut);
