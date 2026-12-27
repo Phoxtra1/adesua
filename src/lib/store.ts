@@ -46,6 +46,9 @@ import { queueOfflineSubmission } from "./offlineSync";
 export const uid = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
 
+// Share concurrent admin refreshes across the store and admin screens.
+let adminRefreshPromise: Promise<void> | null = null;
+
 /**
  * Self-Hosted Appwrite is the authoritative single backend store for Adesua.
  */
@@ -1564,111 +1567,122 @@ export const useApp = create<State>()((set, get) => ({
   },
 
   refreshAdmin: async () => {
-    // A device credential is only a transport hint; the server checks every request.
-    await initializePrivateAdmin();
-    if (!privateAdminToken()) {
-    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-    if (sessionError || !sessionData.session) {
-      set({ isAdmin: false });
-      throw new Error("Sign in with your administrator account to load user records. Your device copy is retained.");
-    }
-    const { data: role, error: roleError } = await supabase.rpc("is_admin");
-    if (roleError || role !== true) {
-      set({ isAdmin: false });
-      throw new Error("An administrator account is required to load user records. Your device copy is retained.");
-    }
-    }
-    try {
-      const snapNow = get();
-      const [profilesRes, booksRes, annsRes, notifsRes] = await Promise.all([
-        callAdminFn<{ documents?: Row[]; total?: number }>("appwrite-admin", { action: "list_users" })
-          .then((result) => ({ documents: result.documents || [], error: undefined as unknown }))
-          .catch((error) => ({ error, documents: undefined })),
-        appwrite.listDocuments("books", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ error, documents: undefined })),
-        appwrite.listDocuments("announcements", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ error, documents: undefined })),
-        appwrite.listDocuments("notifications", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ error, documents: undefined })),
-      ]);
+    if (adminRefreshPromise) return adminRefreshPromise;
 
-      if (profilesRes.error || !Array.isArray(profilesRes.documents)) {
-        const detail = profilesRes.error instanceof Error ? profilesRes.error.message : "Unknown profile listing error";
-        throw new Error(`The approval queue could not be loaded: ${detail}`);
+    const refresh = (async () => {
+      // A device credential is only a transport hint; the server checks every request.
+      await initializePrivateAdmin();
+      if (!privateAdminToken()) {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !sessionData.session) {
+        set({ isAdmin: false });
+        throw new Error("Sign in with your administrator account to load user records. Your device copy is retained.");
       }
-      const deletedIds = readDeletedIds();
-      const apUsers = profilesRes.documents
-        .map(toUser)
-        .filter((user) => !deletedIds.has(user.id) && !deletedIds.has(user.adesuaId));
-      const usersList = mergeUsers(apUsers, snapNow.users);
-      const totalUsers = usersList.length;
-      const pendingUsers = usersList.filter((u) => u.status === "pending").length;
-      const infoRequested = usersList.filter((u) => u.status === "info_requested").length;
-      const approvedUsers = usersList.filter((u) => u.status === "approved").length;
-      const suspendedUsers = usersList.filter((u) => u.status === "suspended").length;
-      const onlineThreshold = Date.now() - 5 * 60 * 1000;
-      const onlineUsers = usersList.filter((u) => {
-        const seen = (u as any).lastSeen ? Date.parse((u as any).lastSeen) : NaN;
-        return !Number.isNaN(seen) && seen >= onlineThreshold;
-      }).length;
-      const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-      const newUsers7d = usersList.filter((u) => {
-        const created = (u as any).createdAt ? Date.parse((u as any).createdAt) : NaN;
-        return !Number.isNaN(created) && created >= weekAgo;
-      }).length;
+      const { data: role, error: roleError } = await supabase.rpc("is_admin");
+      if (roleError || role !== true) {
+        set({ isAdmin: false });
+        throw new Error("An administrator account is required to load user records. Your device copy is retained.");
+      }
+      }
+      try {
+        const snapNow = get();
+        const [profilesRes, booksRes, annsRes, notifsRes] = await Promise.all([
+          callAdminFn<{ documents?: Row[]; total?: number }>("appwrite-admin", { action: "list_users" })
+            .then((result) => ({ documents: result.documents || [], error: undefined as unknown }))
+            .catch((error) => ({ error, documents: undefined })),
+          appwrite.listDocuments("books", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ error, documents: undefined })),
+          appwrite.listDocuments("announcements", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ error, documents: undefined })),
+          appwrite.listDocuments("notifications", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ error, documents: undefined })),
+        ]);
+  
+        if (profilesRes.error || !Array.isArray(profilesRes.documents)) {
+          const detail = profilesRes.error instanceof Error ? profilesRes.error.message : "Unknown profile listing error";
+          throw new Error(`The approval queue could not be loaded: ${detail}`);
+        }
+        const deletedIds = readDeletedIds();
+        const apUsers = profilesRes.documents
+          .map(toUser)
+          .filter((user) => !deletedIds.has(user.id) && !deletedIds.has(user.adesuaId));
+        const usersList = mergeUsers(apUsers, snapNow.users);
+        const totalUsers = usersList.length;
+        const pendingUsers = usersList.filter((u) => u.status === "pending").length;
+        const infoRequested = usersList.filter((u) => u.status === "info_requested").length;
+        const approvedUsers = usersList.filter((u) => u.status === "approved").length;
+        const suspendedUsers = usersList.filter((u) => u.status === "suspended").length;
+        const onlineThreshold = Date.now() - 5 * 60 * 1000;
+        const onlineUsers = usersList.filter((u) => {
+          const seen = (u as any).lastSeen ? Date.parse((u as any).lastSeen) : NaN;
+          return !Number.isNaN(seen) && seen >= onlineThreshold;
+        }).length;
+        const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+        const newUsers7d = usersList.filter((u) => {
+          const created = (u as any).createdAt ? Date.parse((u as any).createdAt) : NaN;
+          return !Number.isNaN(created) && created >= weekAgo;
+        }).length;
+  
+        const booksReadDocs = booksRes.documents;
+  
+        const resolvedBooks = booksReadDocs
+          ? booksReadDocs.map(toBook).filter((b) => !deletedIds.has(b.id))
+          : snapNow.books;
+        const totalBooks = resolvedBooks.length;
+        const publishedCount = (list: any[] | undefined) =>
+          (list || []).filter((r: any) => r?.published !== false).length;
+  
+        const computedMetrics: AdminMetrics = {
+          total_users: totalUsers,
+          pending_users: pendingUsers,
+          info_requested: infoRequested,
+          approved_users: approvedUsers,
+          suspended_users: suspendedUsers,
+          online_users: onlineUsers,
+          new_users_7d: newUsers7d,
+          books_total: totalBooks,
+          books_published: publishedCount(resolvedBooks as any[]),
+          careers_published: publishedCount(snapNow.careers as any[]),
+          schools_published: publishedCount(snapNow.institutions as any[]),
+          scholarships_published: publishedCount(snapNow.scholarships as any[]),
+          announcements_published: annsRes.documents ? annsRes.documents.length : snapNow.metrics?.announcements_published ?? snapNow.announcements.length,
+          unread_admin_notifications: notifsRes.documents
+            ? notifsRes.documents.filter((n: any) => !n?.read).length
+            : snapNow.metrics?.unread_admin_notifications ?? 0,
+          assessments_taken: snapNow.metrics?.assessments_taken ?? 0,
+          lessons_completed: snapNow.metrics?.lessons_completed ?? 0,
+          institutions_total: (snapNow.institutions || []).length,
+          active_subscriptions: snapNow.metrics?.active_subscriptions ?? 0,
+        };
+  
+        set((s) => ({
+          metrics: stable(computedMetrics, s.metrics),
+          users: profilesRes.documents ? stable(usersList, s.users) : s.users,
+          announcements: annsRes.documents ? stable(annsRes.documents.map(toAnnouncement).filter((a) => !deletedIds.has(a.id)), s.announcements) : s.announcements,
+          notifications: notifsRes.documents ? (s.currentUserId ? s.notifications : stable(notifsRes.documents.map(toNotification), s.notifications)) : s.notifications,
+        }));
+  
+        const snap = get();
+        writeCache({
+          books: snap.books,
+          careers: snap.careers,
+          opportunities: snap.opportunities,
+          scholarships: snap.scholarships,
+          scholarshipIntel: snap.scholarshipIntel,
+          careerIntel: snap.careerIntel,
+          opportunityIntel: snap.opportunityIntel,
+          announcements: snap.announcements,
+          users: snap.users,
+          metrics: snap.metrics,
+        });
+      } catch (e) {
+        console.error("admin data load failed", e);
+        throw e;
+      }
+    })();
+    adminRefreshPromise = refresh;
 
-      const booksReadDocs = booksRes.documents;
-
-      const resolvedBooks = booksReadDocs
-        ? booksReadDocs.map(toBook).filter((b) => !deletedIds.has(b.id))
-        : snapNow.books;
-      const totalBooks = resolvedBooks.length;
-      const publishedCount = (list: any[] | undefined) =>
-        (list || []).filter((r: any) => r?.published !== false).length;
-
-      const computedMetrics: AdminMetrics = {
-        total_users: totalUsers,
-        pending_users: pendingUsers,
-        info_requested: infoRequested,
-        approved_users: approvedUsers,
-        suspended_users: suspendedUsers,
-        online_users: onlineUsers,
-        new_users_7d: newUsers7d,
-        books_total: totalBooks,
-        books_published: publishedCount(resolvedBooks as any[]),
-        careers_published: publishedCount(snapNow.careers as any[]),
-        schools_published: publishedCount(snapNow.institutions as any[]),
-        scholarships_published: publishedCount(snapNow.scholarships as any[]),
-        announcements_published: annsRes.documents ? annsRes.documents.length : snapNow.metrics?.announcements_published ?? snapNow.announcements.length,
-        unread_admin_notifications: notifsRes.documents
-          ? notifsRes.documents.filter((n: any) => !n?.read).length
-          : snapNow.metrics?.unread_admin_notifications ?? 0,
-        assessments_taken: snapNow.metrics?.assessments_taken ?? 0,
-        lessons_completed: snapNow.metrics?.lessons_completed ?? 0,
-        institutions_total: (snapNow.institutions || []).length,
-        active_subscriptions: snapNow.metrics?.active_subscriptions ?? 0,
-      };
-
-      set((s) => ({
-        metrics: stable(computedMetrics, s.metrics),
-        users: profilesRes.documents ? stable(usersList, s.users) : s.users,
-        announcements: annsRes.documents ? stable(annsRes.documents.map(toAnnouncement).filter((a) => !deletedIds.has(a.id)), s.announcements) : s.announcements,
-        notifications: notifsRes.documents ? (s.currentUserId ? s.notifications : stable(notifsRes.documents.map(toNotification), s.notifications)) : s.notifications,
-      }));
-
-      const snap = get();
-      writeCache({
-        books: snap.books,
-        careers: snap.careers,
-        opportunities: snap.opportunities,
-        scholarships: snap.scholarships,
-        scholarshipIntel: snap.scholarshipIntel,
-        careerIntel: snap.careerIntel,
-        opportunityIntel: snap.opportunityIntel,
-        announcements: snap.announcements,
-        users: snap.users,
-        metrics: snap.metrics,
-      });
-    } catch (e) {
-      console.error("admin data load failed", e);
-      throw e;
+    try {
+      await refresh;
+    } finally {
+      if (adminRefreshPromise === refresh) adminRefreshPromise = null;
     }
   },
 
