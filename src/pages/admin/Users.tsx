@@ -59,7 +59,7 @@ export default function AdminUsers() {
   const queueLoadRef = useRef<Promise<boolean> | null>(null);
   const queuedReloadRef = useRef(false);
   const mountedRef = useRef(false);
-  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const refreshTimerRef = useRef<number | null>(null);
 
   // Coalesce simultaneous initial/auth/realtime refreshes. If an event arrives
   // while a request is running, schedule one follow-up rather than starting a
