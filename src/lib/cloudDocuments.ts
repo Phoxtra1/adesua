@@ -18,6 +18,19 @@ function payload(data: Record<string, any>) {
   }
   return out;
 }
+// The owner's linked device has no personal account, so its management reads and
+// saves go through the server, which verifies the device on every request.
+const viaOwnerDevice = () => !!privateAdminToken() && window.location.pathname.startsWith('/admin');
+async function ownerRequest(body: Record<string, unknown>) {
+  const { data, error } = await supabase.functions.invoke('cloud-data', { body, headers: privateAdminHeaders() });
+  if (error) {
+    let message = error.message;
+    try { message = (await (error as any).context?.json())?.error || message; } catch { /* keep message */ }
+    throw new Error(message);
+  }
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
 function cacheKey(collection: string, userId: string | null) { return `adesua-cloud:${userId || 'public'}:${collection}`; }
 export async function cloudList(collection: string, queries: string[] = []) {
   if (privateAdminToken() && window.location.pathname.startsWith('/admin') && ['profiles', 'notifications'].includes(collection)) {
@@ -31,6 +44,12 @@ export async function cloudList(collection: string, queries: string[] = []) {
       if (q.method === 'equal') documents = documents.filter((row: any) => q.values.includes(row[q.attribute === '$id' ? 'id' : q.attribute]));
     }
     return { documents, total: documents.length, error: null };
+  }
+  if (viaOwnerDevice() && ['books', 'verification_docs'].includes(collection)) {
+    try {
+      const data = await ownerRequest({ action: 'admin_list', collection, queries });
+      return { documents: data.documents || [], total: (data.documents || []).length, error: null };
+    } catch (error) { return { documents: [], total: 0, error }; }
   }
   const { data: identity } = await supabase.auth.getUser();
   const key = cacheKey(collection, identity.user?.id || null);
@@ -63,12 +82,22 @@ export async function cloudGet(collection: string, id: string) {
     if (result.error) throw result.error;
     return result.documents.find((row: any) => row.id === id) || null;
   }
+  if (viaOwnerDevice() && ['books', 'verification_docs', 'notifications'].includes(collection)) {
+    const data = collection === 'notifications'
+      ? await ownerRequest({ action: 'list_notifications', queries: [] }).then(d => ({ documents: (d.documents || []).filter((row: any) => row.id === id) }))
+      : await ownerRequest({ action: 'admin_list', collection, queries: [JSON.stringify({ method: 'equal', attribute: '$id', values: [id] })] });
+    return data.documents?.[0] || null;
+  }
   const { data, error } = await supabase.from(table(collection)).select('*').eq('id', collection === 'platform_settings' ? true : id).maybeSingle();
   if (error) throw error;
   return data ? cloudDocument(data) : null;
 }
 export async function cloudWrite(collection: string, id: string, data: Record<string, any>, create = false) {
   const row = payload(data);
+  if (viaOwnerDevice()) {
+    await ownerRequest({ action: 'admin_write', collection, id, data: row, create });
+    return { ...row, $id: id };
+  }
   // The collection is allowlisted above; this boundary translates heterogeneous legacy rows.
   const target: any = supabase.from(table(collection));
   const query: any = create
@@ -82,6 +111,7 @@ export async function cloudWrite(collection: string, id: string, data: Record<st
   return { ...row, $id: id };
 }
 export async function cloudDelete(collection: string, id: string) {
+  if (viaOwnerDevice()) { await ownerRequest({ action: 'admin_delete', collection, id }); return; }
   const { error } = await supabase.from(table(collection)).delete().eq('id', id);
   if (error) throw error;
 }
