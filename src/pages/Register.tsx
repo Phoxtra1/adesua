@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useApp } from "@/lib/store";
 import { Logo } from "@/components/site/Logo";
 import { showCredentials } from "@/components/site/CredentialsModal";
@@ -13,14 +13,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { AlertCircle, ShieldCheck } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  KeyRound,
+  Loader2,
+  Lock,
+  ShieldCheck,
+  UserCheck,
+} from "lucide-react";
 import type { Level } from "@/lib/types";
 import { isValidPin } from "@/lib/id-generator";
 
 const LEVELS: Level[] = ["JHS", "SHS", "Tertiary", "Professional"];
 
 export default function Register() {
-  const navigate = useNavigate();
   const signUpWithPin = useApp((s) => s.signUpWithPin);
 
   const [name, setName] = useState("");
@@ -32,23 +39,33 @@ export default function Register() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  // External credentials for mounting the AuthDialog post-registration success modal
-  const [externalCredentials, setExternalCredentials] = useState<{
-    adesuaId: string;
-    recoveryId: string;
-  } | null>(null);
+  const stepIdentityDone = name.trim().length > 0 && institution.trim().length > 0;
+  const pinValid = isValidPin(pin);
+  const pinsMatch = pinValid && pin === confirmPin;
+  const formReady = stepIdentityDone && pinValid && pinsMatch;
+
+  const submitLabel = busy
+    ? "Generating IDs..."
+    : !stepIdentityDone
+    ? "Step 1: Enter Name & Institution"
+    : !pinValid
+    ? "Step 2: Set 6-Digit PIN"
+    : !pinsMatch
+    ? "Step 2: Confirm Matching PIN"
+    : "Create Account & Generate IDs";
 
   const submitSignup = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setError("");
 
-    if (!name.trim() || !institution.trim()) {
+    if (!stepIdentityDone) {
       return setError("Full name and institution are required.");
     }
-    if (!isValidPin(pin)) {
+    if (!pinValid) {
       return setError("PIN must be exactly 6 numeric digits.");
     }
-    if (pin !== confirmPin) {
+    if (!pinsMatch) {
       return setError("PINs do not match.");
     }
 
@@ -60,19 +77,29 @@ export default function Register() {
         level,
         pin,
       });
-      setBusy(false);
 
       if (!res.ok || !res.adesuaId || !res.recoveryId) {
         setError(res.error ?? "Could not create your account.");
         return;
       }
 
+      setName("");
+      setInstitution("");
+      setPin("");
+      setConfirmPin("");
       showCredentials({ adesuaId: res.adesuaId, recoveryId: res.recoveryId });
     } catch (err: any) {
-      setBusy(false);
       setError(err?.message ?? "Could not create your account.");
+    } finally {
+      setBusy(false);
     }
   };
+
+  const stepItems = [
+    { label: "Details", done: stepIdentityDone, icon: UserCheck },
+    { label: "6-Digit PIN", done: pinsMatch, icon: Lock },
+    { label: "Generate IDs", done: false, active: formReady, icon: KeyRound },
+  ];
 
   return (
     <div className="min-h-screen bg-[#FAF6F0] flex flex-col items-center justify-center p-6 text-slate-900">
@@ -83,13 +110,42 @@ export default function Register() {
       </div>
 
       <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200/50 p-8 shadow-[0_10px_30px_rgba(0,0,0,0.04)]">
-        <div className="mb-6 space-y-1.5 text-center">
+        <div className="mb-5 space-y-1.5 text-center">
           <h1 className="text-2xl font-bold font-serif flex items-center justify-center gap-2">
             <ShieldCheck className="h-6 w-6 text-[#E87A24]" /> Create Adesua Account
           </h1>
           <p className="text-xs text-muted-foreground">
-            No email or password required. Set up your login using a secure 6-digit PIN.
+            Enter your details and 6-digit PIN first. Your Adesua ID and Recovery ID are generated when you submit.
           </p>
+        </div>
+
+        <div className="mb-5 grid grid-cols-3 gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/80 p-2">
+          {stepItems.map((step, idx) => {
+            const Icon = step.icon;
+            const isActive =
+              step.active ||
+              (idx === 0 && !stepIdentityDone) ||
+              (idx === 1 && stepIdentityDone && !pinsMatch);
+            return (
+              <div
+                key={step.label}
+                className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-1 text-[10px] font-mono font-semibold uppercase tracking-wide transition-colors ${
+                  step.done
+                    ? "bg-emerald-100 text-emerald-800"
+                    : isActive
+                    ? "bg-amber-100 text-amber-900"
+                    : "text-slate-500"
+                }`}
+              >
+                {step.done ? (
+                  <CheckCircle2 className="h-3 w-3 shrink-0" />
+                ) : (
+                  <Icon className="h-3 w-3 shrink-0" />
+                )}
+                <span className="truncate">{idx + 1}. {step.label}</span>
+              </div>
+            );
+          })}
         </div>
 
         <form onSubmit={submitSignup} className="space-y-4">
@@ -98,10 +154,14 @@ export default function Register() {
             <Input
               id="name"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setError("");
+                setName(e.target.value);
+              }}
               placeholder="e.g. Ama Mensah"
               className="h-10 text-sm"
               disabled={busy}
+              autoComplete="name"
             />
           </div>
 
@@ -110,10 +170,14 @@ export default function Register() {
             <Input
               id="institution"
               value={institution}
-              onChange={(e) => setInstitution(e.target.value)}
+              onChange={(e) => {
+                setError("");
+                setInstitution(e.target.value);
+              }}
               placeholder="e.g. Accra Academy / University of Ghana"
               className="h-10 text-sm"
               disabled={busy}
+              autoComplete="organization"
             />
           </div>
 
@@ -143,12 +207,17 @@ export default function Register() {
               <Input
                 id="pin"
                 type="password"
+                inputMode="numeric"
                 maxLength={6}
                 value={pin}
-                onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+                onChange={(e) => {
+                  setError("");
+                  setPin(e.target.value.replace(/\D/g, ""));
+                }}
                 placeholder="123456"
                 className="h-10 text-sm tracking-widest"
                 disabled={busy}
+                autoComplete="new-password"
               />
             </div>
             <div className="space-y-1.5">
@@ -156,15 +225,26 @@ export default function Register() {
               <Input
                 id="confirmPin"
                 type="password"
+                inputMode="numeric"
                 maxLength={6}
                 value={confirmPin}
-                onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ""))}
+                onChange={(e) => {
+                  setError("");
+                  setConfirmPin(e.target.value.replace(/\D/g, ""));
+                }}
                 placeholder="123456"
                 className="h-10 text-sm tracking-widest"
                 disabled={busy}
+                autoComplete="new-password"
               />
             </div>
           </div>
+
+          {confirmPin.length > 0 && pin !== confirmPin && (
+            <p className="text-[11px] font-medium text-destructive">
+              PINs do not match yet.
+            </p>
+          )}
 
           {error && (
             <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
@@ -173,8 +253,13 @@ export default function Register() {
             </div>
           )}
 
-          <Button type="submit" className="w-full bg-[#E87A24] hover:bg-[#0F172A] text-white font-bold h-11 mt-2 shadow-sm transition-all" disabled={busy}>
-            {busy ? "Generating IDs..." : "Create Account & Get IDs"}
+          <Button
+            type="submit"
+            className="w-full bg-[#E87A24] hover:bg-[#0F172A] text-white font-bold h-11 mt-2 shadow-sm transition-all"
+            disabled={busy || !formReady}
+          >
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+            {submitLabel}
           </Button>
         </form>
 
@@ -187,7 +272,6 @@ export default function Register() {
           </p>
         </div>
       </div>
-
     </div>
   );
 }
