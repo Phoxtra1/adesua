@@ -45,7 +45,7 @@ export async function cloudList(collection: string, queries: string[] = []) {
     }
     return { documents, total: documents.length, error: null };
   }
-  if (viaOwnerDevice() && ['books', 'verification_docs'].includes(collection)) {
+  if (collection !== 'books' && viaOwnerDevice() && ['verification_docs'].includes(collection)) {
     try {
       const data = await ownerRequest({ action: 'admin_list', collection, queries });
       return { documents: data.documents || [], total: (data.documents || []).length, error: null };
@@ -82,7 +82,7 @@ export async function cloudGet(collection: string, id: string) {
     if (result.error) throw result.error;
     return result.documents.find((row: any) => row.id === id) || null;
   }
-  if (viaOwnerDevice() && ['books', 'verification_docs', 'notifications'].includes(collection)) {
+  if (collection !== 'books' && viaOwnerDevice() && ['verification_docs', 'notifications'].includes(collection)) {
     const data = collection === 'notifications'
       ? await ownerRequest({ action: 'list_notifications', queries: [] }).then(d => ({ documents: (d.documents || []).filter((row: any) => row.id === id) }))
       : await ownerRequest({ action: 'admin_list', collection, queries: [JSON.stringify({ method: 'equal', attribute: '$id', values: [id] })] });
@@ -94,7 +94,7 @@ export async function cloudGet(collection: string, id: string) {
 }
 export async function cloudWrite(collection: string, id: string, data: Record<string, any>, create = false) {
   const row = payload(data);
-  if (viaOwnerDevice()) {
+  if (collection !== 'books' && viaOwnerDevice()) {
     await ownerRequest({ action: 'admin_write', collection, id, data: row, create });
     return { ...row, $id: id };
   }
@@ -111,7 +111,7 @@ export async function cloudWrite(collection: string, id: string, data: Record<st
   return { ...row, $id: id };
 }
 export async function cloudDelete(collection: string, id: string) {
-  if (viaOwnerDevice()) { await ownerRequest({ action: 'admin_delete', collection, id }); return; }
+  if (collection !== 'books' && viaOwnerDevice()) { await ownerRequest({ action: 'admin_delete', collection, id }); return; }
   const { error } = await supabase.from(table(collection)).delete().eq('id', id);
   if (error) throw error;
 }
