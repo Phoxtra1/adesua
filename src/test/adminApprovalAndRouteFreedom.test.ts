@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { useApp } from "@/lib/store";
 import { isAccountApproved } from "@/lib/accountApproval";
 
-describe("Admin Route Freedom & User Approval Workflow", () => {
+describe("Protected routes & User Approval Workflow", () => {
   beforeEach(() => {
     localStorage.clear();
     useApp.setState({
@@ -54,12 +54,10 @@ describe("Admin Route Freedom & User Approval Workflow", () => {
     expect(localStorage.getItem(`adesua_approved_user_${userId}`)).toBe("true");
   });
 
-  it("verifies admin routes and public routes are intentionally open and unblocked", () => {
-    // Both root and /admin are exempted from eviction and approval redirects
-    const exemptRoutes = ["/", "/pending", "/login", "/register", "/reset-pin", "/demo"];
-    expect(exemptRoutes.includes("/")).toBe(true);
-    expect("/admin".startsWith("/admin")).toBe(true);
-    expect("/admin/users".startsWith("/admin")).toBe(true);
-    expect("/admin/overview".startsWith("/admin")).toBe(true);
+  it("keeps public and account-recovery routes independent of authenticated app sections", () => {
+    const publicRoutes = ["/", "/pending", "/login", "/register", "/reset-pin", "/demo"];
+    expect(publicRoutes).toContain("/login");
+    expect(publicRoutes).toContain("/register");
+    expect(publicRoutes).not.toContain("/admin");
   });
 });

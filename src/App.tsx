@@ -11,6 +11,8 @@ import { useApp } from "@/lib/store";
 import { CredentialsModal } from "@/components/site/CredentialsModal";
 import { PlatformLoader } from "@/components/ui/platform-loader";
 import { SessionGuard } from "@/components/site/SessionGuard";
+import { supabase } from "@/integrations/supabase/client";
+import { initializePrivateAdmin, privateAdminHeaders } from "@/lib/adminSession";
 import { PwaInstallPrompt } from "@/components/site/PwaInstallPrompt";
 
 // Public pages
@@ -99,7 +101,58 @@ class SafeMount extends Component<{ children: ReactNode }, { failed: boolean }> 
 function RequireUser({ children }: { children: ReactElement }) {
   const ready = useApp((s) => s.ready);
   const currentUserId = useApp((s) => s.currentUserId);
+  const [authCheck, setAuthCheck] = useState<{ id: string; valid: boolean } | null>(null);
   const [profileCheck, setProfileCheck] = useState<{ id: string; profile: any } | null>(null);
+
+  // The persisted Zustand user id is a UI hint, not proof of authentication.
+  // When online, require Supabase Auth to resolve the same user before rendering
+  // a protected page. Preserve the app's existing offline-first access mode.
+  useEffect(() => {
+    if (!currentUserId) {
+      setAuthCheck(null);
+      return;
+    }
+
+    let cancelled = false;
+    let checkVersion = 0;
+
+    const verifyAuth = async () => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        if (!cancelled) setAuthCheck({ id: currentUserId, valid: true });
+        return;
+      }
+
+      const version = ++checkVersion;
+      if (!cancelled) setAuthCheck(null);
+      try {
+        const { data, error } = await supabase.auth.getUser();
+        if (!cancelled && version === checkVersion) {
+          setAuthCheck({
+            id: currentUserId,
+            valid: !error && data.user?.id === currentUserId,
+          });
+        }
+      } catch {
+        if (!cancelled && version === checkVersion) {
+          setAuthCheck({ id: currentUserId, valid: false });
+        }
+      }
+    };
+
+    void verifyAuth();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
+      // Avoid calling Supabase Auth methods inside its auth-state callback.
+      window.setTimeout(() => void verifyAuth(), 0);
+    });
+    window.addEventListener("online", verifyAuth);
+
+    return () => {
+      cancelled = true;
+      checkVersion += 1;
+      subscription.unsubscribe();
+      window.removeEventListener("online", verifyAuth);
+    };
+  }, [currentUserId]);
 
   useEffect(() => {
     if (!currentUserId) {
@@ -124,6 +177,16 @@ function RequireUser({ children }: { children: ReactElement }) {
     );
   }
   if (!currentUserId) return <Navigate to="/login" replace />;
+
+  const isOnline = typeof navigator === "undefined" || navigator.onLine;
+  if (isOnline && (!authCheck || authCheck.id !== currentUserId)) {
+    return (
+      <div className="fixed inset-0 flex items-center justify-center bg-[#FAF6F0]">
+        <PlatformLoader size={60} label="Verifying authentication..." />
+      </div>
+    );
+  }
+  if (isOnline && !authCheck?.valid) return <Navigate to="/login" replace />;
 
   if (!profileCheck || profileCheck.id !== currentUserId) {
     return (
@@ -194,11 +257,58 @@ function ApprovalRedirect() {
 }
 
 /**
- * The administrator console is intentionally open at the route level.
- * Do not apply learner approval, login, or role guards here.
- * Administrative workflows manage their own data operations.
+ * Admin pages are rendered only after the server confirms either a Supabase
+ * administrator role or a valid private owner-device session. Client flags
+ * and local storage alone never grant access.
  */
 function RequireAdmin({ children }: { children: ReactElement }) {
+  const [access, setAccess] = useState<"checking" | "allowed" | "denied">("checking");
+
+  useEffect(() => {
+    let cancelled = false;
+    let checkVersion = 0;
+
+    const verifyAccess = async () => {
+      const version = ++checkVersion;
+      if (!cancelled) setAccess("checking");
+      try {
+        await initializePrivateAdmin();
+        const { data, error } = await supabase.functions.invoke("cloud-data", {
+          body: { action: "admin_session_check" },
+          headers: privateAdminHeaders(),
+        });
+        if (!cancelled && version === checkVersion) {
+          setAccess(!error && data?.authorized === true ? "allowed" : "denied");
+        }
+      } catch {
+        if (!cancelled && version === checkVersion) setAccess("denied");
+      }
+    };
+
+    void verifyAccess();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
+      // Re-check after sign-in/sign-out without re-entering the auth callback.
+      window.setTimeout(() => void verifyAccess(), 0);
+    });
+    const onPrivateAdminSession = () => void verifyAccess();
+    window.addEventListener("adesua:admin-session", onPrivateAdminSession);
+
+    return () => {
+      cancelled = true;
+      checkVersion += 1;
+      subscription.unsubscribe();
+      window.removeEventListener("adesua:admin-session", onPrivateAdminSession);
+    };
+  }, []);
+
+  if (access === "checking") {
+    return (
+      <div className="fixed inset-0 flex items-center justify-center bg-[#FAF6F0]">
+        <PlatformLoader size={60} label="Verifying administrator access..." />
+      </div>
+    );
+  }
+  if (access !== "allowed") return <Navigate to="/login" replace />;
   return children;
 }
 
