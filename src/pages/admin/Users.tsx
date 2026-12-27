@@ -70,14 +70,17 @@ export default function AdminUsers() {
       return queueLoadRef.current;
     }
 
-    setQueueState("loading");
+    // A background reload keeps the visible list in place instead of
+    // flipping the page back to its loading state.
+    setQueueState((state) => (state === "ready" ? state : "loading"));
     const request = (async () => {
       try {
         await refreshAdmin();
         setQueueState("ready");
         return true;
       } catch {
-        setQueueState("unavailable");
+        // A failed background reload must not hide a list that already loaded.
+        setQueueState((state) => (state === "ready" ? state : "unavailable"));
         return false;
       }
     })();
@@ -112,21 +115,21 @@ export default function AdminUsers() {
     mountedRef.current = true;
     void loadQueue();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
-      // Run outside the auth callback so session validation cannot deadlock.
-      scheduleQueueRefresh();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      // Token renewals and the initial event are not a change of access; reloading
+      // on them made the page refresh repeatedly.
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT") scheduleQueueRefresh();
     });
 
     const onLocalEvent = () => scheduleQueueRefresh();
     window.addEventListener("adesua:user-registered", onLocalEvent);
-    window.addEventListener("storage", onLocalEvent);
     window.addEventListener("adesua:admin-session", onLocalEvent);
 
     const channel = supabase
       .channel("admin-user-approval-queue")
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "profiles" },
+        { event: "INSERT", schema: "public", table: "profiles" },
         scheduleQueueRefresh,
       )
       .subscribe();
@@ -138,8 +141,7 @@ export default function AdminUsers() {
         refreshTimerRef.current = null;
       }
       window.removeEventListener("adesua:user-registered", onLocalEvent);
-      window.removeEventListener("storage", onLocalEvent);
-      window.removeEventListener("adesua:admin-session", onLocalEvent);
+        window.removeEventListener("adesua:admin-session", onLocalEvent);
       subscription.unsubscribe();
       void supabase.removeChannel(channel);
     };

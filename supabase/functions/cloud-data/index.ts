@@ -49,7 +49,7 @@ Deno.serve(async req => {
       }
       const { data, error } = await query;
       if (error) throw error;
-      return json({ documents: (data || []).map(row => ({ ...row, $id: row.id, $createdAt: row.created_at, $updatedAt: row.created_at, response_json: row.response ? JSON.stringify(row.response) : undefined })) });
+      return json({ documents: (data || []).map((row: any) => ({ ...row, $id: row.id, $createdAt: row.created_at, $updatedAt: row.created_at, response_json: row.response ? JSON.stringify(row.response) : undefined })) });
     }
 
     if (b.collection === 'promotions' && typeof b.id === 'string' && b.id.length > 0 && b.id.length <= 100) {
