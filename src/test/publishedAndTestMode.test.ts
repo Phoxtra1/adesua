@@ -123,6 +123,20 @@ describe("Published Content Stability & Test Mode Tests", () => {
     ]));
   });
 
+  it('coalesces simultaneous admin refreshes into one server request', async () => {
+    localStorage.setItem('adesua-private-admin-session', JSON.stringify({ token: 'a'.repeat(64), expiresAt: new Date(Date.now() + 100000).toISOString() }));
+    vi.mocked(callAdminFn).mockClear();
+    vi.mocked(callAdminFn).mockResolvedValue({ documents: [{ $id: 'private-pending', name: 'Pending Learner', status: 'pending', account_type: 'individual' }] });
+    vi.spyOn(appwrite, 'listDocuments').mockResolvedValue({ documents: [] } as any);
+
+    await Promise.all([
+      useApp.getState().refreshAdmin(),
+      useApp.getState().refreshAdmin(),
+    ]);
+
+    expect(callAdminFn).toHaveBeenCalledTimes(1);
+  });
+
   it('loads the pending queue with a private device session and no account sign-in', async () => {
     localStorage.setItem('adesua-private-admin-session', JSON.stringify({ token: 'a'.repeat(64), expiresAt: new Date(Date.now() + 100000).toISOString() }));
     vi.mocked(callAdminFn).mockClear();
