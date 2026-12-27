@@ -9,6 +9,14 @@ Deno.serve(async req => {
     const parsed = z.object({ action: z.string().min(1).max(80), key: z.string().min(32).max(512).optional(), collection: z.string().max(80).optional(), id: z.string().max(100).optional(), user_id: z.string().max(100).optional(), data: z.record(z.unknown()).optional(), queries: z.array(z.string().max(1000)).max(20).optional(), create: z.boolean().optional() }).safeParse(await req.json());
     if (!parsed.success) return json({ error: 'Invalid request.' }, 400);
     const b = parsed.data;
+    // The SPA uses this check before rendering any /admin route. The helper
+    // validates a private owner session or a real Supabase Auth user with the
+    // administrator role; browser flags are never trusted.
+    if (b.action === 'admin_session_check') {
+      const authorized = await hasAdminAccess(req, admin);
+      return json({ authorized }, authorized ? 200 : 403);
+    }
+
     if (b.action === 'admin_link_exchange') {
       if (!b.key) return json({ error: 'Invalid private link.' }, 400);
       const result = await exchangePrivateLink(admin, b.key, Deno.env.get('ADMIN_LINK_KEY'), req.headers.get('cf-connecting-ip') || 'none');
