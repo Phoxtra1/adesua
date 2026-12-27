@@ -10,11 +10,11 @@ export interface SupabaseRuntimeConfig {
 }
 
 // Supabase publishable keys are designed to be included in browser applications.
-// These defaults preserve the project's existing public client configuration if
-// deployment variables are missing; no service-role or secret key is used here.
+// These defaults point to the independent Adesua Supabase project when deployment
+// variables are absent. Only the public URL and publishable key are included here.
 export const DEFAULT_SUPABASE_RUNTIME_CONFIG: SupabaseRuntimeConfig = {
-  url: "https://oktygrjgcipplasmxxzp.supabase.co",
-  publishableKey: "sb_publishable_jFz8rlTjjtuh8d20WUeewQ_DEytoju_",
+  url: "https://xgiitouvyifxrjvrxokb.supabase.co",
+  publishableKey: "sb_publishable_SX-xaJLuuES-mzKnW-k33A_AqO8zpYC",
 };
 
 export function resolveSupabaseRuntimeConfig(
