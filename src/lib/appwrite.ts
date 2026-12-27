@@ -91,7 +91,15 @@ export const appwrite = {
     if (import.meta.env.MODE === 'test') {
       return { $id: documentId, ...data };
     }
-    if (cloudCollections.has(collectionId)) return cloudWrite(collectionId, documentId === 'unique()' || !/^[0-9a-f-]{36}$/i.test(documentId) ? crypto.randomUUID() : documentId, data, true);
+    if (cloudCollections.has(collectionId)) {
+      // Books use text IDs so existing publication identifiers remain unchanged.
+      const cloudId = collectionId === 'books'
+        ? documentId
+        : documentId === 'unique()' || !/^[0-9a-f-]{36}$/i.test(documentId)
+          ? crypto.randomUUID()
+          : documentId;
+      return cloudWrite(collectionId, cloudId, data, true);
+    }
     const currentDb = getActiveDatabases();
     return await withTimeout(
       currentDb.createDocument(APPWRITE_DATABASE_ID, collectionId, documentId, data),
