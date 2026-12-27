@@ -91,21 +91,35 @@ describe("Published Content Stability & Test Mode Tests", () => {
     expect(useApp.getState().settings.testMode).toBe(true);
   });
 
-  it("does not request private user records without a Cloud session", async () => {
+  it("loads the user approval queue without requiring a Cloud session", async () => {
     vi.mocked(callAdminFn).mockClear();
-    vi.spyOn(supabase.auth, "getSession").mockResolvedValue({ data: { session: null }, error: null });
-    useApp.setState({ isAdmin: true }); // A cached flag is not permission.
-    await expect(useApp.getState().refreshAdmin()).rejects.toThrow("Sign in with your administrator account");
-    expect(callAdminFn).not.toHaveBeenCalled();
-    expect(useApp.getState().isAdmin).toBe(false);
+    vi.mocked(callAdminFn).mockResolvedValue({ documents: [{
+      $id: "pending-learner", name: "Pending Learner", status: "pending", account_type: "individual",
+    }] });
+    const session = vi.spyOn(supabase.auth, "getSession");
+    const roleCheck = vi.spyOn(supabase, "rpc");
+    vi.spyOn(appwrite, "listDocuments").mockResolvedValue({ documents: [] } as any);
+
+    await useApp.getState().refreshAdmin();
+
+    expect(callAdminFn).toHaveBeenCalledWith("appwrite-admin", { action: "list_users" });
+    expect(session).not.toHaveBeenCalled();
+    expect(roleCheck).not.toHaveBeenCalled();
+    expect(useApp.getState().users).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: "pending-learner", status: "pending" }),
+    ]));
   });
 
-  it("does not request private user records for a non-administrator session", async () => {
+  it("does not require a Supabase administrator role to refresh the approval queue", async () => {
     vi.mocked(callAdminFn).mockClear();
+    vi.mocked(callAdminFn).mockResolvedValue({ documents: [] });
     vi.spyOn(supabase.auth, "getSession").mockResolvedValue({ data: { session: { user: { id: "learner" } } }, error: null } as any);
     vi.spyOn(supabase, "rpc").mockResolvedValue({ data: false, error: null } as any);
-    await expect(useApp.getState().refreshAdmin()).rejects.toThrow("An administrator account is required");
-    expect(callAdminFn).not.toHaveBeenCalled();
+    vi.spyOn(appwrite, "listDocuments").mockResolvedValue({ documents: [] } as any);
+
+    await expect(useApp.getState().refreshAdmin()).resolves.toBeUndefined();
+
+    expect(callAdminFn).toHaveBeenCalledWith("appwrite-admin", { action: "list_users" });
   });
 
   it("loads private user records for a validated administrator session", async () => {
