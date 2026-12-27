@@ -34,7 +34,7 @@ export async function cloudList(collection: string, queries: string[] = []) {
   if (window.location.pathname.startsWith('/admin') && ['profiles', 'notifications'].includes(collection)) {
     const { data, error } = await supabase.functions.invoke('cloud-data', { body: {
       action: collection === 'profiles' ? 'list_users' : 'list_notifications', queries,
-    }, headers: privateAdminHeaders() });
+    } });
     if (error || data?.error) return { documents: [], total: 0, error: error || new Error(data.error) };
     let documents = data.documents || [];
     if (collection === 'profiles') for (const encoded of queries) {
