@@ -241,20 +241,16 @@ function CareerReader({ response }: { response: SearchResponse }) {
         </div>
       </div>
 
-      <CareerSection index="01" eyebrow="Understand the profession" title="What the work involves">
-        <p className="max-w-4xl whitespace-pre-line text-sm leading-8 text-slate-200">{career.overview || "No overview was returned."}</p>
-      </CareerSection>
-
-      <CareerSection index="02" eyebrow="Career pathway" title="Roles and ways to progress">
+      <CareerSection index="01" eyebrow="Career pathway" title="Roles and ways to progress">
         <NarrativeItems items={career.roles} />
       </CareerSection>
 
-      <CareerSection index="03" eyebrow="Education and preparation" title="Your learning pathway">
+      <CareerSection index="02" eyebrow="Education and preparation" title="Your learning pathway">
         <NarrativeItems items={career.education} />
         <OpportunityGroup title="Institutions and programmes" items={career.institutions} />
       </CareerSection>
 
-      <CareerSection index="04" eyebrow="Ways to build experience" title="Training, funding and practical opportunities">
+      <CareerSection index="03" eyebrow="Ways to build experience" title="Training, funding and practical opportunities">
         {hasAnyOpportunities ? (
           <>
             <OpportunityGroup title="Scholarships" items={career.scholarships} />
@@ -268,11 +264,11 @@ function CareerReader({ response }: { response: SearchResponse }) {
         )}
       </CareerSection>
 
-      <CareerSection index="05" eyebrow="Rules and recognition" title="Jurisdiction, licensing and professional recognition">
+      <CareerSection index="04" eyebrow="Rules and recognition" title="Jurisdiction, licensing and professional recognition">
         <NarrativeItems items={career.jurisdiction} />
       </CareerSection>
 
-      <CareerSection index="06" eyebrow="Make an informed choice" title="Benefits and challenges">
+      <CareerSection index="05" eyebrow="Make an informed choice" title="Benefits and challenges">
         <div className="grid gap-5 lg:grid-cols-2">
           <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] p-4 sm:p-5">
             <h4 className="mb-4 flex items-center gap-2 font-semibold text-emerald-200"><CheckCircle2 className="h-4 w-4" /> Potential benefits</h4>
@@ -285,7 +281,7 @@ function CareerReader({ response }: { response: SearchResponse }) {
         </div>
       </CareerSection>
 
-      <CareerSection index="07" eyebrow="Professional responsibility" title="Ethics and safe practice">
+      <CareerSection index="06" eyebrow="Professional responsibility" title="Ethics and safe practice">
         <NarrativeItems items={career.ethics} />
       </CareerSection>
 
