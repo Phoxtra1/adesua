@@ -120,6 +120,7 @@ Career explanations, benefits and pathways may be generated as guidance. Jurisdi
           model: "gemini-3.8-flash",
           input: prompt,
           tools: [{ type: "google_search" }],
+          store: false,
         }),
       });
 
