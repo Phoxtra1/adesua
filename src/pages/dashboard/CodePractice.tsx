@@ -8,6 +8,7 @@ import { LanguageSelector } from "@/components/code-practice/LanguageSelector";
 import { CodeCampRoadmap } from "@/components/code-practice/CodeCampRoadmap";
 import { CodeEditor } from "@/components/code-practice/CodeEditor";
 import { OutputPanel } from "@/components/code-practice/OutputPanel";
+import { FormattedLessonText } from "@/components/code-practice/FormattedLessonText";
 import { executeCode, type ExecutionResult } from "@/lib/codeExecutionEngine";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -409,7 +410,7 @@ export default function CodePracticePage() {
                   </div>
 
                   <div className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line space-y-3">
-                    <p>{currentLesson.steps.learnText}</p>
+                    <FormattedLessonText className="space-y-2">{currentLesson.steps.learnText}</FormattedLessonText>
                   </div>
 
                   {/* Deep architectural callout */}
@@ -417,9 +418,9 @@ export default function CodePracticePage() {
                     <h4 className="text-xs font-bold text-[#5B3E96] flex items-center gap-1.5">
                       <Sparkles className="h-3.5 w-3.5" /> Key Architectural Principles
                     </h4>
-                    <div className="text-xs text-slate-700 leading-relaxed whitespace-pre-line">
+                    <FormattedLessonText className="text-xs text-slate-700 leading-relaxed space-y-1.5">
                       {currentLesson.steps.understandText}
-                    </div>
+                    </FormattedLessonText>
                   </div>
                 </div>
               )}
@@ -458,9 +459,9 @@ export default function CodePracticePage() {
 
                   <div className="rounded-xl bg-slate-50 border p-4 space-y-2">
                     <h4 className="text-xs font-bold text-slate-900">Structural Breakdown:</h4>
-                    <div className="text-xs text-slate-600 leading-relaxed whitespace-pre-line">
+                    <FormattedLessonText className="text-xs text-slate-600 leading-relaxed space-y-1.5">
                       {currentLesson.steps.understandText}
-                    </div>
+                    </FormattedLessonText>
                   </div>
                 </div>
               )}
