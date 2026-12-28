@@ -11,9 +11,10 @@ interface OutputPanelProps {
   onClear: () => void;
   code: string;
   previewHtml?: string;
+  embedded?: boolean;
 }
 
-export function OutputPanel({ technologyId, result, isRunning, onClear, code, previewHtml }: OutputPanelProps) {
+export function OutputPanel({ technologyId, result, isRunning, onClear, code, previewHtml, embedded = false }: OutputPanelProps) {
   const isWebDev = technologyId === "html" || technologyId === "css";
   const [tab, setTab] = useState<"preview" | "console">(isWebDev ? "preview" : "console");
   const [iframeKey, setIframeKey] = useState(0);
@@ -33,7 +34,7 @@ export function OutputPanel({ technologyId, result, isRunning, onClear, code, pr
     : "";
 
   return (
-    <div className="flex flex-col h-full rounded-2xl border border-slate-200 bg-card shadow-sm overflow-hidden">
+    <div className={`flex h-full min-h-[380px] flex-col overflow-hidden bg-card ${embedded ? "" : "rounded-2xl border border-slate-200 shadow-sm"}`}>
       {/* Panel Header */}
       <div className="flex items-center justify-between border-b bg-slate-50 px-4 py-2.5">
         <div className="flex items-center gap-2">
@@ -108,7 +109,7 @@ export function OutputPanel({ technologyId, result, isRunning, onClear, code, pr
           </div>
         ) : null}
 
-        {isWebDev && tab === "preview" ? (
+        {isWebDev && tab === "preview" && result?.success ? (
           <iframe
             key={iframeKey}
             srcDoc={webDoc}
