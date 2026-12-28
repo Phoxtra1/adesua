@@ -3,6 +3,7 @@ import type { FormEvent, ReactNode } from "react";
 import { UserLayout } from "./UserLayout";
 import { useApp } from "@/lib/store";
 import { supabase } from "@/integrations/supabase/client";
+import { legacySupabase } from "@/integrations/supabase/legacyClient";
 import {
   ArrowUpRight,
   BookOpen,
@@ -343,12 +344,19 @@ export default function CareerCenter() {
     setError("");
 
     try {
-      const { data, error: researchError } = await supabase.functions.invoke<SearchResponse>("dipa-chat", {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (sessionError || !accessToken) {
+        throw new Error("Your Adesua session has expired. Please sign in again.");
+      }
+
+      const { data, error: researchError } = await legacySupabase.functions.invoke<SearchResponse>("dipa-chat", {
         body: {
           mode: "career_center_search",
           user_level: currentUser?.level || "",
           messages: [{ role: "user", content: term }],
         },
+        headers: { "x-adesua-user-token": accessToken },
       });
       if (researchError) {
         let message = researchError.message;
