@@ -172,6 +172,7 @@ Career explanations, benefits and pathways may be generated as guidance. Jurisdi
 
       let parsedResult: Record<string, unknown> | null = null;
       let sources: { uri: string; title?: string }[] = [];
+      let sawRateLimit = false;
 
       if (geminiKey) {
         try {
@@ -184,7 +185,10 @@ Career explanations, benefits and pathways may be generated as guidance. Jurisdi
               generationConfig: { temperature: 0.2 },
             }),
           });
-          if (response.ok) {
+          if (response.status === 429) {
+            sawRateLimit = true;
+            console.warn("Gemini grounded career search rate-limited (429); trying fallback.");
+          } else if (response.ok) {
             const data = await response.json();
             const candidate = data?.candidates?.[0];
             const raw = (candidate?.content?.parts || []).map((p: { text?: string }) => p.text || "").join("");
@@ -206,42 +210,55 @@ Career explanations, benefits and pathways may be generated as guidance. Jurisdi
       }
 
       if (!parsedResult && lovableKey) {
-        try {
-          const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${lovableKey}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              model: MODEL,
-              temperature: 0.2,
-              messages: [
-                {
-                  role: "system",
-                  content: "You are DIPA, Adesua's career research assistant. Return only valid JSON with plain text values and zero asterisks or markdown formatting. Do not fabricate URLs, deadlines, or unverified awards; return empty arrays when verified web sources are unavailable.",
-                },
-                { role: "user", content: prompt },
-              ],
-            }),
-          });
-          if (res.ok) {
-            const data = await res.json();
-            const raw = data?.choices?.[0]?.message?.content ?? "";
-            const parsed = parseCareerJson(raw);
-            if (parsed && typeof parsed.title === "string") {
-              parsedResult = parsed;
-              sources = [];
+        for (let attempt = 0; attempt < 2 && !parsedResult; attempt++) {
+          try {
+            const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${lovableKey}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                model: MODEL,
+                temperature: 0.2,
+                messages: [
+                  {
+                    role: "system",
+                    content: "You are DIPA, Adesua's career research assistant. Return only valid JSON with plain text values and zero asterisks or markdown formatting. Do not fabricate URLs, deadlines, or unverified awards; return empty arrays when verified web sources are unavailable.",
+                  },
+                  { role: "user", content: prompt },
+                ],
+              }),
+            });
+            if (res.status === 429) {
+              sawRateLimit = true;
+              console.warn(`Lovable AI career search rate-limited (429), attempt ${attempt + 1}`);
+              if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 900));
+              continue;
             }
-          } else {
-            console.error("Lovable AI career search error:", res.status, await res.text());
+            if (res.ok) {
+              const data = await res.json();
+              const raw = data?.choices?.[0]?.message?.content ?? "";
+              const parsed = parseCareerJson(raw);
+              if (parsed && typeof parsed.title === "string") {
+                parsedResult = parsed;
+                sources = [];
+              }
+            } else {
+              console.error("Lovable AI career search error:", res.status, await res.text());
+              break;
+            }
+          } catch (lovableErr) {
+            console.warn("Lovable AI career search notice:", lovableErr);
+            break;
           }
-        } catch (lovableErr) {
-          console.warn("Lovable AI career search notice:", lovableErr);
         }
       }
 
       if (!parsedResult) {
+        if (sawRateLimit) {
+          return json({ error: "Career research is temporarily rate-limited. Please try again shortly." }, 429);
+        }
         return json({ error: "No usable sourced career results. Please try again." }, 502);
       }
       return json({ result: sanitizeCareerValue(parsedResult), sources, level });

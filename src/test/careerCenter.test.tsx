@@ -1,11 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import * as edgeFn from "@/lib/edgeFn";
 import CareerCenter, { plain, getLocationGreeting, resolveLocationLabel } from "@/pages/dashboard/CareerCenter";
+import { supabase } from "@/integrations/supabase/client";
+import { legacySupabase } from "@/integrations/supabase/legacyClient";
 
-vi.mock("@/lib/edgeFn", () => ({
-  callCloudFn: vi.fn(),
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    auth: {
+      getSession: vi.fn(),
+    },
+  },
+}));
+
+vi.mock("@/integrations/supabase/legacyClient", () => ({
+  legacySupabase: {
+    functions: {
+      invoke: vi.fn(),
+    },
+  },
 }));
 
 vi.mock("@/pages/dashboard/UserLayout", () => ({
@@ -13,8 +26,8 @@ vi.mock("@/pages/dashboard/UserLayout", () => ({
 }));
 
 vi.mock("@/lib/store", () => ({
-  useApp: (selector: (s: { currentUser: () => { name: string } | null }) => unknown) =>
-    selector({ currentUser: () => ({ name: "Ama Mensah" }) }),
+  useApp: (selector: (s: { currentUser: () => { id: string; name: string; level: string } | null }) => unknown) =>
+    selector({ currentUser: () => ({ id: "user-1", name: "Ama Mensah", level: "SHS" }) }),
 }));
 
 describe("CareerCenter helpers", () => {
@@ -45,46 +58,56 @@ describe("CareerCenter helpers", () => {
 
 describe("CareerCenter component", () => {
   beforeEach(() => {
-    vi.mocked(edgeFn.callCloudFn).mockReset();
+    localStorage.clear();
+    vi.mocked(supabase.auth.getSession).mockReset();
+    vi.mocked(legacySupabase.functions.invoke).mockReset();
   });
 
-  it("calls Lovable Supabase dipa-chat career_center_search and renders zero asterisks", async () => {
-    vi.mocked(edgeFn.callCloudFn).mockResolvedValueOnce({
-      result: {
-        title: "**Software *Engineering***",
-        overview: "Design **reliable** and *scalable* systems*.",
-        roles: ["* **Backend Developer**", "- *Systems Architect*"],
-        benefits: ["* Strong **global** demand"],
-        duration: "**4 years** *BSc*",
-        income: "Estimated *GHS 120,000* annually*",
-        education: ["* **Computer Science** degree"],
-        jurisdiction: ["* **Ghana** Institution of Engineering*"],
-        institutions: [
-          {
-            name: "**KNUST***",
-            programme: "*BSc Computer Science*",
-            details: "Verify **admissions** directly.",
-            deadline: "*May 2027*",
-            url: "https://example.edu/cs",
-          },
-        ],
-        scholarships: [
-          {
-            name: "**STEM Award***",
-            details: "*Full tuition* grant",
-            deadline: "Open*",
-            url: "https://example.org/award",
-          },
-        ],
-        training: [],
-        funding: [],
-        freeTraining: [],
-        apprenticeships: [],
-        risks: ["* **Fast-changing** tools*"],
-        ethics: ["* Protect **user privacy***"],
+  it("invokes legacySupabase dipa-chat with x-adesua-user-token, collapses sidebar, and renders zero asterisks", async () => {
+    vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
+      data: { session: { access_token: "test-token" } },
+      error: null,
+    } as any);
+    vi.mocked(legacySupabase.functions.invoke).mockResolvedValueOnce({
+      data: {
+        result: {
+          title: "**Software *Engineering***",
+          overview: "Design **reliable** and *scalable* systems*.",
+          roles: ["* **Backend Developer**", "- *Systems Architect*"],
+          benefits: ["* Strong **global** demand"],
+          duration: "**4 years** *BSc*",
+          income: "Estimated *GHS 120,000* annually*",
+          education: ["* **Computer Science** degree"],
+          jurisdiction: ["* **Ghana** Institution of Engineering*"],
+          institutions: [
+            {
+              name: "**KNUST***",
+              programme: "*BSc Computer Science*",
+              details: "Verify **admissions** directly.",
+              deadline: "*May 2027*",
+              url: "https://example.edu/cs",
+            },
+          ],
+          scholarships: [
+            {
+              name: "**STEM Award***",
+              details: "*Full tuition* grant",
+              deadline: "Open*",
+              url: "https://example.org/award",
+            },
+          ],
+          training: [],
+          funding: [],
+          freeTraining: [],
+          apprenticeships: [],
+          risks: ["* **Fast-changing** tools*"],
+          ethics: ["* Protect **user privacy***"],
+        },
+        sources: [{ uri: "https://example.edu/source", title: "**Official *Guide***" }],
+        level: "SHS*",
       },
-      sources: [{ uri: "https://example.edu/source", title: "**Official *Guide***" }],
-    });
+      error: null,
+    } as any);
 
     const { container } = render(
       <MemoryRouter>
@@ -92,7 +115,14 @@ describe("CareerCenter component", () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText("Your career discovery workspace")).toBeInTheDocument();
+    expect(screen.getByText(/Good (morning|afternoon|evening), Ama/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Your career discovery workspace/i })).toBeInTheDocument();
+
+    const collapseBtn = screen.getByRole("button", { name: "Collapse search panel" });
+    fireEvent.click(collapseBtn);
+    expect(screen.getByRole("button", { name: "Show search panel" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show search panel" }));
+    expect(screen.getByRole("button", { name: "Collapse search panel" })).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Search a career"), {
       target: { value: "Software Engineering" },
@@ -103,41 +133,50 @@ describe("CareerCenter component", () => {
       expect(screen.getByRole("heading", { name: "Software Engineering" })).toBeInTheDocument();
     });
 
-    expect(edgeFn.callCloudFn).toHaveBeenCalledWith(
+    expect(legacySupabase.functions.invoke).toHaveBeenCalledWith(
       "dipa-chat",
       expect.objectContaining({
-        mode: "career_center_search",
-        messages: [{ role: "user", content: "Software Engineering" }],
+        body: expect.objectContaining({
+          mode: "career_center_search",
+          user_level: "SHS",
+          messages: [{ role: "user", content: "Software Engineering" }],
+        }),
+        headers: { "x-adesua-user-token": "test-token" },
       })
     );
 
     expect(container.textContent).not.toContain("*");
-
     expect(screen.getByText("KNUST")).toBeInTheDocument();
     expect(screen.getByText("STEM Award")).toBeInTheDocument();
     expect(screen.getByText("Protect user privacy")).toBeInTheDocument();
-    expect(container.textContent).not.toContain("*");
   });
 
   it("handles empty sources array gracefully when served by Lovable AI fallback", async () => {
-    vi.mocked(edgeFn.callCloudFn).mockResolvedValueOnce({
-      result: {
-        title: "Renewable Energy Engineering",
-        overview: "Work on solar and grid modernization.",
-        roles: ["Solar Engineer"],
-        benefits: ["Growing green sector"],
-        duration: "4 years",
-        income: "Unavailable",
-        education: ["Electrical Engineering"],
-        jurisdiction: ["Verify with Energy Commission Ghana"],
-        institutions: [],
-        scholarships: [],
-        training: [],
-        risks: ["Field safety hazards"],
-        ethics: ["Environmental stewardship"],
+    vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
+      data: { session: { access_token: "test-token" } },
+      error: null,
+    } as any);
+    vi.mocked(legacySupabase.functions.invoke).mockResolvedValueOnce({
+      data: {
+        result: {
+          title: "Renewable Energy Engineering",
+          overview: "Work on solar and grid modernization.",
+          roles: ["Solar Engineer"],
+          benefits: ["Growing green sector"],
+          duration: "4 years",
+          income: "Unavailable",
+          education: ["Electrical Engineering"],
+          jurisdiction: ["Verify with Energy Commission Ghana"],
+          institutions: [],
+          scholarships: [],
+          training: [],
+          risks: ["Field safety hazards"],
+          ethics: ["Environmental stewardship"],
+        },
+        sources: [],
       },
-      sources: [],
-    });
+      error: null,
+    } as any);
 
     render(
       <MemoryRouter>
