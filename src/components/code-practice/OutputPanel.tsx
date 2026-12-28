@@ -23,16 +23,17 @@ export function OutputPanel({ technologyId, result, isRunning, onClear, code, pr
 
   // Re-render live preview iframe when code changes
   useEffect(() => {
-    if (isVisualLanguage) {
+    if (isVisualLanguage || phpMarkup) {
       setIframeKey((prev) => prev + 1);
     }
-  }, [code, isVisualLanguage]);
+    if (phpMarkup) setTab("preview");
+  }, [code, isVisualLanguage, phpMarkup]);
 
   const webDoc = showVisualPreview
     ? generateWebPreviewDocument(
         technologyId === "html" ? code :
           technologyId === "css" ? previewHtml || "<main><h1>Your CSS design</h1></main>" :
-          technologyId === "javascript" ? (/<(?:!doctype|html|body|main|div|canvas)\\b/i.test(code) ? code : "<main id=\\"app\\"></main>") :
+          technologyId === "javascript" ? (/<(?:!doctype|html|body|main|div|canvas)\\b/i.test(code) ? code : '<main id="app"></main>') :
           result?.stdout || "",
         technologyId === "css" ? code : undefined,
         technologyId === "javascript" && !/<(?:!doctype|html|body|main|div|canvas)\\b/i.test(code) ? code : undefined
