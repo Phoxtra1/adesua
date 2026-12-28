@@ -2543,7 +2543,8 @@ export const useApp = create<State>()((set, get) => ({
 
   setSettings: async (patch) => {
     settingsRevision += 1;
-    const next = { ...get().settings, ...patch };
+    const previous = get().settings;
+    const next = { ...previous, ...patch };
     set({ settings: next });
     writePrefs({
       theme: next.theme,
@@ -2570,8 +2571,7 @@ export const useApp = create<State>()((set, get) => ({
       remote.test_mode = patch.testMode;
     }
     if (patch.dipaEnabled !== undefined) remote.dipa_enabled = patch.dipaEnabled;
-    if (patch.paymentsEnabled !== undefined)
-      remote.payments_enabled = patch.paymentsEnabled;
+    if (patch.paymentsEnabled !== undefined) remote.payments_enabled = patch.paymentsEnabled;
     if (patch.pwaPrompt !== undefined) remote.pwa_prompt = patch.pwaPrompt;
     if (patch.demoVideoUrl !== undefined) remote.demo_video_url = patch.demoVideoUrl;
     if (patch.demoVideoEnabled !== undefined) remote.demo_video_enabled = patch.demoVideoEnabled;
@@ -2579,22 +2579,34 @@ export const useApp = create<State>()((set, get) => ({
     if (patch.demoVideoTitle !== undefined) remote.demo_video_title = patch.demoVideoTitle;
 
     if (Object.keys(remote).length && import.meta.env.MODE !== "test") {
-      const { data: updated, error } = await supabase
-        .from("platform_settings")
-        .update(remote)
-        .eq("id", true)
-        .select("id");
-      if (error || !updated?.length) {
-        // Restore only the explicitly attempted change; never let a refresh race it.
-        if (patch.testMode !== undefined) {
-          writeTestMode(!patch.testMode);
-          set((state) => ({ settings: { ...state.settings, testMode: !patch.testMode } }));
+      try {
+        // Use the existing admin data bridge. On the admin device this routes
+        // through cloud-data's owner-checked admin_write action, rather than a
+        // browser-side Supabase update that is rejected by row-level security.
+        await appwrite.updateDocument("platform_settings", "true", remote);
+      } catch (error) {
+        if (patch.testMode !== undefined) writeTestMode(previous.testMode);
+        set({ settings: previous });
+        writePrefs({
+          theme: previous.theme,
+          language: previous.language,
+          notifications: previous.notifications,
+        });
+        writeDemoVideoPrefs({
+          demoVideoUrl: previous.demoVideoUrl ?? "",
+          demoVideoEnabled: previous.demoVideoEnabled !== false,
+          demoVideoProvider: previous.demoVideoProvider ?? "youtube",
+          demoVideoTitle: previous.demoVideoTitle ?? "Adesua Platform Overview",
+        });
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("adesua_demo_video_updated", { detail: {
+            demoVideoUrl: previous.demoVideoUrl ?? "",
+            demoVideoEnabled: previous.demoVideoEnabled !== false,
+            demoVideoProvider: previous.demoVideoProvider ?? "youtube",
+            demoVideoTitle: previous.demoVideoTitle ?? "Adesua Platform Overview",
+          } }));
         }
-        throw new Error(
-          error
-            ? "Settings could not be saved. Please reconnect and try again."
-            : "Administrator sign-in required to update platform settings.",
-        );
+        throw error instanceof Error ? error : new Error("Settings could not be saved.");
       }
     }
   },
