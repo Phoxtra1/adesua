@@ -304,7 +304,7 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
       </aside>
 
       {/* Header Mobile Bar */}
-      <div className="fixed top-0 left-0 right-0 z-40 flex h-14 items-center justify-between border-b bg-card px-4 md:hidden">
+      <div className="fixed top-0 left-0 right-0 z-40 flex h-12 items-center justify-between border-b bg-card px-4 md:hidden">
         <Logo />
         <div className="flex items-center gap-1.5">
           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={toggleTheme} title={isDark ? "Use light learner theme" : "Use dark learner theme"}>
@@ -352,7 +352,7 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
 
       {/* Main Content View with Desktop Top Bar shifted to Right */}
       <main
-        className={`flex-1 p-5 pt-16 md:px-8 md:pt-3 md:pb-8 overflow-y-auto min-h-screen transition-all duration-300 ${
+        className={`flex-1 p-5 pt-14 md:px-8 md:pt-2 md:pb-8 overflow-y-auto min-h-screen transition-all duration-300 ${
           collapsed ? "md:ml-20" : "md:ml-64"
         }`}
       >
