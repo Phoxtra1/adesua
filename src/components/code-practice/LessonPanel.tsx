@@ -264,7 +264,8 @@ export function LessonPanel({
 
             {showHint && (
               <div className="rounded-lg border border-amber-300/80 bg-amber-100/60 p-3 text-xs text-amber-900 leading-relaxed font-sans">
-                <strong>Hint:</strong> <FormattedLessonText className="inline">{steps.challengeHint}</FormattedLessonText>
+                <p className="mb-1 font-semibold">Hint</p>
+                <FormattedLessonText>{steps.challengeHint}</FormattedLessonText>
               </div>
             )}
 
