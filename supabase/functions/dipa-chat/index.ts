@@ -137,19 +137,24 @@ Career explanations, benefits and pathways may be generated as guidance. Jurisdi
         return json({ error: "Dipa could not finish the career research. Please try again." }, 503);
       }
 
-      const outputBlocks = (interaction?.steps || [])
+      type CareerTextBlock = {
+        type?: string;
+        text?: string;
+        annotations?: Array<{ type?: string; url?: string; title?: string }>;
+      };
+      const outputBlocks: CareerTextBlock[] = (interaction?.steps || [])
         .filter((step: { type?: string }) => step.type === "model_output")
-        .flatMap((step: { content?: unknown[] }) => Array.isArray(step.content) ? step.content : [])
-        .filter((block: { type?: string }) => block.type === "text");
+        .flatMap((step: { content?: CareerTextBlock[] }) => Array.isArray(step.content) ? step.content : [])
+        .filter((block: CareerTextBlock) => block.type === "text");
       const raw = (typeof interaction?.output_text === "string" && interaction.output_text.trim())
         ? interaction.output_text.trim()
-        : outputBlocks.map((block: { text?: string }) => block.text || "").join("").trim();
+        : outputBlocks.map((block) => block.text || "").join("").trim();
 
       const sourceMap = new Map<string, { uri: string; title?: string }>();
       for (const block of outputBlocks) {
         for (const annotation of block.annotations || []) {
-          const uri = annotation?.url;
-          if (annotation?.type === "url_citation" && typeof uri === "string" && uri.startsWith("https://")) {
+          const uri = annotation.url;
+          if (annotation.type === "url_citation" && typeof uri === "string" && uri.startsWith("https://")) {
             sourceMap.set(uri, { uri, title: annotation.title });
           }
         }
