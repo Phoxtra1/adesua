@@ -1,3 +1,4 @@
+import { FormattedLessonText } from "./FormattedLessonText";
 import { useState } from "react";
 import { type Technology, type PracticeLesson } from "@/lib/codePracticeData";
 import { useCodePractice } from "@/lib/codePracticeStore";
