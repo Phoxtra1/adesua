@@ -1,4 +1,6 @@
 ## Active work
+- [x] Verify all 23 saved published learning materials survive stale device deletion markers and drafts
+- [ ] Recover any additional missing published materials — waiting for the owner to identify missing titles or provide original files
 - [ ] Owner opens the private admin link once on each of their devices (list, approval and public denial verified live)
 - [ ] Move learner sign-in/accounts, promotions and approval messages to Lovable Cloud with device caches
 - [ ] Make Test Mode an explicit, durable admin action and verify refresh stability

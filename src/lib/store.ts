@@ -1421,10 +1421,15 @@ export const useApp = create<State>()((set, get) => ({
         const localBooks = readLocalBooks();
         const localInsts = readLocalInstitutions();
 
-        const apBooksMapped = apDocsMapped(booksReadResult, toBook, prev.books);
+        // A successful Cloud catalog is authoritative. Device deletion markers
+        // and older local edits cannot hide or replace a still-published row.
+        const apBooksMapped = (booksReadResult?.documents ?? []).map(toBook);
         const apInstsMapped = apDocsMapped(appwriteInstsRes, toSchool, prev.institutions);
 
-        const mergedBooks = (booksReadResult?.error ? prev.books : mergeByDocId(apBooksMapped, localBooks)).filter((item) => item?.id && !deletedIds.has(item.id));
+        const mergedBooks = booksReadResult?.error ? prev.books : mergeByDocId(
+          localBooks.filter((item) => item?.id && !deletedIds.has(item.id)),
+          apBooksMapped,
+        ).filter((item) => item?.id);
 
         // Seed data first so it can never overwrite an admin's saved edits (the old order made edits revert).
         const mergedInsts = (appwriteInstsRes?.error ? prev.institutions : mergeByDocId(INITIAL_INSTITUTIONS, apInstsMapped, localInsts)).filter((item) => item?.id && !deletedIds.has(item.id));
@@ -1618,8 +1623,8 @@ export const useApp = create<State>()((set, get) => ({
   
         const booksReadDocs = booksRes.documents;
   
-        const resolvedBooks = booksReadDocs
-          ? booksReadDocs.map(toBook).filter((b) => !deletedIds.has(b.id))
+        const resolvedBooks = !booksRes.error && booksReadDocs
+          ? booksReadDocs.map(toBook).filter((b) => b.id)
           : snapNow.books;
         const totalBooks = resolvedBooks.length;
         const publishedCount = (list: any[] | undefined) =>
@@ -1650,6 +1655,7 @@ export const useApp = create<State>()((set, get) => ({
   
         set((s) => ({
           metrics: stable(computedMetrics, s.metrics),
+          books: stable(resolvedBooks, s.books),
           users: profilesRes.documents ? stable(usersList, s.users) : s.users,
           announcements: annsRes.documents ? stable(annsRes.documents.map(toAnnouncement).filter((a) => !deletedIds.has(a.id)), s.announcements) : s.announcements,
           notifications: notifsRes.documents ? (s.currentUserId ? s.notifications : stable(notifsRes.documents.map(toNotification), s.notifications)) : s.notifications,

@@ -79,6 +79,39 @@ describe("Published Content Stability & Test Mode Tests", () => {
     );
   });
 
+  it("restores a published Cloud material despite an old device deletion", async () => {
+    localStorage.setItem("adesua_deleted_ids_v1", JSON.stringify(["restored-book"]));
+    vi.spyOn(appwrite, "listDocuments").mockImplementation(async (collection) => ({
+      documents: collection === "books" ? [{ id: "restored-book", title: "ICT Masterclass", status: "published", lessons: [{ id: "lesson-1", title: "Hardware", body: "Original lesson" }] }] : [],
+      error: null,
+    }) as any);
+    await useApp.getState().refresh();
+    expect(useApp.getState().books).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: "restored-book", status: "published", lessons: [expect.objectContaining({ body: "Original lesson" })] }),
+    ]));
+  });
+
+  it("does not let an old device draft overwrite a published Cloud material", async () => {
+    localStorage.setItem("adesua_published_books_v1", JSON.stringify([{ id: "restored-book", title: "Old draft", status: "draft", lessons: [] }]));
+    vi.spyOn(appwrite, "listDocuments").mockImplementation(async (collection) => ({
+      documents: collection === "books" ? [{ id: "restored-book", title: "ICT Masterclass", status: "published", lessons: [{ id: "original" }] }] : [],
+      error: null,
+    }) as any);
+    await useApp.getState().refresh();
+    expect(useApp.getState().books.find(b => b.id === "restored-book")).toMatchObject({ title: "ICT Masterclass", status: "published", lessons: [{ id: "original" }] });
+  });
+
+  it("restores published materials during administrator refresh too", async () => {
+    localStorage.setItem("adesua_deleted_ids_v1", JSON.stringify(["restored-book"]));
+    vi.mocked(callAdminFn).mockResolvedValue({ documents: [] });
+    vi.spyOn(appwrite, "listDocuments").mockImplementation(async (collection) => ({
+      documents: collection === "books" ? [{ id: "restored-book", title: "ICT Masterclass", status: "published" }] : [],
+      error: null,
+    }) as any);
+    await useApp.getState().refreshAdmin();
+    expect(useApp.getState().books).toEqual(expect.arrayContaining([expect.objectContaining({ id: "restored-book", status: "published" })]));
+  });
+
   it("persists testMode setting when configured locally", async () => {
     // Set testMode to true
     await useApp.getState().setSettings({ testMode: true });
@@ -191,7 +224,7 @@ describe("Published Content Stability & Test Mode Tests", () => {
     expect(getSimulatedPlan()).toBe("none");
   });
 
-  it("prevents removed items from reappearing even when remote backend returns them", async () => {
+  it("keeps a Cloud-deleted material removed even if an old local copy remains", async () => {
     const sampleBook = {
       id: "book-to-delete-101",
       title: "Temporary Study Module",
@@ -214,15 +247,17 @@ describe("Published Content Stability & Test Mode Tests", () => {
     await useApp.getState().removeBook("book-to-delete-101");
     expect(useApp.getState().books.some((b) => b.id === "book-to-delete-101")).toBe(false);
 
-    // Mock remote backend returning the deleted item as if remote delete failed
+    // A confirmed Cloud deletion removes the server row; an older device copy
+    // must not revive it. Still-published server rows are tested separately.
+    localStorage.setItem("adesua_published_books_v1", JSON.stringify([sampleBook]));
     vi.spyOn(appwrite, "listDocuments").mockImplementation(async (collection: string) => ({
-      documents: collection === "books" ? [sampleBook] : [],
+      documents: [],
     }) as any);
 
     // Refresh store
     await useApp.getState().refresh();
 
-    // Verify deleted book is tombstoned and DOES NOT reappear in store state
+    // The local deletion marker still excludes this obsolete device copy.
     expect(useApp.getState().books.some((b) => b.id === "book-to-delete-101")).toBe(false);
   });
 
