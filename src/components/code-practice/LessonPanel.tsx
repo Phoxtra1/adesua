@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { type PracticeLesson } from "@/lib/codePracticeData";
+import { FormattedLessonText } from "./FormattedLessonText";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -66,7 +67,7 @@ export function LessonPanel({
           </Badge>
         </div>
         <h2 className="font-serif text-lg font-bold text-slate-900 line-clamp-1">{steps.title}</h2>
-        <p className="text-xs text-muted-foreground line-clamp-1">{lesson.description}</p>
+        <FormattedLessonText className="text-xs text-muted-foreground line-clamp-2">{lesson.description}</FormattedLessonText>
 
         {/* Multi-Example Tab Bar */}
         {allLessons.length > 1 && onSelectLesson && (
@@ -148,7 +149,7 @@ export function LessonPanel({
                 <BookOpen className="h-4 w-4" />
                 <span>Concept Overview</span>
               </div>
-              <p className="text-slate-700 leading-relaxed text-xs">{steps.learnText}</p>
+              <FormattedLessonText className="text-slate-700 leading-relaxed text-xs space-y-1.5">{steps.learnText}</FormattedLessonText>
             </div>
 
             {/* Example Snippet */}
@@ -176,9 +177,9 @@ export function LessonPanel({
                 <Brain className="h-4 w-4 text-[#5B3E96]" />
                 <span>Understand: Key Takeaways</span>
               </div>
-              <div className="text-xs text-slate-600 space-y-1.5 whitespace-pre-line leading-relaxed">
+              <FormattedLessonText className="text-xs text-slate-600 space-y-1.5 leading-relaxed">
                 {steps.understandText}
-              </div>
+              </FormattedLessonText>
             </div>
 
             <Button
@@ -201,9 +202,7 @@ export function LessonPanel({
                 <Code2 className="h-4 w-4 text-blue-600" />
                 <span>Practice Activity Instruction</span>
               </div>
-              <p className="text-xs text-blue-950 leading-relaxed">
-                Modify or complete the starter code in the middle editor window, then click <strong className="text-[#5B3E96]">Run</strong> to execute your code.
-              </p>
+              <p className="text-xs text-blue-950 leading-relaxed">Edit the starter code, then select Run to see the result.</p>
             </div>
 
             <div className="p-4 rounded-xl border bg-slate-50 space-y-3">
@@ -248,9 +247,7 @@ export function LessonPanel({
                   </Badge>
                 )}
               </div>
-              <p className="text-xs text-amber-950 font-medium leading-relaxed">
-                {steps.challengeInstruction}
-              </p>
+              <FormattedLessonText className="text-xs text-amber-950 font-medium leading-relaxed">{steps.challengeInstruction}</FormattedLessonText>
             </div>
 
             <div className="flex justify-between items-center">
@@ -267,7 +264,7 @@ export function LessonPanel({
 
             {showHint && (
               <div className="rounded-lg border border-amber-300/80 bg-amber-100/60 p-3 text-xs text-amber-900 leading-relaxed font-sans">
-                <strong>Hint:</strong> {steps.challengeHint}
+                <strong>Hint:</strong> <FormattedLessonText className="inline">{steps.challengeHint}</FormattedLessonText>
               </div>
             )}
 
@@ -305,7 +302,7 @@ export function LessonPanel({
                 <Hammer className="h-4 w-4" />
                 <span>{miniProject.title}</span>
               </div>
-              <p className="text-xs text-slate-700 leading-relaxed">{miniProject.description}</p>
+              <FormattedLessonText className="text-xs text-slate-700 leading-relaxed">{miniProject.description}</FormattedLessonText>
             </div>
 
             <div className="rounded-xl border bg-slate-50 p-4 space-y-2">
