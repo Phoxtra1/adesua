@@ -20,7 +20,6 @@ Deno.serve(async (req) => {
     const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const geminiKey = Deno.env.get("GEMINI_API_KEY");
     const lovableKey = Deno.env.get("LOVABLE_API_KEY");
-    const apiKey = geminiKey || lovableKey;
 
     const caller = createClient(url, anon, {
       global: { headers: { Authorization: authHeader } },
