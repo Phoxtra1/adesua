@@ -593,7 +593,8 @@ function CareerReader({ response }: { response: SearchResponse }) {
 
 export default function CareerCenter() {
   const currentUser = useApp((state) => state.currentUser());
-  const firstName = currentUser?.name?.split(" ")[0] || "";
+  // Match the exact account-name formatting shown beside the profile picture in UserLayout.
+  const welcomeName = currentUser?.name?.split(" ")[0] || "Profile";
   const historyKey = "adesua_career_history_" + (currentUser?.id || currentUser?.email || "guest");
   const [query, setQuery] = useState("");
   const [history, setHistory] = useState<CareerHistoryEntry[]>(() => readHistory(historyKey));
@@ -876,7 +877,7 @@ export default function CareerCenter() {
               ) : (
                 <div className="flex min-h-[430px] flex-col items-center justify-center px-2 text-center">
                   <p className="career-float-in mt-7 text-lg font-semibold tracking-wide text-sky-100 sm:text-xl" style={{ animationDelay: "100ms" }}>
-                    Akwaba, {firstName || "there"}.
+                    Akwaba, {welcomeName}.
                   </p>
                   <div style={{ animationDelay: "420ms" }} className="career-float-in mt-7 flex flex-wrap justify-center gap-2">
                     {["Electrician", "Medical doctor", "Architect", "Software engineer"].map((example, idx) => (
