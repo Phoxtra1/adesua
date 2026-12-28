@@ -22,8 +22,8 @@ export function NotificationBell() {
     <>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button variant="ghost" size="icon" className="relative" aria-label="Notifications">
-            <Bell className="h-5 w-5" />
+          <Button variant="ghost" size="icon" className="relative h-8 w-8" aria-label="Notifications">
+            <Bell className="h-4 w-4" />
             {unread > 0 && (
               <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-action px-1 text-[9px] font-bold text-action-foreground">
                 {unread}
