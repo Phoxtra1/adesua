@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { UserLayout } from "./UserLayout";
 import { useApp } from "@/lib/store";
-import { callCloudFn } from "@/lib/edgeFn";
+import { supabase } from "@/integrations/supabase/client";
+import { legacySupabase } from "@/integrations/supabase/legacyClient";
 import {
   ArrowUpRight,
   BookOpen,
@@ -343,10 +344,28 @@ export default function CareerCenter() {
     setError("");
 
     try {
-      const data = await callCloudFn<SearchResponse>("dipa-chat", {
-        mode: "career_center_search",
-        messages: [{ role: "user", content: term }],
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (sessionError || !accessToken) {
+        throw new Error("Your new Adesua session has expired. Please sign in again.");
+      }
+
+      const { data, error: researchError } = await legacySupabase.functions.invoke<SearchResponse>("dipa-chat", {
+        body: {
+          mode: "career_center_search",
+          user_level: currentUser?.level || "",
+          messages: [{ role: "user", content: term }],
+        },
+        headers: { "x-adesua-user-token": accessToken },
       });
+      if (researchError) {
+        let message = researchError.message;
+        try { message = (await researchError.context?.json())?.error || message; } catch { /* keep original */ }
+        throw new Error(message);
+      }
+      if (data && (data as unknown as { error?: string }).error) {
+        throw new Error((data as unknown as { error: string }).error);
+      }
 
       if (!isSearchResponse(data)) {
         throw new Error("The career research service returned an incomplete result. Please try again.");
