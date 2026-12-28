@@ -7,6 +7,14 @@ import { useApp } from "@/lib/store";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
+type Opportunity = {
+  name: string;
+  programme?: string;
+  details?: string;
+  deadline?: string;
+  url?: string;
+};
+
 type CareerResult = {
   title: string;
   overview: string;
@@ -31,7 +39,6 @@ type SearchResponse = {
   sources: { uri: string; title?: string }[];
   level?: string;
 };
-type SearchResponse = { result: CareerResult; sources: { uri: string; title?: string }[]; level?: string };
 
 const sections = ["Overview", "Education", "Opportunities", "Professional practice"] as const;
 
