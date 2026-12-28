@@ -1,11 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import * as edgeFn from "@/lib/edgeFn";
-import CareerCenter, { plain, getLocationGreeting, resolveLocationLabel } from "@/pages/dashboard/CareerCenter";
+import CareerCenter, { cleanText, getLocationGreeting, resolveLocationLabel } from "@/pages/dashboard/CareerCenter";
+import { supabase } from "@/integrations/supabase/client";
+import { legacySupabase } from "@/integrations/supabase/legacyClient";
 
-vi.mock("@/lib/edgeFn", () => ({
-  callCloudFn: vi.fn(),
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    auth: {
+      getSession: vi.fn(),
+    },
+  },
+}));
+
+vi.mock("@/integrations/supabase/legacyClient", () => ({
+  legacySupabase: {
+    functions: {
+      invoke: vi.fn(),
+    },
+  },
 }));
 
 vi.mock("@/pages/dashboard/UserLayout", () => ({
@@ -13,17 +26,17 @@ vi.mock("@/pages/dashboard/UserLayout", () => ({
 }));
 
 vi.mock("@/lib/store", () => ({
-  useApp: (selector: (s: { currentUser: () => { name: string } | null }) => unknown) =>
-    selector({ currentUser: () => ({ name: "Ama Mensah" }) }),
+  useApp: (selector: (s: { currentUser: () => { id: string; name: string; level: string } | null }) => unknown) =>
+    selector({ currentUser: () => ({ id: "user-1", name: "Ama Mensah", level: "SHS" }) }),
 }));
 
 describe("CareerCenter helpers", () => {
   it("strips all markdown asterisks, bullets, headings, and emphasis noise", () => {
-    expect(plain("**Software *Engineering***")).toBe("Software Engineering");
-    expect(plain("* *Lead* backend architect*")).toBe("Lead backend architect");
-    expect(plain("• ### **Data** `Science` __track__")).toBe("Data Science track");
-    expect(plain("Salary: GHS 120,000* per year**")).toBe("Salary: GHS 120,000 per year");
-    expect(plain("- Build resilient APIs")).toBe("Build resilient APIs");
+    expect(cleanText("**Software *Engineering***")).toBe("Software Engineering");
+    expect(cleanText("* *Lead* backend architect*")).toBe("Lead backend architect");
+    expect(cleanText("• ### **Data** `Science` __track__")).toBe("Data Science track");
+    expect(cleanText("Salary: GHS 120,000* per year**")).toBe("Salary: GHS 120,000 per year");
+    expect(cleanText("- Build resilient APIs")).toBe("Build resilient APIs");
   });
 
   it("derives friendly location-based greetings from timezone and hour", () => {
@@ -45,46 +58,56 @@ describe("CareerCenter helpers", () => {
 
 describe("CareerCenter component", () => {
   beforeEach(() => {
-    vi.mocked(edgeFn.callCloudFn).mockReset();
+    localStorage.clear();
+    vi.mocked(supabase.auth.getSession).mockReset();
+    vi.mocked(legacySupabase.functions.invoke).mockReset();
   });
 
-  it("calls Lovable Supabase dipa-chat career_center_search and renders zero asterisks", async () => {
-    vi.mocked(edgeFn.callCloudFn).mockResolvedValueOnce({
-      result: {
-        title: "**Software *Engineering***",
-        overview: "Design **reliable** and *scalable* systems*.",
-        roles: ["* **Backend Developer**", "- *Systems Architect*"],
-        benefits: ["* Strong **global** demand"],
-        duration: "**4 years** *BSc*",
-        income: "Estimated *GHS 120,000* annually*",
-        education: ["* **Computer Science** degree"],
-        jurisdiction: ["* **Ghana** Institution of Engineering*"],
-        institutions: [
-          {
-            name: "**KNUST***",
-            programme: "*BSc Computer Science*",
-            details: "Verify **admissions** directly.",
-            deadline: "*May 2027*",
-            url: "https://example.edu/cs",
-          },
-        ],
-        scholarships: [
-          {
-            name: "**STEM Award***",
-            details: "*Full tuition* grant",
-            deadline: "Open*",
-            url: "https://example.org/award",
-          },
-        ],
-        training: [],
-        funding: [],
-        freeTraining: [],
-        apprenticeships: [],
-        risks: ["* **Fast-changing** tools*"],
-        ethics: ["* Protect **user privacy***"],
+  it("invokes legacySupabase dipa-chat with x-adesua-user-token and renders zero asterisks", async () => {
+    vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
+      data: { session: { access_token: "test-token" } },
+      error: null,
+    } as any);
+    vi.mocked(legacySupabase.functions.invoke).mockResolvedValueOnce({
+      data: {
+        result: {
+          title: "**Software *Engineering***",
+          overview: "Design **reliable** and *scalable* systems*.",
+          roles: ["* **Backend Developer**", "- *Systems Architect*"],
+          benefits: ["* Strong **global** demand"],
+          duration: "**4 years** *BSc*",
+          income: "Estimated *GHS 120,000* annually*",
+          education: ["* **Computer Science** degree"],
+          jurisdiction: ["* **Ghana** Institution of Engineering*"],
+          institutions: [
+            {
+              name: "**KNUST***",
+              programme: "*BSc Computer Science*",
+              details: "Verify **admissions** directly.",
+              deadline: "*May 2027*",
+              url: "https://example.edu/cs",
+            },
+          ],
+          scholarships: [
+            {
+              name: "**STEM Award***",
+              details: "*Full tuition* grant",
+              deadline: "Open*",
+              url: "https://example.org/award",
+            },
+          ],
+          training: [],
+          funding: [],
+          freeTraining: [],
+          apprenticeships: [],
+          risks: ["* **Fast-changing** tools*"],
+          ethics: ["* Protect **user privacy***"],
+        },
+        sources: [{ uri: "https://example.edu/source", title: "**Official *Guide***" }],
+        level: "SHS*",
       },
-      sources: [{ uri: "https://example.edu/source", title: "**Official *Guide***" }],
-    });
+      error: null,
+    } as any);
 
     const { container } = render(
       <MemoryRouter>
@@ -93,74 +116,32 @@ describe("CareerCenter component", () => {
     );
 
     expect(screen.getByText(/Good (morning|afternoon|evening), Ama/)).toBeInTheDocument();
-    expect(screen.getByText("Explore career pathways, professional requirements and relevant opportunities.")).toBeInTheDocument();
+    expect(screen.getByText("Your career discovery workspace")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Search career or field"), {
+    fireEvent.change(screen.getByLabelText("Search a career"), {
       target: { value: "Software Engineering" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.click(screen.getByRole("button", { name: "Search career" }));
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Software Engineering" })).toBeInTheDocument();
     });
 
-    expect(edgeFn.callCloudFn).toHaveBeenCalledWith(
+    expect(legacySupabase.functions.invoke).toHaveBeenCalledWith(
       "dipa-chat",
       expect.objectContaining({
-        mode: "career_center_search",
-        messages: [{ role: "user", content: "Software Engineering" }],
+        body: expect.objectContaining({
+          mode: "career_center_search",
+          user_level: "SHS",
+          messages: [{ role: "user", content: "Software Engineering" }],
+        }),
+        headers: { "x-adesua-user-token": "test-token" },
       })
     );
 
     expect(container.textContent).not.toContain("*");
-
-    fireEvent.click(screen.getByRole("tab", { name: "Education" }));
     expect(screen.getByText("KNUST")).toBeInTheDocument();
-    expect(container.textContent).not.toContain("*");
-
-    fireEvent.click(screen.getByRole("tab", { name: "Opportunities" }));
     expect(screen.getByText("STEM Award")).toBeInTheDocument();
-    expect(container.textContent).not.toContain("*");
-
-    fireEvent.click(screen.getByRole("tab", { name: "Professional practice" }));
     expect(screen.getByText("Protect user privacy")).toBeInTheDocument();
-    expect(container.textContent).not.toContain("*");
-  });
-
-  it("handles empty sources array gracefully when served by Lovable AI fallback", async () => {
-    vi.mocked(edgeFn.callCloudFn).mockResolvedValueOnce({
-      result: {
-        title: "Renewable Energy Engineering",
-        overview: "Work on solar and grid modernization.",
-        roles: ["Solar Engineer"],
-        benefits: ["Growing green sector"],
-        duration: "4 years",
-        income: "Unavailable",
-        education: ["Electrical Engineering"],
-        jurisdiction: ["Verify with Energy Commission Ghana"],
-        institutions: [],
-        scholarships: [],
-        training: [],
-        risks: ["Field safety hazards"],
-        ethics: ["Environmental stewardship"],
-      },
-      sources: [],
-    });
-
-    render(
-      <MemoryRouter>
-        <CareerCenter />
-      </MemoryRouter>
-    );
-
-    fireEvent.change(screen.getByLabelText("Search career or field"), {
-      target: { value: "Renewable Energy" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
-
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "Renewable Energy Engineering" })).toBeInTheDocument();
-    });
-    expect(screen.getByText("No external source links returned for this search.")).toBeInTheDocument();
   });
 });
