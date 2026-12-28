@@ -14,6 +14,7 @@ import {
   History,
   Landmark,
   Loader2,
+  MapPin,
   Search,
   ShieldAlert,
   Wallet,
@@ -32,6 +33,9 @@ type CareerResult = {
   title: string;
   overview: string;
   roles: string[];
+  historicalBackground?: string[];
+  pioneers?: string[];
+  practicalLearning?: string[];
   education: string[];
   institutions: Opportunity[];
   scholarships: Opportunity[];
@@ -39,6 +43,7 @@ type CareerResult = {
   funding?: Opportunity[];
   freeTraining?: Opportunity[];
   apprenticeships?: Opportunity[];
+  internationalOpportunities?: Opportunity[];
   duration: string;
   income: string;
   benefits: string[];
@@ -506,16 +511,25 @@ function CareerReader({ response }: { response: SearchResponse }) {
         </div>
       </div>
 
-      <CareerSection index="01" eyebrow="Career pathway" title="Roles and ways to progress">
+      <CareerSection index="01" eyebrow="Origins and evolution" title="Historical background and how the career developed">
+        <NarrativeItems items={career.historicalBackground} />
+      </CareerSection>
+
+      <CareerSection index="02" eyebrow="People and inspiration" title="Pioneers, notable professionals and role models">
+        <NarrativeItems items={career.pioneers} />
+      </CareerSection>
+
+      <CareerSection index="03" eyebrow="Career pathway" title="Roles and ways to progress">
         <NarrativeItems items={career.roles} />
       </CareerSection>
 
-      <CareerSection index="02" eyebrow="Education and preparation" title="Your learning pathway">
+      <CareerSection index="04" eyebrow="Education and preparation" title="Your learning pathway">
         <NarrativeItems items={career.education} />
         <OpportunityGroup title="Institutions and programmes" items={career.institutions} />
       </CareerSection>
 
-      <CareerSection index="03" eyebrow="Ways to build experience" title="Training, funding and practical opportunities">
+      <CareerSection index="05" eyebrow="Hands-on experience" title="Practical learning and building experience">
+        <NarrativeItems items={career.practicalLearning} />
         {hasAnyOpportunities ? (
           <>
             <OpportunityGroup title="Scholarships" items={career.scholarships} />
@@ -523,6 +537,7 @@ function CareerReader({ response }: { response: SearchResponse }) {
             <OpportunityGroup title="Free or sponsored training" items={career.freeTraining} />
             <OpportunityGroup title="Apprenticeships and placements" items={career.apprenticeships} />
             <OpportunityGroup title="Other training and certifications" items={career.training} />
+            <OpportunityGroup title="International opportunities" items={career.internationalOpportunities} />
           </>
         ) : (
           <p className="text-sm leading-7 text-slate-400">
@@ -531,11 +546,11 @@ function CareerReader({ response }: { response: SearchResponse }) {
         )}
       </CareerSection>
 
-      <CareerSection index="04" eyebrow="Rules and recognition" title="Jurisdiction, licensing and professional recognition">
+      <CareerSection index="06" eyebrow="Rules and recognition" title="Jurisdiction, licensing and professional recognition">
         <NarrativeItems items={career.jurisdiction} />
       </CareerSection>
 
-      <CareerSection index="05" eyebrow="Make an informed choice" title="Benefits and challenges">
+      <CareerSection index="07" eyebrow="Make an informed choice" title="Benefits and challenges">
         <div className="grid gap-5 lg:grid-cols-2">
           <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] p-4 backdrop-blur-md sm:p-5">
             <h4 className="mb-4 flex items-center gap-2 font-semibold text-emerald-200">
@@ -552,7 +567,7 @@ function CareerReader({ response }: { response: SearchResponse }) {
         </div>
       </CareerSection>
 
-      <CareerSection index="06" eyebrow="Professional responsibility" title="Ethics and safe practice">
+      <CareerSection index="08" eyebrow="Professional responsibility" title="Ethics and safe practice">
         <NarrativeItems items={career.ethics} />
       </CareerSection>
 
@@ -879,19 +894,21 @@ export default function CareerCenter() {
                   <p className="career-float-in mt-7 text-lg font-semibold tracking-wide text-sky-100 sm:text-xl" style={{ animationDelay: "100ms" }}>
                     Akwaba, {welcomeName}.
                   </p>
-                  <div style={{ animationDelay: "420ms" }} className="career-float-in mt-7 flex flex-wrap justify-center gap-2">
-                    {["Electrician", "Medical doctor", "Architect", "Software engineer"].map((example, idx) => (
-                      <button
-                        key={example}
-                        type="button"
-                        style={{ animationDelay: `${440 + idx * 65}ms` }}
-                        onClick={() => void searchCareer(undefined, example)}
-                        className="career-float-in rounded-full border border-slate-700/90 bg-slate-900/65 px-3.5 py-1.5 text-xs text-slate-300 backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-sky-300/50 hover:bg-sky-400/10 hover:text-sky-100 hover:shadow-[0_6px_20px_-6px_rgba(56,189,248,0.45)]"
-                      >
-                        {example}
-                      </button>
-                    ))}
-                  </div>
+                  {history.length > 0 && (
+                    <div className="career-float-in mt-7 flex max-w-3xl flex-wrap justify-center gap-2" aria-label="Previously searched careers">
+                      {history.map((entry, idx) => (
+                        <button
+                          key={entry.query + entry.savedAt}
+                          type="button"
+                          style={{ animationDelay: `${440 + idx * 45}ms` }}
+                          onClick={() => openHistory(entry)}
+                          className="career-float-in rounded-full border border-slate-700/90 bg-slate-900/65 px-3.5 py-1.5 text-xs text-slate-300 backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-sky-300/50 hover:bg-sky-400/10 hover:text-sky-100"
+                        >
+                          {entry.query}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
