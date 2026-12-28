@@ -23,10 +23,10 @@ export function OutputPanel({ technologyId, result, isRunning, onClear, code, pr
 
   // Re-render live preview iframe when code changes
   useEffect(() => {
-    if (isWebDev) {
+    if (isVisualLanguage) {
       setIframeKey((prev) => prev + 1);
     }
-  }, [code, isWebDev]);
+  }, [code, isVisualLanguage]);
 
   const webDoc = showVisualPreview
     ? generateWebPreviewDocument(
