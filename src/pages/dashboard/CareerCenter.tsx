@@ -6,7 +6,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { legacySupabase } from "@/integrations/supabase/legacyClient";
 import {
   ArrowUpRight,
-  BookOpen,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -15,7 +14,6 @@ import {
   History,
   Landmark,
   Loader2,
-  MapPin,
   Search,
   ShieldAlert,
   Wallet,
@@ -560,9 +558,6 @@ function CareerReader({ response }: { response: SearchResponse }) {
 
       <section className="career-float-in pt-7">
         <div className="mb-4 flex items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-sky-200">
-            <BookOpen className="h-4 w-4" />
-          </span>
           <div>
             <p className="text-[11px] font-semibold tracking-[0.12em] text-sky-300/80">Research trail</p>
             <h3 className="mt-1 text-lg font-semibold text-white">Sources and further reading</h3>
@@ -606,8 +601,6 @@ export default function CareerCenter() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [locationOverride, setLocationOverride] = useState("");
-  const [nowHour, setNowHour] = useState(() => new Date().getHours());
 
   useEffect(() => {
     setHistory(readHistory(historyKey));
@@ -619,29 +612,6 @@ export default function CareerCenter() {
   useEffect(() => {
     if (window.innerWidth < 640) setSidebarCollapsed(true);
   }, []);
-
-  useEffect(() => {
-    const id = window.setInterval(() => setNowHour(new Date().getHours()), 60 * 1000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  const greeting = useMemo(
-    () => getLocationGreeting({ hour: nowHour, firstName, locationOverride }),
-    [nowHour, firstName, locationOverride]
-  );
-
-  function requestPreciseLocation() {
-    if (typeof navigator === "undefined" || !navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const tzCity = resolveLocationLabel();
-        const coords = `${pos.coords.latitude.toFixed(1)}, ${pos.coords.longitude.toFixed(1)}`;
-        setLocationOverride(tzCity ? `${tzCity} (${coords})` : coords);
-      },
-      () => {},
-      { timeout: 6000, maximumAge: 300000 }
-    );
-  }
 
   async function searchCareer(event?: FormEvent, searchTerm = query) {
     event?.preventDefault();
@@ -748,9 +718,6 @@ export default function CareerCenter() {
             <span className="mx-1 h-7 w-px bg-slate-600" />
             <span className="truncate text-sm text-slate-200 sm:text-base">Career Intelligence</span>
           </div>
-          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,.9)]" /> ONLINE
-          </span>
         </header>
 
         <div className="relative z-10 flex min-h-0 flex-1">
@@ -911,36 +878,9 @@ export default function CareerCenter() {
                 <CareerReader response={response} />
               ) : (
                 <div className="flex min-h-[430px] flex-col items-center justify-center px-2 text-center">
-                  <div className="career-float-in career-float-gentle career-ring-glow relative flex h-20 w-20 items-center justify-center rounded-[26px] border border-sky-300/30 bg-gradient-to-br from-sky-400/15 via-indigo-500/10 to-violet-400/15 text-sky-200 backdrop-blur-md">
-                    <BookOpen className="h-10 w-10" />
-                    <span className="absolute -right-2 -top-2 h-3 w-3 animate-ping rounded-full bg-violet-400/75" />
-                    <span className="absolute -right-2 -top-2 h-3 w-3 rounded-full bg-violet-400/90 ring-4 ring-[#06112a]" />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={requestPreciseLocation}
-                    style={{ animationDelay: "100ms" }}
-                    className="career-float-in mt-7 inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium text-sky-100 backdrop-blur-md transition hover:border-sky-300/45 hover:bg-white/[0.08]"
-                  >
-                    <span className="relative flex h-2 w-2">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                      <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-300" />
-                    </span>
-                    <MapPin className="h-3.5 w-3.5 text-sky-300" />
-                    <span>{greeting.text}</span>
-                  </button>
-                  <h1 className="mt-4 text-2xl font-semibold tracking-tight sm:text-3xl">
-                    {["Your", "career", "discovery", "workspace"].map((word, idx, arr) => (
-                      <span
-                        key={word}
-                        style={{ animationDelay: `${160 + idx * 80}ms` }}
-                        className="career-word-rise career-shimmer-text"
-                      >
-                        {word}
-                        {idx < arr.length - 1 ? "\u00A0" : ""}
-                      </span>
-                    ))}
-                  </h1>
+                  <p className="career-float-in mt-7 text-lg font-semibold tracking-wide text-sky-100 sm:text-xl" style={{ animationDelay: "100ms" }}>
+                    Akwaba. Dache.
+                  </p>
                   <div style={{ animationDelay: "420ms" }} className="career-float-in mt-7 flex flex-wrap justify-center gap-2">
                     {["Electrician", "Medical doctor", "Architect", "Software engineer"].map((example, idx) => (
                       <button
