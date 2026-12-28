@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/lib/store";
 import { AdminLayout } from "./AdminLayout";
 import { Label } from "@/components/ui/label";
@@ -19,8 +19,30 @@ export default function AdminSettings() {
   const [platformName, setPlatformName] = useState(settings.platformName || "Adesua");
   const [supportEmail, setSupportEmail] = useState(settings.supportEmail || "support@amineva.com");
   const [updating, setUpdating] = useState(false);
-  const [changingTestMode, setChangingTestMode] = useState(false);
+  const [changingToggle, setChangingToggle] = useState<"testMode" | "dipaEnabled" | "pwaPrompt" | null>(null);
   const { isDark, setTheme } = useDashboardTheme("admin");
+
+  useEffect(() => {
+    setPlatformName(settings.platformName || "Adesua");
+    setSupportEmail(settings.supportEmail || "support@amineva.com");
+  }, [settings.platformName, settings.supportEmail]);
+
+  const handleToggle = async (
+    key: "testMode" | "dipaEnabled" | "pwaPrompt",
+    value: boolean,
+    successMessage: string,
+    errorFallback: string,
+  ) => {
+    setChangingToggle(key);
+    try {
+      await setSettings({ [key]: value });
+      toast.success(successMessage);
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : errorFallback);
+    } finally {
+      setChangingToggle(null);
+    }
+  };
 
   const combinedAuditLogs = useMemo(() => {
     const generalMapped = (generalAuditLogs || []).map((a) => ({
@@ -51,8 +73,8 @@ export default function AdminSettings() {
     try {
       await setSettings({ platformName, supportEmail });
       toast.success("Platform settings updated successfully!");
-    } catch {
-      toast.error("Failed to update preferences.");
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : "Failed to update preferences.");
     } finally {
       setUpdating(false);
     }
@@ -100,17 +122,16 @@ export default function AdminSettings() {
                 </div>
                 <Switch
                   aria-label="Test Mode"
-                  disabled={changingTestMode}
+                  disabled={changingToggle === "testMode"}
                   checked={settings.testMode}
-                  onCheckedChange={async (v) => {
-                    setChangingTestMode(true);
-                    try {
-                      await setSettings({ testMode: v });
-                      toast.success(v ? "Central Test Mode ENABLED." : "Test Mode DISABLED.");
-                    } catch {
-                      toast.error("Test Mode could not be saved. Please reconnect and try again.");
-                    } finally { setChangingTestMode(false); }
-                  }}
+                  onCheckedChange={(v) =>
+                    handleToggle(
+                      "testMode",
+                      v,
+                      v ? "Central Test Mode ENABLED." : "Test Mode DISABLED.",
+                      "Test Mode could not be saved. Please reconnect and try again.",
+                    )
+                  }
                 />
               </div>
 
@@ -120,8 +141,17 @@ export default function AdminSettings() {
                   <p className="text-[10px] text-muted-foreground">Enable floating conversational widget for learners</p>
                 </div>
                 <Switch
+                  aria-label="Dipa SI Assistance Widget"
+                  disabled={changingToggle === "dipaEnabled"}
                   checked={settings.dipaEnabled}
-                  onCheckedChange={(v) => setSettings({ dipaEnabled: v })}
+                  onCheckedChange={(v) =>
+                    handleToggle(
+                      "dipaEnabled",
+                      v,
+                      v ? "Dipa SI Assistance Widget enabled." : "Dipa SI Assistance Widget disabled.",
+                      "Dipa setting could not be saved. Please reconnect and try again.",
+                    )
+                  }
                 />
               </div>
 
@@ -131,8 +161,17 @@ export default function AdminSettings() {
                   <p className="text-[10px] text-muted-foreground">Show 1-click PWA app installation banner to learners</p>
                 </div>
                 <Switch
+                  aria-label="PWA App Installation Prompt"
+                  disabled={changingToggle === "pwaPrompt"}
                   checked={settings.pwaPrompt}
-                  onCheckedChange={(v) => setSettings({ pwaPrompt: v })}
+                  onCheckedChange={(v) =>
+                    handleToggle(
+                      "pwaPrompt",
+                      v,
+                      v ? "PWA install prompt enabled." : "PWA install prompt disabled.",
+                      "PWA prompt setting could not be saved. Please reconnect and try again.",
+                    )
+                  }
                 />
               </div>
 

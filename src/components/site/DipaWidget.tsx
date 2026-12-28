@@ -3,6 +3,7 @@ import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Send, X } from "lucide-react";
+import { useApp } from "@/lib/store";
 import dipaIcon from "@/assets/dipa-icon.png";
 
 const canned = [
@@ -13,6 +14,7 @@ const canned = [
 ];
 
 export function DipaWidget() {
+  const dipaEnabled = useApp((s) => s.settings.dipaEnabled);
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<{ me: boolean; text: string }[]>([
@@ -36,6 +38,8 @@ export function DipaWidget() {
       500,
     );
   };
+
+  if (!dipaEnabled) return null;
 
   return (
     <>

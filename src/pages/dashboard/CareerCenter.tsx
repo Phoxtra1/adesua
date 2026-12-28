@@ -1,35 +1,11 @@
-import { useEffect, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowUpRight, Compass, MapPin, Search, Sparkles } from "lucide-react";
 import { UserLayout } from "./UserLayout";
+import { callCloudFn } from "@/lib/edgeFn";
 import { useApp } from "@/lib/store";
-import { supabase } from "@/integrations/supabase/client";
-import { legacySupabase } from "@/integrations/supabase/legacyClient";
-import {
-  ArrowUpRight,
-  BookOpen,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Clock3,
-  Compass,
-  History,
-  Landmark,
-  Loader2,
-  MapPin,
-  Search,
-  ShieldAlert,
-  Sparkles,
-  Wallet,
-  XCircle,
-} from "lucide-react";
-
-type Opportunity = {
-  name: string;
-  programme?: string;
-  details?: string;
-  deadline?: string;
-  url?: string;
-};
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 
 type CareerResult = {
   title: string;
@@ -55,55 +31,44 @@ type SearchResponse = {
   sources: { uri: string; title?: string }[];
   level?: string;
 };
+type SearchResponse = { result: CareerResult; sources: { uri: string; title?: string }[]; level?: string };
 
-type CareerHistoryEntry = {
-  query: string;
-  savedAt: string;
-  response: SearchResponse;
+const sections = ["Overview", "Education", "Opportunities", "Professional practice"] as const;
+
+const TIMEZONE_LOCATIONS: Record<string, string> = {
+  "Africa/Accra": "Accra, Ghana",
+  "Africa/Lagos": "Lagos, Nigeria",
+  "Africa/Abuja": "Abuja, Nigeria",
+  "Africa/Nairobi": "Nairobi, Kenya",
+  "Africa/Johannesburg": "Johannesburg, South Africa",
+  "Africa/Cairo": "Cairo, Egypt",
+  "Africa/Kigali": "Kigali, Rwanda",
+  "Africa/Kampala": "Kampala, Uganda",
+  "Africa/Dar_es_Salaam": "Dar es Salaam, Tanzania",
+  "Africa/Addis_Ababa": "Addis Ababa, Ethiopia",
+  "Africa/Dakar": "Dakar, Senegal",
+  "Africa/Abidjan": "Abidjan, Côte d'Ivoire",
+  "Africa/Casablanca": "Casablanca, Morocco",
+  "Africa/Lusaka": "Lusaka, Zambia",
+  "Africa/Harare": "Harare, Zimbabwe",
+  "Africa/Freetown": "Freetown, Sierra Leone",
+  "Africa/Monrovia": "Monrovia, Liberia",
+  "Africa/Banjul": "Banjul, Gambia",
+  "Europe/London": "London, UK",
+  "Europe/Dublin": "Dublin, Ireland",
+  "Europe/Paris": "Paris, France",
+  "Europe/Berlin": "Berlin, Germany",
+  "Europe/Amsterdam": "Amsterdam, Netherlands",
+  "America/New_York": "New York, USA",
+  "America/Chicago": "Chicago, USA",
+  "America/Los_Angeles": "Los Angeles, USA",
+  "America/Toronto": "Toronto, Canada",
+  "Asia/Dubai": "Dubai, UAE",
+  "Asia/Kolkata": "India",
+  "Asia/Singapore": "Singapore",
 };
 
-const HISTORY_LIMIT = 8;
-
-function isSearchResponse(value: unknown): value is SearchResponse {
-  if (!value || typeof value !== "object") return false;
-  const candidate = value as SearchResponse;
-  return !!candidate.result &&
-    typeof candidate.result.title === "string" &&
-    typeof candidate.result.overview === "string" &&
-    Array.isArray(candidate.sources);
-}
-
-function readHistory(key: string): CareerHistoryEntry[] {
-  try {
-    const stored = localStorage.getItem(key);
-    if (!stored) return [];
-    const parsed: unknown = JSON.parse(stored);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((entry): entry is CareerHistoryEntry =>
-      !!entry &&
-      typeof entry.query === "string" &&
-      typeof entry.savedAt === "string" &&
-      isSearchResponse(entry.response)
-    ).slice(0, HISTORY_LIMIT);
-  } catch {
-    return [];
-  }
-}
-
-function cleanText(value: string): string {
-  return value
-    .replace(/^\s*[•*-]\s*/, "")
-    .replace(/\*\*/g, "")
-    .trim();
-}
-
-function stringItems(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === "string" && !!item.trim())
-    : [];
-}
-
-function safeWebUrl(value: unknown): string | undefined {
+function webUrl(value: unknown) {
   if (typeof value !== "string") return undefined;
   try {
     const url = new URL(value);
@@ -113,445 +78,601 @@ function safeWebUrl(value: unknown): string | undefined {
   }
 }
 
-function opportunityItems(value: unknown): Opportunity[] {
-  return Array.isArray(value)
-    ? value.filter((item): item is Opportunity =>
-        !!item && typeof item.name === "string" && !!item.name.trim()
-      )
-    : [];
+function strings(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string" && !!v.trim()) : [];
 }
 
-function NarrativeItems({ items }: { items: unknown }) {
-  const entries = stringItems(items);
-  if (!entries.length) {
-    return <p className="text-sm leading-7 text-slate-400">No further detail was provided for this part of the pathway.</p>;
-  }
+/** Strips markdown asterisks, emphasis markers, and leading bullet symbols cleanly. */
+export function plain(value: string) {
+  return value
+    .replace(/^\s*(?:[*•\-+–—]+|\d+\.)\s+/, "")
+    .replace(/\*\*\*(.+?)\*\*\*/g, "$1")
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/\*(.+?)\*/g, "$1")
+    .replace(/\*/g, "")
+    .replace(/__(.+?)__/g, "$1")
+    .replace(/`{1,3}/g, "")
+    .replace(/^\s*#{1,6}\s+/, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
 
+export function resolveLocationLabel(timeZone?: string): string {
+  const tz = timeZone || (() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone;
+    } catch {
+      return "";
+    }
+  })();
+  if (!tz) return "your location";
+  if (TIMEZONE_LOCATIONS[tz]) return TIMEZONE_LOCATIONS[tz];
+  const parts = tz.split("/");
+  const city = parts[parts.length - 1];
+  return city ? city.replace(/_/g, " ") : "your location";
+}
+
+export function getLocationGreeting(options?: { hour?: number; timeZone?: string; firstName?: string; locationOverride?: string }) {
+  const hour = typeof options?.hour === "number" ? options.hour : new Date().getHours();
+  const period = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const location = options?.locationOverride?.trim() || resolveLocationLabel(options?.timeZone);
+  const name = options?.firstName?.trim();
+  const salutation = name ? `${period}, ${name}` : period;
+  return {
+    salutation,
+    location,
+    text: `${salutation} · ${location}`,
+  };
+}
+
+function CareerFlowCanvas() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const pointerRef = useRef<{ x: number; y: number; active: boolean }>({ x: 0, y: 0, active: false });
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    let rafId = 0;
+    let width = 0;
+    let height = 0;
+    const palette = [
+      "rgba(167, 139, 250, 0.72)",
+      "rgba(103, 232, 249, 0.62)",
+      "rgba(253, 230, 138, 0.48)",
+      "rgba(226, 232, 240, 0.45)",
+    ];
+
+    type Particle = {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      radius: number;
+      color: string;
+      phase: number;
+    };
+
+    let particles: Particle[] = [];
+
+    const resize = () => {
+      const parent = canvas.parentElement;
+      if (!parent) return;
+      const rect = parent.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = Math.max(rect.width, 320);
+      height = Math.max(rect.height, 420);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const targetCount = Math.min(54, Math.max(24, Math.round((width * height) / 22000)));
+      particles = Array.from({ length: targetCount }, (_, i) => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.32,
+        vy: -0.14 - Math.random() * 0.28,
+        radius: 1.1 + Math.random() * 2.1,
+        color: palette[i % palette.length],
+        phase: Math.random() * Math.PI * 2,
+      }));
+    };
+
+    const drawFrame = (time: number) => {
+      ctx.clearRect(0, 0, width, height);
+      const pointer = pointerRef.current;
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        if (!prefersReducedMotion) {
+          p.x += p.vx + Math.sin(time * 0.0007 + p.phase) * 0.14;
+          p.y += p.vy;
+
+          if (pointer.active) {
+            const dx = pointer.x - p.x;
+            const dy = pointer.y - p.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 0 && dist < 170) {
+              const force = (1 - dist / 170) * 0.035;
+              p.x -= dx * force;
+              p.y -= dy * force;
+            }
+          }
+
+          if (p.y < -12) {
+            p.y = height + 12;
+            p.x = Math.random() * width;
+          }
+          if (p.x < -12) p.x = width + 12;
+          if (p.x > width + 12) p.x = -12;
+        }
+
+        const pulse = prefersReducedMotion ? 1 : 0.78 + 0.22 * Math.sin(time * 0.0018 + p.phase);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius * pulse, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+
+        for (let j = i + 1; j < particles.length; j++) {
+          const q = particles[j];
+          const dx = p.x - q.x;
+          const dy = p.y - q.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 118) {
+            const alpha = (1 - dist / 118) * 0.18;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(q.x, q.y);
+            ctx.strokeStyle = `rgba(167, 139, 250, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = 0.8;
+            ctx.stroke();
+          }
+        }
+
+        if (pointer.active && !prefersReducedMotion) {
+          const dx = pointer.x - p.x;
+          const dy = pointer.y - p.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 145) {
+            const alpha = (1 - dist / 145) * 0.28;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(pointer.x, pointer.y);
+            ctx.strokeStyle = `rgba(103, 232, 249, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = 0.9;
+            ctx.stroke();
+          }
+        }
+      }
+
+      if (!prefersReducedMotion) {
+        rafId = window.requestAnimationFrame(drawFrame);
+      }
+    };
+
+    const handleMove = (e: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      pointerRef.current = {
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top,
+        active: true,
+      };
+    };
+
+    const handleLeave = () => {
+      pointerRef.current.active = false;
+    };
+
+    const host = canvas.parentElement;
+    resize();
+    drawFrame(0);
+    window.addEventListener("resize", resize);
+    host?.addEventListener("pointermove", handleMove);
+    host?.addEventListener("pointerleave", handleLeave);
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", resize);
+      host?.removeEventListener("pointermove", handleMove);
+      host?.removeEventListener("pointerleave", handleLeave);
+    };
+  }, []);
+
+  return <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full opacity-85" />;
+}
+
+function Points({ items }: { items: unknown }) {
+  const cleanItems = strings(items).map(plain).filter(Boolean);
+  if (!cleanItems.length) return <p className="text-sm text-slate-400">No items available.</p>;
   return (
-    <div className="divide-y divide-slate-700/70">
-      {entries.map((entry, index) => (
-        <div key={index} className="flex gap-4 py-4 first:pt-0 last:pb-0">
-          <span className="mt-0.5 w-8 shrink-0 font-mono text-xs text-sky-300/80">
-            {String(index + 1).padStart(2, "0")}
-          </span>
-          <p className="max-w-4xl text-sm leading-7 text-slate-200">{cleanText(entry)}</p>
-        </div>
+    <ul className="space-y-2.5 pl-1">
+      {cleanItems.map((s, i) => (
+        <li
+          key={i}
+          style={{ animationDelay: `${Math.min(i * 45, 360)}ms` }}
+          className="career-float-in flex items-start gap-3 rounded-xl border border-white/[0.06] bg-white/[0.025] px-3.5 py-2.5 text-sm leading-relaxed text-slate-200 transition-colors hover:border-cyan-400/30 hover:bg-white/[0.05]"
+        >
+          <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-gradient-to-r from-violet-400 to-cyan-300 shadow-[0_0_8px_rgba(103,232,249,0.75)]" />
+          <span>{s}</span>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
-function CareerSection({
-  index,
-  eyebrow,
-  title,
-  children,
-}: {
-  index: string;
-  eyebrow?: string;
-  title: string;
-  children: ReactNode;
-}) {
+function Opportunities({ items }: { items: unknown }) {
+  const entries: Opportunity[] = Array.isArray(items) ? items.filter((v) => v && typeof v.name === "string") : [];
+  if (!entries.length) return <p className="text-sm text-slate-400">No sourced results available for this search.</p>;
   return (
-    <section className="border-b border-slate-700/70 py-7 first:pt-0 last:border-b-0">
-      <div className="mb-5 flex items-start gap-4">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-400/20 bg-sky-400/10 font-mono text-xs text-sky-200">
-          {index}
-        </span>
-        <div>
-          {eyebrow && <p className="text-[11px] font-semibold tracking-[0.12em] text-sky-300/80">{eyebrow}</p>}
-          <h3 className="mt-1 text-lg font-semibold tracking-tight text-white">{title}</h3>
-        </div>
-      </div>
-      <div className="pl-0 sm:pl-[52px]">{children}</div>
-    </section>
-  );
-}
-
-function OpportunityGroup({ title, items }: { title: string; items: unknown }) {
-  const entries = opportunityItems(items);
-  if (!entries.length) return null;
-
-  return (
-    <div className="mt-6 first:mt-0">
-      <h4 className="mb-3 text-sm font-semibold text-slate-100">{title}</h4>
-      <div className="grid gap-3 md:grid-cols-2">
-        {entries.map((item, index) => {
-          const url = safeWebUrl(item.url);
-          return (
-            <article key={item.name + index} className="rounded-xl border border-slate-700 bg-slate-900/65 p-4">
-              <div className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-400/10 text-sky-200">
-                  <Landmark className="h-4 w-4" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <h5 className="font-semibold text-slate-100">{cleanText(item.name)}</h5>
-                  {item.programme && <p className="mt-1 text-sm text-sky-200/80">{cleanText(item.programme)}</p>}
-                </div>
-              </div>
-              {item.details && <p className="mt-3 text-sm leading-6 text-slate-300">{cleanText(item.details)}</p>}
-              {item.deadline && <p className="mt-3 text-xs text-amber-200/90">Deadline: {item.deadline}</p>}
-              {url && (
-                <a href={url} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-sky-300 hover:text-sky-200">
-                  Visit official provider <ArrowUpRight className="h-3.5 w-3.5" />
-                </a>
-              )}
-            </article>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function CareerReader({ response }: { response: SearchResponse }) {
-  const career = response.result;
-  const sources = response.sources
-    .map((source) => ({ ...source, href: safeWebUrl(source.uri) }))
-    .filter((source) => !!source.href);
-
-  const hasAnyOpportunities = [
-    career.institutions,
-    career.scholarships,
-    career.funding,
-    career.freeTraining,
-    career.apprenticeships,
-    career.training,
-  ].some((group) => opportunityItems(group).length > 0);
-
-  return (
-    <article className="mx-auto max-w-5xl pb-10">
-      <div className="mb-7 rounded-2xl border border-sky-400/20 bg-gradient-to-br from-sky-400/10 via-slate-900/60 to-violet-400/10 p-5 sm:p-7">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-sky-200/90">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/20 bg-sky-300/10 px-3 py-1.5">
-            <Compass className="h-3.5 w-3.5" /> Career profile
-          </span>
-          {response.level && <span className="rounded-full border border-slate-600 px-3 py-1.5 text-slate-300">Guidance level: {response.level}</span>}
-        </div>
-        <h1 className="mt-5 text-3xl font-semibold tracking-tight text-white sm:text-4xl">{career.title}</h1>
-        <p className="mt-4 max-w-4xl whitespace-pre-line text-sm leading-8 text-slate-200 sm:text-[15px]">{career.overview || "A career overview was not included in this research response."}</p>
-        <div className="mt-6 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-white/10 bg-slate-950/35 p-4">
-            <div className="flex items-center gap-2 text-xs text-slate-400"><Clock3 className="h-4 w-4 text-sky-300" /> Typical training time</div>
-            <p className="mt-2 text-sm font-semibold leading-6 text-white">{career.duration || "Varies by route and qualification"}</p>
-          </div>
-          <div className="rounded-xl border border-white/10 bg-slate-950/35 p-4">
-            <div className="flex items-center gap-2 text-xs text-slate-400"><Wallet className="h-4 w-4 text-sky-300" /> Estimated income</div>
-            <p className="mt-2 text-sm font-semibold leading-6 text-white">{career.income || "No reliable estimate was returned for this search."}</p>
-          </div>
-        </div>
-      </div>
-
-      <CareerSection index="01" eyebrow="Career pathway" title="Roles and ways to progress">
-        <NarrativeItems items={career.roles} />
-      </CareerSection>
-
-      <CareerSection index="02" eyebrow="Education and preparation" title="Your learning pathway">
-        <NarrativeItems items={career.education} />
-        <OpportunityGroup title="Institutions and programmes" items={career.institutions} />
-      </CareerSection>
-
-      <CareerSection index="03" eyebrow="Ways to build experience" title="Training, funding and practical opportunities">
-        {hasAnyOpportunities ? (
-          <>
-            <OpportunityGroup title="Scholarships" items={career.scholarships} />
-            <OpportunityGroup title="Funding and sponsorship" items={career.funding} />
-            <OpportunityGroup title="Free or sponsored training" items={career.freeTraining} />
-            <OpportunityGroup title="Apprenticeships and placements" items={career.apprenticeships} />
-            <OpportunityGroup title="Other training and certifications" items={career.training} />
-          </>
-        ) : (
-          <p className="text-sm leading-7 text-slate-400">No verified programmes or opportunities were returned for this search. Check the source references and relevant training providers for new openings.</p>
-        )}
-      </CareerSection>
-
-      <CareerSection index="04" eyebrow="Rules and recognition" title="Jurisdiction, licensing and professional recognition">
-        <NarrativeItems items={career.jurisdiction} />
-      </CareerSection>
-
-      <CareerSection index="05" eyebrow="Make an informed choice" title="Benefits and challenges">
-        <div className="grid gap-5 lg:grid-cols-2">
-          <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] p-4 sm:p-5">
-            <h4 className="mb-4 flex items-center gap-2 font-semibold text-emerald-200"><CheckCircle2 className="h-4 w-4" /> Potential benefits</h4>
-            <NarrativeItems items={career.benefits} />
-          </div>
-          <div className="rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-4 sm:p-5">
-            <h4 className="mb-4 flex items-center gap-2 font-semibold text-amber-100"><ShieldAlert className="h-4 w-4" /> Risks and challenges</h4>
-            <NarrativeItems items={career.risks} />
-          </div>
-        </div>
-      </CareerSection>
-
-      <CareerSection index="06" eyebrow="Professional responsibility" title="Ethics and safe practice">
-        <NarrativeItems items={career.ethics} />
-      </CareerSection>
-
-      <section className="pt-7">
-        <div className="mb-4 flex items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-sky-200"><BookOpen className="h-4 w-4" /></span>
-          <div>
-            <p className="text-[11px] font-semibold tracking-[0.12em] text-sky-300/80">Research trail</p>
-            <h3 className="mt-1 text-lg font-semibold text-white">Sources and further reading</h3>
-          </div>
-        </div>
-        {sources.length ? (
-          <div className="grid gap-2 sm:grid-cols-2">
-            {sources.map((source, index) => (
-              <a key={source.href + index} href={source.href} target="_blank" rel="noopener noreferrer" className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-700 bg-slate-900/60 p-3 text-sm text-slate-200 hover:border-sky-300/40">
-                <MapPin className="h-4 w-4 shrink-0 text-sky-300" />
-                <span className="min-w-0 flex-1 truncate">{source.title || "Research source"}</span>
-                <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-400" />
+    <div className="grid gap-3 md:grid-cols-2">
+      {entries.map((item, i) => {
+        const url = webUrl(item.url);
+        return (
+          <article
+            key={i}
+            style={{ animationDelay: `${Math.min(i * 55, 400)}ms` }}
+            className="career-float-in group relative overflow-hidden rounded-2xl border border-white/[0.09] bg-white/[0.035] p-4 space-y-1.5 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-400/45 hover:bg-white/[0.06] hover:shadow-[0_12px_36px_-12px_rgba(139,92,246,0.38)]"
+          >
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-300/40 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+            <h3 className="font-medium text-white">{plain(item.name)}</h3>
+            {item.programme && <p className="text-sm text-violet-200/90">{plain(item.programme)}</p>}
+            {item.details && <p className="text-sm leading-relaxed text-slate-300">{plain(item.details)}</p>}
+            {item.deadline && <p className="text-xs font-medium text-amber-200/90">Deadline: {plain(item.deadline)}</p>}
+            {url && (
+              <a
+                className="inline-flex items-center gap-1 pt-1 text-sm font-medium text-cyan-300 underline decoration-cyan-400/40 underline-offset-4 transition-colors hover:text-cyan-200 hover:decoration-cyan-200"
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Visit provider website <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </a>
-            ))}
-          </div>
-        ) : (
-          <p className="text-sm text-slate-400">No source links were included in this response.</p>
-        )}
-        <p className="mt-4 text-xs leading-6 text-slate-400">Use this guide to explore your options. Confirm admissions rules, professional licensing, income estimates and application deadlines directly with the relevant institution or regulator.</p>
-      </section>
-    </article>
+            )}
+          </article>
+        );
+      })}
+    </div>
   );
 }
 
 export default function CareerCenter() {
-  const currentUser = useApp((state) => state.currentUser());
-  const historyKey = "adesua_career_history_" + (currentUser?.id || currentUser?.email || "guest");
+  const currentUser = useApp((s) => s.currentUser());
+  const firstName = currentUser?.name?.split(" ")[0] || "";
   const [query, setQuery] = useState("");
-  const [history, setHistory] = useState<CareerHistoryEntry[]>(() => readHistory(historyKey));
-  const [response, setResponse] = useState<SearchResponse | null>(null);
+  const [result, setResult] = useState<SearchResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [tab, setTab] = useState<(typeof sections)[number]>("Overview");
+  const [focused, setFocused] = useState(false);
+  const [locationOverride, setLocationOverride] = useState<string>("");
+  const [locating, setLocating] = useState(false);
+  const [nowTick, setNowTick] = useState(() => new Date().getHours());
 
   useEffect(() => {
-    setHistory(readHistory(historyKey));
-    setQuery("");
-    setResponse(null);
-    setError("");
-  }, [historyKey]);
-
-  useEffect(() => {
-    if (window.innerWidth < 640) setSidebarCollapsed(true);
+    const id = window.setInterval(() => setNowTick(new Date().getHours()), 60 * 1000);
+    return () => window.clearInterval(id);
   }, []);
 
-  async function searchCareer(event?: FormEvent, searchTerm = query) {
-    event?.preventDefault();
-    const term = searchTerm.trim();
-    if (!term || loading) return;
+  const greeting = useMemo(
+    () => getLocationGreeting({ hour: nowTick, firstName, locationOverride }),
+    [nowTick, firstName, locationOverride]
+  );
 
-    setQuery(term);
+  function requestPreciseLocation() {
+    if (locating || typeof navigator === "undefined" || !navigator.geolocation) return;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const tzCity = resolveLocationLabel();
+        const lat = pos.coords.latitude.toFixed(1);
+        const lon = pos.coords.longitude.toFixed(1);
+        setLocationOverride(`${tzCity} (${lat}, ${lon})`);
+        setLocating(false);
+      },
+      () => {
+        setLocating(false);
+      },
+      { timeout: 6000, maximumAge: 300000 }
+    );
+  }
+
+  async function search(e: React.FormEvent) {
+    e.preventDefault();
+    const q = query.trim();
+    if (!q || loading) return;
     setLoading(true);
     setError("");
-
+    setResult(null);
+    setTab("Overview");
     try {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      const accessToken = sessionData.session?.access_token;
-      if (sessionError || !accessToken) {
-        throw new Error("Your Adesua session has expired. Please sign in again.");
-      }
-
-      const { data, error: researchError } = await legacySupabase.functions.invoke<SearchResponse>("dipa-chat", {
-        body: {
-          mode: "career_center_search",
-          user_level: currentUser?.level || "",
-          messages: [{ role: "user", content: term }],
-        },
-        headers: { "x-adesua-user-token": accessToken },
+      const data = await callCloudFn<SearchResponse>("dipa-chat", {
+        mode: "career_center_search",
+        location: resolveLocationLabel(),
+        messages: [{ role: "user", content: q }],
       });
-      if (researchError) {
-        let message = researchError.message;
-        try { message = (await researchError.context?.json())?.error || message; } catch { /* keep original */ }
-        throw new Error(message);
-      }
-      if (data && (data as unknown as { error?: string }).error) {
-        throw new Error((data as unknown as { error: string }).error);
-      }
-
-      if (!isSearchResponse(data)) {
-        throw new Error("The career research service returned an incomplete result. Please try again.");
-      }
-
-      setResponse(data);
-      const nextHistory = [
-        { query: term, savedAt: new Date().toISOString(), response: data },
-        ...history.filter((entry) => entry.query.toLowerCase() !== term.toLowerCase()),
-      ].slice(0, HISTORY_LIMIT);
-
-      setHistory(nextHistory);
-      try {
-        localStorage.setItem(historyKey, JSON.stringify(nextHistory));
-      } catch {
-        setError("Your result is open, but this browser could not save it to search history.");
-      }
-    } catch (searchError) {
-      const message = searchError instanceof Error ? searchError.message : "";
-      setError(
-        message.includes("Failed to send a request to the Edge Function")
-          ? "Dipa could not reach the career research service. The workspace is ready, but the search connection needs to be available."
-          : message || "Career research is unavailable right now. Please try again."
-      );
+      if (!data?.result?.title || !Array.isArray(data.sources)) throw new Error("No usable results returned.");
+      setResult(data);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Career research is unavailable. Please try again.";
+      setError(plain(msg));
     } finally {
       setLoading(false);
     }
   }
 
-  function openHistory(entry: CareerHistoryEntry) {
-    setQuery(entry.query);
-    setResponse(entry.response);
-    setError("");
-  }
-
-  function clearHistory() {
-    setHistory([]);
-    try {
-      localStorage.removeItem(historyKey);
-    } catch {
-      setError("Search history could not be cleared from this browser.");
-    }
-  }
-
-  const hasResult = !!response;
+  const f = result?.result;
+  const titleWords = ["Career", "Center"];
 
   return (
     <UserLayout activeKey="career-center">
-      <section className="h-[calc(100dvh-150px)] min-h-[420px] overflow-hidden rounded-[22px] border border-slate-700 bg-[#081326] text-slate-100 shadow-[0_12px_40px_rgba(15,23,42,0.18)] md:-mx-8 md:-mt-4 md:-mb-8 md:h-[calc(100dvh-52px)] md:min-h-[500px] md:rounded-none md:border-r-0 md:border-b-0 md:border-l">
-        <div className="flex h-full min-h-0">
-          <aside className={"flex shrink-0 flex-col border-r border-slate-700/90 bg-[#0a1830] transition-[width] duration-200 " + (sidebarCollapsed ? "w-[58px]" : "w-[248px] sm:w-[270px]")}>
-            <div className={"flex h-[62px] shrink-0 items-center border-b border-slate-700/80 " + (sidebarCollapsed ? "justify-center px-1" : "justify-between px-4")}>
-              {!sidebarCollapsed && (
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sky-300/20 bg-sky-300/10 text-sky-200"><Search className="h-4 w-4" /></span>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-white">Search career</p>
-                    <p className="text-[10px] text-slate-400">Explore a profession</p>
-                  </div>
-                </div>
-              )}
-              <button type="button" onClick={() => setSidebarCollapsed(!sidebarCollapsed)} title={sidebarCollapsed ? "Show career search panel" : "Collapse career search panel"} aria-label={sidebarCollapsed ? "Show career search panel" : "Collapse career search panel"} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-800 hover:text-white">
-                {sidebarCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-              </button>
+      <section className="relative min-h-[calc(100vh-8.5rem)] overflow-hidden rounded-3xl border border-white/[0.09] bg-[#06070d] text-slate-100 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
+        {/* Ambient Antigravity-style flowing backdrops */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="career-grid-veil absolute inset-0" />
+          <div className="career-aurora-a absolute -left-24 -top-24 h-[26rem] w-[26rem] rounded-full bg-violet-600/25 blur-[110px]" />
+          <div className="career-aurora-b absolute -right-28 top-1/4 h-[24rem] w-[24rem] rounded-full bg-cyan-500/20 blur-[115px]" />
+          <div className="career-aurora-c absolute bottom-[-8rem] left-1/3 h-[22rem] w-[28rem] rounded-full bg-amber-400/12 blur-[120px]" />
+        </div>
+        <CareerFlowCanvas />
+
+        <main className="relative z-10 mx-auto max-w-4xl space-y-7 px-5 py-10 md:px-10 md:py-14">
+          <header className="space-y-4">
+            <button
+              type="button"
+              onClick={requestPreciseLocation}
+              title="Tap to refresh your location greeting"
+              className="career-float-in inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.05] px-3.5 py-1.5 text-xs font-medium text-cyan-100/90 backdrop-blur-md transition-all hover:border-cyan-300/45 hover:bg-white/[0.09]"
+            >
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-300" />
+              </span>
+              <MapPin className="h-3.5 w-3.5 text-cyan-300" />
+              <span>{locating ? "Updating location…" : greeting.text}</span>
+            </button>
+
+            <div className="space-y-2.5">
+              <h1 className="flex flex-wrap items-center gap-x-3 text-4xl font-semibold tracking-tight md:text-5xl">
+                <span className="career-float-gentle inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-white/[0.14] bg-gradient-to-br from-violet-500/30 via-indigo-500/20 to-cyan-400/25 shadow-[0_0_28px_rgba(124,58,237,0.35)]">
+                  <Compass className="h-5 w-5 text-cyan-200" />
+                </span>
+                {titleWords.map((word, idx) => (
+                  <span
+                    key={word}
+                    style={{ animationDelay: `${idx * 120}ms` }}
+                    className="career-word-rise career-shimmer-text"
+                  >
+                    {word}
+                  </span>
+                ))}
+              </h1>
+              <p
+                style={{ animationDelay: "220ms" }}
+                className="career-float-in max-w-2xl text-base text-slate-300/90"
+              >
+                Explore career pathways, professional requirements and relevant opportunities.
+              </p>
             </div>
+          </header>
 
-            {!sidebarCollapsed ? (
-              <>
-                <form onSubmit={(event) => searchCareer(event)} className="shrink-0 border-b border-slate-700/80 p-3">
-                  <label htmlFor="career-search-input" className="sr-only">Search a career</label>
-                  <div className="flex items-center gap-1 rounded-xl border border-sky-400/45 bg-slate-950/70 p-1.5 shadow-[0_0_0_1px_rgba(56,189,248,0.05)] focus-within:border-sky-300">
-                    <input
-                      id="career-search-input"
-                      value={query}
-                      onChange={(event) => setQuery(event.target.value)}
-                      placeholder="Explore a career..."
-                      maxLength={300}
-                      disabled={loading}
-                      className="h-9 min-w-0 flex-1 bg-transparent px-2 text-sm text-white outline-none placeholder:text-slate-500 disabled:opacity-60"
-                    />
-                    <button type="submit" aria-label="Search career" disabled={loading || !query.trim()} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-500 text-slate-950 transition hover:bg-sky-300 disabled:cursor-not-allowed disabled:opacity-40">
-                      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUpRight className="h-4 w-4" />}
-                    </button>
-                  </div>
-                  <p className="mt-2 px-1 text-[10px] leading-4 text-slate-500">Search a role, trade, profession or field of work.</p>
-                </form>
-
-                <div className="flex min-h-0 flex-1 flex-col">
-                  <div className="flex items-center justify-between px-4 pb-2 pt-4">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-300"><History className="h-3.5 w-3.5 text-sky-300" /> Search history</div>
-                    {history.length > 0 && <button type="button" onClick={clearHistory} className="text-[10px] text-slate-500 hover:text-slate-200">Clear</button>}
-                  </div>
-                  <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-                    {history.length ? history.map((entry, index) => (
-                      <button key={entry.query + entry.savedAt} type="button" onClick={() => openHistory(entry)} className={"group flex w-full items-start gap-2.5 rounded-lg px-2.5 py-3 text-left transition hover:bg-slate-800/80 " + (response && query.toLowerCase() === entry.query.toLowerCase() ? "bg-slate-800/80" : "")}>
-                        <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-slate-400 group-hover:text-sky-300" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-xs font-medium text-slate-200">{entry.query}</span>
-                          <span className="mt-1 block text-[10px] text-slate-500">{new Date(entry.savedAt).toLocaleDateString()}</span>
-                        </span>
-                      </button>
-                    )) : (
-                      <p className="px-3 py-4 text-xs leading-5 text-slate-500">Your searched careers will be saved here so you can return to them.</p>
-                    )}
-                  </div>
-                  <div className="border-t border-slate-700/80 px-4 py-4">
-                    <p className="text-xs font-medium text-sky-200">Discover. Explore.</p>
-                    <p className="mt-1 text-[11px] leading-5 text-slate-500">Plan your next step with a clearer view of the work, study and training ahead.</p>
-                  </div>
+          <form
+            onSubmit={search}
+            style={{ animationDelay: "300ms" }}
+            className="career-float-in relative"
+          >
+            <div
+              className={`rounded-2xl p-[1.5px] transition-all duration-300 ${
+                focused || loading
+                  ? "career-search-aura-active shadow-[0_0_38px_rgba(103,232,249,0.22)]"
+                  : "career-search-aura shadow-[0_12px_40px_rgba(0,0,0,0.45)]"
+              }`}
+            >
+              <div className="flex flex-col gap-2 rounded-[14.5px] bg-[#0b0d17]/95 p-2 backdrop-blur-xl sm:flex-row sm:items-center">
+                <div className="relative flex-1">
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <Input
+                    aria-label="Search career or field"
+                    placeholder="Search a career or field"
+                    value={query}
+                    disabled={loading}
+                    onFocus={() => setFocused(true)}
+                    onBlur={() => setFocused(false)}
+                    onChange={(e) => setQuery(e.target.value)}
+                    maxLength={300}
+                    className="h-11 border-0 bg-transparent pl-10 text-base text-white placeholder:text-slate-400 focus-visible:ring-0 focus-visible:ring-offset-0"
+                  />
                 </div>
-              </>
-            ) : (
-              <div className="flex flex-1 flex-col items-center gap-4 py-4">
-                <button type="button" onClick={() => setSidebarCollapsed(false)} title="Open career search" aria-label="Open career search" className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-400/10 text-sky-200 hover:bg-sky-400/20"><Search className="h-4 w-4" /></button>
-                <div className="h-px w-8 bg-slate-700" />
-                {history.slice(0, 7).map((entry, index) => (
-                  <button key={entry.query + entry.savedAt} type="button" onClick={() => openHistory(entry)} title={entry.query} aria-label={"Open " + entry.query} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-sky-200">
-                    <span className="text-[10px] font-semibold">{String(index + 1).padStart(2, "0")}</span>
+                <Button
+                  type="submit"
+                  disabled={loading || !query.trim()}
+                  className="h-11 rounded-xl bg-gradient-to-r from-violet-600 via-indigo-500 to-cyan-500 px-6 font-medium text-white shadow-[0_8px_24px_rgba(79,70,229,0.4)] transition-all duration-200 hover:scale-[1.02] hover:brightness-110 active:scale-[0.98] disabled:opacity-50"
+                >
+                  <Sparkles className="mr-1.5 h-4 w-4" />
+                  {loading ? "Searching…" : "Search"}
+                </Button>
+              </div>
+            </div>
+          </form>
+
+          {loading && (
+            <div
+              role="status"
+              className="career-float-in relative overflow-hidden rounded-2xl border border-cyan-400/25 bg-white/[0.04] px-5 py-4 backdrop-blur-md"
+            >
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-1.5" aria-hidden="true">
+                  <span className="career-orbit-dot h-2 w-2 rounded-full bg-violet-400" style={{ animationDelay: "0ms" }} />
+                  <span className="career-orbit-dot h-2 w-2 rounded-full bg-cyan-300" style={{ animationDelay: "180ms" }} />
+                  <span className="career-orbit-dot h-2 w-2 rounded-full bg-amber-300" style={{ animationDelay: "360ms" }} />
+                </div>
+                <span className="career-shimmer-text text-sm font-medium">DIPA is researching your search…</span>
+              </div>
+              <div aria-hidden="true" className="relative mt-3 h-1 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                <div className="career-beam-sweep absolute inset-y-0 w-2/5 rounded-full bg-gradient-to-r from-transparent via-cyan-300 to-violet-400" />
+              </div>
+            </div>
+          )}
+
+          {error && (
+            <p
+              role="alert"
+              className="career-float-in rounded-2xl border border-red-400/35 bg-red-500/15 px-4 py-3 text-sm text-red-100 backdrop-blur-md"
+            >
+              {plain(error)}
+            </p>
+          )}
+
+          {f && result && (
+            <section className="career-float-in space-y-6 rounded-3xl border border-white/[0.1] bg-white/[0.035] p-5 shadow-[0_20px_60px_rgba(0,0,0,0.45)] backdrop-blur-xl md:p-7">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="career-shimmer-text text-2xl font-semibold md:text-3xl">{plain(f.title)}</h2>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/30 bg-violet-500/15 px-3 py-1 text-xs font-medium text-violet-200">
+                  <Sparkles className="h-3 w-3" />
+                  DIPA
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-2" role="tablist" aria-label="Career information">
+                {sections.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === t}
+                    className={`rounded-full border px-4 py-2 text-sm font-medium transition-all duration-300 ${
+                      tab === t
+                        ? "border-cyan-300/60 bg-gradient-to-r from-violet-600/80 to-cyan-500/75 text-white shadow-[0_0_20px_rgba(103,232,249,0.28)]"
+                        : "border-white/[0.12] bg-white/[0.03] text-slate-300 hover:border-white/[0.28] hover:bg-white/[0.08] hover:text-white"
+                    }`}
+                    onClick={() => setTab(t)}
+                  >
+                    {t}
                   </button>
                 ))}
               </div>
-            )}
-          </aside>
 
-          <div className="flex min-w-0 flex-1 flex-col">
-            <header className="flex h-[62px] shrink-0 items-center justify-between border-b border-slate-700/80 bg-[#09152a] px-3 sm:px-5">
-              <div className="flex min-w-0 items-center gap-3">
-                <button type="button" onClick={() => setSidebarCollapsed(!sidebarCollapsed)} title={sidebarCollapsed ? "Show search panel" : "Hide search panel"} aria-label={sidebarCollapsed ? "Show search panel" : "Hide search panel"} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white">
-                  {sidebarCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-                </button>
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sky-300/20 bg-sky-300/10 text-sky-200"><BookOpen className="h-4 w-4" /></span>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-white">Career intelligence</p>
-                  <p className="hidden text-[10px] text-slate-500 sm:block">Adesua career discovery workspace</p>
-                </div>
+              <div key={tab} role="tabpanel" className="career-float-in space-y-4">
+                {tab === "Overview" && (
+                  <>
+                    <p className="text-sm leading-relaxed text-slate-200 md:text-base">{plain(f.overview || "")}</p>
+                    <h3 className="font-semibold text-white">Career directions</h3>
+                    <Points items={f.roles} />
+                    <h3 className="font-semibold text-white">Benefits and career prospects</h3>
+                    <Points items={f.benefits} />
+                    <div className="grid gap-3 pt-1 sm:grid-cols-2">
+                      <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4">
+                        <h3 className="text-xs font-semibold uppercase tracking-wider text-cyan-300">Duration</h3>
+                        <p className="mt-1.5 text-sm leading-relaxed text-slate-100">{plain(f.duration || "")}</p>
+                      </div>
+                      <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4">
+                        <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-300">Estimated annual income</h3>
+                        <p className="mt-1.5 text-sm leading-relaxed text-slate-100">{plain(f.income || "")}</p>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {tab === "Education" && (
+                  <>
+                    <h3 className="font-semibold text-white">Education pathways</h3>
+                    <Points items={f.education} />
+                    <h3 className="font-semibold text-white">Jurisdiction and professional requirements</h3>
+                    <Points items={f.jurisdiction} />
+                    <h3 className="font-semibold text-white">Relevant institutions</h3>
+                    <Opportunities items={f.institutions} />
+                  </>
+                )}
+
+                {tab === "Opportunities" && (
+                  <div className="space-y-6">
+                    <section className="space-y-2.5">
+                      <h3 className="font-semibold text-white">Scholarships</h3>
+                      <Opportunities items={f.scholarships} />
+                    </section>
+                    <section className="space-y-2.5">
+                      <h3 className="font-semibold text-white">Funding and sponsorship</h3>
+                      <Opportunities items={f.funding} />
+                    </section>
+                    <section className="space-y-2.5">
+                      <h3 className="font-semibold text-white">Free and sponsored training</h3>
+                      <Opportunities items={f.freeTraining} />
+                    </section>
+                    <section className="space-y-2.5">
+                      <h3 className="font-semibold text-white">Apprenticeships and placements</h3>
+                      <Opportunities items={f.apprenticeships} />
+                    </section>
+                    <section className="space-y-2.5">
+                      <h3 className="font-semibold text-white">Other training and certifications</h3>
+                      <Opportunities items={f.training} />
+                    </section>
+                  </div>
+                )}
+
+                {tab === "Professional practice" && (
+                  <>
+                    <h3 className="font-semibold text-white">Risks and challenges</h3>
+                    <Points items={f.risks} />
+                    <h3 className="font-semibold text-white">Ethics and code of conduct</h3>
+                    <Points items={f.ethics} />
+                  </>
+                )}
               </div>
-              {hasResult && <span className="hidden rounded-full border border-slate-700 px-3 py-1 text-[10px] text-slate-400 sm:inline-flex">Research saved in history</span>}
-            </header>
 
-            <div className={"min-h-0 flex-1 " + (response ? "overflow-y-auto overscroll-contain" : "overflow-y-hidden") + " px-4 py-6 sm:px-6 sm:py-8 lg:px-9"}>
-              {error && (
-                <div role="alert" className="mx-auto mb-5 flex max-w-4xl items-start gap-3 rounded-xl border border-rose-400/25 bg-rose-400/10 p-4 text-sm text-rose-100">
-                  <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
-                  <p className="leading-6">{error}</p>
-                </div>
-              )}
+              <div className="space-y-2 border-t border-white/[0.08] pt-4">
+                <h3 className="font-semibold text-white">Research sources</h3>
+                {result.sources.length > 0 ? (
+                  <div className="space-y-1.5">
+                    {result.sources.map((s, i) => {
+                      const url = webUrl(s.uri);
+                      return url ? (
+                        <a
+                          key={i}
+                          className="group flex w-fit items-center gap-1.5 text-sm text-cyan-300 underline decoration-cyan-400/35 underline-offset-4 transition-colors hover:text-cyan-200"
+                          href={url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <span>{plain(s.title || "Source")}</span>
+                          <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                        </a>
+                      ) : null;
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-sm text-slate-400">No external source links returned for this search.</p>
+                )}
+                <p className="text-sm text-slate-400">AI-generated guidance. Confirm admissions, funding and deadlines with the provider.</p>
+              </div>
+            </section>
+          )}
 
-              {loading ? (
-                <div role="status" className="mx-auto flex min-h-[420px] max-w-3xl flex-col items-center justify-center text-center">
-                  <span className="flex h-16 w-16 items-center justify-center rounded-2xl border border-sky-300/20 bg-sky-300/10 text-sky-200"><Loader2 className="h-7 w-7 animate-spin" /></span>
-                  <h2 className="mt-6 text-xl font-semibold text-white">Dipa is exploring this career</h2>
-                  <p className="mt-2 max-w-md text-sm leading-7 text-slate-400">Researching the work, educational route, training options, professional requirements and income outlook.</p>
-                  <div className="mt-8 w-full max-w-xl space-y-3">
-                    <div className="h-3 animate-pulse rounded-full bg-slate-800" />
-                    <div className="h-3 w-5/6 animate-pulse rounded-full bg-slate-800" />
-                    <div className="h-3 w-2/3 animate-pulse rounded-full bg-slate-800" />
-                  </div>
-                </div>
-              ) : response ? (
-                <CareerReader response={response} />
-              ) : (
-                <div className="flex min-h-[430px] flex-col items-center justify-center px-2 text-center">
-                  <div className="relative flex h-20 w-20 items-center justify-center rounded-[26px] border border-sky-300/25 bg-sky-300/[0.08] text-sky-200">
-                    <BookOpen className="h-10 w-10" />
-                    <span className="absolute -right-2 -top-2 h-3 w-3 rounded-full bg-violet-400/80 ring-4 ring-[#081326]" />
-                  </div>
-                  <p className="mt-7 text-sm font-medium text-sky-200">Welcome to Adesua</p>
-                  <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">Your career discovery workspace</h1>
-                  <p className="mt-4 max-w-xl text-sm leading-7 text-slate-400 sm:text-base">
-                    Search for any career in the panel on the left. Explore what the work involves, the education and training pathway, opportunities, professional requirements, income outlook and the challenges to consider.
-                  </p>
-                  <div className="mt-8 flex flex-wrap justify-center gap-2">
-                    {["Electrician", "Medical doctor", "Architect", "Software engineer"].map((example) => (
-                      <span key={example} className="rounded-full border border-slate-700 bg-slate-900/70 px-3 py-1.5 text-xs text-slate-400">{example}</span>
-                    ))}
-                  </div>
-                  <p className="mt-8 text-[11px] text-slate-600">Your previous searches will remain in the left panel on this device.</p>
-                </div>
-              )}
-            </div>
-            <footer className="flex h-9 shrink-0 items-center justify-between border-t border-slate-700/80 bg-[#09152a] px-4 text-[10px] text-slate-500 sm:px-6">
-              <span className="inline-flex items-center gap-1.5"><Sparkles className="h-3 w-3 text-sky-300/70" /> Career guidance and research</span>
-              <span className="hidden sm:inline">Explore at your own pace</span>
-            </footer>
+          <div
+            style={{ animationDelay: "380ms" }}
+            className="career-float-in flex flex-wrap gap-3 pt-2"
+          >
+            <Link
+              className="group inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] bg-white/[0.04] px-4 py-2 text-sm text-slate-200 backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-violet-400/45 hover:bg-white/[0.09] hover:text-white"
+              to="/assessment"
+            >
+              Go to Assessment
+              <ArrowUpRight className="h-3.5 w-3.5 text-violet-300 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            </Link>
+            <Link
+              className="group inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] bg-white/[0.04] px-4 py-2 text-sm text-slate-200 backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-cyan-400/45 hover:bg-white/[0.09] hover:text-white"
+              to="/dashboard/code-practice"
+            >
+              Code Practice
+              <ArrowUpRight className="h-3.5 w-3.5 text-cyan-300 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            </Link>
           </div>
-        </div>
+        </main>
       </section>
     </UserLayout>
   );

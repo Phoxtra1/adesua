@@ -44,10 +44,40 @@ Deno.serve(async (req) => {
     if (table === "platform_settings") {
       // Demo video columns now exist on platform_settings — never silently drop
       // them, otherwise the homepage player loses its configured URL.
-      const { error } = await admin.from("platform_settings").update(payload).eq("id", true);
+      const allowedKeys = new Set([
+        "platform_name",
+        "support_email",
+        "test_mode",
+        "dipa_enabled",
+        "payments_enabled",
+        "pwa_prompt",
+        "demo_video_url",
+        "demo_video_enabled",
+        "demo_video_provider",
+        "demo_video_title",
+      ]);
+      const sanitized: Record<string, unknown> = {};
+      for (const [key, value] of Object.entries(payload)) {
+        if (allowedKeys.has(key) && value !== undefined) sanitized[key] = value;
+      }
+      if (!Object.keys(sanitized).length) {
+        return json({ error: "No valid settings fields provided." }, 400);
+      }
+      const { data: updated, error } = await admin
+        .from("platform_settings")
+        .update(sanitized)
+        .eq("id", true)
+        .select("id")
+        .maybeSingle();
       if (error) return json({ error: error.message }, 400);
-      await audit(admin, "update_settings", "platform_settings", payload, actor);
-      return json({ ok: true, entity: "platform_settings", operation: "update" });
+      if (!updated) {
+        const { error: upsertErr } = await admin
+          .from("platform_settings")
+          .upsert({ ...sanitized, id: true }, { onConflict: "id" });
+        if (upsertErr) return json({ error: upsertErr.message }, 400);
+      }
+      await audit(admin, "update_settings", "platform_settings", sanitized, actor);
+      return json({ ok: true, entity: "platform_settings", operation: "update", settings: sanitized });
     }
 
     // Draft vs production publish are explicit, separate states.
