@@ -110,22 +110,60 @@ Return only JSON: {"title":"", "overview":"", "roles":[""], "education":[""], "i
 Generate relevant career guidance, not a fixed catalogue. JHS: focus on secondary school subject choices and future pathways. SHS: tertiary programmes and institutions. Tertiary: postgraduate study, scholarships, training, not undergraduate institution lists. Professional: advanced training and development. If level unknown give general guidance.
 Career explanations, benefits and pathways may be generated as guidance. Jurisdiction must explain relevant countries, professional regulators, licensing and recognition where applicable; verify specific regulatory claims using official sources. Use Google Search to find current relevant scholarships, institutions and training. Research opportunities beyond scholarships: funding and sponsorship (grants, bursaries, fee waivers, sponsored programmes); free or fully sponsored career-relevant training, courses and certifications offered by organizations; apprenticeships and vocational placements; and other relevant training opportunities. Put these in separate arrays: funding, freeTraining, apprenticeships, training (other training). Include only directly career-relevant results appropriate to the learner's level. For freeTraining, verify that training is free or sponsored and state any eligibility or fees. Distinguish general recurring provider programmes from currently open calls; give dates only when verified. Include programme name, provider name, concise eligibility and details, and official URL. Do not present general provider homepages as open applications. Return empty arrays when no verified results exist. Do not use Markdown, asterisks or bullet formatting inside JSON strings; use plain text and separate structured fields. Every named school, programme, scholarship and training opportunity must be verified from web sources, not generated from memory. Include only actual provider URLs found in the research, preferably official programme or application pages. Never guess a URL. Distinguish open opportunities from general providers; do not claim an award is open without evidence. If no verified results exist return an empty array. Link directly to official provider websites or specific official pages, never invent URLs, deadlines, awards or programmes. Only include opportunities supported by sources; mark deadlines unknown if unverified, omit unavailable items. Give estimated annual income with currency, country, experience and source if verifiable; otherwise say unavailable. Distinguish estimates from facts. Include source links for income in the text only if supported. Do not invent. Return empty arrays when evidence is unavailable.`;
       const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${geminiKey}`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.2 } }),
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          tools: [{ google_search: {} }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 8192 },
+        }),
       });
-      if (!response.ok) return json({ error: "Live career research failed. Please try again." }, 503);
+      if (!response.ok) {
+        const providerError = await response.text().catch(() => "");
+        console.error("Career research provider error:", response.status, providerError.slice(0, 2000));
+        return json({ error: response.status === 401 || response.status === 403
+          ? "The Dipa research key was rejected. Please check the Gemini API key configuration."
+          : response.status === 429
+            ? "Career research is temporarily rate-limited. Please try again shortly."
+            : "Live career research could not be completed. Please try again.",
+        }, response.status === 429 ? 429 : 503);
+      }
       const data = await response.json();
       const candidate = data?.candidates?.[0];
-      const raw = (candidate?.content?.parts || []).map((p: {text?: string}) => p.text || "").join("");
-      const sources = (candidate?.groundingMetadata?.groundingChunks || [])
-        .map((c: {web?: {uri?: string; title?: string}}) => c.web)
-        .filter((s: {uri?: string} | undefined) => s?.uri?.startsWith("https://"));
+      const raw = (candidate?.content?.parts || []).map((part: { text?: string }) => part.text || "").join("").trim();
+      const sourceMap = new Map<string, { uri: string; title?: string }>();
+      for (const chunk of candidate?.groundingMetadata?.groundingChunks || []) {
+        const uri = chunk?.web?.uri;
+        if (typeof uri === "string" && uri.startsWith("https://")) sourceMap.set(uri, { uri, title: chunk.web.title });
+      }
+      const sources = Array.from(sourceMap.values());
       try {
-        const parsed = JSON.parse(raw.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, ""));
-        if (!parsed || typeof parsed.title !== "string" || !sources.length) throw new Error("No grounded results");
-        return json({ result: parsed, sources, level });
-      } catch {
-        return json({ error: "No usable sourced career results. Please try again." }, 502);
+        const parsed = JSON.parse(raw.replace(/^\\s*```(?:json)?\\s*/i, "").replace(/\\s*```\\s*$/, ""));
+        if (!parsed || typeof parsed.title !== "string" || !parsed.title.trim() || !sources.length) throw new Error("No grounded career result");
+        const textArray = (value: unknown) => Array.isArray(value) ? value.filter((item) => typeof item === "string" && item.trim()) : [];
+        const opportunityArray = (value: unknown) => Array.isArray(value) ? value.filter((item) => item && typeof item.name === "string" && item.name.trim()) : [];
+        const result = {
+          title: parsed.title,
+          overview: typeof parsed.overview === "string" ? parsed.overview : "",
+          roles: textArray(parsed.roles),
+          education: textArray(parsed.education),
+          institutions: opportunityArray(parsed.institutions),
+          scholarships: opportunityArray(parsed.scholarships),
+          training: opportunityArray(parsed.training),
+          funding: opportunityArray(parsed.funding),
+          freeTraining: opportunityArray(parsed.freeTraining),
+          apprenticeships: opportunityArray(parsed.apprenticeships),
+          duration: typeof parsed.duration === "string" ? parsed.duration : "",
+          income: typeof parsed.income === "string" ? parsed.income : "",
+          benefits: textArray(parsed.benefits),
+          jurisdiction: textArray(parsed.jurisdiction),
+          risks: textArray(parsed.risks),
+          ethics: textArray(parsed.ethics),
+        };
+        return json({ result, sources, level });
+      } catch (parseError) {
+        console.error("Career research returned an unusable response:", String(parseError), raw.slice(0, 1500));
+        return json({ error: "Dipa could not produce a complete sourced career guide. Please try the search again." }, 502);
       }
     }
 
