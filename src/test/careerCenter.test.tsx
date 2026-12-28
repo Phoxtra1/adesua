@@ -92,13 +92,12 @@ describe("CareerCenter component", () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText(/Good (morning|afternoon|evening), Ama/)).toBeInTheDocument();
-    expect(screen.getByText("Explore career pathways, professional requirements and relevant opportunities.")).toBeInTheDocument();
+    expect(screen.getByText("Your career discovery workspace")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Search career or field"), {
+    fireEvent.change(screen.getByLabelText("Search a career"), {
       target: { value: "Software Engineering" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.click(screen.getByRole("button", { name: "Search career" }));
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Software Engineering" })).toBeInTheDocument();
@@ -114,15 +113,8 @@ describe("CareerCenter component", () => {
 
     expect(container.textContent).not.toContain("*");
 
-    fireEvent.click(screen.getByRole("tab", { name: "Education" }));
     expect(screen.getByText("KNUST")).toBeInTheDocument();
-    expect(container.textContent).not.toContain("*");
-
-    fireEvent.click(screen.getByRole("tab", { name: "Opportunities" }));
     expect(screen.getByText("STEM Award")).toBeInTheDocument();
-    expect(container.textContent).not.toContain("*");
-
-    fireEvent.click(screen.getByRole("tab", { name: "Professional practice" }));
     expect(screen.getByText("Protect user privacy")).toBeInTheDocument();
     expect(container.textContent).not.toContain("*");
   });
@@ -153,14 +145,14 @@ describe("CareerCenter component", () => {
       </MemoryRouter>
     );
 
-    fireEvent.change(screen.getByLabelText("Search career or field"), {
+    fireEvent.change(screen.getByLabelText("Search a career"), {
       target: { value: "Renewable Energy" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.click(screen.getByRole("button", { name: "Search career" }));
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Renewable Energy Engineering" })).toBeInTheDocument();
     });
-    expect(screen.getByText("No external source links returned for this search.")).toBeInTheDocument();
+    expect(screen.getByText("No source links were included in this response.")).toBeInTheDocument();
   });
 });
