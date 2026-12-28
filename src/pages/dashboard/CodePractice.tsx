@@ -33,6 +33,8 @@ import {
   ExternalLink,
   ChevronRight,
   ShieldCheck,
+  Play,
+  RotateCcw,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -42,6 +44,16 @@ function getEditorSource(technologyId: string, source: string): string {
     return styleBlock?.[1]?.trim() || source.trim();
   }
   return source;
+}
+
+function getCssPreviewHtml(source: string): string {
+  const withoutStyle = source.replace(/<style[^>]*>[\\s\\S]*?<\\/style>/gi, "");
+  const body = withoutStyle.match(/<body[^>]*>([\\s\\S]*?)<\\/body>/i);
+  if (body?.[1]) return body[1].trim();
+  return withoutStyle
+    .replace(/<!doctype[^>]*>/gi, "")
+    .replace(/<\\/?(?:html|head|body)[^>]*>/gi, "")
+    .trim();
 }
 
 export default function CodePracticePage() {
@@ -589,6 +601,7 @@ export default function CodePracticePage() {
                         isRunning={isExecuting}
                         onClear={() => setExecutionResult(null)}
                         code={currentCode}
+                        previewHtml={currentTech.id === "css" ? getCssPreviewHtml(starterCode) : undefined}
                       />
                     </div>
                   </div>
