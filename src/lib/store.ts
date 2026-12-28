@@ -878,6 +878,7 @@ interface State {
 
   init: () => () => void;
   refresh: () => Promise<void>;
+  refreshBooks: () => Promise<void>;
   refreshAdmin: () => Promise<void>;
 
   signUpWithPin: (input: {
@@ -1357,6 +1358,19 @@ export const useApp = create<State>()((set, get) => ({
     };
   },
 
+
+  refreshBooks: async () => {
+    if (isOffline()) return;
+    const result = await appwrite.listDocuments("books", [Query.orderDesc("$createdAt"), Query.limit(5000)]);
+    if (result.error) throw result.error;
+    const deletedIds = readDeletedIds();
+    const books = mergeByDocId(
+      readLocalBooks().filter((item) => item?.id && !deletedIds.has(item.id)),
+      (result.documents ?? []).map(toBook),
+    ).filter((item) => item?.id);
+    set((s) => ({ books: stable(books, s.books) }));
+    writeCache({ ...readCache(), books });
+  },
 
   refresh: async () => {
     // Coalesce overlapping refreshes (auth events, realtime reconnects and

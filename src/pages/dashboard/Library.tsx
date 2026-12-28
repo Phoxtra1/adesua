@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { useApp, useSaved, useProgress } from "@/lib/store";
 import { appwrite, BUCKET_COVERS } from "@/lib/appwrite";
 import { UserLayout } from "./UserLayout";
@@ -30,25 +31,15 @@ import {
 export default function UserLibrary() {
   const navigate = useNavigate();
   const allBooks = useApp((s) => s.books);
-
-  // Refresh the shared catalog when learners open it or return to the tab.
-  // Local cached books render immediately while this background sync completes.
-  useEffect(() => {
-    const refreshCatalog = () => {
-      if (document.visibilityState === "hidden") return;
-      void useApp.getState().refresh().catch((error) => {
-        console.warn("Could not refresh the learner book catalog:", error);
-      });
-    };
-
-    refreshCatalog();
-    window.addEventListener("focus", refreshCatalog);
-    document.addEventListener("visibilitychange", refreshCatalog);
-    return () => {
-      window.removeEventListener("focus", refreshCatalog);
-      document.removeEventListener("visibilitychange", refreshCatalog);
-    };
-  }, []);
+  // Load the catalog independently of legacy institution/profile requests.
+  const catalog = useQuery({
+    queryKey: ["learner-book-catalog"],
+    queryFn: async () => {
+      await useApp.getState().refreshBooks();
+      return true;
+    },
+    staleTime: 15_000,
+  });
 
   const books = useMemo(
     () =>
@@ -307,6 +298,16 @@ export default function UserLibrary() {
         <AskDipa topic={dipaTopic} label="Ask Dipa" />
       </div>
 
+      {catalog.isPending && books.length === 0 && (
+        <p role="status" className="mb-5 text-sm text-muted-foreground">Loading published materials…</p>
+      )}
+      {catalog.isError && (
+        <div role="alert" className="mb-5 rounded-xl border p-4 text-sm">
+          <p>Published materials could not be refreshed. Any previously loaded materials remain available.</p>
+          <Button variant="outline" size="sm" className="mt-2" onClick={() => void catalog.refetch()}>Retry loading materials</Button>
+        </div>
+      )}
+
       <div className="relative mb-6 max-w-md">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
@@ -390,7 +391,7 @@ export default function UserLibrary() {
                       {categoryPriceLabel(c).text}
                     </Badge>
                     <span className="text-[11px] font-semibold text-slate-500">
-                      {count} {count === 1 ? "material" : "materials"}
+                      {catalog.isPending && books.length === 0 ? "Loading…" : catalog.isError && books.length === 0 ? "Unavailable" : `${count} ${count === 1 ? "material" : "materials"}`}
                     </span>
                   </div>
                 </div>

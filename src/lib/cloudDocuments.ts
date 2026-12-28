@@ -49,8 +49,10 @@ export async function cloudList(collection: string, queries: string[] = []) {
       return { documents: data.documents || [], total: (data.documents || []).length, error: null };
     } catch (error) { return { documents: [], total: 0, error }; }
   }
-  const { data: identity } = await supabase.auth.getUser();
-  const key = cacheKey(collection, identity.user?.id || null);
+  // Published books are public catalog data, not a personal inbox. Do not
+  // block their read on account verification or use a per-account copy.
+  const identity = collection === 'books' ? null : (await supabase.auth.getUser()).data;
+  const key = cacheKey(collection, identity?.user?.id || null);
   try {
     let query: any = supabase.from(table(collection)).select('*');
     for (const encoded of queries) {
@@ -65,7 +67,10 @@ export async function cloudList(collection: string, queries: string[] = []) {
     if (error) throw error;
     const documents = (data || []).map(cloudDocument);
     // Cache a full collection only; filtered inbox calls must not replace each other.
-    if (!queries.some(q => ['equal','isNull'].includes(JSON.parse(q).method))) localStorage.setItem(key, JSON.stringify(documents));
+    if (!queries.some(q => ['equal','isNull'].includes(JSON.parse(q).method))) {
+      try { localStorage.setItem(key, JSON.stringify(documents)); }
+      catch { /* Device storage is best effort; a successful Cloud read stays successful. */ }
+    }
     return { documents, total: documents.length, error: null };
   } catch (error) {
     // Signal failed reads so the store keeps its last good filtered snapshot.
