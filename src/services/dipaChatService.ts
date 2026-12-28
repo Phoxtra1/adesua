@@ -1,4 +1,5 @@
 import { callCloudFn } from "@/lib/edgeFn";
+import { legacySupabase } from "@/integrations/supabase/legacyClient";
 import { cleanInline } from "@/lib/contentFormat";
 
 export interface DipaMessage {
@@ -36,7 +37,26 @@ export interface DipaResponse {
  * Connects seamlessly to Gemini API via Edge Functions, direct REST API, or intelligent contextual fallback.
  */
 export async function askDipa(payload: DipaPayload): Promise<DipaResponse> {
-  // 1. Primary Attempt: Edge Function transport via callAdminFn
+  // Book-aware Dipa requests use the Lovable-linked backend so its existing
+  // AI configuration and legacy books remain together. Career research stays
+  // on the independent project because it requires the new Auth identity.
+  if (payload.mode !== "career_center_search") {
+    try {
+      const { data, error } = await legacySupabase.functions.invoke<DipaResponse>("dipa-chat", { body: payload });
+      if (error) throw error;
+      if (data && typeof data.reply === "string" && data.reply.trim()) {
+        return {
+          thread_id: data.thread_id || payload.thread_id,
+          reply: cleanInline(data.reply),
+          score: typeof data.score === "number" ? data.score : null,
+        };
+      }
+    } catch (err: any) {
+      console.warn("[Dipa Service] Legacy backend notice:", err?.message || err);
+    }
+  }
+
+  // Independent-project fallback, including new-Auth career research.
   try {
     const res = await callCloudFn<DipaResponse>("dipa-chat", payload as unknown as Record<string, unknown>);
     if (res && typeof res.reply === "string" && res.reply.trim()) {
@@ -47,7 +67,7 @@ export async function askDipa(payload: DipaPayload): Promise<DipaResponse> {
       };
     }
   } catch (err: any) {
-    console.warn("[Dipa Service] Edge function transport notice:", err?.message || err);
+    console.warn("[Dipa Service] Independent backend notice:", err?.message || err);
   }
 
   // Extract user text
