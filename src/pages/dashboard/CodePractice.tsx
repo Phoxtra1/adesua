@@ -40,19 +40,19 @@ import { toast } from "sonner";
 
 function getEditorSource(technologyId: string, source: string): string {
   if (technologyId === "css") {
-    const styleBlock = source.match(/<style[^>]*>([\\s\\S]*?)<\\/style>/i);
+    const styleBlock = source.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
     return styleBlock?.[1]?.trim() || source.trim();
   }
   return source;
 }
 
 function getCssPreviewHtml(source: string): string {
-  const withoutStyle = source.replace(/<style[^>]*>[\\s\\S]*?<\\/style>/gi, "");
-  const body = withoutStyle.match(/<body[^>]*>([\\s\\S]*?)<\\/body>/i);
+  const withoutStyle = source.replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "");
+  const body = withoutStyle.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
   if (body?.[1]) return body[1].trim();
   return withoutStyle
     .replace(/<!doctype[^>]*>/gi, "")
-    .replace(/<\\/?(?:html|head|body)[^>]*>/gi, "")
+    .replace(/<\/?(?:html|head|body)[^>]*>/gi, "")
     .trim();
 }
 
