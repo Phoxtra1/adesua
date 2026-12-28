@@ -529,8 +529,8 @@ export default function CodePracticePage() {
               )}
 
               {activeTab === "terminal" && (
-                <div className="rounded-2xl border bg-card p-3 shadow-xs sm:p-4 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="overflow-hidden rounded-2xl border bg-card shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-card px-4 py-3">
                     <div className="flex items-center gap-2">
                       <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-emerald-400">
                         <Terminal className="h-4 w-4" />
@@ -568,14 +568,15 @@ export default function CodePracticePage() {
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs leading-5 text-sky-900">
+                  <div className="mx-4 my-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs leading-5 text-sky-900">
                     The lesson example is loaded. Change the code, run it, and compare your result with the example.
                   </div>
 
-                  <div className="grid min-h-[560px] grid-cols-1 gap-4 xl:grid-cols-2">
-                    <div className="h-[560px] min-w-0">
+                  <div className="overflow-hidden rounded-2xl border border-slate-800 bg-[#0F172A] shadow-lg">
+                    <div className="h-[420px] min-w-0">
                       <CodeEditor
                         key={currentTech.id + "-" + currentLesson.id}
+                        embedded
                         code={currentCode}
                         language={currentTech.name}
                         onChange={(nextCode) => {
@@ -588,9 +589,10 @@ export default function CodePracticePage() {
                         }}
                       />
                     </div>
-                    <div className="h-[560px] min-w-0">
+                    <div className="min-h-[380px] min-w-0 border-t border-slate-700">
                       <OutputPanel
                         key={currentTech.id + "-" + currentLesson.id + "-output"}
+                        embedded
                         technologyId={currentTech.id}
                         result={executionResult}
                         isRunning={isExecuting}
