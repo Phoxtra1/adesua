@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 function renderInline(text: string, keyPrefix: string): ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`]+`)/g);
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*\s](?:[^*\n]*?[^*\s])?\*|`[^`]+`)/g);
 
   return parts.filter((part) => part.length > 0).map((part, index) => {
     const key = keyPrefix + "-" + index;
