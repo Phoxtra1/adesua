@@ -290,9 +290,7 @@ export default function CodePracticePage() {
                         <div className="text-xs font-bold text-slate-900 line-clamp-1">
                           {l.lessonTitle}
                         </div>
-                        <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
-                          {l.description}
-                        </p>
+                        <FormattedLessonText className="mt-0.5 text-[11px] text-slate-500 line-clamp-2">{l.description}</FormattedLessonText>
                       </button>
                     );
                   })}
@@ -319,9 +317,7 @@ export default function CodePracticePage() {
                     <span className="font-semibold text-slate-200">{currentTech.badge}</span>
                   </div>
                 </div>
-                <p className="text-[11px] text-slate-300 leading-relaxed">
-                  {currentTech.description}
-                </p>
+                <FormattedLessonText className="text-[11px] text-slate-300 leading-relaxed">{currentTech.description}</FormattedLessonText>
               </div>
             </div>
 
@@ -340,9 +336,7 @@ export default function CodePracticePage() {
                 <h2 className="text-xl sm:text-2xl font-bold font-serif text-slate-900">
                   {currentLesson.steps.title || currentLesson.lessonTitle}
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  {currentLesson.description}
-                </p>
+                <FormattedLessonText className="text-xs sm:text-sm text-slate-600 leading-relaxed">{currentLesson.description}</FormattedLessonText>
 
                 {/* Section Content Tabs */}
                 <div className="flex border-t pt-3 gap-2 overflow-x-auto">
