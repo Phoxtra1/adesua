@@ -256,7 +256,7 @@ function readHistory(key: string): CareerHistoryEntry[] {
 export function plain(value: string): string {
   return value
     .replace(/`([^`]*)`/g, "$1")
-    .replace(/^\s{0,3}#{1,6}\s*/gm, "")
+    .replace(/^\s*(?:[-+*•]\s*)?(?:#{1,6}\s*)+/gm, "")
     .replace(/^\s*(?:[-+*•]|\d+[.)])\s+/gm, "")
     .replace(/\*{1,3}|_{1,3}|~~/g, "")
     .replace(/\s+/g, " ")
@@ -413,8 +413,8 @@ function CareerReader({ response }: { response: SearchResponse }) {
           </span>
           {response.level && <span className="rounded-full border border-slate-600 px-3 py-1.5 text-slate-300">Guidance level: {response.level}</span>}
         </div>
-        <h1 className="mt-5 text-3xl font-semibold tracking-tight text-white sm:text-4xl">{career.title}</h1>
-        <p className="mt-4 max-w-4xl whitespace-pre-line text-sm leading-8 text-slate-200 sm:text-[15px]">{career.overview || "A career overview was not included in this research response."}</p>
+        <h1 className="mt-5 text-3xl font-semibold tracking-tight text-white sm:text-4xl">{cleanText(career.title)}</h1>
+        <p className="mt-4 max-w-4xl whitespace-pre-line text-sm leading-8 text-slate-200 sm:text-[15px]">{cleanText(career.overview || "A career overview was not included in this research response.")}</p>
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
           <div className="rounded-xl border border-white/10 bg-slate-950/35 p-4">
             <div className="flex items-center gap-2 text-xs text-slate-400"><Clock3 className="h-4 w-4 text-sky-300" /> Typical training time</div>
