@@ -115,8 +115,8 @@ describe("CareerCenter component", () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText(/Good (morning|afternoon|evening), Ama/)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /Your career discovery workspace/i })).toBeInTheDocument();
+    expect(screen.getByText(/Akwaaba, Ama\./)).toBeInTheDocument();
+    expect(screen.getByText("Career Intelligence")).toBeInTheDocument();
 
     const collapseBtn = screen.getByRole("button", { name: "Collapse search panel" });
     fireEvent.click(collapseBtn);
