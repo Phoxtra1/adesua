@@ -601,7 +601,7 @@ export default function CodePracticePage() {
                         isRunning={isExecuting}
                         onClear={() => setExecutionResult(null)}
                         code={currentCode}
-                        previewHtml={currentTech.id === "css" ? getCssPreviewHtml(starterCode) : undefined}
+                        previewHtml={currentTech.id === "css" ? getCssPreviewHtml(currentLesson.steps.starterCode) : undefined}
                       />
                     </div>
                   </div>
