@@ -126,8 +126,19 @@ export default function CodePracticePage() {
     setIsExecuting(true);
     setExecutionResult(null);
     try {
-      const output = await executeCode(currentTech.id, currentCode);
-      setExecutionResult(output);
+      // JavaScript web projects run inside the isolated visual preview frame,
+      // where DOM, canvas, events, and animations are available.
+      if (currentTech.id === "javascript") {
+        setExecutionResult({
+          success: true,
+          stdout: "",
+          stderr: "",
+          executionTimeMs: 0,
+        });
+      } else {
+        const output = await executeCode(currentTech.id, currentCode);
+        setExecutionResult(output);
+      }
     } catch (error) {
       setExecutionResult({
         success: false,
