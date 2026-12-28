@@ -15,8 +15,10 @@ interface OutputPanelProps {
 }
 
 export function OutputPanel({ technologyId, result, isRunning, onClear, code, previewHtml, embedded = false }: OutputPanelProps) {
-  const isWebDev = technologyId === "html" || technologyId === "css";
-  const [tab, setTab] = useState<"preview" | "console">(isWebDev ? "preview" : "console");
+  const isVisualLanguage = technologyId === "html" || technologyId === "css" || technologyId === "javascript";
+  const phpMarkup = technologyId === "php" && Boolean(result?.stdout && /<\\/?[a-z][^>]*>/i.test(result.stdout));
+  const showVisualPreview = isVisualLanguage || phpMarkup;
+  const [tab, setTab] = useState<"preview" | "console">(isVisualLanguage ? "preview" : "console");
   const [iframeKey, setIframeKey] = useState(0);
 
   // Re-render live preview iframe when code changes
@@ -26,10 +28,14 @@ export function OutputPanel({ technologyId, result, isRunning, onClear, code, pr
     }
   }, [code, isWebDev]);
 
-  const webDoc = isWebDev
+  const webDoc = showVisualPreview
     ? generateWebPreviewDocument(
-        technologyId === "html" ? code : previewHtml || `<div class="preview-container"><h1>Adesua Styled Preview</h1><button class="btn">Demo Button</button></div>`,
-        technologyId === "css" ? code : undefined
+        technologyId === "html" ? code :
+          technologyId === "css" ? previewHtml || "<main><h1>Your CSS design</h1></main>" :
+          technologyId === "javascript" ? (/<(?:!doctype|html|body|main|div|canvas)\\b/i.test(code) ? code : "<main id=\\"app\\"></main>") :
+          result?.stdout || "",
+        technologyId === "css" ? code : undefined,
+        technologyId === "javascript" && !/<(?:!doctype|html|body|main|div|canvas)\\b/i.test(code) ? code : undefined
       )
     : "";
 
@@ -38,7 +44,7 @@ export function OutputPanel({ technologyId, result, isRunning, onClear, code, pr
       {/* Panel Header */}
       <div className="flex items-center justify-between border-b bg-slate-50 px-4 py-2.5">
         <div className="flex items-center gap-2">
-          {isWebDev ? (
+          {showVisualPreview ? (
             <div className="flex rounded-lg bg-slate-200/80 p-0.5 text-xs font-semibold">
               <button
                 onClick={() => setTab("preview")}
@@ -109,7 +115,7 @@ export function OutputPanel({ technologyId, result, isRunning, onClear, code, pr
           </div>
         ) : null}
 
-        {isWebDev && tab === "preview" && result?.success ? (
+        {showVisualPreview && tab === "preview" && result?.success ? (
           <iframe
             key={iframeKey}
             srcDoc={webDoc}
