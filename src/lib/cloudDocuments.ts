@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { legacySupabase } from '@/integrations/supabase/legacyClient';
 
 export const cloudCollections = new Set(['profiles', 'notifications', 'platform_settings', 'verification_docs', 'books']);
 const table = (collection: string) => collection as 'profiles' | 'notifications' | 'platform_settings' | 'verification_docs' | 'books';
@@ -54,7 +55,8 @@ export async function cloudList(collection: string, queries: string[] = []) {
   const identity = collection === 'books' ? null : (await supabase.auth.getUser()).data;
   const key = cacheKey(collection, identity?.user?.id || null);
   try {
-    let query: any = supabase.from(table(collection)).select('*');
+    const source = collection === 'books' ? legacySupabase : supabase;
+    let query: any = source.from(table(collection)).select('*');
     for (const encoded of queries) {
       const q = JSON.parse(encoded);
       const attr = q.attribute === '$createdAt' ? 'created_at' : q.attribute === '$id' ? 'id' : q.attribute;
@@ -91,11 +93,13 @@ export async function cloudGet(collection: string, id: string) {
       : await ownerRequest({ action: 'admin_list', collection, queries: [JSON.stringify({ method: 'equal', attribute: '$id', values: [id] })] });
     return data.documents?.[0] || null;
   }
-  const { data, error } = await supabase.from(table(collection)).select('*').eq('id', collection === 'platform_settings' ? true : id).maybeSingle();
+  const source = collection === 'books' ? legacySupabase : supabase;
+  const { data, error } = await source.from(table(collection)).select('*').eq('id', collection === 'platform_settings' ? true : id).maybeSingle();
   if (error) throw error;
   return data ? cloudDocument(data) : null;
 }
 export async function cloudWrite(collection: string, id: string, data: Record<string, any>, create = false) {
+  if (collection === 'books') throw new Error('Book publishing and editing remain on the Lovable backend. The independent app is connected to the legacy published catalogue in read-only mode.');
   const row = payload(data);
   if (collection !== 'books' && viaOwnerDevice()) {
     await ownerRequest({ action: 'admin_write', collection, id, data: row, create });
@@ -114,7 +118,8 @@ export async function cloudWrite(collection: string, id: string, data: Record<st
   return { ...row, $id: id };
 }
 export async function cloudDelete(collection: string, id: string) {
-  if (collection !== 'books' && viaOwnerDevice()) { await ownerRequest({ action: 'admin_delete', collection, id }); return; }
+  if (collection === 'books') throw new Error('Book deletion remains on the Lovable backend. The independent app will not delete or migrate legacy books.');
+  if (viaOwnerDevice()) { await ownerRequest({ action: 'admin_delete', collection, id }); return; }
   const { error } = await supabase.from(table(collection)).delete().eq('id', id);
   if (error) throw error;
 }
