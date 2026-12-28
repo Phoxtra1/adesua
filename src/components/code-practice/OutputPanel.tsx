@@ -10,9 +10,10 @@ interface OutputPanelProps {
   isRunning: boolean;
   onClear: () => void;
   code: string;
+  previewHtml?: string;
 }
 
-export function OutputPanel({ technologyId, result, isRunning, onClear, code }: OutputPanelProps) {
+export function OutputPanel({ technologyId, result, isRunning, onClear, code, previewHtml }: OutputPanelProps) {
   const isWebDev = technologyId === "html" || technologyId === "css";
   const [tab, setTab] = useState<"preview" | "console">(isWebDev ? "preview" : "console");
   const [iframeKey, setIframeKey] = useState(0);
@@ -26,7 +27,7 @@ export function OutputPanel({ technologyId, result, isRunning, onClear, code }: 
 
   const webDoc = isWebDev
     ? generateWebPreviewDocument(
-        technologyId === "html" ? code : `<div class="preview-container"><h1>Adesua Styled Preview</h1><button class="btn">Demo Button</button></div>`,
+        technologyId === "html" ? code : previewHtml || `<div class="preview-container"><h1>Adesua Styled Preview</h1><button class="btn">Demo Button</button></div>`,
         technologyId === "css" ? code : undefined
       )
     : "";
