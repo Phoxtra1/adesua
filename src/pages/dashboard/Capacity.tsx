@@ -1365,100 +1365,59 @@ export default function UserCapacity() {
 
   return (
     <UserLayout activeKey="capacity">
-      {/* Header Banner */}
-      <div className="mb-6 rounded-3xl bg-gradient-to-r from-[#0F172A] via-[#1E1B4B] to-[#5B3E96] p-6 text-white shadow-lg border border-purple-900/40 relative overflow-hidden">
-        <div className="absolute right-0 top-0 -mt-10 -mr-10 h-64 w-64 rounded-full bg-purple-500/10 blur-3xl pointer-events-none" />
-        <div className="flex flex-wrap items-center justify-between gap-4 relative z-10">
-          <div className="space-y-2 max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-[10px] uppercase tracking-wider px-2.5 py-0.5">
-                Growth Plan Feature
-              </Badge>
-              <span className="text-xs text-purple-200 font-medium">8-Stage Challenge Framework</span>
+      {/* Clean Capacity workspace header */}
+      <header className="mb-5 flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Capacity</h1>
+            <Badge variant="secondary" className="text-[10px] font-semibold">Growth Plan</Badge>
+          </div>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+            Build your ability to think, analyze, decide, solve, create, adapt, lead and turn ideas into action.
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-3">
+          {isGated && planReady ? (
+            <Button
+              onClick={() => navigate("/dashboard/subscription")}
+              className="bg-[#5B3E96] text-white hover:bg-[#4A327A]"
+            >
+              Upgrade to Growth Plan
+            </Button>
+          ) : (
+            <div className="rounded-xl border bg-card px-4 py-2 text-right">
+              <span className="block text-lg font-bold text-foreground">
+                {progress.capacityProgress?.completedStages?.length || 0} / 8
+              </span>
+              <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                Stages mastered
+              </span>
             </div>
-            <h1 className="font-serif text-3xl font-extrabold tracking-tight flex items-center gap-2.5 text-white">
-              <BrainCircuit className="h-8 w-8 text-amber-400 shrink-0" />
-              Capacity
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-200 leading-relaxed font-normal">
-              Capacity develops your ability to think deeply, analyze situations, make decisions, solve problems, create, adapt and turn ideas into action through authentic reasoning.
-            </p>
-          </div>
-
-          <div className="flex flex-col items-end gap-2 shrink-0">
-            {isGated && planReady ? (
-              <Button
-                onClick={() => navigate("/dashboard/subscription")}
-                className="bg-gradient-to-r from-amber-500 to-orange-600 text-white font-bold text-xs shadow-md hover:from-amber-600 hover:to-orange-700"
-              >
-                Upgrade to Growth Plan
-              </Button>
-            ) : (
-              <div className="surface bg-white/10 backdrop-blur-md border border-white/20 p-3 rounded-2xl text-center min-w-[140px]">
-                <span className="text-2xl font-extrabold text-amber-300">
-                  {progress.capacityProgress?.completedStages?.length || 0} / 8
-                </span>
-                <p className="text-[10px] uppercase tracking-widest text-purple-200 mt-0.5 font-bold">
-                  Stages Mastered
-                </p>
-              </div>
-            )}
-          </div>
+          )}
         </div>
+      </header>
 
-        {/* 8-Stage Progression Bar */}
-        <div className="mt-6 pt-5 border-t border-white/10 grid grid-cols-4 sm:grid-cols-8 gap-2">
-          {CAPACITY_STAGES.map((s, idx) => {
-            const isCompleted = (progress.capacityProgress?.completedStages || []).includes(s.id);
-            return (
-              <button
-                key={s.id}
-                onClick={() => {
-                  setSelectedStage(s);
-                  setActiveTab("framework");
-                }}
-                className={`group flex flex-col items-center p-2 rounded-xl border text-center transition-all ${
-                  selectedStage.id === s.id && activeTab === "framework"
-                    ? "bg-white text-slate-900 border-amber-400 font-bold shadow-sm"
-                    : isCompleted
-                    ? "bg-emerald-950/60 border-emerald-500/50 text-emerald-300 hover:bg-white/10"
-                    : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"
-                }`}
-              >
-                <div className="flex items-center gap-1">
-                  <span className="text-[10px] opacity-75 font-mono">{idx + 1}.</span>
-                  {isCompleted && <CheckCircle2 className="h-3 w-3 text-emerald-400 shrink-0" />}
-                </div>
-                <span className="text-[11px] font-bold tracking-wider uppercase mt-0.5 truncate w-full">
-                  {s.title}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Main Tabs Navigation */}
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="space-y-6">
-        <TabsList className="grid grid-cols-2 md:grid-cols-4 w-full bg-card border p-1 rounded-2xl shadow-xs">
-          <TabsTrigger value="framework" className="text-xs font-bold gap-2 py-2.5">
-            <Layers className="h-4 w-4 text-[#5B3E96]" /> 1. Capacity Framework
+      {/* Workspace navigation and main content */}
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="flex min-h-[620px] flex-col gap-4 lg:flex-row lg:items-start">
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-2xl border bg-card p-2 shadow-xs lg:sticky lg:top-4 lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:items-stretch">
+          <TabsTrigger value="framework" className="justify-start gap-2 rounded-xl px-3 py-3 text-left text-xs font-semibold data-[state=active]:bg-[#5B3E96] data-[state=active]:text-white">
+            <Layers className="h-4 w-4 shrink-0" /> Capacity Framework
           </TabsTrigger>
-          <TabsTrigger value="challenge" className="text-xs font-bold gap-2 py-2.5">
-            <Wrench className="h-4 w-4 text-blue-600" /> 2. Real-World Challenges
+          <TabsTrigger value="challenge" className="justify-start gap-2 rounded-xl px-3 py-3 text-left text-xs font-semibold data-[state=active]:bg-[#5B3E96] data-[state=active]:text-white">
+            <Wrench className="h-4 w-4 shrink-0" /> Real-World Challenges
           </TabsTrigger>
-          <TabsTrigger value="thinkDeeper" className="text-xs font-bold gap-2 py-2.5">
-            <Brain className="h-4 w-4 text-purple-600" /> 3. Dipa Studio
+          <TabsTrigger value="thinkDeeper" className="justify-start gap-2 rounded-xl px-3 py-3 text-left text-xs font-semibold data-[state=active]:bg-[#5B3E96] data-[state=active]:text-white">
+            <Brain className="h-4 w-4 shrink-0" /> Dipa Studio
           </TabsTrigger>
-          <TabsTrigger value="builds" className="text-xs font-bold gap-2 py-2.5">
-            <Rocket className="h-4 w-4 text-rose-600" /> 4. My Builds ({completedBuilds.length})
+          <TabsTrigger value="builds" className="justify-start gap-2 rounded-xl px-3 py-3 text-left text-xs font-semibold data-[state=active]:bg-[#5B3E96] data-[state=active]:text-white">
+            <Rocket className="h-4 w-4 shrink-0" /> My Builds ({completedBuilds.length})
           </TabsTrigger>
-          <TabsTrigger value="assessment" className="text-xs font-bold gap-2 py-2.5">
-            <Sparkles className="h-4 w-4 text-amber-500" /> Integrated Assessment &amp; Evidence
+          <TabsTrigger value="assessment" className="col-span-2 justify-start gap-2 rounded-xl px-3 py-3 text-left text-xs font-semibold data-[state=active]:bg-[#5B3E96] data-[state=active]:text-white lg:col-span-1">
+            <Sparkles className="h-4 w-4 shrink-0" /> Integrated Assessment &amp; Evidence
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="assessment" className="space-y-6 pt-4">
+        <TabsContent value="assessment" className="min-w-0 flex-1 space-y-6 pt-0">
           <Card className="border-amber-200/80 bg-amber-50/20 dark:bg-amber-950/10 shadow-xs">
             <CardHeader>
               <div className="flex items-center gap-2">
@@ -1498,7 +1457,7 @@ export default function UserCapacity() {
         </TabsContent>
 
         {/* Tab 1: Capacity 8-Stage Progression Framework */}
-        <TabsContent value="framework" className="space-y-6">
+        <TabsContent value="framework" className="min-w-0 flex-1 space-y-6 pt-0">
           <div className="grid gap-6 md:grid-cols-3">
             {/* Stage Selector List */}
             <div className="space-y-2">
@@ -1655,7 +1614,7 @@ export default function UserCapacity() {
         </TabsContent>
 
         {/* Tab 2: Real-World Interactive Challenges & Stage Diagnostic Assessments */}
-        <TabsContent value="challenge" className="space-y-6">
+        <TabsContent value="challenge" className="min-w-0 flex-1 space-y-6 pt-0">
           {/* Sub-Header & Mode Selector Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
             <div>
@@ -2151,7 +2110,7 @@ export default function UserCapacity() {
         </TabsContent>
 
         {/* Tab 3: Dipa Studio (Inside THINK Stage) */}
-        <TabsContent value="thinkDeeper" className="space-y-6">
+        <TabsContent value="thinkDeeper" className="min-w-0 flex-1 space-y-6 pt-0">
           <Card className="border bg-card shadow-sm">
             <CardHeader className="border-b pb-4">
               <div className="flex items-center gap-2">
@@ -2251,7 +2210,7 @@ export default function UserCapacity() {
         </TabsContent>
 
         {/* Tab 4: My Capacity Builds (Demonstration Stage Output) */}
-        <TabsContent value="builds" className="space-y-6">
+        <TabsContent value="builds" className="min-w-0 flex-1 space-y-6 pt-0">
           <div className="flex items-center justify-between border-b pb-4">
             <div>
               <h2 className="font-serif text-xl font-bold text-slate-900 flex items-center gap-2">
