@@ -116,7 +116,7 @@ describe("CareerCenter component", () => {
     );
 
     expect(screen.getByText(/Good (morning|afternoon|evening), Ama/)).toBeInTheDocument();
-    expect(screen.getByText("Your career discovery workspace")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Your career discovery workspace/i })).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Search a career"), {
       target: { value: "Software Engineering" },
