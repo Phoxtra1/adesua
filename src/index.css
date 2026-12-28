@@ -175,6 +175,207 @@
   animation: rise-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
+/* Career Center — Antigravity-inspired flowing animations */
+@keyframes career-aurora-drift-a {
+  0%, 100% {
+    transform: translate3d(-6%, -4%, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(8%, 6%, 0) scale(1.12);
+  }
+  66% {
+    transform: translate3d(-4%, 10%, 0) scale(0.95);
+  }
+}
+
+@keyframes career-aurora-drift-b {
+  0%, 100% {
+    transform: translate3d(5%, 5%, 0) scale(1.05);
+  }
+  40% {
+    transform: translate3d(-10%, -6%, 0) scale(0.94);
+  }
+  75% {
+    transform: translate3d(7%, -9%, 0) scale(1.1);
+  }
+}
+
+@keyframes career-aurora-drift-c {
+  0%, 100% {
+    transform: translate3d(0%, 0%, 0) scale(0.96);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translate3d(6%, -7%, 0) scale(1.14);
+    opacity: 0.72;
+  }
+}
+
+@keyframes career-gradient-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes career-float-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.985);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes career-word-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) rotateX(18deg);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotateX(0deg);
+    filter: blur(0);
+  }
+}
+
+@keyframes career-beam-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+@keyframes career-orbit-pulse {
+  0%, 100% {
+    transform: scale(0.82);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+}
+
+@keyframes career-float-gentle {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.career-aurora-a {
+  animation: career-aurora-drift-a 16s ease-in-out infinite;
+}
+
+.career-aurora-b {
+  animation: career-aurora-drift-b 21s ease-in-out infinite;
+}
+
+.career-aurora-c {
+  animation: career-aurora-drift-c 18s ease-in-out infinite;
+}
+
+.career-shimmer-text {
+  background-image: linear-gradient(
+    110deg,
+    #f8fafc 0%,
+    #c4b5fd 22%,
+    #67e8f9 48%,
+    #fde68a 72%,
+    #f8fafc 100%
+  );
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: career-gradient-flow 9s ease-in-out infinite;
+}
+
+.career-search-aura {
+  background: linear-gradient(
+    120deg,
+    rgba(139, 92, 246, 0.55),
+    rgba(34, 211, 238, 0.42),
+    rgba(245, 158, 11, 0.32),
+    rgba(139, 92, 246, 0.55)
+  );
+  background-size: 280% 280%;
+  animation: career-gradient-flow 8s ease infinite;
+}
+
+.career-search-aura-active {
+  background: linear-gradient(
+    120deg,
+    rgba(167, 139, 250, 0.9),
+    rgba(34, 211, 238, 0.85),
+    rgba(251, 191, 36, 0.72),
+    rgba(167, 139, 250, 0.9)
+  );
+  background-size: 280% 280%;
+  animation: career-gradient-flow 3.2s linear infinite;
+}
+
+.career-float-in {
+  animation: career-float-in 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.career-word-rise {
+  display: inline-block;
+  animation: career-word-rise 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.career-beam-sweep {
+  animation: career-beam-sweep 2.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.career-orbit-dot {
+  animation: career-orbit-pulse 1.3s ease-in-out infinite;
+}
+
+.career-float-gentle {
+  animation: career-float-gentle 5.5s ease-in-out infinite;
+}
+
+.career-grid-veil {
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 28%, black 30%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 28%, black 30%, transparent 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .career-aurora-a,
+  .career-aurora-b,
+  .career-aurora-c,
+  .career-shimmer-text,
+  .career-search-aura,
+  .career-search-aura-active,
+  .career-float-in,
+  .career-word-rise,
+  .career-beam-sweep,
+  .career-orbit-dot,
+  .career-float-gentle {
+    animation: none !important;
+  }
+}
+
 /* Legacy dashboard surfaces inherit accessible semantic colors in dark mode. */
 body.dark .bg-white,
 body.dark .bg-white\/90 {

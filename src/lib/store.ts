@@ -1422,8 +1422,9 @@ export const useApp = create<State>()((set, get) => ({
         const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement).filter((item) => item?.id && !deletedIds.has(item.id));
 
         const localTestModeRaw = readTestModeRaw();
+        const allowRemoteSettings = refreshSettingsRevision === settingsRevision && Boolean(s);
         let resolvedTestMode = prev.settings.testMode;
-        if (refreshSettingsRevision === settingsRevision && s?.test_mode !== undefined && s?.test_mode !== null) {
+        if (allowRemoteSettings && s?.test_mode !== undefined && s?.test_mode !== null) {
           resolvedTestMode = !!s.test_mode;
         } else if (localTestModeRaw !== null) {
           resolvedTestMode = JSON.parse(localTestModeRaw) === true;
@@ -1432,16 +1433,16 @@ export const useApp = create<State>()((set, get) => ({
 
         set({
           settings: stable({
-            platformName: s?.platform_name ?? prev.settings.platformName ?? "Adesua",
-            supportEmail: s?.support_email ?? prev.settings.supportEmail ?? "support@amineva.com",
+            platformName: (allowRemoteSettings ? s?.platform_name : undefined) ?? prev.settings.platformName ?? "Adesua",
+            supportEmail: (allowRemoteSettings ? s?.support_email : undefined) ?? prev.settings.supportEmail ?? "support@amineva.com",
             testMode: resolvedTestMode,
-            dipaEnabled: s?.dipa_enabled ?? prev.settings.dipaEnabled ?? true,
-            paymentsEnabled: s?.payments_enabled !== undefined ? !!s.payments_enabled : prev.settings.paymentsEnabled,
-            pwaPrompt: s?.pwa_prompt ?? prev.settings.pwaPrompt ?? true,
-            demoVideoUrl: s?.demo_video_url ?? prev.settings.demoVideoUrl ?? readDemoVideoPrefs().demoVideoUrl,
-            demoVideoEnabled: s?.demo_video_enabled ?? (prev.settings.demoVideoEnabled !== undefined ? prev.settings.demoVideoEnabled : readDemoVideoPrefs().demoVideoEnabled),
-            demoVideoProvider: s?.demo_video_provider ?? prev.settings.demoVideoProvider ?? readDemoVideoPrefs().demoVideoProvider,
-            demoVideoTitle: s?.demo_video_title ?? prev.settings.demoVideoTitle ?? readDemoVideoPrefs().demoVideoTitle,
+            dipaEnabled: (allowRemoteSettings ? s?.dipa_enabled : undefined) ?? prev.settings.dipaEnabled ?? true,
+            paymentsEnabled: allowRemoteSettings && s?.payments_enabled !== undefined ? !!s.payments_enabled : prev.settings.paymentsEnabled,
+            pwaPrompt: (allowRemoteSettings ? s?.pwa_prompt : undefined) ?? prev.settings.pwaPrompt ?? true,
+            demoVideoUrl: (allowRemoteSettings ? s?.demo_video_url : undefined) ?? prev.settings.demoVideoUrl ?? readDemoVideoPrefs().demoVideoUrl,
+            demoVideoEnabled: (allowRemoteSettings ? s?.demo_video_enabled : undefined) ?? (prev.settings.demoVideoEnabled !== undefined ? prev.settings.demoVideoEnabled : readDemoVideoPrefs().demoVideoEnabled),
+            demoVideoProvider: (allowRemoteSettings ? s?.demo_video_provider : undefined) ?? prev.settings.demoVideoProvider ?? readDemoVideoPrefs().demoVideoProvider,
+            demoVideoTitle: (allowRemoteSettings ? s?.demo_video_title : undefined) ?? prev.settings.demoVideoTitle ?? readDemoVideoPrefs().demoVideoTitle,
             ...prefs,
           }, prev.settings),
           books: stable(mergedBooks, prev.books),
@@ -2534,23 +2535,36 @@ export const useApp = create<State>()((set, get) => ({
 
   setSettings: async (patch) => {
     settingsRevision += 1;
-    const next = { ...get().settings, ...patch };
+    const prevSettings = get().settings;
+    const next = { ...prevSettings, ...patch };
     set({ settings: next });
     writePrefs({
       theme: next.theme,
       language: next.language,
       notifications: next.notifications,
     });
+    const touchedDemoVideo =
+      patch.demoVideoUrl !== undefined ||
+      patch.demoVideoEnabled !== undefined ||
+      patch.demoVideoProvider !== undefined ||
+      patch.demoVideoTitle !== undefined;
+    const prevDemoPrefs: DemoVideoPrefs = {
+      demoVideoUrl: prevSettings.demoVideoUrl ?? "",
+      demoVideoEnabled: prevSettings.demoVideoEnabled !== false,
+      demoVideoProvider: prevSettings.demoVideoProvider ?? "youtube",
+      demoVideoTitle: prevSettings.demoVideoTitle ?? "Adesua Platform Overview",
+    };
     const demoPrefs: DemoVideoPrefs = {
       demoVideoUrl: next.demoVideoUrl ?? "",
       demoVideoEnabled: next.demoVideoEnabled !== false,
       demoVideoProvider: next.demoVideoProvider ?? "youtube",
       demoVideoTitle: next.demoVideoTitle ?? "Adesua Platform Overview",
     };
-    writeDemoVideoPrefs(demoPrefs);
-
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("adesua_demo_video_updated", { detail: demoPrefs }));
+    if (touchedDemoVideo) {
+      writeDemoVideoPrefs(demoPrefs);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("adesua_demo_video_updated", { detail: demoPrefs }));
+      }
     }
 
     const remote: import('@/integrations/supabase/types').Database['public']['Tables']['platform_settings']['Update'] = {};
@@ -2570,21 +2584,37 @@ export const useApp = create<State>()((set, get) => ({
     if (patch.demoVideoTitle !== undefined) remote.demo_video_title = patch.demoVideoTitle;
 
     if (Object.keys(remote).length && import.meta.env.MODE !== "test") {
-      const { data: updated, error } = await supabase
-        .from("platform_settings")
-        .update(remote)
-        .eq("id", true)
-        .select("id");
-      if (error || !updated?.length) {
-        // Restore only the explicitly attempted change; never let a refresh race it.
+      try {
+        // Route through admin-publish so both private admin link sessions
+        // (x-admin-session) and Supabase Auth admin sessions succeed.
+        await callAdminPublish("platform_settings", "update", remote);
+      } catch (err) {
+        // Restore only the explicitly attempted fields; never let a refresh race it.
+        settingsRevision += 1;
+        const rollback: Partial<PlatformSettings> = {};
+        if (patch.platformName !== undefined) rollback.platformName = prevSettings.platformName;
+        if (patch.supportEmail !== undefined) rollback.supportEmail = prevSettings.supportEmail;
         if (patch.testMode !== undefined) {
-          writeTestMode(!patch.testMode);
-          set((state) => ({ settings: { ...state.settings, testMode: !patch.testMode } }));
+          rollback.testMode = prevSettings.testMode;
+          writeTestMode(prevSettings.testMode);
         }
+        if (patch.dipaEnabled !== undefined) rollback.dipaEnabled = prevSettings.dipaEnabled;
+        if (patch.paymentsEnabled !== undefined) rollback.paymentsEnabled = prevSettings.paymentsEnabled;
+        if (patch.pwaPrompt !== undefined) rollback.pwaPrompt = prevSettings.pwaPrompt;
+        if (touchedDemoVideo) {
+          if (patch.demoVideoUrl !== undefined) rollback.demoVideoUrl = prevSettings.demoVideoUrl;
+          if (patch.demoVideoEnabled !== undefined) rollback.demoVideoEnabled = prevSettings.demoVideoEnabled;
+          if (patch.demoVideoProvider !== undefined) rollback.demoVideoProvider = prevSettings.demoVideoProvider;
+          if (patch.demoVideoTitle !== undefined) rollback.demoVideoTitle = prevSettings.demoVideoTitle;
+          writeDemoVideoPrefs(prevDemoPrefs);
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("adesua_demo_video_updated", { detail: prevDemoPrefs }));
+          }
+        }
+        set((state) => ({ settings: { ...state.settings, ...rollback } }));
+        const message = err instanceof Error ? err.message : "";
         throw new Error(
-          error
-            ? "Settings could not be saved. Please reconnect and try again."
-            : "Administrator sign-in required to update platform settings.",
+          message || "Settings could not be saved. Please reconnect and try again.",
         );
       }
     }
