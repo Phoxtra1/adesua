@@ -16,7 +16,7 @@ interface OutputPanelProps {
 
 export function OutputPanel({ technologyId, result, isRunning, onClear, code, previewHtml, embedded = false }: OutputPanelProps) {
   const isVisualLanguage = technologyId === "html" || technologyId === "css" || technologyId === "javascript";
-  const phpMarkup = technologyId === "php" && Boolean(result?.stdout && /<\\/?[a-z][^>]*>/i.test(result.stdout));
+  const phpMarkup = technologyId === "php" && Boolean(result?.stdout && /<\/?[a-z][^>]*>/i.test(result.stdout));
   const showVisualPreview = isVisualLanguage || phpMarkup;
   const [tab, setTab] = useState<"preview" | "console">(isVisualLanguage ? "preview" : "console");
   const [iframeKey, setIframeKey] = useState(0);
