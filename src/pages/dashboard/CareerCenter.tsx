@@ -18,7 +18,6 @@ import {
   MapPin,
   Search,
   ShieldAlert,
-  Sparkles,
   Wallet,
   XCircle,
 } from "lucide-react";
@@ -88,7 +87,7 @@ const TIMEZONE_LOCATIONS: Record<string, string> = {
   "Europe/Paris": "Paris, France",
   "Europe/Berlin": "Berlin, Germany",
   "Europe/Amsterdam": "Amsterdam, Netherlands",
-  "America/New_York": "New York, USA",
+  "America/New_York": "New York",
   "America/Chicago": "Chicago, USA",
   "America/Los_Angeles": "Los Angeles, USA",
   "America/Toronto": "Toronto, Canada",
@@ -100,10 +99,12 @@ const TIMEZONE_LOCATIONS: Record<string, string> = {
 function isSearchResponse(value: unknown): value is SearchResponse {
   if (!value || typeof value !== "object") return false;
   const candidate = value as SearchResponse;
-  return !!candidate.result &&
+  return (
+    !!candidate.result &&
     typeof candidate.result.title === "string" &&
     typeof candidate.result.overview === "string" &&
-    Array.isArray(candidate.sources);
+    Array.isArray(candidate.sources)
+  );
 }
 
 function readHistory(key: string): CareerHistoryEntry[] {
@@ -112,44 +113,46 @@ function readHistory(key: string): CareerHistoryEntry[] {
     if (!stored) return [];
     const parsed: unknown = JSON.parse(stored);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((entry): entry is CareerHistoryEntry =>
-      !!entry &&
-      typeof entry.query === "string" &&
-      typeof entry.savedAt === "string" &&
-      isSearchResponse(entry.response)
-    ).slice(0, HISTORY_LIMIT);
+    return parsed
+      .filter(
+        (entry): entry is CareerHistoryEntry =>
+          !!entry &&
+          typeof entry.query === "string" &&
+          typeof entry.savedAt === "string" &&
+          isSearchResponse(entry.response)
+      )
+      .slice(0, HISTORY_LIMIT);
   } catch {
     return [];
   }
 }
 
-export function cleanText(value: string): string {
+export function plain(value: string): string {
   return value
-    .replace(/^\s*(?:[*•\-+–—]+|\d+\.)\s+/gm, "")
-    .replace(/\*\*\*(.+?)\*\*\*/g, "$1")
-    .replace(/\*\*(.+?)\*\*/g, "$1")
-    .replace(/\*(.+?)\*/g, "$1")
-    .replace(/\*/g, "")
-    .replace(/__(.+?)__/g, "$1")
-    .replace(/`{1,3}/g, "")
-    .replace(/^\s*#{1,6}\s+/gm, "")
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/^\s*(?:[-+*•–—]\s*)?(?:#{1,6}\s*)+/gm, "")
+    .replace(/^\s*(?:[-+*•–—]|\d+[.)])\s+/gm, "")
+    .replace(/\*{1,3}|_{1,3}|~~/g, "")
     .replace(/[ \t]{2,}/g, " ")
     .trim();
 }
 
+export function cleanText(value: string): string {
+  return plain(value);
+}
+
 export function resolveLocationLabel(timeZone?: string): string {
-  const tz = timeZone || (() => {
-    try {
-      return Intl.DateTimeFormat().resolvedOptions().timeZone;
-    } catch {
-      return "";
-    }
-  })();
-  if (!tz) return "your location";
-  if (TIMEZONE_LOCATIONS[tz]) return TIMEZONE_LOCATIONS[tz];
-  const parts = tz.split("/");
-  const city = parts[parts.length - 1];
-  return city ? city.replace(/_/g, " ") : "your location";
+  const tz =
+    timeZone ||
+    (() => {
+      try {
+        return Intl.DateTimeFormat().resolvedOptions().timeZone;
+      } catch {
+        return "";
+      }
+    })();
+  if (!tz) return "";
+  return TIMEZONE_LOCATIONS[tz] || tz.split("/").pop()?.replace(/_/g, " ") || "";
 }
 
 export function getLocationGreeting(options?: {
@@ -159,11 +162,13 @@ export function getLocationGreeting(options?: {
   locationOverride?: string;
 }) {
   const hour = typeof options?.hour === "number" ? options.hour : new Date().getHours();
-  const period = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const period = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
+  const name = options?.firstName?.trim() ? `, ${options.firstName.trim()}` : "";
   const location = options?.locationOverride?.trim() || resolveLocationLabel(options?.timeZone);
-  const name = options?.firstName?.trim();
-  const salutation = name ? `${period}, ${name}` : period;
-  return { salutation, location, text: `${salutation} · ${location}` };
+  return {
+    location,
+    text: `Good ${period}${name}${location ? ` · ${location}` : ""}`,
+  };
 }
 
 function stringItems(value: unknown): string[] {
@@ -184,13 +189,14 @@ function safeWebUrl(value: unknown): string | undefined {
 
 function opportunityItems(value: unknown): Opportunity[] {
   return Array.isArray(value)
-    ? value.filter((item): item is Opportunity =>
-        !!item && typeof item.name === "string" && !!item.name.trim()
+    ? value.filter(
+        (item): item is Opportunity =>
+          !!item && typeof item.name === "string" && !!item.name.trim()
       )
     : [];
 }
 
-function CenterFlowCanvas() {
+function CareerFlowCanvas() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pointerRef = useRef<{ x: number; y: number; active: boolean }>({ x: 0, y: 0, active: false });
 
@@ -209,38 +215,50 @@ function CenterFlowCanvas() {
     let width = 0;
     let height = 0;
     const palette = [
-      "rgba(56, 189, 248, 0.52)",
-      "rgba(167, 139, 250, 0.45)",
-      "rgba(186, 230, 253, 0.32)",
+      "rgba(167, 139, 250, 0.72)",
+      "rgba(103, 232, 249, 0.62)",
+      "rgba(253, 230, 138, 0.48)",
+      "rgba(226, 232, 240, 0.45)",
     ];
-    let particles: { x: number; y: number; vx: number; vy: number; r: number; color: string; phase: number }[] = [];
+
+    type Particle = {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      radius: number;
+      color: string;
+      phase: number;
+    };
+
+    let particles: Particle[] = [];
 
     const resize = () => {
       const parent = canvas.parentElement;
       if (!parent) return;
       const rect = parent.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = Math.max(rect.width, 300);
-      height = Math.max(rect.height, 360);
+      width = Math.max(rect.width, 320);
+      height = Math.max(rect.height, 420);
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const count = Math.min(48, Math.max(22, Math.round((width * height) / 14000)));
-      particles = Array.from({ length: count }, (_, i) => ({
+      const targetCount = Math.min(54, Math.max(24, Math.round((width * height) / 22000)));
+      particles = Array.from({ length: targetCount }, (_, i) => ({
         x: Math.random() * width,
         y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.28,
-        vy: -0.14 - Math.random() * 0.26,
-        r: 1.0 + Math.random() * 2.0,
+        vx: (Math.random() - 0.5) * 0.32,
+        vy: -0.14 - Math.random() * 0.28,
+        radius: 1.1 + Math.random() * 2.1,
         color: palette[i % palette.length],
         phase: Math.random() * Math.PI * 2,
       }));
     };
 
-    const draw = (time: number) => {
+    const drawFrame = (time: number) => {
       ctx.clearRect(0, 0, width, height);
-      const ptr = pointerRef.current;
+      const pointer = pointerRef.current;
 
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
@@ -248,77 +266,97 @@ function CenterFlowCanvas() {
           p.x += p.vx + Math.sin(time * 0.0007 + p.phase) * 0.14;
           p.y += p.vy;
 
-          if (ptr.active) {
-            const dx = ptr.x - p.x;
-            const dy = ptr.y - p.y;
+          if (pointer.active) {
+            const dx = pointer.x - p.x;
+            const dy = pointer.y - p.y;
             const dist = Math.hypot(dx, dy);
-            if (dist > 0 && dist < 150) {
-              const force = (1 - dist / 150) * 0.035;
+            if (dist > 0 && dist < 170) {
+              const force = (1 - dist / 170) * 0.035;
               p.x -= dx * force;
               p.y -= dy * force;
             }
           }
 
-          if (p.y < -10) { p.y = height + 10; p.x = Math.random() * width; }
-          if (p.x < -10) p.x = width + 10;
-          if (p.x > width + 10) p.x = -10;
+          if (p.y < -12) {
+            p.y = height + 12;
+            p.x = Math.random() * width;
+          }
+          if (p.x < -12) p.x = width + 12;
+          if (p.x > width + 12) p.x = -12;
         }
 
+        const pulse = prefersReducedMotion ? 1 : 0.78 + 0.22 * Math.sin(time * 0.0018 + p.phase);
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, p.radius * pulse, 0, Math.PI * 2);
         ctx.fillStyle = p.color;
         ctx.fill();
 
         for (let j = i + 1; j < particles.length; j++) {
           const q = particles[j];
-          const dist = Math.hypot(p.x - q.x, p.y - q.y);
-          if (dist < 112) {
+          const dx = p.x - q.x;
+          const dy = p.y - q.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 118) {
+            const alpha = (1 - dist / 118) * 0.18;
             ctx.beginPath();
             ctx.moveTo(p.x, p.y);
             ctx.lineTo(q.x, q.y);
-            ctx.strokeStyle = `rgba(56, 189, 248, ${((1 - dist / 112) * 0.16).toFixed(3)})`;
-            ctx.lineWidth = 0.7;
+            ctx.strokeStyle = `rgba(167, 139, 250, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = 0.8;
             ctx.stroke();
           }
         }
 
-        if (ptr.active && !prefersReducedMotion) {
-          const dist = Math.hypot(ptr.x - p.x, ptr.y - p.y);
-          if (dist < 130) {
+        if (pointer.active && !prefersReducedMotion) {
+          const dx = pointer.x - p.x;
+          const dy = pointer.y - p.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 145) {
+            const alpha = (1 - dist / 145) * 0.28;
             ctx.beginPath();
             ctx.moveTo(p.x, p.y);
-            ctx.lineTo(ptr.x, ptr.y);
-            ctx.strokeStyle = `rgba(167, 139, 250, ${((1 - dist / 130) * 0.25).toFixed(3)})`;
-            ctx.lineWidth = 0.85;
+            ctx.lineTo(pointer.x, pointer.y);
+            ctx.strokeStyle = `rgba(103, 232, 249, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = 0.9;
             ctx.stroke();
           }
         }
       }
 
-      if (!prefersReducedMotion) rafId = window.requestAnimationFrame(draw);
+      if (!prefersReducedMotion) {
+        rafId = window.requestAnimationFrame(drawFrame);
+      }
     };
 
-    const onMove = (e: PointerEvent) => {
+    const handleMove = (e: PointerEvent) => {
       const rect = canvas.getBoundingClientRect();
-      pointerRef.current = { x: e.clientX - rect.left, y: e.clientY - rect.top, active: true };
+      pointerRef.current = {
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top,
+        active: true,
+      };
     };
-    const onLeave = () => { pointerRef.current.active = false; };
+
+    const handleLeave = () => {
+      pointerRef.current.active = false;
+    };
 
     const host = canvas.parentElement;
     resize();
-    draw(0);
+    drawFrame(0);
     window.addEventListener("resize", resize);
-    host?.addEventListener("pointermove", onMove);
-    host?.addEventListener("pointerleave", onLeave);
+    host?.addEventListener("pointermove", handleMove);
+    host?.addEventListener("pointerleave", handleLeave);
+
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
-      host?.removeEventListener("pointermove", onMove);
-      host?.removeEventListener("pointerleave", onLeave);
+      host?.removeEventListener("pointermove", handleMove);
+      host?.removeEventListener("pointerleave", handleLeave);
     };
   }, []);
 
-  return <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full opacity-80" />;
+  return <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full opacity-85" />;
 }
 
 function NarrativeItems({ items }: { items: unknown }) {
@@ -338,7 +376,7 @@ function NarrativeItems({ items }: { items: unknown }) {
           <span className="mt-0.5 w-8 shrink-0 font-mono text-xs text-sky-300/85 transition-colors group-hover:text-cyan-200">
             {String(index + 1).padStart(2, "0")}
           </span>
-          <p className="max-w-4xl text-sm leading-7 text-slate-200">{cleanText(entry)}</p>
+          <p className="max-w-4xl text-sm leading-7 text-slate-200">{plain(entry)}</p>
         </div>
       ))}
     </div>
@@ -366,8 +404,8 @@ function CareerSection({
           {index}
         </span>
         <div>
-          {eyebrow && <p className="text-[11px] font-semibold tracking-[0.12em] text-sky-300/85">{cleanText(eyebrow)}</p>}
-          <h3 className="mt-1 text-lg font-semibold tracking-tight text-white">{cleanText(title)}</h3>
+          {eyebrow && <p className="text-[11px] font-semibold tracking-[0.12em] text-sky-300/85">{plain(eyebrow)}</p>}
+          <h3 className="mt-1 text-lg font-semibold tracking-tight text-white">{plain(title)}</h3>
         </div>
       </div>
       <div className="pl-0 sm:pl-[52px]">{children}</div>
@@ -397,12 +435,12 @@ function OpportunityGroup({ title, items }: { title: string; items: unknown }) {
                   <Landmark className="h-4 w-4" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <h5 className="font-semibold text-slate-100">{cleanText(item.name)}</h5>
-                  {item.programme && <p className="mt-1 text-sm text-sky-200/85">{cleanText(item.programme)}</p>}
+                  <h5 className="font-semibold text-slate-100">{plain(item.name)}</h5>
+                  {item.programme && <p className="mt-1 text-sm text-sky-200/85">{plain(item.programme)}</p>}
                 </div>
               </div>
-              {item.details && <p className="mt-3 text-sm leading-6 text-slate-300">{cleanText(item.details)}</p>}
-              {item.deadline && <p className="mt-3 text-xs text-amber-200/90">Deadline: {cleanText(item.deadline)}</p>}
+              {item.details && <p className="mt-3 text-sm leading-6 text-slate-300">{plain(item.details)}</p>}
+              {item.deadline && <p className="mt-3 text-xs text-amber-200/90">Deadline: {plain(item.deadline)}</p>}
               {url && (
                 <a href={url} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-sky-300 transition-colors hover:text-sky-200">
                   Visit official provider <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -432,25 +470,39 @@ function CareerReader({ response }: { response: SearchResponse }) {
   ].some((group) => opportunityItems(group).length > 0);
 
   return (
-    <article className="career-float-in mx-auto max-w-5xl pb-10">
+    <article className="career-float-in relative z-10 mx-auto max-w-5xl pb-10">
       <div className="career-search-aura mb-7 rounded-[17px] p-[1px] shadow-[0_20px_50px_-20px_rgba(56,189,248,0.28)]">
         <div className="rounded-2xl bg-gradient-to-br from-[#0d1c36]/95 via-slate-900/92 to-[#141738]/95 p-5 backdrop-blur-xl sm:p-7">
           <div className="flex flex-wrap items-center gap-2 text-xs text-sky-200/90">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/25 bg-sky-300/10 px-3 py-1.5 shadow-[0_0_16px_rgba(56,189,248,0.16)]">
               <Compass className="h-3.5 w-3.5" /> Career profile
             </span>
-            {response.level && <span className="rounded-full border border-slate-600/90 bg-white/[0.03] px-3 py-1.5 text-slate-300">Guidance level: {cleanText(response.level)}</span>}
+            {response.level && (
+              <span className="rounded-full border border-slate-600/90 bg-white/[0.03] px-3 py-1.5 text-slate-300">
+                Guidance level: {plain(response.level)}
+              </span>
+            )}
           </div>
-          <h1 className="career-shimmer-text mt-5 text-3xl font-semibold tracking-tight sm:text-4xl">{cleanText(career.title)}</h1>
-          <p className="mt-4 max-w-4xl whitespace-pre-line text-sm leading-8 text-slate-200 sm:text-[15px]">{cleanText(career.overview || "") || "A career overview was not included in this research response."}</p>
+          <h1 className="career-shimmer-text mt-5 text-3xl font-semibold tracking-tight sm:text-4xl">{plain(career.title)}</h1>
+          <p className="mt-4 max-w-4xl whitespace-pre-line text-sm leading-8 text-slate-200 sm:text-[15px]">
+            {plain(career.overview || "A career overview was not included in this research response.")}
+          </p>
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-white/10 bg-slate-950/45 p-4 backdrop-blur-md transition-colors hover:border-sky-300/35">
-              <div className="flex items-center gap-2 text-xs text-slate-400"><Clock3 className="h-4 w-4 text-sky-300" /> Typical training time</div>
-              <p className="mt-2 text-sm font-semibold leading-6 text-white">{cleanText(career.duration || "") || "Varies by route and qualification"}</p>
+              <div className="flex items-center gap-2 text-xs text-slate-400">
+                <Clock3 className="h-4 w-4 text-sky-300" /> Typical training time
+              </div>
+              <p className="mt-2 text-sm font-semibold leading-6 text-white">
+                {plain(career.duration || "Varies by route and qualification")}
+              </p>
             </div>
             <div className="rounded-xl border border-white/10 bg-slate-950/45 p-4 backdrop-blur-md transition-colors hover:border-amber-300/35">
-              <div className="flex items-center gap-2 text-xs text-slate-400"><Wallet className="h-4 w-4 text-amber-300" /> Estimated income</div>
-              <p className="mt-2 text-sm font-semibold leading-6 text-white">{cleanText(career.income || "") || "No reliable estimate was returned for this search."}</p>
+              <div className="flex items-center gap-2 text-xs text-slate-400">
+                <Wallet className="h-4 w-4 text-amber-300" /> Estimated income
+              </div>
+              <p className="mt-2 text-sm font-semibold leading-6 text-white">
+                {plain(career.income || "No reliable estimate was returned for this search.")}
+              </p>
             </div>
           </div>
         </div>
@@ -475,7 +527,9 @@ function CareerReader({ response }: { response: SearchResponse }) {
             <OpportunityGroup title="Other training and certifications" items={career.training} />
           </>
         ) : (
-          <p className="text-sm leading-7 text-slate-400">No verified programmes or opportunities were returned for this search. Check the source references and relevant training providers for new openings.</p>
+          <p className="text-sm leading-7 text-slate-400">
+            No verified programmes or opportunities were returned for this search. Check the source references and relevant training providers for new openings.
+          </p>
         )}
       </CareerSection>
 
@@ -485,12 +539,16 @@ function CareerReader({ response }: { response: SearchResponse }) {
 
       <CareerSection index="05" eyebrow="Make an informed choice" title="Benefits and challenges">
         <div className="grid gap-5 lg:grid-cols-2">
-          <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] p-4 sm:p-5">
-            <h4 className="mb-4 flex items-center gap-2 font-semibold text-emerald-200"><CheckCircle2 className="h-4 w-4" /> Potential benefits</h4>
+          <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] p-4 backdrop-blur-md sm:p-5">
+            <h4 className="mb-4 flex items-center gap-2 font-semibold text-emerald-200">
+              <CheckCircle2 className="h-4 w-4" /> Potential benefits
+            </h4>
             <NarrativeItems items={career.benefits} />
           </div>
-          <div className="rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-4 sm:p-5">
-            <h4 className="mb-4 flex items-center gap-2 font-semibold text-amber-100"><ShieldAlert className="h-4 w-4" /> Risks and challenges</h4>
+          <div className="rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-4 backdrop-blur-md sm:p-5">
+            <h4 className="mb-4 flex items-center gap-2 font-semibold text-amber-100">
+              <ShieldAlert className="h-4 w-4" /> Risks and challenges
+            </h4>
             <NarrativeItems items={career.risks} />
           </div>
         </div>
@@ -502,7 +560,9 @@ function CareerReader({ response }: { response: SearchResponse }) {
 
       <section className="career-float-in pt-7">
         <div className="mb-4 flex items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-sky-200"><BookOpen className="h-4 w-4" /></span>
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-sky-200">
+            <BookOpen className="h-4 w-4" />
+          </span>
           <div>
             <p className="text-[11px] font-semibold tracking-[0.12em] text-sky-300/80">Research trail</p>
             <h3 className="mt-1 text-lg font-semibold text-white">Sources and further reading</h3>
@@ -520,7 +580,7 @@ function CareerReader({ response }: { response: SearchResponse }) {
                 className="career-float-in group flex min-w-0 items-center gap-3 rounded-xl border border-slate-700 bg-slate-900/60 p-3 text-sm text-slate-200 backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-sky-300/45 hover:bg-slate-900/90"
               >
                 <MapPin className="h-4 w-4 shrink-0 text-sky-300" />
-                <span className="min-w-0 flex-1 truncate">{cleanText(source.title || "Research source")}</span>
+                <span className="min-w-0 flex-1 truncate">{plain(source.title || "Research source")}</span>
                 <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-sky-200" />
               </a>
             ))}
@@ -528,7 +588,9 @@ function CareerReader({ response }: { response: SearchResponse }) {
         ) : (
           <p className="text-sm text-slate-400">No source links were included in this response.</p>
         )}
-        <p className="mt-4 text-xs leading-6 text-slate-400">Use this guide to explore your options. Confirm admissions rules, professional licensing, income estimates and application deadlines directly with the relevant institution or regulator.</p>
+        <p className="mt-4 text-xs leading-6 text-slate-400">
+          Use this guide to explore your options. Confirm admissions rules, professional licensing, income estimates and application deadlines directly with the relevant institution or regulator.
+        </p>
       </section>
     </article>
   );
@@ -573,7 +635,8 @@ export default function CareerCenter() {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const tzCity = resolveLocationLabel();
-        setLocationOverride(`${tzCity} (${pos.coords.latitude.toFixed(1)}, ${pos.coords.longitude.toFixed(1)})`);
+        const coords = `${pos.coords.latitude.toFixed(1)}, ${pos.coords.longitude.toFixed(1)}`;
+        setLocationOverride(tzCity ? `${tzCity} (${coords})` : coords);
       },
       () => {},
       { timeout: 6000, maximumAge: 300000 }
@@ -607,7 +670,11 @@ export default function CareerCenter() {
       });
       if (researchError) {
         let message = researchError.message;
-        try { message = (await researchError.context?.json())?.error || message; } catch { /* keep original */ }
+        try {
+          message = (await researchError.context?.json())?.error || message;
+        } catch {
+          /* keep original */
+        }
         throw new Error(message);
       }
       if (data && (data as unknown as { error?: string }).error) {
@@ -633,7 +700,7 @@ export default function CareerCenter() {
     } catch (searchError) {
       const message = searchError instanceof Error ? searchError.message : "";
       setError(
-        cleanText(
+        plain(
           message.includes("Failed to send a request to the Edge Function")
             ? "Dipa could not reach the career research service. The workspace is ready, but the search connection needs to be available."
             : message || "Career research is unavailable right now. Please try again."
@@ -659,43 +726,51 @@ export default function CareerCenter() {
     }
   }
 
-  const hasResult = !!response;
-
   return (
     <UserLayout activeKey="career-center">
-      <section className="h-[calc(100dvh-150px)] min-h-[420px] overflow-hidden rounded-[22px] border border-slate-700 bg-[#081326] text-slate-100 shadow-[0_12px_40px_rgba(15,23,42,0.18)] md:-mx-8 md:-mt-4 md:-mb-8 md:h-[calc(100dvh-52px)] md:min-h-[500px] md:rounded-none md:border-r-0 md:border-b-0 md:border-l">
-        <div className="flex h-full min-h-0">
+      <section className="relative flex h-[calc(100dvh-56px)] md:h-[calc(100dvh-48px)] min-h-[500px] flex-col overflow-hidden rounded-[22px] border border-slate-700 bg-[#06112a] text-slate-100 shadow-[0_12px_40px_rgba(15,23,42,0.28)] md:-mx-8 md:-mt-4 md:-mb-8 md:rounded-none md:border-r-0 md:border-b-0 md:border-l">
+        <header className="relative z-20 flex h-[62px] shrink-0 items-center justify-between border-b border-slate-700/80 bg-[#07132d]/95 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((prev) => !prev)}
+              aria-expanded={!sidebarCollapsed}
+              title={sidebarCollapsed ? "Show search panel" : "Collapse search panel"}
+              aria-label={sidebarCollapsed ? "Show search panel" : "Collapse search panel"}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700/80 bg-slate-900/60 text-slate-300 transition hover:border-sky-400/50 hover:bg-slate-800 hover:text-white"
+            >
+              {sidebarCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+            </button>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-amber-300/70 bg-slate-950 text-xl font-bold text-amber-300">
+              A
+            </span>
+            <span className="text-lg font-extrabold tracking-wide text-white">ADESUA</span>
+            <span className="mx-1 h-7 w-px bg-slate-600" />
+            <span className="truncate text-sm text-slate-200 sm:text-base">Career Intelligence</span>
+          </div>
+          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-300">
+            <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,.9)]" /> ONLINE
+          </span>
+        </header>
+
+        <div className="relative z-10 flex min-h-0 flex-1">
           <aside
             aria-expanded={!sidebarCollapsed}
-            className={"flex shrink-0 flex-col overflow-hidden border-r border-slate-700/90 bg-[#0a1830] transition-[width] duration-300 ease-in-out " + (sidebarCollapsed ? "w-[58px]" : "w-[248px] sm:w-[270px]")}
+            className={
+              "flex shrink-0 flex-col overflow-hidden border-r border-slate-700/90 bg-[#0a1830] transition-[width] duration-300 ease-in-out " +
+              (sidebarCollapsed ? "w-[58px]" : "w-[248px] sm:w-[270px]")
+            }
           >
-            <div className={"flex h-[62px] shrink-0 items-center border-b border-slate-700/80 " + (sidebarCollapsed ? "justify-center px-1" : "justify-between px-4")}>
-              {!sidebarCollapsed && (
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sky-300/20 bg-sky-300/10 text-sky-200"><Search className="h-4 w-4" /></span>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-white">Search career</p>
-                    <p className="text-[10px] text-slate-400">Explore a profession</p>
-                  </div>
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={() => setSidebarCollapsed((prev) => !prev)}
-                aria-expanded={!sidebarCollapsed}
-                title={sidebarCollapsed ? "Show career search panel" : "Collapse career search panel"}
-                aria-label={sidebarCollapsed ? "Show career search panel" : "Collapse career search panel"}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-800 hover:text-white"
-              >
-                {sidebarCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-              </button>
-            </div>
-
             {!sidebarCollapsed ? (
               <>
                 <form onSubmit={(event) => searchCareer(event)} className="shrink-0 border-b border-slate-700/80 p-3">
                   <label htmlFor="career-search-input" className="sr-only">Search a career</label>
-                  <div className={"rounded-[13px] p-[1.5px] transition-all duration-300 " + (loading ? "career-search-aura-active shadow-[0_0_24px_rgba(56,189,248,0.28)]" : "career-search-aura")}>
+                  <div
+                    className={
+                      "rounded-[13px] p-[1.5px] transition-all duration-300 " +
+                      (loading ? "career-search-aura-active shadow-[0_0_24px_rgba(56,189,248,0.28)]" : "career-search-aura")
+                    }
+                  >
                     <div className="flex items-center gap-1 rounded-xl bg-slate-950/95 p-1.5 backdrop-blur-md">
                       <input
                         id="career-search-input"
@@ -706,44 +781,86 @@ export default function CareerCenter() {
                         disabled={loading}
                         className="h-9 min-w-0 flex-1 bg-transparent px-2 text-sm text-white outline-none placeholder:text-slate-500 disabled:opacity-60"
                       />
-                      <button type="submit" aria-label="Search career" disabled={loading || !query.trim()} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 to-violet-400 text-slate-950 shadow-[0_4px_14px_rgba(56,189,248,0.3)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40">
+                      <button
+                        type="submit"
+                        aria-label="Search career"
+                        disabled={loading || !query.trim()}
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 to-violet-400 text-slate-950 shadow-[0_4px_14px_rgba(56,189,248,0.3)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
                         {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUpRight className="h-4 w-4" />}
                       </button>
                     </div>
                   </div>
-                  <p className="mt-2 px-1 text-[10px] leading-4 text-slate-500">Search a role, trade, profession or field of work.</p>
+                  <p className="mt-2 px-1 text-[10px] leading-4 text-slate-500">
+                    Search a role, trade, profession or field of work.
+                  </p>
                 </form>
 
                 <div className="flex min-h-0 flex-1 flex-col">
                   <div className="flex items-center justify-between px-4 pb-2 pt-4">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-300"><History className="h-3.5 w-3.5 text-sky-300" /> Search history</div>
-                    {history.length > 0 && <button type="button" onClick={clearHistory} className="text-[10px] text-slate-500 hover:text-slate-200">Clear</button>}
+                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-300">
+                      <History className="h-3.5 w-3.5 text-sky-300" /> Search history
+                    </div>
+                    {history.length > 0 && (
+                      <button type="button" onClick={clearHistory} className="text-[10px] text-slate-500 hover:text-slate-200">
+                        Clear
+                      </button>
+                    )}
                   </div>
                   <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-                    {history.length ? history.map((entry) => (
-                      <button key={entry.query + entry.savedAt} type="button" onClick={() => openHistory(entry)} className={"group flex w-full items-start gap-2.5 rounded-lg px-2.5 py-3 text-left transition hover:bg-slate-800/80 " + (response && query.toLowerCase() === entry.query.toLowerCase() ? "bg-slate-800/80" : "")}>
-                        <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-slate-400 group-hover:text-sky-300" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-xs font-medium text-slate-200">{entry.query}</span>
-                          <span className="mt-1 block text-[10px] text-slate-500">{new Date(entry.savedAt).toLocaleDateString()}</span>
-                        </span>
-                      </button>
-                    )) : (
-                      <p className="px-3 py-4 text-xs leading-5 text-slate-500">Your searched careers will be saved here so you can return to them.</p>
+                    {history.length ? (
+                      history.map((entry) => (
+                        <button
+                          key={entry.query + entry.savedAt}
+                          type="button"
+                          onClick={() => openHistory(entry)}
+                          className={
+                            "group flex w-full items-start gap-2.5 rounded-lg px-2.5 py-3 text-left transition hover:bg-slate-800/80 " +
+                            (response && query.toLowerCase() === entry.query.toLowerCase() ? "bg-slate-800/80" : "")
+                          }
+                        >
+                          <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-slate-400 group-hover:text-sky-300" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-xs font-medium text-slate-200">{entry.query}</span>
+                            <span className="mt-1 block text-[10px] text-slate-500">{new Date(entry.savedAt).toLocaleDateString()}</span>
+                          </span>
+                        </button>
+                      ))
+                    ) : (
+                      <p className="px-3 py-4 text-xs leading-5 text-slate-500">
+                        Your searched careers will be saved here so you can return to them.
+                      </p>
                     )}
                   </div>
                   <div className="border-t border-slate-700/80 px-4 py-4">
                     <p className="text-xs font-medium text-sky-200">Discover. Explore.</p>
-                    <p className="mt-1 text-[11px] leading-5 text-slate-500">Plan your next step with a clearer view of the work, study and training ahead.</p>
+                    <p className="mt-1 text-[11px] leading-5 text-slate-500">
+                      Plan your next step with a clearer view of the work, study and training ahead.
+                    </p>
                   </div>
                 </div>
               </>
             ) : (
               <div className="flex flex-1 flex-col items-center gap-4 py-4">
-                <button type="button" onClick={() => setSidebarCollapsed(false)} title="Open career search" aria-label="Open career search" className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-400/10 text-sky-200 hover:bg-sky-400/20"><Search className="h-4 w-4" /></button>
+                <button
+                  type="button"
+                  onClick={() => setSidebarCollapsed(false)}
+                  title="Open career search"
+                  aria-label="Open career search"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-400/10 text-sky-200 hover:bg-sky-400/20"
+                >
+                  <Search className="h-4 w-4" />
+                </button>
                 <div className="h-px w-8 bg-slate-700" />
                 {history.slice(0, 7).map((entry, index) => (
-                  <button key={entry.query + entry.savedAt} type="button" onClick={() => openHistory(entry)} title={entry.query} aria-label={"Open " + entry.query} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-sky-200">
+                  <button
+                    key={entry.query + entry.savedAt}
+                    type="button"
+                    onClick={() => openHistory(entry)}
+                    title={entry.query}
+                    aria-label={"Open " + entry.query}
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-sky-200"
+                  >
                     <span className="text-[10px] font-semibold">{String(index + 1).padStart(2, "0")}</span>
                   </button>
                 ))}
@@ -751,50 +868,30 @@ export default function CareerCenter() {
             )}
           </aside>
 
-          <div className="flex min-w-0 flex-1 flex-col">
-            <header className="flex h-[62px] shrink-0 items-center justify-between border-b border-slate-700/80 bg-[#09152a] px-3 sm:px-5">
-              <div className="flex min-w-0 items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setSidebarCollapsed((prev) => !prev)}
-                  aria-expanded={!sidebarCollapsed}
-                  title={sidebarCollapsed ? "Show search panel" : "Hide search panel"}
-                  aria-label={sidebarCollapsed ? "Show search panel" : "Hide search panel"}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-800 hover:text-white"
-                >
-                  {sidebarCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-                </button>
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sky-300/20 bg-sky-300/10 text-sky-200"><BookOpen className="h-4 w-4" /></span>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-white">Career intelligence</p>
-                  <p className="hidden text-[10px] text-slate-500 sm:block">Adesua career discovery workspace</p>
-                </div>
-              </div>
-              {hasResult && <span className="hidden rounded-full border border-slate-700 px-3 py-1 text-[10px] text-slate-400 sm:inline-flex">Research saved in history</span>}
-            </header>
+          <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+              <div className={"career-grid-veil absolute inset-0 " + (response ? "opacity-45" : "opacity-95")} />
+              <div className={"career-aurora-a absolute -left-24 -top-24 h-[26rem] w-[26rem] rounded-full bg-violet-600/25 blur-[110px] " + (response ? "opacity-40" : "opacity-100")} />
+              <div className={"career-aurora-b absolute -right-28 top-1/4 h-[24rem] w-[24rem] rounded-full bg-cyan-500/20 blur-[115px] " + (response ? "opacity-35" : "opacity-100")} />
+              <div className={"career-aurora-c absolute bottom-[-8rem] left-1/3 h-[22rem] w-[28rem] rounded-full bg-amber-400/12 blur-[120px] " + (response ? "opacity-30" : "opacity-90")} />
+            </div>
+            <div className={"pointer-events-none absolute inset-0 " + (response ? "opacity-25" : "opacity-100")}>
+              <CareerFlowCanvas />
+            </div>
 
-            <div className={"relative min-h-0 flex-1 " + (response ? "overflow-y-auto overscroll-contain" : "overflow-y-hidden") + " px-4 py-6 sm:px-6 sm:py-8 lg:px-9"}>
-              {/* Flowing ambient aurora & grid behind the center workspace */}
-              <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-                <div className={"career-grid-veil absolute inset-0 " + (response ? "opacity-45" : "opacity-90")} />
-                <div className={"career-aurora-a absolute -left-24 -top-24 h-[24rem] w-[24rem] rounded-full bg-violet-600/20 blur-[110px] " + (response ? "opacity-40" : "opacity-100")} />
-                <div className={"career-aurora-b absolute -right-24 top-1/4 h-[22rem] w-[22rem] rounded-full bg-sky-500/20 blur-[115px] " + (response ? "opacity-35" : "opacity-100")} />
-                <div className={"career-aurora-c absolute bottom-[-7rem] left-1/3 h-[20rem] w-[24rem] rounded-full bg-amber-400/10 blur-[120px] " + (response ? "opacity-30" : "opacity-90")} />
-              </div>
-              <div className={"pointer-events-none absolute inset-0 " + (response ? "opacity-25" : "opacity-100")}>
-                <CenterFlowCanvas />
-              </div>
-
+            <div className={"relative z-10 min-h-0 flex-1 " + (response ? "overflow-y-auto overscroll-contain" : "overflow-y-hidden") + " px-4 py-6 sm:px-6 sm:py-8 lg:px-9"}>
               {error && (
-                <div role="alert" className="career-float-in relative z-10 mx-auto mb-5 flex max-w-4xl items-start gap-3 rounded-xl border border-rose-400/25 bg-rose-400/10 p-4 text-sm text-rose-100 backdrop-blur-md">
+                <div role="alert" className="career-float-in mx-auto mb-5 flex max-w-4xl items-start gap-3 rounded-xl border border-rose-400/25 bg-rose-400/10 p-4 text-sm text-rose-100 backdrop-blur-md">
                   <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
                   <p className="leading-6">{error}</p>
                 </div>
               )}
 
               {loading ? (
-                <div role="status" className="career-float-in relative z-10 mx-auto flex min-h-[420px] max-w-3xl flex-col items-center justify-center text-center">
-                  <span className="career-float-gentle career-ring-glow flex h-16 w-16 items-center justify-center rounded-2xl border border-sky-300/30 bg-sky-300/10 text-sky-200 backdrop-blur-md"><Loader2 className="h-7 w-7 animate-spin" /></span>
+                <div role="status" className="career-float-in mx-auto flex min-h-[420px] max-w-3xl flex-col items-center justify-center text-center">
+                  <span className="career-float-gentle career-ring-glow flex h-16 w-16 items-center justify-center rounded-2xl border border-sky-300/30 bg-sky-300/10 text-sky-200 backdrop-blur-md">
+                    <Loader2 className="h-7 w-7 animate-spin" />
+                  </span>
                   <h2 className="career-shimmer-text mt-6 text-xl font-semibold">Dipa is exploring this career</h2>
                   <div className="mt-3 flex items-center gap-1.5" aria-hidden="true">
                     <span className="career-orbit-dot h-2 w-2 rounded-full bg-violet-400" style={{ animationDelay: "0ms" }} />
@@ -811,15 +908,13 @@ export default function CareerCenter() {
                   </div>
                 </div>
               ) : response ? (
-                <div className="relative z-10">
-                  <CareerReader response={response} />
-                </div>
+                <CareerReader response={response} />
               ) : (
-                <div className="relative z-10 flex min-h-[430px] flex-col items-center justify-center px-2 text-center">
+                <div className="flex min-h-[430px] flex-col items-center justify-center px-2 text-center">
                   <div className="career-float-in career-float-gentle career-ring-glow relative flex h-20 w-20 items-center justify-center rounded-[26px] border border-sky-300/30 bg-gradient-to-br from-sky-400/15 via-indigo-500/10 to-violet-400/15 text-sky-200 backdrop-blur-md">
                     <BookOpen className="h-10 w-10" />
                     <span className="absolute -right-2 -top-2 h-3 w-3 animate-ping rounded-full bg-violet-400/75" />
-                    <span className="absolute -right-2 -top-2 h-3 w-3 rounded-full bg-violet-400/90 ring-4 ring-[#081326]" />
+                    <span className="absolute -right-2 -top-2 h-3 w-3 rounded-full bg-violet-400/90 ring-4 ring-[#06112a]" />
                   </div>
                   <button
                     type="button"
@@ -841,7 +936,8 @@ export default function CareerCenter() {
                         style={{ animationDelay: `${160 + idx * 80}ms` }}
                         className="career-word-rise career-shimmer-text"
                       >
-                        {word}{idx < arr.length - 1 ? "\u00A0" : ""}
+                        {word}
+                        {idx < arr.length - 1 ? "\u00A0" : ""}
                       </span>
                     ))}
                   </h1>
@@ -861,10 +957,6 @@ export default function CareerCenter() {
                 </div>
               )}
             </div>
-            <footer className="flex h-9 shrink-0 items-center justify-between border-t border-slate-700/80 bg-[#09152a] px-4 text-[10px] text-slate-500 sm:px-6">
-              <span className="inline-flex items-center gap-1.5"><Sparkles className="h-3 w-3 text-sky-300/70" /> Career guidance and research</span>
-              <span className="hidden sm:inline">Explore at your own pace</span>
-            </footer>
           </div>
         </div>
       </section>

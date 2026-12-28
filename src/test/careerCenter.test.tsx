@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import CareerCenter, { cleanText, getLocationGreeting, resolveLocationLabel } from "@/pages/dashboard/CareerCenter";
+import CareerCenter, { plain, getLocationGreeting, resolveLocationLabel } from "@/pages/dashboard/CareerCenter";
 import { supabase } from "@/integrations/supabase/client";
 import { legacySupabase } from "@/integrations/supabase/legacyClient";
 
@@ -32,11 +32,11 @@ vi.mock("@/lib/store", () => ({
 
 describe("CareerCenter helpers", () => {
   it("strips all markdown asterisks, bullets, headings, and emphasis noise", () => {
-    expect(cleanText("**Software *Engineering***")).toBe("Software Engineering");
-    expect(cleanText("* *Lead* backend architect*")).toBe("Lead backend architect");
-    expect(cleanText("• ### **Data** `Science` __track__")).toBe("Data Science track");
-    expect(cleanText("Salary: GHS 120,000* per year**")).toBe("Salary: GHS 120,000 per year");
-    expect(cleanText("- Build resilient APIs")).toBe("Build resilient APIs");
+    expect(plain("**Software *Engineering***")).toBe("Software Engineering");
+    expect(plain("* *Lead* backend architect*")).toBe("Lead backend architect");
+    expect(plain("• ### **Data** `Science` __track__")).toBe("Data Science track");
+    expect(plain("Salary: GHS 120,000* per year**")).toBe("Salary: GHS 120,000 per year");
+    expect(plain("- Build resilient APIs")).toBe("Build resilient APIs");
   });
 
   it("derives friendly location-based greetings from timezone and hour", () => {
@@ -63,7 +63,7 @@ describe("CareerCenter component", () => {
     vi.mocked(legacySupabase.functions.invoke).mockReset();
   });
 
-  it("invokes legacySupabase dipa-chat with x-adesua-user-token and renders zero asterisks", async () => {
+  it("invokes legacySupabase dipa-chat with x-adesua-user-token, collapses sidebar, and renders zero asterisks", async () => {
     vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
       data: { session: { access_token: "test-token" } },
       error: null,
@@ -118,6 +118,12 @@ describe("CareerCenter component", () => {
     expect(screen.getByText(/Good (morning|afternoon|evening), Ama/)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Your career discovery workspace/i })).toBeInTheDocument();
 
+    const collapseBtn = screen.getByRole("button", { name: "Collapse search panel" });
+    fireEvent.click(collapseBtn);
+    expect(screen.getByRole("button", { name: "Show search panel" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show search panel" }));
+    expect(screen.getByRole("button", { name: "Collapse search panel" })).toBeInTheDocument();
+
     fireEvent.change(screen.getByLabelText("Search a career"), {
       target: { value: "Software Engineering" },
     });
@@ -143,5 +149,49 @@ describe("CareerCenter component", () => {
     expect(screen.getByText("KNUST")).toBeInTheDocument();
     expect(screen.getByText("STEM Award")).toBeInTheDocument();
     expect(screen.getByText("Protect user privacy")).toBeInTheDocument();
+  });
+
+  it("handles empty sources array gracefully when served by Lovable AI fallback", async () => {
+    vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
+      data: { session: { access_token: "test-token" } },
+      error: null,
+    } as any);
+    vi.mocked(legacySupabase.functions.invoke).mockResolvedValueOnce({
+      data: {
+        result: {
+          title: "Renewable Energy Engineering",
+          overview: "Work on solar and grid modernization.",
+          roles: ["Solar Engineer"],
+          benefits: ["Growing green sector"],
+          duration: "4 years",
+          income: "Unavailable",
+          education: ["Electrical Engineering"],
+          jurisdiction: ["Verify with Energy Commission Ghana"],
+          institutions: [],
+          scholarships: [],
+          training: [],
+          risks: ["Field safety hazards"],
+          ethics: ["Environmental stewardship"],
+        },
+        sources: [],
+      },
+      error: null,
+    } as any);
+
+    render(
+      <MemoryRouter>
+        <CareerCenter />
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByLabelText("Search a career"), {
+      target: { value: "Renewable Energy" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Search career" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Renewable Energy Engineering" })).toBeInTheDocument();
+    });
+    expect(screen.getByText("No source links were included in this response.")).toBeInTheDocument();
   });
 });
