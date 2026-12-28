@@ -122,7 +122,7 @@ export function OutputPanel({ technologyId, result, isRunning, onClear, code, pr
               <Terminal className="h-6 w-6" />
             </div>
             <p className="font-semibold text-sm text-slate-300">Ready to execute code</p>
-            <p className="text-xs max-w-xs mt-1">Click the <strong className="text-purple-400">Run</strong> button to execute your code safely and view real outputs.</p>
+            <p className="text-xs max-w-xs mt-1">Run code to see the result here.</p>
           </div>
         ) : (
           <div className="space-y-4">
@@ -160,11 +160,6 @@ export function OutputPanel({ technologyId, result, isRunning, onClear, code, pr
         )}
       </div>
 
-      {/* Footer Branding Notice */}
-      <div className="border-t bg-slate-900 px-4 py-1.5 text-[10px] text-slate-400 flex items-center justify-between font-sans">
-        <span>Adesua Execution Sandbox</span>
-        <span className="font-semibold text-slate-300">Powered by Amineva Global</span>
-      </div>
     </div>
   );
 }
