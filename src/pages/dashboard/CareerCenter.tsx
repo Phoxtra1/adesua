@@ -581,7 +581,7 @@ export default function CareerCenter() {
 
   return (
     <UserLayout activeKey="career-center">
-      <section className="relative flex h-[calc(100dvh-64px)] min-h-[500px] flex-col overflow-hidden rounded-[22px] border border-slate-700 bg-[#06112a] text-slate-100 shadow-[0_12px_40px_rgba(15,23,42,0.28)] md:-mx-8 md:-mt-4 md:-mb-8 md:rounded-none md:border-r-0 md:border-b-0 md:border-l">
+      <section className="relative flex h-[calc(100dvh-56px)] md:h-[calc(100dvh-48px)] min-h-[500px] flex-col overflow-hidden rounded-[22px] border border-slate-700 bg-[#06112a] text-slate-100 shadow-[0_12px_40px_rgba(15,23,42,0.28)] md:-mx-8 md:-mt-4 md:-mb-8 md:rounded-none md:border-r-0 md:border-b-0 md:border-l">
         <header className="relative z-20 flex h-[62px] shrink-0 items-center justify-between border-b border-slate-700/80 bg-[#07132d]/95 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-amber-300/70 bg-slate-950 text-xl font-bold text-amber-300">A</span><span className="text-lg font-extrabold tracking-wide text-white">ADESUA</span><span className="mx-1 h-7 w-px bg-slate-600"/><span className="truncate text-sm text-slate-200 sm:text-base">Career Intelligence</span></div>
           <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-300"><span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,.9)]"/> ONLINE</span>
