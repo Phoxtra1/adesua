@@ -7,12 +7,29 @@ import { useApp } from "@/lib/store";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
-type Opportunity = { name: string; programme?: string; details?: string; deadline?: string; url?: string };
 type CareerResult = {
-  title: string; overview: string; roles: string[]; education: string[];
-  institutions: Opportunity[]; scholarships: Opportunity[]; training: Opportunity[];
-  funding?: Opportunity[]; freeTraining?: Opportunity[]; apprenticeships?: Opportunity[];
-  duration: string; income: string; benefits: string[]; jurisdiction: string[]; risks: string[]; ethics: string[];
+  title: string;
+  overview: string;
+  roles: string[];
+  education: string[];
+  institutions: Opportunity[];
+  scholarships: Opportunity[];
+  training: Opportunity[];
+  funding?: Opportunity[];
+  freeTraining?: Opportunity[];
+  apprenticeships?: Opportunity[];
+  duration: string;
+  income: string;
+  benefits: string[];
+  jurisdiction: string[];
+  risks: string[];
+  ethics: string[];
+};
+
+type SearchResponse = {
+  result: CareerResult;
+  sources: { uri: string; title?: string }[];
+  level?: string;
 };
 type SearchResponse = { result: CareerResult; sources: { uri: string; title?: string }[]; level?: string };
 

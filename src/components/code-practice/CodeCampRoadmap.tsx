@@ -1,3 +1,4 @@
+import { FormattedLessonText } from "./FormattedLessonText";
 import { useState } from "react";
 import { type Technology, type PracticeLesson } from "@/lib/codePracticeData";
 import { useCodePractice } from "@/lib/codePracticeStore";
@@ -138,9 +139,7 @@ export function CodeCampRoadmap({
               </div>
             </div>
 
-            <p className="text-sm text-slate-200 leading-relaxed max-w-2xl">
-              {technology.description}
-            </p>
+            <FormattedLessonText className="text-sm text-slate-200 leading-relaxed max-w-2xl">{technology.description}</FormattedLessonText>
 
             {/* Overall Progress Bar */}
             <div className="bg-slate-900/60 p-4 rounded-2xl border border-white/10 backdrop-blur-md space-y-2 max-w-xl">
@@ -369,9 +368,7 @@ export function CodeCampRoadmap({
                     </div>
 
                     <h3 className="font-bold text-sm text-slate-900">{lesson.lessonTitle}</h3>
-                    <p className="text-xs text-slate-600 leading-relaxed max-w-2xl">
-                      {lesson.description}
-                    </p>
+                    <FormattedLessonText className="text-xs text-slate-600 leading-relaxed max-w-2xl">{lesson.description}</FormattedLessonText>
                   </div>
                 </div>
 

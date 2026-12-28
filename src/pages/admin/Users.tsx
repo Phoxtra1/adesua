@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LearnerThread } from "@/components/admin/LearnerThread";
 import type { User } from "@/lib/types";
 import { useApp } from "@/lib/store";
@@ -56,53 +56,96 @@ export default function AdminUsers() {
   const sendMessage = useApp((s) => s.sendMessage);
   const refreshAdmin = useApp((s) => s.refreshAdmin);
   const [queueState, setQueueState] = useState<"loading" | "ready" | "unavailable">("loading");
+  const queueLoadRef = useRef<Promise<boolean> | null>(null);
+  const queuedReloadRef = useRef(false);
+  const mountedRef = useRef(false);
+  const refreshTimerRef = useRef<number | null>(null);
+
+  // Coalesce simultaneous initial/auth/realtime refreshes. If an event arrives
+  // while a request is running, schedule one follow-up rather than starting a
+  // second request that competes to replace the visible queue.
   const loadQueue = useCallback(async () => {
-    setQueueState("loading");
+    if (queueLoadRef.current) {
+      queuedReloadRef.current = true;
+      return queueLoadRef.current;
+    }
+
+    // A background reload keeps the visible list in place instead of
+    // flipping the page back to its loading state.
+    setQueueState((state) => (state === "ready" ? state : "loading"));
+    const request = (async () => {
+      try {
+        await refreshAdmin();
+        setQueueState("ready");
+        return true;
+      } catch {
+        // A failed background reload must not hide a list that already loaded.
+        setQueueState((state) => (state === "ready" ? state : "unavailable"));
+        return false;
+      }
+    })();
+    queueLoadRef.current = request;
+
     try {
-      await refreshAdmin();
-      setQueueState("ready");
-      return true;
-    } catch {
-      setQueueState("unavailable");
-      return false;
+      return await request;
+    } finally {
+      if (queueLoadRef.current === request) queueLoadRef.current = null;
+      if (queuedReloadRef.current && mountedRef.current) {
+        queuedReloadRef.current = false;
+        window.setTimeout(() => {
+          if (mountedRef.current) void loadQueue();
+        }, 150);
+      }
     }
   }, [refreshAdmin]);
 
+  // Supabase auth and realtime can emit several events for one logical action.
+  // Debounce those signals into a single queue refresh.
+  const scheduleQueueRefresh = useCallback(() => {
+    if (refreshTimerRef.current !== null) {
+      window.clearTimeout(refreshTimerRef.current);
+    }
+    refreshTimerRef.current = window.setTimeout(() => {
+      refreshTimerRef.current = null;
+      void loadQueue();
+    }, 180);
+  }, [loadQueue]);
+
   useEffect(() => {
+    mountedRef.current = true;
     void loadQueue();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
-      // Run outside the auth callback so session validation cannot deadlock.
-      queueMicrotask(() => { void loadQueue(); });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      // Token renewals and the initial event are not a change of access; reloading
+      // on them made the page refresh repeatedly.
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT") scheduleQueueRefresh();
     });
 
-    const onLocalEvent = () => {
-      void loadQueue();
-    };
+    const onLocalEvent = () => scheduleQueueRefresh();
     window.addEventListener("adesua:user-registered", onLocalEvent);
-    window.addEventListener("adesua:status-change", onLocalEvent);
-    window.addEventListener("storage", onLocalEvent);
     window.addEventListener("adesua:admin-session", onLocalEvent);
 
     const channel = supabase
       .channel("admin-user-approval-queue")
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "profiles" },
-        () => {
-          void loadQueue();
-        },
+        { event: "INSERT", schema: "public", table: "profiles" },
+        scheduleQueueRefresh,
       )
       .subscribe();
 
     return () => {
+      mountedRef.current = false;
+      if (refreshTimerRef.current !== null) {
+        window.clearTimeout(refreshTimerRef.current);
+        refreshTimerRef.current = null;
+      }
       window.removeEventListener("adesua:user-registered", onLocalEvent);
-      window.removeEventListener("adesua:status-change", onLocalEvent);
-      window.removeEventListener("storage", onLocalEvent);
-      window.removeEventListener("adesua:admin-session", onLocalEvent);
+        window.removeEventListener("adesua:admin-session", onLocalEvent);
       subscription.unsubscribe();
       void supabase.removeChannel(channel);
     };
-  }, [loadQueue]);
+  }, [loadQueue, scheduleQueueRefresh]);
 
   const [q, setQ] = useState("");
   const [showFilters, setShowFilters] = useState(false);

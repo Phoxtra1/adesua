@@ -1,4 +1,5 @@
 import { CODE_PRACTICE_CATALOG, type Technology } from "@/lib/codePracticeData";
+import { FormattedLessonText } from "./FormattedLessonText";
 import { useCodePractice } from "@/lib/codePracticeStore";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -64,9 +65,7 @@ export function LanguageSelector({ onSelectTechnology }: LanguageSelectorProps) 
           <h3 className="font-serif text-lg font-bold text-slate-900 group-hover:text-[#5B3E96] transition-colors">
             {tech.name}
           </h3>
-          <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed line-clamp-2">
-            {tech.description}
-          </p>
+          <FormattedLessonText className="mt-1.5 text-xs text-muted-foreground leading-relaxed line-clamp-2">{tech.description}</FormattedLessonText>
         </div>
 
         <div className="mt-5 space-y-3 pt-2 border-t border-slate-100">

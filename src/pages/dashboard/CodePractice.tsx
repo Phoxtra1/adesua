@@ -6,6 +6,10 @@ import { CODE_PRACTICE_CATALOG, type Technology, type PracticeLesson } from "@/l
 import { useCodePractice } from "@/lib/codePracticeStore";
 import { LanguageSelector } from "@/components/code-practice/LanguageSelector";
 import { CodeCampRoadmap } from "@/components/code-practice/CodeCampRoadmap";
+import { CodeEditor } from "@/components/code-practice/CodeEditor";
+import { OutputPanel } from "@/components/code-practice/OutputPanel";
+import { FormattedLessonText } from "@/components/code-practice/FormattedLessonText";
+import { executeCode, type ExecutionResult } from "@/lib/codeExecutionEngine";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -30,8 +34,28 @@ import {
   ExternalLink,
   ChevronRight,
   ShieldCheck,
+  Play,
+  RotateCcw,
 } from "lucide-react";
 import { toast } from "sonner";
+
+function getEditorSource(technologyId: string, source: string): string {
+  if (technologyId === "css") {
+    const styleBlock = source.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
+    return styleBlock?.[1]?.trim() || source.trim();
+  }
+  return source;
+}
+
+function getCssPreviewHtml(source: string): string {
+  const withoutStyle = source.replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "");
+  const body = withoutStyle.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  if (body?.[1]) return body[1].trim();
+  return withoutStyle
+    .replace(/<!doctype[^>]*>/gi, "")
+    .replace(/<\/?(?:html|head|body)[^>]*>/gi, "")
+    .trim();
+}
 
 export default function CodePracticePage() {
   const navigate = useNavigate();
@@ -40,13 +64,18 @@ export default function CodePracticePage() {
 
   const activeTechId = useCodePractice((s) => s.activeTechId);
   const activeLessonId = useCodePractice((s) => s.activeLessonId);
+  const userCode = useCodePractice((s) => s.userCode);
+  const saveLessonCode = useCodePractice((s) => s.setCode);
+  const resetLessonCode = useCodePractice((s) => s.resetCode);
   const setActiveTech = useCodePractice((s) => s.setActiveTech);
   const setActiveLesson = useCodePractice((s) => s.setActiveLesson);
 
   const [viewMode, setViewMode] = useState<"catalog" | "roadmap" | "study">("catalog");
   const [copiedCode, setCopiedCode] = useState(false);
   const [lessonSearchQuery, setLessonSearchQuery] = useState("");
-  const [activeTab, setActiveTab] = useState<"theory" | "blueprint" | "applications" | "pitfalls">("theory");
+  const [activeTab, setActiveTab] = useState<"theory" | "blueprint" | "applications" | "pitfalls" | "terminal">("theory");
+  const [executionResult, setExecutionResult] = useState<ExecutionResult | null>(null);
+  const [isExecuting, setIsExecuting] = useState(false);
 
   // Sync route params if present
   useEffect(() => {
@@ -80,6 +109,37 @@ export default function CodePracticePage() {
         l.steps.title.toLowerCase().includes(q)
     );
   }, [currentTech.lessons, lessonSearchQuery]);
+
+  const starterCode = useMemo(
+    () => getEditorSource(currentTech.id, currentLesson.steps.starterCode || currentLesson.steps.codeExample),
+    [currentTech.id, currentLesson]
+  );
+  const currentCode = getEditorSource(currentTech.id, userCode[currentLesson.id] ?? starterCode);
+
+  useEffect(() => {
+    setExecutionResult(null);
+    setIsExecuting(false);
+  }, [currentTech.id, currentLesson.id]);
+
+  const handleRunPracticeCode = async () => {
+    if (isExecuting) return;
+    setIsExecuting(true);
+    setExecutionResult(null);
+    try {
+      const output = await executeCode(currentTech.id, currentCode);
+      setExecutionResult(output);
+    } catch (error) {
+      setExecutionResult({
+        success: false,
+        stdout: "",
+        stderr: error instanceof Error ? error.message : "The code could not be executed.",
+        executionTimeMs: 0,
+        errorHint: "Check the code and try again. Make sure the selected language matches the sample.",
+      });
+    } finally {
+      setIsExecuting(false);
+    }
+  };
 
   const currentIndex = currentTech.lessons.findIndex((l) => l.id === currentLesson.id);
   const prevLesson = currentIndex > 0 ? currentTech.lessons[currentIndex - 1] : null;
@@ -122,28 +182,6 @@ export default function CodePracticePage() {
     <UserLayout activeKey="code-practice">
       {viewMode === "catalog" ? (
         <div className="space-y-6">
-          <div className="rounded-3xl border border-purple-200/70 bg-gradient-to-r from-purple-900/10 via-[#5B3E96]/10 to-teal-900/10 p-6 md:p-8">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="space-y-2 max-w-2xl">
-                <div className="flex items-center gap-2">
-                  <Badge className="bg-[#5B3E96] text-white border-0 text-[10px] font-bold">
-                    ✨ ICT MASTERCLASS
-                  </Badge>
-                  <span className="text-xs font-semibold text-slate-500">
-                    Software Engineering & Language Knowledge Base
-                  </span>
-                </div>
-                <h1 className="text-2xl sm:text-3xl font-bold font-serif text-slate-900">
-                  Programming Languages & Code Architecture
-                </h1>
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  Deep theoretical foundations, memory models, runtime architectures, syntax blueprints, and enterprise patterns across every language.
-                </p>
-              </div>
-
-            </div>
-          </div>
-
           <LanguageSelector
             onSelectTechnology={(techId) => {
               setActiveTech(techId);
@@ -252,9 +290,7 @@ export default function CodePracticePage() {
                         <div className="text-xs font-bold text-slate-900 line-clamp-1">
                           {l.lessonTitle}
                         </div>
-                        <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
-                          {l.description}
-                        </p>
+                        <FormattedLessonText className="mt-0.5 text-[11px] text-slate-500 line-clamp-2">{l.description}</FormattedLessonText>
                       </button>
                     );
                   })}
@@ -281,9 +317,7 @@ export default function CodePracticePage() {
                     <span className="font-semibold text-slate-200">{currentTech.badge}</span>
                   </div>
                 </div>
-                <p className="text-[11px] text-slate-300 leading-relaxed">
-                  {currentTech.description}
-                </p>
+                <FormattedLessonText className="text-[11px] text-slate-300 leading-relaxed">{currentTech.description}</FormattedLessonText>
               </div>
             </div>
 
@@ -302,9 +336,7 @@ export default function CodePracticePage() {
                 <h2 className="text-xl sm:text-2xl font-bold font-serif text-slate-900">
                   {currentLesson.steps.title || currentLesson.lessonTitle}
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  {currentLesson.description}
-                </p>
+                <FormattedLessonText className="text-xs sm:text-sm text-slate-600 leading-relaxed">{currentLesson.description}</FormattedLessonText>
 
                 {/* Section Content Tabs */}
                 <div className="flex border-t pt-3 gap-2 overflow-x-auto">
@@ -348,6 +380,16 @@ export default function CodePracticePage() {
                   >
                     <AlertTriangle className="h-3.5 w-3.5" /> 4. Best Practices & Pitfalls
                   </button>
+                  <button
+                    onClick={() => setActiveTab("terminal")}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                      activeTab === "terminal"
+                        ? "bg-[#5B3E96] text-white shadow-xs"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    }`}
+                  >
+                    <Terminal className="h-3.5 w-3.5" /> 5. Practice Terminal
+                  </button>
                 </div>
               </div>
 
@@ -362,7 +404,7 @@ export default function CodePracticePage() {
                   </div>
 
                   <div className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line space-y-3">
-                    <p>{currentLesson.steps.learnText}</p>
+                    <FormattedLessonText className="space-y-2">{currentLesson.steps.learnText}</FormattedLessonText>
                   </div>
 
                   {/* Deep architectural callout */}
@@ -370,9 +412,9 @@ export default function CodePracticePage() {
                     <h4 className="text-xs font-bold text-[#5B3E96] flex items-center gap-1.5">
                       <Sparkles className="h-3.5 w-3.5" /> Key Architectural Principles
                     </h4>
-                    <div className="text-xs text-slate-700 leading-relaxed whitespace-pre-line">
+                    <FormattedLessonText className="text-xs text-slate-700 leading-relaxed space-y-1.5">
                       {currentLesson.steps.understandText}
-                    </div>
+                    </FormattedLessonText>
                   </div>
                 </div>
               )}
@@ -411,9 +453,9 @@ export default function CodePracticePage() {
 
                   <div className="rounded-xl bg-slate-50 border p-4 space-y-2">
                     <h4 className="text-xs font-bold text-slate-900">Structural Breakdown:</h4>
-                    <div className="text-xs text-slate-600 leading-relaxed whitespace-pre-line">
+                    <FormattedLessonText className="text-xs text-slate-600 leading-relaxed space-y-1.5">
                       {currentLesson.steps.understandText}
-                    </div>
+                    </FormattedLessonText>
                   </div>
                 </div>
               )}
@@ -486,31 +528,80 @@ export default function CodePracticePage() {
                 </div>
               )}
 
-              {/* ------------------------------------------------------------- */}
-              {/* PROMINENT ADESUA PRACTICAL STUDIO REDIRECTION PROMPT (NO TERMINAL) */}
-              {/* ------------------------------------------------------------- */}
-              <div className="rounded-2xl border-2 border-[#5B3E96]/30 bg-gradient-to-r from-purple-900/10 via-[#5B3E96]/15 to-teal-900/10 p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-5">
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#5B3E96] text-white shadow-xs">
-                      <Terminal className="h-4 w-4" />
-                    </span>
-                    <h4 className="font-serif font-bold text-slate-900 text-base">
-                      Practice challenge
-                    </h4>
-                    <Badge className="bg-purple-100 text-[#5B3E96] border-purple-200 text-[10px] font-bold">
-                      CHALLENGE
-                    </Badge>
+              {activeTab === "terminal" && (
+                <div className="rounded-2xl border bg-card p-3 shadow-xs sm:p-4 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-emerald-400">
+                        <Terminal className="h-4 w-4" />
+                      </span>
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900">Practice terminal</h3>
+                        <p className="text-xs text-muted-foreground">{currentTech.name} · {currentLesson.lessonTitle}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className="text-[10px]">{currentTech.name}</Badge>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-xs"
+                        onClick={() => {
+                          resetLessonCode(currentLesson.id, starterCode);
+                          setExecutionResult(null);
+                        }}
+                      >
+                        <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Reset sample
+                      </Button>
+                      <Button
+                        size="sm"
+                        className="h-8 bg-emerald-600 text-white hover:bg-emerald-700 text-xs"
+                        onClick={handleRunPracticeCode}
+                        disabled={isExecuting || !currentCode.trim()}
+                      >
+                        {isExecuting ? (
+                          <><span className="mr-1.5 h-3 w-3 animate-spin rounded-full border-2 border-white/40 border-t-white" /> Running</>
+                        ) : (
+                          <><Play className="mr-1.5 h-3.5 w-3.5 fill-current" /> Run code</>
+                        )}
+                      </Button>
+                    </div>
                   </div>
-                  <p className="text-xs text-slate-600 max-w-xl leading-relaxed">
-                    Use the challenge objective below to practise this lesson.
-                  </p>
-                  <div className="text-xs font-semibold text-slate-700 bg-white/70 rounded-lg p-2.5 border border-purple-200/50">
-                    <strong>Challenge Objective:</strong> {currentLesson.steps.challengeInstruction}
+
+                  <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs leading-5 text-sky-900">
+                    The lesson example is loaded. Change the code, run it, and compare your result with the example.
+                  </div>
+
+                  <div className="grid min-h-[560px] grid-cols-1 gap-4 xl:grid-cols-2">
+                    <div className="h-[560px] min-w-0">
+                      <CodeEditor
+                        key={currentTech.id + "-" + currentLesson.id}
+                        code={currentCode}
+                        language={currentTech.name}
+                        onChange={(nextCode) => {
+                          saveLessonCode(currentLesson.id, nextCode);
+                          setExecutionResult(null);
+                        }}
+                        onReset={() => {
+                          resetLessonCode(currentLesson.id, starterCode);
+                          setExecutionResult(null);
+                        }}
+                      />
+                    </div>
+                    <div className="h-[560px] min-w-0">
+                      <OutputPanel
+                        key={currentTech.id + "-" + currentLesson.id + "-output"}
+                        technologyId={currentTech.id}
+                        result={executionResult}
+                        isRunning={isExecuting}
+                        onClear={() => setExecutionResult(null)}
+                        code={currentCode}
+                        previewHtml={currentTech.id === "css" ? getCssPreviewHtml(currentLesson.steps.starterCode) : undefined}
+                      />
+                    </div>
                   </div>
                 </div>
-
-              </div>
+              )}
 
               {/* Bottom Pagination & Navigation */}
               <div className="flex items-center justify-between gap-3 pt-2">

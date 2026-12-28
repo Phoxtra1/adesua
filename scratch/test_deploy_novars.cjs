@@ -86,7 +86,8 @@ async function main() {
   }
 
   // 2. Set actual real variables
-  const paystackSecret = process.env.PAYSTACK_SECRET_KEY || 'sk_test_614b136ea58619623e1f0e4b2d56a2ee1b753fa9';
+  const paystackSecret = process.env.PAYSTACK_SECRET_KEY || '';
+  if (!paystackSecret) throw new Error('Set PAYSTACK_SECRET_KEY in an untracked local environment before running this diagnostic.');
   console.log("Adding valid PAYSTACK_SECRET_KEY variable...");
   await apiRequest('POST', `/functions/${FUNCTION_ID}/variables`, {
     key: 'PAYSTACK_SECRET_KEY',

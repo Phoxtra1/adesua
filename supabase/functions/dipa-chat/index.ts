@@ -55,7 +55,12 @@ function parseCareerJson(raw: string): Record<string, unknown> | null {
 const MODEL = "google/gemini-3.8-flash";
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response("ok", {
+    headers: {
+      ...corsHeaders,
+      "Access-Control-Allow-Headers": `${corsHeaders["Access-Control-Allow-Headers"] || "authorization, x-client-info, apikey, content-type"}, x-adesua-user-token`,
+    },
+  });
 
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), {
@@ -71,8 +76,6 @@ Deno.serve(async (req) => {
     const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const geminiKey = Deno.env.get("GEMINI_API_KEY");
     const lovableKey = Deno.env.get("LOVABLE_API_KEY");
-    const apiKey = geminiKey || lovableKey;
-    if (!apiKey) return json({ error: "AI is not configured" }, 500);
 
     const caller = createClient(url, anon, {
       global: { headers: { Authorization: authHeader } },
@@ -96,6 +99,9 @@ Deno.serve(async (req) => {
     const threadId: string = typeof body.thread_id === "string" ? body.thread_id : crypto.randomUUID();
     const bookId: string | null = typeof body.book_id === "string" ? body.book_id : null;
     const mode: string = typeof body.mode === "string" ? body.mode : "general";
+    if (mode !== "career_center_search" && !geminiKey && !lovableKey) {
+      return json({ error: "AI is not configured" }, 500);
+    }
     const customContent: string | null = typeof body.custom_content === "string" ? body.custom_content : null;
     const lessonTitle: string | null = typeof body.lesson_title === "string" ? body.lesson_title : null;
     const lessonBody: string | null = typeof body.lesson_body === "string" ? body.lesson_body : null;

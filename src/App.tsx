@@ -99,6 +99,7 @@ class SafeMount extends Component<{ children: ReactNode }, { failed: boolean }> 
 function RequireUser({ children }: { children: ReactElement }) {
   const ready = useApp((s) => s.ready);
   const currentUserId = useApp((s) => s.currentUserId);
+  const currentUser = useApp((s) => s.currentUser());
   const [profileCheck, setProfileCheck] = useState<{ id: string; profile: any } | null>(null);
 
   useEffect(() => {
@@ -106,15 +107,30 @@ function RequireUser({ children }: { children: ReactElement }) {
       setProfileCheck(null);
       return;
     }
+    // The cloud-accounts login response is authoritative for this session.
+    // Do not block approved learners on a legacy Appwrite profile lookup.
+    if (currentUser?.id === currentUserId && isAccountApproved(currentUser.status)) {
+      setProfileCheck({ id: currentUserId, profile: {
+        id: currentUserId,
+        account_type: currentUser.accountType,
+        status: currentUser.status,
+      } });
+      return;
+    }
+
     let cancelled = false;
     setProfileCheck(null);
-    void appwrite.getDocument("profiles", currentUserId).then((profile) => {
-      if (!cancelled) setProfileCheck({ id: currentUserId, profile });
-    }).catch(() => {
-      if (!cancelled) setProfileCheck({ id: currentUserId, profile: null });
-    });
+    const timeout = new Promise<never>((_, reject) =>
+      window.setTimeout(() => reject(new Error("Profile verification timed out")), 6000)
+    );
+    void Promise.race([appwrite.getDocument("profiles", currentUserId), timeout])
+      .then((profile) => {
+        if (!cancelled) setProfileCheck({ id: currentUserId, profile });
+      }).catch(() => {
+        if (!cancelled) setProfileCheck({ id: currentUserId, profile: null });
+      });
     return () => { cancelled = true; };
-  }, [currentUserId]);
+  }, [currentUserId, currentUser?.id, currentUser?.status, currentUser?.accountType]);
 
   if (!ready) {
     return (
@@ -167,15 +183,19 @@ function ApprovalRedirect() {
   const navigate = useNavigate();
   const location = useLocation();
   const currentUserId = useApp((s) => s.currentUserId);
+  const currentUser = useApp((s) => s.currentUser());
 
   useEffect(() => {
     if (!currentUserId) return;
+    // The login response already carries the verified approval state.
+    if (currentUser?.id === currentUserId && isAccountApproved(currentUser.status)) return;
     const path = location.pathname;
     const exempt = ["/pending", "/login", "/register", "/reset-pin", "/demo"];
     if (exempt.includes(path) || path.startsWith("/admin")) return;
     let cancelled = false;
     void (async () => {
-      const doc: any = await appwrite.getDocument("profiles", currentUserId).catch(() => null);
+      const timeout = new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 6000));
+      const doc: any = await Promise.race([appwrite.getDocument("profiles", currentUserId).catch(() => null), timeout]);
       if (cancelled) return;
       if (!doc) {
         navigate("/pending", { replace: true });
@@ -188,7 +208,7 @@ function ApprovalRedirect() {
       }
     })();
     return () => { cancelled = true; };
-  }, [currentUserId, location.pathname, navigate]);
+  }, [currentUserId, currentUser?.id, currentUser?.status, location.pathname, navigate]);
 
   return null;
 }

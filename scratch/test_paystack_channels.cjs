@@ -1,6 +1,7 @@
 const https = require('https');
 
-const key = 'sk_test_614b136ea58619623e1f0e4b2d56a2ee1b753fa9';
+const key = process.env.PAYSTACK_SECRET_KEY || '';
+if (!key) throw new Error('Set PAYSTACK_SECRET_KEY in an untracked local environment before running this diagnostic.');
 
 async function testInit(channels) {
   return new Promise((resolve) => {

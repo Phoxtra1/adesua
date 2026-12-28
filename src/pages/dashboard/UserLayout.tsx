@@ -304,26 +304,26 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
       </aside>
 
       {/* Header Mobile Bar */}
-      <div className="fixed top-0 left-0 right-0 z-40 flex items-center justify-between border-b bg-card px-4 py-3 md:hidden">
+      <div className="fixed top-0 left-0 right-0 z-40 flex h-12 items-center justify-between border-b bg-card px-4 md:hidden">
         <Logo />
         <div className="flex items-center gap-1.5">
-          <Button variant="ghost" size="icon" onClick={toggleTheme} title={isDark ? "Use light learner theme" : "Use dark learner theme"}>
-            {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={toggleTheme} title={isDark ? "Use light learner theme" : "Use dark learner theme"}>
+            {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
           <Button
             variant="ghost"
             size="icon"
             title="Lock Screen Locker"
             onClick={lockScreen}
-            className="h-9 w-9 text-amber-600 hover:bg-amber-50"
+            className="h-8 w-8 text-amber-600 hover:bg-amber-50"
           >
             <Lock className="h-4 w-4" />
           </Button>
 
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon">
-                <Menu className="h-5 w-5" />
+              <Button variant="ghost" size="icon" className="h-8 w-8">
+                <Menu className="h-4 w-4" />
               </Button>
             </SheetTrigger>
             <SheetContent side="left" className="w-72 p-4 flex flex-col">
@@ -352,27 +352,27 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
 
       {/* Main Content View with Desktop Top Bar shifted to Right */}
       <main
-        className={`flex-1 p-5 pt-20 md:pt-6 md:p-8 overflow-y-auto min-h-screen transition-all duration-300 ${
+        className={`flex-1 p-5 pt-14 md:px-8 md:pt-2 md:pb-8 overflow-y-auto min-h-screen transition-all duration-300 ${
           collapsed ? "md:ml-20" : "md:ml-64"
         }`}
       >
         {/* Desktop Top Right Menu Bar */}
-        <header className="hidden md:flex items-center justify-between mb-6 pb-4 border-b border-border">
+        <header className="hidden md:flex h-11 items-center justify-between mb-3 border-b border-border">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-[#5B3E96] dark:text-purple-400">
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-[#5B3E96]/80 dark:text-purple-400/80">
               Adesua Career Development Portal
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
-            <Button variant="outline" size="icon" onClick={toggleTheme} title={isDark ? "Use light learner theme" : "Use dark learner theme"} className="h-9 w-9">
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="icon" onClick={toggleTheme} title={isDark ? "Use light learner theme" : "Use dark learner theme"} className="h-8 w-8">
               {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
             <Button
               variant="outline"
               size="sm"
               onClick={() => setFeedbackOpen(true)}
-              className="h-9 text-xs font-semibold text-[#5B3E96] dark:text-purple-300 border-purple-200 dark:border-purple-800 hover:bg-purple-50 dark:hover:bg-purple-950/50 flex items-center gap-1.5 shadow-sm"
+              className="h-8 px-2.5 text-[11px] font-semibold text-[#5B3E96] dark:text-purple-300 border-purple-200 dark:border-purple-800 hover:bg-purple-50 dark:hover:bg-purple-950/50 flex items-center gap-1.5 shadow-sm"
             >
               <MessageSquare className="h-3.5 w-3.5" />
               Feedback
@@ -387,7 +387,7 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
               size="sm"
               onClick={lockScreen}
               title="Lock Screen Locker"
-              className="h-9 text-xs font-semibold text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800 hover:bg-amber-50 dark:hover:bg-amber-950/50 flex items-center gap-1.5 shadow-sm"
+              className="h-8 px-2.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800 hover:bg-amber-50 dark:hover:bg-amber-950/50 flex items-center gap-1.5 shadow-sm"
             >
               <Lock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
               Lock
@@ -397,13 +397,13 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
             <div
               onClick={() => fileInputRef.current?.click()}
               title="Click to Upload Profile Picture from device"
-              className="flex items-center gap-2 cursor-pointer border border-border pl-1.5 pr-3 py-1 rounded-full hover:border-[#5B3E96] hover:bg-muted/50 transition-all shadow-xs group shrink-0"
+              className="flex items-center gap-1.5 cursor-pointer border border-border pl-1 pr-2.5 py-0.5 rounded-full hover:border-[#5B3E96] hover:bg-muted/50 transition-all shadow-xs group shrink-0"
             >
               <div className="relative shrink-0 flex items-center justify-center">
                 {user?.photo || getPersistentUserPhoto(user?.id, user?.adesuaId, user?.email) ? (
-                  <img src={user?.photo || getPersistentUserPhoto(user?.id, user?.adesuaId, user?.email)} alt={user.name || "Profile"} className="h-7 w-7 rounded-full object-cover object-center aspect-square shrink-0 border border-purple-200" />
+                  <img src={user?.photo || getPersistentUserPhoto(user?.id, user?.adesuaId, user?.email)} alt={user.name || "Profile"} className="h-6 w-6 rounded-full object-cover object-center aspect-square shrink-0 border border-purple-200" />
                 ) : (
-                  <div className="h-7 w-7 rounded-full bg-[#5B3E96] text-white flex items-center justify-center font-bold text-xs shadow-xs aspect-square shrink-0">
+                  <div className="h-6 w-6 rounded-full bg-[#5B3E96] text-white flex items-center justify-center font-bold text-[11px] shadow-xs aspect-square shrink-0">
                     {user?.name ? user.name.charAt(0).toUpperCase() : "A"}
                   </div>
                 )}
@@ -411,7 +411,7 @@ export function UserLayout({ children, activeKey }: { children: React.ReactNode;
                   <Camera className="h-2 w-2" />
                 </div>
               </div>
-              <span className="text-xs font-bold text-foreground max-w-[110px] truncate">{user?.name?.split(" ")[0] || "Profile"}</span>
+              <span className="text-[11px] font-semibold text-foreground max-w-[100px] truncate">{user?.name?.split(" ")[0] || "Profile"}</span>
             </div>
           </div>
         </header>

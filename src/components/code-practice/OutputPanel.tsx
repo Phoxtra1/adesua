@@ -10,9 +10,10 @@ interface OutputPanelProps {
   isRunning: boolean;
   onClear: () => void;
   code: string;
+  previewHtml?: string;
 }
 
-export function OutputPanel({ technologyId, result, isRunning, onClear, code }: OutputPanelProps) {
+export function OutputPanel({ technologyId, result, isRunning, onClear, code, previewHtml }: OutputPanelProps) {
   const isWebDev = technologyId === "html" || technologyId === "css";
   const [tab, setTab] = useState<"preview" | "console">(isWebDev ? "preview" : "console");
   const [iframeKey, setIframeKey] = useState(0);
@@ -26,7 +27,7 @@ export function OutputPanel({ technologyId, result, isRunning, onClear, code }: 
 
   const webDoc = isWebDev
     ? generateWebPreviewDocument(
-        technologyId === "html" ? code : `<div class="preview-container"><h1>Adesua Styled Preview</h1><button class="btn">Demo Button</button></div>`,
+        technologyId === "html" ? code : previewHtml || `<div class="preview-container"><h1>Adesua Styled Preview</h1><button class="btn">Demo Button</button></div>`,
         technologyId === "css" ? code : undefined
       )
     : "";
@@ -121,7 +122,7 @@ export function OutputPanel({ technologyId, result, isRunning, onClear, code }: 
               <Terminal className="h-6 w-6" />
             </div>
             <p className="font-semibold text-sm text-slate-300">Ready to execute code</p>
-            <p className="text-xs max-w-xs mt-1">Click the <strong className="text-purple-400">Run</strong> button to execute your code safely and view real outputs.</p>
+            <p className="text-xs max-w-xs mt-1">Run code to see the result here.</p>
           </div>
         ) : (
           <div className="space-y-4">
@@ -159,11 +160,6 @@ export function OutputPanel({ technologyId, result, isRunning, onClear, code }: 
         )}
       </div>
 
-      {/* Footer Branding Notice */}
-      <div className="border-t bg-slate-900 px-4 py-1.5 text-[10px] text-slate-400 flex items-center justify-between font-sans">
-        <span>Adesua Execution Sandbox</span>
-        <span className="font-semibold text-slate-300">Powered by Amineva Global</span>
-      </div>
     </div>
   );
 }
