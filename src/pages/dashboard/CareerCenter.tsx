@@ -395,7 +395,7 @@ export default function CareerCenter() {
 
   return (
     <UserLayout activeKey="career-center">
-      <section className="h-[calc(100dvh-170px)] min-h-[480px] overflow-hidden rounded-[22px] border border-slate-700 bg-[#081326] text-slate-100 shadow-[0_12px_40px_rgba(15,23,42,0.18)] md:-mx-8 md:-mb-8 md:h-[calc(100dvh-118px)] md:min-h-[520px] md:rounded-none md:border-x-0 md:border-b-0">
+      <section className="h-[calc(100dvh-150px)] min-h-[420px] overflow-hidden rounded-[22px] border border-slate-700 bg-[#081326] text-slate-100 shadow-[0_12px_40px_rgba(15,23,42,0.18)] md:-mx-8 md:-mb-8 md:h-[calc(100dvh-101px)] md:min-h-[500px] md:rounded-none md:border-r-0 md:border-b-0 md:border-l">
         <div className="flex h-full min-h-0">
           <aside className={"flex shrink-0 flex-col border-r border-slate-700/90 bg-[#0a1830] transition-[width] duration-200 " + (sidebarCollapsed ? "w-[58px]" : "w-[248px] sm:w-[270px]")}>
             <div className={"flex h-[62px] shrink-0 items-center border-b border-slate-700/80 " + (sidebarCollapsed ? "justify-center px-1" : "justify-between px-4")}>
