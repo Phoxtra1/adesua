@@ -892,7 +892,7 @@ export default function CareerCenter() {
               ) : (
                 <div className="flex min-h-[430px] flex-col items-center justify-center px-2 text-center">
                   <p className="career-float-in mt-7 text-lg font-semibold tracking-wide text-sky-100 sm:text-xl" style={{ animationDelay: "100ms" }}>
-                    Akwaba, {welcomeName}.
+                    Akwaaba, {welcomeName}.
                   </p>
                   {history.length > 0 && (
                     <div className="career-float-in mt-7 flex max-w-3xl flex-wrap justify-center gap-2" aria-label="Previously searched careers">
