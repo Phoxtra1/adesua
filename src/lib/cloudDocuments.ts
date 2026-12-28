@@ -55,9 +55,13 @@ export async function cloudList(collection: string, queries: string[] = []) {
     return { documents, total: documents.length, error: null };
   }
   if (collection === 'platform_settings' && viaOwnerDevice()) {
+    // Public SELECT is enabled by the legacy platform_settings RLS policy.
+    // Read directly; writes continue through the legacy project's existing
+    // server-side admin function so the old admin policy remains authoritative.
     try {
-      const data = await legacyOwnerRequest({ action: 'admin_list', collection, queries });
-      return { documents: data.documents || [], total: (data.documents || []).length, error: null };
+      const { data, error } = await legacySupabase.from('platform_settings').select('*');
+      if (error) throw error;
+      return { documents: (data || []).map(cloudDocument), total: (data || []).length, error: null };
     } catch (error) { return { documents: [], total: 0, error }; }
   }
   if (collection !== 'books' && viaOwnerDevice() && collection === 'verification_docs') {
@@ -104,8 +108,9 @@ export async function cloudGet(collection: string, id: string) {
     return result.documents.find((row: any) => row.id === id) || null;
   }
   if (collection === 'platform_settings' && viaOwnerDevice()) {
-    const data = await legacyOwnerRequest({ action: 'admin_list', collection, queries: [] });
-    return data.documents?.[0] || null;
+    const { data, error } = await legacySupabase.from('platform_settings').select('*').maybeSingle();
+    if (error) throw error;
+    return data ? cloudDocument(data) : null;
   }
   if (collection !== 'books' && viaOwnerDevice() && ['verification_docs', 'notifications'].includes(collection)) {
     const data = collection === 'notifications'
