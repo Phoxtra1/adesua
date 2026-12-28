@@ -66,7 +66,7 @@ const TIMEZONE_LOCATIONS: Record<string, string> = {
   "Europe/Paris": "Paris, France",
   "Europe/Berlin": "Berlin, Germany",
   "Europe/Amsterdam": "Amsterdam, Netherlands",
-  "America/New_York": "New York, USA",
+  "America/New_York": "New York",
   "America/Chicago": "Chicago, USA",
   "America/Los_Angeles": "Los Angeles, USA",
   "America/Toronto": "Toronto, Canada",
