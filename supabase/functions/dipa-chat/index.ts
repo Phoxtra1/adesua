@@ -21,7 +21,6 @@ Deno.serve(async (req) => {
     const geminiKey = Deno.env.get("GEMINI_API_KEY");
     const lovableKey = Deno.env.get("LOVABLE_API_KEY");
     const apiKey = geminiKey || lovableKey;
-    if (!apiKey) return json({ error: "AI is not configured" }, 500);
 
     const caller = createClient(url, anon, {
       global: { headers: { Authorization: authHeader } },
