@@ -253,11 +253,33 @@ function readHistory(key: string): CareerHistoryEntry[] {
   }
 }
 
-function cleanText(value: string): string {
+export function plain(value: string): string {
   return value
-    .replace(/^\s*[•*-]\s*/, "")
-    .replace(/\*\*/g, "")
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/^\s{0,3}#{1,6}\s*/gm, "")
+    .replace(/^\s*(?:[-+*•]|\d+[.)])\s+/gm, "")
+    .replace(/\*{1,3}|_{1,3}|~~/g, "")
+    .replace(/\s+/g, " ")
     .trim();
+}
+
+function cleanText(value: string): string { return plain(value); }
+
+export function resolveLocationLabel(timeZone: string): string {
+  const labels: Record<string, string> = {
+    "Africa/Accra": "Accra, Ghana",
+    "Africa/Lagos": "Lagos, Nigeria",
+    "America/New_York": "New York",
+    "Europe/London": "London, UK",
+  };
+  return labels[timeZone] || timeZone.split("/").pop()?.replace(/_/g, " ") || "";
+}
+
+export function getLocationGreeting({ hour, timeZone, firstName }: { hour: number; timeZone: string; firstName?: string }) {
+  const period = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
+  const name = firstName ? `, ${firstName}` : "";
+  const location = resolveLocationLabel(timeZone);
+  return { text: `Good ${period}${name}${location ? ` · ${location}` : ""}` };
 }
 
 function stringItems(value: unknown): string[] {
