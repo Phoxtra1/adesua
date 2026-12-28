@@ -711,9 +711,6 @@ export default function CareerCenter() {
             >
               {sidebarCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
             </button>
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-amber-300/70 bg-slate-950 text-xl font-bold text-amber-300">
-              A
-            </span>
             <span className="text-lg font-extrabold tracking-wide text-white">ADESUA</span>
             <span className="mx-1 h-7 w-px bg-slate-600" />
             <span className="truncate text-sm text-slate-200 sm:text-base">Career Intelligence</span>
@@ -879,7 +876,7 @@ export default function CareerCenter() {
               ) : (
                 <div className="flex min-h-[430px] flex-col items-center justify-center px-2 text-center">
                   <p className="career-float-in mt-7 text-lg font-semibold tracking-wide text-sky-100 sm:text-xl" style={{ animationDelay: "100ms" }}>
-                    Akwaba. Dache.
+                    Akwaba, {firstName || "there"}.
                   </p>
                   <div style={{ animationDelay: "420ms" }} className="career-float-in mt-7 flex flex-wrap justify-center gap-2">
                     {["Electrician", "Medical doctor", "Architect", "Software engineer"].map((example, idx) => (
