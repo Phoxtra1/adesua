@@ -30,6 +30,16 @@ async function ownerRequest(body: Record<string, unknown>) {
   if (data?.error) throw new Error(data.error);
   return data;
 }
+async function legacyOwnerRequest(body: Record<string, unknown>) {
+  const { data, error } = await legacySupabase.functions.invoke('cloud-data', { body });
+  if (error) {
+    let message = error.message;
+    try { message = (await (error as any).context?.json())?.error || message; } catch { /* keep message */ }
+    throw new Error(message);
+  }
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
 function cacheKey(collection: string, userId: string | null) { return `adesua-cloud:${userId || 'public'}:${collection}`; }
 export async function cloudList(collection: string, queries: string[] = []) {
   if (window.location.pathname.startsWith('/admin') && ['profiles', 'notifications'].includes(collection)) {
@@ -44,7 +54,13 @@ export async function cloudList(collection: string, queries: string[] = []) {
     }
     return { documents, total: documents.length, error: null };
   }
-  if (collection !== 'books' && viaOwnerDevice() && ['verification_docs', 'platform_settings'].includes(collection)) {
+  if (collection === 'platform_settings' && viaOwnerDevice()) {
+    try {
+      const data = await legacyOwnerRequest({ action: 'admin_list', collection, queries });
+      return { documents: data.documents || [], total: (data.documents || []).length, error: null };
+    } catch (error) { return { documents: [], total: 0, error }; }
+  }
+  if (collection !== 'books' && viaOwnerDevice() && collection === 'verification_docs') {
     try {
       const data = await ownerRequest({ action: 'admin_list', collection, queries });
       return { documents: data.documents || [], total: (data.documents || []).length, error: null };
@@ -87,6 +103,10 @@ export async function cloudGet(collection: string, id: string) {
     if (result.error) throw result.error;
     return result.documents.find((row: any) => row.id === id) || null;
   }
+  if (collection === 'platform_settings' && viaOwnerDevice()) {
+    const data = await legacyOwnerRequest({ action: 'admin_list', collection, queries: [] });
+    return data.documents?.[0] || null;
+  }
   if (collection !== 'books' && viaOwnerDevice() && ['verification_docs', 'notifications'].includes(collection)) {
     const data = collection === 'notifications'
       ? await ownerRequest({ action: 'list_notifications', queries: [] }).then(d => ({ documents: (d.documents || []).filter((row: any) => row.id === id) }))
@@ -101,6 +121,10 @@ export async function cloudGet(collection: string, id: string) {
 export async function cloudWrite(collection: string, id: string, data: Record<string, any>, create = false) {
   if (collection === 'books') throw new Error('Book publishing and editing remain on the Lovable backend. The independent app is connected to the legacy published catalogue in read-only mode.');
   const row = payload(data);
+  if (collection === 'platform_settings' && viaOwnerDevice()) {
+    await legacyOwnerRequest({ action: 'admin_write', collection, id, data: row, create });
+    return { ...row, $id: id };
+  }
   if (collection !== 'books' && viaOwnerDevice()) {
     await ownerRequest({ action: 'admin_write', collection, id, data: row, create });
     return { ...row, $id: id };
