@@ -164,7 +164,7 @@ describe("CareerCenter component", () => {
       data: { session: { access_token: "test-token" } },
       error: null,
     } as any);
-    vi.mocked(supabase.functions.invoke).mockResolvedValueOnce({
+    vi.mocked(legacySupabase.functions.invoke).mockResolvedValueOnce({
       data: {
         result: {
           title: "Renewable Energy Engineering",
