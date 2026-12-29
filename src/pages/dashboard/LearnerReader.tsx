@@ -394,7 +394,7 @@ export default function LearnerReader() {
         <DialogContent className="sm:max-w-2xl max-h-[88vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="display flex items-center gap-2 text-xl font-bold text-[#1E3A8A]">
-              <Sparkles className="h-5 w-5 text-amber-500" /> Dipa: {currentText?.title}
+              <Sparkles className="h-5 w-5 text-amber-500" /> {currentText?.title}
             </DialogTitle>
             <DialogDescription className="text-xs">
               Deepen your retention with Socratic reflection questions ({thinkDeeperPrompts[0]?.levelLabel || userLevel}), real-world applications, and live SI tutoring.
