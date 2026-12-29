@@ -7,55 +7,39 @@ export default function Index() {
   const [authOpen, setAuthOpen] = useState(false);
 
   return (
-    <main className="adesua-home relative flex min-h-[100svh] flex-col overflow-hidden bg-[#FAF6F0] text-[#0F172A] antialiased">
+    <main className="adesua-home relative flex min-h-[100svh] flex-col overflow-hidden bg-[#FAF6F0] text-[#30243d] antialiased">
       <style>{`
         .adesua-home {
-          isolation: isolate;
-          background:
-            radial-gradient(ellipse at 78% 48%, rgba(91,62,150,.13), transparent 39%),
-            radial-gradient(ellipse at 18% 82%, rgba(232,122,36,.10), transparent 34%),
-            #FAF6F0;
+          isolation:isolate;
+          background:linear-gradient(180deg,#f7e8d5 0%,#f8d9b9 30%,#f3b77e 57%,#d98a63 100%);
         }
-        .adesua-hero-art { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-        .adesua-path {
-          fill:none; stroke-linecap:round; stroke-linejoin:round;
-          stroke-dasharray: 1450; stroke-dashoffset:1450;
-          animation: adesua-path-reveal 5.8s cubic-bezier(.55,.05,.25,1) infinite alternate;
+        .adesua-dawn-art { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+        .adesua-sun { transform-box:fill-box; transform-origin:center; animation:adesua-sunrise 18s ease-in-out infinite alternate; }
+        .adesua-sun-glow { animation:adesua-sun-glow 8s ease-in-out infinite alternate; }
+        .adesua-rays { transform-origin:720px 440px; animation:adesua-rays 100s linear infinite; }
+        .adesua-cloud { animation:adesua-cloud-drift 42s ease-in-out infinite alternate; }
+        .adesua-cloud-slow { animation:adesua-cloud-drift 58s ease-in-out infinite alternate-reverse; }
+        .adesua-water { animation:adesua-water 9s ease-in-out infinite alternate; }
+        .adesua-reflection { animation:adesua-reflection 7s ease-in-out infinite alternate; }
+        .adesua-horizon { animation:adesua-horizon 12s ease-in-out infinite alternate; }
+        .adesua-home .dawn-copy { text-shadow:0 1px 24px rgba(255,247,232,.22); }
+        @keyframes adesua-sunrise { from { transform:translateY(24px) scale(.96); } to { transform:translateY(-18px) scale(1.04); } }
+        @keyframes adesua-sun-glow { from { opacity:.52; transform:scale(.94); } to { opacity:.9; transform:scale(1.08); } }
+        @keyframes adesua-rays { to { transform:rotate(360deg); } }
+        @keyframes adesua-cloud-drift { from { transform:translateX(-2.5%); } to { transform:translateX(3%); } }
+        @keyframes adesua-water { from { opacity:.62; transform:scaleX(.96); } to { opacity:.95; transform:scaleX(1.04); } }
+        @keyframes adesua-reflection { from { opacity:.35; transform:translateY(-4px) scaleX(.92); } to { opacity:.8; transform:translateY(5px) scaleX(1.08); } }
+        @keyframes adesua-horizon { from { transform:translateY(2px); } to { transform:translateY(-5px); } }
+        @media(max-width:700px) {
+          .adesua-dawn-art { opacity:.86; }
+          .adesua-home .dawn-copy { text-shadow:0 2px 22px rgba(255,247,232,.5); }
         }
-        .adesua-path-glow {
-          fill:none; stroke-linecap:round; stroke-linejoin:round;
-          stroke-dasharray: 1450; stroke-dashoffset:1450;
-          filter: blur(9px); opacity:.55;
-          animation: adesua-path-reveal 5.8s cubic-bezier(.55,.05,.25,1) infinite alternate;
-        }
-        .adesua-flow {
-          stroke-dasharray: 12 26;
-          animation: adesua-flow 12s linear infinite;
-        }
-        .adesua-node { transform-box:fill-box; transform-origin:center; animation: adesua-node 3.8s ease-in-out infinite; }
-        .adesua-node:nth-of-type(2n) { animation-delay:-1.7s; }
-        .adesua-halo { animation: adesua-halo 5s ease-in-out infinite; transform-origin:center; }
-        .adesua-ambient { animation: adesua-ambient 13s ease-in-out infinite alternate; }
-        .adesua-ambient-two { animation: adesua-ambient 17s ease-in-out infinite alternate-reverse; }
-        .adesua-heading { text-wrap:balance; }
-        @keyframes adesua-path-reveal { 0% { stroke-dashoffset:1450; opacity:.25; } 65%,100% { stroke-dashoffset:0; opacity:1; } }
-        @keyframes adesua-flow { to { stroke-dashoffset:-380; } }
-        @keyframes adesua-node { 0%,100% { opacity:.55; transform:scale(.82); } 50% { opacity:1; transform:scale(1.18); } }
-        @keyframes adesua-halo { 0%,100% { opacity:.25; transform:scale(.92); } 50% { opacity:.65; transform:scale(1.08); } }
-        @keyframes adesua-ambient { from { transform:translate3d(-2%,1%,0) scale(.96); } to { transform:translate3d(3%,-2%,0) scale(1.08); } }
-        @media (max-width: 700px) {
-          .adesua-hero-art { opacity:.72; }
-          .adesua-path,.adesua-path-glow { transform:translateX(13%) scale(1.2); transform-origin:center; }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .adesua-path,.adesua-path-glow,.adesua-flow,.adesua-node,.adesua-halo,.adesua-ambient,.adesua-ambient-two {
-            animation:none !important; stroke-dashoffset:0;
-          }
+        @media(prefers-reduced-motion:reduce) {
+          .adesua-sun,.adesua-sun-glow,.adesua-rays,.adesua-cloud,.adesua-cloud-slow,.adesua-water,.adesua-reflection,.adesua-horizon { animation:none!important; }
         }
       `}</style>
 
-      <div className="adesua-ambient absolute -right-40 top-16 h-[34rem] w-[34rem] rounded-full bg-[#5B3E96]/10 blur-[100px]" />
-      <div className="adesua-ambient-two absolute -bottom-56 -left-32 h-[34rem] w-[34rem] rounded-full bg-[#E87A24]/10 blur-[110px]" />
+      <div className="absolute inset-0 bg-gradient-to-b from-[#fff9ed]/25 via-transparent to-[#5b3e96]/15" />
 
       <header className="relative z-20 flex h-20 w-full items-center justify-between px-6 sm:px-10 lg:px-16">
         <div className="flex items-center">
@@ -71,52 +55,71 @@ export default function Index() {
       </header>
 
       <section className="relative z-10 flex flex-1 items-center justify-center px-5 pb-14 pt-8 sm:px-10 lg:pb-20">
-        <svg className="adesua-hero-art" viewBox="0 0 1440 820" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <svg className="adesua-dawn-art" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <defs>
-            <linearGradient id="adesuaJourney" x1="0%" y1="100%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#E87A24" />
-              <stop offset="48%" stopColor="#A66BD0" />
-              <stop offset="100%" stopColor="#5B3E96" />
+            <linearGradient id="dawnSky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#f9eee0"/><stop offset="48%" stopColor="#f5c89f"/><stop offset="100%" stopColor="#d88e70"/>
             </linearGradient>
-            <linearGradient id="adesuaJourneySoft" x1="0%" y1="100%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#E87A24" stopOpacity=".04" />
-              <stop offset="100%" stopColor="#5B3E96" stopOpacity=".22" />
-            </linearGradient>
-            <radialGradient id="adesuaDestination">
-              <stop offset="0%" stopColor="#F5B66C" stopOpacity=".95" />
-              <stop offset="35%" stopColor="#A66BD0" stopOpacity=".38" />
-              <stop offset="100%" stopColor="#5B3E96" stopOpacity="0" />
+            <radialGradient id="dawnAura">
+              <stop offset="0%" stopColor="#fff9df" stopOpacity="1"/><stop offset="35%" stopColor="#ffe0a6" stopOpacity=".78"/><stop offset="100%" stopColor="#f5b67f" stopOpacity="0"/>
             </radialGradient>
-            <filter id="adesuaBlur"><feGaussianBlur stdDeviation="13" /></filter>
+            <linearGradient id="dawnWater" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#bd8c86" stopOpacity=".72"/><stop offset="100%" stopColor="#5b3e96" stopOpacity=".62"/>
+            </linearGradient>
+            <linearGradient id="dawnReflection" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#f4c18e" stopOpacity="0"/><stop offset="50%" stopColor="#fff0c9" stopOpacity=".85"/><stop offset="100%" stopColor="#f4c18e" stopOpacity="0"/>
+            </linearGradient>
+            <filter id="dawnBlur"><feGaussianBlur stdDeviation="28"/></filter>
           </defs>
-          <path d="M0 690 C210 690 250 560 420 590 S650 720 800 520 S1010 360 1120 390 S1270 250 1440 110 L1440 820 L0 820Z" fill="url(#adesuaJourneySoft)" opacity=".55"/>
-          <path className="adesua-path-glow" d="M-80 650 C170 700 240 535 405 570 S620 690 780 505 S995 330 1110 365 S1290 210 1510 95" stroke="url(#adesuaJourney)" strokeWidth="30"/>
-          <path className="adesua-path" d="M-80 650 C170 700 240 535 405 570 S620 690 780 505 S995 330 1110 365 S1290 210 1510 95" stroke="url(#adesuaJourney)" strokeWidth="3.5"/>
-          <path className="adesua-flow" d="M-80 650 C170 700 240 535 405 570 S620 690 780 505 S995 330 1110 365 S1290 210 1510 95" stroke="#FFF9F1" strokeWidth="2.4" fill="none" opacity=".85"/>
-          <path d="M-30 760 C190 760 300 650 450 675 S700 790 860 610 S1040 475 1160 490 S1330 340 1490 250" stroke="#5B3E96" strokeOpacity=".10" strokeWidth="1.5" fill="none"/>
-          <path d="M-30 540 C180 570 270 430 430 455 S660 570 810 390 S1030 235 1150 270 S1320 120 1490 20" stroke="#E87A24" strokeOpacity=".12" strokeWidth="1.5" fill="none"/>
-          <ellipse className="adesua-halo" cx="1110" cy="365" rx="150" ry="125" fill="url(#adesuaDestination)"/>
-          <ellipse className="adesua-halo" cx="1110" cy="365" rx="78" ry="66" fill="none" stroke="#A66BD0" strokeOpacity=".28" strokeWidth="1.2"/>
-          <ellipse cx="1110" cy="365" rx="48" ry="40" fill="none" stroke="#E87A24" strokeOpacity=".32" strokeWidth="1"/>
-          <g fill="#FFF9F1" stroke="#5B3E96" strokeWidth="2">
-            <circle className="adesua-node" cx="405" cy="570" r="6"/>
-            <circle className="adesua-node" cx="780" cy="505" r="7"/>
-            <circle className="adesua-node" cx="1110" cy="365" r="8"/>
-            <circle className="adesua-node" cx="1290" cy="210" r="5"/>
+          <rect width="1440" height="900" fill="url(#dawnSky)"/>
+          <ellipse className="adesua-sun-glow" cx="720" cy="438" rx="390" ry="300" fill="url(#dawnAura)" filter="url(#dawnBlur)"/>
+          <g className="adesua-rays" opacity=".18" stroke="#fff8df" strokeWidth="2">
+            {Array.from({length:18},(_,i)=><line key={i} x1="720" y1="438" x2={720+620*Math.cos(i*Math.PI/9)} y2={438+620*Math.sin(i*Math.PI/9)}/>)}
           </g>
-          <circle cx="1110" cy="365" r="3.5" fill="#E87A24"/>
+          <g className="adesua-sun">
+            <circle cx="720" cy="440" r="136" fill="#fff0c8" opacity=".22"/>
+            <circle cx="720" cy="440" r="105" fill="#fff0c8"/>
+            <circle cx="720" cy="440" r="90" fill="#ffe3ad"/>
+          </g>
+          <g className="adesua-cloud" fill="#fff5e6" opacity=".48">
+            <path d="M-40 330 C70 260 140 300 215 286 C270 274 320 292 360 326 C270 320 210 350 140 342 C70 334 20 362 -40 350Z"/>
+            <path d="M1010 285 C1090 235 1160 260 1215 250 C1290 235 1360 270 1480 310 C1360 300 1300 330 1220 315 C1140 300 1080 330 1010 285Z"/>
+          </g>
+          <g className="adesua-cloud-slow" fill="#fff9ed" opacity=".34">
+            <path d="M180 410 C260 370 330 390 390 380 C460 370 510 400 555 420 C470 415 420 440 340 430 C270 420 220 445 180 410Z"/>
+            <path d="M890 380 C970 340 1030 360 1100 350 C1170 340 1240 375 1300 395 C1210 390 1150 420 1080 408 C1010 396 950 420 890 380Z"/>
+          </g>
+          <path d="M0 570 C160 530 250 560 390 548 C520 536 610 570 720 550 C860 525 980 550 1110 535 C1240 520 1350 545 1440 520 L1440 900 L0 900Z" fill="#8d6b82" opacity=".2"/>
+          <g className="adesua-horizon">
+            <path d="M0 595 C170 550 280 570 410 580 C550 592 620 550 760 570 C900 590 1010 548 1150 560 C1270 570 1360 545 1440 555 L1440 900 L0 900Z" fill="#6c5b7e" opacity=".58"/>
+            <path d="M0 630 C180 600 310 618 440 610 C590 600 670 630 810 615 C970 600 1090 622 1230 608 C1320 600 1380 610 1440 600 L1440 900 L0 900Z" fill="#514b72" opacity=".7"/>
+          </g>
+          <rect y="630" width="1440" height="270" fill="url(#dawnWater)" opacity=".72"/>
+          <g className="adesua-water" fill="none" stroke="#fbe2bd" strokeLinecap="round">
+            <path d="M90 684 Q300 670 510 686 T930 684 T1350 682" strokeWidth="2" opacity=".35"/>
+            <path d="M0 730 Q180 716 360 730 T720 730 T1080 730 T1440 728" strokeWidth="3" opacity=".24"/>
+            <path d="M140 790 Q360 776 580 790 T1020 790 T1380 786" strokeWidth="2" opacity=".28"/>
+            <path d="M0 850 Q240 838 480 850 T960 850 T1440 846" strokeWidth="2" opacity=".2"/>
+          </g>
+          <g className="adesua-reflection">
+            <path d="M645 630 L795 630 L1010 900 L430 900Z" fill="url(#dawnReflection)" opacity=".52"/>
+            <path d="M580 690 Q720 676 860 690" stroke="#fff1cc" strokeWidth="4" strokeLinecap="round" opacity=".75"/>
+            <path d="M530 748 Q720 735 910 748" stroke="#ffe4b5" strokeWidth="3" strokeLinecap="round" opacity=".5"/>
+            <path d="M475 812 Q720 800 965 812" stroke="#fff0cc" strokeWidth="2" strokeLinecap="round" opacity=".4"/>
+          </g>
+          <path d="M0 610 C210 590 350 625 510 610 S850 600 1010 615 S1270 590 1440 610" fill="none" stroke="#ffe8c7" strokeOpacity=".5" strokeWidth="2"/>
         </svg>
 
-        <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-col items-center text-center">
-          <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-[#5B3E96]/15 bg-white/55 px-4 py-2 text-[11px] font-bold uppercase tracking-[.24em] text-[#5B3E96] shadow-sm backdrop-blur-md">
+        <div className="dawn-copy relative z-10 mx-auto flex w-full max-w-5xl flex-col items-center text-center">
+          <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-white/45 bg-[#fff9ed]/55 px-4 py-2 text-[11px] font-bold uppercase tracking-[.24em] text-[#60477a] shadow-sm backdrop-blur-md">
             <span className="h-1.5 w-1.5 rounded-full bg-[#E87A24]" />
             Your future, discovered
           </div>
-          <h1 className="adesua-heading max-w-4xl font-serif text-5xl font-extrabold leading-[1.04] tracking-[-.045em] text-[#0F172A] sm:text-6xl md:text-7xl lg:text-[5.6rem]">
+          <h1 className="adesua-heading max-w-4xl font-serif text-5xl font-extrabold leading-[1.04] tracking-[-.045em] text-[#34243e] sm:text-6xl md:text-7xl lg:text-[5.6rem]">
             Reflect. Discover.
-            <span className="mt-2 block bg-gradient-to-r from-[#5B3E96] via-[#8155A9] to-[#E87A24] bg-clip-text text-transparent">Rise. Grow.</span>
+            <span className="mt-2 block bg-gradient-to-r from-[#5B3E96] via-[#9a5e80] to-[#c76e3c] bg-clip-text text-transparent">Rise. Grow.</span>
           </h1>
-          <p className="mt-7 max-w-xl text-base font-medium leading-relaxed text-slate-600 sm:text-lg">
+          <p className="mt-7 max-w-xl text-base font-medium leading-relaxed text-[#59475a] sm:text-lg">
             Discover what drives you. Find the career path that feels like yours.
           </p>
           <button
@@ -129,9 +132,9 @@ export default function Index() {
         </div>
       </section>
 
-      <footer className="relative z-20 flex w-full flex-col items-center justify-between gap-4 border-t border-[#0F172A]/10 bg-[#FAF6F0]/75 px-6 py-5 text-xs text-slate-500 backdrop-blur-md sm:flex-row sm:px-10 lg:px-16">
+      <footer className="relative z-20 flex w-full flex-col items-center justify-between gap-4 border-t border-white/30 bg-[#51436b]/55 px-6 py-5 text-xs text-white/85 backdrop-blur-md sm:flex-row sm:px-10 lg:px-16">
         <p>© {new Date().getFullYear()} Adesua. Powered by Amineva Global</p>
-        <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/80 px-4 py-2 font-medium text-slate-700 shadow-sm">
+        <div className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-[#fff9ed]/80 px-4 py-2 font-medium text-slate-700 shadow-sm">
           <span className="relative flex h-2 w-2">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
             <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
