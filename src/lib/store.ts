@@ -1847,19 +1847,17 @@ export const useApp = create<State>()((set, get) => ({
       }
     } catch {}
 
-    const storeUser = get().users.find(
-      (u) =>
-        u.adesuaId &&
+    const activeUsers = Array.isArray(get().users) ? get().users : [];
+    const cachedUsers = readCache().users;
+    const safeCachedUsers = Array.isArray(cachedUsers) ? cachedUsers : [];
+    const matchesAdesuaId = (u: User) =>
+      Boolean(
+        u?.adesuaId &&
         (normalizeAdesuaId(u.adesuaId) === clean ||
           u.adesuaId.trim().toUpperCase() === rawInput.toUpperCase() ||
           u.adesuaId.replace(/[^a-zA-Z0-9]/g, "").toUpperCase() === clean.replace(/[^a-zA-Z0-9]/g, ""))
-    ) || readCache().users.find(
-      (u) =>
-        u.adesuaId &&
-        (normalizeAdesuaId(u.adesuaId) === clean ||
-          u.adesuaId.trim().toUpperCase() === rawInput.toUpperCase() ||
-          u.adesuaId.replace(/[^a-zA-Z0-9]/g, "").toUpperCase() === clean.replace(/[^a-zA-Z0-9]/g, ""))
-    );
+      );
+    const storeUser = activeUsers.find(matchesAdesuaId) || safeCachedUsers.find(matchesAdesuaId);
     const storePin = storeUser?.pin;
     const storePinHash = (storeUser as any)?.pinHash || (storeUser as any)?.pin_hash;
 
