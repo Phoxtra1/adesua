@@ -7,7 +7,7 @@ export default function Index() {
   const [authOpen, setAuthOpen] = useState(false);
 
   return (
-    <main className="adesua-home relative flex min-h-[100svh] flex-col overflow-hidden bg-[#FAF6F0] text-[#30243d] antialiased">
+    <main className="adesua-home relative flex h-[100svh] min-h-0 flex-col overflow-hidden bg-[#FAF6F0] text-[#30243d] antialiased">
       <style>{`
         .adesua-home {
           isolation:isolate;
@@ -41,9 +41,9 @@ export default function Index() {
 
       <div className="absolute inset-0 bg-gradient-to-b from-[#fff9ed]/25 via-transparent to-[#5b3e96]/15" />
 
-      <header className="relative z-20 flex h-20 w-full items-center justify-between px-6 sm:px-10 lg:px-16">
+      <header className="relative z-20 flex h-14 shrink-0 w-full items-center justify-between px-5 sm:px-8 lg:px-12">
         <div className="flex items-center">
-          <Logo withText={false} size={46} />
+          <Logo withText={false} size={38} />
         </div>
         <button
           type="button"
@@ -54,7 +54,7 @@ export default function Index() {
         </button>
       </header>
 
-      <section className="relative z-10 flex flex-1 items-center justify-center px-5 pb-14 pt-8 sm:px-10 lg:pb-20">
+      <section className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-5 py-3 sm:px-8">
         <svg className="adesua-dawn-art" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <defs>
             <linearGradient id="dawnSky" x1="0" y1="0" x2="0" y2="1">
@@ -141,7 +141,7 @@ export default function Index() {
         </div>
       </section>
 
-      <footer className="relative z-20 flex w-full flex-col items-center justify-between gap-4 border-t border-white/30 bg-[#51436b]/55 px-6 py-5 text-xs text-white/85 backdrop-blur-md sm:flex-row sm:px-10 lg:px-16">
+      <footer className="relative z-20 flex w-full shrink-0 flex-col items-center justify-between gap-2 border-t border-white/30 bg-[#51436b]/55 px-5 py-2.5 text-[11px] text-white/85 backdrop-blur-md sm:flex-row sm:px-8 lg:px-12">
         <p>© {new Date().getFullYear()} Adesua. Powered by Amineva Global</p>
         <div className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-[#fff9ed]/80 px-4 py-2 font-medium text-slate-700 shadow-sm">
           <span className="relative flex h-2 w-2">
