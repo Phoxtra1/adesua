@@ -307,7 +307,7 @@ export default function LearnerReader() {
               book={book}
               lesson={currentText}
               topic={`${book.title} - ${currentText?.title || "Reading"}`}
-              label="Ask Dipa Assistant ✨"
+              label="Ask Dipa"
               className="w-full justify-start text-xs bg-[#5B3E96] hover:bg-[#473076]"
             />
             <Button
@@ -316,7 +316,7 @@ export default function LearnerReader() {
               className="w-full text-xs gap-1.5 justify-start text-[#5B3E96] dark:text-purple-300 border-purple-200 dark:border-purple-800 hover:bg-purple-50 dark:hover:bg-purple-950/50 transition-all"
               onClick={() => setThinkDeeperOpen(true)}
             >
-              <Brain className="h-3.5 w-3.5" /> Dipa Socratic Reflection
+              <Brain className="h-3.5 w-3.5" /> Guided Reflection
             </Button>
             <Button
               variant="outline"
