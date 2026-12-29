@@ -571,7 +571,7 @@ export default function BookReader() {
             <AskDipa
               book={book}
               topic={`${book.title} — Literary Terms, Stanzas & Analysis`}
-              label="Ask Dipa"
+              label="Talk to Dipa"
               className="w-full justify-start text-xs bg-[#5B3E96] hover:bg-[#473076]"
             />
           </div>
