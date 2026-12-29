@@ -72,7 +72,7 @@ export function DipaChat({ bookId, initialPrompt }: DipaChatProps) {
       <div className="flex items-center justify-between px-4 py-3 bg-[#5B3E96] text-white">
         <div className="flex items-center gap-2">
           <img src={dipaIcon} alt="Dipa" className="h-5 w-5 rounded-full object-cover shrink-0 border border-purple-200" />
-          <span className="font-bold text-xs">Ask Dipa</span>
+          <span className="font-bold text-xs">Talk to Dipa</span>
         </div>
         <span className="text-[10px] bg-purple-900/40 px-2 py-0.5 rounded-full font-mono text-purple-200">
 
@@ -119,7 +119,7 @@ export function DipaChat({ bookId, initialPrompt }: DipaChatProps) {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && send()}
-          placeholder="Ask Dipa to explain, give examples, or quiz you..."
+          placeholder="Talk to Dipa to explain, give examples, or quiz you..."
           className="text-xs h-9 bg-card"
         />
         <Button
