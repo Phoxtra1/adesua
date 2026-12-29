@@ -14,11 +14,11 @@ export default function Index() {
           background:linear-gradient(180deg,#dce5f4 0%,#c8d5ec 34%,#e5b9ad 70%,#9a83a9 100%);
         }
         .adesua-dawn-art { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-        .adesua-sun { transform-box:fill-box; transform-origin:center; animation:adesua-sunrise 18s ease-in-out infinite alternate; }
-        .adesua-sun-glow { animation:adesua-sun-glow 8s ease-in-out infinite alternate; }
-        .adesua-rays { transform-origin:720px 440px; animation:adesua-rays 100s linear infinite; }
-        .adesua-cloud { animation:adesua-cloud-drift 42s ease-in-out infinite alternate; }
-        .adesua-cloud-slow { animation:adesua-cloud-drift 58s ease-in-out infinite alternate-reverse; }
+        .adesua-sun { animation:none; }
+        .adesua-sun-glow { animation:none; opacity:.72; }
+        .adesua-rays { animation:none; }
+        .adesua-cloud { animation:adesua-cloud-drift 165s linear infinite; }
+        .adesua-cloud-slow { animation:adesua-cloud-drift-slow 220s linear infinite; }
         .adesua-water { animation:adesua-water 9s ease-in-out infinite alternate; }
         .adesua-reflection { animation:adesua-reflection 7s ease-in-out infinite alternate; }
         .adesua-horizon { animation:adesua-horizon 12s ease-in-out infinite alternate; }
@@ -26,7 +26,7 @@ export default function Index() {
         @keyframes adesua-sunrise { from { transform:translateY(24px) scale(.96); } to { transform:translateY(-18px) scale(1.04); } }
         @keyframes adesua-sun-glow { from { opacity:.52; transform:scale(.94); } to { opacity:.9; transform:scale(1.08); } }
         @keyframes adesua-rays { to { transform:rotate(360deg); } }
-        @keyframes adesua-cloud-drift { from { transform:translateX(-2.5%); } to { transform:translateX(3%); } }
+        @keyframes adesua-cloud-drift { from { transform:translateX(0); } to { transform:translateX(-1440px); } }\n        @keyframes adesua-cloud-drift-slow { from { transform:translateX(0); } to { transform:translateX(-1440px); } }
         @keyframes adesua-water { from { opacity:.62; transform:scaleX(.96); } to { opacity:.95; transform:scaleX(1.04); } }
         @keyframes adesua-reflection { from { opacity:.35; transform:translateY(-4px) scaleX(.92); } to { opacity:.8; transform:translateY(5px) scaleX(1.08); } }
         @keyframes adesua-horizon { from { transform:translateY(2px); } to { transform:translateY(-5px); } }
@@ -69,7 +69,10 @@ export default function Index() {
             <linearGradient id="dawnReflection" x1="0" y1="0" x2="1" y2="0">
               <stop offset="0%" stopColor="#c6c9e7" stopOpacity="0"/><stop offset="50%" stopColor="#f8e3dc" stopOpacity=".78"/><stop offset="100%" stopColor="#a9b9df" stopOpacity="0"/>
             </linearGradient>
+            <linearGradient id="cloudBlue" x1="0" y1="0" x2=".15" y2="1"><stop offset="0%" stopColor="#e6edf9" stopOpacity=".96"/><stop offset="42%" stopColor="#9db4d7" stopOpacity=".9"/><stop offset="100%" stopColor="#657fae" stopOpacity=".88"/></linearGradient>
+            <linearGradient id="cloudBlueLight" x1="0" y1="0" x2=".2" y2="1"><stop offset="0%" stopColor="#f0f3fb" stopOpacity=".9"/><stop offset="55%" stopColor="#b4c5e2" stopOpacity=".86"/><stop offset="100%" stopColor="#819ac4" stopOpacity=".9"/></linearGradient>
             <filter id="dawnBlur"><feGaussianBlur stdDeviation="28"/></filter>
+            <filter id="cloudSoft" x="-20%" y="-35%" width="140%" height="180%"><feGaussianBlur in="SourceAlpha" stdDeviation="9" result="blur"/><feOffset dy="7" result="offset"/><feComponentTransfer><feFuncA type="linear" slope=".16"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
           </defs>
           <rect width="1440" height="900" fill="url(#dawnSky)"/>
           <ellipse className="adesua-sun-glow" cx="720" cy="438" rx="390" ry="300" fill="url(#dawnAura)" filter="url(#dawnBlur)"/>
@@ -81,13 +84,19 @@ export default function Index() {
             <circle cx="720" cy="440" r="105" fill="#f6d8c8"/>
             <circle cx="720" cy="440" r="90" fill="#f0c4b3"/>
           </g>
-          <g className="adesua-cloud" fill="#7898c7" opacity=".68">
-            <path d="M-40 330 C70 260 140 300 215 286 C270 274 320 292 360 326 C270 320 210 350 140 342 C70 334 20 362 -40 350Z"/>
-            <path d="M1010 285 C1090 235 1160 260 1215 250 C1290 235 1360 270 1480 310 C1360 300 1300 330 1220 315 C1140 300 1080 330 1010 285Z"/>
+          <g className="adesua-cloud" filter="url(#cloudSoft)">
+            <g fill="url(#cloudBlue)">
+              <path d="M-30 330 C-12 306 16 294 48 298 C59 260 98 237 139 247 C158 204 204 185 248 199 C282 162 344 172 365 214 C410 207 443 237 448 272 C481 280 505 303 512 331 C454 347 399 350 342 341 C275 354 218 348 157 357 C87 366 22 357 -30 330Z"/>
+              <path d="M1410 330 C1428 306 1456 294 1488 298 C1499 260 1538 237 1579 247 C1598 204 1644 185 1688 199 C1722 162 1784 172 1805 214 C1850 207 1883 237 1888 272 C1921 280 1945 303 1952 331 C1894 347 1839 350 1782 341 C1715 354 1658 348 1597 357 C1527 366 1462 357 1410 330Z"/>
+              <path d="M1010 285 C1030 263 1061 253 1092 260 C1108 224 1146 206 1182 218 C1210 181 1258 178 1286 207 C1326 192 1367 214 1378 249 C1418 258 1442 283 1450 309 C1390 326 1338 324 1282 316 C1210 330 1148 319 1090 329 C1055 325 1028 311 1010 285Z"/>
+            </g>
           </g>
-          <g className="adesua-cloud-slow" fill="#a2b8dc" opacity=".62">
-            <path d="M180 410 C260 370 330 390 390 380 C460 370 510 400 555 420 C470 415 420 440 340 430 C270 420 220 445 180 410Z"/>
-            <path d="M890 380 C970 340 1030 360 1100 350 C1170 340 1240 375 1300 395 C1210 390 1150 420 1080 408 C1010 396 950 420 890 380Z"/>
+          <g className="adesua-cloud-slow" filter="url(#cloudSoft)">
+            <g fill="url(#cloudBlueLight)">
+              <path d="M160 410 C181 389 209 380 239 386 C253 352 289 334 324 344 C349 309 395 302 425 329 C464 312 505 335 513 369 C551 378 574 402 581 427 C526 441 477 437 425 431 C359 443 308 434 254 444 C214 439 181 427 160 410Z"/>
+              <path d="M1600 410 C1621 389 1649 380 1679 386 C1693 352 1729 334 1764 344 C1789 309 1835 302 1865 329 C1904 312 1945 335 1953 369 C1991 378 2014 402 2021 427 C1966 441 1917 437 1865 431 C1799 443 1748 434 1694 444 C1654 439 1621 427 1600 410Z"/>
+              <path d="M890 380 C912 360 938 350 967 355 C980 324 1013 307 1046 316 C1073 284 1116 281 1144 306 C1180 292 1217 312 1226 344 C1263 350 1287 374 1295 399 C1245 413 1197 410 1148 404 C1086 414 1038 407 987 416 C947 412 910 400 890 380Z"/>
+            </g>
           </g>
           <path d="M0 570 C160 530 250 560 390 548 C520 536 610 570 720 550 C860 525 980 550 1110 535 C1240 520 1350 545 1440 520 L1440 900 L0 900Z" fill="#7782a8" opacity=".25"/>
           <g className="adesua-horizon">
