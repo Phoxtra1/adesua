@@ -19,7 +19,7 @@ import {
   ExternalLink,
   WifiOff,
 } from "lucide-react";
-import dipaIcon from "@/assets/dipa-icon.png";
+const dipaIcon = "/Dipa-icon.webp";
 import { toast } from "sonner";
 
 const SPEED_OPTIONS = [0.75, 1.0, 1.25, 1.5, 2.0];
