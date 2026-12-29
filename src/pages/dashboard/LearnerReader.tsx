@@ -307,7 +307,7 @@ export default function LearnerReader() {
               book={book}
               lesson={currentText}
               topic={`${book.title} - ${currentText?.title || "Reading"}`}
-              label="Ask Dipa"
+              label="Talk to Dipa"
               className="w-full justify-start text-xs bg-[#5B3E96] hover:bg-[#473076]"
             />
             <Button
@@ -413,7 +413,7 @@ export default function LearnerReader() {
                 value="dipa"
                 className="text-xs font-bold gap-1 rounded-lg transition-all hover:bg-[#1E3A8A] hover:text-white data-[state=active]:bg-[#1E3A8A] data-[state=active]:text-white"
               >
-                <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Ask Dipa
+                <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Talk to Dipa
               </TabsTrigger>
               <TabsTrigger
                 value="notes"
@@ -462,7 +462,7 @@ export default function LearnerReader() {
               </Button>
             </TabsContent>
 
-            {/* Ask Dipa Tab */}
+            {/* Talk to Dipa Tab */}
             <TabsContent value="dipa">
               <DipaChat
                 bookId={book.id}
