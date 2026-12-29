@@ -869,8 +869,8 @@ export default function CareerCenter() {
 
               {loading ? (
                 <div role="status" className="career-float-in mx-auto flex min-h-[420px] max-w-3xl flex-col items-center justify-center text-center">
-                  <span className="career-float-gentle career-ring-glow flex h-16 w-16 items-center justify-center rounded-2xl border border-sky-300/30 bg-sky-300/10 text-sky-200 backdrop-blur-md">
-                    <Loader2 className="h-7 w-7 animate-spin" />
+                  <span className="career-float-gentle career-ring-glow flex h-16 w-16 items-center justify-center rounded-2xl border border-sky-300/30 bg-sky-300/10 p-2 backdrop-blur-md">
+                    <img src="/Dipa-icon.webp" alt="Dipa" className="h-full w-full rounded-xl object-contain" />
                   </span>
                   <h2 className="career-shimmer-text mt-6 text-xl font-semibold">Dipa is exploring this career</h2>
                   <div className="mt-3 flex items-center gap-1.5" aria-hidden="true">
