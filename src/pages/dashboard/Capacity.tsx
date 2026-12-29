@@ -163,7 +163,7 @@ export const CAPACITY_STAGES: StageDef[] = [
       "Consider alternative perspectives",
     ],
     description:
-      "Develop your reasoning by looking beyond obvious or first responses. Dipa belongs inside THINK to strengthen your ability to examine ideas thoroughly.",
+      "Question assumptions, examine evidence and consider other perspectives.",
   },
   {
     id: "analyze",
@@ -1028,11 +1028,11 @@ export default function UserCapacity() {
       if (res.reply) {
         if (res.reply.includes("FLAG_AI_GENERATED")) {
           setAiFlaggedSteps((prev) => ({ ...prev, [currentStep.number]: true }));
-          toast.error("Dipa Super Intelligence detected external text. Please provide an answer from your own mind.");
+          toast.error("This response appears to contain copied or generated text. Please use your own words.");
         } else {
           setStepFeedback((prev) => ({ ...prev, [currentStep.number]: res.reply }));
           setAiFlaggedSteps((prev) => ({ ...prev, [currentStep.number]: false }));
-          toast.success("Dipa reasoning feedback received!");
+          toast.success("Feedback received.");
         }
       } else {
         setStepFeedback((prev) => ({
@@ -1041,7 +1041,7 @@ export default function UserCapacity() {
             "Strong structured reasoning! Notice how clearly you identified key variables. Consider specifying exact metrics or resource constraints to make this step even more actionable.",
         }));
         setAiFlaggedSteps((prev) => ({ ...prev, [currentStep.number]: false }));
-        toast.success("Dipa SI evaluation generated!");
+        toast.success("Evaluation complete.");
       }
     } catch {
       setStepFeedback((prev) => ({
@@ -1089,7 +1089,7 @@ export default function UserCapacity() {
       if (!error && data?.reply) {
         if (data.reply.includes("FLAG_AI_GENERATED")) {
           setAiFlaggedThinkDeeper(true);
-          toast.error("Dipa SI detected external SI text. Please reflect in your own words.");
+          toast.error("This response appears to contain copied or generated text. Please use your own words.");
         } else {
           setThinkDeeperResult(data.reply);
           toast.success("Dipa SI analysis completed!");
@@ -1098,7 +1098,7 @@ export default function UserCapacity() {
         setThinkDeeperResult(
           "Your response shows excellent critical self-awareness. You demonstrated the ability to pause, challenge initial assumptions, and search for empirical evidence rather than acting on first impressions."
         );
-        toast.success("Dipa analysis completed!");
+        toast.success("Analysis complete.");
       }
     } catch {
       setThinkDeeperResult(
@@ -1145,7 +1145,7 @@ export default function UserCapacity() {
       solutionProposal: JSON.stringify(answers),
       completedAt: new Date().toISOString(),
       evaluationScore: 94,
-      feedback: "Backed & verified by Dipa SI: Demonstrated strong authentic capacity across all 8 stages from THINK to BUILD.",
+      feedback: "Demonstrated strong authentic capacity across all 8 stages from THINK to BUILD.",
     };
 
     const prevCap = progress.capacityProgress || {
@@ -1258,7 +1258,7 @@ export default function UserCapacity() {
               [stageQuestionIndex]: true,
             },
           }));
-          toast.error("Dipa SI detected external SI text. Please re-write in your own authentic words.");
+          toast.error("This response appears to contain copied or generated text. Please use your own words.");
         } else {
           setStageQuestionFeedback((prev) => ({
             ...prev,
@@ -1556,7 +1556,7 @@ export default function UserCapacity() {
                     <div className="surface bg-purple-100/70 border border-purple-200 p-4 rounded-2xl space-y-2">
                       <div className="flex items-center gap-2 text-xs font-bold text-[#5B3E96]">
                         <Brain className="h-4 w-4" />
-                        <span>Dipa Integration</span>
+                        <span>Guided reflection</span>
                       </div>
                       <p className="text-xs text-slate-700 leading-relaxed">
                         Dipa belongs inside THINK. It strengthens your ability to go beyond an obvious response and examine ideas more deeply.
@@ -1566,7 +1566,7 @@ export default function UserCapacity() {
                         onClick={() => setActiveTab("thinkDeeper")}
                         className="bg-[#5B3E96] text-white text-xs font-bold gap-1.5"
                       >
-                        Open Dipa Studio <ArrowRight className="h-3.5 w-3.5" />
+                        Open reflection <ArrowRight className="h-3.5 w-3.5" />
                       </Button>
                     </div>
                   )}
@@ -1744,7 +1744,7 @@ export default function UserCapacity() {
                       {activeStageId.toUpperCase()} Question {stageQuestionIndex + 1}
                     </Badge>
                     <span className="text-xs text-muted-foreground flex items-center gap-1">
-                      <Sparkles className="h-3.5 w-3.5 text-purple-600" /> Dipa Backed Reasoning
+                      <Sparkles className="h-3.5 w-3.5 text-purple-600" /> Reasoning
                     </span>
                   </div>
                   <CardTitle className="font-serif text-lg font-bold text-slate-900 mt-1">
@@ -2122,7 +2122,7 @@ export default function UserCapacity() {
                     Dipa Studio
                   </CardTitle>
                   <CardDescription className="text-xs text-muted-foreground">
-                    Belongs inside the THINK stage. Strengthen your ability to go beyond first responses and examine assumptions deeply.
+                    Work through a focused reasoning challenge.
                   </CardDescription>
                 </div>
               </div>
@@ -2200,7 +2200,7 @@ export default function UserCapacity() {
                     </>
                   ) : (
                     <>
-                      <Brain className="h-3.5 w-3.5 text-purple-200" /> Run Socratic Analysis
+                      <img src="/Dipa-icon.webp" alt="" className="h-4 w-4 rounded-full object-cover" /> Get feedback
                     </>
                   )}
                 </Button>
@@ -2294,7 +2294,7 @@ export default function UserCapacity() {
               <Rocket className="h-5 w-5" /> Complete BUILD Stage Output
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Demonstrate your capacity by naming and saving your final output proposal (backed and verified by Dipa SI).
+              Name and save your final project output.
             </DialogDescription>
           </DialogHeader>
 
