@@ -3,12 +3,21 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import CareerCenter, { plain, getLocationGreeting, resolveLocationLabel } from "@/pages/dashboard/CareerCenter";
 import { supabase } from "@/integrations/supabase/client";
+import { legacySupabase } from "@/integrations/supabase/legacyClient";
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: {
       getSession: vi.fn(),
     },
+    functions: {
+      invoke: vi.fn(),
+    },
+  },
+}));
+
+vi.mock("@/integrations/supabase/legacyClient", () => ({
+  legacySupabase: {
     functions: {
       invoke: vi.fn(),
     },
@@ -56,14 +65,15 @@ describe("CareerCenter component", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     vi.mocked(supabase.auth.getSession).mockReset();
     vi.mocked(supabase.functions.invoke).mockReset();
+    vi.mocked(legacySupabase.functions.invoke).mockReset();
   });
 
-  it("invokes Lovable Cloud Career Center AI with the learner session and preserves the existing reader", async () => {
+  it("invokes the legacy Dipa Career Center AI with the learner session and preserves the existing reader", async () => {
     vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
       data: { session: { access_token: "test-token" } },
       error: null,
     } as any);
-    vi.mocked(supabase.functions.invoke).mockResolvedValueOnce({
+    vi.mocked(legacySupabase.functions.invoke).mockResolvedValueOnce({
       data: {
         result: {
           title: "**Software *Engineering***",
@@ -128,15 +138,18 @@ describe("CareerCenter component", () => {
       expect(screen.getByRole("heading", { name: "Software Engineering" })).toBeInTheDocument();
     });
 
-    expect(supabase.functions.invoke).toHaveBeenCalledWith(
-      "career-center-search",
+    expect(legacySupabase.functions.invoke).toHaveBeenCalledWith(
+      "dipa-chat",
       expect.objectContaining({
         body: expect.objectContaining({
           mode: "career_center_search",
           user_level: "SHS",
           messages: [{ role: "user", content: "Software Engineering" }],
         }),
-        headers: { Authorization: "Bearer test-token" },
+        headers: {
+          Authorization: "Bearer test-token",
+          "x-adesua-user-token": "test-token",
+        },
       })
     );
 
@@ -196,17 +209,17 @@ describe("CareerCenter component", () => {
     fireEvent.change(screen.getByLabelText("Search a career"), { target: { value: "Medicine" } });
     fireEvent.click(screen.getByRole("button", { name: "Search career" }));
     await waitFor(() => expect(screen.getByText("Your Adesua session has expired. Please sign in again.")).toBeInTheDocument());
-    expect(supabase.functions.invoke).not.toHaveBeenCalled();
+    expect(legacySupabase.functions.invoke).not.toHaveBeenCalled();
   });
 
   it("shows the Cloud AI error and permits a manual retry without replaying the request", async () => {
     vi.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { access_token: "test-token" } }, error: null } as any);
-    vi.mocked(supabase.functions.invoke).mockResolvedValueOnce({ data: null, error: { message: "Request failed", context: { json: async () => ({ error: "Career research is temporarily busy. Please try again shortly." }) } } } as any);
+    vi.mocked(legacySupabase.functions.invoke).mockResolvedValueOnce({ data: null, error: { message: "Request failed", context: { json: async () => ({ error: "Career research is temporarily busy. Please try again shortly." }) } } } as any);
     render(<MemoryRouter><CareerCenter /></MemoryRouter>);
     fireEvent.change(screen.getByLabelText("Search a career"), { target: { value: "Medicine" } });
     fireEvent.click(screen.getByRole("button", { name: "Search career" }));
     await waitFor(() => expect(screen.getByText("Career research is temporarily busy. Please try again shortly.")).toBeInTheDocument());
-    expect(supabase.functions.invoke).toHaveBeenCalledTimes(1);
+    expect(legacySupabase.functions.invoke).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText("Search a career")).toHaveValue("Medicine");
     expect(screen.getByRole("button", { name: "Search career" })).toBeEnabled();
   });
