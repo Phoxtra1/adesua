@@ -77,11 +77,26 @@ Deno.serve(async (req) => {
     const geminiKey = Deno.env.get("GEMINI_API_KEY");
     const lovableKey = Deno.env.get("LOVABLE_API_KEY");
 
-    const caller = createClient(url, anon, {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const { data: userData } = await caller.auth.getUser().catch(() => ({ data: { user: null } } as any));
-    const user = userData.user;
+    // Career Center sessions are issued by Adesua's independent auth project.
+    // Validate that token against that project, while keeping this legacy function
+    // on the Lovable-linked backend for platform settings and AI credentials.
+    const adesuaUserToken = req.headers.get("x-adesua-user-token");
+    let user = null;
+    if (adesuaUserToken) {
+      const adesuaAuth = createClient(
+        "https://xgiitouvyifxrjvrxokb.supabase.co",
+        "sb_publishable_SX-xaJLuuES-mzKnW-k33A_AqO8zpYC",
+        { auth: { persistSession: false, autoRefreshToken: false } },
+      );
+      const { data: tokenData, error: tokenError } = await adesuaAuth.auth.getUser(adesuaUserToken);
+      if (!tokenError) user = tokenData.user;
+    } else if (authHeader) {
+      const caller = createClient(url, anon, {
+        global: { headers: { Authorization: authHeader } },
+      });
+      const { data: userData } = await caller.auth.getUser().catch(() => ({ data: { user: null } } as any));
+      user = userData.user;
+    }
 
 
     const admin = createClient(url, service);
@@ -159,7 +174,9 @@ Deno.serve(async (req) => {
     if (mode === "career_center_search") {
       if (!user) return json({ error: "Sign in to search." }, 401);
       if (!geminiKey && !lovableKey) return json({ error: "Live career research is unavailable." }, 503);
-      const level = profile?.level;
+      const level = typeof body.user_level === "string" && body.user_level.trim()
+        ? body.user_level.trim()
+        : profile?.level;
       const query = String(last.content).trim().slice(0, 300);
       const locationHint = typeof body.location === "string" && body.location.trim()
         ? body.location.trim().slice(0, 80)
