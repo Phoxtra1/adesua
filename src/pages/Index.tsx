@@ -1,470 +1,147 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { useApp } from "@/lib/store";
-import { UniversalVideoPlayer } from "@/components/UniversalVideoPlayer";
+import { useState } from "react";
 import { Logo } from "@/components/site/Logo";
 import { AuthDialog } from "@/components/site/AuthDialog";
-import { Button } from "@/components/ui/button";
-import slide1Img from "@/assets/hero-african-students.jpg";
-import slide2Img from "@/assets/hero-african-careers.jpg";
-import slide3Img from "@/assets/hero-african-apprentices.jpg";
-import slide4Img from "@/assets/hero-african-digital-learning.jpg";
-import slide5Img from "@/assets/hero-african-opportunities.jpg";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  Sparkles,
-  ShieldCheck,
-  BookOpen,
-  Compass,
-  Landmark,
-  GraduationCap,
-  LineChart,
-  Building2,
-  ExternalLink,
-  ArrowRight,
-  PlayCircle,
-  Lock,
-} from "lucide-react";
-
-const carouselSlides = [
-  {
-    image: slide1Img,
-    headline: "Understand your strengths & learn collaboratively.",
-    alt: "Young Black African students studying together with books and laptops",
-  },
-  {
-    image: slide2Img,
-    headline: "Explore diverse careers & future opportunities.",
-    alt: "Young Black African learners exploring software technology and career tools",
-  },
-  {
-    image: slide3Img,
-    headline: "Develop relevant skills & hands-on apprenticeships.",
-    alt: "Young Black African apprentice working with tools in an engineering workshop",
-  },
-  {
-    image: slide4Img,
-    headline: "Learn with intelligent guidance from Dipa.",
-    alt: "Young Black African student using digital tablet and intelligent study tools",
-  },
-  {
-    image: slide5Img,
-    headline: "Discover scholarships & educational pathways.",
-    alt: "Young Black African students celebrating educational milestones",
-  },
-];
-
-const landingFeatures = [
-  {
-    icon: Compass,
-    title: "Self-Discovery & Assessment",
-    description: "Understand your unique strengths, learning style, and core interests through guided self-assessments.",
-  },
-  {
-    icon: LineChart,
-    title: "Career Exploration",
-    description: "Explore diverse career pathways, required qualifications, and industry opportunities tailored for your future.",
-  },
-  {
-    icon: BookOpen,
-    title: "Relevant Skill Building",
-    description: "Develop essential technical, academic, and practical skills with structured learning materials.",
-  },
-  {
-    icon: Sparkles,
-    title: "Learn with Dipa SI",
-    description: "Receive intelligent explanations, interactive coaching, and study guidance every step of the way.",
-  },
-  {
-    icon: Landmark,
-    title: "Institutions & Apprenticeships",
-    description: "Discover secondary schools, TVET vocational centers, universities, and practical apprenticeship programs.",
-  },
-  {
-    icon: GraduationCap,
-    title: "Educational Opportunities",
-    description: "Access curated scholarship opportunities, application advice, and career progression guidance.",
-  },
-];
+import { ShieldCheck } from "lucide-react";
 
 export default function Index() {
-  const storeSettings = useApp((s) => s.settings);
-  const settings = storeSettings || {
-    platformName: "Adesua",
-    supportEmail: "support@amineva.com",
-    testMode: false,
-    dipaEnabled: true,
-    paymentsEnabled: false,
-    pwaPrompt: true,
-    demoVideoUrl: "",
-    demoVideoEnabled: true,
-    demoVideoTitle: "Adesua Interactive Demo",
-  };
-  const storeReady = useApp((s) => s.ready);
   const [authOpen, setAuthOpen] = useState(false);
-  const [tab, setTab] = useState<"signin" | "signup">("signup");
-  const [slide, setSlide] = useState(0);
-  const [demoModalOpen, setDemoModalOpen] = useState(false);
-  const [touchStart, setTouchStart] = useState<number | null>(null);
-
-  // Hero image carousel automatic progression (5-6 seconds)
-  useEffect(() => {
-    const t = setInterval(() => {
-      setSlide((s) => (s + 1) % carouselSlides.length);
-    }, 5500);
-    return () => clearInterval(t);
-  }, []);
-
-  const open = (t: "signin" | "signup") => {
-    setTab(t);
-    setAuthOpen(true);
-  };
-
-  // Mobile swipe support for carousel
-  const handleTouchStart = (e: React.TouchEvent) => {
-    setTouchStart(e.targetTouches[0].clientX);
-  };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (touchStart === null) return;
-    const currentTouch = e.targetTouches[0].clientX;
-    const diff = touchStart - currentTouch;
-
-    // Trigger on meaningful swipe distance (50px)
-    if (Math.abs(diff) > 50) {
-      if (diff > 0) {
-        // Swiped left, show next slide
-        setSlide((s) => (s + 1) % carouselSlides.length);
-      } else {
-        // Swiped right, show previous slide
-        setSlide((s) => (s - 1 + carouselSlides.length) % carouselSlides.length);
-      }
-      setTouchStart(null);
-    }
-  };
 
   return (
-    <div className="min-h-screen bg-[#FAF6F0] flex flex-col justify-between text-slate-900 font-sans antialiased overflow-x-hidden">
-      {/*
-        1. HEADER / NAVIGATION REFINEMENT
-        Subtle warm/off-white translucent sticky/backdrop-blur navigation bar.
-        Added border-b border-slate-200/40, modern visual balance, and premium shadows.
-      */}
-      <header className="sticky top-0 z-40 w-full bg-[#FAF6F0]/85 backdrop-blur-md border-b-2 border-[#0F172A] shadow-[0_2px_15px_-3px_rgba(0,0,0,0.02)] transition-all duration-300">
-        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-6 md:px-10">
-          {/* Logo with perfect vertical centering */}
-          <div className="flex items-center">
-            <Logo withText={false} size={44} />
-          </div>
-
-          {/* Right-side actions */}
-          <nav className="flex items-center gap-4 sm:gap-6">
-            <Button
-              className="rounded-full bg-[#E87A24] hover:bg-[#0F172A] text-white px-6 py-2.5 text-sm font-bold shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 active:scale-95"
-              onClick={() => open("signup")}
-            >
-              Career Pathway
-            </Button>
-          </nav>
-        </div>
-      </header>
-
-      {/*
-        Main Hero Section
-        Foundation: Warm cream/off-white background.
-        Visual depth: Soft purple atmospheric glow, subtle warmth around CTA, and extremely subtle decorative gradients.
-      */}
-      <section className="relative w-full bg-[#FAF6F0] overflow-hidden py-10 md:py-20">
-        {/* Soft, beautiful abstract glowing elements */}
-        <div className="absolute top-1/4 right-1/4 w-[450px] h-[450px] bg-purple-200/20 rounded-full blur-[100px] pointer-events-none" />
-        <div className="absolute bottom-1/4 left-1/4 w-[350px] h-[350px] bg-amber-100/30 rounded-full blur-[80px] pointer-events-none" />
-
-        <div className="mx-auto max-w-7xl px-6 md:px-10 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center relative z-10">
-          
-          {/* Left Hero Content with Staggered Entrance Animations */}
-          <div className="lg:col-span-6 space-y-6 flex flex-col justify-center animate-in fade-in slide-in-from-bottom-6 duration-1000 ease-out fill-mode-both">
-            {/* 1. Badge (Fades & slides in first) */}
-            <div className="self-start inline-flex items-center gap-2 rounded-full border border-amber-300/40 bg-[#F7EEDD]/90 px-4 py-1.5 text-xs font-bold text-amber-900 shadow-sm animate-in fade-in slide-in-from-bottom-3 delay-150 duration-700 fill-mode-both">
-              <Sparkles className="h-3.5 w-3.5 text-amber-600 animate-pulse" />
-              <span>Practical Learning Environment</span>
-            </div>
-
-            {/* 2. Headline (EXISTING TAGLINE PRESERVED) */}
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-900 leading-[1.08] font-serif animate-in fade-in slide-in-from-bottom-4 delay-300 duration-700 fill-mode-both">
-              Learn Smarter. <br />
-              Grow Confidently. <br />
-              <span className="text-[#5B3E96] relative">
-                Rise Higher.
-              </span>
-            </h1>
-
-            {/* 3. Description */}
-            <p className="max-w-xl text-base md:text-lg text-slate-600 leading-relaxed font-sans animate-in fade-in slide-in-from-bottom-4 delay-500 duration-700 fill-mode-both">
-              Adesua is an interactive practical learning environment that helps learners practise, test, and deepen their understanding across different disciplines, whenever and wherever they need.
-            </p>
-
-            {/* 4. Main CTAs */}
-            <div className="flex flex-wrap items-center gap-4 pt-3 animate-in fade-in slide-in-from-bottom-4 delay-700 duration-700 fill-mode-both">
-              <Button
-                size="lg"
-                className="rounded-full bg-[#E87A24] hover:bg-[#0F172A] text-white px-8 py-6 text-base font-bold shadow-md hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 active:scale-95"
-                onClick={() => open("signup")}
-              >
-                Get Started
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                onClick={() => setDemoModalOpen(true)}
-                className="rounded-full border-purple-200/80 bg-purple-50/80 hover:bg-purple-100/90 text-[#5B3E96] px-7 py-6 text-base font-bold shadow-sm hover:shadow-md transition-all duration-200 active:scale-95 flex items-center gap-2"
-              >
-                <PlayCircle className="h-5 w-5 text-[#5B3E96]" /> Demo
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                asChild
-                className="rounded-full border-slate-200 bg-white/95 hover:bg-white text-slate-800 px-7 py-6 text-base font-semibold shadow-sm hover:shadow-md hover:border-slate-300 transition-all duration-200 active:scale-95 flex items-center gap-2"
-              >
-                <a href="https://www.amineva.com/apps/adesua" target="_blank" rel="noopener noreferrer">
-                  Explore Adesua <ExternalLink className="h-4 w-4 text-slate-500" />
-                </a>
-              </Button>
-            </div>
-          </div>
-
-          {/* Right Hero Carousel with Interactive Floating Cards & Smooth Scale Animation */}
-          <div className="lg:col-span-6 relative flex items-center justify-center animate-in fade-in zoom-in-95 delay-300 duration-1000 ease-out fill-mode-both">
-            {/* Carousel Container */}
-            <div
-              className="relative w-full aspect-[4/3] sm:aspect-[4/3.2] overflow-hidden rounded-[2.2rem] border border-slate-200/50 shadow-2xl bg-slate-900 group"
-              onTouchStart={handleTouchStart}
-              onTouchMove={handleTouchMove}
-            >
-              {/* Carousel Images Crossfade */}
-              {carouselSlides.map((slideObj, i) => (
-                <div
-                  key={slideObj.image}
-                  className={`absolute inset-0 h-full w-full transition-all duration-1000 ease-in-out ${
-                    i === slide ? "opacity-100 scale-100 pointer-events-auto" : "opacity-0 scale-105 pointer-events-none"
-                  }`}
-                >
-                  <img
-                    src={slideObj.image}
-                    alt={slideObj.alt}
-                    loading={i === 0 ? "eager" : "lazy"}
-                    width={1280}
-                    height={960}
-                    className="absolute inset-0 h-full w-full object-cover select-none"
-                  />
-
-                  {/* Subtle Dark Gradient Overlay at the bottom where text overlay sits */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent" />
-                </div>
-              ))}
-
-              {/* Editorial typography overlay displaying concise bottom-aligned titles */}
-              <div className="absolute bottom-0 inset-x-0 p-6 sm:p-8 flex flex-col justify-end z-10">
-                <div className="min-h-[50px] flex items-end">
-                  <h2 className="text-lg sm:text-2xl font-serif text-white font-medium drop-shadow-sm mb-4 leading-snug tracking-tight transition-all duration-500">
-                    {carouselSlides[slide]?.headline || carouselSlides[0]?.headline || "Learn Smarter. Grow Confidently."}
-                  </h2>
-                </div>
-
-                {/* Dot Navigation Indicators */}
-                <div className="flex items-center gap-2.5">
-                  {carouselSlides.map((_, i) => (
-                    <button
-                      key={i}
-                      aria-label={`Slide ${i + 1}`}
-                      onClick={() => setSlide(i)}
-                      className={`h-2 rounded-full transition-all duration-300 ${
-                        i === slide
-                          ? "w-8 bg-[#E87A24]"
-                          : "w-2 bg-white/40 hover:bg-white/70"
-                      }`}
-                    />
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-
-        </div>
-      </section>
-
-      {/* CSS Floating Animation Keyframes (Injected dynamically into page for smooth visual support) */}
+    <main className="adesua-home relative flex min-h-[100svh] flex-col overflow-hidden bg-[#FAF6F0] text-[#0F172A] antialiased">
       <style>{`
-        @keyframes float {
-          0%, 100% { transform: translateY(0px); }
-          50% { transform: translateY(-8px); }
+        .adesua-home {
+          isolation: isolate;
+          background:
+            radial-gradient(ellipse at 78% 48%, rgba(91,62,150,.13), transparent 39%),
+            radial-gradient(ellipse at 18% 82%, rgba(232,122,36,.10), transparent 34%),
+            #FAF6F0;
         }
-        @keyframes float-delayed {
-          0%, 100% { transform: translateY(0px); }
-          50% { transform: translateY(8px); }
+        .adesua-hero-art { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+        .adesua-path {
+          fill:none; stroke-linecap:round; stroke-linejoin:round;
+          stroke-dasharray: 1450; stroke-dashoffset:1450;
+          animation: adesua-path-reveal 5.8s cubic-bezier(.55,.05,.25,1) infinite alternate;
         }
-        .motion-safe\\:animate-\\[float_6s_ease-in-out_infinite\\] {
-          animation: float 6s ease-in-out infinite;
+        .adesua-path-glow {
+          fill:none; stroke-linecap:round; stroke-linejoin:round;
+          stroke-dasharray: 1450; stroke-dashoffset:1450;
+          filter: blur(9px); opacity:.55;
+          animation: adesua-path-reveal 5.8s cubic-bezier(.55,.05,.25,1) infinite alternate;
         }
-        .motion-safe\\:animate-\\[float-delayed_6s_ease-in-out_infinite\\] {
-          animation: float-delayed 6s ease-in-out infinite;
+        .adesua-flow {
+          stroke-dasharray: 12 26;
+          animation: adesua-flow 12s linear infinite;
+        }
+        .adesua-node { transform-box:fill-box; transform-origin:center; animation: adesua-node 3.8s ease-in-out infinite; }
+        .adesua-node:nth-of-type(2n) { animation-delay:-1.7s; }
+        .adesua-halo { animation: adesua-halo 5s ease-in-out infinite; transform-origin:center; }
+        .adesua-ambient { animation: adesua-ambient 13s ease-in-out infinite alternate; }
+        .adesua-ambient-two { animation: adesua-ambient 17s ease-in-out infinite alternate-reverse; }
+        .adesua-heading { text-wrap:balance; }
+        @keyframes adesua-path-reveal { 0% { stroke-dashoffset:1450; opacity:.25; } 65%,100% { stroke-dashoffset:0; opacity:1; } }
+        @keyframes adesua-flow { to { stroke-dashoffset:-380; } }
+        @keyframes adesua-node { 0%,100% { opacity:.55; transform:scale(.82); } 50% { opacity:1; transform:scale(1.18); } }
+        @keyframes adesua-halo { 0%,100% { opacity:.25; transform:scale(.92); } 50% { opacity:.65; transform:scale(1.08); } }
+        @keyframes adesua-ambient { from { transform:translate3d(-2%,1%,0) scale(.96); } to { transform:translate3d(3%,-2%,0) scale(1.08); } }
+        @media (max-width: 700px) {
+          .adesua-hero-art { opacity:.72; }
+          .adesua-path,.adesua-path-glow { transform:translateX(13%) scale(1.2); transform-origin:center; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .adesua-path,.adesua-path-glow,.adesua-flow,.adesua-node,.adesua-halo,.adesua-ambient,.adesua-ambient-two {
+            animation:none !important; stroke-dashoffset:0;
+          }
         }
       `}</style>
 
-      {/* 6 Feature Cards Section (UNTOUCHED / KEPT AS IS) */}
-      <section className="w-full bg-[#FAF7F2] py-16 md:py-24 border-t border-slate-200/50">
-        <div className="mx-auto max-w-7xl px-6 md:px-10">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
-            {landingFeatures.map((item) => (
-              <div
-                key={item.title}
-                className="bg-white rounded-[1.8rem] p-8 border border-slate-100/90 shadow-[0_4px_25px_-5px_rgba(0,0,0,0.03)] hover:shadow-md transition-all duration-300 flex flex-col justify-between"
-              >
-                <div>
-                  <div className="w-12 h-12 rounded-full bg-slate-100/90 flex items-center justify-center mb-6 text-slate-800">
-                    <item.icon className="h-5.5 w-5.5 stroke-[1.75]" />
-                  </div>
-                  <h3 className="text-xl font-bold font-serif text-slate-900 mb-3">
-                    {item.title}
-                  </h3>
-                  <p className="text-sm text-slate-600 leading-relaxed font-sans">
-                    {item.description}
-                  </p>
-                </div>
-              </div>
-            ))}
+      <div className="adesua-ambient absolute -right-40 top-16 h-[34rem] w-[34rem] rounded-full bg-[#5B3E96]/10 blur-[100px]" />
+      <div className="adesua-ambient-two absolute -bottom-56 -left-32 h-[34rem] w-[34rem] rounded-full bg-[#E87A24]/10 blur-[110px]" />
+
+      <header className="relative z-20 flex h-20 w-full items-center justify-between px-6 sm:px-10 lg:px-16">
+        <div className="flex items-center">
+          <Logo withText={false} size={46} />
+        </div>
+        <button
+          type="button"
+          onClick={() => setAuthOpen(true)}
+          className="rounded-full bg-[#E87A24] px-6 py-3 text-sm font-bold text-white shadow-[0_8px_24px_rgba(232,122,36,.22)] transition duration-300 hover:-translate-y-0.5 hover:bg-[#0F172A] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#E87A24]/30"
+        >
+          Start here
+        </button>
+      </header>
+
+      <section className="relative z-10 flex flex-1 items-center justify-center px-5 pb-14 pt-8 sm:px-10 lg:pb-20">
+        <svg className="adesua-hero-art" viewBox="0 0 1440 820" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="adesuaJourney" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#E87A24" />
+              <stop offset="48%" stopColor="#A66BD0" />
+              <stop offset="100%" stopColor="#5B3E96" />
+            </linearGradient>
+            <linearGradient id="adesuaJourneySoft" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#E87A24" stopOpacity=".04" />
+              <stop offset="100%" stopColor="#5B3E96" stopOpacity=".22" />
+            </linearGradient>
+            <radialGradient id="adesuaDestination">
+              <stop offset="0%" stopColor="#F5B66C" stopOpacity=".95" />
+              <stop offset="35%" stopColor="#A66BD0" stopOpacity=".38" />
+              <stop offset="100%" stopColor="#5B3E96" stopOpacity="0" />
+            </radialGradient>
+            <filter id="adesuaBlur"><feGaussianBlur stdDeviation="13" /></filter>
+          </defs>
+          <path d="M0 690 C210 690 250 560 420 590 S650 720 800 520 S1010 360 1120 390 S1270 250 1440 110 L1440 820 L0 820Z" fill="url(#adesuaJourneySoft)" opacity=".55"/>
+          <path className="adesua-path-glow" d="M-80 650 C170 700 240 535 405 570 S620 690 780 505 S995 330 1110 365 S1290 210 1510 95" stroke="url(#adesuaJourney)" strokeWidth="30"/>
+          <path className="adesua-path" d="M-80 650 C170 700 240 535 405 570 S620 690 780 505 S995 330 1110 365 S1290 210 1510 95" stroke="url(#adesuaJourney)" strokeWidth="3.5"/>
+          <path className="adesua-flow" d="M-80 650 C170 700 240 535 405 570 S620 690 780 505 S995 330 1110 365 S1290 210 1510 95" stroke="#FFF9F1" strokeWidth="2.4" fill="none" opacity=".85"/>
+          <path d="M-30 760 C190 760 300 650 450 675 S700 790 860 610 S1040 475 1160 490 S1330 340 1490 250" stroke="#5B3E96" strokeOpacity=".10" strokeWidth="1.5" fill="none"/>
+          <path d="M-30 540 C180 570 270 430 430 455 S660 570 810 390 S1030 235 1150 270 S1320 120 1490 20" stroke="#E87A24" strokeOpacity=".12" strokeWidth="1.5" fill="none"/>
+          <ellipse className="adesua-halo" cx="1110" cy="365" rx="150" ry="125" fill="url(#adesuaDestination)"/>
+          <ellipse className="adesua-halo" cx="1110" cy="365" rx="78" ry="66" fill="none" stroke="#A66BD0" strokeOpacity=".28" strokeWidth="1.2"/>
+          <ellipse cx="1110" cy="365" rx="48" ry="40" fill="none" stroke="#E87A24" strokeOpacity=".32" strokeWidth="1"/>
+          <g fill="#FFF9F1" stroke="#5B3E96" strokeWidth="2">
+            <circle className="adesua-node" cx="405" cy="570" r="6"/>
+            <circle className="adesua-node" cx="780" cy="505" r="7"/>
+            <circle className="adesua-node" cx="1110" cy="365" r="8"/>
+            <circle className="adesua-node" cx="1290" cy="210" r="5"/>
+          </g>
+          <circle cx="1110" cy="365" r="3.5" fill="#E87A24"/>
+        </svg>
+
+        <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-col items-center text-center">
+          <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-[#5B3E96]/15 bg-white/55 px-4 py-2 text-[11px] font-bold uppercase tracking-[.24em] text-[#5B3E96] shadow-sm backdrop-blur-md">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#E87A24]" />
+            Your future, discovered
           </div>
+          <h1 className="adesua-heading max-w-4xl font-serif text-5xl font-extrabold leading-[1.04] tracking-[-.045em] text-[#0F172A] sm:text-6xl md:text-7xl lg:text-[5.6rem]">
+            Reflect. Discover.
+            <span className="mt-2 block bg-gradient-to-r from-[#5B3E96] via-[#8155A9] to-[#E87A24] bg-clip-text text-transparent">Rise. Grow.</span>
+          </h1>
+          <p className="mt-7 max-w-xl text-base font-medium leading-relaxed text-slate-600 sm:text-lg">
+            Discover what drives you. Find the career path that feels like yours.
+          </p>
+          <button
+            type="button"
+            onClick={() => setAuthOpen(true)}
+            className="mt-10 rounded-full bg-[#E87A24] px-10 py-4 text-base font-bold text-white shadow-[0_14px_36px_rgba(232,122,36,.28)] transition duration-300 hover:-translate-y-1 hover:bg-[#0F172A] hover:shadow-[0_18px_42px_rgba(15,23,42,.22)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#E87A24]/30"
+          >
+            Start here
+          </button>
         </div>
       </section>
 
-      {/*
-        NEW FINAL CTA SECTION — IMMEDIATELY BEFORE FOOTER
-        Large rounded container using a premium deep navy/purple gradient.
-        Features soft glowing backgrounds, light supporting text, a primary orange CTA,
-        and an outlined secondary CTA which matches the hover actions premium layout.
-      */}
-      <section className="w-full bg-[#FAF7F2] pb-20 px-6 md:px-10">
-        <div className="mx-auto max-w-6xl relative overflow-hidden rounded-[2.5rem] bg-gradient-to-tr from-[#0F172A] via-[#1E1B4B] to-[#5B3E96] p-8 sm:p-12 md:p-16 text-center shadow-2xl border border-white/5">
-          {/* Subtle atmospheric orange/purple glowing orbs inside final CTA */}
-          <div className="absolute -top-12 -left-12 w-48 h-48 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-24 -right-12 w-72 h-72 bg-purple-500/20 rounded-full blur-3xl pointer-events-none" />
-
-          <div className="relative z-10 max-w-2xl mx-auto space-y-6">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#E87A24] bg-amber-500/10 px-4 py-1.5 rounded-full inline-block">
-              Start Your Journey
-            </span>
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold font-serif text-white tracking-tight leading-tight">
-              Your Future Starts With One Step.
-            </h2>
-            <p className="text-sm sm:text-base text-slate-300 font-sans leading-relaxed">
-              Learn something new. Discover your path. Find your opportunity. Get intelligent guidance from Dipa.
-            </p>
-
-            <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
-              <Button
-                size="lg"
-                className="rounded-full bg-[#E87A24] hover:bg-white hover:text-[#0F172A] text-white px-8 py-6 text-base font-bold shadow-md hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 active:scale-95"
-                onClick={() => open("signup")}
-              >
-                Get Started
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                className="rounded-full border-white/20 bg-white/5 hover:bg-white/15 text-white px-7 py-6 text-base font-semibold shadow-sm transition-all duration-200 active:scale-95 hover:border-white/40"
-                asChild
-              >
-                <a href="https://www.amineva.com/apps/adesua" target="_blank" rel="noopener noreferrer">
-                  Explore Adesua
-                </a>
-              </Button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Security Operational Footer (UNTOUCHED / KEPT AS IS) */}
-      <footer className="border-t border-slate-200/70 bg-[#FAF6F0] py-5">
-        <div className="mx-auto flex max-w-7xl flex-col sm:flex-row items-center justify-between gap-4 px-6 md:px-10 text-xs text-slate-500">
-          <p>© 2026 Adesua. Powered by Amineva Global. All rights reserved.</p>
-
-          <div className="flex items-center gap-5">
-            {/* Blinking green security status indicator tag */}
-            <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-1.5 text-xs font-medium text-slate-800 shadow-sm">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-              </span>
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-              <span>Security • Systems Operational</span>
-            </div>
-          </div>
+      <footer className="relative z-20 flex w-full flex-col items-center justify-between gap-4 border-t border-[#0F172A]/10 bg-[#FAF6F0]/75 px-6 py-5 text-xs text-slate-500 backdrop-blur-md sm:flex-row sm:px-10 lg:px-16">
+        <p>© {new Date().getFullYear()} Adesua. Powered by Amineva Global</p>
+        <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/80 px-4 py-2 font-medium text-slate-700 shadow-sm">
+          <span className="relative flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+          </span>
+          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+          <span>Security • Systems Operational</span>
         </div>
       </footer>
 
-      {/* Auth Dialog (Create Account / Sign In with Adesua ID & PIN) */}
-      <AuthDialog open={authOpen} onOpenChange={setAuthOpen} defaultTab={tab} />
-
-
-
-      {/* Homepage Demo Video Modal Dialog */}
-      <Dialog open={demoModalOpen} onOpenChange={setDemoModalOpen}>
-        <DialogContent className="sm:max-w-2xl bg-[#FAF6F0] p-5 sm:p-6 border-2 border-purple-200/80 shadow-2xl rounded-3xl text-slate-900 overflow-hidden">
-          <DialogHeader className="mb-1 space-y-1 text-left">
-            <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#5B3E96] text-white shadow-xs">
-                <PlayCircle className="h-4 w-4" />
-              </div>
-              <div>
-                <DialogTitle className="text-base sm:text-lg font-bold font-serif text-slate-900 tracking-tight leading-snug">
-                  {settings.demoVideoTitle || "Adesua Interactive Platform Demo"}
-                </DialogTitle>
-                <DialogDescription className="text-xs text-slate-600 font-medium">
-                  Watch how Adesua empowers student growth, career exploration, and personalized learning.
-                </DialogDescription>
-              </div>
-            </div>
-          </DialogHeader>
-
-          {/* Moderate, Crisp Video Player Container */}
-          <div className="w-full my-1.5 max-w-xl sm:max-w-2xl mx-auto overflow-hidden rounded-2xl border border-slate-300/80 shadow-md bg-slate-950">
-            <UniversalVideoPlayer
-              url={settings.demoVideoUrl || ""}
-              enabled={settings.demoVideoEnabled !== false}
-              title={settings.demoVideoTitle || "Adesua Interactive Demo"}
-              autoPlay={true}
-              ready={storeReady}
-            />
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2.5 border-t border-slate-200/80 mt-1">
-            <Link
-              to="/demo"
-              onClick={() => setDemoModalOpen(false)}
-              className="text-xs font-bold text-[#5B3E96] hover:text-[#422D70] hover:underline inline-flex items-center gap-1.5 transition-colors"
-            >
-              <span>Open full interactive demo page</span>
-              <ExternalLink className="h-3.5 w-3.5" />
-            </Link>
-
-            <Button
-              className="w-full sm:w-auto rounded-full bg-[#E87A24] hover:bg-[#0F172A] text-white px-6 py-2.5 text-xs font-bold shadow-md transition-all duration-200"
-              onClick={() => {
-                setDemoModalOpen(false);
-                open("signup");
-              }}
-            >
-              Get Started Now
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-    </div>
+      <AuthDialog open={authOpen} onOpenChange={setAuthOpen} defaultTab="signup" />
+    </main>
   );
 }
