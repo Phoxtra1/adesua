@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cleanInline } from "@/lib/contentFormat";
 import { askDipa } from "@/services/dipaChatService";
-import dipaIcon from "@/assets/dipa-icon.png";
+const dipaIcon = "/Dipa-icon.webp";
 
 interface DipaChatProps {
   bookId?: string;
