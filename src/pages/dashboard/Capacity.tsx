@@ -1559,7 +1559,7 @@ export default function UserCapacity() {
                         <span>Guided reflection</span>
                       </div>
                       <p className="text-xs text-slate-700 leading-relaxed">
-                        Dipa belongs inside THINK. It strengthens your ability to go beyond an obvious response and examine ideas more deeply.
+                        Question assumptions and examine ideas more deeply.
                       </p>
                       <Button
                         size="sm"
@@ -2109,7 +2109,7 @@ export default function UserCapacity() {
           )}
         </TabsContent>
 
-        {/* Tab 3: Dipa Studio (Inside THINK Stage) */}
+        {/* Tab 3: Guided Thinking (Inside THINK Stage) */}
         <TabsContent value="thinkDeeper" className="min-w-0 flex-1 space-y-6 pt-0">
           <Card className="border bg-card shadow-sm">
             <CardHeader className="border-b pb-4">
@@ -2119,7 +2119,7 @@ export default function UserCapacity() {
                 </div>
                 <div>
                   <CardTitle className="font-serif text-2xl font-bold text-slate-900 flex items-center gap-2">
-                    Dipa Studio
+                    Guided Thinking
                   </CardTitle>
                   <CardDescription className="text-xs text-muted-foreground">
                     Work through a focused reasoning challenge.
