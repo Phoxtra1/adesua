@@ -15,7 +15,7 @@ export function DipaChat({ bookId, initialPrompt }: DipaChatProps) {
   const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([
     {
       role: "assistant",
-      content: initialPrompt || "Hi! I am Dipa, your Official Super Intelligence learning companion. How can I help you master your study material today?",
+      content: initialPrompt || "Hi! How can I help you with your study material today?",
     },
   ]);
   const [input, setInput] = useState("");
@@ -75,7 +75,7 @@ export function DipaChat({ bookId, initialPrompt }: DipaChatProps) {
           <span className="font-bold text-xs">Ask Dipa</span>
         </div>
         <span className="text-[10px] bg-purple-900/40 px-2 py-0.5 rounded-full font-mono text-purple-200">
-          Super Intelligence
+
         </span>
       </div>
 
@@ -109,7 +109,7 @@ export function DipaChat({ bookId, initialPrompt }: DipaChatProps) {
         {loading && (
           <div className="flex items-center gap-2 text-xs text-muted-foreground italic">
             <RefreshCw className="h-3.5 w-3.5 animate-spin text-[#5B3E96]" />
-            <span>Dipa is reflecting...</span>
+            <span>Thinking...</span>
           </div>
         )}
       </div>
