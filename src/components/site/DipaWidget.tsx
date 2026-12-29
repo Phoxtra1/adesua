@@ -78,7 +78,7 @@ export function DipaWidget() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && send()}
-              placeholder="Ask Dipa…"
+              placeholder="Talk to Dipa…"
             />
             <Button className="action-bg" size="icon" onClick={send}>
               <Send className="h-4 w-4" />
