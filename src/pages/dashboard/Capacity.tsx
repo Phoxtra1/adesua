@@ -1002,7 +1002,7 @@ export default function UserCapacity() {
   const handleEvaluateStep = async () => {
     const answer = answers[currentStep.number];
     if (!answer || !answer.trim()) {
-      toast.error("Please enter your thoughts before asking Dipa SI for review.");
+      toast.error("Please enter your thoughts before requesting feedback.");
       return;
     }
 
@@ -1092,7 +1092,7 @@ export default function UserCapacity() {
           toast.error("This response appears to contain copied or generated text. Please use your own words.");
         } else {
           setThinkDeeperResult(data.reply);
-          toast.success("Dipa SI analysis completed!");
+          toast.success("Analysis complete.");
         }
       } else {
         setThinkDeeperResult(
@@ -1182,7 +1182,7 @@ export default function UserCapacity() {
     }
 
     setBuildModalOpen(false);
-    toast.success("Congratulations! Your Capacity Build output has been verified by Dipa SI and saved to your portfolio!");
+    toast.success("Your Capacity Build output has been verified and saved to your portfolio!");
     setActiveTab("builds");
   };
 
@@ -1407,7 +1407,7 @@ export default function UserCapacity() {
             <Wrench className="h-4 w-4 shrink-0" /> Real-World Challenges
           </TabsTrigger>
           <TabsTrigger value="thinkDeeper" className="justify-start gap-2 rounded-xl px-3 py-3 text-left text-xs font-semibold data-[state=active]:bg-[#5B3E96] data-[state=active]:text-white">
-            <Brain className="h-4 w-4 shrink-0" /> Dipa Studio
+            <Brain className="h-4 w-4 shrink-0" /> Guided Thinking
           </TabsTrigger>
           <TabsTrigger value="builds" className="justify-start gap-2 rounded-xl px-3 py-3 text-left text-xs font-semibold data-[state=active]:bg-[#5B3E96] data-[state=active]:text-white">
             <Rocket className="h-4 w-4 shrink-0" /> My Builds ({completedBuilds.length})
@@ -1848,7 +1848,7 @@ export default function UserCapacity() {
                         </>
                       ) : (
                         <>
-                          <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Run Reasoning Evaluation
+                          <img src="/Dipa-icon.webp" alt="" className="h-4 w-4 rounded-full object-cover" /> Get feedback
                         </>
                       )}
                     </Button>
