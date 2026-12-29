@@ -1373,7 +1373,7 @@ export default function UserCapacity() {
             <Badge variant="secondary" className="text-[10px] font-semibold">Growth Plan</Badge>
           </div>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Build your ability to think, analyze, decide, solve, create, adapt, lead and turn ideas into action.
+            Strengthen eight practical skills and apply them to real situations.
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-3">
@@ -1425,7 +1425,7 @@ export default function UserCapacity() {
               </div>
               <CardTitle className="text-lg font-serif font-bold text-foreground">Capability &amp; Performance Evaluation</CardTitle>
               <CardDescription className="text-xs text-muted-foreground">
-                Capacity draws evidence directly from Practical Space, Code Practice, and Portfolio outputs to evaluate capability development and award criteria-based recognition.
+                Review evidence from your learning and project work.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -1433,17 +1433,17 @@ export default function UserCapacity() {
                 <div className="p-4 rounded-xl border bg-card">
                   <span className="text-xs text-muted-foreground font-bold uppercase block">Practical Space Evidence</span>
                   <span className="text-2xl font-serif font-bold text-[#5B3E96] mt-1 block">Active</span>
-                  <p className="text-[11px] text-muted-foreground mt-1">Direct lab outputs, simulation steps &amp; engineering reflections.</p>
+                  
                 </div>
                 <div className="p-4 rounded-xl border bg-card">
                   <span className="text-xs text-muted-foreground font-bold uppercase block">Code Practice Verification</span>
                   <span className="text-2xl font-serif font-bold text-[#5B3E96] mt-1 block">Verified</span>
-                  <p className="text-[11px] text-muted-foreground mt-1">Code execution tests, algorithm challenges &amp; projects.</p>
+                  
                 </div>
                 <div className="p-4 rounded-xl border bg-card">
                   <span className="text-xs text-muted-foreground font-bold uppercase block">Criteria Recognition</span>
                   <span className="text-2xl font-serif font-bold text-emerald-600 mt-1 block">Verified Competence</span>
-                  <p className="text-[11px] text-muted-foreground mt-1">Certificates awarded based on verified evidence criteria.</p>
+                  
                 </div>
               </div>
 
@@ -1535,7 +1535,7 @@ export default function UserCapacity() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-5">
-                  <p className="text-xs leading-relaxed text-slate-800">{selectedStage.description}</p>
+                  
 
                   <div className="space-y-2">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
@@ -1543,7 +1543,7 @@ export default function UserCapacity() {
                     </h4>
                     <div className="grid gap-2 sm:grid-cols-2">
                       {selectedStage.focusPoints.map((pt, i) => (
-                        <div key={i} className="flex items-start gap-2 bg-white/80 p-2.5 rounded-xl border text-xs text-slate-800 shadow-2xs">
+                        <div key={i} className="flex items-start gap-2 bg-white/70 p-2 rounded-lg border text-xs text-slate-700">
                           <span className="text-purple-600 font-bold">•</span>
                           <span>{pt}</span>
                         </div>
@@ -1622,7 +1622,7 @@ export default function UserCapacity() {
                 Capacity Diagnostic & Assessment Engine
               </h2>
               <p className="text-xs text-muted-foreground">
-                Practice stage-specific cognitive assessments or undertake full real-world case challenges.
+                Choose a skill assessment or work through a real-world case.
               </p>
             </div>
 
@@ -1697,10 +1697,10 @@ export default function UserCapacity() {
                   <Badge className="bg-amber-500 text-white font-bold text-[10px] uppercase">
                     Stage {CAPACITY_STAGES.find((s) => s.id === activeStageId)?.number || 1} Assessment
                   </Badge>
-                  <span className="text-xs text-purple-200 font-medium">4 Diagnostic Questions</span>
+                  <span className="text-xs text-purple-200 font-medium">4 questions</span>
                 </div>
                 <h3 className="font-serif text-xl font-bold">{activeStageDef.title}</h3>
-                <p className="text-xs text-slate-200 leading-relaxed max-w-3xl">{activeStageDef.description}</p>
+                
               </div>
 
               {/* Question Stepper */}
