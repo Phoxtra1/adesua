@@ -556,7 +556,7 @@ export default function BookReader() {
           {/* Audio Listening & Literature Assistant */}
           <div className="border-t pt-4 space-y-2">
             <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-              Audiobook & Assistant
+              Audio
             </p>
             <ListenButton
               contentId={currentLesson ? `book_${book.id}_ch${activeChapterIdx}` : (readerText ? `book_${book.id}_document_${viewMode}_${readerText.length}_${readerText.slice(0, 48)}` : `book_${book.id}`)}
@@ -571,7 +571,7 @@ export default function BookReader() {
             <AskDipa
               book={book}
               topic={`${book.title} — Literary Terms, Stanzas & Analysis`}
-              label="Ask Dipa Assistant ✨"
+              label="Ask Dipa"
               className="w-full justify-start text-xs bg-[#5B3E96] hover:bg-[#473076]"
             />
           </div>
