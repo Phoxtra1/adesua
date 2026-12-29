@@ -95,12 +95,6 @@ export default function Register() {
     }
   };
 
-  const stepItems = [
-    { label: "Details", done: stepIdentityDone, icon: UserCheck },
-    { label: "6-Digit PIN", done: pinsMatch, icon: Lock },
-    { label: "Generate IDs", done: false, active: formReady, icon: KeyRound },
-  ];
-
   return (
     <div className="min-h-screen bg-[#FAF6F0] flex flex-col items-center justify-center p-6 text-slate-900">
       <div className="mb-6">
@@ -119,34 +113,6 @@ export default function Register() {
           </p>
         </div>
 
-        <div className="mb-5 grid grid-cols-3 gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/80 p-2">
-          {stepItems.map((step, idx) => {
-            const Icon = step.icon;
-            const isActive =
-              step.active ||
-              (idx === 0 && !stepIdentityDone) ||
-              (idx === 1 && stepIdentityDone && !pinsMatch);
-            return (
-              <div
-                key={step.label}
-                className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-1 text-[10px] font-mono font-semibold uppercase tracking-wide transition-colors ${
-                  step.done
-                    ? "bg-emerald-100 text-emerald-800"
-                    : isActive
-                    ? "bg-amber-100 text-amber-900"
-                    : "text-slate-500"
-                }`}
-              >
-                {step.done ? (
-                  <CheckCircle2 className="h-3 w-3 shrink-0" />
-                ) : (
-                  <Icon className="h-3 w-3 shrink-0" />
-                )}
-                <span className="truncate">{idx + 1}. {step.label}</span>
-              </div>
-            );
-          })}
-        </div>
 
         <form onSubmit={submitSignup} className="space-y-4">
           <div className="space-y-1.5">
