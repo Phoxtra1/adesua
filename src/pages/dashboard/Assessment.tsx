@@ -154,7 +154,7 @@ function computeDetailedAssessmentReport(answers: Record<number, number>) {
     recommendations: [
       { action: "Explore JHS Career Pathways", details: "Discover different career fields on the Adesua portal to see what subjects align with your interests." },
       { action: "Practice Hands-On Learning Projects", details: "Engage in school clubs, science experiments, or practical skills workshops to build real experience." },
-      { action: "Use Dipa Interactive Learning Tools", details: "Ask Dipa simple questions about topics you find challenging to strengthen your confidence." },
+      { action: "Use Dipa Interactive Learning Tools", details: "Talk to Dipa simple questions about topics you find challenging to strengthen your confidence." },
     ],
     insights: {
       profileTitle: "Versatile Explorer & Problem Solver",
