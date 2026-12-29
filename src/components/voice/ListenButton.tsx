@@ -2,7 +2,7 @@ import { useDipaVoice } from "@/lib/useDipaVoice";
 import { type VoiceCategory } from "@/lib/dipaVoiceEngine";
 import { Button } from "@/components/ui/button";
 import { Play } from "lucide-react";
-import dipaIcon from "@/assets/dipa-icon.png";
+const dipaIcon = "/Dipa-icon.webp";
 
 export interface ListenButtonProps {
   contentId: string;
