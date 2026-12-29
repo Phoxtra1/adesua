@@ -718,7 +718,7 @@ export default function BookReader() {
                     Published document: <strong className="font-mono text-purple-700">{book.fileName || book.title}</strong>
                   </p>
                   <p className="text-xs text-slate-500">
-                    Click below to open or download the published file, or use Dipa Assistant to analyze key chapters and terms.
+                    Open or download the published file, or ask a question about its chapters and key terms.
                   </p>
                 </div>
                 {documentUrl && (
