@@ -550,7 +550,7 @@ export default function CodePracticePage() {
                         <Terminal className="h-4 w-4" />
                       </span>
                       <div>
-                        <h3 className="text-sm font-bold text-white">Practice workspace</h3>
+                        <h3 className="text-sm font-bold text-white">Terminal</h3>
                         <p className="text-xs text-slate-400">{currentTech.name} · {currentLesson.lessonTitle}</p>
                       </div>
                     </div>
