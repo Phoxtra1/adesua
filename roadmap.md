@@ -1,4 +1,5 @@
 ## Active work
+- [x] Connect Career Center to Lovable Cloud AI without redesigning it (live research, six reader/connection tests, deployed request checks verified; owner's signed-in search not exercised)
 - [x] Verify all 23 saved published learning materials survive stale device deletion markers and drafts
 - [ ] Restore all 23 published materials in the learner Library when device storage is full; verify category counts and independent loading
 - [ ] Owner opens the private admin link once on each of their devices (list, approval and public denial verified live)
