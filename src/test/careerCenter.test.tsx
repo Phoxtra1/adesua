@@ -73,7 +73,7 @@ describe("CareerCenter component", () => {
       data: { session: { access_token: "test-token" } },
       error: null,
     } as any);
-    vi.mocked(supabase.functions.invoke).mockResolvedValueOnce({
+    vi.mocked(legacySupabase.functions.invoke).mockResolvedValueOnce({
       data: {
         result: {
           title: "**Software *Engineering***",
@@ -138,8 +138,8 @@ describe("CareerCenter component", () => {
       expect(screen.getByRole("heading", { name: "Software Engineering" })).toBeInTheDocument();
     });
 
-    expect(supabase.functions.invoke).toHaveBeenCalledWith(
-      "career-center-search",
+    expect(legacySupabase.functions.invoke).toHaveBeenCalledWith(
+      "dipa-chat",
       expect.objectContaining({
         body: expect.objectContaining({
           mode: "career_center_search",
@@ -147,11 +147,11 @@ describe("CareerCenter component", () => {
           messages: [{ role: "user", content: "I want to build backends, manage databases and run my own cloud-based business" }],
         }),
         headers: {
-          Authorization: "Bearer test-token",
+          "x-adesua-user-token": "test-token",
         },
       })
     );
-    expect(legacySupabase.functions.invoke).not.toHaveBeenCalled();
+    expect(supabase.functions.invoke).not.toHaveBeenCalled();
 
     expect(container.textContent).not.toContain("*");
     expect(screen.getByText("KNUST")).toBeInTheDocument();
@@ -164,7 +164,7 @@ describe("CareerCenter component", () => {
       data: { session: { access_token: "test-token" } },
       error: null,
     } as any);
-    vi.mocked(supabase.functions.invoke).mockResolvedValueOnce({
+    vi.mocked(legacySupabase.functions.invoke).mockResolvedValueOnce({
       data: {
         result: {
           title: "Renewable Energy Engineering",
@@ -215,13 +215,13 @@ describe("CareerCenter component", () => {
 
   it("shows the Cloud AI error and permits a manual retry without replaying the request", async () => {
     vi.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { access_token: "test-token" } }, error: null } as any);
-    vi.mocked(supabase.functions.invoke).mockResolvedValueOnce({ data: null, error: { message: "Request failed", context: { json: async () => ({ error: "Career research is temporarily busy. Please try again shortly." }) } } } as any);
+    vi.mocked(legacySupabase.functions.invoke).mockResolvedValueOnce({ data: null, error: { message: "Request failed", context: { json: async () => ({ error: "Career research is temporarily busy. Please try again shortly." }) } } } as any);
     render(<MemoryRouter><CareerCenter /></MemoryRouter>);
     fireEvent.change(screen.getByLabelText("Search a career"), { target: { value: "Medicine" } });
     fireEvent.click(screen.getByRole("button", { name: "Search career" }));
     await waitFor(() => expect(screen.getByText("Career research is temporarily busy. Please try again shortly.")).toBeInTheDocument());
-    expect(supabase.functions.invoke).toHaveBeenCalledTimes(1);
-    expect(legacySupabase.functions.invoke).not.toHaveBeenCalled();
+    expect(legacySupabase.functions.invoke).toHaveBeenCalledTimes(1);
+    expect(supabase.functions.invoke).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Search a career")).toHaveValue("Medicine");
     expect(screen.getByRole("button", { name: "Search career" })).toBeEnabled();
   });
