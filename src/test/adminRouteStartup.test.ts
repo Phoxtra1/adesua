@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resolveSupabaseRuntimeConfig, DEFAULT_SUPABASE_RUNTIME_CONFIG } from "@/integrations/supabase/runtimeConfig";
 
-describe("Admin route startup configuration", () => {
-  it("keeps Career Center on Lovable Cloud when deployment variables are missing", () => {
+describe("Supabase runtime configuration", () => {
+  it("defaults the primary client to the configured new Supabase project when deployment variables are missing", () => {
     expect(DEFAULT_SUPABASE_RUNTIME_CONFIG).toEqual({
-      url: "https://oktygrjgcipplasmxxzp.supabase.co",
-      publishableKey: "sb_publishable_jFz8rlTjjtuh8d20WUeewQ_DEytoju_",
+      url: "https://xgiitouvyifxrjvrxokb.supabase.co",
+      publishableKey: "sb_publishable_SX-xaJLuuES-mzKnW-k33A_AqO8zpYC",
     });
     expect(resolveSupabaseRuntimeConfig({ mode: "production" })).toEqual(
       DEFAULT_SUPABASE_RUNTIME_CONFIG,
