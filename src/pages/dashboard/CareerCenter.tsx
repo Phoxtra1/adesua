@@ -684,6 +684,9 @@ export default function CareerCenter() {
           location: resolveLocationLabel(),
           messages: [{ role: "user", content: term }],
         },
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
       });
       if (researchError) {
         let message = researchError.message;

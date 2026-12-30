@@ -146,6 +146,9 @@ describe("CareerCenter component", () => {
           user_level: "SHS",
           messages: [{ role: "user", content: "Software Engineering" }],
         }),
+        headers: {
+          Authorization: "Bearer test-token",
+        },
       })
     );
 
@@ -254,6 +257,9 @@ describe("CareerCenter component", () => {
       "career-search",
       expect.objectContaining({
         body: expect.objectContaining({ query: "Civil Engineering" }),
+        headers: {
+          Authorization: "Bearer fresh-token",
+        },
       })
     );
   });
