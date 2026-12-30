@@ -1,6 +1,11 @@
 import { Client, Account, Databases, Storage, Functions } from 'appwrite';
 
-const PRIMARY_ENDPOINT = import.meta.env.VITE_APPWRITE_ENDPOINT || 'https://cloud.phoxtra.com/v1';
+// Appwrite is intentionally parked while the hosted service is unavailable.
+// Keep its SDK and deployment configuration intact so it can be re-enabled later.
+export const APPWRITE_NETWORK_ENABLED = false;
+const PRIMARY_ENDPOINT = APPWRITE_NETWORK_ENABLED
+  ? (import.meta.env.VITE_APPWRITE_ENDPOINT || 'https://cloud.phoxtra.com/v1')
+  : 'http://127.0.0.1:1/v1';
 const PRIMARY_PROJECT_ID = import.meta.env.VITE_APPWRITE_PROJECT_ID || 'adesua';
 
 // Primary Client (Self-Hosted Appwrite)
