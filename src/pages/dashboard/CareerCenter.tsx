@@ -3,7 +3,6 @@ import type { FormEvent, ReactNode } from "react";
 import { UserLayout } from "./UserLayout";
 import { useApp } from "@/lib/store";
 import { supabase } from "@/integrations/supabase/client";
-import { legacySupabase } from "@/integrations/supabase/legacyClient";
 import {
   ArrowUpRight,
   BookOpen,
@@ -132,7 +131,14 @@ export function plain(value: string): string {
     .replace(/`([^`]*)`/g, "$1")
     .replace(/^\s*(?:[-+*•–—]\s*)?(?:#{1,6}\s*)+/gm, "")
     .replace(/^\s*(?:[-+*•–—]|\d+[.)])\s+/gm, "")
-    .replace(/\*{1,3}|_{1,3}|~~/g, "")
+    .replace(/\*{1,3}|(?<!\w)_{1,3}|_{1,3}(?!\w)|~~/g, "")
+    .replace(/\b(?:i\s+am|i'm|as)\s+gemini(?:\s*,?\s*(?:a\s+)?large\s+language\s+model)?(?:\s+(?:built|created|developed|trained|made)\s+by\s+google)?\b/gi, "I am Dipa, Adesua's AI career guide")
+    .replace(/\bpowered\s+by\s+(?:google(?:\s+(?:gemini|ai))?|deepmind|lovable(?:\s+ai)?|openai|anthropic|gemini(?:\s+ai)?)\b/gi, (m) => (m[0] === "P" ? "Powered by Dipa" : "powered by Dipa"))
+    .replace(/\b(?:built|created|developed|trained|made)\s+by\s+(?:google|deepmind|lovable|openai|anthropic)(?:\s+ai)?\b/gi, "built for Adesua")
+    .replace(/\b(?:google\s+gemini|gemini\s+api|gemini\s+ai|google\s+ai\s+studio|google\s+search\s+grounding|lovable\s+ai)\b/gi, "Dipa")
+    .replace(/\bgemini(?:\s+(?:\d+(?:\.\d+)?|flash|pro|ultra|lite|ai|model))*\b/gi, "Dipa")
+    .replace(/\blarge\s+language\s+model\b/gi, "AI career guide")
+    .replace(/\b(?:supabase|lovable|deepmind)\b/gi, "Adesua")
     .replace(/[ \t]{2,}/g, " ")
     .trim();
 }
@@ -596,115 +602,6 @@ function CareerReader({ response }: { response: SearchResponse }) {
   );
 }
 
-function CareerReader({ response }: { response: SearchResponse }) {
-  const career = response.result;
-  const sources = response.sources
-    .map((source) => ({ ...source, href: safeWebUrl(source.uri) }))
-    .filter((source) => !!source.href);
-
-  const hasAnyOpportunities = [
-    career.institutions,
-    career.scholarships,
-    career.funding,
-    career.freeTraining,
-    career.apprenticeships,
-    career.training,
-  ].some((group) => opportunityItems(group).length > 0);
-
-  return (
-    <article className="mx-auto max-w-5xl pb-10">
-      <div className="mb-7 rounded-2xl border border-sky-400/20 bg-gradient-to-br from-sky-400/10 via-slate-900/60 to-violet-400/10 p-5 sm:p-7">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-sky-200/90">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/20 bg-sky-300/10 px-3 py-1.5">
-            <Compass className="h-3.5 w-3.5" /> Career profile
-          </span>
-          {response.level && <span className="rounded-full border border-slate-600 px-3 py-1.5 text-slate-300">Guidance level: {response.level}</span>}
-        </div>
-        <h1 className="mt-5 text-3xl font-semibold tracking-tight text-white sm:text-4xl">{cleanText(career.title)}</h1>
-        <p className="mt-4 max-w-4xl whitespace-pre-line text-sm leading-8 text-slate-200 sm:text-[15px]">{cleanText(career.overview || "A career overview was not included in this research response.")}</p>
-        <div className="mt-6 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-white/10 bg-slate-950/35 p-4">
-            <div className="flex items-center gap-2 text-xs text-slate-400"><Clock3 className="h-4 w-4 text-sky-300" /> Typical training time</div>
-            <p className="mt-2 text-sm font-semibold leading-6 text-white">{career.duration || "Varies by route and qualification"}</p>
-          </div>
-          <div className="rounded-xl border border-white/10 bg-slate-950/35 p-4">
-            <div className="flex items-center gap-2 text-xs text-slate-400"><Wallet className="h-4 w-4 text-sky-300" /> Estimated income</div>
-            <p className="mt-2 text-sm font-semibold leading-6 text-white">{career.income || "No reliable estimate was returned for this search."}</p>
-          </div>
-        </div>
-      </div>
-
-      <CareerSection index="01" eyebrow="Career pathway" title="Roles and ways to progress">
-        <NarrativeItems items={career.roles} />
-      </CareerSection>
-
-      <CareerSection index="02" eyebrow="Education and preparation" title="Your learning pathway">
-        <NarrativeItems items={career.education} />
-        <OpportunityGroup title="Institutions and programmes" items={career.institutions} />
-      </CareerSection>
-
-      <CareerSection index="03" eyebrow="Ways to build experience" title="Training, funding and practical opportunities">
-        {hasAnyOpportunities ? (
-          <>
-            <OpportunityGroup title="Scholarships" items={career.scholarships} />
-            <OpportunityGroup title="Funding and sponsorship" items={career.funding} />
-            <OpportunityGroup title="Free or sponsored training" items={career.freeTraining} />
-            <OpportunityGroup title="Apprenticeships and placements" items={career.apprenticeships} />
-            <OpportunityGroup title="Other training and certifications" items={career.training} />
-          </>
-        ) : (
-          <p className="text-sm leading-7 text-slate-400">No verified programmes or opportunities were returned for this search. Check the source references and relevant training providers for new openings.</p>
-        )}
-      </CareerSection>
-
-      <CareerSection index="04" eyebrow="Rules and recognition" title="Jurisdiction, licensing and professional recognition">
-        <NarrativeItems items={career.jurisdiction} />
-      </CareerSection>
-
-      <CareerSection index="05" eyebrow="Make an informed choice" title="Benefits and challenges">
-        <div className="grid gap-5 lg:grid-cols-2">
-          <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] p-4 sm:p-5">
-            <h4 className="mb-4 flex items-center gap-2 font-semibold text-emerald-200"><CheckCircle2 className="h-4 w-4" /> Potential benefits</h4>
-            <NarrativeItems items={career.benefits} />
-          </div>
-          <div className="rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-4 sm:p-5">
-            <h4 className="mb-4 flex items-center gap-2 font-semibold text-amber-100"><ShieldAlert className="h-4 w-4" /> Risks and challenges</h4>
-            <NarrativeItems items={career.risks} />
-          </div>
-        </div>
-      </CareerSection>
-
-      <CareerSection index="06" eyebrow="Professional responsibility" title="Ethics and safe practice">
-        <NarrativeItems items={career.ethics} />
-      </CareerSection>
-
-      <section className="pt-7">
-        <div className="mb-4 flex items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-sky-200"><BookOpen className="h-4 w-4" /></span>
-          <div>
-            <p className="text-[11px] font-semibold tracking-[0.12em] text-sky-300/80">Research trail</p>
-            <h3 className="mt-1 text-lg font-semibold text-white">Sources and further reading</h3>
-          </div>
-        </div>
-        {sources.length ? (
-          <div className="grid gap-2 sm:grid-cols-2">
-            {sources.map((source, index) => (
-              <a key={source.href + index} href={source.href} target="_blank" rel="noopener noreferrer" className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-700 bg-slate-900/60 p-3 text-sm text-slate-200 hover:border-sky-300/40">
-                <MapPin className="h-4 w-4 shrink-0 text-sky-300" />
-                <span className="min-w-0 flex-1 truncate">{source.title || "Research source"}</span>
-                <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-400" />
-              </a>
-            ))}
-          </div>
-        ) : (
-          <p className="text-sm text-slate-400">No source links were included in this response.</p>
-        )}
-        <p className="mt-4 text-xs leading-6 text-slate-400">Use this guide to explore your options. Confirm admissions rules, professional licensing, income estimates and application deadlines directly with the relevant institution or regulator.</p>
-      </section>
-    </article>
-  );
-}
-
 export default function CareerCenter() {
   const currentUser = useApp((state) => state.currentUser());
   const firstName = currentUser?.name?.split(" ")[0] || "";
@@ -763,19 +660,30 @@ export default function CareerCenter() {
 
     try {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      const accessToken = sessionData.session?.access_token;
+      let session = sessionData.session;
+      const nowSeconds = Math.floor(Date.now() / 1000);
+      if (
+        !sessionError &&
+        session &&
+        typeof session.expires_at === "number" &&
+        session.expires_at <= nowSeconds + 30 &&
+        typeof supabase.auth.refreshSession === "function"
+      ) {
+        const { data: refreshed } = await supabase.auth.refreshSession();
+        if (refreshed?.session) session = refreshed.session;
+      }
+      const accessToken = session?.access_token;
       if (sessionError || !accessToken) {
         throw new Error("Your Adesua session has expired. Please sign in again.");
       }
 
-      const { data, error: researchError } = await legacySupabase.functions.invoke<SearchResponse>("dipa-chat", {
+      const { data, error: researchError } = await supabase.functions.invoke<SearchResponse>("career-search", {
         body: {
-          mode: "career_center_search",
+          query: term,
           user_level: currentUser?.level || "",
           location: resolveLocationLabel(),
           messages: [{ role: "user", content: term }],
         },
-        headers: { "x-adesua-user-token": accessToken },
       });
       if (researchError) {
         let message = researchError.message;
@@ -811,8 +719,8 @@ export default function CareerCenter() {
       setError(
         plain(
           message.includes("Failed to send a request to the Edge Function")
-            ? "Dipa could not reach the career research service. The workspace is ready, but the search connection needs to be available."
-            : message || "Career research is unavailable right now. Please try again."
+            ? "Dipa could not reach Career Intelligence right now. Please try again in a moment."
+            : message || "Dipa Career Intelligence is unavailable right now. Please try again."
         )
       );
     } finally {
