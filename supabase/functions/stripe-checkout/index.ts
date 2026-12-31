@@ -124,6 +124,7 @@ Deno.serve(async (req) => {
     const itemType = typeof body.item_type === "string" ? body.item_type : null;
     const organizationId = typeof body.organization_id === "string" ? body.organization_id : null;
     const userId = typeof body.user_id === "string" ? body.user_id : null;
+    const adesuaId = typeof body.adesua_id === "string" ? body.adesua_id : null;
     const isRenewal = Boolean(body.is_renewal);
 
     let originalPriceUsd = 0;
@@ -147,6 +148,7 @@ Deno.serve(async (req) => {
       product: productCategory,
       originalPrice: originalPriceUsd,
       userId,
+      adesuaId,
       organizationId,
       isRenewal,
     });

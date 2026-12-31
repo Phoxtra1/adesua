@@ -13,6 +13,9 @@ export interface PaymentTarget {
   subtitle?: string;
   amountUsd: number;
   amountLocal: number;
+  originalAmountLocal?: number;
+  discountPercent?: number;
+  isRenewal?: boolean;
   currency: string;
   itemType?: string;
   itemId?: string;
@@ -111,6 +114,9 @@ export function usePaymentCheckout(options?: UsePaymentCheckoutOptions) {
             itemId: target.itemId,
             itemTitle: target.title,
             organizationId: target.organizationId,
+            userId: user?.id,
+            adesuaId: user?.adesuaId,
+            isRenewal: target.isRenewal,
             email: emailToUse,
             cancelUrl,
             successUrl,
@@ -139,6 +145,7 @@ export function usePaymentCheckout(options?: UsePaymentCheckoutOptions) {
             itemId: target.itemId,
             itemTitle: target.title,
             organizationId: target.organizationId,
+            isRenewal: target.isRenewal,
             email: emailToUse,
             paymentMethod: "mobile_money",
             callbackUrl,
@@ -183,7 +190,7 @@ export function usePaymentCheckout(options?: UsePaymentCheckoutOptions) {
         }
       }
     },
-    [target, user?.email, refresh, options],
+    [target, user?.email, user?.id, user?.adesuaId, refresh, options],
   );
 
   /** Paystack / Stripe returns to the app with reference/trxref/status/session_id */
@@ -273,6 +280,8 @@ export function usePaymentCheckout(options?: UsePaymentCheckoutOptions) {
       onOpenChange={setSelectorOpen}
       productName={target.title}
       amountLocal={target.amountLocal}
+      originalAmountLocal={target.originalAmountLocal}
+      discountPercent={target.discountPercent}
       currency={target.currency}
       busy={busy}
       error={checkoutError}

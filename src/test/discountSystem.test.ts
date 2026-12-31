@@ -220,6 +220,29 @@ describe("Reusable Discount System Test Suite", () => {
     });
     expect(renewalRes.applicable).toBe(false);
     expect(renewalRes.finalAmount).toBe(150);
+
+    // Maintain discount on renewal when renewal_behavior = "discounted"
+    mockPromotions[0].renewal_behavior = "discounted";
+    const maintainedRes = await evaluateDiscount({
+      product: "EXAMINER",
+      originalPrice: 150,
+      isRenewal: true,
+    });
+    expect(maintainedRes.applicable).toBe(true);
+    expect(maintainedRes.finalAmount).toBe(99);
+  });
+
+  it("14b. Matches selected_users Adesua IDs case-insensitively", async () => {
+    mockPromotions[1].eligibility_type = "selected_users";
+    mockPromotions[1].target_user_ids = ["AS-ABC-1234"];
+    const res = await evaluateDiscount({
+      product: "CAREER_DEVELOPMENT",
+      originalPrice: 10,
+      adesuaId: "as-abc-1234",
+    });
+    expect(res.applicable).toBe(true);
+    expect(res.discountPercent).toBe(50);
+    expect(res.finalAmount).toBe(5);
   });
 
   // 15 & 16. Authoritative Backend Calculation
