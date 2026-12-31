@@ -11,7 +11,9 @@ export function useDiscount(params: {
   const currentUserId = useApp((s) => s.currentUserId);
   const currentUser = useApp((s) => s.users.find((u) => u.id === currentUserId));
 
-  const cacheKey = `adesua_cached_disc_eval_v1_${params.product}_${params.originalPrice}`;
+  // A discount evaluation is specific to the learner and the eligibility context.
+  // Never reuse another user's or a different renewal/institution context's cached result.
+  const cacheKey = `adesua_cached_disc_eval_v2_${params.product}_${params.originalPrice}_${currentUserId ?? "anonymous"}_${currentUser?.adesuaId ?? ""}_${params.organizationId ?? "no-institution"}_${params.isRenewal ? "renewal" : "purchase"}`;
 
   const [evaluation, setEvaluation] = useState<DiscountEvaluation>(() => {
     if (typeof window !== "undefined") {
@@ -72,7 +74,7 @@ export function useDiscount(params: {
       window.removeEventListener("storage", onStorage);
       clearInterval(timer);
     };
-  }, [params.product, params.originalPrice, params.organizationId, params.isRenewal, currentUserId, currentUser?.adesuaId]);
+  }, [params.product, params.originalPrice, params.organizationId, params.isRenewal, currentUserId, currentUser?.adesuaId, cacheKey]);
 
   return { loading, evaluation };
 }
