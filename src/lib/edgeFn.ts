@@ -18,10 +18,9 @@ export function isLegacyEdgeFunction(name: string, body: Record<string, unknown>
  * Server-action transport for Adesua.
  *
  * Dual-backend routing (permanent split):
- * - Auth, profiles, approvals, notifications, verification docs & Career Center
- *   use the primary Supabase project (`supabase` -> xgiitouvyifxrjvrxokb).
- * - Payments (Paystack & Stripe), Auth, profiles and Career Center use the
- *   primary Supabase project (`supabase` -> xgiitouvyifxrjvrxokb).
+ * - Payments (Paystack & Stripe), Auth, profiles, approvals, notifications,
+ *   verification docs and Career Center use the primary Supabase project
+ *   (`supabase` -> xgiitouvyifxrjvrxokb).
  * - Promotions and platform settings (including the canonical Test Mode
  *   setting) remain on the legacy project (`legacySupabase` -> oktygrjgcipplasmxxzp).
  */
