@@ -2,6 +2,8 @@ import { useParams } from "react-router-dom";
 import { useApp } from "@/lib/store";
 import BookReader from "./BookReader";
 import LearnerReader from "./LearnerReader";
+import { PlanAccessGate } from "@/components/user/PlanAccessGate";
+import { resolveCategory } from "@/lib/libraryCategories";
 
 /**
  * Two readers, two kinds of content:
@@ -17,11 +19,6 @@ export default function LibraryItemRouter() {
     return <BookReader />;
   }
 
-  // Adesua Original lessons always open in the guided lesson reader.
-  if (book.kind === "adesua") {
-    return <LearnerReader />;
-  }
-
   // External source: go straight to the supplied link.
   if (book.kind === "external") {
     const externalTarget = book.externalUrl || book.fileName;
@@ -31,6 +28,15 @@ export default function LibraryItemRouter() {
     }
   }
 
-  // Everything else is a book publication.
-  return <BookReader />;
+  // Adesua Original ICT lessons and ICT publications both sit behind Basic.
+  const reader = book.kind === "adesua" ? <LearnerReader /> : <BookReader />;
+  if (resolveCategory(book) === "ict") {
+    return (
+      <PlanAccessGate activeKey="library" feature="ICT MasterClass" requiredTier="basic">
+        {reader}
+      </PlanAccessGate>
+    );
+  }
+
+  return reader;
 }

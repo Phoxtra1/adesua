@@ -302,10 +302,14 @@ Deno.serve(async (req) => {
           auth: { persistSession: false, autoRefreshToken: false },
         });
 
-    const { data: settings } = await dbClient
+    const { data: settings, error: settingsError } = await dbClient
       .from("platform_settings")
-      .select("dipa_enabled")
+      .select("dipa_enabled,test_mode")
       .maybeSingle();
+    if (settingsError) {
+      console.error("career-search: platform settings could not be verified.", settingsError);
+      return json({ error: "Career Center access settings are temporarily unavailable." }, 503);
+    }
     if (settings && settings.dipa_enabled === false) {
       return json({ error: "Dipa is currently disabled by the administrator." }, 403);
     }
@@ -350,6 +354,42 @@ Deno.serve(async (req) => {
         { error: "Dipa could not verify your learner profile right now. Please try again shortly." },
         503
       );
+    }
+
+    // Career Center is a Pro entitlement. Test Mode is read from the same
+    // primary database that stores subscriptions, so the global override is
+    // consistent with this server-side gate.
+    if (settings?.test_mode !== true) {
+      const { data: subscription, error: subscriptionError } = await dbClient
+        .from("subscriptions")
+        .select("plan,status,period_end")
+        .eq("user_id", userData.user.id)
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (subscriptionError) {
+        console.error("career-search: subscription could not be verified.", subscriptionError);
+        return json({ error: "Your Pro subscription could not be verified. Please try again shortly." }, 503);
+      }
+
+      const periodIsValid =
+        !subscription?.period_end || new Date(subscription.period_end).getTime() > Date.now();
+      const hasActivePro =
+        subscription?.plan === "pro" &&
+        subscription.status === "active" &&
+        periodIsValid;
+
+      if (!hasActivePro) {
+        return json(
+          {
+            error: "Career Center is included in the Pro Plan. Upgrade to Pro to access Career Intelligence.",
+            plan_required: true,
+            required_plan: "pro",
+          },
+          403,
+        );
+      }
     }
 
     if (profile.career_assessment_required === true) {

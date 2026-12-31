@@ -4,7 +4,6 @@ import { appwrite } from "@/lib/appwrite";
 import { callAdminFn } from "@/lib/edgeFn";
 import { supabase } from "@/integrations/supabase/client";
 import { legacySupabase } from "@/integrations/supabase/legacyClient";
-import { setSimulatedPlan, getSimulatedPlan } from "@/hooks/useLiveSubscription";
 
 vi.mock("@/lib/edgeFn", () => ({
   callAdminFn: vi.fn().mockResolvedValue({ success: true }),
@@ -220,14 +219,6 @@ describe("Published Content Stability & Test Mode Tests", () => {
     vi.mocked(callAdminFn).mockRejectedValueOnce(new Error('Private access is unavailable'));
     await expect(useApp.getState().setUserStatus('private-pending', 'approved')).rejects.toThrow('Private access');
     expect(useApp.getState().users[0].status).toBe('pending');
-  });
-
-  it("handles simulated plan storage correctly", () => {
-    setSimulatedPlan("pro");
-    expect(getSimulatedPlan()).toBe("pro");
-
-    setSimulatedPlan("free");
-    expect(getSimulatedPlan()).toBe("none");
   });
 
   it("keeps a Cloud-deleted material removed even if an old local copy remains", async () => {

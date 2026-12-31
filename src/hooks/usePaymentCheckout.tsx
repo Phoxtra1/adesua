@@ -4,7 +4,6 @@ import { useApp } from "@/lib/store";
 import { SikasemPaymentMethod, SikasemMethod } from "@/components/sikasem/SikasemPaymentMethod";
 import { isBillableEmail, startCheckout, verifyPayment } from "@/lib/paystack";
 import { startStripeCheckout, verifyStripePayment } from "@/lib/stripe";
-import { setSimulatedPlan } from "@/hooks/useLiveSubscription";
 import type { PlanKey } from "@/lib/pricing";
 
 export interface PaymentTarget {
@@ -151,30 +150,6 @@ export function usePaymentCheckout(options?: UsePaymentCheckoutOptions) {
             callbackUrl,
           });
 
-          const confirm = (ref: string) => {
-            setVerifying(true);
-            void (async () => {
-              try {
-                const vRes = await verifyPayment(ref);
-                if (vRes.status === "success") {
-                  toast.success(
-                    vRes.plan ? `Payment confirmed — ${vRes.plan} plan is active.` : "Payment confirmed.",
-                  );
-                  setSelectorOpen(false);
-                  await refresh();
-                  options?.onSuccess?.(ref, target);
-                } else {
-                  toast.error(vRes.message || "Payment verification failed.");
-                }
-              } catch {
-                toast.error("Could not verify payment status.");
-              } finally {
-                setVerifying(false);
-                setBusy(false);
-              }
-            })();
-          };
-
           // Always redirect directly to Paystack's authorization_url to prevent iframe freezes or popup blockage.
           setSelectorOpen(false);
           if (res.authorization_url) {
@@ -207,15 +182,15 @@ export function usePaymentCheckout(options?: UsePaymentCheckoutOptions) {
         try {
           const res = await verifyStripePayment(sessionId);
           if (res.status === "success") {
-            if (res.plan && ["basic", "growth", "pro"].includes(res.plan)) {
-              setSimulatedPlan(res.plan as "basic" | "growth" | "pro");
-            }
             toast.success(
               res.plan ? `Payment confirmed — ${res.plan} plan is now active.` : "Payment confirmed.",
             );
             options?.onSuccess?.(sessionId, null);
           } else {
             toast.error("Stripe payment was not completed.");
+          }
+          if (res.status === "success") {
+            window.dispatchEvent(new Event("adesua_plan_changed"));
           }
           await refresh();
         } catch (err) {
@@ -231,8 +206,8 @@ export function usePaymentCheckout(options?: UsePaymentCheckoutOptions) {
       return;
     }
 
-    if (statusParam === "success" && !sessionId) {
-      toast.success("Payment completed successfully!");
+    if (statusParam === "success" && !sessionId && !reference) {
+      toast.error("Payment could not be verified. Check your subscription status or try again.");
       void refresh();
       params.delete("status");
       const query = params.toString();
@@ -247,9 +222,7 @@ export function usePaymentCheckout(options?: UsePaymentCheckoutOptions) {
       try {
         const res = await verifyPayment(reference);
         if (res.status === "success") {
-          if (res.plan && ["basic", "growth", "pro"].includes(res.plan)) {
-            setSimulatedPlan(res.plan as "basic" | "growth" | "pro");
-          }
+          window.dispatchEvent(new Event("adesua_plan_changed"));
           toast.success(
             res.plan ? `Payment confirmed — ${res.plan} plan is now active.` : "Payment confirmed.",
           );

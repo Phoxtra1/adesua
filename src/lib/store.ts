@@ -1479,6 +1479,31 @@ export const useApp = create<State>()((set, get) => ({
         const currentUserObj = prev.users.find((u) => u.id === uidNow);
         const { data: validatedRole } = await supabase.rpc("is_admin");
         const isAdmin = validatedRole === true;
+
+        // Migrate any pre-existing global Test Mode value to the primary
+        // access-control database the first time an administrator loads the app.
+        if (isAdmin && typeof s?.test_mode === "boolean") {
+          try {
+            const { data: primarySettings, error: primarySettingsError } = await supabase
+              .from("platform_settings")
+              .select("test_mode")
+              .eq("id", true)
+              .maybeSingle();
+            if (primarySettingsError) throw primarySettingsError;
+            if (primarySettings && primarySettings.test_mode !== s.test_mode) {
+              const { data: synced, error: syncError } = await supabase
+                .from("platform_settings")
+                .update({ test_mode: s.test_mode })
+                .eq("id", true)
+                .select("id");
+              if (syncError) throw syncError;
+              if (!synced?.length) throw new Error("Primary Test Mode mirror was not updated.");
+            }
+          } catch (error) {
+            console.warn("Could not synchronize the legacy Test Mode value to the access-control database:", error);
+          }
+        }
+
         const mergedAnns = mergeByDocId(apAnns, prev.announcements).filter((a) => !deletedIds.has(a.id));
 
         let learnerSaved = prev.saved;
@@ -2569,8 +2594,34 @@ export const useApp = create<State>()((set, get) => ({
     if (patch.demoVideoTitle !== undefined) remote.demo_video_title = patch.demoVideoTitle;
 
     if (Object.keys(remote).length && import.meta.env.MODE !== "test") {
+      let previousPrimaryTestMode: boolean | null = null;
+      let primaryTestModeUpdated = false;
       try {
-        // Platform settings are owned by the legacy Supabase project.
+        // The primary project enforces paid access in Career Center. Keep its
+        // Test Mode flag in sync with the canonical legacy settings record.
+        if (patch.testMode !== undefined) {
+          const { data: primarySettings, error: primaryLookupError } = await supabase
+            .from("platform_settings")
+            .select("test_mode")
+            .eq("id", true)
+            .maybeSingle();
+          if (primaryLookupError) throw primaryLookupError;
+          if (!primarySettings) throw new Error("Primary platform settings record not found.");
+
+          previousPrimaryTestMode = primarySettings.test_mode;
+          const { data: updatedPrimarySettings, error: primaryUpdateError } = await supabase
+            .from("platform_settings")
+            .update({ test_mode: patch.testMode })
+            .eq("id", true)
+            .select("id");
+          if (primaryUpdateError) throw primaryUpdateError;
+          if (!updatedPrimarySettings?.length) {
+            throw new Error("Test Mode could not be synchronized to the access-control database.");
+          }
+          primaryTestModeUpdated = true;
+        }
+
+        // Platform settings remain canonical in the legacy project.
         const { data: settingsRow, error: lookupError } = await legacySupabase
           .from("platform_settings")
           .select("id")
@@ -2579,6 +2630,15 @@ export const useApp = create<State>()((set, get) => ({
         if (!settingsRow) throw new Error("Platform settings record not found in the legacy Supabase backend.");
         await cloudWrite("platform_settings", String(settingsRow.id), remote);
       } catch (err) {
+        if (primaryTestModeUpdated && previousPrimaryTestMode !== null) {
+          await supabase
+            .from("platform_settings")
+            .update({ test_mode: previousPrimaryTestMode })
+            .eq("id", true)
+            .then(({ error }) => {
+              if (error) console.error("Could not roll back primary Test Mode mirror:", error);
+            });
+        }
         // Restore only the explicitly attempted fields; never let a refresh race it.
         settingsRevision += 1;
         const rollback: Partial<PlatformSettings> = {};

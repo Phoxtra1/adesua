@@ -1,9 +1,7 @@
 import { useCallback } from "react";
 import { useLiveSubscription } from "@/hooks/useLiveSubscription";
 import { useApp } from "@/lib/store";
-import { PAYWALL_ACTIVE } from "@/lib/pricing";
-
-const rank: Record<string, number> = { none: 0, free: 0, basic: 1, growth: 2, pro: 3 };
+import { hasTierAccess, PAYWALL_ACTIVE } from "@/lib/pricing";
 
 export type Tier = "free" | "basic" | "growth" | "pro";
 
@@ -23,13 +21,12 @@ export function useEntitlement() {
   const ready = testMode ? true : !loading;
 
   const hasAccess = useCallback(
-    (need: Tier) => {
-      if (testMode) return true;
-      if (!PAYWALL_ACTIVE) return true;
-      if (need === "free") return true;
-      if (!ready) return false;
-      return rank[activePlan] >= rank[need];
-    },
+    (need: Tier) =>
+      hasTierAccess(activePlan, need, {
+        testMode,
+        ready,
+        paywallActive: PAYWALL_ACTIVE,
+      }),
     [activePlan, ready, testMode],
   );
 

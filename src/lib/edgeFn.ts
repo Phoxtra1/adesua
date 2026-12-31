@@ -1,10 +1,9 @@
 import { supabase } from '@/integrations/supabase/client';
 import { legacySupabase } from '@/integrations/supabase/legacyClient';
 
-const LEGACY_BACKEND_FUNCTIONS = new Set([
-  'paystack-checkout',
-  'stripe-checkout',
-]);
+// Payment functions now run in the primary project so their verified
+// subscription records are stored beside the authenticated learner profiles.
+const LEGACY_BACKEND_FUNCTIONS = new Set<string>();
 
 export function isLegacyEdgeFunction(name: string, body: Record<string, unknown> = {}): boolean {
   if (LEGACY_BACKEND_FUNCTIONS.has(name)) return true;
@@ -19,11 +18,11 @@ export function isLegacyEdgeFunction(name: string, body: Record<string, unknown>
  * Server-action transport for Adesua.
  *
  * Dual-backend routing (permanent split):
- * - Auth, profiles, approvals, notifications, verification docs & Career Center
- *   use the primary Supabase project (`supabase` -> xgiitouvyifxrjvrxokb).
- * - Payments (Paystack & Stripe), promotions/discounts, and platform settings
- *   (including test mode) use the existing Lovable-linked project
- *   (`legacySupabase` -> oktygrjgcipplasmxxzp).
+ * - Payments (Paystack & Stripe), Auth, profiles, approvals, notifications,
+ *   verification docs and Career Center use the primary Supabase project
+ *   (`supabase` -> xgiitouvyifxrjvrxokb).
+ * - Promotions and platform settings (including the canonical Test Mode
+ *   setting) remain on the legacy project (`legacySupabase` -> oktygrjgcipplasmxxzp).
  */
 export async function callCloudFn<T>(name: string, body: Record<string, unknown>): Promise<T> {
   if (import.meta.env.MODE === "test") {

@@ -2,9 +2,9 @@ import { describe, it, expect } from "vitest";
 import { isLegacyEdgeFunction } from "@/lib/edgeFn";
 
 describe("Dual-backend Edge Function routing", () => {
-  it("routes payments, promotions, and platform_settings to the legacy Supabase project (oktygrjgcipplasmxxzp)", () => {
-    expect(isLegacyEdgeFunction("paystack-checkout", { action: "init" })).toBe(true);
-    expect(isLegacyEdgeFunction("stripe-checkout", { action: "init" })).toBe(true);
+  it("routes payments to the primary project and promotions/settings to the legacy project", () => {
+    expect(isLegacyEdgeFunction("paystack-checkout", { action: "init" })).toBe(false);
+    expect(isLegacyEdgeFunction("stripe-checkout", { action: "init" })).toBe(false);
     expect(
       isLegacyEdgeFunction("cloud-data", { action: "list_documents", collection: "promotions" })
     ).toBe(true);
@@ -16,7 +16,7 @@ describe("Dual-backend Edge Function routing", () => {
     ).toBe(true);
   });
 
-  it("keeps auth, approvals, notifications, and Career Center on the primary Supabase project (xgiitouvyifxrjvrxokb)", () => {
+  it("keeps auth, payments, approvals, notifications, and Career Center on the primary Supabase project (xgiitouvyifxrjvrxokb)", () => {
     expect(isLegacyEdgeFunction("cloud-accounts", { action: "login" })).toBe(false);
     expect(isLegacyEdgeFunction("career-search", { query: "Electrician" })).toBe(false);
     expect(isLegacyEdgeFunction("cloud-data", { action: "list_users" })).toBe(false);
