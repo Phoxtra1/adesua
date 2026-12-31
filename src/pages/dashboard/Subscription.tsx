@@ -9,11 +9,24 @@ import { useLiveSubscription } from "@/hooks/useLiveSubscription";
 import { useDiscount } from "@/hooks/useDiscount";
 import { getQuote, Quote } from "@/lib/paystack";
 import { usePaymentCheckout } from "@/hooks/usePaymentCheckout";
+import { useApp } from "@/lib/store";
 
 export default function UserSubscription() {
   const navigate = useNavigate();
   const { activePlan, loading } = useLiveSubscription();
   const { initiatePayment, dialog: checkoutDialog } = usePaymentCheckout();
+  const learnerInstitutionId = useApp((s) => {
+    const user = s.users.find((item) => item.id === s.currentUserId);
+    if (!user) return null;
+    if (user.organizationId) return user.organizationId;
+
+    const institutionName = (user.institutionName || user.institution || "").trim().toLowerCase();
+    if (!institutionName) return null;
+
+    return s.institutions.find(
+      (institution) => institution.name.trim().toLowerCase() === institutionName
+    )?.id ?? null;
+  });
   const [quote, setQuote] = useState<Quote | null>(null);
   const [loadingQuote, setLoadingQuote] = useState(true);
 
@@ -89,7 +102,7 @@ export default function UserSubscription() {
               isCurrent={isCurrent}
               quote={quote}
               loadingQuote={loadingQuote}
-              isRenewal={Boolean(activePlan && (activePlan as string) !== "none" && (activePlan as string) !== "free")}
+              isRenewal={activePlan === p.key}
               onProceedToPayment={handleProceedToPayment}
             />
           );
@@ -130,9 +143,10 @@ function PlanCard({
     payableUsd: number
   ) => void;
 }) {
-  const { evaluation: discount } = useDiscount({
+  const { evaluation: discount, loading: discountLoading } = useDiscount({
     product: "CAREER_DEVELOPMENT",
     originalPrice: plan.priceUsd,
+    organizationId: learnerInstitutionId,
     isRenewal,
   });
 
@@ -166,7 +180,7 @@ function PlanCard({
       <div>
         <div className="flex items-center justify-between">
           <h3 className="font-serif text-2xl font-bold text-slate-900">{plan.name}</h3>
-          {discount.applicable && (
+          {!discountLoading && discount.applicable && (
             <Badge className="bg-emerald-600 text-white border-none text-[10px] font-bold flex items-center gap-1">
               <Tag className="h-3 w-3" />
               {discount.discountPercent}% OFF
@@ -175,14 +189,16 @@ function PlanCard({
         </div>
 
         {/* Dynamic Discount Display */}
-        {discount.applicable ? (
+        {loadingQuote || discountLoading ? (
+          <div className="mt-3"><span className="block h-8 w-28 animate-pulse rounded-md bg-slate-100" /></div>
+        ) : discount.applicable ? (
           <div className="mt-3 p-3 rounded-2xl bg-orange-50/80 border border-orange-200 text-xs space-y-1">
             <div className="flex items-center justify-between text-slate-500">
               <span>Original price:</span>
               <span className="line-through font-mono font-bold">{formattedOriginalLocalPrice}</span>
             </div>
             <div className="flex items-center justify-between text-orange-700 font-bold">
-              <span>Discount:</span>
+              <span>User Discount:</span>
               <span>{discount.discountPercent}%</span>
             </div>
             <div className="flex items-center justify-between pt-1 border-t border-orange-200 text-slate-900 font-extrabold text-sm">
@@ -222,7 +238,7 @@ function PlanCard({
               ? "bg-slate-100 text-slate-500 cursor-default hover:bg-slate-100"
               : "bg-[#092C4C] hover:bg-[#00C3F7] hover:text-[#092C4C] text-white shadow-sm"
           }`}
-          disabled={isCurrent || loadingQuote}
+          disabled={isCurrent || loadingQuote || discountLoading}
           onClick={() => onProceedToPayment(plan.key as PlanKey, displayAmount, displayCurrency, plan.name, payableUsd)}
         >
           {isCurrent ? (
