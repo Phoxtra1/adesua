@@ -120,7 +120,7 @@ export default function AdminSettings() {
               <div className="flex items-center justify-between py-1 border-t border-border pt-4">
                 <div className="space-y-0.5">
                   <Label className="text-xs font-bold text-foreground">Test Mode</Label>
-                  <p className="text-[10px] text-muted-foreground">On: subscriptions bypassed. Off: subscriptions required.</p>
+                  <p className="text-[10px] text-muted-foreground">On: test plans activate subscriptions. Off: test subscriptions are deactivated and normal paywalls apply.</p>
                 </div>
                 <Switch
                   aria-label="Test Mode"
