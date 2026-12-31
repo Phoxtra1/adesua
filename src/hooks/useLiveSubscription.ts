@@ -2,6 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/store";
 
+// Each mounted consumer needs its own Realtime topic. Supabase returns the
+// existing channel for a duplicate topic, and adding callbacks after that
+// channel has subscribed throws at runtime.
+let subscriptionChannelSequence = 0;
+
 export interface LiveSubscription {
   plan: "none" | "basic" | "growth" | "pro";
   status: string;
@@ -65,7 +70,7 @@ export function useLiveSubscription() {
 
     const channel = userId
       ? supabase
-          .channel(`subscriptions-${userId}`)
+          .channel(`subscriptions-${userId}-${++subscriptionChannelSequence}`)
           .on(
             "postgres_changes",
             {
