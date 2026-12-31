@@ -1419,7 +1419,9 @@ export const useApp = create<State>()((set, get) => ({
 
         const allowRemoteSettings = refreshSettingsRevision === settingsRevision && Boolean(s);
         // Test Mode is fail-closed and comes only from the legacy Supabase row.
-        const resolvedTestMode = allowRemoteSettings && s?.test_mode != null ? !!s.test_mode : false;
+        const resolvedTestMode = allowRemoteSettings && s?.test_mode != null
+          ? !!s.test_mode
+          : prev.settings.testMode ?? false;
 
         set({
           settings: stable({
