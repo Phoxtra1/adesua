@@ -2569,8 +2569,34 @@ export const useApp = create<State>()((set, get) => ({
     if (patch.demoVideoTitle !== undefined) remote.demo_video_title = patch.demoVideoTitle;
 
     if (Object.keys(remote).length && import.meta.env.MODE !== "test") {
+      let previousPrimaryTestMode: boolean | null = null;
+      let primaryTestModeUpdated = false;
       try {
-        // Platform settings are owned by the legacy Supabase project.
+        // The primary project enforces paid access in Career Center. Keep its
+        // Test Mode flag in sync with the canonical legacy settings record.
+        if (patch.testMode !== undefined) {
+          const { data: primarySettings, error: primaryLookupError } = await supabase
+            .from("platform_settings")
+            .select("test_mode")
+            .eq("id", true)
+            .maybeSingle();
+          if (primaryLookupError) throw primaryLookupError;
+          if (!primarySettings) throw new Error("Primary platform settings record not found.");
+
+          previousPrimaryTestMode = primarySettings.test_mode;
+          const { data: updatedPrimarySettings, error: primaryUpdateError } = await supabase
+            .from("platform_settings")
+            .update({ test_mode: patch.testMode })
+            .eq("id", true)
+            .select("id");
+          if (primaryUpdateError) throw primaryUpdateError;
+          if (!updatedPrimarySettings?.length) {
+            throw new Error("Test Mode could not be synchronized to the access-control database.");
+          }
+          primaryTestModeUpdated = true;
+        }
+
+        // Platform settings remain canonical in the legacy project.
         const { data: settingsRow, error: lookupError } = await legacySupabase
           .from("platform_settings")
           .select("id")
@@ -2579,6 +2605,15 @@ export const useApp = create<State>()((set, get) => ({
         if (!settingsRow) throw new Error("Platform settings record not found in the legacy Supabase backend.");
         await cloudWrite("platform_settings", String(settingsRow.id), remote);
       } catch (err) {
+        if (primaryTestModeUpdated && previousPrimaryTestMode !== null) {
+          await supabase
+            .from("platform_settings")
+            .update({ test_mode: previousPrimaryTestMode })
+            .eq("id", true)
+            .then(({ error }) => {
+              if (error) console.error("Could not roll back primary Test Mode mirror:", error);
+            });
+        }
         // Restore only the explicitly attempted fields; never let a refresh race it.
         settingsRevision += 1;
         const rollback: Partial<PlatformSettings> = {};
