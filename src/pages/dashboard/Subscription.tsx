@@ -102,7 +102,7 @@ export default function UserSubscription() {
               isCurrent={isCurrent}
               quote={quote}
               loadingQuote={loadingQuote}
-              isRenewal={activePlan === p.key}
+              organizationId={learnerInstitutionId}
               onProceedToPayment={handleProceedToPayment}
             />
           );
@@ -127,14 +127,14 @@ function PlanCard({
   isCurrent,
   quote,
   loadingQuote,
-  isRenewal,
+  organizationId,
   onProceedToPayment,
 }: {
   plan: (typeof PLANS)[number];
   isCurrent: boolean;
   quote: Quote | null;
   loadingQuote: boolean;
-  isRenewal: boolean;
+  organizationId: string | null;
   onProceedToPayment: (
     planKey: PlanKey,
     displayAmount: number,
@@ -146,8 +146,7 @@ function PlanCard({
   const { evaluation: discount, loading: discountLoading } = useDiscount({
     product: "CAREER_DEVELOPMENT",
     originalPrice: plan.priceUsd,
-    organizationId: learnerInstitutionId,
-    isRenewal,
+    organizationId,
   });
 
   const displayCurrency = quote?.currency ?? "GHS";
