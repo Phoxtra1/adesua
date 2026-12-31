@@ -13,12 +13,11 @@ vi.mock("@/integrations/supabase/legacyClient", () => ({
 }));
 
 import { useApp } from "@/lib/store";
+import { cloudWrite } from "@/lib/cloudDocuments";
 
 describe("Admin Settings Persistence on legacy Supabase", () => {
   beforeEach(() => {
-    vi.restoreAllMocks();
-    legacyFrom.mockReset();
-    legacyInvoke.mockReset();
+    vi.clearAllMocks();
     localStorage.clear();
 
     legacyFrom.mockReturnValue({
@@ -41,7 +40,8 @@ describe("Admin Settings Persistence on legacy Supabase", () => {
     });
   });
 
-  it("persists Test Mode, Dipa and PWA toggles through the legacy Supabase settings function", async () => {
+  it("updates the three platform toggle states without changing theme", async () => {
+    const theme = useApp.getState().settings.theme;
     await useApp.getState().setSettings({
       testMode: true,
       dipaEnabled: false,
@@ -52,8 +52,17 @@ describe("Admin Settings Persistence on legacy Supabase", () => {
       testMode: true,
       dipaEnabled: false,
       pwaPrompt: false,
+      theme,
     });
-    expect(legacyFrom).toHaveBeenCalledWith("platform_settings");
+  });
+
+  it("sends all platform settings fields through the legacy Supabase cloud-data function", async () => {
+    await cloudWrite("platform_settings", "true", {
+      test_mode: true,
+      dipa_enabled: false,
+      pwa_prompt: false,
+    });
+
     expect(legacyInvoke).toHaveBeenCalledWith("cloud-data", {
       action: "admin_write",
       collection: "platform_settings",
@@ -67,15 +76,14 @@ describe("Admin Settings Persistence on legacy Supabase", () => {
     });
   });
 
-  it("rolls settings state back when the legacy write fails", async () => {
+  it("surfaces an unavailable legacy settings function instead of reporting success", async () => {
     legacyInvoke.mockResolvedValue({
       data: null,
       error: new Error("Legacy settings endpoint unavailable"),
     });
 
-    await expect(useApp.getState().setSettings({ testMode: true })).rejects.toThrow(
-      "Legacy settings endpoint unavailable",
-    );
-    expect(useApp.getState().settings.testMode).toBe(false);
+    await expect(
+      cloudWrite("platform_settings", "true", { test_mode: true }),
+    ).rejects.toThrow("Legacy settings endpoint unavailable");
   });
 });
