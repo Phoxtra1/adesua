@@ -14,6 +14,11 @@ describe("Published Content Stability & Test Mode Tests", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
+    vi.spyOn(legacySupabase, "from").mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        maybeSingle: vi.fn().mockResolvedValue({ data: { id: true, test_mode: false }, error: null }),
+      }),
+    } as any);
 
     // Reset store state
     useApp.setState({
