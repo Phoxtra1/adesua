@@ -2667,6 +2667,9 @@ export const useApp = create<State>()((set, get) => ({
         );
       }
     }
+    if (typeof window !== "undefined" && Object.keys(remote).length) {
+      window.dispatchEvent(new Event("adesua_platform_settings_changed"));
+    }
   },
 
   /* ------------------------------ learner -------------------------------- */
