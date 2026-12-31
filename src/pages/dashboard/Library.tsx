@@ -49,6 +49,7 @@ export default function UserLibrary() {
     [allBooks]
   );
   const { hasAccess, ready: planReady, testMode } = useEntitlement();
+  const canViewIctMasterClass = hasAccess("basic");
   const { initiatePayment, dialog: checkoutDialog } = usePaymentCheckout();
   const toggleSaved = useApp((s) => s.toggleSaved);
   const saved = useSaved();
@@ -106,7 +107,11 @@ export default function UserLibrary() {
       .includes(q.trim().toLowerCase());
 
   const list = useMemo(() => {
-    if (searching) return books.filter(matchesQuery);
+    if (searching) {
+      return books
+        .filter(matchesQuery)
+        .filter((book) => canViewIctMasterClass || resolveCategory(book) !== "ict");
+    }
     if (!category) return [];
     const inCategory = grouped.get(category) ?? [];
     if (category === "ict") {
@@ -114,9 +119,19 @@ export default function UserLibrary() {
       return inCategory.filter((b) => resolveIctLevel(b.level) === ictLevel);
     }
     return inCategory;
-  }, [books, grouped, category, ictLevel, q, searching]);
+  }, [books, grouped, category, ictLevel, q, searching, canViewIctMasterClass]);
 
   const openBook = async (b: any) => {
+    // ICT MasterClass requires Basic even when an item is reached through search
+    // or a saved/direct link. Test Mode remains the global override.
+    if (!testMode && resolveCategory(b) === "ict") {
+      if (!planReady) return;
+      if (!hasAccess("basic")) {
+        navigate("/dashboard/subscription");
+        return;
+      }
+    }
+
     // When Test Mode is active, bypass paywalls so books and materials open directly
     if (testMode) {
       if (b.kind === "external" && b.externalUrl) {
