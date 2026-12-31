@@ -1,21 +1,33 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const { legacyFrom, legacyInvoke } = vi.hoisted(() => ({
+  legacyFrom: vi.fn(),
+  legacyInvoke: vi.fn(),
+}));
+
+vi.mock("@/integrations/supabase/legacyClient", () => ({
+  legacySupabase: {
+    from: legacyFrom,
+    functions: { invoke: legacyInvoke },
+  },
+}));
+
 import { useApp } from "@/lib/store";
-import { cloudWrite } from "@/lib/cloudDocuments";
-import { legacySupabase } from "@/integrations/supabase/legacyClient";
 
 describe("Admin Settings Persistence on legacy Supabase", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    legacyFrom.mockReset();
+    legacyInvoke.mockReset();
     localStorage.clear();
-    vi.spyOn(legacySupabase, "from").mockReturnValue({
+
+    legacyFrom.mockReturnValue({
       select: vi.fn().mockReturnValue({
-        maybeSingle: vi.fn().mockResolvedValue({ data: { id: "settings_main" }, error: null }),
+        maybeSingle: vi.fn().mockResolvedValue({ data: { id: true }, error: null }),
       }),
-    } as any);
-    vi.spyOn(legacySupabase.functions, "invoke").mockResolvedValue({
-      data: { ok: true },
-      error: null,
-    } as any);
+    });
+    legacyInvoke.mockResolvedValue({ data: { ok: true }, error: null });
+
     useApp.setState({
       settings: {
         ...useApp.getState().settings,
@@ -29,25 +41,41 @@ describe("Admin Settings Persistence on legacy Supabase", () => {
     });
   });
 
-  it("updates Test Mode in the central application state", async () => {
-    await useApp.getState().setSettings({ testMode: true });
-    expect(useApp.getState().settings.testMode).toBe(true);
-  });
+  it("persists Test Mode, Dipa and PWA toggles through the legacy Supabase settings function", async () => {
+    await useApp.getState().setSettings({
+      testMode: true,
+      dipaEnabled: false,
+      pwaPrompt: false,
+    });
 
-  it("persists platform settings through the legacy Supabase cloud-data function", async () => {
-    const invoke = vi.spyOn(legacySupabase.functions, "invoke").mockResolvedValue({
-      data: { ok: true },
-      error: null,
-    } as any);
-
-    await cloudWrite("platform_settings", "settings_main", { test_mode: true });
-
-    expect(invoke).toHaveBeenCalledWith("cloud-data", {
+    expect(useApp.getState().settings).toMatchObject({
+      testMode: true,
+      dipaEnabled: false,
+      pwaPrompt: false,
+    });
+    expect(legacyFrom).toHaveBeenCalledWith("platform_settings");
+    expect(legacyInvoke).toHaveBeenCalledWith("cloud-data", {
       action: "admin_write",
       collection: "platform_settings",
-      id: "settings_main",
-      data: { test_mode: true },
+      id: "true",
+      data: {
+        test_mode: true,
+        dipa_enabled: false,
+        pwa_prompt: false,
+      },
       create: false,
     });
+  });
+
+  it("rolls settings state back when the legacy write fails", async () => {
+    legacyInvoke.mockResolvedValue({
+      data: null,
+      error: new Error("Legacy settings endpoint unavailable"),
+    });
+
+    await expect(useApp.getState().setSettings({ testMode: true })).rejects.toThrow(
+      "Legacy settings endpoint unavailable",
+    );
+    expect(useApp.getState().settings.testMode).toBe(false);
   });
 });
