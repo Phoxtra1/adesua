@@ -44,7 +44,7 @@ const nav = [
   { key: "overview", path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { key: "capacity", path: "/capacity", label: "Capacity", icon: BrainCircuit, need: "growth" },
   { key: "library", path: "/library", label: "Library", icon: BookOpen },
-  { key: "code-practice", path: "/code-practice", label: "Code Practice", icon: Code, need: "pro" },
+  { key: "code-practice", path: "/code-practice", label: "Code Practice", icon: Code, need: "growth" },
   { key: "assessment", path: "/assessment", label: "Assessment", icon: BrainCircuit },
   { key: "career-center", path: "/career-center", label: "Career Center", icon: Compass, need: "pro" },
   { key: "portfolio", path: "/portfolio", label: "Portfolio", icon: UserRound },
