@@ -84,6 +84,24 @@ describe("live subscription entitlement source", () => {
     expect(result.current.activePlan).toBe("none");
   });
 
+  it("does not unlock a Pro row that has no expiry date", async () => {
+    mocks.query.maybeSingle.mockResolvedValue({
+      data: {
+        plan: "pro",
+        status: "active",
+        provider: "legacy",
+        period_start: new Date(Date.now() - 86400000).toISOString(),
+        period_end: null,
+      },
+      error: null,
+    });
+
+    const { result } = renderHook(() => useLiveSubscription());
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.activePlan).toBe("none");
+  });
+
   it("fails closed when the subscription service cannot be verified", async () => {
     mocks.query.maybeSingle.mockResolvedValue({
       data: null,

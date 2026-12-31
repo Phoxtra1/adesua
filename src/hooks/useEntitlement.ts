@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { useLiveSubscription } from "@/hooks/useLiveSubscription";
-import { useApp } from "@/lib/store";
+import { useLiveTestMode } from "@/hooks/useLiveTestMode";
 import { hasTierAccess, PAYWALL_ACTIVE } from "@/lib/pricing";
 
 export type Tier = "free" | "basic" | "growth" | "pro";
@@ -15,10 +15,10 @@ export type Tier = "free" | "basic" | "growth" | "pro";
  * walk the product without paying.
  */
 export function useEntitlement() {
-  const { activePlan, loading, renewsAt } = useLiveSubscription();
-  const testMode = useApp((s) => s.settings.testMode);
+  const { activePlan, loading: subscriptionLoading, renewsAt } = useLiveSubscription();
+  const { testMode, loading: testModeLoading } = useLiveTestMode();
 
-  const ready = testMode ? true : !loading;
+  const ready = !testModeLoading && (testMode || !subscriptionLoading);
 
   const hasAccess = useCallback(
     (need: Tier) =>
@@ -30,5 +30,12 @@ export function useEntitlement() {
     [activePlan, ready, testMode],
   );
 
-  return { ready, loading: testMode ? false : loading, plan: testMode ? "pro" : activePlan, renewsAt, hasAccess, testMode };
+  return {
+    ready,
+    loading: testModeLoading || (!testMode && subscriptionLoading),
+    plan: testMode ? "pro" : activePlan,
+    renewsAt,
+    hasAccess,
+    testMode,
+  };
 }

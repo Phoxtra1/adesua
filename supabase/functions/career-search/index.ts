@@ -373,8 +373,8 @@ Deno.serve(async (req) => {
         return json({ error: "Your Pro subscription could not be verified. Please try again shortly." }, 503);
       }
 
-      const periodIsValid =
-        !subscription?.period_end || new Date(subscription.period_end).getTime() > Date.now();
+      const periodEndMs = subscription?.period_end ? Date.parse(subscription.period_end) : Number.NaN;
+      const periodIsValid = Number.isFinite(periodEndMs) && periodEndMs > Date.now();
       const hasActivePro =
         subscription?.plan === "pro" &&
         subscription.status === "active" &&

@@ -86,11 +86,13 @@ export function useLiveSubscription() {
     };
   }, [load, userId]);
 
+  const periodEndMs = subscription?.period_end ? Date.parse(subscription.period_end) : Number.NaN;
   const active =
     !!subscription &&
     subscription.status === "active" &&
     subscription.plan !== "none" &&
-    (!subscription.period_end || new Date(subscription.period_end).getTime() > Date.now());
+    Number.isFinite(periodEndMs) &&
+    periodEndMs > Date.now();
 
   return {
     subscription,
