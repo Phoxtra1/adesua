@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { Lock, Loader2 } from "lucide-react";
+import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UserLayout } from "@/pages/dashboard/UserLayout";
 import { useEntitlement } from "@/hooks/useEntitlement";
+import { useApp } from "@/lib/store";
 
 /**
  * Career Center uses the same central entitlement calculation as every other
@@ -12,20 +13,12 @@ import { useEntitlement } from "@/hooks/useEntitlement";
  */
 export function CareerCenterSubscriptionGate({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
-  const { hasAccess, ready } = useEntitlement();
+  const { hasAccess } = useEntitlement();
+  const testMode = useApp((state) => state.settings.testMode);
 
-  if (!ready) {
-    return (
-      <UserLayout activeKey="career-center">
-        <div className="flex min-h-[60vh] items-center justify-center gap-3 text-sm text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" />
-          Verifying your subscription…
-        </div>
-      </UserLayout>
-    );
-  }
-
-  if (hasAccess("pro")) return <>{children}</>;
+  // Test Mode is already resolved in the global settings store. Apply it
+  // synchronously instead of waiting for an unrelated subscription request.
+  if (testMode || hasAccess("pro")) return <>{children}</>;
 
   return (
     <UserLayout activeKey="career-center">
