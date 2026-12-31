@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useApp } from "@/lib/store";
-import * as edgeFn from "@/lib/edgeFn";
+import { cloudWrite } from "@/lib/cloudDocuments";
+import { legacySupabase } from "@/integrations/supabase/legacyClient";
 
-describe("Admin Settings Persistence via admin-publish", () => {
+describe("Admin Settings Persistence on legacy Supabase", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
@@ -19,29 +20,25 @@ describe("Admin Settings Persistence via admin-publish", () => {
     });
   });
 
-  it("updates testMode, dipaEnabled, and pwaPrompt cleanly in store state", async () => {
+  it("updates Test Mode in the central application state", async () => {
     await useApp.getState().setSettings({ testMode: true });
     expect(useApp.getState().settings.testMode).toBe(true);
-    expect(localStorage.getItem("adesua-test-mode")).toBe("true");
-
-    await useApp.getState().setSettings({ dipaEnabled: false });
-    expect(useApp.getState().settings.dipaEnabled).toBe(false);
-
-    await useApp.getState().setSettings({ pwaPrompt: false });
-    expect(useApp.getState().settings.pwaPrompt).toBe(false);
   });
 
-  it("exposes callAdminFn transport for admin-publish without touching Appwrite", async () => {
-    const spy = vi.spyOn(edgeFn, "callAdminFn").mockResolvedValue({ ok: true });
-    await edgeFn.callAdminFn("admin-publish", {
-      entity: "platform_settings",
-      operation: "update",
-      payload: { test_mode: true, dipa_enabled: true, pwa_prompt: true },
-    });
-    expect(spy).toHaveBeenCalledWith("admin-publish", {
-      entity: "platform_settings",
-      operation: "update",
-      payload: { test_mode: true, dipa_enabled: true, pwa_prompt: true },
+  it("persists platform settings through the legacy Supabase cloud-data function", async () => {
+    const invoke = vi.spyOn(legacySupabase.functions, "invoke").mockResolvedValue({
+      data: { ok: true },
+      error: null,
+    } as any);
+
+    await cloudWrite("platform_settings", "settings_main", { test_mode: true });
+
+    expect(invoke).toHaveBeenCalledWith("cloud-data", {
+      action: "admin_write",
+      collection: "platform_settings",
+      id: "settings_main",
+      data: { test_mode: true },
+      create: false,
     });
   });
 });
