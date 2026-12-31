@@ -173,14 +173,14 @@ export default function CodePracticePage() {
       <UserLayout activeKey="code-practice">
         <div className="flex min-h-[60vh] items-center justify-center gap-3 text-sm text-muted-foreground">
           <Loader2 className="h-5 w-5 animate-spin" />
-          Verifying your Pro subscription…
+          Verifying your Growth subscription…
         </div>
       </UserLayout>
     );
   }
 
   // Enforce Access Control check
-  if (!hasAccess("pro")) {
+  if (!hasAccess("growth")) {
     return (
       <UserLayout activeKey="code-practice">
         <div className="flex flex-col items-center justify-center min-h-[60vh] p-6 text-center max-w-md mx-auto space-y-4">
@@ -191,14 +191,14 @@ export default function CodePracticePage() {
             Code Practice
           </h1>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Code Practice is a Pro feature with guided programming lessons, practical coding exercises and a hands-on workspace across supported languages. Upgrade to the{" "}
-            <strong className="text-[#5B3E96]">Pro Plan</strong> to unlock the full Code Practice experience.
+            Code Practice is a Growth feature with guided programming lessons, practical coding exercises and a hands-on workspace across supported languages. Upgrade to the{" "}
+            <strong className="text-[#5B3E96]">Growth Plan</strong> to unlock the full Code Practice experience.
           </p>
           <Button
             className="action-bg w-full font-bold text-sm py-5 shadow-sm"
             onClick={() => navigate("/dashboard/subscription")}
           >
-            Upgrade to Pro Plan
+            Upgrade to Growth Plan
           </Button>
         </div>
       </UserLayout>
