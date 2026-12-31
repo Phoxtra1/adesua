@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { useApp, useProgress } from "@/lib/store";
+import { useProgress } from "@/lib/store";
 import { UserLayout } from "./UserLayout";
 import { Button } from "@/components/ui/button";
 import { useEntitlement } from "@/hooks/useEntitlement";
