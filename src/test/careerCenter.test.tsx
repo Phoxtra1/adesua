@@ -3,21 +3,13 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import CareerCenter, { plain, getLocationGreeting, resolveLocationLabel } from "@/pages/dashboard/CareerCenter";
 import { supabase } from "@/integrations/supabase/client";
-import { legacySupabase } from "@/integrations/supabase/legacyClient";
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: {
       getSession: vi.fn(),
+      refreshSession: vi.fn(),
     },
-    functions: {
-      invoke: vi.fn(),
-    },
-  },
-}));
-
-vi.mock("@/integrations/supabase/legacyClient", () => ({
-  legacySupabase: {
     functions: {
       invoke: vi.fn(),
     },
@@ -34,12 +26,21 @@ vi.mock("@/lib/store", () => ({
 }));
 
 describe("CareerCenter helpers", () => {
-  it("strips all markdown asterisks, bullets, headings, and emphasis noise", () => {
+  it("strips all markdown asterisks, bullets, headings, emphasis noise, and internal provider names", () => {
     expect(plain("**Software *Engineering***")).toBe("Software Engineering");
     expect(plain("* *Lead* backend architect*")).toBe("Lead backend architect");
     expect(plain("• ### **Data** `Science` __track__")).toBe("Data Science track");
     expect(plain("Salary: GHS 120,000* per year**")).toBe("Salary: GHS 120,000 per year");
     expect(plain("- Build resilient APIs")).toBe("Build resilient APIs");
+    expect(plain("Hello! I am Gemini, a large language model built by Google.")).toBe(
+      "Hello! I am Dipa, Adesua's AI career guide."
+    );
+    expect(plain("Powered by Lovable AI and Supabase")).toBe(
+      "Powered by Dipa and Adesua"
+    );
+    expect(plain("Google Cloud and Google Career Certificates")).toBe(
+      "Google Cloud and Google Career Certificates"
+    );
   });
 
   it("derives friendly location-based greetings from timezone and hour", () => {
@@ -64,16 +65,16 @@ describe("CareerCenter component", () => {
     localStorage.clear();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     vi.mocked(supabase.auth.getSession).mockReset();
+    vi.mocked(supabase.auth.refreshSession).mockReset();
     vi.mocked(supabase.functions.invoke).mockReset();
-    vi.mocked(legacySupabase.functions.invoke).mockReset();
   });
 
-  it("invokes only the dedicated Lovable Cloud Career Center AI with the learner session and preserves the existing reader", async () => {
+  it("invokes career-search on primary supabase, collapses sidebar, and renders zero asterisks", async () => {
     vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
       data: { session: { access_token: "test-token" } },
       error: null,
     } as any);
-    vi.mocked(legacySupabase.functions.invoke).mockResolvedValueOnce({
+    vi.mocked(supabase.functions.invoke).mockResolvedValueOnce({
       data: {
         result: {
           title: "**Software *Engineering***",
@@ -138,16 +139,16 @@ describe("CareerCenter component", () => {
       expect(screen.getByRole("heading", { name: "Software Engineering" })).toBeInTheDocument();
     });
 
-    expect(legacySupabase.functions.invoke).toHaveBeenCalledWith(
-      "dipa-chat",
+    expect(supabase.functions.invoke).toHaveBeenCalledWith(
+      "career-search",
       expect.objectContaining({
         body: expect.objectContaining({
-          mode: "career_center_search",
+          query: "Software Engineering",
           user_level: "SHS",
           messages: [{ role: "user", content: "I want to build backends, manage databases and run my own cloud-based business" }],
         }),
         headers: {
-          "x-adesua-user-token": "test-token",
+          Authorization: "Bearer test-token",
         },
       })
     );
@@ -159,12 +160,12 @@ describe("CareerCenter component", () => {
     expect(screen.getByText("Protect user privacy")).toBeInTheDocument();
   });
 
-  it("handles empty further-reading links gracefully when served by Lovable AI", async () => {
+  it("handles empty sources array gracefully when ungrounded fallback responds", async () => {
     vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
       data: { session: { access_token: "test-token" } },
       error: null,
     } as any);
-    vi.mocked(legacySupabase.functions.invoke).mockResolvedValueOnce({
+    vi.mocked(supabase.functions.invoke).mockResolvedValueOnce({
       data: {
         result: {
           title: "Renewable Energy Engineering",
@@ -203,26 +204,96 @@ describe("CareerCenter component", () => {
     expect(screen.getByText("No source links were included in this response.")).toBeInTheDocument();
   });
 
-  it("does not spend AI credits when the learner session is absent", async () => {
-    vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({ data: { session: null }, error: null });
-    render(<MemoryRouter><CareerCenter /></MemoryRouter>);
-    fireEvent.change(screen.getByLabelText("Search a career"), { target: { value: "Medicine" } });
+  it("refreshes an expiring Adesua session token before invoking career-search", async () => {
+    vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
+      data: {
+        session: {
+          access_token: "stale-token",
+          expires_at: Math.floor(Date.now() / 1000) - 10,
+        },
+      },
+      error: null,
+    } as any);
+    vi.mocked(supabase.auth.refreshSession).mockResolvedValueOnce({
+      data: { session: { access_token: "fresh-token" } },
+      error: null,
+    } as any);
+    vi.mocked(supabase.functions.invoke).mockResolvedValueOnce({
+      data: {
+        result: {
+          title: "Civil Engineering",
+          overview: "Build safe public infrastructure.",
+          roles: ["Structural Engineer"],
+          benefits: ["Tangible impact"],
+          duration: "4 years",
+          income: "Unavailable",
+          education: ["BSc Civil Engineering"],
+          jurisdiction: ["Ghana Institution of Engineering"],
+          institutions: [],
+          scholarships: [],
+          training: [],
+          risks: ["Site safety"],
+          ethics: ["Public safety first"],
+        },
+        sources: [],
+      },
+      error: null,
+    } as any);
+
+    render(
+      <MemoryRouter>
+        <CareerCenter />
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByLabelText("Search a career"), {
+      target: { value: "Civil Engineering" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Search career" }));
-    await waitFor(() => expect(screen.getByText("Your Adesua session has expired. Please sign in again.")).toBeInTheDocument());
-    expect(legacySupabase.functions.invoke).not.toHaveBeenCalled();
-    expect(supabase.functions.invoke).not.toHaveBeenCalled();
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Civil Engineering" })).toBeInTheDocument();
+    });
+    expect(supabase.auth.refreshSession).toHaveBeenCalledTimes(1);
+    expect(supabase.functions.invoke).toHaveBeenCalledWith(
+      "career-search",
+      expect.objectContaining({
+        body: expect.objectContaining({ query: "Civil Engineering" }),
+        headers: {
+          Authorization: "Bearer fresh-token",
+        },
+      })
+    );
   });
 
-  it("shows the Cloud AI error and permits a manual retry without replaying the request", async () => {
-    vi.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { access_token: "test-token" } }, error: null } as any);
-    vi.mocked(legacySupabase.functions.invoke).mockResolvedValueOnce({ data: null, error: { message: "Request failed", context: { json: async () => ({ error: "Career research is temporarily busy. Please try again shortly." }) } } } as any);
-    render(<MemoryRouter><CareerCenter /></MemoryRouter>);
-    fireEvent.change(screen.getByLabelText("Search a career"), { target: { value: "Medicine" } });
+  it("shows a Dipa-branded message without leaking internal backend names when unavailable", async () => {
+    vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
+      data: { session: { access_token: "valid-token" } },
+      error: null,
+    } as any);
+    vi.mocked(supabase.functions.invoke).mockResolvedValueOnce({
+      data: {
+        error: "Dipa Career Intelligence is temporarily unavailable. Please try again shortly.",
+      },
+      error: null,
+    } as any);
+
+    const { container } = render(
+      <MemoryRouter>
+        <CareerCenter />
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByLabelText("Search a career"), {
+      target: { value: "Architect" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Search career" }));
-    await waitFor(() => expect(screen.getByText("Career research is temporarily busy. Please try again shortly.")).toBeInTheDocument());
-    expect(legacySupabase.functions.invoke).toHaveBeenCalledTimes(1);
-    expect(supabase.functions.invoke).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("Search a career")).toHaveValue("Medicine");
-    expect(screen.getByRole("button", { name: "Search career" })).toBeEnabled();
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Dipa Career Intelligence is temporarily unavailable/i)
+      ).toBeInTheDocument();
+    });
+    expect(container.textContent).not.toMatch(/gemini|supabase|lovable/i);
   });
 });

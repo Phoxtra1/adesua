@@ -172,10 +172,26 @@ Deno.serve(async (req) => {
       .maybeSingle() : { data: null as any };
 
     if (mode === "career_center_search") {
-      if (!user) return json({ error: "Sign in to search." }, 401);
+      let careerUser = user;
+      const primaryAccessToken = req.headers.get("x-adesua-user-token")?.trim() || "";
+      if (primaryAccessToken) {
+        const primaryUrl = Deno.env.get("PRIMARY_SUPABASE_URL") || "https://xgiitouvyifxrjvrxokb.supabase.co";
+        const primaryKey = Deno.env.get("PRIMARY_SUPABASE_PUBLISHABLE_KEY") || "sb_publishable_SX-xaJLuuES-mzKnW-k33A_AqO8zpYC";
+        const primaryAuthClient = createClient(primaryUrl, primaryKey, {
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+        });
+        const { data: primaryUserData, error: primaryAuthError } = await primaryAuthClient.auth
+          .getUser(primaryAccessToken)
+          .catch(() => ({ data: { user: null }, error: new Error("Auth verification failed") }));
+        if (primaryAuthError || !primaryUserData.user) {
+          return json({ error: "Your Adesua session is invalid or has expired. Please sign in again." }, 401);
+        }
+        careerUser = primaryUserData.user;
+      }
+      if (!careerUser) return json({ error: "Sign in to search." }, 401);
       if (!geminiKey && !lovableKey) return json({ error: "Live career research is unavailable." }, 503);
       const level = typeof body.user_level === "string" && body.user_level.trim()
-        ? body.user_level.trim()
+        ? body.user_level.trim().slice(0, 40)
         : profile?.level;
       const query = String(last.content).trim().slice(0, 300);
       const locationHint = typeof body.location === "string" && body.location.trim()
@@ -190,12 +206,14 @@ Career explanations, benefits and pathways may be generated as guidance. Jurisdi
       let parsedResult: Record<string, unknown> | null = null;
       let sources: { uri: string; title?: string }[] = [];
       let sawRateLimit = false;
+      let sawPaymentRequired = false;
 
       if (geminiKey) {
         try {
           const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${geminiKey}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(15000),
             body: JSON.stringify({
               contents: [{ role: "user", parts: [{ text: prompt }] }],
               tools: [{ google_search: {} }],
@@ -235,6 +253,7 @@ Career explanations, benefits and pathways may be generated as guidance. Jurisdi
                 Authorization: `Bearer ${lovableKey}`,
                 "Content-Type": "application/json",
               },
+              signal: AbortSignal.timeout(30000),
               body: JSON.stringify({
                 model: MODEL,
                 temperature: 0.2,
@@ -252,6 +271,11 @@ Career explanations, benefits and pathways may be generated as guidance. Jurisdi
               console.warn(`Lovable AI career search rate-limited (429), attempt ${attempt + 1}`);
               if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 900));
               continue;
+            }
+            if (res.status === 402) {
+              sawPaymentRequired = true;
+              console.error("Lovable AI career search credits exhausted (402).");
+              break;
             }
             if (res.ok) {
               const data = await res.json();
@@ -273,6 +297,9 @@ Career explanations, benefits and pathways may be generated as guidance. Jurisdi
       }
 
       if (!parsedResult) {
+        if (sawPaymentRequired) {
+          return json({ error: "Lovable AI credits are exhausted. Please top up credits and try again." }, 402);
+        }
         if (sawRateLimit) {
           return json({ error: "Career research is temporarily rate-limited. Please try again shortly." }, 429);
         }
@@ -398,6 +425,7 @@ Career explanations, benefits and pathways may be generated as guidance. Jurisdi
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(15000),
             body: JSON.stringify({
               contents,
               ...((mode === "practical_scene_plan" || mode === "formula_lesson") ? {
@@ -425,6 +453,7 @@ Career explanations, benefits and pathways may be generated as guidance. Jurisdi
             Authorization: `Bearer ${lovableKey}`,
             "Content-Type": "application/json",
           },
+          signal: AbortSignal.timeout(30000),
           body: JSON.stringify({
             model: MODEL,
             messages: [

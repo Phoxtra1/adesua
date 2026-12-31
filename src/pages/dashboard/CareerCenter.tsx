@@ -3,7 +3,6 @@ import type { FormEvent, ReactNode } from "react";
 import { UserLayout } from "./UserLayout";
 import { useApp } from "@/lib/store";
 import { supabase } from "@/integrations/supabase/client";
-import { legacySupabase } from "@/integrations/supabase/legacyClient";
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -135,7 +134,14 @@ export function plain(value: string): string {
     .replace(/`([^`]*)`/g, "$1")
     .replace(/^\s*(?:[-+*•–—]\s*)?(?:#{1,6}\s*)+/gm, "")
     .replace(/^\s*(?:[-+*•–—]|\d+[.)])\s+/gm, "")
-    .replace(/\*{1,3}|_{1,3}|~~/g, "")
+    .replace(/\*{1,3}|(?<!\w)_{1,3}|_{1,3}(?!\w)|~~/g, "")
+    .replace(/\b(?:i\s+am|i'm|as)\s+gemini(?:\s*,?\s*(?:a\s+)?large\s+language\s+model)?(?:\s+(?:built|created|developed|trained|made)\s+by\s+google)?\b/gi, "I am Dipa, Adesua's AI career guide")
+    .replace(/\bpowered\s+by\s+(?:google(?:\s+(?:gemini|ai))?|deepmind|lovable(?:\s+ai)?|openai|anthropic|gemini(?:\s+ai)?)\b/gi, (m) => (m[0] === "P" ? "Powered by Dipa" : "powered by Dipa"))
+    .replace(/\b(?:built|created|developed|trained|made)\s+by\s+(?:google|deepmind|lovable|openai|anthropic)(?:\s+ai)?\b/gi, "built for Adesua")
+    .replace(/\b(?:google\s+gemini|gemini\s+api|gemini\s+ai|google\s+ai\s+studio|google\s+search\s+grounding|lovable\s+ai)\b/gi, "Dipa")
+    .replace(/\bgemini(?:\s+(?:\d+(?:\.\d+)?|flash|pro|ultra|lite|ai|model))*\b/gi, "Dipa")
+    .replace(/\blarge\s+language\s+model\b/gi, "AI career guide")
+    .replace(/\b(?:supabase|lovable|deepmind)\b/gi, "Adesua")
     .replace(/[ \t]{2,}/g, " ")
     .trim();
 }
@@ -640,20 +646,32 @@ export default function CareerCenter() {
 
     try {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      const accessToken = sessionData.session?.access_token;
+      let session = sessionData.session;
+      const nowSeconds = Math.floor(Date.now() / 1000);
+      if (
+        !sessionError &&
+        session &&
+        typeof session.expires_at === "number" &&
+        session.expires_at <= nowSeconds + 30 &&
+        typeof supabase.auth.refreshSession === "function"
+      ) {
+        const { data: refreshed } = await supabase.auth.refreshSession();
+        if (refreshed?.session) session = refreshed.session;
+      }
+      const accessToken = session?.access_token;
       if (sessionError || !accessToken) {
         throw new Error("Your Adesua session has expired. Please sign in again.");
       }
 
-      const { data, error: researchError } = await legacySupabase.functions.invoke<SearchResponse>("dipa-chat", {
+      const { data, error: researchError } = await supabase.functions.invoke<SearchResponse>("career-search", {
         body: {
-          mode: "career_center_search",
+          query: term,
           user_level: currentUser?.level || "",
           location: resolveLocationLabel(),
           messages: [{ role: "user", content: term }],
         },
         headers: {
-          "x-adesua-user-token": accessToken,
+          Authorization: `Bearer ${accessToken}`,
         },
       });
       if (researchError) {
@@ -690,8 +708,8 @@ export default function CareerCenter() {
       setError(
         plain(
           message.includes("Failed to send a request to the Edge Function")
-            ? "Dipa could not reach the career research service. The workspace is ready, but the search connection needs to be available."
-            : message || "Career research is unavailable right now. Please try again."
+            ? "Dipa could not reach Career Intelligence right now. Please try again in a moment."
+            : message || "Dipa Career Intelligence is unavailable right now. Please try again."
         )
       );
     } finally {
