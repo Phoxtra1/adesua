@@ -175,7 +175,9 @@ export default function ExaminerSubscriptions() {
                     (currentOrg.subscriptionStatus as string) !== "none" &&
                     currentOrg.subscriptionStatus !== "pending")
               );
-              const effectiveStatus = !hasSubRecord
+              const effectiveStatus = testMode
+                ? "TEST MODE ACCESS"
+                : !hasSubRecord
                 ? "NO ACTIVE PLAN"
                 : isExpired
                 ? "EXPIRED"
@@ -230,6 +232,13 @@ export default function ExaminerSubscriptions() {
                 </span>
               </div>
             </div>
+          ) : testMode ? (
+            <div className="p-4 rounded-2xl bg-purple-50 border border-purple-200 text-xs space-y-1">
+              <span className="font-bold text-purple-900 block">Test Mode Access Active</span>
+              <p className="text-purple-800">
+                Subscription paywalls are bypassed. You can use the examination tools without purchasing a term plan.
+              </p>
+            </div>
           ) : (
             <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200/80 text-xs space-y-1">
               <span className="font-bold text-amber-900 block">No Active School Subscription</span>
@@ -240,6 +249,7 @@ export default function ExaminerSubscriptions() {
           )}
         </div>
 
+        {!testMode && (
         {/* Available Term Billing Plans */}
         <div className="grid gap-6 sm:grid-cols-2">
           {/* Term Standard */}
@@ -400,6 +410,7 @@ export default function ExaminerSubscriptions() {
             </Button>
           </div>
         </div>
+        )}
       </div>
 
       {checkoutDialog}
