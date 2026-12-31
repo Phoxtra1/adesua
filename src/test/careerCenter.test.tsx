@@ -63,6 +63,7 @@ describe("CareerCenter helpers", () => {
 describe("CareerCenter component", () => {
   beforeEach(() => {
     localStorage.clear();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     vi.mocked(supabase.auth.getSession).mockReset();
     vi.mocked(supabase.auth.refreshSession).mockReset();
     vi.mocked(supabase.functions.invoke).mockReset();
@@ -120,8 +121,8 @@ describe("CareerCenter component", () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText(/Good (morning|afternoon|evening), Ama/)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /Your career discovery workspace/i })).toBeInTheDocument();
+    expect(screen.getByText(/Akwaaba, Ama\./)).toBeInTheDocument();
+    expect(screen.getByText("Career Intelligence")).toBeInTheDocument();
 
     const collapseBtn = screen.getByRole("button", { name: "Collapse search panel" });
     fireEvent.click(collapseBtn);
@@ -130,7 +131,7 @@ describe("CareerCenter component", () => {
     expect(screen.getByRole("button", { name: "Collapse search panel" })).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Search a career"), {
-      target: { value: "Software Engineering" },
+      target: { value: "I want to build backends, manage databases and run my own cloud-based business" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Search career" }));
 
@@ -144,13 +145,14 @@ describe("CareerCenter component", () => {
         body: expect.objectContaining({
           query: "Software Engineering",
           user_level: "SHS",
-          messages: [{ role: "user", content: "Software Engineering" }],
+          messages: [{ role: "user", content: "I want to build backends, manage databases and run my own cloud-based business" }],
         }),
         headers: {
           Authorization: "Bearer test-token",
         },
       })
     );
+    expect(supabase.functions.invoke).not.toHaveBeenCalled();
 
     expect(container.textContent).not.toContain("*");
     expect(screen.getByText("KNUST")).toBeInTheDocument();

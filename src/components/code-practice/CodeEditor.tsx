@@ -9,9 +9,10 @@ interface CodeEditorProps {
   onReset: () => void;
   language: string;
   readOnly?: boolean;
+  embedded?: boolean;
 }
 
-export function CodeEditor({ code, onChange, onReset, language, readOnly = false }: CodeEditorProps) {
+export function CodeEditor({ code, onChange, onReset, language, readOnly = false, embedded = false }: CodeEditorProps) {
   const [copied, setCopied] = useState(false);
   const [history, setHistory] = useState<string[]>([code]);
   const [historyIdx, setHistoryIdx] = useState(0);
@@ -83,7 +84,7 @@ export function CodeEditor({ code, onChange, onReset, language, readOnly = false
     fontSize === "sm" ? "text-xs leading-5" : fontSize === "base" ? "text-sm leading-6" : "text-base leading-7";
 
   return (
-    <div className="flex flex-col h-full rounded-2xl border border-slate-800 bg-[#0F172A] shadow-xl overflow-hidden">
+    <div className={`flex h-full flex-col overflow-hidden bg-[#0F172A] ${embedded ? "" : "rounded-2xl border border-slate-800 shadow-xl"}`}>
       {/* Editor Header Bar */}
       <div className="flex items-center justify-between border-b border-slate-800 bg-[#1E293B]/80 px-4 py-2.5 backdrop-blur-sm">
         <div className="flex items-center gap-2">

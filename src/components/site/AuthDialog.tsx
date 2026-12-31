@@ -242,12 +242,6 @@ export function AuthDialog({
     }
   };
 
-  const stepItems = [
-    { label: "Details", done: stepIdentityDone, icon: UserCheck },
-    { label: "6-Digit PIN", done: stepPinDone, icon: Lock },
-    { label: "Generate IDs", done: false, active: signupReady, icon: KeyRound },
-  ];
-
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!busy) onOpenChange(next); }}>
       <DialogContent className="sm:max-w-md border-slate-200/80 dark:border-slate-800 shadow-2xl">
@@ -268,32 +262,6 @@ export function AuthDialog({
 
           {/* CREATE ACCOUNT */}
           <TabsContent value="signup" className="pt-3">
-            {/* Sequential progress indicator */}
-            <div className="mb-3.5 grid grid-cols-3 gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/80 p-2 dark:border-slate-800 dark:bg-slate-900/60">
-              {stepItems.map((step, idx) => {
-                const Icon = step.icon;
-                const isActive = step.active || (idx === 0 && !stepIdentityDone) || (idx === 1 && stepIdentityDone && !stepPinDone);
-                return (
-                  <div
-                    key={step.label}
-                    className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-1 text-[10px] font-mono font-semibold uppercase tracking-wide transition-colors ${
-                      step.done
-                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                        : isActive
-                        ? "bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300"
-                        : "text-muted-foreground"
-                    }`}
-                  >
-                    {step.done ? (
-                      <CheckCircle2 className="h-3 w-3 shrink-0" />
-                    ) : (
-                      <Icon className="h-3 w-3 shrink-0" />
-                    )}
-                    <span className="truncate">{idx + 1}. {step.label}</span>
-                  </div>
-                );
-              })}
-            </div>
 
             <form onSubmit={submitSignup} className="space-y-3.5">
               <div className="space-y-1">

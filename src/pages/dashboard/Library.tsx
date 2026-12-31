@@ -295,7 +295,7 @@ export default function UserLibrary() {
           <h1 className="display text-2xl font-semibold text-foreground">Library Catalog</h1>
           <p className="text-sm text-muted-foreground mt-1">Adesua study notes, courses, and digital materials</p>
         </div>
-        <AskDipa topic={dipaTopic} label="Ask Dipa" />
+        <AskDipa topic={dipaTopic} label="Talk to Dipa" />
       </div>
 
       {catalog.isPending && books.length === 0 && (

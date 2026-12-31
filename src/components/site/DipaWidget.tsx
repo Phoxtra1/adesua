@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Send, X } from "lucide-react";
 import { useApp } from "@/lib/store";
-import dipaIcon from "@/assets/dipa-icon.png";
+const dipaIcon = "/Dipa-icon.webp";
 
 const canned = [
   "Break this topic into three simple steps, then check your understanding with a quick question.",
@@ -78,7 +78,7 @@ export function DipaWidget() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && send()}
-              placeholder="Ask Dipa…"
+              placeholder="Talk to Dipa…"
             />
             <Button className="action-bg" size="icon" onClick={send}>
               <Send className="h-4 w-4" />

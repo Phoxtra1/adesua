@@ -36,6 +36,7 @@ import {
   ShieldCheck,
   Play,
   RotateCcw,
+  Eye,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -74,6 +75,7 @@ export default function CodePracticePage() {
   const [copiedCode, setCopiedCode] = useState(false);
   const [lessonSearchQuery, setLessonSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<"theory" | "blueprint" | "applications" | "pitfalls" | "terminal">("theory");
+  const [terminalView, setTerminalView] = useState<"code" | "preview">("code");
   const [executionResult, setExecutionResult] = useState<ExecutionResult | null>(null);
   const [isExecuting, setIsExecuting] = useState(false);
 
@@ -126,8 +128,19 @@ export default function CodePracticePage() {
     setIsExecuting(true);
     setExecutionResult(null);
     try {
-      const output = await executeCode(currentTech.id, currentCode);
-      setExecutionResult(output);
+      // JavaScript web projects run inside the isolated visual preview frame,
+      // where DOM, canvas, events, and animations are available.
+      if (currentTech.id === "javascript") {
+        setExecutionResult({
+          success: true,
+          stdout: "",
+          stderr: "",
+          executionTimeMs: 0,
+        });
+      } else {
+        const output = await executeCode(currentTech.id, currentCode);
+        setExecutionResult(output);
+      }
     } catch (error) {
       setExecutionResult({
         success: false,
@@ -138,6 +151,7 @@ export default function CodePracticePage() {
       });
     } finally {
       setIsExecuting(false);
+      setTerminalView("preview");
     }
   };
 
@@ -529,76 +543,61 @@ export default function CodePracticePage() {
               )}
 
               {activeTab === "terminal" && (
-                <div className="rounded-2xl border bg-card p-3 shadow-xs sm:p-4 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="overflow-hidden rounded-2xl border bg-card shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 bg-[#111c31] px-4 py-3">
                     <div className="flex items-center gap-2">
                       <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-emerald-400">
                         <Terminal className="h-4 w-4" />
                       </span>
                       <div>
-                        <h3 className="text-sm font-bold text-slate-900">Practice terminal</h3>
-                        <p className="text-xs text-muted-foreground">{currentTech.name} · {currentLesson.lessonTitle}</p>
+                        <h3 className="text-sm font-bold text-white">Terminal</h3>
+                        <p className="text-xs text-slate-400">{currentTech.name} · {currentLesson.lessonTitle}</p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="text-[10px]">{currentTech.name}</Badge>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-8 text-xs"
-                        onClick={() => {
-                          resetLessonCode(currentLesson.id, starterCode);
-                          setExecutionResult(null);
-                        }}
-                      >
-                        <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Reset sample
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex rounded-lg bg-slate-900 p-1">
+                        <button type="button" onClick={() => setTerminalView("code")} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${terminalView === "code" ? "bg-slate-700 text-white" : "text-slate-400 hover:text-white"}`}>
+                          <Code2 className="mr-1.5 inline h-3.5 w-3.5" /> Code
+                        </button>
+                        <button type="button" onClick={() => setTerminalView("preview")} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${terminalView === "preview" ? "bg-slate-700 text-white" : "text-slate-400 hover:text-white"}`}>
+                          <Eye className="mr-1.5 inline h-3.5 w-3.5" /> Preview
+                        </button>
+                      </div>
+                      <Button variant="outline" size="sm" className="h-8 border-slate-600 bg-transparent text-xs text-slate-200 hover:bg-slate-800" onClick={() => { resetLessonCode(currentLesson.id, starterCode); setExecutionResult(null); setTerminalView("code"); }}>
+                        <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Reset
                       </Button>
-                      <Button
-                        size="sm"
-                        className="h-8 bg-emerald-600 text-white hover:bg-emerald-700 text-xs"
-                        onClick={handleRunPracticeCode}
-                        disabled={isExecuting || !currentCode.trim()}
-                      >
-                        {isExecuting ? (
-                          <><span className="mr-1.5 h-3 w-3 animate-spin rounded-full border-2 border-white/40 border-t-white" /> Running</>
-                        ) : (
-                          <><Play className="mr-1.5 h-3.5 w-3.5 fill-current" /> Run code</>
-                        )}
+                      <Button size="sm" className="h-8 bg-emerald-600 text-white hover:bg-emerald-700 text-xs" onClick={handleRunPracticeCode} disabled={isExecuting || !currentCode.trim()}>
+                        {isExecuting ? <><span className="mr-1.5 h-3 w-3 animate-spin rounded-full border-2 border-white/40 border-t-white" /> Running</> : <><Play className="mr-1.5 h-3.5 w-3.5 fill-current" /> Run</>}
                       </Button>
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs leading-5 text-sky-900">
-                    The lesson example is loaded. Change the code, run it, and compare your result with the example.
-                  </div>
-
-                  <div className="grid min-h-[560px] grid-cols-1 gap-4 xl:grid-cols-2">
-                    <div className="h-[560px] min-w-0">
-                      <CodeEditor
-                        key={currentTech.id + "-" + currentLesson.id}
-                        code={currentCode}
-                        language={currentTech.name}
-                        onChange={(nextCode) => {
-                          saveLessonCode(currentLesson.id, nextCode);
-                          setExecutionResult(null);
-                        }}
-                        onReset={() => {
-                          resetLessonCode(currentLesson.id, starterCode);
-                          setExecutionResult(null);
-                        }}
-                      />
-                    </div>
-                    <div className="h-[560px] min-w-0">
-                      <OutputPanel
-                        key={currentTech.id + "-" + currentLesson.id + "-output"}
-                        technologyId={currentTech.id}
-                        result={executionResult}
-                        isRunning={isExecuting}
-                        onClear={() => setExecutionResult(null)}
-                        code={currentCode}
-                        previewHtml={currentTech.id === "css" ? getCssPreviewHtml(currentLesson.steps.starterCode) : undefined}
-                      />
-                    </div>
+                  <div className="h-[min(68vh,720px)] min-h-[520px] overflow-hidden bg-[#0F172A]">
+                    {terminalView === "code" ? (
+                      <div className="h-full min-w-0">
+                        <CodeEditor
+                          key={currentTech.id + "-" + currentLesson.id}
+                          embedded
+                          code={currentCode}
+                          language={currentTech.name}
+                          onChange={(nextCode) => { saveLessonCode(currentLesson.id, nextCode); setExecutionResult(null); }}
+                          onReset={() => { resetLessonCode(currentLesson.id, starterCode); setExecutionResult(null); }}
+                        />
+                      </div>
+                    ) : (
+                      <div className="h-full min-w-0 bg-white">
+                        <OutputPanel
+                          key={currentTech.id + "-" + currentLesson.id + "-output"}
+                          embedded
+                          technologyId={currentTech.id}
+                          result={executionResult}
+                          isRunning={isExecuting}
+                          onClear={() => setExecutionResult(null)}
+                          code={currentCode}
+                          previewHtml={currentTech.id === "css" ? getCssPreviewHtml(currentLesson.steps.starterCode) : undefined}
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

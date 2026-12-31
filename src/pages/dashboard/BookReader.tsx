@@ -556,7 +556,7 @@ export default function BookReader() {
           {/* Audio Listening & Literature Assistant */}
           <div className="border-t pt-4 space-y-2">
             <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-              Audiobook & Assistant
+              Audio
             </p>
             <ListenButton
               contentId={currentLesson ? `book_${book.id}_ch${activeChapterIdx}` : (readerText ? `book_${book.id}_document_${viewMode}_${readerText.length}_${readerText.slice(0, 48)}` : `book_${book.id}`)}
@@ -571,7 +571,7 @@ export default function BookReader() {
             <AskDipa
               book={book}
               topic={`${book.title} — Literary Terms, Stanzas & Analysis`}
-              label="Ask Dipa Assistant ✨"
+              label="Talk to Dipa"
               className="w-full justify-start text-xs bg-[#5B3E96] hover:bg-[#473076]"
             />
           </div>
@@ -718,7 +718,7 @@ export default function BookReader() {
                     Published document: <strong className="font-mono text-purple-700">{book.fileName || book.title}</strong>
                   </p>
                   <p className="text-xs text-slate-500">
-                    Click below to open or download the published file, or use Dipa Assistant to analyze key chapters and terms.
+                    Open or download the published file, or ask a question about its chapters and key terms.
                   </p>
                 </div>
                 {documentUrl && (

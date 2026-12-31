@@ -43,7 +43,6 @@ import {
   Bot,
 } from "lucide-react";
 import type { CapacityBuild, ProgressState } from "@/lib/types";
-import { appwrite } from "@/lib/appwrite";
 
 export type CapacityStageId =
   | "think"
@@ -163,7 +162,7 @@ export const CAPACITY_STAGES: StageDef[] = [
       "Consider alternative perspectives",
     ],
     description:
-      "Develop your reasoning by looking beyond obvious or first responses. Dipa belongs inside THINK to strengthen your ability to examine ideas thoroughly.",
+      "Question assumptions, examine evidence and consider other perspectives.",
   },
   {
     id: "analyze",
@@ -1002,7 +1001,7 @@ export default function UserCapacity() {
   const handleEvaluateStep = async () => {
     const answer = answers[currentStep.number];
     if (!answer || !answer.trim()) {
-      toast.error("Please enter your thoughts before asking Dipa SI for review.");
+      toast.error("Please enter your thoughts before requesting feedback.");
       return;
     }
 
@@ -1028,11 +1027,11 @@ export default function UserCapacity() {
       if (res.reply) {
         if (res.reply.includes("FLAG_AI_GENERATED")) {
           setAiFlaggedSteps((prev) => ({ ...prev, [currentStep.number]: true }));
-          toast.error("Dipa Super Intelligence detected external text. Please provide an answer from your own mind.");
+          toast.error("This response appears to contain copied or generated text. Please use your own words.");
         } else {
           setStepFeedback((prev) => ({ ...prev, [currentStep.number]: res.reply }));
           setAiFlaggedSteps((prev) => ({ ...prev, [currentStep.number]: false }));
-          toast.success("Dipa reasoning feedback received!");
+          toast.success("Feedback received.");
         }
       } else {
         setStepFeedback((prev) => ({
@@ -1041,7 +1040,7 @@ export default function UserCapacity() {
             "Strong structured reasoning! Notice how clearly you identified key variables. Consider specifying exact metrics or resource constraints to make this step even more actionable.",
         }));
         setAiFlaggedSteps((prev) => ({ ...prev, [currentStep.number]: false }));
-        toast.success("Dipa SI evaluation generated!");
+        toast.success("Evaluation complete.");
       }
     } catch {
       setStepFeedback((prev) => ({
@@ -1073,15 +1072,14 @@ export default function UserCapacity() {
     try {
       let data: any = null, error: any = null;
       try {
-        const res = await appwrite.functions.createExecution("dipa-chat", JSON.stringify({
+        data = await askDipa({
           messages: [
             {
               role: "user",
               content: `You are Dipa SI, the Socratic reasoning guide for Dipa (inside the THINK stage of Capacity).\n\nQuestion: "${thinkDeeperQuestion}"\nLearner Reflection: "${thinkDeeperAnswer}"\n\nIf the reflection is SI-generated, respond strictly with "FLAG_AI_GENERATED". Otherwise, provide a supportive, analytical evaluation of how deeply the learner questioned assumptions and examined evidence. Keep it under 150 words.`,
             },
           ],
-        },));
-        data = res.responseBody ? JSON.parse(res.responseBody) : {};
+        });
       } catch (err: any) {
         error = err;
       }
@@ -1089,16 +1087,16 @@ export default function UserCapacity() {
       if (!error && data?.reply) {
         if (data.reply.includes("FLAG_AI_GENERATED")) {
           setAiFlaggedThinkDeeper(true);
-          toast.error("Dipa SI detected external SI text. Please reflect in your own words.");
+          toast.error("This response appears to contain copied or generated text. Please use your own words.");
         } else {
           setThinkDeeperResult(data.reply);
-          toast.success("Dipa SI analysis completed!");
+          toast.success("Analysis complete.");
         }
       } else {
         setThinkDeeperResult(
           "Your response shows excellent critical self-awareness. You demonstrated the ability to pause, challenge initial assumptions, and search for empirical evidence rather than acting on first impressions."
         );
-        toast.success("Dipa analysis completed!");
+        toast.success("Analysis complete.");
       }
     } catch {
       setThinkDeeperResult(
@@ -1145,7 +1143,7 @@ export default function UserCapacity() {
       solutionProposal: JSON.stringify(answers),
       completedAt: new Date().toISOString(),
       evaluationScore: 94,
-      feedback: "Backed & verified by Dipa SI: Demonstrated strong authentic capacity across all 8 stages from THINK to BUILD.",
+      feedback: "Demonstrated strong authentic capacity across all 8 stages from THINK to BUILD.",
     };
 
     const prevCap = progress.capacityProgress || {
@@ -1182,7 +1180,7 @@ export default function UserCapacity() {
     }
 
     setBuildModalOpen(false);
-    toast.success("Congratulations! Your Capacity Build output has been verified by Dipa SI and saved to your portfolio!");
+    toast.success("Your Capacity Build output has been verified and saved to your portfolio!");
     setActiveTab("builds");
   };
 
@@ -1236,15 +1234,14 @@ export default function UserCapacity() {
       // 2. Dipa Edge Function SI Verification & Socratic Feedback
       let data: any = null, error: any = null;
       try {
-        const res = await appwrite.functions.createExecution("dipa-chat", JSON.stringify({
+        data = await askDipa({
           messages: [
             {
               role: "user",
               content: `You are Dipa SI, the Socratic reasoning evaluation guide for Adesua Capacity.\n\nStage: ${activeStageDef.title}\nQuestion: "${currentStageQuestion.prompt}"\nLearner's Response: "${currentAns}"\n\nFirst, check if the response is generated by an SI chatbot (like ChatGPT/Claude) or copied generic textbook text. If it is SI-generated or copied, respond strictly with "FLAG_AI_GENERATED". Otherwise, provide 2-3 constructive sentences evaluating their analytical depth, examining their assumptions, and suggesting 1 key refinement.`,
             },
           ],
-        },));
-        data = res.responseBody ? JSON.parse(res.responseBody) : {};
+        });
       } catch (err: any) {
         error = err;
       }
@@ -1258,7 +1255,7 @@ export default function UserCapacity() {
               [stageQuestionIndex]: true,
             },
           }));
-          toast.error("Dipa SI detected external SI text. Please re-write in your own authentic words.");
+          toast.error("This response appears to contain copied or generated text. Please use your own words.");
         } else {
           setStageQuestionFeedback((prev) => ({
             ...prev,
@@ -1365,100 +1362,59 @@ export default function UserCapacity() {
 
   return (
     <UserLayout activeKey="capacity">
-      {/* Header Banner */}
-      <div className="mb-6 rounded-3xl bg-gradient-to-r from-[#0F172A] via-[#1E1B4B] to-[#5B3E96] p-6 text-white shadow-lg border border-purple-900/40 relative overflow-hidden">
-        <div className="absolute right-0 top-0 -mt-10 -mr-10 h-64 w-64 rounded-full bg-purple-500/10 blur-3xl pointer-events-none" />
-        <div className="flex flex-wrap items-center justify-between gap-4 relative z-10">
-          <div className="space-y-2 max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-[10px] uppercase tracking-wider px-2.5 py-0.5">
-                Growth Plan Feature
-              </Badge>
-              <span className="text-xs text-purple-200 font-medium">8-Stage Challenge Framework</span>
+      {/* Clean Capacity workspace header */}
+      <header className="mb-5 flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Capacity</h1>
+            <Badge variant="secondary" className="text-[10px] font-semibold">Growth Plan</Badge>
+          </div>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+            Strengthen eight practical skills and apply them to real situations.
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-3">
+          {isGated && planReady ? (
+            <Button
+              onClick={() => navigate("/dashboard/subscription")}
+              className="bg-[#5B3E96] text-white hover:bg-[#4A327A]"
+            >
+              Upgrade to Growth Plan
+            </Button>
+          ) : (
+            <div className="rounded-xl border bg-card px-4 py-2 text-right">
+              <span className="block text-lg font-bold text-foreground">
+                {progress.capacityProgress?.completedStages?.length || 0} / 8
+              </span>
+              <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                Stages mastered
+              </span>
             </div>
-            <h1 className="font-serif text-3xl font-extrabold tracking-tight flex items-center gap-2.5 text-white">
-              <BrainCircuit className="h-8 w-8 text-amber-400 shrink-0" />
-              Capacity
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-200 leading-relaxed font-normal">
-              Capacity develops your ability to think deeply, analyze situations, make decisions, solve problems, create, adapt and turn ideas into action through authentic reasoning.
-            </p>
-          </div>
-
-          <div className="flex flex-col items-end gap-2 shrink-0">
-            {isGated && planReady ? (
-              <Button
-                onClick={() => navigate("/dashboard/subscription")}
-                className="bg-gradient-to-r from-amber-500 to-orange-600 text-white font-bold text-xs shadow-md hover:from-amber-600 hover:to-orange-700"
-              >
-                Upgrade to Growth Plan
-              </Button>
-            ) : (
-              <div className="surface bg-white/10 backdrop-blur-md border border-white/20 p-3 rounded-2xl text-center min-w-[140px]">
-                <span className="text-2xl font-extrabold text-amber-300">
-                  {progress.capacityProgress?.completedStages?.length || 0} / 8
-                </span>
-                <p className="text-[10px] uppercase tracking-widest text-purple-200 mt-0.5 font-bold">
-                  Stages Mastered
-                </p>
-              </div>
-            )}
-          </div>
+          )}
         </div>
+      </header>
 
-        {/* 8-Stage Progression Bar */}
-        <div className="mt-6 pt-5 border-t border-white/10 grid grid-cols-4 sm:grid-cols-8 gap-2">
-          {CAPACITY_STAGES.map((s, idx) => {
-            const isCompleted = (progress.capacityProgress?.completedStages || []).includes(s.id);
-            return (
-              <button
-                key={s.id}
-                onClick={() => {
-                  setSelectedStage(s);
-                  setActiveTab("framework");
-                }}
-                className={`group flex flex-col items-center p-2 rounded-xl border text-center transition-all ${
-                  selectedStage.id === s.id && activeTab === "framework"
-                    ? "bg-white text-slate-900 border-amber-400 font-bold shadow-sm"
-                    : isCompleted
-                    ? "bg-emerald-950/60 border-emerald-500/50 text-emerald-300 hover:bg-white/10"
-                    : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"
-                }`}
-              >
-                <div className="flex items-center gap-1">
-                  <span className="text-[10px] opacity-75 font-mono">{idx + 1}.</span>
-                  {isCompleted && <CheckCircle2 className="h-3 w-3 text-emerald-400 shrink-0" />}
-                </div>
-                <span className="text-[11px] font-bold tracking-wider uppercase mt-0.5 truncate w-full">
-                  {s.title}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Main Tabs Navigation */}
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="space-y-6">
-        <TabsList className="grid grid-cols-2 md:grid-cols-4 w-full bg-card border p-1 rounded-2xl shadow-xs">
-          <TabsTrigger value="framework" className="text-xs font-bold gap-2 py-2.5">
-            <Layers className="h-4 w-4 text-[#5B3E96]" /> 1. Capacity Framework
+      {/* Workspace navigation and main content */}
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="flex min-h-[620px] flex-col gap-4 lg:flex-row lg:items-start">
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-2xl border bg-card p-2 shadow-xs lg:sticky lg:top-4 lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:items-stretch">
+          <TabsTrigger value="framework" className="justify-start gap-2 rounded-xl px-3 py-3 text-left text-xs font-semibold data-[state=active]:bg-[#5B3E96] data-[state=active]:text-white">
+            <Layers className="h-4 w-4 shrink-0" /> Capacity Framework
           </TabsTrigger>
-          <TabsTrigger value="challenge" className="text-xs font-bold gap-2 py-2.5">
-            <Wrench className="h-4 w-4 text-blue-600" /> 2. Real-World Challenges
+          <TabsTrigger value="challenge" className="justify-start gap-2 rounded-xl px-3 py-3 text-left text-xs font-semibold data-[state=active]:bg-[#5B3E96] data-[state=active]:text-white">
+            <Wrench className="h-4 w-4 shrink-0" /> Real-World Challenges
           </TabsTrigger>
-          <TabsTrigger value="thinkDeeper" className="text-xs font-bold gap-2 py-2.5">
-            <Brain className="h-4 w-4 text-purple-600" /> 3. Dipa Studio
+          <TabsTrigger value="thinkDeeper" className="justify-start gap-2 rounded-xl px-3 py-3 text-left text-xs font-semibold data-[state=active]:bg-[#5B3E96] data-[state=active]:text-white">
+            <Brain className="h-4 w-4 shrink-0" /> Guided Thinking
           </TabsTrigger>
-          <TabsTrigger value="builds" className="text-xs font-bold gap-2 py-2.5">
-            <Rocket className="h-4 w-4 text-rose-600" /> 4. My Builds ({completedBuilds.length})
+          <TabsTrigger value="builds" className="justify-start gap-2 rounded-xl px-3 py-3 text-left text-xs font-semibold data-[state=active]:bg-[#5B3E96] data-[state=active]:text-white">
+            <Rocket className="h-4 w-4 shrink-0" /> My Builds ({completedBuilds.length})
           </TabsTrigger>
-          <TabsTrigger value="assessment" className="text-xs font-bold gap-2 py-2.5">
-            <Sparkles className="h-4 w-4 text-amber-500" /> Integrated Assessment &amp; Evidence
+          <TabsTrigger value="assessment" className="col-span-2 justify-start gap-2 rounded-xl px-3 py-3 text-left text-xs font-semibold data-[state=active]:bg-[#5B3E96] data-[state=active]:text-white lg:col-span-1">
+            <Sparkles className="h-4 w-4 shrink-0" /> Integrated Assessment &amp; Evidence
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="assessment" className="space-y-6 pt-4">
+        <TabsContent value="assessment" className="min-w-0 flex-1 space-y-6 pt-0">
           <Card className="border-amber-200/80 bg-amber-50/20 dark:bg-amber-950/10 shadow-xs">
             <CardHeader>
               <div className="flex items-center gap-2">
@@ -1466,7 +1422,7 @@ export default function UserCapacity() {
               </div>
               <CardTitle className="text-lg font-serif font-bold text-foreground">Capability &amp; Performance Evaluation</CardTitle>
               <CardDescription className="text-xs text-muted-foreground">
-                Capacity draws evidence directly from Practical Space, Code Practice, and Portfolio outputs to evaluate capability development and award criteria-based recognition.
+                Review evidence from your learning and project work.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -1474,17 +1430,17 @@ export default function UserCapacity() {
                 <div className="p-4 rounded-xl border bg-card">
                   <span className="text-xs text-muted-foreground font-bold uppercase block">Practical Space Evidence</span>
                   <span className="text-2xl font-serif font-bold text-[#5B3E96] mt-1 block">Active</span>
-                  <p className="text-[11px] text-muted-foreground mt-1">Direct lab outputs, simulation steps &amp; engineering reflections.</p>
+                  
                 </div>
                 <div className="p-4 rounded-xl border bg-card">
                   <span className="text-xs text-muted-foreground font-bold uppercase block">Code Practice Verification</span>
                   <span className="text-2xl font-serif font-bold text-[#5B3E96] mt-1 block">Verified</span>
-                  <p className="text-[11px] text-muted-foreground mt-1">Code execution tests, algorithm challenges &amp; projects.</p>
+                  
                 </div>
                 <div className="p-4 rounded-xl border bg-card">
                   <span className="text-xs text-muted-foreground font-bold uppercase block">Criteria Recognition</span>
                   <span className="text-2xl font-serif font-bold text-emerald-600 mt-1 block">Verified Competence</span>
-                  <p className="text-[11px] text-muted-foreground mt-1">Certificates awarded based on verified evidence criteria.</p>
+                  
                 </div>
               </div>
 
@@ -1498,7 +1454,7 @@ export default function UserCapacity() {
         </TabsContent>
 
         {/* Tab 1: Capacity 8-Stage Progression Framework */}
-        <TabsContent value="framework" className="space-y-6">
+        <TabsContent value="framework" className="min-w-0 flex-1 space-y-6 pt-0">
           <div className="grid gap-6 md:grid-cols-3">
             {/* Stage Selector List */}
             <div className="space-y-2">
@@ -1576,7 +1532,7 @@ export default function UserCapacity() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-5">
-                  <p className="text-xs leading-relaxed text-slate-800">{selectedStage.description}</p>
+                  
 
                   <div className="space-y-2">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
@@ -1584,7 +1540,7 @@ export default function UserCapacity() {
                     </h4>
                     <div className="grid gap-2 sm:grid-cols-2">
                       {selectedStage.focusPoints.map((pt, i) => (
-                        <div key={i} className="flex items-start gap-2 bg-white/80 p-2.5 rounded-xl border text-xs text-slate-800 shadow-2xs">
+                        <div key={i} className="flex items-start gap-2 bg-white/70 p-2 rounded-lg border text-xs text-slate-700">
                           <span className="text-purple-600 font-bold">•</span>
                           <span>{pt}</span>
                         </div>
@@ -1597,17 +1553,17 @@ export default function UserCapacity() {
                     <div className="surface bg-purple-100/70 border border-purple-200 p-4 rounded-2xl space-y-2">
                       <div className="flex items-center gap-2 text-xs font-bold text-[#5B3E96]">
                         <Brain className="h-4 w-4" />
-                        <span>Dipa Integration</span>
+                        <span>Guided reflection</span>
                       </div>
                       <p className="text-xs text-slate-700 leading-relaxed">
-                        Dipa belongs inside THINK. It strengthens your ability to go beyond an obvious response and examine ideas more deeply.
+                        Question assumptions and examine ideas more deeply.
                       </p>
                       <Button
                         size="sm"
                         onClick={() => setActiveTab("thinkDeeper")}
                         className="bg-[#5B3E96] text-white text-xs font-bold gap-1.5"
                       >
-                        Open Dipa Studio <ArrowRight className="h-3.5 w-3.5" />
+                        Open reflection <ArrowRight className="h-3.5 w-3.5" />
                       </Button>
                     </div>
                   )}
@@ -1655,7 +1611,7 @@ export default function UserCapacity() {
         </TabsContent>
 
         {/* Tab 2: Real-World Interactive Challenges & Stage Diagnostic Assessments */}
-        <TabsContent value="challenge" className="space-y-6">
+        <TabsContent value="challenge" className="min-w-0 flex-1 space-y-6 pt-0">
           {/* Sub-Header & Mode Selector Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
             <div>
@@ -1663,7 +1619,7 @@ export default function UserCapacity() {
                 Capacity Diagnostic & Assessment Engine
               </h2>
               <p className="text-xs text-muted-foreground">
-                Practice stage-specific cognitive assessments or undertake full real-world case challenges.
+                Choose a skill assessment or work through a real-world case.
               </p>
             </div>
 
@@ -1738,10 +1694,10 @@ export default function UserCapacity() {
                   <Badge className="bg-amber-500 text-white font-bold text-[10px] uppercase">
                     Stage {CAPACITY_STAGES.find((s) => s.id === activeStageId)?.number || 1} Assessment
                   </Badge>
-                  <span className="text-xs text-purple-200 font-medium">4 Diagnostic Questions</span>
+                  <span className="text-xs text-purple-200 font-medium">4 questions</span>
                 </div>
                 <h3 className="font-serif text-xl font-bold">{activeStageDef.title}</h3>
-                <p className="text-xs text-slate-200 leading-relaxed max-w-3xl">{activeStageDef.description}</p>
+                
               </div>
 
               {/* Question Stepper */}
@@ -1785,7 +1741,7 @@ export default function UserCapacity() {
                       {activeStageId.toUpperCase()} Question {stageQuestionIndex + 1}
                     </Badge>
                     <span className="text-xs text-muted-foreground flex items-center gap-1">
-                      <Sparkles className="h-3.5 w-3.5 text-purple-600" /> Dipa Backed Reasoning
+                      <Sparkles className="h-3.5 w-3.5 text-purple-600" /> Reasoning
                     </span>
                   </div>
                   <CardTitle className="font-serif text-lg font-bold text-slate-900 mt-1">
@@ -1889,7 +1845,7 @@ export default function UserCapacity() {
                         </>
                       ) : (
                         <>
-                          <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Run Reasoning Evaluation
+                          <img src="/Dipa-icon.webp" alt="" className="h-4 w-4 rounded-full object-cover" /> Get feedback
                         </>
                       )}
                     </Button>
@@ -2150,8 +2106,8 @@ export default function UserCapacity() {
           )}
         </TabsContent>
 
-        {/* Tab 3: Dipa Studio (Inside THINK Stage) */}
-        <TabsContent value="thinkDeeper" className="space-y-6">
+        {/* Tab 3: Guided Thinking (Inside THINK Stage) */}
+        <TabsContent value="thinkDeeper" className="min-w-0 flex-1 space-y-6 pt-0">
           <Card className="border bg-card shadow-sm">
             <CardHeader className="border-b pb-4">
               <div className="flex items-center gap-2">
@@ -2160,10 +2116,10 @@ export default function UserCapacity() {
                 </div>
                 <div>
                   <CardTitle className="font-serif text-2xl font-bold text-slate-900 flex items-center gap-2">
-                    Dipa Studio
+                    Guided Thinking
                   </CardTitle>
                   <CardDescription className="text-xs text-muted-foreground">
-                    Belongs inside the THINK stage. Strengthen your ability to go beyond first responses and examine assumptions deeply.
+                    Work through a focused reasoning challenge.
                   </CardDescription>
                 </div>
               </div>
@@ -2241,7 +2197,7 @@ export default function UserCapacity() {
                     </>
                   ) : (
                     <>
-                      <Brain className="h-3.5 w-3.5 text-purple-200" /> Run Socratic Analysis
+                      <img src="/Dipa-icon.webp" alt="" className="h-4 w-4 rounded-full object-cover" /> Get feedback
                     </>
                   )}
                 </Button>
@@ -2251,7 +2207,7 @@ export default function UserCapacity() {
         </TabsContent>
 
         {/* Tab 4: My Capacity Builds (Demonstration Stage Output) */}
-        <TabsContent value="builds" className="space-y-6">
+        <TabsContent value="builds" className="min-w-0 flex-1 space-y-6 pt-0">
           <div className="flex items-center justify-between border-b pb-4">
             <div>
               <h2 className="font-serif text-xl font-bold text-slate-900 flex items-center gap-2">
@@ -2335,7 +2291,7 @@ export default function UserCapacity() {
               <Rocket className="h-5 w-5" /> Complete BUILD Stage Output
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Demonstrate your capacity by naming and saving your final output proposal (backed and verified by Dipa SI).
+              Name and save your final project output.
             </DialogDescription>
           </DialogHeader>
 

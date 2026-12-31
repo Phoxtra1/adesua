@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cleanInline } from "@/lib/contentFormat";
 import { askDipa } from "@/services/dipaChatService";
-import dipaIcon from "@/assets/dipa-icon.png";
+const dipaIcon = "/Dipa-icon.webp";
 
 interface DipaChatProps {
   bookId?: string;
@@ -15,7 +15,7 @@ export function DipaChat({ bookId, initialPrompt }: DipaChatProps) {
   const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([
     {
       role: "assistant",
-      content: initialPrompt || "Hi! I am Dipa, your Official Super Intelligence learning companion. How can I help you master your study material today?",
+      content: initialPrompt || "Hi! How can I help you with your study material today?",
     },
   ]);
   const [input, setInput] = useState("");
@@ -72,10 +72,10 @@ export function DipaChat({ bookId, initialPrompt }: DipaChatProps) {
       <div className="flex items-center justify-between px-4 py-3 bg-[#5B3E96] text-white">
         <div className="flex items-center gap-2">
           <img src={dipaIcon} alt="Dipa" className="h-5 w-5 rounded-full object-cover shrink-0 border border-purple-200" />
-          <span className="font-bold text-xs uppercase tracking-wider">Official Dipa Super Intelligence</span>
+          <span className="font-bold text-xs">Talk to Dipa</span>
         </div>
         <span className="text-[10px] bg-purple-900/40 px-2 py-0.5 rounded-full font-mono text-purple-200">
-          Super Intelligence
+
         </span>
       </div>
 
@@ -109,7 +109,7 @@ export function DipaChat({ bookId, initialPrompt }: DipaChatProps) {
         {loading && (
           <div className="flex items-center gap-2 text-xs text-muted-foreground italic">
             <RefreshCw className="h-3.5 w-3.5 animate-spin text-[#5B3E96]" />
-            <span>Dipa is reflecting...</span>
+            <span>Thinking...</span>
           </div>
         )}
       </div>
@@ -119,7 +119,7 @@ export function DipaChat({ bookId, initialPrompt }: DipaChatProps) {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && send()}
-          placeholder="Ask Dipa to explain, give examples, or quiz you..."
+          placeholder="Talk to Dipa to explain, give examples, or quiz you..."
           className="text-xs h-9 bg-card"
         />
         <Button

@@ -10,8 +10,9 @@ export interface SupabaseRuntimeConfig {
 }
 
 // Supabase publishable keys are designed to be included in browser applications.
-// These defaults point to the independent Adesua Supabase project when deployment
-// variables are absent. Only the public URL and publishable key are included here.
+// The main Adesua client always defaults to the new Supabase project.
+// The legacy Lovable-linked project is configured separately in legacyClient.ts
+// and is reserved for Career Center AI requests.
 export const DEFAULT_SUPABASE_RUNTIME_CONFIG: SupabaseRuntimeConfig = {
   url: "https://xgiitouvyifxrjvrxokb.supabase.co",
   publishableKey: "sb_publishable_SX-xaJLuuES-mzKnW-k33A_AqO8zpYC",

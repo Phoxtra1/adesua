@@ -5,7 +5,6 @@ import { useApp } from "@/lib/store";
 import { supabase } from "@/integrations/supabase/client";
 import {
   ArrowUpRight,
-  BookOpen,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -33,6 +32,9 @@ type CareerResult = {
   title: string;
   overview: string;
   roles: string[];
+  historicalBackground?: string[];
+  pioneers?: string[];
+  practicalLearning?: string[];
   education: string[];
   institutions: Opportunity[];
   scholarships: Opportunity[];
@@ -40,6 +42,7 @@ type CareerResult = {
   funding?: Opportunity[];
   freeTraining?: Opportunity[];
   apprenticeships?: Opportunity[];
+  internationalOpportunities?: Opportunity[];
   duration: string;
   income: string;
   benefits: string[];
@@ -514,16 +517,25 @@ function CareerReader({ response }: { response: SearchResponse }) {
         </div>
       </div>
 
-      <CareerSection index="01" eyebrow="Career pathway" title="Roles and ways to progress">
+      <CareerSection index="01" eyebrow="Origins and evolution" title="Historical background and how the career developed">
+        <NarrativeItems items={career.historicalBackground} />
+      </CareerSection>
+
+      <CareerSection index="02" eyebrow="People and inspiration" title="Pioneers, notable professionals and role models">
+        <NarrativeItems items={career.pioneers} />
+      </CareerSection>
+
+      <CareerSection index="03" eyebrow="Career pathway" title="Roles and ways to progress">
         <NarrativeItems items={career.roles} />
       </CareerSection>
 
-      <CareerSection index="02" eyebrow="Education and preparation" title="Your learning pathway">
+      <CareerSection index="04" eyebrow="Education and preparation" title="Your learning pathway">
         <NarrativeItems items={career.education} />
         <OpportunityGroup title="Institutions and programmes" items={career.institutions} />
       </CareerSection>
 
-      <CareerSection index="03" eyebrow="Ways to build experience" title="Training, funding and practical opportunities">
+      <CareerSection index="05" eyebrow="Hands-on experience" title="Practical learning and building experience">
+        <NarrativeItems items={career.practicalLearning} />
         {hasAnyOpportunities ? (
           <>
             <OpportunityGroup title="Scholarships" items={career.scholarships} />
@@ -531,6 +543,7 @@ function CareerReader({ response }: { response: SearchResponse }) {
             <OpportunityGroup title="Free or sponsored training" items={career.freeTraining} />
             <OpportunityGroup title="Apprenticeships and placements" items={career.apprenticeships} />
             <OpportunityGroup title="Other training and certifications" items={career.training} />
+            <OpportunityGroup title="International opportunities" items={career.internationalOpportunities} />
           </>
         ) : (
           <p className="text-sm leading-7 text-slate-400">
@@ -539,11 +552,11 @@ function CareerReader({ response }: { response: SearchResponse }) {
         )}
       </CareerSection>
 
-      <CareerSection index="04" eyebrow="Rules and recognition" title="Jurisdiction, licensing and professional recognition">
+      <CareerSection index="06" eyebrow="Rules and recognition" title="Jurisdiction, licensing and professional recognition">
         <NarrativeItems items={career.jurisdiction} />
       </CareerSection>
 
-      <CareerSection index="05" eyebrow="Make an informed choice" title="Benefits and challenges">
+      <CareerSection index="07" eyebrow="Make an informed choice" title="Benefits and challenges">
         <div className="grid gap-5 lg:grid-cols-2">
           <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] p-4 backdrop-blur-md sm:p-5">
             <h4 className="mb-4 flex items-center gap-2 font-semibold text-emerald-200">
@@ -560,15 +573,12 @@ function CareerReader({ response }: { response: SearchResponse }) {
         </div>
       </CareerSection>
 
-      <CareerSection index="06" eyebrow="Professional responsibility" title="Ethics and safe practice">
+      <CareerSection index="08" eyebrow="Professional responsibility" title="Ethics and safe practice">
         <NarrativeItems items={career.ethics} />
       </CareerSection>
 
       <section className="career-float-in pt-7">
         <div className="mb-4 flex items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-sky-200">
-            <BookOpen className="h-4 w-4" />
-          </span>
           <div>
             <p className="text-[11px] font-semibold tracking-[0.12em] text-sky-300/80">Research trail</p>
             <h3 className="mt-1 text-lg font-semibold text-white">Sources and further reading</h3>
@@ -604,7 +614,8 @@ function CareerReader({ response }: { response: SearchResponse }) {
 
 export default function CareerCenter() {
   const currentUser = useApp((state) => state.currentUser());
-  const firstName = currentUser?.name?.split(" ")[0] || "";
+  // Match the exact account-name formatting shown beside the profile picture in UserLayout.
+  const welcomeName = currentUser?.name?.split(" ")[0] || "Profile";
   const historyKey = "adesua_career_history_" + (currentUser?.id || currentUser?.email || "guest");
   const [query, setQuery] = useState("");
   const [history, setHistory] = useState<CareerHistoryEntry[]>(() => readHistory(historyKey));
@@ -612,8 +623,6 @@ export default function CareerCenter() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [locationOverride, setLocationOverride] = useState("");
-  const [nowHour, setNowHour] = useState(() => new Date().getHours());
 
   useEffect(() => {
     setHistory(readHistory(historyKey));
@@ -625,29 +634,6 @@ export default function CareerCenter() {
   useEffect(() => {
     if (window.innerWidth < 640) setSidebarCollapsed(true);
   }, []);
-
-  useEffect(() => {
-    const id = window.setInterval(() => setNowHour(new Date().getHours()), 60 * 1000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  const greeting = useMemo(
-    () => getLocationGreeting({ hour: nowHour, firstName, locationOverride }),
-    [nowHour, firstName, locationOverride]
-  );
-
-  function requestPreciseLocation() {
-    if (typeof navigator === "undefined" || !navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const tzCity = resolveLocationLabel();
-        const coords = `${pos.coords.latitude.toFixed(1)}, ${pos.coords.longitude.toFixed(1)}`;
-        setLocationOverride(tzCity ? `${tzCity} (${coords})` : coords);
-      },
-      () => {},
-      { timeout: 6000, maximumAge: 300000 }
-    );
-  }
 
   async function searchCareer(event?: FormEvent, searchTerm = query) {
     event?.preventDefault();
@@ -761,16 +747,10 @@ export default function CareerCenter() {
             >
               {sidebarCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
             </button>
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-amber-300/70 bg-slate-950 text-xl font-bold text-amber-300">
-              A
-            </span>
             <span className="text-lg font-extrabold tracking-wide text-white">ADESUA</span>
             <span className="mx-1 h-7 w-px bg-slate-600" />
             <span className="truncate text-sm text-slate-200 sm:text-base">Career Intelligence</span>
           </div>
-          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,.9)]" /> ONLINE
-          </span>
         </header>
 
         <div className="relative z-10 flex min-h-0 flex-1">
@@ -909,8 +889,8 @@ export default function CareerCenter() {
 
               {loading ? (
                 <div role="status" className="career-float-in mx-auto flex min-h-[420px] max-w-3xl flex-col items-center justify-center text-center">
-                  <span className="career-float-gentle career-ring-glow flex h-16 w-16 items-center justify-center rounded-2xl border border-sky-300/30 bg-sky-300/10 text-sky-200 backdrop-blur-md">
-                    <Loader2 className="h-7 w-7 animate-spin" />
+                  <span className="career-float-gentle career-ring-glow flex h-16 w-16 items-center justify-center rounded-2xl border border-sky-300/30 bg-sky-300/10 p-2 backdrop-blur-md">
+                    <img src="/Dipa-icon.webp" alt="Dipa" className="h-full w-full rounded-xl object-contain" />
                   </span>
                   <h2 className="career-shimmer-text mt-6 text-xl font-semibold">Dipa is exploring this career</h2>
                   <div className="mt-3 flex items-center gap-1.5" aria-hidden="true">
@@ -931,49 +911,24 @@ export default function CareerCenter() {
                 <CareerReader response={response} />
               ) : (
                 <div className="flex min-h-[430px] flex-col items-center justify-center px-2 text-center">
-                  <div className="career-float-in career-float-gentle career-ring-glow relative flex h-20 w-20 items-center justify-center rounded-[26px] border border-sky-300/30 bg-gradient-to-br from-sky-400/15 via-indigo-500/10 to-violet-400/15 text-sky-200 backdrop-blur-md">
-                    <BookOpen className="h-10 w-10" />
-                    <span className="absolute -right-2 -top-2 h-3 w-3 animate-ping rounded-full bg-violet-400/75" />
-                    <span className="absolute -right-2 -top-2 h-3 w-3 rounded-full bg-violet-400/90 ring-4 ring-[#06112a]" />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={requestPreciseLocation}
-                    style={{ animationDelay: "100ms" }}
-                    className="career-float-in mt-7 inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium text-sky-100 backdrop-blur-md transition hover:border-sky-300/45 hover:bg-white/[0.08]"
-                  >
-                    <span className="relative flex h-2 w-2">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                      <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-300" />
-                    </span>
-                    <MapPin className="h-3.5 w-3.5 text-sky-300" />
-                    <span>{greeting.text}</span>
-                  </button>
-                  <h1 className="mt-4 text-2xl font-semibold tracking-tight sm:text-3xl">
-                    {["Your", "career", "discovery", "workspace"].map((word, idx, arr) => (
-                      <span
-                        key={word}
-                        style={{ animationDelay: `${160 + idx * 80}ms` }}
-                        className="career-word-rise career-shimmer-text"
-                      >
-                        {word}
-                        {idx < arr.length - 1 ? "\u00A0" : ""}
-                      </span>
-                    ))}
-                  </h1>
-                  <div style={{ animationDelay: "420ms" }} className="career-float-in mt-7 flex flex-wrap justify-center gap-2">
-                    {["Electrician", "Medical doctor", "Architect", "Software engineer"].map((example, idx) => (
-                      <button
-                        key={example}
-                        type="button"
-                        style={{ animationDelay: `${440 + idx * 65}ms` }}
-                        onClick={() => void searchCareer(undefined, example)}
-                        className="career-float-in rounded-full border border-slate-700/90 bg-slate-900/65 px-3.5 py-1.5 text-xs text-slate-300 backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-sky-300/50 hover:bg-sky-400/10 hover:text-sky-100 hover:shadow-[0_6px_20px_-6px_rgba(56,189,248,0.45)]"
-                      >
-                        {example}
-                      </button>
-                    ))}
-                  </div>
+                  <p className="career-float-in mt-7 text-lg font-semibold tracking-wide text-sky-100 sm:text-xl" style={{ animationDelay: "100ms" }}>
+                    Akwaaba, {welcomeName}.
+                  </p>
+                  {history.length > 0 && (
+                    <div className="career-float-in mt-7 flex max-w-3xl flex-wrap justify-center gap-2" aria-label="Previously searched careers">
+                      {history.map((entry, idx) => (
+                        <button
+                          key={entry.query + entry.savedAt}
+                          type="button"
+                          style={{ animationDelay: `${440 + idx * 45}ms` }}
+                          onClick={() => openHistory(entry)}
+                          className="career-float-in rounded-full border border-slate-700/90 bg-slate-900/65 px-3.5 py-1.5 text-xs text-slate-300 backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-sky-300/50 hover:bg-sky-400/10 hover:text-sky-100"
+                        >
+                          {entry.query}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

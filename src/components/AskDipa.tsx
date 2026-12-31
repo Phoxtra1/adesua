@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import type { Book, Lesson } from "@/lib/types";
 import { cleanInline } from "@/lib/contentFormat";
 import { askDipa } from "@/services/dipaChatService";
-import dipaIcon from "@/assets/dipa-icon.png";
+const dipaIcon = "/Dipa-icon.webp";
 
 interface AskDipaProps {
   /** Optional material context so Dipa answers about the open book. */
@@ -21,7 +21,7 @@ interface AskDipaProps {
 
 type Msg = { role: "assistant" | "user"; content: string };
 
-export function AskDipa({ book, lesson, topic, label = "Ask Dipa", className = "", variant = "solid" }: AskDipaProps) {
+export function AskDipa({ book, lesson, topic, label = "Talk to Dipa", className = "", variant = "solid" }: AskDipaProps) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -101,7 +101,7 @@ export function AskDipa({ book, lesson, topic, label = "Ask Dipa", className = "
         <DialogContent className="flex max-h-[85vh] w-[95vw] max-w-lg flex-col overflow-hidden p-0">
           <DialogHeader className="bg-[#5B3E96] px-5 py-4 text-left text-white">
             <DialogTitle className="flex items-center gap-2 text-base font-semibold">
-              <img src={dipaIcon} alt="Dipa" className="h-5 w-5 rounded-full object-cover shrink-0 border border-purple-200" /> Ask Dipa
+              <img src={dipaIcon} alt="Dipa" className="h-5 w-5 rounded-full object-cover shrink-0 border border-purple-200" /> Talk to Dipa
             </DialogTitle>
             <DialogDescription className="text-xs text-white/80">
               Official Dipa Super Intelligence — {scope}
@@ -121,7 +121,7 @@ export function AskDipa({ book, lesson, topic, label = "Ask Dipa", className = "
             ))}
             {loading && (
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Dipa is thinking…
+                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Thinking…
               </div>
             )}
           </div>

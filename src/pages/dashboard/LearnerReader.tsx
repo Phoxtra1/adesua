@@ -307,7 +307,7 @@ export default function LearnerReader() {
               book={book}
               lesson={currentText}
               topic={`${book.title} - ${currentText?.title || "Reading"}`}
-              label="Ask Dipa Assistant ✨"
+              label="Talk to Dipa"
               className="w-full justify-start text-xs bg-[#5B3E96] hover:bg-[#473076]"
             />
             <Button
@@ -316,7 +316,7 @@ export default function LearnerReader() {
               className="w-full text-xs gap-1.5 justify-start text-[#5B3E96] dark:text-purple-300 border-purple-200 dark:border-purple-800 hover:bg-purple-50 dark:hover:bg-purple-950/50 transition-all"
               onClick={() => setThinkDeeperOpen(true)}
             >
-              <Brain className="h-3.5 w-3.5" /> Dipa Socratic Reflection
+              <Brain className="h-3.5 w-3.5" /> Guided Reflection
             </Button>
             <Button
               variant="outline"
@@ -394,7 +394,7 @@ export default function LearnerReader() {
         <DialogContent className="sm:max-w-2xl max-h-[88vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="display flex items-center gap-2 text-xl font-bold text-[#1E3A8A]">
-              <Sparkles className="h-5 w-5 text-amber-500" /> Dipa: {currentText?.title}
+              <Sparkles className="h-5 w-5 text-amber-500" /> {currentText?.title}
             </DialogTitle>
             <DialogDescription className="text-xs">
               Deepen your retention with Socratic reflection questions ({thinkDeeperPrompts[0]?.levelLabel || userLevel}), real-world applications, and live SI tutoring.
@@ -413,7 +413,7 @@ export default function LearnerReader() {
                 value="dipa"
                 className="text-xs font-bold gap-1 rounded-lg transition-all hover:bg-[#1E3A8A] hover:text-white data-[state=active]:bg-[#1E3A8A] data-[state=active]:text-white"
               >
-                <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Ask Dipa
+                <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Talk to Dipa
               </TabsTrigger>
               <TabsTrigger
                 value="notes"
@@ -462,7 +462,7 @@ export default function LearnerReader() {
               </Button>
             </TabsContent>
 
-            {/* Ask Dipa Tab */}
+            {/* Talk to Dipa Tab */}
             <TabsContent value="dipa">
               <DipaChat
                 bookId={book.id}

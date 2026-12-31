@@ -1,3 +1,4 @@
+import { supabase } from "@/integrations/supabase/client";
 import { legacySupabase } from "@/integrations/supabase/legacyClient";
 import { cleanInline } from "@/lib/contentFormat";
 
@@ -31,13 +32,22 @@ export interface DipaResponse {
   error?: string;
 }
 
-/** All Dipa modes, including Career Center, use the existing Lovable AI backend. */
+/** Main learning Dipa runs on the new Supabase project; Career Center research alone uses the legacy AI project. */
 export async function askDipa(payload: DipaPayload): Promise<DipaResponse> {
-  const { data, error } = await legacySupabase.functions.invoke<DipaResponse>("dipa-chat", { body: payload });
+  const isCareerCenter = payload.mode === "career_center_search";
+  const client = isCareerCenter ? legacySupabase : supabase;
+  const headers: Record<string, string> = {};
+  if (isCareerCenter) {
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    const accessToken = sessionData.session?.access_token;
+    if (sessionError || !accessToken) throw new Error("Your Adesua session has expired. Please sign in again.");
+    headers["x-adesua-user-token"] = accessToken;
+  }
+  const { data, error } = await client.functions.invoke<DipaResponse>("dipa-chat", { body: payload, ...(Object.keys(headers).length ? { headers } : {}) });
   if (error) {
     let message = error.message;
     try { message = (await (error as any).context?.json())?.error || message; } catch { /* preserve original */ }
-    throw new Error(`Dipa service unavailable on the legacy backend: ${message}`);
+    throw new Error(`Dipa service unavailable: ${message}`);
   }
   if (!data || typeof data.reply !== "string" || !data.reply.trim()) {
     throw new Error("Dipa service returned an empty response from the legacy backend.");

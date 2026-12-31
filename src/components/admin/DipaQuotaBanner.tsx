@@ -4,7 +4,7 @@ import { computeDipaWeeklyQuota } from "@/services/dipaQuotaService";
 import { RefreshCw, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import dipaIcon from "@/assets/dipa-icon.png";
+const dipaIcon = "/Dipa-icon.webp";
 
 interface DipaQuotaBannerProps {
   onRunScan?: () => Promise<void>;

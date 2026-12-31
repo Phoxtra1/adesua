@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resolveSupabaseRuntimeConfig, DEFAULT_SUPABASE_RUNTIME_CONFIG } from "@/integrations/supabase/runtimeConfig";
 
-describe("Admin route startup configuration", () => {
-  it("uses the independent Adesua Supabase project when deployment variables are missing", () => {
+describe("Supabase runtime configuration", () => {
+  it("defaults the primary client to the configured new Supabase project when deployment variables are missing", () => {
     expect(DEFAULT_SUPABASE_RUNTIME_CONFIG).toEqual({
       url: "https://xgiitouvyifxrjvrxokb.supabase.co",
       publishableKey: "sb_publishable_SX-xaJLuuES-mzKnW-k33A_AqO8zpYC",
@@ -10,6 +10,11 @@ describe("Admin route startup configuration", () => {
     expect(resolveSupabaseRuntimeConfig({ mode: "production" })).toEqual(
       DEFAULT_SUPABASE_RUNTIME_CONFIG,
     );
+  });
+
+  it("does not restore the deactivated connection when deployment values are blank", () => {
+    expect(resolveSupabaseRuntimeConfig({ mode: "production", url: " ", publishableKey: " " }))
+      .toEqual(DEFAULT_SUPABASE_RUNTIME_CONFIG);
   });
 
   it("prefers explicitly configured production values", () => {
