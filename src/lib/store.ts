@@ -1479,6 +1479,31 @@ export const useApp = create<State>()((set, get) => ({
         const currentUserObj = prev.users.find((u) => u.id === uidNow);
         const { data: validatedRole } = await supabase.rpc("is_admin");
         const isAdmin = validatedRole === true;
+
+        // Migrate any pre-existing global Test Mode value to the primary
+        // access-control database the first time an administrator loads the app.
+        if (isAdmin && typeof s?.test_mode === "boolean") {
+          try {
+            const { data: primarySettings, error: primarySettingsError } = await supabase
+              .from("platform_settings")
+              .select("test_mode")
+              .eq("id", true)
+              .maybeSingle();
+            if (primarySettingsError) throw primarySettingsError;
+            if (primarySettings && primarySettings.test_mode !== s.test_mode) {
+              const { data: synced, error: syncError } = await supabase
+                .from("platform_settings")
+                .update({ test_mode: s.test_mode })
+                .eq("id", true)
+                .select("id");
+              if (syncError) throw syncError;
+              if (!synced?.length) throw new Error("Primary Test Mode mirror was not updated.");
+            }
+          } catch (error) {
+            console.warn("Could not synchronize the legacy Test Mode value to the access-control database:", error);
+          }
+        }
+
         const mergedAnns = mergeByDocId(apAnns, prev.announcements).filter((a) => !deletedIds.has(a.id));
 
         let learnerSaved = prev.saved;
