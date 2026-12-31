@@ -58,15 +58,21 @@ export async function listPromotions(): Promise<Promotion[]> {
     });
     if (res?.error) throw new Error(res.error);
     const list = (res?.documents ?? [])
-      .filter((d) => !deletedIds.has(d.$id))
+      .filter((d) => !deletedIds.has(String(d.$id ?? d.id ?? "")))
       .map((d) => {
         let data: any = {};
-        try { data = JSON.parse(d.data_json || "{}"); } catch { /* ignore */ }
+        if (typeof d.data_json === "string") {
+          try { data = JSON.parse(d.data_json || "{}"); } catch { /* ignore */ }
+        } else if (d.data && typeof d.data === "object") {
+          data = d.data;
+        } else {
+          data = d;
+        }
         return {
           title: "Untitled promotion", code: "", product: "CAREER_DEVELOPMENT", is_active: false,
           discount_percent: 0, eligibility_type: "everyone", target_institution_ids: [], target_user_ids: [],
           first_period_only: false, renewal_behavior: "normal_price",
-          ...data, id: d.$id, created_at: data.created_at ?? d.$createdAt,
+          ...data, id: String(d.$id ?? d.id ?? data.id ?? ""), created_at: data.created_at ?? d.$createdAt ?? d.updated_at,
         } as Promotion;
       })
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
@@ -194,11 +200,13 @@ export async function evaluateDiscount(params: {
 
   const eligible = activeAndBounded.filter((p) => {
     if (p.max_redemptions != null && (p.current_redemptions ?? 0) >= p.max_redemptions) return false;
-    if (p.first_period_only && isRenewal) return false;
+    if (p.first_period_only && isRenewal && p.renewal_behavior !== "discounted") return false;
     if (p.eligibility_type === "selected_institutions") return !!organizationId && !!p.target_institution_ids?.includes(organizationId);
     if (p.eligibility_type === "selected_users") {
-      const t = p.target_user_ids ?? [];
-      return (!!userId && t.includes(userId)) || (!!adesuaId && t.includes(adesuaId));
+      const t = (p.target_user_ids ?? []).map((id) => String(id).trim().toUpperCase());
+      const normUser = userId ? String(userId).trim().toUpperCase() : "";
+      const normAdesua = adesuaId ? String(adesuaId).trim().toUpperCase() : "";
+      return (!!normUser && t.includes(normUser)) || (!!normAdesua && t.includes(normAdesua));
     }
     return true;
   });

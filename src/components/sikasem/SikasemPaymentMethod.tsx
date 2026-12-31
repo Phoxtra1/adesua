@@ -15,6 +15,8 @@ export interface SikasemPaymentMethodProps {
   onOpenChange: (open: boolean) => void;
   productName: string;
   amountLocal: number;
+  originalAmountLocal?: number;
+  discountPercent?: number;
   currency: string;
   busy?: boolean;
   error?: string | null;
@@ -26,6 +28,8 @@ export function SikasemPaymentMethod({
   onOpenChange,
   productName,
   amountLocal,
+  originalAmountLocal,
+  discountPercent,
   currency,
   busy = false,
   error = null,
@@ -34,6 +38,14 @@ export function SikasemPaymentMethod({
   const [selectedMethod, setSelectedMethod] = useState<SikasemMethod>("card");
 
   const formattedPrice = formatMoney(amountLocal, currency);
+  const hasDiscount =
+    typeof discountPercent === "number" &&
+    discountPercent > 0 &&
+    typeof originalAmountLocal === "number" &&
+    originalAmountLocal > amountLocal;
+  const formattedOriginalPrice = hasDiscount
+    ? formatMoney(originalAmountLocal!, currency)
+    : null;
 
   const handleContinue = () => {
     if (busy) return;
@@ -74,6 +86,16 @@ export function SikasemPaymentMethod({
               <p className="font-bold text-slate-900 text-sm mt-0.5">{productName}</p>
             </div>
             <div className="text-right">
+              {hasDiscount && formattedOriginalPrice && (
+                <div className="flex items-center justify-end gap-1.5 mb-0.5">
+                  <span className="text-[11px] font-semibold line-through text-slate-400">
+                    {formattedOriginalPrice}
+                  </span>
+                  <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                    -{discountPercent}%
+                  </span>
+                </div>
+              )}
               <span className="text-lg font-extrabold text-[#1D68F2]">
                 {formattedPrice}
               </span>

@@ -237,6 +237,7 @@ export async function startCheckout(input: {
   itemId?: string;
   itemTitle?: string;
   organizationId?: string;
+  isRenewal?: boolean;
   email?: string;
   paymentMethod?: string;
   phone?: string;
@@ -255,6 +256,7 @@ export async function startCheckout(input: {
     item_id: input.itemId,
     item_title: input.itemTitle,
     organization_id: input.organizationId,
+    is_renewal: input.isRenewal,
     email: input.email,
     payment_method: input.paymentMethod,
     appwrite_user_id: identity.appwriteUserId,

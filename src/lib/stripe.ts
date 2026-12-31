@@ -13,6 +13,9 @@ export async function startStripeCheckout(input: {
   itemId?: string;
   itemTitle?: string;
   organizationId?: string;
+  userId?: string;
+  adesuaId?: string;
+  isRenewal?: boolean;
   email?: string;
   cancelUrl?: string;
   successUrl?: string;
@@ -25,6 +28,9 @@ export async function startStripeCheckout(input: {
     item_id: input.itemId,
     item_title: input.itemTitle,
     organization_id: input.organizationId,
+    user_id: input.userId,
+    adesua_id: input.adesuaId,
+    is_renewal: input.isRenewal,
     email: input.email,
     cancel_url: input.cancelUrl || `${window.location.origin}/dashboard/subscription`,
     success_url: input.successUrl || `${window.location.origin}/dashboard/subscription?status=success`,

@@ -2,7 +2,31 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
 const DEFAULT_MODEL = "gemini-3.8-flash";
+const FALLBACK_MODELS = [
+  "gemini-3.6-flash",
+  "gemini-flash-latest",
+  "gemini-3.5-flash-lite",
+];
 const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
+const TOTAL_TIME_BUDGET_MS = 52000;
+
+function buildModelQueue(primaryModel: string): string[] {
+  const seen = new Set<string>();
+  const queue: string[] = [];
+  for (const candidate of [primaryModel, ...FALLBACK_MODELS]) {
+    const trimmed = candidate.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    queue.push(trimmed);
+  }
+  return queue;
+}
+
+function modelEndpoint(model: string): string {
+  return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    model
+  )}:generateContent`;
+}
 
 const DIPA_SYSTEM_INSTRUCTION = [
   "You are Dipa, Adesua's own AI career intelligence guide.",
@@ -244,87 +268,107 @@ Deno.serve(async (req) => {
         : "Ghana";
 
     const prompt = buildCareerPrompt(query, level, locationHint);
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      model
-    )}:generateContent?key=${encodeURIComponent(providerKey)}`;
+    const modelQueue = buildModelQueue(model);
+    const startedAt = Date.now();
+    const remainingMs = () => TOTAL_TIME_BUDGET_MS - (Date.now() - startedAt);
+    const requestHeaders = {
+      "Content-Type": "application/json",
+      "x-goog-api-key": providerKey,
+    };
 
     let parsedResult: Record<string, unknown> | null = null;
     let sources: { uri: string; title?: string }[] = [];
     let grounded = false;
     let lastStatus = 0;
 
-    // 1. Grounded research with automatic retries for transient 429 / 5xx overloads.
-    const groundedDelays = [1500, 2500];
-    for (let attempt = 0; attempt < 3 && !parsedResult; attempt++) {
-      try {
-        const res = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(20000),
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: DIPA_SYSTEM_INSTRUCTION }] },
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
-            tools: [{ google_search: {} }],
-            generationConfig: { temperature: 0.2 },
-          }),
-        });
+    // 1. Grounded research across the model queue (skips overloaded/unavailable models quickly).
+    const groundedModels = modelQueue.slice(0, 3);
+    for (let i = 0; i < groundedModels.length && !parsedResult; i++) {
+      const activeModel = groundedModels[i];
+      const budget = remainingMs();
+      if (budget < 6000) break;
+      const maxAttempts = i === 0 ? 2 : 1;
 
-        if (isRetryableStatus(res.status)) {
-          lastStatus = res.status;
-          const upstreamMsg = extractUpstreamErrorMessage(await res.text());
-          console.warn(
-            `career-search: grounded attempt ${attempt + 1} returned ${res.status}: ${upstreamMsg}`
-          );
-          if (attempt < groundedDelays.length) {
-            await delay(groundedDelays[attempt]);
-            continue;
-          }
-          break;
-        }
+      for (let attempt = 0; attempt < maxAttempts && !parsedResult; attempt++) {
+        const timeoutMs = Math.min(22000, Math.max(5000, remainingMs() - 2000));
+        try {
+          const res = await fetch(modelEndpoint(activeModel), {
+            method: "POST",
+            headers: requestHeaders,
+            signal: AbortSignal.timeout(timeoutMs),
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: DIPA_SYSTEM_INSTRUCTION }] },
+              contents: [{ role: "user", parts: [{ text: prompt }] }],
+              tools: [{ google_search: {} }],
+              generationConfig: { temperature: 0.2 },
+            }),
+          });
 
-        if (!res.ok) {
-          lastStatus = res.status;
-          const upstreamMsg = extractUpstreamErrorMessage(await res.text());
-          console.error(`career-search: grounded error ${res.status}: ${upstreamMsg}`);
-          if (res.status === 401 || res.status === 403 || /api key/i.test(upstreamMsg)) {
-            return json(
-              { error: "Dipa Career Intelligence could not connect right now. Please try again shortly." },
-              502
+          if (isRetryableStatus(res.status)) {
+            lastStatus = res.status;
+            const upstreamMsg = extractUpstreamErrorMessage(await res.text());
+            console.warn(
+              `career-search: grounded [${activeModel}] attempt ${attempt + 1} returned ${res.status}: ${upstreamMsg}`
             );
+            if (attempt + 1 < maxAttempts && remainingMs() > 8000) {
+              await delay(1000);
+              continue;
+            }
+            break;
           }
-          break;
-        }
 
-        const data = (await res.json()) as Record<string, unknown>;
-        const raw = extractResponseText(data);
-        const parsed = parseCareerJson(raw);
-        if (parsed && typeof parsed.title === "string" && parsed.title.trim()) {
-          parsedResult = parsed;
-          sources = extractGroundedSources(data);
-          grounded = sources.length > 0;
-        } else {
-          console.warn("career-search: grounded response was not valid JSON; using structured fallback.");
+          if (!res.ok) {
+            lastStatus = res.status;
+            const upstreamMsg = extractUpstreamErrorMessage(await res.text());
+            console.error(`career-search: grounded [${activeModel}] error ${res.status}: ${upstreamMsg}`);
+            if (res.status === 401 || res.status === 403 || /api key/i.test(upstreamMsg)) {
+              return json(
+                { error: "Dipa Career Intelligence could not connect right now. Please try again shortly." },
+                502
+              );
+            }
+            // 400 (e.g. tool unsupported on a model) or 404 (model missing): try next fallback model.
+            break;
+          }
+
+          const data = (await res.json()) as Record<string, unknown>;
+          const raw = extractResponseText(data);
+          const parsed = parseCareerJson(raw);
+          if (parsed && typeof parsed.title === "string" && parsed.title.trim()) {
+            parsedResult = parsed;
+            sources = extractGroundedSources(data);
+            grounded = sources.length > 0;
+          } else {
+            console.warn(
+              `career-search: grounded [${activeModel}] returned non-JSON; trying next model or structured fallback.`
+            );
+            break;
+          }
+        } catch (err) {
+          const isTimeout = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+          console.warn(
+            `career-search: grounded [${activeModel}] attempt ${attempt + 1} ${isTimeout ? "timed out" : "failed"}:`,
+            err
+          );
+          lastStatus = isTimeout ? 504 : 503;
           break;
         }
-      } catch (err) {
-        console.warn(`career-search: grounded attempt ${attempt + 1} exception:`, err);
-        lastStatus = 503;
-        if (attempt < groundedDelays.length) {
-          await delay(groundedDelays[attempt]);
-          continue;
-        }
-        break;
       }
     }
 
-    // 2. Fallback: structured JSON generation with one retry on transient 429 / 5xx errors.
+    // 2. Fallback: structured JSON generation across the model queue without search tool.
     if (!parsedResult) {
-      for (let attempt = 0; attempt < 2 && !parsedResult; attempt++) {
+      for (const activeModel of modelQueue) {
+        if (parsedResult) break;
+        const budget = remainingMs();
+        if (budget < 5000) break;
+        const timeoutMs = Math.min(18000, Math.max(4000, budget - 1000));
+
         try {
-          const res = await fetch(endpoint, {
+          const res = await fetch(modelEndpoint(activeModel), {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            signal: AbortSignal.timeout(20000),
+            headers: requestHeaders,
+            signal: AbortSignal.timeout(timeoutMs),
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: DIPA_SYSTEM_INSTRUCTION }] },
               contents: [{ role: "user", parts: [{ text: prompt }] }],
@@ -339,13 +383,9 @@ Deno.serve(async (req) => {
             lastStatus = res.status;
             const upstreamMsg = extractUpstreamErrorMessage(await res.text());
             console.warn(
-              `career-search: fallback attempt ${attempt + 1} returned ${res.status}: ${upstreamMsg}`
+              `career-search: fallback [${activeModel}] returned ${res.status}: ${upstreamMsg}`
             );
-            if (attempt === 0) {
-              await delay(2000);
-              continue;
-            }
-            break;
+            continue;
           }
 
           if (res.ok) {
@@ -359,16 +399,21 @@ Deno.serve(async (req) => {
           } else {
             lastStatus = res.status;
             const upstreamMsg = extractUpstreamErrorMessage(await res.text());
-            console.error(`career-search: fallback error ${res.status}: ${upstreamMsg}`);
-            break;
+            console.error(`career-search: fallback [${activeModel}] error ${res.status}: ${upstreamMsg}`);
+            if (res.status === 401 || res.status === 403 || /api key/i.test(upstreamMsg)) {
+              return json(
+                { error: "Dipa Career Intelligence could not connect right now. Please try again shortly." },
+                502
+              );
+            }
           }
         } catch (err) {
-          console.warn(`career-search: fallback attempt ${attempt + 1} exception:`, err);
-          lastStatus = 503;
-          if (attempt === 0) {
-            await delay(2000);
-            continue;
-          }
+          const isTimeout = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+          console.warn(
+            `career-search: fallback [${activeModel}] ${isTimeout ? "timed out" : "failed"}:`,
+            err
+          );
+          lastStatus = isTimeout ? 504 : 503;
         }
       }
     }

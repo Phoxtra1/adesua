@@ -71,12 +71,14 @@ export function applyPromotion(
 
   const eligible = activeAndBounded.filter((p) => {
     if (p.max_redemptions != null && (p.current_redemptions ?? 0) >= p.max_redemptions) return false;
-    if (p.first_period_only && isRenewal) return false;
+    if (p.first_period_only && isRenewal && p.renewal_behavior !== "discounted") return false;
     if (p.eligibility_type === "selected_institutions")
       return !!organizationId && (p.target_institution_ids ?? []).includes(organizationId);
     if (p.eligibility_type === "selected_users") {
-      const t = p.target_user_ids ?? [];
-      return (!!userId && t.includes(userId)) || (!!adesuaId && t.includes(adesuaId));
+      const t = (p.target_user_ids ?? []).map((id) => String(id).trim().toUpperCase());
+      const normUser = userId ? String(userId).trim().toUpperCase() : "";
+      const normAdesua = adesuaId ? String(adesuaId).trim().toUpperCase() : "";
+      return (!!normUser && t.includes(normUser)) || (!!normAdesua && t.includes(normAdesua));
     }
     return true;
   });
