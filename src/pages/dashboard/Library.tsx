@@ -48,7 +48,8 @@ export default function UserLibrary() {
       ),
     [allBooks]
   );
-  const { hasAccess, ready: planReady, testMode } = useEntitlement();
+  const { hasAccess, ready: planReady } = useEntitlement();
+  const testMode = useApp((s) => s.settings.testMode);
   const canViewIctMasterClass = hasAccess("basic");
   const { initiatePayment, dialog: checkoutDialog } = usePaymentCheckout();
   const toggleSaved = useApp((s) => s.toggleSaved);
