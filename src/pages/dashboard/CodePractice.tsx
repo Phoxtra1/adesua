@@ -166,8 +166,20 @@ export default function CodePracticePage() {
     setTimeout(() => setCopiedCode(false), 2000);
   };
 
+  // Do not render paid content while the subscription is still being verified.
+  if (!planReady) {
+    return (
+      <UserLayout activeKey="code-practice">
+        <div className="flex min-h-[60vh] items-center justify-center gap-3 text-sm text-muted-foreground">
+          <Loader2 className="h-5 w-5 animate-spin" />
+          Verifying your Pro subscription…
+        </div>
+      </UserLayout>
+    );
+  }
+
   // Enforce Access Control check
-  if (planReady && !hasAccess("pro")) {
+  if (!hasAccess("pro")) {
     return (
       <UserLayout activeKey="code-practice">
         <div className="flex flex-col items-center justify-center min-h-[60vh] p-6 text-center max-w-md mx-auto space-y-4">
