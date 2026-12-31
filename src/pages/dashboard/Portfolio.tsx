@@ -74,7 +74,8 @@ export default function UserPortfolio() {
   const arenaMetrics = useArena((s) => s.getPerformanceMetrics)();
   const arenaBadges = useArena((s) => s.earnedArenaBadges);
 
-  const { hasAccess, testMode } = useEntitlement();
+  const { hasAccess } = useEntitlement();
+  const testMode = useApp((s) => s.settings.testMode);
   const isPathwayUnlocked = testMode || hasAccess("basic");
 
   const [bio, setBio] = useState(user?.bio || "");
