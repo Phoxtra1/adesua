@@ -106,7 +106,7 @@ export async function cloudGet(collection: string, id: string) {
     if (result.error) throw result.error;
     return result.documents.find((row: any) => row.id === id) || null;
   }
-  if (collection === 'platform_settings' && viaOwnerDevice()) {
+  if (collection === 'platform_settings') {
     const { data, error } = await legacySupabase.from('platform_settings').select('*').maybeSingle();
     if (error) throw error;
     return data ? cloudDocument(data) : null;
