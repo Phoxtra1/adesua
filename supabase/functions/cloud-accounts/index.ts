@@ -64,6 +64,7 @@ Deno.serve(async req => {
           name: b.name,
           institution_name: b.institution,
           level: b.level,
+          career_assessment_required: b.level === 'JHS' || b.level === 'SHS',
           account_type: 'individual',
           status: 'pending',
           plan: 'none',

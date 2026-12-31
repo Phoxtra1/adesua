@@ -29,6 +29,8 @@ export interface User {
   name: string;
   institution: string;
   level: Level;
+  /** Set only for JHS/SHS accounts created after the compulsory-assessment rollout. */
+  careerAssessmentRequired?: boolean;
   accountType: AccountType;
   status: UserStatus;
   createdAt: string;

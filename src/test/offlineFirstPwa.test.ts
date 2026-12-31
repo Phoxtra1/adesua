@@ -99,6 +99,7 @@ describe("True Offline-First PWA & Synchronization Engine Test Suite", () => {
     const currentUser = useApp.getState().currentUser();
     expect(currentUser?.name).toBe("Akosua Addo");
     expect(currentUser?.institution).toBe("Wesley Girls");
+    expect(currentUser?.careerAssessmentRequired).toBe(true);
 
     // Verify hashed PIN storage
     const cleanId = regResult.adesuaId!.toLowerCase().replace(/[^a-z0-9]/g, "");

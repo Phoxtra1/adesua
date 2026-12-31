@@ -177,6 +177,8 @@ export default function UserAssessment() {
   const [currentQ, setCurrentQ] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [done, setDone] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
   const [certOpen, setCertOpen] = useState(false);
 
   const canSeeResults = hasAccess("basic");
@@ -196,6 +198,7 @@ export default function UserAssessment() {
   };
 
   const handleNext = () => {
+    if (submitting) return;
     if (currentQ < totalQuestions - 1) {
       setCurrentQ((prev) => prev + 1);
     } else {
@@ -210,26 +213,40 @@ export default function UserAssessment() {
   };
 
   const handleSubmit = async () => {
+    if (submitting) return;
     const score = Object.keys(answers).length;
-    await recordAssessment("Multi-Stage Profile", score, totalQuestions, answers);
+    setSubmitting(true);
+    setSubmitError("");
 
-    if (currentUserId) {
-      void useApp.getState().recordUserActivity({
-        userId: currentUserId,
-        type: "assessment",
-        action: "Completed Aptitude & Persona Profiling Assessment",
-        details: `Answered ${score} of ${totalQuestions} items`,
-        itemId: "multi-stage-profile",
+    try {
+      await recordAssessment("Multi-Stage Profile", score, totalQuestions, answers);
+
+      if (currentUserId) {
+        void useApp.getState().recordUserActivity({
+          userId: currentUserId,
+          type: "assessment",
+          action: "Completed Aptitude & Persona Profiling Assessment",
+          details: `Answered ${score} of ${totalQuestions} items`,
+          itemId: "multi-stage-profile",
+        });
+      }
+
+      setProgress({
+        completedLessons: progress.completedLessons + 1,
+        achievements: Array.from(new Set([...progress.achievements, "Deep Assessment Profile Complete"])),
       });
+
+      setDone(true);
+      toast.success("Profile Assessment completed and saved successfully!");
+    } catch (error) {
+      const message = error instanceof Error
+        ? error.message
+        : "Your assessment could not be saved. Check your connection and try again.";
+      setSubmitError(message);
+      toast.error(message);
+    } finally {
+      setSubmitting(false);
     }
-
-    setProgress({
-      completedLessons: progress.completedLessons + 1,
-      achievements: Array.from(new Set([...progress.achievements, "Deep Assessment Profile Complete"])),
-    });
-
-    setDone(true);
-    toast.success("Profile Assessment completed and cataloged successfully!");
   };
 
   return (
@@ -240,6 +257,21 @@ export default function UserAssessment() {
           Complete evaluation of Strengths, Weaknesses, Skill Levels, Areas of Potential & Recommendations
         </p>
       </div>
+
+      {currentUser?.careerAssessmentRequired && !done && (
+        <div className="mb-6 rounded-xl border border-amber-300/60 bg-amber-50 p-4 text-amber-950">
+          <p className="text-sm font-semibold">Career Readiness Assessment required</p>
+          <p className="mt-1 text-xs leading-6">
+            This assessment is compulsory for JHS and SHS accounts created under the new registration rule. Complete and save it to unlock Career Center.
+          </p>
+        </div>
+      )}
+
+      {submitError && (
+        <div role="alert" className="mb-5 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+          {submitError}
+        </div>
+      )}
 
       {!started && !done ? (
         <div className="surface p-6 sm:p-8 rounded-2xl border bg-card text-center max-w-xl mx-auto space-y-5 shadow-sm">
@@ -295,6 +327,21 @@ export default function UserAssessment() {
               </Button>
             </div>
           </div>
+
+          {currentUser?.careerAssessmentRequired && (
+            <div className="surface rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center space-y-3">
+              <p className="text-sm font-semibold text-emerald-900">Your assessment has been saved.</p>
+              <p className="text-xs leading-6 text-emerald-800">
+                Your compulsory assessment is complete. Career Center access is now unlocked for this account.
+              </p>
+              <Button
+                onClick={() => navigate("/career-center")}
+                className="bg-[#E87A24] text-white hover:bg-[#0F172A]"
+              >
+                Continue to Career Center <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            </div>
+          )}
 
           {canSeeResults ? (
             /* Complete Assessment Result + Recommendation experience */
@@ -596,11 +643,11 @@ export default function UserAssessment() {
               Back
             </Button>
             <Button
-              disabled={answers[currentQ] === undefined}
+              disabled={submitting || answers[currentQ] === undefined}
               onClick={handleNext}
               className="action-bg text-xs font-bold px-6"
             >
-              {currentQ === totalQuestions - 1 ? "Submit Profile" : "Continue"}
+              {submitting ? "Saving assessment…" : currentQ === totalQuestions - 1 ? "Submit Profile" : "Continue"}
             </Button>
           </div>
         </div>
