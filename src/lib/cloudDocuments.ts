@@ -18,7 +18,7 @@ function payload(data: Record<string, any>) {
   }
   return out;
 }
-// Admin data requests use the Adesua cloud functions during internal testing.
+// Platform settings always remain on the legacy Supabase backend.
 const viaOwnerDevice = () => window.location.pathname.startsWith('/admin');
 async function ownerRequest(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke('cloud-data', { body });
@@ -54,10 +54,9 @@ export async function cloudList(collection: string, queries: string[] = []) {
     }
     return { documents, total: documents.length, error: null };
   }
-  if (collection === 'platform_settings' && viaOwnerDevice()) {
+  if (collection === 'platform_settings') {
     // Public SELECT is enabled by the legacy platform_settings RLS policy.
-    // Read directly; writes continue through the legacy project's existing
-    // server-side admin function so the old admin policy remains authoritative.
+    // Read and write this singleton only through the legacy project.
     try {
       const { data, error } = await legacySupabase.from('platform_settings').select('*');
       if (error) throw error;
