@@ -17,6 +17,7 @@ import {
   ArrowRight,
   BookOpen,
   Lock,
+  Loader2,
   Compass,
   LayoutGrid,
   Terminal,
