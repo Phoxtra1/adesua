@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
+// Multiple dashboard components can consume Test Mode concurrently. Keep each
+// listener on a unique topic so Supabase never reuses an already-subscribed channel.
+let testModeChannelSequence = 0;
+
 /**
  * Test Mode is read from the same primary Supabase record that Career Center's
  * Edge Function checks. The legacy admin settings store is only the writer;
@@ -33,7 +37,7 @@ export function useLiveTestMode() {
     void reload();
 
     const channel = supabase
-      .channel("platform-settings-entitlements")
+      .channel(`platform-settings-entitlements-${++testModeChannelSequence}`)
       .on(
         "postgres_changes",
         {
