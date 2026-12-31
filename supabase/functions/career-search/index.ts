@@ -310,11 +310,40 @@ Deno.serve(async (req) => {
       return json({ error: "Dipa is currently disabled by the administrator." }, 403);
     }
 
-    const { data: profile, error: profileError } = await dbClient
+    let { data: profile, error: profileError } = await dbClient
       .from("profiles")
       .select("level, career_assessment_required")
       .eq("id", userData.user.id)
       .maybeSingle();
+
+    // The frontend may be deployed before the profile-column migration reaches
+    // the active project. In that case, existing accounts have no enforcement
+    // marker yet and must keep working. Retry with the pre-rollout schema and
+    // treat those existing profiles as exempt; new JHS/SHS registration still
+    // requires the migration because cloud-accounts persists the explicit flag.
+    const profileErrorText = profileError
+      ? `${(profileError as { code?: string }).code || ""} ${profileError.message || ""}`
+      : "";
+    if (
+      profileError &&
+      /career_assessment_required|42703|PGRST204/i.test(profileErrorText)
+    ) {
+      const legacyProfile = await dbClient
+        .from("profiles")
+        .select("level")
+        .eq("id", userData.user.id)
+        .maybeSingle();
+      if (!legacyProfile.error && legacyProfile.data) {
+        profile = {
+          ...legacyProfile.data,
+          career_assessment_required: false,
+        } as typeof profile;
+        profileError = null;
+      } else {
+        profileError = legacyProfile.error || profileError;
+      }
+    }
+
     if (profileError || !profile) {
       console.error("career-search: learner profile could not be verified.", profileError);
       return json(
