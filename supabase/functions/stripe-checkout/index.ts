@@ -30,9 +30,25 @@ Deno.serve(async (req) => {
       return json({ error: "Stripe secret key (STRIPE_SECRET_KEY) is not configured on the server." }, 500);
     }
 
-    const url = Deno.env.get("SUPABASE_URL")!;
-    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const admin = createClient(url, service);
+    const url = Deno.env.get("SUPABASE_URL");
+    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const anon = Deno.env.get("SUPABASE_ANON_KEY");
+    if (!url || !service || !anon) {
+      return json({ error: "Subscription service is not configured." }, 503);
+    }
+
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const caller = createClient(url, anon, {
+      global: { headers: { Authorization: authHeader } },
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+    const { data: callerData, error: authError } = await caller.auth.getUser();
+    const user = callerData.user;
+    if (authError || !user) return json({ error: "Sign in before starting or verifying payment." }, 401);
+
+    const admin = createClient(url, service, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
 
     const body = await req.json().catch(() => ({}));
     const action = String(body.action ?? "init");
@@ -50,55 +66,58 @@ Deno.serve(async (req) => {
         return json({ error: data?.error?.message || "Failed to retrieve Stripe session." }, res.status || 400);
       }
 
+      const metadataUserId = typeof data.metadata?.user_id === "string" ? data.metadata.user_id : "";
+      if (!metadataUserId || metadataUserId !== user.id) {
+        return json({ error: "This payment session does not belong to the signed-in account." }, 403);
+      }
+
       const paymentStatus = data.payment_status;
       const status = paymentStatus === "paid" ? "success" : "pending";
-      const plan = data.metadata?.plan || null;
+      const rawPlan = typeof data.metadata?.plan === "string" ? data.metadata.plan.toLowerCase() : "";
+      const plan = Object.prototype.hasOwnProperty.call(SUBSCRIPTION_USD, rawPlan) ? rawPlan : null;
 
-      if (status === "success") {
-        const email = data.customer_email || data.customer_details?.email;
-        if (email) {
-          const { data: profile } = await admin
-            .from("profiles")
-            .select("id")
-            .eq("email", email)
-            .maybeSingle();
+      if (status === "success" && plan) {
+        const periodStart = new Date().toISOString();
+        const periodEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+        const { data: existing, error: existingError } = await admin
+          .from("subscriptions")
+          .select("id")
+          .eq("user_id", user.id)
+          .order("updated_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (existingError) throw existingError;
 
-          if (profile && plan) {
-            const periodEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-            const { data: existing } = await admin
-              .from("subscriptions")
-              .select("id")
-              .eq("user_id", profile.id)
-              .maybeSingle();
+        const subscription = {
+          user_id: user.id,
+          plan,
+          status: "active",
+          provider: "stripe",
+          provider_ref: sessionId,
+          period_start: periodStart,
+          period_end: periodEnd,
+          seats: 1,
+        };
 
-            const sub = {
-              user_id: profile.id,
-              plan,
-              status: "active",
-              provider: "stripe",
-              provider_ref: sessionId,
-              period_start: new Date().toISOString(),
-              period_end: periodEnd,
-              seats: 1,
-            };
+        const subscriptionWrite = existing
+          ? await admin.from("subscriptions").update(subscription).eq("id", existing.id)
+          : await admin.from("subscriptions").insert(subscription);
+        if (subscriptionWrite.error) throw subscriptionWrite.error;
 
-            if (existing) {
-              await admin.from("subscriptions").update(sub).eq("id", existing.id);
-            } else {
-              await admin.from("subscriptions").insert(sub);
-            }
-            await admin.from("profiles").update({ plan }).eq("id", profile.id);
-          }
-        }
+        const { error: profileError } = await admin
+          .from("profiles")
+          .update({ plan })
+          .eq("id", user.id);
+        if (profileError) throw profileError;
 
-        // Record promotion redemption if promo metadata exists
+        // Record promotion redemption only after Stripe confirms settlement.
         const promoId = data.metadata?.promo_id;
         if (promoId) {
           await recordPromotionRedemption(admin, {
             promotionId: promoId,
             promotionName: data.metadata?.promo_title,
             product: data.metadata?.promo_product === "EXAMINER" ? "EXAMINER" : "CAREER_DEVELOPMENT",
-            userId: data.metadata?.user_id || null,
+            userId: user.id,
             schoolId: data.metadata?.organization_id || null,
             eligibilityType: data.metadata?.promo_eligibility,
             originalPrice: Number(data.metadata?.promo_original_price || 0),
@@ -114,6 +133,7 @@ Deno.serve(async (req) => {
         status,
         plan,
         payment_status: paymentStatus,
+        user_id: user.id,
         customer_email: data.customer_email || data.customer_details?.email,
       });
     }
@@ -123,7 +143,10 @@ Deno.serve(async (req) => {
     const amountUsdParam = Number(body.amount_usd);
     const itemType = typeof body.item_type === "string" ? body.item_type : null;
     const organizationId = typeof body.organization_id === "string" ? body.organization_id : null;
-    const userId = typeof body.user_id === "string" ? body.user_id : null;
+    if (typeof body.user_id === "string" && body.user_id !== user.id) {
+      return json({ error: "The requested account does not match the signed-in user." }, 403);
+    }
+    const userId = user.id;
     const adesuaId = typeof body.adesua_id === "string" ? body.adesua_id : null;
     const isRenewal = Boolean(body.is_renewal);
 
