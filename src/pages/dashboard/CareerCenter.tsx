@@ -52,8 +52,12 @@ type CareerResult = {
 };
 
 type CareerVisual = {
-  dataUrl: string;
+  dataUrl?: string;
+  imageUrl?: string;
   caption: string;
+  sourceUrl?: string;
+  attribution?: string;
+  license?: string;
 };
 
 type SearchResponse = {
@@ -475,6 +479,108 @@ function safeDataImageUrl(value: unknown): string | undefined {
     : undefined;
 }
 
+function safeWikimediaImageUrl(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.hostname !== "upload.wikimedia.org") return undefined;
+    return url.href;
+  } catch {
+    return undefined;
+  }
+}
+
+function careerVisualImageUrl(visual: CareerVisual): string | undefined {
+  return safeDataImageUrl(visual.dataUrl) || safeWikimediaImageUrl(visual.imageUrl);
+}
+
+function plainMetadata(value: unknown): string | undefined {
+  if (typeof value !== "string" || !value.trim()) return undefined;
+  if (typeof DOMParser !== "undefined") {
+    return new DOMParser().parseFromString(value, "text/html").body.textContent?.replace(/\s+/g, " ").trim();
+  }
+  return value.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+}
+
+async function fetchCommonsCareerVisuals(term: string, title: string): Promise<CareerVisual[]> {
+  const careerName = (title || term).trim().slice(0, 100);
+  const params = new URLSearchParams({
+    action: "query",
+    generator: "search",
+    gsrsearch: `${careerName} professional at work`,
+    gsrnamespace: "6",
+    gsrlimit: "12",
+    prop: "imageinfo",
+    iiprop: "url|extmetadata",
+    iiurlwidth: "1100",
+    format: "json",
+    formatversion: "2",
+    origin: "*",
+  });
+
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(`https://commons.wikimedia.org/w/api.php?${params.toString()}`, {
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    });
+    if (!response.ok) return [];
+
+    const payload = await response.json() as {
+      query?: {
+        pages?: Array<{
+          title?: string;
+          imageinfo?: Array<{
+            thumburl?: string;
+            url?: string;
+            descriptionurl?: string;
+            mime?: string;
+            extmetadata?: Record<string, { value?: string }>;
+          }>;
+        }>;
+      };
+    };
+
+    const pages = Array.isArray(payload.query?.pages) ? payload.query.pages : [];
+    const careerWords = careerName.toLowerCase().split(/\W+/).filter((word) => word.length > 2);
+    return pages
+      .map((page) => {
+        const info = page.imageinfo?.[0];
+        if (!info || !/^image\/(?:jpeg|png|webp)$/i.test(info.mime || "")) return null;
+        const imageUrl = safeWikimediaImageUrl(info.thumburl || info.url);
+        if (!imageUrl) return null;
+
+        const fileTitle = (page.title || "").replace(/^File:/i, "").replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[_-]+/g, " ").trim();
+        const metadata = info.extmetadata || {};
+        const artist = plainMetadata(metadata.Artist?.value || metadata.Credit?.value);
+        const license = plainMetadata(metadata.LicenseShortName?.value || metadata.UsageTerms?.value);
+        const sourceUrl = safeWebUrl(info.descriptionurl);
+
+        return {
+          imageUrl,
+          caption: fileTitle ? `${careerName}: ${fileTitle}` : `A visual example of ${careerName} at work`,
+          sourceUrl,
+          attribution: artist,
+          license,
+        } satisfies CareerVisual;
+      })
+      .filter((visual): visual is CareerVisual => visual !== null)
+      .sort((a, b) => {
+        const score = (visual: CareerVisual) => {
+          const haystack = `${visual.caption} ${visual.attribution || ""}`.toLowerCase();
+          return careerWords.reduce((total, word) => total + (haystack.includes(word) ? 1 : 0), 0);
+        };
+        return score(b) - score(a);
+      })
+      .slice(0, 3);
+  } catch {
+    return [];
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+
 function CareerVisualGallery({
   title,
   visuals,
@@ -484,7 +590,7 @@ function CareerVisualGallery({
   visuals: CareerVisual[];
   loading: boolean;
 }) {
-  const validVisuals = visuals.filter((v) => Boolean(safeDataImageUrl(v.dataUrl)));
+  const validVisuals = visuals.filter((visual) => Boolean(careerVisualImageUrl(visual)));
 
   if (!loading && validVisuals.length === 0) {
     return (
@@ -518,9 +624,9 @@ function CareerVisualGallery({
     <section className="career-float-in mb-7">
       <div className="mb-3 flex items-center justify-between">
         <div>
-          <p className="text-[11px] font-semibold tracking-[0.12em] text-sky-300/85">Photorealistic AI-generated examples</p>
-          <h3 className="mt-0.5 text-base font-semibold text-white">See the tasks, tools and workplace</h3>
-          <p className="mt-1 text-xs leading-5 text-slate-300">Illustrative scenes help you picture what professionals do each day; they do not depict specific real people.</p>
+          <p className="text-[11px] font-semibold tracking-[0.12em] text-sky-300/85">Career visuals</p>
+          <h3 className="mt-0.5 text-base font-semibold text-white">See the work, tools and workplace</h3>
+          <p className="mt-1 text-xs leading-5 text-slate-300">Visual examples show the kinds of tasks and work settings associated with this career.</p>
         </div>
         {loading && (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/25 bg-sky-400/10 px-2.5 py-1 text-[11px] text-sky-200">
@@ -550,18 +656,30 @@ function CareerVisualGallery({
               >
                 <div className="relative aspect-[16/10] overflow-hidden bg-slate-950">
                   <img
-                    src={safeDataImageUrl(visual.dataUrl)}
-                    alt={`${plain(title)} — AI-generated illustrative scene: ${plain(visual.caption)}`}
+                    src={careerVisualImageUrl(visual)}
+                    alt={`${plain(title)} — career visual: ${plain(visual.caption)}`}
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                     loading="lazy"
+                    decoding="async"
                   />
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/80 to-transparent"
                   />
                 </div>
-                <figcaption className="px-4 py-2.5 text-xs font-medium text-slate-200">
-                  {plain(visual.caption)}
+                <figcaption className="space-y-1.5 px-4 py-2.5 text-xs text-slate-200">
+                  <p className="font-medium">{plain(visual.caption)}</p>
+                  {(visual.attribution || visual.license || visual.sourceUrl) && (
+                    <p className="flex flex-wrap items-center gap-x-1.5 text-[10px] font-normal text-slate-400">
+                      {visual.attribution && <span>Credit: {plain(visual.attribution)}</span>}
+                      {visual.license && <span>· {plain(visual.license)}</span>}
+                      {visual.sourceUrl && (
+                        <a href={visual.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-sky-300 underline underline-offset-2 hover:text-sky-200">
+                          Image source
+                        </a>
+                      )}
+                    </p>
+                  )}
                 </figcaption>
               </figure>
             ))}
@@ -761,27 +879,43 @@ export default function CareerCenter() {
     const requestId = ++visualRequestIdRef.current;
     setVisuals([]);
     setVisualsLoading(true);
+
+    let generatedVisuals: CareerVisual[] = [];
     try {
       let token = accessToken;
       if (!token) {
         const { data: sessionData } = await supabase.auth.getSession();
         token = sessionData.session?.access_token;
       }
-      if (!token) return;
-      const { data, error: visualError } = await supabase.functions.invoke<{ visuals?: CareerVisual[] }>("career-search", {
-        body: { action: "visuals", query: term, title },
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (visualRequestIdRef.current !== requestId) return;
-      if (!visualError && Array.isArray(data?.visuals)) {
-        setVisuals(data.visuals.filter((v) => Boolean(safeDataImageUrl(v?.dataUrl))));
+
+      // Prefer the existing generated-scene endpoint when it is available.
+      // Older deployed Edge Function versions may not expose the visuals action yet.
+      if (token) {
+        const { data, error: visualError } = await supabase.functions.invoke<{ visuals?: CareerVisual[] }>("career-search", {
+          body: { action: "visuals", query: term, title },
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!visualError && Array.isArray(data?.visuals)) {
+          generatedVisuals = data.visuals.filter((visual) => Boolean(safeDataImageUrl(visual?.dataUrl)));
+        }
       }
     } catch {
-      /* gracefully fall back to the animated visual snapshot */
-    } finally {
-      if (visualRequestIdRef.current === requestId) {
-        setVisualsLoading(false);
-      }
+      // Continue to the public image source rather than leaving the result without visuals.
+    }
+
+    if (visualRequestIdRef.current !== requestId) return;
+    if (generatedVisuals.length) {
+      setVisuals(generatedVisuals);
+      setVisualsLoading(false);
+      return;
+    }
+
+    // Wikimedia Commons provides role-related visual examples when AI image
+    // generation is unavailable or the deployed Edge Function is older.
+    const commonsVisuals = await fetchCommonsCareerVisuals(term, title);
+    if (visualRequestIdRef.current === requestId) {
+      setVisuals(commonsVisuals);
+      setVisualsLoading(false);
     }
   }
 
