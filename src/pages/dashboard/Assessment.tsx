@@ -171,7 +171,7 @@ export default function UserAssessment() {
   const currentUserId = useApp((s) => s.currentUserId);
   const currentUser = useApp((s) => s.users.find((u) => u.id === currentUserId));
 
-  const { hasAccess } = useEntitlement();
+  const { hasAccess, ready: planReady } = useEntitlement();
 
   const [started, setStarted] = useState(false);
   const [currentQ, setCurrentQ] = useState(0);
@@ -181,7 +181,7 @@ export default function UserAssessment() {
   const [submitError, setSubmitError] = useState("");
   const [certOpen, setCertOpen] = useState(false);
 
-  const canSeeResults = hasAccess("basic");
+  const canSeeResults = planReady && hasAccess("basic");
   const report = computeDetailedAssessmentReport(answers);
 
   // Compute dynamic personalized career recommendations from answer sheet
@@ -280,7 +280,7 @@ export default function UserAssessment() {
           </div>
           <h2 className="font-serif text-xl font-bold text-slate-900">Discover Your Professional Profile</h2>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            This comprehensive profiling assessment spans 6 core categories (Personality, Aptitude, Interests, Learning Style, Skills, and SI Readiness). It provides targeted insights into your strengths, weaknesses, areas of potential, and recommended career pathways.
+            This assessment is free to complete and covers 6 core categories (Personality, Aptitude, Interests, Learning Style, Skills, and SI Readiness). Your detailed strengths, weaknesses, skill analysis and personalized career recommendations unlock with the Basic plan.
           </p>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2">
             {CATEGORIES.map((cat) => (
@@ -302,11 +302,17 @@ export default function UserAssessment() {
             </div>
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B3E96] bg-purple-50 px-3 py-1 rounded-full border border-purple-100">
-                {report.insights.profileTitle}
+                {canSeeResults ? report.insights.profileTitle : "Assessment completed"}
               </span>
-              <h2 className="font-serif text-2xl font-bold text-slate-900 mt-2">Assessment Result & Career Recommendations</h2>
+              <h2 className="font-serif text-2xl font-bold text-slate-900 mt-2">
+                {canSeeResults ? "Assessment Results & Career Recommendations" : "Assessment completed successfully"}
+              </h2>
               <p className="text-xs text-muted-foreground mt-1 max-w-xl mx-auto">
-                Comprehensive 6-category evaluation computed by Dipa SI and linked to your learner portfolio.
+                {!planReady
+                  ? "Your responses have been saved. We are verifying your subscription access."
+                  : canSeeResults
+                    ? "Comprehensive 6-category evaluation computed by Dipa SI and linked to your learner portfolio."
+                    : "Your responses have been saved. Subscribe to Basic to view your detailed assessment results and personalized recommendations."}
               </p>
             </div>
 
@@ -314,6 +320,10 @@ export default function UserAssessment() {
             <div className="pt-2 flex justify-center">
               <Button
                 onClick={() => {
+                  if (!planReady) {
+                    toast.info("Please wait while we verify your subscription.");
+                    return;
+                  }
                   if (!canSeeResults) {
                     toast.error("Subscribe to Basic plan to view and print your official certificate.");
                     navigate("/dashboard/subscription");
@@ -332,7 +342,7 @@ export default function UserAssessment() {
             <div className="surface rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center space-y-3">
               <p className="text-sm font-semibold text-emerald-900">Your assessment has been saved.</p>
               <p className="text-xs leading-6 text-emerald-800">
-                Your compulsory assessment is complete. Career Center access is now unlocked for this account.
+                Your compulsory assessment requirement is complete. Career Center access is a separate Pro plan feature.
               </p>
               <Button
                 onClick={() => navigate("/career-center")}
@@ -343,7 +353,11 @@ export default function UserAssessment() {
             </div>
           )}
 
-          {canSeeResults ? (
+          {!planReady ? (
+            <div className="surface rounded-2xl border bg-card p-6 text-center text-sm text-muted-foreground">
+              Verifying your subscription before displaying assessment details…
+            </div>
+          ) : canSeeResults ? (
             /* Complete Assessment Result + Recommendation experience */
             <div className="space-y-6">
               {/* Profile Summary Narrative */}
