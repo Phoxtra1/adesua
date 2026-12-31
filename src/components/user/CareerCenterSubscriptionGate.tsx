@@ -3,20 +3,18 @@ import { useNavigate } from "react-router-dom";
 import { Lock, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UserLayout } from "@/pages/dashboard/UserLayout";
-import { useLiveSubscription } from "@/hooks/useLiveSubscription";
+import { useEntitlement } from "@/hooks/useEntitlement";
 
 /**
- * Career Center is unlocked only by the verified subscriptions row.
- *
- * Test Mode is deliberately not checked here. Test Mode can permit a test
- * subscription to be activated through the normal subscription flow; the
- * resulting active Pro subscription is what grants Career Center access.
+ * Career Center uses the same central entitlement calculation as every other
+ * paid feature. This keeps the global platform Test Mode override consistent
+ * and leaves normal Pro subscription verification unchanged when Test Mode is off.
  */
 export function CareerCenterSubscriptionGate({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
-  const { activePlan, loading } = useLiveSubscription();
+  const { hasAccess, ready } = useEntitlement();
 
-  if (loading) {
+  if (!ready) {
     return (
       <UserLayout activeKey="career-center">
         <div className="flex min-h-[60vh] items-center justify-center gap-3 text-sm text-muted-foreground">
@@ -27,7 +25,7 @@ export function CareerCenterSubscriptionGate({ children }: { children: ReactNode
     );
   }
 
-  if (activePlan === "pro") return <>{children}</>;
+  if (hasAccess("pro")) return <>{children}</>;
 
   return (
     <UserLayout activeKey="career-center">
