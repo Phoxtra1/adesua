@@ -1,13 +1,15 @@
+import { useNavigate } from "react-router-dom";
 import { useApp, useProgress } from "@/lib/store";
 import { UserLayout } from "./UserLayout";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
-import { Trophy, BookOpen, Star, Sparkles } from "lucide-react";
-import { EmptyState } from "@/components/States";
+import { Button } from "@/components/ui/button";
+import { useEntitlement } from "@/hooks/useEntitlement";
+import { Trophy, BookOpen, Star, Sparkles, Lock } from "lucide-react";
 
 export default function UserProgress() {
+  const navigate = useNavigate();
   const progress = useProgress();
-  const books = useApp((s) => s.books);
+  const { hasAccess, ready: planReady } = useEntitlement();
+  const canViewAssessmentDetails = planReady && hasAccess("basic");
 
   const completedCount = progress.completedLessons;
   const streak = progress.streak;
@@ -78,9 +80,11 @@ export default function UserProgress() {
         {/* Assessment Scoring History */}
         <div className="surface p-6 rounded-2xl border bg-card space-y-4">
           <h2 className="font-bold font-serif text-sm border-b pb-2 text-slate-900">Profiling History</h2>
-          {assessments.length === 0 ? (
-            <p className="text-xs text-muted-foreground">Take the main aptitude profiling test to see scores here.</p>
-          ) : (
+          {!planReady ? (
+            <p className="text-xs text-muted-foreground">Verifying your subscription…</p>
+          ) : assessments.length === 0 ? (
+            <p className="text-xs text-muted-foreground">Take the free aptitude profiling assessment to build your history.</p>
+          ) : canViewAssessmentDetails ? (
             <div className="space-y-3">
               {assessments.map((a, i) => (
                 <div key={i} className="flex items-center justify-between p-3 bg-[#5B3E96]/5 border border-purple-100 rounded-xl">
@@ -96,6 +100,18 @@ export default function UserProgress() {
                   </span>
                 </div>
               ))}
+            </div>
+          ) : (
+            <div className="space-y-3 text-center">
+              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-amber-50 text-amber-700">
+                <Lock className="h-5 w-5" />
+              </div>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                You have completed {assessments.length} assessment{assessments.length === 1 ? "" : "s"}. Scores and detailed profiling history are included with the Basic plan.
+              </p>
+              <Button onClick={() => navigate("/dashboard/subscription")} className="action-bg text-xs font-bold">
+                Upgrade to Basic Plan
+              </Button>
             </div>
           )}
         </div>
