@@ -22,13 +22,17 @@ function CurrentPath() {
   return <span data-testid="path">{location.pathname}</span>;
 }
 
-function renderGate() {
+function renderGate(requiredTier: "basic" | "growth" | "pro" = "pro", feature = "Career Center") {
   return render(
     <MemoryRouter initialEntries={["/career-center"]}>
       <Routes>
         <Route path="/career-center" element={
-          <PlanAccessGate activeKey="career-center" feature="Career Center">
-            <p>Premium Career Center content</p>
+          <PlanAccessGate
+            activeKey={feature === "Career Center" ? "career-center" : "library"}
+            feature={feature}
+            requiredTier={requiredTier}
+          >
+            <p>Premium {feature} content</p>
           </PlanAccessGate>
         } />
         <Route path="/dashboard/subscription" element={<p>Subscription checkout</p>} />
@@ -62,6 +66,13 @@ describe("Pro plan route gate", () => {
     renderGate();
     fireEvent.click(screen.getByRole("button", { name: "Upgrade to Pro Plan" }));
     expect(screen.getByText("Subscription checkout")).toBeInTheDocument();
+  });
+
+  it("supports a Basic-plan gate for ICT MasterClass", () => {
+    mocks.hasAccess.mockImplementation((need: string) => need === "basic");
+    renderGate("basic", "ICT MasterClass");
+    expect(screen.getByRole("heading", { name: "ICT MasterClass is part of Basic" })).toBeInTheDocument();
+    expect(screen.getByText("Premium ICT MasterClass content")).toBeInTheDocument();
   });
 
   it("does not render premium content until the subscription check is ready", () => {
