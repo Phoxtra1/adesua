@@ -491,10 +491,10 @@ function CareerVisualGallery({
       <div className="career-float-in mb-7 overflow-hidden rounded-2xl border border-sky-400/20 bg-gradient-to-r from-[#0c1d3a]/90 via-[#141e42]/90 to-[#0d2740]/90 p-5 backdrop-blur-md">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
-            <p className="text-[11px] font-semibold tracking-[0.12em] text-sky-300/85">Visual snapshot</p>
+            <p className="text-[11px] font-semibold tracking-[0.12em] text-sky-300/85">Career images</p>
             <h3 className="text-base font-semibold text-white">{plain(title)} in practice</h3>
             <p className="text-xs leading-6 text-slate-300">
-              Explore the roles, practical training, and workplace pathway below to picture day-to-day life in this field.
+              Photorealistic career images could not be prepared for this search. The guide below still explains the tools, tasks and work settings.
             </p>
           </div>
           <div aria-hidden="true" className="relative h-24 w-full shrink-0 overflow-hidden rounded-xl border border-white/10 bg-slate-950/60 sm:w-56">
@@ -518,18 +518,19 @@ function CareerVisualGallery({
     <section className="career-float-in mb-7">
       <div className="mb-3 flex items-center justify-between">
         <div>
-          <p className="text-[11px] font-semibold tracking-[0.12em] text-sky-300/85">Career in action</p>
-          <h3 className="mt-0.5 text-base font-semibold text-white">What working in this field looks like</h3>
+          <p className="text-[11px] font-semibold tracking-[0.12em] text-sky-300/85">Photorealistic AI-generated examples</p>
+          <h3 className="mt-0.5 text-base font-semibold text-white">See the tasks, tools and workplace</h3>
+          <p className="mt-1 text-xs leading-5 text-slate-300">Illustrative scenes help you picture what professionals do each day; they do not depict specific real people.</p>
         </div>
         {loading && (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/25 bg-sky-400/10 px-2.5 py-1 text-[11px] text-sky-200">
-            <Loader2 className="h-3 w-3 animate-spin" /> Creating visuals
+            <Loader2 className="h-3 w-3 animate-spin" /> Creating career images
           </span>
         )}
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {loading && validVisuals.length === 0
-          ? [0, 1].map((idx) => (
+          ? [0, 1, 2].map((idx) => (
               <div
                 key={idx}
                 className="relative aspect-[16/10] overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-900/70"
@@ -550,7 +551,7 @@ function CareerVisualGallery({
                 <div className="relative aspect-[16/10] overflow-hidden bg-slate-950">
                   <img
                     src={safeDataImageUrl(visual.dataUrl)}
-                    alt={`${plain(title)} — ${plain(visual.caption)}`}
+                    alt={`${plain(title)} — AI-generated illustrative scene: ${plain(visual.caption)}`}
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                     loading="lazy"
                   />

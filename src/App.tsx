@@ -12,6 +12,7 @@ import { CredentialsModal } from "@/components/site/CredentialsModal";
 import { PlatformLoader } from "@/components/ui/platform-loader";
 import { SessionGuard } from "@/components/site/SessionGuard";
 import { PwaInstallPrompt } from "@/components/site/PwaInstallPrompt";
+import { CareerCenterAccessGate } from "@/components/user/CareerCenterAccessGate";
 
 // Public pages
 import Index from "./pages/Index";
@@ -249,7 +250,7 @@ const App = () => (
           <Route path="/capacity" element={<RequireUser><UserCapacity /></RequireUser>} />
           <Route path="/library" element={<RequireUser><UserLibrary /></RequireUser>} />
           <Route path="/library/:id" element={<RequireUser><LibraryItemRouter /></RequireUser>} />
-          <Route path="/career-center" element={<RequireUser><CareerCenter /></RequireUser>} />
+          <Route path="/career-center" element={<RequireUser><CareerCenterAccessGate><CareerCenter /></CareerCenterAccessGate></RequireUser>} />
           <Route path="/dashboard/career-pathway" element={<Navigate to="/career-center" replace />} />
           <Route path="/career-pathway" element={<Navigate to="/career-center" replace />} />
           <Route path="/assessment" element={<RequireUser><UserAssessment /></RequireUser>} />

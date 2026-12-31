@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { buildCareerVisualPrompts } from "./visualPrompts.ts";
 
 const DEFAULT_MODEL = "gemini-3.8-flash";
 const FALLBACK_MODELS = [
@@ -309,18 +310,50 @@ Deno.serve(async (req) => {
       return json({ error: "Dipa is currently disabled by the administrator." }, 403);
     }
 
-    let level =
+    const { data: profile, error: profileError } = await dbClient
+      .from("profiles")
+      .select("level, career_assessment_required")
+      .eq("id", userData.user.id)
+      .maybeSingle();
+    if (profileError || !profile) {
+      console.error("career-search: learner profile could not be verified.", profileError);
+      return json(
+        { error: "Dipa could not verify your learner profile right now. Please try again shortly." },
+        503
+      );
+    }
+
+    if (profile.career_assessment_required === true) {
+      const { data: completedAssessment, error: assessmentError } = await dbClient
+        .from("assessments")
+        .select("id")
+        .eq("user_id", userData.user.id)
+        .eq("section", "Multi-Stage Profile")
+        .limit(1)
+        .maybeSingle();
+
+      if (assessmentError) {
+        console.error("career-search: compulsory assessment status could not be verified.", assessmentError);
+        return json(
+          { error: "Dipa could not verify your assessment status right now. Please try again shortly." },
+          503
+        );
+      }
+      if (!completedAssessment) {
+        return json(
+          {
+            error: "Complete your required Career Readiness Assessment before using Career Center.",
+            assessment_required: true,
+          },
+          403
+        );
+      }
+    }
+
+    const level =
       typeof body.user_level === "string" && body.user_level.trim()
         ? body.user_level.trim().slice(0, 40)
-        : "";
-    if (!level) {
-      const { data: profile } = await dbClient
-        .from("profiles")
-        .select("level")
-        .eq("id", userData.user.id)
-        .maybeSingle();
-      level = typeof profile?.level === "string" ? profile.level.trim().slice(0, 40) : "";
-    }
+        : String(profile.level || "").trim().slice(0, 40);
 
     const locationHint =
       typeof body.location === "string" && body.location.trim()
@@ -341,16 +374,7 @@ Deno.serve(async (req) => {
         ? [imageModelOverride, ...IMAGE_MODELS.filter((m) => m !== imageModelOverride)]
         : IMAGE_MODELS;
 
-      const prompts = [
-        {
-          prompt: `Realistic editorial photograph of a confident young African ${careerTitle} actively performing hands-on day-to-day work in a bright, modern professional environment. Natural lighting, authentic tools and attire, clear focus, educational career showcase, no text, no watermarks, no logos.`,
-          caption: `${careerTitle} in action`,
-        },
-        {
-          prompt: `Realistic editorial photograph of African ${careerTitle} professionals collaborating on a real-world project inside a modern workplace or field site, inspecting plans, tools, or instruments together. Natural lighting, documentary style, no text, no watermarks, no logos.`,
-          caption: `Teamwork and workplace setting`,
-        },
-      ];
+      const prompts = buildCareerVisualPrompts(query, careerTitle);
 
       const settled = await Promise.all(
         prompts.map((item) => generateCareerVisual(item.prompt, item.caption, imageModels, requestHeaders))

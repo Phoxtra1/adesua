@@ -38,6 +38,7 @@ import type {
   UserActivityLog,
 } from "./types";
 import { useDipaVoice } from "./useDipaVoice";
+import { requiresCareerAssessmentForLevel } from "./careerAssessment";
 import { dipaInstitutionIntelService, INITIAL_INSTITUTION_INTEL, INITIAL_INSTITUTIONS } from "@/services/dipaInstitutionIntelService";
 import { computeRemainingWeeklyQuota, recordDipaLedgerAction, getSuppressedSignatures } from "@/services/dipaQuotaService";
 import { detectLanguage, type LangCode } from "./i18n";
@@ -572,6 +573,7 @@ function toUser(r: Row): User {
     name: r.name ?? "",
     institution: r.institution_name ?? r.institution ?? "",
     level: r.level || "SHS",
+    careerAssessmentRequired: r.career_assessment_required === true,
     accountType: r.account_type || "individual",
     status: r.status || "pending",
     createdAt: createdAt,
@@ -1700,6 +1702,7 @@ export const useApp = create<State>()((set, get) => ({
       name,
       institution,
       level,
+      careerAssessmentRequired: requiresCareerAssessmentForLevel(level),
       accountType: "individual",
       status: "pending",
       createdAt: new Date().toISOString(),
@@ -2700,23 +2703,48 @@ export const useApp = create<State>()((set, get) => ({
 
   recordAssessment: async (section, score, total, answers) => {
     const userId = get().currentUserId;
-    if (!userId) return;
+    if (!userId) throw new Error("Sign in before submitting an assessment.");
 
-    // Immediately update local progress array so portfolio & UI indicators update in real time
-    const currentProg = get().progress[userId] || emptyProgress;
-    const newAssessmentEntry = {
+    const completedAt = new Date().toISOString();
+    const assessmentPayload = {
+      user_id: userId,
       section,
       score,
       total,
-      completedAt: new Date().toISOString(),
+      answers: typeof answers === "object" && answers !== null ? answers : String(answers || ""),
+      completed_at: completedAt,
     };
 
-    const updatedAssessments = [newAssessmentEntry, ...(currentProg.assessments || [])];
+    // Career Center access is verified against the shared database. A local-only
+    // completion must never unlock it before the assessment has synced.
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      queueOfflineSubmission({ type: "assessment_submission", payload: assessmentPayload });
+      throw new Error(
+        "Your answers have been queued on this device. Reconnect to the internet and submit again to unlock Career Center."
+      );
+    }
+
+    try {
+      await appwrite.createDocument("assessments", assessmentPayload);
+    } catch (error) {
+      console.warn("Assessment persistence notice; queuing for retry:", error);
+      queueOfflineSubmission({ type: "assessment_submission", payload: assessmentPayload });
+      throw new Error(
+        "Your assessment could not be confirmed online. Your answers are queued for sync; reconnect and submit again before opening Career Center."
+      );
+    }
+
+    // Only report completion in the learner experience after the shared record exists.
+    const currentProg = get().progress[userId] || emptyProgress;
     const updatedProgress = {
       ...currentProg,
-      assessments: updatedAssessments,
+      assessments: [{
+        section,
+        score,
+        total,
+        completedAt,
+      }, ...(currentProg.assessments || [])],
     };
-
     set((state) => ({
       progress: {
         ...state.progress,
@@ -2724,27 +2752,6 @@ export const useApp = create<State>()((set, get) => ({
       },
     }));
 
-    const assessmentPayload = {
-      user_id: userId,
-      section,
-      score,
-      total,
-      answers: typeof answers === "object" ? JSON.stringify(answers) : String(answers || ""),
-      created_at: new Date().toISOString(),
-    };
-
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
-      queueOfflineSubmission({ type: "assessment_submission", payload: assessmentPayload });
-    } else {
-      try {
-        await appwrite.createDocument("assessments", assessmentPayload).catch(() => {});
-      } catch (e) {
-        console.warn("Appwrite assessment record notice, queuing offline:", e);
-        queueOfflineSubmission({ type: "assessment_submission", payload: assessmentPayload });
-      }
-    }
-
-    // Persist progress document with updated assessments array
     await get().setProgress({});
     await get().refresh();
   },
