@@ -64,15 +64,17 @@ describe("Admin Settings Persistence on legacy Supabase", () => {
     });
 
     expect(legacyInvoke).toHaveBeenCalledWith("cloud-data", {
-      action: "admin_write",
-      collection: "platform_settings",
-      id: "true",
-      data: {
-        test_mode: true,
-        dipa_enabled: false,
-        pwa_prompt: false,
+      body: {
+        action: "admin_write",
+        collection: "platform_settings",
+        id: "true",
+        data: {
+          test_mode: true,
+          dipa_enabled: false,
+          pwa_prompt: false,
+        },
+        create: false,
       },
-      create: false,
     });
   });
 
