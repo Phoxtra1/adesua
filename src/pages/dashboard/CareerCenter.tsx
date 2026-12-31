@@ -51,6 +51,11 @@ type CareerResult = {
   ethics: string[];
 };
 
+type CareerVisual = {
+  dataUrl: string;
+  caption: string;
+};
+
 type SearchResponse = {
   result: CareerResult;
   sources: { uri: string; title?: string }[];
@@ -463,7 +468,116 @@ function OpportunityGroup({ title, items }: { title: string; items: unknown }) {
   );
 }
 
-function CareerReader({ response }: { response: SearchResponse }) {
+function safeDataImageUrl(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  return /^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(value.trim())
+    ? value.trim()
+    : undefined;
+}
+
+function CareerVisualGallery({
+  title,
+  visuals,
+  loading,
+}: {
+  title: string;
+  visuals: CareerVisual[];
+  loading: boolean;
+}) {
+  const validVisuals = visuals.filter((v) => Boolean(safeDataImageUrl(v.dataUrl)));
+
+  if (!loading && validVisuals.length === 0) {
+    return (
+      <div className="career-float-in mb-7 overflow-hidden rounded-2xl border border-sky-400/20 bg-gradient-to-r from-[#0c1d3a]/90 via-[#141e42]/90 to-[#0d2740]/90 p-5 backdrop-blur-md">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <p className="text-[11px] font-semibold tracking-[0.12em] text-sky-300/85">Visual snapshot</p>
+            <h3 className="text-base font-semibold text-white">{plain(title)} in practice</h3>
+            <p className="text-xs leading-6 text-slate-300">
+              Explore the roles, practical training, and workplace pathway below to picture day-to-day life in this field.
+            </p>
+          </div>
+          <div aria-hidden="true" className="relative h-24 w-full shrink-0 overflow-hidden rounded-xl border border-white/10 bg-slate-950/60 sm:w-56">
+            <div className="career-beam-sweep absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-sky-400/25 to-transparent" />
+            <div className="flex h-full items-center justify-center gap-4 px-4">
+              <span className="career-float-gentle flex h-11 w-11 items-center justify-center rounded-xl border border-sky-300/35 bg-sky-400/15 text-sky-200">
+                <Compass className="h-5 w-5" />
+              </span>
+              <span className="h-px w-8 bg-gradient-to-r from-sky-400/60 to-violet-400/60" />
+              <span className="career-float-gentle flex h-11 w-11 items-center justify-center rounded-xl border border-violet-300/35 bg-violet-400/15 text-violet-200" style={{ animationDelay: "300ms" }}>
+                <Landmark className="h-5 w-5" />
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <section className="career-float-in mb-7">
+      <div className="mb-3 flex items-center justify-between">
+        <div>
+          <p className="text-[11px] font-semibold tracking-[0.12em] text-sky-300/85">Career in action</p>
+          <h3 className="mt-0.5 text-base font-semibold text-white">What working in this field looks like</h3>
+        </div>
+        {loading && (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/25 bg-sky-400/10 px-2.5 py-1 text-[11px] text-sky-200">
+            <Loader2 className="h-3 w-3 animate-spin" /> Creating visuals
+          </span>
+        )}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {loading && validVisuals.length === 0
+          ? [0, 1].map((idx) => (
+              <div
+                key={idx}
+                className="relative aspect-[16/10] overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-900/70"
+              >
+                <div className="career-beam-sweep absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-sky-300/20 to-transparent" />
+                <div className="flex h-full flex-col items-center justify-center gap-2 text-xs text-slate-400">
+                  <Loader2 className="h-5 w-5 animate-spin text-sky-300/80" />
+                  <span>Preparing scene {idx + 1}</span>
+                </div>
+              </div>
+            ))
+          : validVisuals.map((visual, idx) => (
+              <figure
+                key={visual.caption + idx}
+                style={{ animationDelay: `${idx * 100}ms` }}
+                className="career-float-in group overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-900/70 shadow-[0_14px_34px_-16px_rgba(56,189,248,0.3)]"
+              >
+                <div className="relative aspect-[16/10] overflow-hidden bg-slate-950">
+                  <img
+                    src={safeDataImageUrl(visual.dataUrl)}
+                    alt={`${plain(title)} — ${plain(visual.caption)}`}
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                    loading="lazy"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/80 to-transparent"
+                  />
+                </div>
+                <figcaption className="px-4 py-2.5 text-xs font-medium text-slate-200">
+                  {plain(visual.caption)}
+                </figcaption>
+              </figure>
+            ))}
+      </div>
+    </section>
+  );
+}
+
+function CareerReader({
+  response,
+  visuals,
+  visualsLoading,
+}: {
+  response: SearchResponse;
+  visuals: CareerVisual[];
+  visualsLoading: boolean;
+}) {
   const career = response.result;
   const sources = response.sources
     .map((source) => ({ ...source, href: safeWebUrl(source.uri) }))
@@ -516,6 +630,12 @@ function CareerReader({ response }: { response: SearchResponse }) {
           </div>
         </div>
       </div>
+
+      <CareerVisualGallery
+        title={career.title}
+        visuals={visuals}
+        loading={visualsLoading}
+      />
 
       <CareerSection index="01" eyebrow="Origins and evolution" title="Historical background and how the career developed">
         <NarrativeItems items={career.historicalBackground} />
@@ -620,16 +740,49 @@ export default function CareerCenter() {
   const [query, setQuery] = useState("");
   const [history, setHistory] = useState<CareerHistoryEntry[]>(() => readHistory(historyKey));
   const [response, setResponse] = useState<SearchResponse | null>(null);
+  const [visuals, setVisuals] = useState<CareerVisual[]>([]);
+  const [visualsLoading, setVisualsLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const visualRequestIdRef = useRef(0);
 
   useEffect(() => {
     setHistory(readHistory(historyKey));
     setQuery("");
     setResponse(null);
+    setVisuals([]);
+    setVisualsLoading(false);
     setError("");
   }, [historyKey]);
+
+  async function fetchCareerVisuals(term: string, title: string, accessToken?: string) {
+    const requestId = ++visualRequestIdRef.current;
+    setVisuals([]);
+    setVisualsLoading(true);
+    try {
+      let token = accessToken;
+      if (!token) {
+        const { data: sessionData } = await supabase.auth.getSession();
+        token = sessionData.session?.access_token;
+      }
+      if (!token) return;
+      const { data, error: visualError } = await supabase.functions.invoke<{ visuals?: CareerVisual[] }>("career-search", {
+        body: { action: "visuals", query: term, title },
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (visualRequestIdRef.current !== requestId) return;
+      if (!visualError && Array.isArray(data?.visuals)) {
+        setVisuals(data.visuals.filter((v) => Boolean(safeDataImageUrl(v?.dataUrl))));
+      }
+    } catch {
+      /* gracefully fall back to the animated visual snapshot */
+    } finally {
+      if (visualRequestIdRef.current === requestId) {
+        setVisualsLoading(false);
+      }
+    }
+  }
 
   useEffect(() => {
     if (window.innerWidth < 640) setSidebarCollapsed(true);
@@ -692,6 +845,7 @@ export default function CareerCenter() {
       }
 
       setResponse(data);
+      void fetchCareerVisuals(term, data.result.title, accessToken);
       const nextHistory = [
         { query: term, savedAt: new Date().toISOString(), response: data },
         ...history.filter((entry) => entry.query.toLowerCase() !== term.toLowerCase()),
@@ -721,6 +875,7 @@ export default function CareerCenter() {
     setQuery(entry.query);
     setResponse(entry.response);
     setError("");
+    void fetchCareerVisuals(entry.query, entry.response.result.title);
   }
 
   function clearHistory() {
@@ -908,7 +1063,7 @@ export default function CareerCenter() {
                   </div>
                 </div>
               ) : response ? (
-                <CareerReader response={response} />
+                <CareerReader response={response} visuals={visuals} visualsLoading={visualsLoading} />
               ) : (
                 <div className="flex min-h-[430px] flex-col items-center justify-center px-2 text-center">
                   <p className="career-float-in mt-7 text-lg font-semibold tracking-wide text-sky-100 sm:text-xl" style={{ animationDelay: "100ms" }}>

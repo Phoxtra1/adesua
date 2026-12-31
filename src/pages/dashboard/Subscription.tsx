@@ -197,30 +197,10 @@ function PlanCard({
         {loadingQuote || discountLoading ? (
           <div className="mt-3"><span className="block h-8 w-28 animate-pulse rounded-md bg-slate-100" /></div>
         ) : discount.applicable ? (
-          <div className="mt-3 space-y-2">
-            <div className="flex flex-wrap items-baseline gap-2">
-              <span className="text-3xl font-extrabold text-[#E87A24]">{formattedLocalPrice}</span>
-              <span className="text-sm font-semibold line-through text-slate-400">{formattedOriginalLocalPrice}</span>
-              <span className="text-xs font-normal text-slate-500">/mo</span>
-            </div>
-            <div className="p-2.5 rounded-xl bg-orange-50/80 border border-orange-200 text-xs space-y-1">
-              <div className="flex items-center justify-between text-slate-500">
-                <span>Original price:</span>
-                <span className="line-through font-mono font-semibold">
-                  {formattedOriginalLocalPrice} (${plan.priceUsd.toFixed(2)})
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-orange-700 font-bold">
-                <span>Discount ({discount.discountPercent}% off):</span>
-                <span className="font-mono">-${discount.discountAmount.toFixed(2)}</span>
-              </div>
-              <div className="flex items-center justify-between pt-1 border-t border-orange-200 text-slate-900 font-extrabold">
-                <span>Discounted total:</span>
-                <span className="text-[#E87A24] font-mono">
-                  {formattedLocalPrice} (${payableUsd.toFixed(2)})
-                </span>
-              </div>
-            </div>
+          <div className="mt-3 flex flex-wrap items-baseline gap-2">
+            <span className="text-3xl font-extrabold text-[#E87A24]">{formattedLocalPrice}</span>
+            <span className="text-sm font-semibold line-through text-slate-400">{formattedOriginalLocalPrice}</span>
+            <span className="text-xs font-normal text-slate-500">/mo</span>
           </div>
         ) : (
           <div className="mt-3 flex items-baseline gap-1">
