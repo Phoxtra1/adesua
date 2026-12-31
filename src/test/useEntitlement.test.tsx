@@ -22,31 +22,35 @@ vi.mock("@/lib/store", () => ({
 
 import { useEntitlement } from "@/hooks/useEntitlement";
 
-describe("Career Center uses the existing subscription entitlement", () => {
+describe("platform-wide subscription entitlement", () => {
   beforeEach(() => {
     mocks.activePlan = "none";
     mocks.subscriptionLoading = false;
     mocks.testMode = false;
   });
 
-  it("blocks Career Center when there is no active Pro subscription and Test Mode is off", () => {
+  it("blocks paid features when there is no active subscription and Test Mode is off", () => {
     const { result } = renderHook(() => useEntitlement());
 
     expect(result.current.ready).toBe(true);
     expect(result.current.hasAccess("pro")).toBe(false);
   });
 
-  it("allows Career Center when the existing subscription record is Pro", () => {
+  it("allows paid features when the existing subscription record meets the tier", () => {
     mocks.activePlan = "pro";
     const { result } = renderHook(() => useEntitlement());
 
     expect(result.current.hasAccess("pro")).toBe(true);
   });
 
-  it("unlocks Career Center through the existing platform Test Mode setting", () => {
+  it("immediately marks entitlement ready and unlocks every tier through platform Test Mode", () => {
     mocks.testMode = true;
+    mocks.subscriptionLoading = true;
     const { result } = renderHook(() => useEntitlement());
 
+    expect(result.current.ready).toBe(true);
+    expect(result.current.hasAccess("basic")).toBe(true);
+    expect(result.current.hasAccess("growth")).toBe(true);
     expect(result.current.hasAccess("pro")).toBe(true);
   });
 
