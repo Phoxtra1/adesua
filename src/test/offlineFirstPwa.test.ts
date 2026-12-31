@@ -146,8 +146,11 @@ describe("True Offline-First PWA & Synchronization Engine Test Suite", () => {
     // Update progress offline
     await useApp.getState().setProgress({ streak: 5, completedLessons: ["mth_101"] });
 
-    // Record assessment offline
-    await useApp.getState().recordAssessment("Mathematics", 8, 10, { q1: "A", q2: "C" });
+    // Record assessment offline. The answers must be queued, but the
+    // caller must not treat the assessment as completed until it is saved online.
+    await expect(
+      useApp.getState().recordAssessment("Mathematics", 8, 10, { q1: "A", q2: "C" })
+    ).rejects.toThrow("queued on this device");
 
     const queue = getOfflineQueue();
     expect(queue.some((q) => q.type === "user_progress")).toBe(true);
