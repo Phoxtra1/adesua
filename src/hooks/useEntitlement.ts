@@ -16,7 +16,9 @@ export type Tier = "free" | "basic" | "growth" | "pro";
 export function useEntitlement() {
   const { activePlan, loading: subscriptionLoading, renewsAt } = useLiveSubscription();
   const testMode = useApp((state) => state.settings.testMode);
-  const ready = !subscriptionLoading;
+  // The platform-wide Test Mode override is authoritative immediately; paid-tier
+  // gates must not wait for an unrelated subscription request while it is on.
+  const ready = testMode || !subscriptionLoading;
 
   const hasAccess = useCallback(
     (need: Tier) =>
