@@ -545,7 +545,7 @@ async function fetchCommonsCareerVisuals(term: string, title: string): Promise<C
     const pages = Array.isArray(payload.query?.pages) ? payload.query.pages : [];
     const careerWords = careerName.toLowerCase().split(/\W+/).filter((word) => word.length > 2);
     return pages
-      .map((page) => {
+      .map((page): CareerVisual | null => {
         const info = page.imageinfo?.[0];
         if (!info || !/^image\/(?:jpeg|png|webp)$/i.test(info.mime || "")) return null;
         const imageUrl = safeWikimediaImageUrl(info.thumburl || info.url);
