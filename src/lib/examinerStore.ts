@@ -1080,9 +1080,14 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     const orgs = get().organizations;
     const orgIdx = orgs.findIndex((o) => o.id === orgId);
 
-    const nowIso = new Date().toISOString();
-    const endDate = new Date();
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const endDate = new Date(now.getTime());
+    const targetDay = endDate.getDate();
+    endDate.setDate(1);
     endDate.setMonth(endDate.getMonth() + durationMonths);
+    const lastDayOfTargetMonth = new Date(endDate.getFullYear(), endDate.getMonth() + 1, 0).getDate();
+    endDate.setDate(Math.min(targetDay, lastDayOfTargetMonth));
     const endIso = endDate.toISOString();
 
     if (orgIdx !== -1) {
