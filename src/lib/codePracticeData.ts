@@ -363,7 +363,7 @@ console.log("Doubled Values:", doubled);
         description: "Understand why TypeScript adds type annotations to JavaScript to eliminate runtime errors.",
         steps: {
           title: "TypeScript Overview",
-          learnText: "TypeScript (TS) is a typed superset of JavaScript that compiles (transpiles) down to plain JavaScript. By specifying static types at build-time, TypeScript catches common syntax and logic bugs before your software is deployed.",
+          learnText: "TypeScript (TS) is a typed superset of JavaScript that compiles (transpiles) down to plain JavaScript. By specifying static types at build-time, TypeScript catches common syntax and logic bugs before your code is run or published.",
           codeExample: `// TypeScript Static Typing
 const appTitle: string = "Adesua Code Practice";
 const appVersion: number = 2.0;
@@ -516,7 +516,7 @@ console.log("First Item:", getFirstItem(names));
           understandText: "- `public class Main`: Defines the entry class container.\n- `public static void main(String[] args)`: Program entry point.\n- Every Java statement must terminate with a semicolon `;`.",
           starterCode: `public class Main {
     public static void main(String[] args) {
-        System.out.println("Adesua Java Masterclass");
+        System.out.println("Adesua Java Code Practice");
         System.out.println("Enterprise Grade Execution");
     }
 }
