@@ -167,7 +167,7 @@ export default function CodePracticePage() {
   };
 
   // Enforce Access Control check
-  if (planReady && !hasAccess("basic")) {
+  if (planReady && !hasAccess("pro")) {
     return (
       <UserLayout activeKey="code-practice">
         <div className="flex flex-col items-center justify-center min-h-[60vh] p-6 text-center max-w-md mx-auto space-y-4">
@@ -175,17 +175,17 @@ export default function CodePracticePage() {
             <Lock className="h-8 w-8" />
           </div>
           <h1 className="text-2xl font-bold font-serif text-slate-900">
-            ICT MasterClass — Software Engineering
+            Code Practice
           </h1>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            The Software Engineering & Code Knowledge Base is an exclusive feature included in the{" "}
-            <strong className="text-[#5B3E96]">Basic Plan</strong>. Upgrade your subscription to access in-depth theoretical concepts, architecture patterns, and practical guides across all programming languages.
+            Code Practice is a Pro feature with guided programming lessons, practical coding exercises and a hands-on workspace across supported languages. Upgrade to the{" "}
+            <strong className="text-[#5B3E96]">Pro Plan</strong> to unlock the full Code Practice experience.
           </p>
           <Button
             className="action-bg w-full font-bold text-sm py-5 shadow-sm"
             onClick={() => navigate("/dashboard/subscription")}
           >
-            Upgrade to Basic Plan
+            Upgrade to Pro Plan
           </Button>
         </div>
       </UserLayout>
