@@ -203,10 +203,51 @@ describe("CareerCenter component", () => {
     expect(screen.getByText("No source links were included in this response.")).toBeInTheDocument();
   });
 
-  it("does not spend AI credits when the learner session is absent", async () => {
-    vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({ data: { session: null }, error: null });
-    render(<MemoryRouter><CareerCenter /></MemoryRouter>);
-    fireEvent.change(screen.getByLabelText("Search a career"), { target: { value: "Medicine" } });
+  it("refreshes an expiring Adesua session token before invoking career-search", async () => {
+    vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
+      data: {
+        session: {
+          access_token: "stale-token",
+          expires_at: Math.floor(Date.now() / 1000) - 10,
+        },
+      },
+      error: null,
+    } as any);
+    vi.mocked(supabase.auth.refreshSession).mockResolvedValueOnce({
+      data: { session: { access_token: "fresh-token" } },
+      error: null,
+    } as any);
+    vi.mocked(supabase.functions.invoke).mockResolvedValueOnce({
+      data: {
+        result: {
+          title: "Civil Engineering",
+          overview: "Build safe public infrastructure.",
+          roles: ["Structural Engineer"],
+          benefits: ["Tangible impact"],
+          duration: "4 years",
+          income: "Unavailable",
+          education: ["BSc Civil Engineering"],
+          jurisdiction: ["Ghana Institution of Engineering"],
+          institutions: [],
+          scholarships: [],
+          training: [],
+          risks: ["Site safety"],
+          ethics: ["Public safety first"],
+        },
+        sources: [],
+      },
+      error: null,
+    } as any);
+
+    render(
+      <MemoryRouter>
+        <CareerCenter />
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByLabelText("Search a career"), {
+      target: { value: "Civil Engineering" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Search career" }));
     await waitFor(() => expect(screen.getByText("Your Adesua session has expired. Please sign in again.")).toBeInTheDocument());
     expect(supabase.functions.invoke).not.toHaveBeenCalled();
