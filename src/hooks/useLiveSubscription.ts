@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { appwrite, Query } from "@/lib/appwrite";
+import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/store";
 
 export interface LiveSubscription {
@@ -11,106 +11,92 @@ export interface LiveSubscription {
 }
 
 /**
- * The single source of truth for what a learner has actually paid for.
- * Reads the `subscriptions` row live (realtime) instead of trusting any
- * locally cached or optimistic plan value.
- */
-export function setSimulatedPlan(plan: "none" | "free" | "basic" | "growth" | "pro") {
-  const normalized = plan === "free" ? "none" : plan;
-  try {
-    localStorage.setItem("adesua_simulated_plan", normalized);
-    window.dispatchEvent(new Event("adesua_plan_changed"));
-  } catch {}
-}
-
-export function getSimulatedPlan(): "none" | "basic" | "growth" | "pro" {
-  try {
-    const stored = localStorage.getItem("adesua_simulated_plan");
-    if (stored === "basic" || stored === "growth" || stored === "pro" || stored === "none") {
-      return stored;
-    }
-  } catch {}
-  return "none";
-}
-
-/**
- * The single source of truth for what a learner has actually paid for.
- * Reads the `subscriptions` row live (realtime) with fallback to local test simulation mode.
+ * The authenticated Supabase subscription row is the source of truth.
+ * Local browser values must never grant a paid tier.
  */
 export function useLiveSubscription() {
-  const userId = useApp((s) => s.currentUserId);
-  const [sub, setSub] = useState<LiveSubscription | null>(null);
+  const userId = useApp((state) => state.currentUserId);
+  const [subscription, setSubscription] = useState<LiveSubscription | null>(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     if (!userId) {
-      setSub(null);
+      setSubscription(null);
       setLoading(false);
       return;
     }
-    try {
-      const appwriteRes = await appwrite.listDocuments("subscriptions", [
-        Query.equal("user_id", userId),
-        Query.orderDesc("$createdAt")
-      ]);
-      const doc = appwriteRes.documents[0];
-      if (doc) {
-        setSub({
-          plan: doc.plan || "none",
-          status: doc.status || "active",
-          provider: doc.provider || null,
-          period_start: doc.period_start || doc.created_at || null,
-          period_end: doc.period_end || null,
-        });
-        setLoading(false);
-        return;
-      }
-    } catch {}
 
-    setSub(null);
-    setLoading(false);  }, [userId]);
+    setLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from("subscriptions")
+        .select("plan,status,provider,period_start,period_end,updated_at")
+        .eq("user_id", userId)
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (error) throw error;
+      setSubscription(data ? {
+        plan: data.plan || "none",
+        status: data.status || "inactive",
+        provider: data.provider || null,
+        period_start: data.period_start || null,
+        period_end: data.period_end || null,
+      } : null);
+    } catch (error) {
+      // Fail closed: a network or permission error must never imply a paid plan.
+      console.error("Subscription verification failed:", error);
+      setSubscription(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [userId]);
 
   useEffect(() => {
-    const handlePlanChange = () => {
-      void load();
+    void load();
+
+    const handlePlanChange = () => void load();
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") void load();
     };
     window.addEventListener("adesua_plan_changed", handlePlanChange);
+    document.addEventListener("visibilitychange", handleVisibility);
 
-    void load();
-    if (!userId) return () => window.removeEventListener("adesua_plan_changed", handlePlanChange);
-
-    const unsubscribe = appwrite.client.subscribe(
-      [
-        `databases.${appwrite.databaseId}.collections.subscriptions.documents`,
-        `databases.${appwrite.databaseId}.collections.payments.documents`
-      ],
-      (response) => {
-        void load();
-      }
-    );
+    const channel = userId
+      ? supabase
+          .channel(`subscriptions-${userId}`)
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
+              table: "subscriptions",
+              filter: `user_id=eq.${userId}`,
+            },
+            () => void load(),
+          )
+          .subscribe()
+      : null;
 
     return () => {
       window.removeEventListener("adesua_plan_changed", handlePlanChange);
-      unsubscribe();
+      document.removeEventListener("visibilitychange", handleVisibility);
+      if (channel) void supabase.removeChannel(channel);
     };
   }, [load, userId]);
 
   const active =
-    !!sub &&
-    sub.status === "active" &&
-    sub.plan !== "none" &&
-    (!sub.period_end || new Date(sub.period_end).getTime() > Date.now());
-
-  // Priority: if an active database subscription exists, use it. Otherwise use simulated test plan.
-  const resolvedPlan: "none" | "basic" | "growth" | "pro" = active ? sub!.plan : getSimulatedPlan();
+    !!subscription &&
+    subscription.status === "active" &&
+    subscription.plan !== "none" &&
+    (!subscription.period_end || new Date(subscription.period_end).getTime() > Date.now());
 
   return {
-    subscription: sub,
-    activePlan: resolvedPlan,
-    renewsAt: active ? sub!.period_end : null,
+    subscription,
+    activePlan: active ? subscription!.plan : "none" as const,
+    renewsAt: active ? subscription!.period_end : null,
     loading,
     reload: load,
-    setPlan: setSimulatedPlan,
   };
 }
-
