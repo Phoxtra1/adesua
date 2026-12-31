@@ -27,22 +27,16 @@ jobs:
         with:
           node-version: 22
 
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
-
       - name: Install locked dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Build the optional canvas native binding used by jsdom
-        run: bun pm trust canvas
+        run: npm ci
 
       - name: Type-check application and tooling
-        run: bunx tsc -b --pretty false
+        run: npm exec -- tsc -b --pretty false
 
       - name: Run unit tests
         if: always()
-        run: bun run test
+        run: npm run test
 
       - name: Build production application
         if: always()
-        run: bun run build
+        run: npm run build
