@@ -3,6 +3,8 @@ import { appwrite, account, databases, Query, ID } from "@/lib/appwrite";
 import { resetPinWithRecoveryCodeServer, appwriteUpsertDocument, appwriteDeleteDocument } from "./appwriteServer";
 import { callAdminFn } from "./edgeFn";
 import { supabase } from "@/integrations/supabase/client";
+import { legacySupabase } from "@/integrations/supabase/legacyClient";
+import { cloudWrite } from "@/lib/cloudDocuments";
 import { cloudAccountRequest } from "./cloudAuth";
 
 export { callAdminFn };
@@ -79,10 +81,6 @@ function mergeByDocId<T extends { id: string }>(...sources: (T[] | undefined | n
     }
   }
   return Array.from(map.values());
-}
-
-async function callAdminPublish(entity: string, operation: string, payload: any) {
-  await callAdminFn("admin-publish", { entity, operation, payload });
 }
 
 /* --------------------------------------------------------------------------
@@ -365,30 +363,6 @@ export function getOrCreateDeviceId(): string {
   } catch {
     return "dev_primary";
   }
-}
-
-const TEST_MODE_KEY = "adesua-test-mode";
-function readTestModeRaw(): string | null {
-  try {
-    return localStorage.getItem(TEST_MODE_KEY);
-  } catch (e) {
-    return null;
-  }
-}
-function readTestMode(): boolean {
-  try {
-    const raw = localStorage.getItem(TEST_MODE_KEY);
-    if (raw !== null) return JSON.parse(raw) === true;
-  } catch (e) { /* ignore */ }
-  return false;
-}
-function writeTestMode(v: boolean) {
-  try {
-    localStorage.setItem(TEST_MODE_KEY, JSON.stringify(v));
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("adesua_test_mode_updated", { detail: v }));
-    }
-  } catch (e) { /* ignore */ }
 }
 
 const DELETED_IDS_KEY = "adesua_deleted_ids_v1";
@@ -1306,7 +1280,7 @@ export const useApp = create<State>()((set, get) => ({
   settings: {
     platformName: "Adesua",
     supportEmail: "support@amineva.com",
-    testMode: readTestMode(),
+    testMode: false,
     dipaEnabled: true,
     paymentsEnabled: false,
     pwaPrompt: true,
@@ -1400,13 +1374,13 @@ export const useApp = create<State>()((set, get) => ({
 
         const refreshSettingsRevision = settingsRevision;
         const [
-          appwriteSettingsRes,
+          legacySettingsRes,
           appwriteBooksRes,
           appwriteInstsRes,
           appwriteAnnsRes,
           appwriteProfilesRes,
         ] = await Promise.all([
-          appwrite.listDocuments("platform_settings", [Query.limit(1)]).catch((error) => ({ documents: [], error })),
+          legacySupabase.from("platform_settings").select("*").maybeSingle().then(({ data, error }) => ({ data, error })).catch((error) => ({ data: null, error })),
           appwrite.listDocuments("books", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
           appwrite.listDocuments("institutions", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
           appwrite.listDocuments("announcements", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
@@ -1418,7 +1392,7 @@ export const useApp = create<State>()((set, get) => ({
         const booksReadResult = appwriteBooksRes;
 
         const prefs = readPrefs();
-        const s = (appwriteSettingsRes?.documents?.[0] as any) ?? null;
+        const s = (legacySettingsRes?.data as any) ?? null;
         const prev = get();
 
         const apDocsMapped = <T extends { id: string }>(
@@ -1452,15 +1426,9 @@ export const useApp = create<State>()((set, get) => ({
 
         const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement).filter((item) => item?.id && !deletedIds.has(item.id));
 
-        const localTestModeRaw = readTestModeRaw();
         const allowRemoteSettings = refreshSettingsRevision === settingsRevision && Boolean(s);
-        let resolvedTestMode = prev.settings.testMode;
-        if (allowRemoteSettings && s?.test_mode !== undefined && s?.test_mode !== null) {
-          resolvedTestMode = !!s.test_mode;
-        } else if (localTestModeRaw !== null) {
-          resolvedTestMode = JSON.parse(localTestModeRaw) === true;
-        }
-        writeTestMode(resolvedTestMode);
+        // Test Mode is fail-closed and comes only from the legacy Supabase row.
+        const resolvedTestMode = allowRemoteSettings && s?.test_mode != null ? !!s.test_mode : false;
 
         set({
           settings: stable({
@@ -2598,7 +2566,6 @@ export const useApp = create<State>()((set, get) => ({
     if (patch.platformName !== undefined) remote.platform_name = patch.platformName;
     if (patch.supportEmail !== undefined) remote.support_email = patch.supportEmail;
     if (patch.testMode !== undefined) {
-      writeTestMode(patch.testMode);
       remote.test_mode = patch.testMode;
     }
     if (patch.dipaEnabled !== undefined) remote.dipa_enabled = patch.dipaEnabled;
@@ -2611,9 +2578,14 @@ export const useApp = create<State>()((set, get) => ({
 
     if (Object.keys(remote).length && import.meta.env.MODE !== "test") {
       try {
-        // Route through admin-publish so both private admin link sessions
-        // (x-admin-session) and Supabase Auth admin sessions succeed.
-        await callAdminPublish("platform_settings", "update", remote);
+        // Platform settings are owned by the legacy Supabase project.
+        const { data: settingsRow, error: lookupError } = await legacySupabase
+          .from("platform_settings")
+          .select("id")
+          .maybeSingle();
+        if (lookupError) throw lookupError;
+        if (!settingsRow) throw new Error("Platform settings record not found in the legacy Supabase backend.");
+        await cloudWrite("platform_settings", String(settingsRow.id), remote);
       } catch (err) {
         // Restore only the explicitly attempted fields; never let a refresh race it.
         settingsRevision += 1;
@@ -2622,7 +2594,6 @@ export const useApp = create<State>()((set, get) => ({
         if (patch.supportEmail !== undefined) rollback.supportEmail = prevSettings.supportEmail;
         if (patch.testMode !== undefined) {
           rollback.testMode = prevSettings.testMode;
-          writeTestMode(prevSettings.testMode);
         }
         if (patch.dipaEnabled !== undefined) rollback.dipaEnabled = prevSettings.dipaEnabled;
         if (patch.paymentsEnabled !== undefined) rollback.paymentsEnabled = prevSettings.paymentsEnabled;
