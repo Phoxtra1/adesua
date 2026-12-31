@@ -1,7 +1,6 @@
 import React, { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useExaminer, useOrgExaminations, useOrgMarkingItems, useOrgScripts } from "@/lib/examinerStore";
-import { isPlatformTestMode } from "@/lib/examinerStore";
 import { ExaminerLayout } from "@/components/examiner/ExaminerLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -82,7 +81,6 @@ export default function MarkingEngine() {
   );
   const [comments, setComments] = useState<string>(activeItem?.examinerComments || "");
   const [claimError, setClaimError] = useState<string | null>(null);
-  const testMode = isPlatformTestMode();
 
   // Real Pen-Style Interactive Overlay Marking State
   const [activeTool, setActiveTool] = useState<
