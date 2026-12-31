@@ -68,10 +68,17 @@ describe("Pro plan route gate", () => {
     expect(screen.getByText("Subscription checkout")).toBeInTheDocument();
   });
 
-  it("supports a Basic-plan gate for ICT MasterClass", () => {
-    mocks.hasAccess.mockImplementation((need: string) => need === "basic");
+  it("shows the Basic upgrade gate to learners without Basic access", () => {
+    mocks.hasAccess.mockImplementation((need: string) => need === "free");
     renderGate("basic", "ICT MasterClass");
     expect(screen.getByRole("heading", { name: "ICT MasterClass is part of Basic" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Upgrade to Basic Plan" })).toBeInTheDocument();
+    expect(screen.queryByText("Premium ICT MasterClass content")).not.toBeInTheDocument();
+  });
+
+  it("grants ICT MasterClass to Basic subscribers", () => {
+    mocks.hasAccess.mockImplementation((need: string) => need === "basic");
+    renderGate("basic", "ICT MasterClass");
     expect(screen.getByText("Premium ICT MasterClass content")).toBeInTheDocument();
   });
 
