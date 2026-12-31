@@ -10,13 +10,11 @@ import { toast } from "sonner";
 
 import { getDipaLedger } from "@/services/dipaQuotaService";
 import { useDashboardTheme } from "@/hooks/useDashboardTheme";
-import { useLiveTestMode } from "@/hooks/useLiveTestMode";
 
 export default function AdminSettings() {
   const settings = useApp((s) => s.settings);
   const setSettings = useApp((s) => s.setSettings);
   const generalAuditLogs = useApp((s) => s.audit || []);
-  const { testMode: primaryTestMode, loading: testModeLoading } = useLiveTestMode();
 
   const [platformName, setPlatformName] = useState(settings.platformName || "Adesua");
   const [supportEmail, setSupportEmail] = useState(settings.supportEmail || "support@amineva.com");
@@ -124,8 +122,8 @@ export default function AdminSettings() {
                 </div>
                 <Switch
                   aria-label="Test Mode"
-                  disabled={changingToggle === "testMode" || testModeLoading}
-                  checked={primaryTestMode}
+                  disabled={changingToggle === "testMode"}
+                  checked={settings.testMode}
                   onCheckedChange={(v) =>
                     handleToggle(
                       "testMode",

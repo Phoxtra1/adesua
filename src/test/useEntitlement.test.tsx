@@ -4,8 +4,6 @@ import { renderHook } from "@testing-library/react";
 const mocks = vi.hoisted(() => ({
   activePlan: "none" as "none" | "basic" | "growth" | "pro",
   subscriptionLoading: false,
-  testMode: false,
-  testModeLoading: false,
 }));
 
 vi.mock("@/hooks/useLiveSubscription", () => ({
@@ -16,42 +14,30 @@ vi.mock("@/hooks/useLiveSubscription", () => ({
   }),
 }));
 
-vi.mock("@/hooks/useLiveTestMode", () => ({
-  useLiveTestMode: () => ({
-    testMode: mocks.testMode,
-    loading: mocks.testModeLoading,
-  }),
-}));
-
 import { useEntitlement } from "@/hooks/useEntitlement";
 
-describe("subscription gates use verified primary Test Mode", () => {
+describe("Career Center uses the existing subscription entitlement", () => {
   beforeEach(() => {
     mocks.activePlan = "none";
     mocks.subscriptionLoading = false;
-    mocks.testMode = false;
-    mocks.testModeLoading = false;
   });
 
-  it("blocks Career Center when Test Mode is off and no active Pro plan exists", () => {
+  it("blocks Career Center when there is no active Pro subscription", () => {
     const { result } = renderHook(() => useEntitlement());
 
     expect(result.current.ready).toBe(true);
-    expect(result.current.testMode).toBe(false);
     expect(result.current.hasAccess("pro")).toBe(false);
   });
 
-  it("bypasses all paid tiers only when the verified primary Test Mode flag is on", () => {
-    mocks.testMode = true;
+  it("allows Career Center when the existing subscription record is Pro", () => {
+    mocks.activePlan = "pro";
     const { result } = renderHook(() => useEntitlement());
 
-    expect(result.current.hasAccess("basic")).toBe(true);
-    expect(result.current.hasAccess("growth")).toBe(true);
     expect(result.current.hasAccess("pro")).toBe(true);
   });
 
-  it("does not unlock paid features while the primary Test Mode flag is being verified", () => {
-    mocks.testModeLoading = true;
+  it("waits for subscription verification before granting access", () => {
+    mocks.subscriptionLoading = true;
     const { result } = renderHook(() => useEntitlement());
 
     expect(result.current.ready).toBe(false);
