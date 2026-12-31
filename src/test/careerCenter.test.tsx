@@ -69,7 +69,7 @@ describe("CareerCenter component", () => {
     vi.mocked(supabase.functions.invoke).mockReset();
   });
 
-  it("invokes career-search on primary supabase, collapses sidebar, and renders zero asterisks", async () => {
+  it("invokes the dedicated Dipa career-search function on primary Supabase with the learner session", async () => {
     vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
       data: { session: { access_token: "test-token" } },
       error: null,
@@ -143,7 +143,7 @@ describe("CareerCenter component", () => {
       "career-search",
       expect.objectContaining({
         body: expect.objectContaining({
-          query: "Software Engineering",
+          query: "I want to build backends, manage databases and run my own cloud-based business",
           user_level: "SHS",
           messages: [{ role: "user", content: "I want to build backends, manage databases and run my own cloud-based business" }],
         }),
@@ -152,7 +152,6 @@ describe("CareerCenter component", () => {
         },
       })
     );
-    expect(supabase.functions.invoke).not.toHaveBeenCalled();
 
     expect(container.textContent).not.toContain("*");
     expect(screen.getByText("KNUST")).toBeInTheDocument();
@@ -160,7 +159,7 @@ describe("CareerCenter component", () => {
     expect(screen.getByText("Protect user privacy")).toBeInTheDocument();
   });
 
-  it("handles empty sources array gracefully when ungrounded fallback responds", async () => {
+  it("handles empty further-reading links gracefully", async () => {
     vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
       data: { session: { access_token: "test-token" } },
       error: null,
@@ -250,50 +249,70 @@ describe("CareerCenter component", () => {
       target: { value: "Civil Engineering" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Search career" }));
+    await waitFor(() => expect(screen.getByText("Your Adesua session has expired. Please sign in again.")).toBeInTheDocument());
+    expect(supabase.functions.invoke).not.toHaveBeenCalled();
+  });
 
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "Civil Engineering" })).toBeInTheDocument();
-    });
+  it("refreshes an expiring Adesua session token before invoking career-search", async () => {
+    vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
+      data: {
+        session: {
+          access_token: "stale-token",
+          expires_at: Math.floor(Date.now() / 1000) - 10,
+        },
+      },
+      error: null,
+    } as any);
+    vi.mocked(supabase.auth.refreshSession).mockResolvedValueOnce({
+      data: { session: { access_token: "fresh-token" } },
+      error: null,
+    } as any);
+    vi.mocked(supabase.functions.invoke).mockResolvedValueOnce({
+      data: {
+        result: {
+          title: "Civil Engineering",
+          overview: "Build safe public infrastructure.",
+          roles: ["Structural Engineer"],
+          benefits: ["Tangible impact"],
+          duration: "4 years",
+          income: "Unavailable",
+          education: ["BSc Civil Engineering"],
+          jurisdiction: ["Ghana Institution of Engineering"],
+          institutions: [],
+          scholarships: [],
+          training: [],
+          risks: ["Site safety"],
+          ethics: ["Public safety first"],
+        },
+        sources: [],
+      },
+      error: null,
+    } as any);
+
+    render(<MemoryRouter><CareerCenter /></MemoryRouter>);
+    fireEvent.change(screen.getByLabelText("Search a career"), { target: { value: "Civil Engineering" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search career" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Civil Engineering" })).toBeInTheDocument());
     expect(supabase.auth.refreshSession).toHaveBeenCalledTimes(1);
     expect(supabase.functions.invoke).toHaveBeenCalledWith(
       "career-search",
       expect.objectContaining({
         body: expect.objectContaining({ query: "Civil Engineering" }),
-        headers: {
-          Authorization: "Bearer fresh-token",
-        },
+        headers: { Authorization: "Bearer fresh-token" },
       })
     );
   });
 
-  it("shows a Dipa-branded message without leaking internal backend names when unavailable", async () => {
-    vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
-      data: { session: { access_token: "valid-token" } },
-      error: null,
-    } as any);
-    vi.mocked(supabase.functions.invoke).mockResolvedValueOnce({
-      data: {
-        error: "Dipa Career Intelligence is temporarily unavailable. Please try again shortly.",
-      },
-      error: null,
-    } as any);
-
-    const { container } = render(
-      <MemoryRouter>
-        <CareerCenter />
-      </MemoryRouter>
-    );
-
-    fireEvent.change(screen.getByLabelText("Search a career"), {
-      target: { value: "Architect" },
-    });
+  it("shows the Dipa error without leaking internal provider names and permits a manual retry", async () => {
+    vi.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: { access_token: "test-token" } }, error: null } as any);
+    vi.mocked(supabase.functions.invoke).mockResolvedValueOnce({ data: null, error: { message: "Request failed", context: { json: async () => ({ error: "Dipa is momentarily busy. Please try your search again in a few seconds." }) } } } as any);
+    const { container } = render(<MemoryRouter><CareerCenter /></MemoryRouter>);
+    fireEvent.change(screen.getByLabelText("Search a career"), { target: { value: "Medicine" } });
     fireEvent.click(screen.getByRole("button", { name: "Search career" }));
-
-    await waitFor(() => {
-      expect(
-        screen.getByText(/Dipa Career Intelligence is temporarily unavailable/i)
-      ).toBeInTheDocument();
-    });
+    await waitFor(() => expect(screen.getByText("Dipa is momentarily busy. Please try your search again in a few seconds.")).toBeInTheDocument());
+    expect(supabase.functions.invoke).toHaveBeenCalledTimes(1);
     expect(container.textContent).not.toMatch(/gemini|supabase|lovable/i);
+    expect(screen.getByLabelText("Search a career")).toHaveValue("Medicine");
+    expect(screen.getByRole("button", { name: "Search career" })).toBeEnabled();
   });
 });
