@@ -2634,6 +2634,9 @@ export const useApp = create<State>()((set, get) => ({
           message || "Settings could not be saved. Please reconnect and try again.",
         );
       }
+      // Invalidate refreshes that began while this write was in flight. They
+      // may have read the previous Test Mode value before cloudWrite completed.
+      settingsRevision += 1;
     }
     if (typeof window !== "undefined" && Object.keys(remote).length) {
       window.dispatchEvent(new Event("adesua_platform_settings_changed"));
