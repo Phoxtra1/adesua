@@ -568,8 +568,10 @@ async function fetchCommonsCareerVisuals(term: string, title: string): Promise<C
       .filter((visual): visual is CareerVisual => visual !== null)
       .sort((a, b) => {
         const score = (visual: CareerVisual) => {
-          const haystack = `${visual.caption} ${visual.attribution || ""}`.toLowerCase();
-          return careerWords.reduce((total, word) => total + (haystack.includes(word) ? 1 : 0), 0);
+          // Exclude the career name prefixed to each caption so relevance is
+          // measured against the actual Wikimedia file title, not our label.
+          const fileTitle = visual.caption.split(":").slice(1).join(":").toLowerCase();
+          return careerWords.reduce((total, word) => total + (fileTitle.includes(word) ? 1 : 0), 0);
         };
         return score(b) - score(a);
       })
