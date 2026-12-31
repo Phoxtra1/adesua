@@ -5,7 +5,6 @@ const mocks = vi.hoisted(() => ({
   activePlan: "none" as "none" | "basic" | "growth" | "pro",
   subscriptionLoading: false,
   testMode: false,
-  testModeLoading: false,
 }));
 
 vi.mock("@/hooks/useLiveSubscription", () => ({
@@ -16,21 +15,18 @@ vi.mock("@/hooks/useLiveSubscription", () => ({
   }),
 }));
 
-vi.mock("@/hooks/useLiveTestMode", () => ({
-  useLiveTestMode: () => ({
-    testMode: mocks.testMode,
-    loading: mocks.testModeLoading,
-  }),
+vi.mock("@/lib/store", () => ({
+  useApp: (selector: (state: { settings: { testMode: boolean } }) => unknown) =>
+    selector({ settings: { testMode: mocks.testMode } }),
 }));
 
 import { useEntitlement } from "@/hooks/useEntitlement";
 
-describe("subscription gates use verified primary Test Mode", () => {
+describe("Career Center uses the existing subscription entitlement and platform Test Mode", () => {
   beforeEach(() => {
     mocks.activePlan = "none";
     mocks.subscriptionLoading = false;
     mocks.testMode = false;
-    mocks.testModeLoading = false;
   });
 
   it("blocks Career Center when Test Mode is off and no active Pro plan exists", () => {
@@ -50,11 +46,4 @@ describe("subscription gates use verified primary Test Mode", () => {
     expect(result.current.hasAccess("pro")).toBe(true);
   });
 
-  it("does not unlock paid features while the primary Test Mode flag is being verified", () => {
-    mocks.testModeLoading = true;
-    const { result } = renderHook(() => useEntitlement());
-
-    expect(result.current.ready).toBe(false);
-    expect(result.current.hasAccess("pro")).toBe(false);
-  });
 });
