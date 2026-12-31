@@ -98,7 +98,7 @@ print("Enrolled:", is_enrolled)`,
           understandText: "- Use clear, descriptive variable names in snake_case (e.g. `user_score`).\n- Variables can be reassigned to new values at any time.\n- Combine strings using `+` or format them cleanly using f-strings `f\"Name: {student_name}\"`.",
           starterCode: `# Adesua Student Profile Variables
 learner_name = "Kwame"
-course_title = "Python Masterclass"
+course_title = "Python Code Practice"
 completed_lessons = 5
 
 print("Learner:", learner_name)
@@ -716,7 +716,7 @@ int main() {
 #include <string>
 
 int main() {
-    std::string course = "C++ Masterclass";
+    std::string course = "C++ Code Practice";
     int lessons = 4;
 
     std::cout << "Course: " << course << std::endl;
@@ -1015,8 +1015,8 @@ class Program {
 </body>
 </html>
 `,
-          challengeInstruction: "Add an <h2> element below the heading that says 'HTML & CSS Masterclass'.",
-          challengeHint: "Add <h2>HTML & CSS Masterclass</h2>",
+          challengeInstruction: "Add an <h2> element below the heading that says 'HTML & CSS Code Practice'.",
+          challengeHint: "Add <h2>HTML & CSS Code Practice</h2>",
           expectedOutput: "Adesua Code Practice",
           validationRegex: "Adesua Code Practice",
         },
@@ -1369,14 +1369,14 @@ echo "<p>Powered by Amineva Global</p>";
 ?>`,
           understandText: "- `<?php` opens a PHP script block and `?>` closes it.\n- `echo` outputs strings or HTML markup to the browser.\n- Every PHP statement ends with a semicolon `;`.",
           starterCode: `<?php
-echo "<h2>Adesua PHP Masterclass</h2>";
+echo "<h2>Adesua PHP Code Practice</h2>";
 echo "<p>Dynamic server processing.</p>";
 ?>
 `,
           challengeInstruction: "Add an echo statement printing: '<p>Powered by Amineva Global</p>'.",
           challengeHint: "echo \"<p>Powered by Amineva Global</p>\";",
-          expectedOutput: "Adesua PHP Masterclass",
-          validationRegex: "Adesua PHP Masterclass",
+          expectedOutput: "Adesua PHP Code Practice",
+          validationRegex: "Adesua PHP Code Practice",
         },
       },
       {
@@ -1458,7 +1458,7 @@ if ($userRole === "admin") {
           codeExample: `<?php
 $student = [
     "name" => "Kofi Mensah",
-    "course" => "PHP Masterclass",
+    "course" => "PHP Code Practice",
     "status" => "Active"
 ];
 
@@ -1468,7 +1468,7 @@ foreach ($student as $k => $v) {
 ?>`,
           understandText: "- `['key' => 'value']` creates key-value associative arrays.\n- `foreach` loops automatically iterate through each key-value pair.",
           starterCode: `<?php
-$courses = ["PHP Masterclass", "JavaScript Essentials", "Python Foundations"];
+$courses = ["PHP Code Practice", "JavaScript Essentials", "Python Foundations"];
 
 foreach ($courses as $c) {
     echo "Course: " . $c . "<br>";
@@ -1476,7 +1476,7 @@ foreach ($courses as $c) {
 ?>
 `,
           challengeInstruction: "Add 'HTML & CSS Design' to the $courses array.",
-          challengeHint: "$courses = [\"PHP Masterclass\", \"JavaScript Essentials\", \"Python Foundations\", \"HTML & CSS Design\"];",
+          challengeHint: "$courses = [\"PHP Code Practice\", \"JavaScript Essentials\", \"Python Foundations\", \"HTML & CSS Design\"];",
           expectedOutput: "Course:",
           validationRegex: "Course:",
         },
