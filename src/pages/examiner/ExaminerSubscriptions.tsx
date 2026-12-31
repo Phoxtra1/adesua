@@ -250,6 +250,7 @@ export default function ExaminerSubscriptions() {
         </div>
 
         {!testMode && (
+          <>
         {/* Available Term Billing Plans */}
         <div className="grid gap-6 sm:grid-cols-2">
           {/* Term Standard */}
@@ -410,6 +411,7 @@ export default function ExaminerSubscriptions() {
             </Button>
           </div>
         </div>
+          </>
         )}
       </div>
 
