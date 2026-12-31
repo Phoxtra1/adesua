@@ -40,7 +40,7 @@ export const PLANS: PlanDef[] = [
     features: [
       "Everything in Basic",
       "Adesua Formula System & Interactive Solvers",
-      "Comprehensive career pathways",
+      "Career exploration foundations and pathway planning",
       "Dipa SI live study tutoring",
       "Capacity (8-stage challenge framework & problem-solving engine)",
     ],
