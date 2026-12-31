@@ -333,16 +333,6 @@ function writeEnabled(val: boolean) {
   } catch {}
 }
 
-export function isPlatformTestMode(): boolean {
-  try {
-    if (typeof localStorage !== "undefined") {
-      const raw = localStorage.getItem("adesua-test-mode");
-      if (raw !== null) return JSON.parse(raw) === true;
-    }
-  } catch {}
-  return false;
-}
-
 export function normalizeExaminerId(id: string): string {
   if (!id) return "";
   return id.replace(/[\s-]/g, "").toUpperCase();
@@ -894,20 +884,6 @@ export const useExaminer = create<ExaminerState>()((set, get) => ({
     if (subEnd && now >= subEnd) {
       if (org) org.subscriptionStatus = "expired";
       if (sub) sub.status = "expired";
-    }
-
-    if (!sub && isPlatformTestMode()) {
-      sub = {
-        id: `SUB-TEST-${user.organizationId}`,
-        organizationId: user.organizationId,
-        plan: "term_premium",
-        amountUsd: 0,
-        status: "active",
-        paymentRef: "TEST_MODE_BYPASS",
-        periodStart: new Date().toISOString(),
-        periodEnd: "2099-12-31T23:59:59Z",
-        createdAt: new Date().toISOString(),
-      };
     }
 
     set({ currentExaminer: user, currentOrganization: org, currentSubscription: sub });
