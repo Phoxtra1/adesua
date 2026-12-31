@@ -7,6 +7,15 @@ describe("Admin Settings Persistence on legacy Supabase", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
+    vi.spyOn(legacySupabase, "from").mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        maybeSingle: vi.fn().mockResolvedValue({ data: { id: "settings_main" }, error: null }),
+      }),
+    } as any);
+    vi.spyOn(legacySupabase.functions, "invoke").mockResolvedValue({
+      data: { ok: true },
+      error: null,
+    } as any);
     useApp.setState({
       settings: {
         ...useApp.getState().settings,
