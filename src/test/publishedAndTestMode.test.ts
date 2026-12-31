@@ -3,6 +3,7 @@ import { useApp } from "@/lib/store";
 import { appwrite } from "@/lib/appwrite";
 import { callAdminFn } from "@/lib/edgeFn";
 import { supabase } from "@/integrations/supabase/client";
+import { legacySupabase } from "@/integrations/supabase/legacyClient";
 import { setSimulatedPlan, getSimulatedPlan } from "@/hooks/useLiveSubscription";
 
 vi.mock("@/lib/edgeFn", () => ({
@@ -112,15 +113,15 @@ describe("Published Content Stability & Test Mode Tests", () => {
     expect(useApp.getState().books).toEqual(expect.arrayContaining([expect.objectContaining({ id: "restored-book", status: "published" })]));
   });
 
-  it("persists testMode setting when configured locally", async () => {
-    // Set testMode to true
-    await useApp.getState().setSettings({ testMode: true });
-    expect(useApp.getState().settings.testMode).toBe(true);
+  it("loads Test Mode from the legacy Supabase setting on refresh", async () => {
+    vi.spyOn(legacySupabase, "from").mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        maybeSingle: vi.fn().mockResolvedValue({ data: { id: true, test_mode: true }, error: null }),
+      }),
+    } as any);
 
-    // Refresh store
     await useApp.getState().refresh();
 
-    // Verify testMode remains true
     expect(useApp.getState().settings.testMode).toBe(true);
   });
 
@@ -261,23 +262,17 @@ describe("Published Content Stability & Test Mode Tests", () => {
     expect(useApp.getState().books.some((b) => b.id === "book-to-delete-101")).toBe(false);
   });
 
-  it("ensures remote test_mode=true overrides stale local false in PWA mode", async () => {
-    // Pre-populate stale local storage as false (e.g. initial PWA state)
-    localStorage.setItem("adesua-test-mode", "false");
+  it("fails closed when the legacy platform settings request fails", async () => {
+    vi.spyOn(legacySupabase, "from").mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        maybeSingle: vi.fn().mockResolvedValue({ data: null, error: new Error("offline") }),
+      }),
+    } as any);
 
-    // Mock appwrite platform_settings return test_mode = true
-    vi.spyOn(appwrite, "listDocuments").mockImplementation(async (collection: string) => {
-      if (collection === "platform_settings") {
-        return { documents: [{ test_mode: true }] } as any;
-      }
-      return { documents: [] } as any;
-    });
-
+    useApp.setState({ settings: { ...useApp.getState().settings, testMode: true } });
     await useApp.getState().refresh();
 
-    // Verify testMode resolves to true and writes back to localStorage
-    expect(useApp.getState().settings.testMode).toBe(true);
-    expect(localStorage.getItem("adesua-test-mode")).toBe("true");
+    expect(useApp.getState().settings.testMode).toBe(false);
   });
 
   it("verifies hasAccess grants full access when testMode is true", () => {
