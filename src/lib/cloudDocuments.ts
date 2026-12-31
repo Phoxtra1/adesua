@@ -125,7 +125,7 @@ export async function cloudGet(collection: string, id: string) {
 export async function cloudWrite(collection: string, id: string, data: Record<string, any>, create = false) {
   if (collection === 'books') throw new Error('Book publishing and editing remain on the Lovable backend. The independent app is connected to the legacy published catalogue in read-only mode.');
   const row = payload(data);
-  if (collection === 'platform_settings' && viaOwnerDevice()) {
+  if (collection === 'platform_settings') {
     await legacyOwnerRequest({ action: 'admin_write', collection, id, data: row, create });
     return { ...row, $id: id };
   }
