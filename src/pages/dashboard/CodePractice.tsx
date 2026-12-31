@@ -16,7 +16,6 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
-  Lock,
   Loader2,
   Compass,
   LayoutGrid,
@@ -185,13 +184,13 @@ export default function CodePracticePage() {
       <UserLayout activeKey="code-practice">
         <div className="flex flex-col items-center justify-center min-h-[60vh] p-6 text-center max-w-md mx-auto space-y-4">
           <div className="h-16 w-16 rounded-full bg-purple-100 text-[#5B3E96] flex items-center justify-center shadow-xs">
-            <Lock className="h-8 w-8" />
+            <Code2 className="h-8 w-8" />
           </div>
           <h1 className="text-2xl font-bold font-serif text-slate-900">
             Code Practice
           </h1>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Code Practice is a Growth feature with guided programming lessons, practical coding exercises and a hands-on workspace across supported languages. Upgrade to the{" "}
+            Learn to write, read, debug and run code through guided lessons and hands-on exercises. Choose a language, work through examples, practise in the coding workspace and see the output of your solutions. Upgrade to the{" "}
             <strong className="text-[#5B3E96]">Growth Plan</strong> to unlock the full Code Practice experience.
           </p>
           <Button
@@ -514,7 +513,7 @@ export default function CodePracticePage() {
                         Maintainability & Clean Architecture
                       </h4>
                       <p className="text-xs text-slate-600 leading-relaxed">
-                        Writing clean, predictable, and modular {currentTech.name} code ensures separation of concerns, testability, and deterministic state transitions across large engineering teams.
+                        Writing clean, predictable and modular {currentTech.name} code makes programs easier to understand, test and update as projects grow.
                       </p>
                     </div>
                   </div>
@@ -527,7 +526,7 @@ export default function CodePracticePage() {
                   <div className="flex items-center gap-2 text-slate-900 border-b pb-3">
                     <AlertTriangle className="h-5 w-5 text-amber-500" />
                     <h3 className="font-serif text-base font-bold">
-                      Engineering Best Practices & Critical Pitfalls
+                      Coding Best Practices & Common Mistakes
                     </h3>
                   </div>
 
