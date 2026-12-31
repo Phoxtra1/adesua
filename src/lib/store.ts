@@ -1369,7 +1369,7 @@ export const useApp = create<State>()((set, get) => ({
           appwriteAnnsRes,
           appwriteProfilesRes,
         ] = await Promise.all([
-          legacySupabase.from("platform_settings").select("*").maybeSingle().then(({ data, error }) => ({ data, error })).catch((error) => ({ data: null, error })),
+          Promise.resolve(legacySupabase.from("platform_settings").select("*").maybeSingle()).then(({ data, error }) => ({ data, error })).catch((error) => ({ data: null, error })),
           appwrite.listDocuments("books", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
           appwrite.listDocuments("institutions", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
           appwrite.listDocuments("announcements", [Query.orderDesc("$createdAt"), Query.limit(5000)]).catch((error) => ({ documents: [], error })),
