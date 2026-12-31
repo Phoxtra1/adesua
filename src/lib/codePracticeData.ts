@@ -352,7 +352,7 @@ console.log("Doubled Values:", doubled);
     name: "TypeScript",
     category: "programming",
     iconName: "FileCheck",
-    description: "Strongly typed superset of JavaScript designed for scalable, type-safe enterprise software.",
+    description: "A typed version of JavaScript that helps catch mistakes early and keep larger web projects organised.",
     color: "#3178C6",
     badge: "Enterprise Tech",
     lessons: [
@@ -654,7 +654,7 @@ public class Main {
     name: "C++",
     category: "programming",
     iconName: "Terminal",
-    description: "High-performance compiled language for systems engineering, game engines, and low-level speed.",
+    description: "A fast compiled language used for performance-focused programs, games and applications that work close to computer hardware.",
     color: "#00599C",
     badge: "High Performance",
     lessons: [
