@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { legacySupabase } from "@/integrations/supabase/legacyClient";
 import { useApp } from "@/lib/store";
@@ -25,11 +25,8 @@ export function useLiveSubscription() {
   const [subscription, setSubscription] = useState<LiveSubscription | null>(null);
   const [loading, setLoading] = useState(true);
   const [testModeLoading, setTestModeLoading] = useState(true);
-  const hasVerifiedTestMode = useRef(false);
-
-  // The paywall's Test Mode flag is mirrored into the primary project because
-  // that same database owns subscription entitlements. Poll every four seconds
-  // so all open learner sessions converge promptly even if Realtime is delayed.
+  // Test Mode remains stored in the existing legacy Supabase project. Poll
+  // that same source every four seconds so open learner sessions converge.
   const syncTestMode = useCallback(async () => {
     try {
       const { data, error } = await legacySupabase
@@ -40,10 +37,9 @@ export function useLiveSubscription() {
 
       if (error) throw error;
       if (typeof data?.test_mode !== "boolean") {
-        throw new Error("The primary platform Test Mode setting could not be verified.");
+        throw new Error("The legacy platform Test Mode setting could not be verified.");
       }
 
-      hasVerifiedTestMode.current = true;
       useApp.setState((state) =>
         state.settings.testMode === data.test_mode
           ? state
