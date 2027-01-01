@@ -360,9 +360,6 @@ export function AuthDialog({
                 </p>
               )}
 
-              <p className="text-[11px] text-muted-foreground">
-                Your Adesua ID (<span className="font-mono">AS-XXX-XXXX</span>) and Recovery ID (<span className="font-mono">RC-XXX-XXXX</span>) are generated only after you submit this form.
-              </p>
 
               {error && (
                 <div className="flex items-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive">
