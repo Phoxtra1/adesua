@@ -96,7 +96,7 @@ export async function searchCareerSources(
     return fetch("https://api.tavily.com/search", {
       method: "POST",
       headers,
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(8000),
       body: JSON.stringify({
         query,
         topic: "general",
@@ -226,7 +226,7 @@ export async function generateGeminiCareerResponse(
       "Content-Type": "application/json",
       "x-goog-api-key": apiKey,
     },
-    signal: AbortSignal.timeout(18000),
+    signal: AbortSignal.timeout(12000),
     body: JSON.stringify({
       systemInstruction: {
         parts: [{
@@ -286,7 +286,7 @@ export async function generateCareerResponse(
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
     },
-    signal: AbortSignal.timeout(28000),
+    signal: AbortSignal.timeout(22000),
     body: JSON.stringify({
       model,
       messages: [
@@ -414,7 +414,7 @@ export async function generateCloudflareCareerResponse(
           },
           { role: "user", content: prompt },
         ],
-        response_format: { type: "json_schema", json_schema: CAREER_RESPONSE_SCHEMA },
+        response_format: { type: "json_object" },
         max_tokens: 6000,
         temperature: 0.2,
       }),
