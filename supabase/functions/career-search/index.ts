@@ -2,39 +2,16 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { buildCareerVisualPrompts } from "./visualPrompts.ts";
 import { buildCareerPrompt } from "./careerPrompt.ts";
+import {
+  buildCareerResearchEvidence,
+  generateCareerResponse,
+  generateCloudflareCareerVisual,
+  searchCareerSources,
+  ProviderHttpError,
+} from "./providers.ts";
 
-const DEFAULT_MODEL = "gemini-3.8-flash";
-const FALLBACK_MODELS = [
-  "gemini-3.6-flash",
-  "gemini-flash-latest",
-  "gemini-3.5-flash-lite",
-];
-const IMAGE_MODELS = [
-  "gemini-3.1-flash-image",
-  "gemini-3.1-flash-lite-image",
-  "gemini-2.5-flash-image",
-];
-const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
-const TOTAL_TIME_BUDGET_MS = 52000;
-
-function buildModelQueue(primaryModel: string): string[] {
-  const seen = new Set<string>();
-  const queue: string[] = [];
-  for (const candidate of [primaryModel, ...FALLBACK_MODELS]) {
-    const trimmed = candidate.trim();
-    if (!trimmed || seen.has(trimmed)) continue;
-    seen.add(trimmed);
-    queue.push(trimmed);
-  }
-  return queue;
-}
-
-function modelEndpoint(model: string): string {
-  return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model
-  )}:generateContent`;
-}
-
+const DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b";
+const DEFAULT_CLOUDFLARE_IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
 const DIPA_SYSTEM_INSTRUCTION = [
   "You are Dipa, Adesua's own AI career intelligence guide.",
   "Never identify yourself as Gemini, Google, DeepMind, a large language model, or any third-party AI provider.",
@@ -110,120 +87,6 @@ function parseCareerJson(raw: string): Record<string, unknown> | null {
   }
 }
 
-function extractResponseText(data: Record<string, unknown> | null): string {
-  const candidates = data?.candidates;
-  if (!Array.isArray(candidates) || !candidates.length) return "";
-  const parts = (candidates[0] as { content?: { parts?: { text?: string }[] } })?.content?.parts;
-  if (!Array.isArray(parts)) return "";
-  return parts.map((part) => (typeof part?.text === "string" ? part.text : "")).join("");
-}
-
-function extractGroundedSources(data: Record<string, unknown> | null): { uri: string; title?: string }[] {
-  const candidates = data?.candidates;
-  if (!Array.isArray(candidates) || !candidates.length) return [];
-  const chunks = (
-    candidates[0] as { groundingMetadata?: { groundingChunks?: { web?: { uri?: string; title?: string } }[] } }
-  )?.groundingMetadata?.groundingChunks;
-  if (!Array.isArray(chunks)) return [];
-  const seen = new Set<string>();
-  const out: { uri: string; title?: string }[] = [];
-  for (const chunk of chunks) {
-    const uri = chunk?.web?.uri?.trim();
-    if (!uri || !uri.startsWith("https://") || seen.has(uri)) continue;
-    seen.add(uri);
-    const title = chunk?.web?.title ? scrubBrandMentions(stripAsterisks(chunk.web.title)) : undefined;
-    out.push({ uri, title });
-  }
-  return out;
-}
-
-function extractInlineImage(data: Record<string, unknown> | null): string | null {
-  const candidates = data?.candidates;
-  if (!Array.isArray(candidates)) return null;
-
-  for (const candidate of candidates as Array<{
-    content?: {
-      parts?: Array<{
-        inlineData?: { mimeType?: string; data?: string };
-        inline_data?: { mime_type?: string; data?: string };
-      }>;
-    };
-  }>) {
-    const parts = candidate?.content?.parts;
-    if (!Array.isArray(parts)) continue;
-    for (const part of parts) {
-      const mimeType = part?.inlineData?.mimeType || part?.inline_data?.mime_type;
-      const base64 = part?.inlineData?.data || part?.inline_data?.data;
-      if (
-        typeof mimeType === "string" &&
-        /^image\/(?:png|jpeg|jpg|webp)$/i.test(mimeType) &&
-        typeof base64 === "string" &&
-        base64.length > 100
-      ) {
-        return `data:${mimeType};base64,${base64}`;
-      }
-    }
-  }
-  return null;
-}
-
-async function generateCareerVisual(
-  prompt: string,
-  caption: string,
-  imageModels: string[],
-  headers: Record<string, string>,
-): Promise<{ dataUrl: string; caption: string } | null> {
-  for (const activeModel of imageModels) {
-    try {
-      const res = await fetch(modelEndpoint(activeModel), {
-        method: "POST",
-        headers,
-        signal: AbortSignal.timeout(22000),
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseModalities: ["IMAGE"],
-          },
-        }),
-      });
-      if (!res.ok) {
-        if (res.status === 429) {
-          // Image model quotas are model-specific. Try each configured model
-          // once, but never retry the same rate-limited model in this request.
-          console.warn(`career-search: visual [${activeModel}] was rate-limited; trying the next configured image model.`);
-          continue;
-        }
-        console.warn(`career-search: visual [${activeModel}] returned ${res.status}`);
-        continue;
-      }
-      const data = (await res.json()) as Record<string, unknown>;
-      const dataUrl = extractInlineImage(data);
-      if (dataUrl) return { dataUrl, caption };
-    } catch (err) {
-      console.warn(`career-search: visual [${activeModel}] notice:`, err);
-    }
-  }
-  return null;
-}
-
-function extractUpstreamErrorMessage(payloadText: string): string {
-  try {
-    const parsed = JSON.parse(payloadText);
-    const msg = parsed?.error?.message;
-    return typeof msg === "string" ? msg : payloadText.slice(0, 240);
-  } catch {
-    return payloadText.slice(0, 240);
-  }
-}
-
-function isRetryableStatus(status: number): boolean {
-  return RETRYABLE_STATUSES.has(status);
-}
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -240,8 +103,13 @@ Deno.serve(async (req) => {
     const supabaseAnonKey =
       Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    const providerKey = Deno.env.get("GEMINI_API_KEY")?.trim();
-    const model = Deno.env.get("GEMINI_MODEL")?.trim() || DEFAULT_MODEL;
+    const groqApiKey = Deno.env.get("GROQ_API_KEY")?.trim();
+    const groqModel = Deno.env.get("GROQ_MODEL")?.trim() || DEFAULT_GROQ_MODEL;
+    const tavilyApiKey = Deno.env.get("TAVILY_API_KEY")?.trim() || "";
+    const cloudflareAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID")?.trim() || "";
+    const cloudflareApiToken = Deno.env.get("CLOUDFLARE_API_TOKEN")?.trim() || "";
+    const cloudflareImageModel =
+      Deno.env.get("CLOUDFLARE_IMAGE_MODEL")?.trim() || DEFAULT_CLOUDFLARE_IMAGE_MODEL;
 
     if (!supabaseUrl || !supabaseAnonKey) {
       console.error("career-search: auth environment variables are missing.");
@@ -265,14 +133,6 @@ Deno.serve(async (req) => {
       .catch(() => ({ data: { user: null }, error: new Error("Auth verification failed") }));
     if (userError || !userData?.user) {
       return json({ error: "Your Adesua session has expired. Please sign in again." }, 401);
-    }
-
-    if (!providerKey) {
-      console.error("career-search: GEMINI_API_KEY secret is not configured.");
-      return json(
-        { error: "Dipa Career Intelligence is temporarily unavailable. Please try again shortly." },
-        503
-      );
     }
 
     const body = await req.json().catch(() => ({}));
@@ -422,198 +282,90 @@ Deno.serve(async (req) => {
         ? body.location.trim().slice(0, 80)
         : "Ghana";
 
-    const requestHeaders = {
-      "Content-Type": "application/json",
-      "x-goog-api-key": providerKey,
-    };
-
     if (body.action === "visuals") {
       const careerTitle = scrubBrandMentions(
         stripAsterisks(typeof body.title === "string" && body.title.trim() ? body.title.trim() : query)
       ).slice(0, 120);
-      const imageModelOverride = Deno.env.get("GEMINI_IMAGE_MODEL")?.trim();
-      const imageModels = imageModelOverride
-        ? [imageModelOverride, ...IMAGE_MODELS.filter((m) => m !== imageModelOverride)]
-        : IMAGE_MODELS;
+
+      // Image generation is optional: when credentials or daily free capacity are
+      // unavailable, the front end continues with its existing Wikimedia Commons fallback.
+      if (!cloudflareAccountId || !cloudflareApiToken) {
+        console.warn("career-search: Cloudflare image credentials are not configured; Commons fallback will be used.");
+        return json({ visuals: [] });
+      }
 
       const prompts = buildCareerVisualPrompts(query, careerTitle);
-
       const settled = await Promise.all(
-        prompts.map((item) => generateCareerVisual(item.prompt, item.caption, imageModels, requestHeaders))
+        prompts.map((item) =>
+          generateCloudflareCareerVisual(
+            item.prompt,
+            item.caption,
+            cloudflareAccountId,
+            cloudflareApiToken,
+            cloudflareImageModel,
+          )
+        )
       );
-      const visuals = settled.filter((v): v is { dataUrl: string; caption: string } => v !== null);
+      const visuals = settled.filter(
+        (visual): visual is { dataUrl: string; caption: string } => visual !== null
+      );
       return json({ visuals });
     }
 
+    if (!groqApiKey) {
+      console.error("career-search: GROQ_API_KEY secret is not configured.");
+      return json(
+        { error: "Dipa Career Intelligence is temporarily unavailable. Please try again shortly." },
+        503
+      );
+    }
+
     const prompt = buildCareerPrompt(query, level, locationHint);
-    const modelQueue = buildModelQueue(model);
-    const startedAt = Date.now();
-    const remainingMs = () => TOTAL_TIME_BUDGET_MS - (Date.now() - startedAt);
+
+    let sources: { uri: string; title?: string; snippet?: string }[] = [];
+    try {
+      sources = await searchCareerSources(query, locationHint, tavilyApiKey);
+    } catch (error) {
+      // A search outage must not turn into fabricated current opportunities.
+      // Groq can still provide general guidance using the no-evidence instructions.
+      console.warn("career-search: Tavily research is temporarily unavailable.", error);
+    }
+
+    const grounded = sources.length > 0;
+    const researchPrompt = buildCareerResearchEvidence(prompt, sources);
 
     let parsedResult: Record<string, unknown> | null = null;
-    let sources: { uri: string; title?: string }[] = [];
-    let grounded = false;
-    let lastStatus = 0;
-
-    // 1. Grounded research across the model queue (skips overloaded/unavailable models quickly).
-    const groundedModels = modelQueue.slice(0, 3);
-    for (let i = 0; i < groundedModels.length && !parsedResult; i++) {
-      const activeModel = groundedModels[i];
-      const budget = remainingMs();
-      if (budget < 6000) break;
-      const maxAttempts = i === 0 ? 2 : 1;
-
-      for (let attempt = 0; attempt < maxAttempts && !parsedResult; attempt++) {
-        const timeoutMs = Math.min(22000, Math.max(5000, remainingMs() - 2000));
-        try {
-          const res = await fetch(modelEndpoint(activeModel), {
-            method: "POST",
-            headers: requestHeaders,
-            signal: AbortSignal.timeout(timeoutMs),
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: DIPA_SYSTEM_INSTRUCTION }] },
-              contents: [{ role: "user", parts: [{ text: prompt }] }],
-              tools: [{ google_search: {} }],
-              generationConfig: { temperature: 0.2 },
-            }),
-          });
-
-          if (isRetryableStatus(res.status)) {
-            lastStatus = res.status;
-            const upstreamMsg = extractUpstreamErrorMessage(await res.text());
-            console.warn(
-              `career-search: grounded [${activeModel}] attempt ${attempt + 1} returned ${res.status}: ${upstreamMsg}`
-            );
-            if (attempt + 1 < maxAttempts && remainingMs() > 8000) {
-              await delay(1000);
-              continue;
-            }
-            break;
-          }
-
-          if (!res.ok) {
-            lastStatus = res.status;
-            const upstreamMsg = extractUpstreamErrorMessage(await res.text());
-            console.error(`career-search: grounded [${activeModel}] error ${res.status}: ${upstreamMsg}`);
-            if (res.status === 401 || res.status === 403 || /api key/i.test(upstreamMsg)) {
-              return json(
-                { error: "Dipa Career Intelligence could not connect right now. Please try again shortly." },
-                502
-              );
-            }
-            // 400 (e.g. tool unsupported on a model) or 404 (model missing): try next fallback model.
-            break;
-          }
-
-          const data = (await res.json()) as Record<string, unknown>;
-          const raw = extractResponseText(data);
-          const parsed = parseCareerJson(raw);
-          if (parsed && typeof parsed.title === "string" && parsed.title.trim()) {
-            parsedResult = parsed;
-            sources = extractGroundedSources(data);
-            grounded = sources.length > 0;
-          } else {
-            console.warn(
-              `career-search: grounded [${activeModel}] returned non-JSON; trying next model or structured fallback.`
-            );
-            break;
-          }
-        } catch (err) {
-          const isTimeout = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
-          console.warn(
-            `career-search: grounded [${activeModel}] attempt ${attempt + 1} ${isTimeout ? "timed out" : "failed"}:`,
-            err
-          );
-          lastStatus = isTimeout ? 504 : 503;
-          break;
-        }
+    try {
+      const raw = await generateCareerResponse(researchPrompt, groqApiKey, groqModel);
+      const parsed = parseCareerJson(raw);
+      if (parsed && typeof parsed.title === "string" && parsed.title.trim()) {
+        parsedResult = parsed;
       }
-    }
-
-    // 2. Fallback: structured JSON generation across the model queue without search tool.
-    if (!parsedResult) {
-      for (const activeModel of modelQueue) {
-        if (parsedResult) break;
-        const budget = remainingMs();
-        if (budget < 5000) break;
-        const timeoutMs = Math.min(18000, Math.max(4000, budget - 1000));
-
-        try {
-          const res = await fetch(modelEndpoint(activeModel), {
-            method: "POST",
-            headers: requestHeaders,
-            signal: AbortSignal.timeout(timeoutMs),
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: DIPA_SYSTEM_INSTRUCTION }] },
-              contents: [{ role: "user", parts: [{ text: prompt }] }],
-              generationConfig: {
-                temperature: 0.2,
-                responseMimeType: "application/json",
-              },
-            }),
-          });
-
-          if (isRetryableStatus(res.status)) {
-            lastStatus = res.status;
-            const upstreamMsg = extractUpstreamErrorMessage(await res.text());
-            console.warn(
-              `career-search: fallback [${activeModel}] returned ${res.status}: ${upstreamMsg}`
-            );
-            continue;
-          }
-
-          if (res.ok) {
-            const data = (await res.json()) as Record<string, unknown>;
-            const parsed = parseCareerJson(extractResponseText(data));
-            if (parsed && typeof parsed.title === "string" && parsed.title.trim()) {
-              parsedResult = parsed;
-              sources = [];
-              grounded = false;
-            }
-          } else {
-            lastStatus = res.status;
-            const upstreamMsg = extractUpstreamErrorMessage(await res.text());
-            console.error(`career-search: fallback [${activeModel}] error ${res.status}: ${upstreamMsg}`);
-            if (res.status === 401 || res.status === 403 || /api key/i.test(upstreamMsg)) {
-              return json(
-                { error: "Dipa Career Intelligence could not connect right now. Please try again shortly." },
-                502
-              );
-            }
-          }
-        } catch (err) {
-          const isTimeout = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
-          console.warn(
-            `career-search: fallback [${activeModel}] ${isTimeout ? "timed out" : "failed"}:`,
-            err
-          );
-          lastStatus = isTimeout ? 504 : 503;
-        }
-      }
-    }
-
-    if (!parsedResult) {
-      if (lastStatus === 429) {
+    } catch (error) {
+      if (error instanceof ProviderHttpError && error.status === 429) {
+        console.warn("career-search: Groq free-tier rate limit reached.");
         return json(
-          { error: "Dipa is handling a lot of requests right now. Please wait a moment and try again." },
+          { error: "Dipa is handling a lot of requests right now. Please try again shortly." },
           429
         );
       }
-      if (lastStatus === 503 || lastStatus === 502 || lastStatus === 504) {
-        return json(
-          { error: "Dipa is momentarily busy. Please try your search again in a few seconds." },
-          503
-        );
-      }
+      console.error("career-search: Groq research failed.", error);
       return json(
-        { error: "Dipa could not finish researching this career right now. Please try again." },
+        { error: "Dipa could not complete this career research right now. Please try again shortly." },
+        503
+      );
+    }
+
+    if (!parsedResult) {
+      return json(
+        { error: "Dipa could not prepare a complete career guide from the available research. Please try again." },
         502
       );
     }
 
     return json({
       result: sanitizeCareerValue(parsedResult),
-      sources,
+      sources: sources.map(({ uri, title }) => ({ uri, title })),
       level,
       grounded,
     });
