@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildCareerResearchEvidence,
+  CAREER_RESPONSE_SCHEMA,
   extractCloudflareImageDataUrl,
   extractTavilySources,
 } from "../../supabase/functions/career-search/providers";
