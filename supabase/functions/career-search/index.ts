@@ -20,7 +20,7 @@ const GEMINI_IMAGE_MODELS = [
 ];
 const DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b";
 const DEFAULT_CLOUDFLARE_IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
-const DEFAULT_CLOUDFLARE_TEXT_MODEL = "@cf/zai-org/glm-4.7-flash";
+const DEFAULT_CLOUDFLARE_TEXT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const DIPA_SYSTEM_INSTRUCTION = [
   "You are Dipa, Adesua's own AI career intelligence guide.",
   "Never identify yourself as Gemini, Google, DeepMind, a large language model, or any third-party AI provider.",
@@ -306,38 +306,35 @@ Deno.serve(async (req) => {
         ...GEMINI_IMAGE_MODELS,
       ].filter((model, index, all) => model && all.indexOf(model) === index);
 
-      const visuals: { dataUrl: string; caption: string }[] = [];
-      for (const item of prompts) {
-        let visual: { dataUrl: string; caption: string } | null = null;
+      const settled = await Promise.all(
+        prompts.map(async (item) => {
+          // Each scene independently tries Gemini, then Cloudflare. Run the
+          // three scenes concurrently to stay inside the Edge Function time budget.
+          if (geminiApiKey) {
+            const generated = await generateGeminiCareerVisual(
+              item.prompt,
+              item.caption,
+              geminiApiKey,
+              imageModels,
+            );
+            if (generated.visual) return generated.visual;
+          }
 
-        // Gemini is the primary image provider; image quotas are handled separately
-        // from text quotas. Each configured Gemini image model is tried once.
-        if (geminiApiKey) {
-          const generated = await generateGeminiCareerVisual(
-            item.prompt,
-            item.caption,
-            geminiApiKey,
-            imageModels,
-          );
-          visual = generated.visual;
-        }
-
-        // Cloudflare does not depend on Gemini credentials and keeps image generation
-        // available when Gemini expires, is rate-limited or an image model is down.
-        if (!visual && cloudflareAccountId && cloudflareApiToken) {
-          visual = await generateCloudflareCareerVisual(
-            item.prompt,
-            item.caption,
-            cloudflareAccountId,
-            cloudflareApiToken,
-            cloudflareImageModel,
-          );
-        }
-
-        if (visual) visuals.push(visual);
-      }
-
-      // If both generators are unavailable, the frontend automatically uses Commons.
+          if (cloudflareAccountId && cloudflareApiToken) {
+            return await generateCloudflareCareerVisual(
+              item.prompt,
+              item.caption,
+              cloudflareAccountId,
+              cloudflareApiToken,
+              cloudflareImageModel,
+            );
+          }
+          return null;
+        })
+      );
+      const visuals = settled.filter(
+        (visual): visual is { dataUrl: string; caption: string } => visual !== null
+      );
       return json({ visuals });
     }
 
