@@ -338,7 +338,7 @@ export async function generateGeminiCareerVisual(
           "Content-Type": "application/json",
           "x-goog-api-key": apiKey,
         },
-        signal: AbortSignal.timeout(22000),
+        signal: AbortSignal.timeout(14000),
         body: JSON.stringify({
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           generationConfig: { responseModalities: ["TEXT", "IMAGE"] },
@@ -346,7 +346,11 @@ export async function generateGeminiCareerVisual(
       });
 
       if (!response.ok) {
-        if (response.status === 429) sawRateLimit = true;
+        if (response.status === 429 || response.status === 401 || response.status === 403) {
+          sawRateLimit = response.status === 429;
+          console.warn(`career-search: Gemini image provider returned HTTP ${response.status}; switching to Cloudflare for the remaining scenes.`);
+          return { visual: null, rateLimited: sawRateLimit };
+        }
         console.warn(`career-search: Gemini image model [${model}] returned HTTP ${response.status}; trying the next configured image model.`);
         continue;
       }
