@@ -17,6 +17,11 @@ const mocks = vi.hoisted(() => {
     error: null,
   });
   const legacySupabase = { from: vi.fn(() => legacySettingsQuery) };
+  const storeState: any = { currentUserId: "user-1", settings: { testMode: false } };
+  const setStoreState = vi.fn((update: any) => {
+    const next = typeof update === "function" ? update(storeState) : update;
+    Object.assign(storeState, next);
+  });
 
   const channels: any[] = [];
   const supabase = {
@@ -31,16 +36,16 @@ const mocks = vi.hoisted(() => {
     removeChannel: vi.fn(),
   };
 
-  return { query, legacySettingsQuery, legacySupabase, channels, supabase };
+  return { query, legacySettingsQuery, legacySupabase, storeState, setStoreState, channels, supabase };
 });
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: mocks.supabase }));
 vi.mock("@/integrations/supabase/legacyClient", () => ({ legacySupabase: mocks.legacySupabase }));
 vi.mock("@/lib/store", () => ({
   useApp: Object.assign(
-    (selector: (state: { currentUserId: string }) => unknown) =>
-      selector({ currentUserId: "user-1" }),
-    { setState: vi.fn() },
+    (selector: (state: { currentUserId: string; settings: { testMode: boolean } }) => unknown) =>
+      selector(mocks.storeState),
+    { setState: mocks.setStoreState },
   ),
 }));
 
@@ -74,6 +79,22 @@ describe("live subscription entitlement source", () => {
     expect(mocks.legacySettingsQuery.select).toHaveBeenCalledWith("test_mode");
     expect(result.current.activePlan).toBe("pro");
     expect(result.current.subscription?.provider).toBe("paystack");
+  });
+
+  it("reads Test Mode from the original legacy Supabase settings record", async () => {
+    mocks.query.maybeSingle.mockResolvedValue({ data: null, error: null });
+    mocks.legacySettingsQuery.maybeSingle.mockResolvedValue({
+      data: { test_mode: true },
+      error: null,
+    });
+
+    const { result } = renderHook(() => useLiveSubscription());
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(mocks.legacySupabase.from).toHaveBeenCalledWith("platform_settings");
+    expect(mocks.legacySettingsQuery.select).toHaveBeenCalledWith("test_mode");
+    expect(mocks.storeState.settings.testMode).toBe(true);
+    expect(mocks.supabase.from).not.toHaveBeenCalledWith("platform_settings");
   });
 
   it("does not unlock Pro from a legacy browser-simulated value", async () => {
