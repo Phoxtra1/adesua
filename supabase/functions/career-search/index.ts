@@ -7,6 +7,7 @@ import {
   generateCareerResponse,
   generateGeminiCareerResponse,
   generateGeminiCareerVisual,
+  generateCloudflareCareerResponse,
   generateCloudflareCareerVisual,
   searchCareerSources,
 } from "./providers.ts";
@@ -19,6 +20,7 @@ const GEMINI_IMAGE_MODELS = [
 ];
 const DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b";
 const DEFAULT_CLOUDFLARE_IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
+const DEFAULT_CLOUDFLARE_TEXT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const DIPA_SYSTEM_INSTRUCTION = [
   "You are Dipa, Adesua's own AI career intelligence guide.",
   "Never identify yourself as Gemini, Google, DeepMind, a large language model, or any third-party AI provider.",
@@ -119,6 +121,8 @@ Deno.serve(async (req) => {
     const cloudflareApiToken = Deno.env.get("CLOUDFLARE_API_TOKEN")?.trim() || "";
     const cloudflareImageModel =
       Deno.env.get("CLOUDFLARE_IMAGE_MODEL")?.trim() || DEFAULT_CLOUDFLARE_IMAGE_MODEL;
+    const cloudflareTextModel =
+      Deno.env.get("CLOUDFLARE_TEXT_MODEL")?.trim() || DEFAULT_CLOUDFLARE_TEXT_MODEL;
 
     if (!supabaseUrl || !supabaseAnonKey) {
       console.error("career-search: auth environment variables are missing.");
@@ -296,10 +300,11 @@ Deno.serve(async (req) => {
         stripAsterisks(typeof body.title === "string" && body.title.trim() ? body.title.trim() : query)
       ).slice(0, 120);
       const prompts = buildCareerVisualPrompts(query, careerTitle);
+      const imageOverride = Deno.env.get("GEMINI_IMAGE_MODEL")?.trim();
       const imageModels = [
-        geminiModel,
-        ...GEMINI_IMAGE_MODELS.filter((model) => model !== geminiModel),
-      ];
+        ...(imageOverride ? [imageOverride] : []),
+        ...GEMINI_IMAGE_MODELS,
+      ].filter((model, index, all) => model && all.indexOf(model) === index);
 
       const visuals: { dataUrl: string; caption: string }[] = [];
       for (const item of prompts) {
@@ -401,6 +406,26 @@ Deno.serve(async (req) => {
         }
       } catch (error) {
         console.error("career-search: Groq fallback failed.", error);
+      }
+    }
+
+    // Cloudflare Workers AI is the third text provider. It is independent
+    // of Gemini/Groq and uses the same strict Career Center JSON schema.
+    if (!parsedResult && cloudflareAccountId && cloudflareApiToken) {
+      try {
+        const researchPrompt = buildCareerResearchEvidence(prompt, sources);
+        const raw = await generateCloudflareCareerResponse(
+          researchPrompt,
+          cloudflareAccountId,
+          cloudflareApiToken,
+          cloudflareTextModel,
+        );
+        const parsed = parseCareerJson(raw);
+        if (parsed && typeof parsed.title === "string" && parsed.title.trim()) {
+          parsedResult = parsed;
+        }
+      } catch (error) {
+        console.error("career-search: Cloudflare text fallback failed.", error);
       }
     }
 
