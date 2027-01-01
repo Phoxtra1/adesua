@@ -1107,7 +1107,6 @@ export type Database = {
           adesua_id: string
           bio: string | null
           career_interests: string[]
-          career_assessment_required: boolean
           created_at: string
           device_registration_id: string | null
           email: string | null
@@ -1132,7 +1131,6 @@ export type Database = {
           adesua_id: string
           bio?: string | null
           career_interests?: string[]
-          career_assessment_required?: boolean
           created_at?: string
           device_registration_id?: string | null
           email?: string | null
@@ -1156,7 +1154,6 @@ export type Database = {
           adesua_id?: string
           bio?: string | null
           career_interests?: string[]
-          career_assessment_required?: boolean
           created_at?: string
           device_registration_id?: string | null
           email?: string | null
