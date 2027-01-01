@@ -20,7 +20,7 @@ const GEMINI_IMAGE_MODELS = [
 ];
 const DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b";
 const DEFAULT_CLOUDFLARE_IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
-const DEFAULT_CLOUDFLARE_TEXT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const DEFAULT_CLOUDFLARE_TEXT_MODEL = "@cf/zai-org/glm-4.7-flash";
 const DIPA_SYSTEM_INSTRUCTION = [
   "You are Dipa, Adesua's own AI career intelligence guide.",
   "Never identify yourself as Gemini, Google, DeepMind, a large language model, or any third-party AI provider.",
