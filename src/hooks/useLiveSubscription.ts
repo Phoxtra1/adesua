@@ -125,12 +125,26 @@ export function useLiveSubscription() {
           )
           .subscribe()
       : null;
+    const settingsChannel = supabase
+      .channel(`platform-settings-test-mode-${++subscriptionChannelSequence}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "platform_settings",
+          filter: "id=eq.true",
+        },
+        () => void syncTestMode(),
+      )
+      .subscribe();
 
     return () => {
       window.clearInterval(testModePoll);
       window.removeEventListener("adesua_plan_changed", handlePlanChange);
       document.removeEventListener("visibilitychange", handleVisibility);
       if (channel) void supabase.removeChannel(channel);
+      void supabase.removeChannel(settingsChannel);
     };
   }, [load, syncTestMode, userId]);
 
