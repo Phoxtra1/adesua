@@ -22,6 +22,7 @@ export interface LiveSubscription {
  */
 export function useLiveSubscription() {
   const userId = useApp((state) => state.currentUserId);
+  const testMode = useApp((state) => state.settings.testMode);
   const [subscription, setSubscription] = useState<LiveSubscription | null>(null);
   const [loading, setLoading] = useState(true);
   const [testModeLoading, setTestModeLoading] = useState(true);
@@ -136,7 +137,12 @@ export function useLiveSubscription() {
 
   return {
     subscription,
-    activePlan: active ? subscription!.plan : "none" as const,
+    // A test subscription is never a permanent paid entitlement. If the global
+    // Test Mode switch is off, hide that temporary plan immediately even when
+    // its cached database row has not yet expired or synced.
+    activePlan: active && (subscription!.provider !== "test_mode" || testMode)
+      ? subscription!.plan
+      : "none" as const,
     renewsAt: active ? subscription!.period_end : null,
     loading: loading || testModeLoading,
     reload: load,
