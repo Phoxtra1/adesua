@@ -28,10 +28,24 @@ type Opportunity = {
   url?: string;
 };
 
+type SecondarySchoolPathway = {
+  learnerStage?: string;
+  coreSubjects?: string[];
+  recommendedElectives?: string[];
+  suggestedCombination?: string;
+  whyItFits?: string[];
+  nextStep?: string;
+  curriculumNote?: string;
+};
+
 type CareerResult = {
   title: string;
   overview: string;
   roles: string[];
+  dayToDayWork?: string[];
+  toolsAndWorkSettings?: string[];
+  roleDifferences?: string[];
+  secondarySchoolPathway?: SecondarySchoolPathway;
   historicalBackground?: string[];
   pioneers?: string[];
   practicalLearning?: string[];
@@ -401,6 +415,94 @@ function NarrativeItems({ items }: { items: unknown }) {
   );
 }
 
+function CareerDetailGroup({ title, items }: { title: string; items: unknown }) {
+  const entries = stringItems(items);
+  if (!entries.length) return null;
+
+  return (
+    <div className="mt-5">
+      <h4 className="mb-2 text-sm font-semibold text-sky-100">{title}</h4>
+      <NarrativeItems items={entries} />
+    </div>
+  );
+}
+
+function SecondarySchoolPathwayCard({ pathway }: { pathway?: SecondarySchoolPathway }) {
+  if (!pathway) return null;
+  const coreSubjects = stringItems(pathway.coreSubjects);
+  const recommendedElectives = stringItems(pathway.recommendedElectives);
+  const whyItFits = stringItems(pathway.whyItFits);
+  const hasContent = Boolean(
+    pathway.learnerStage ||
+    coreSubjects.length ||
+    recommendedElectives.length ||
+    pathway.suggestedCombination ||
+    whyItFits.length ||
+    pathway.nextStep ||
+    pathway.curriculumNote
+  );
+  if (!hasContent) return null;
+
+  return (
+    <div className="mt-6 rounded-2xl border border-sky-300/20 bg-gradient-to-br from-sky-400/[0.08] via-slate-900/60 to-violet-400/[0.07] p-4 sm:p-5">
+      <p className="text-[11px] font-semibold tracking-[0.12em] text-sky-200/85">SECONDARY-SCHOOL SUBJECT GUIDE</p>
+      <h4 className="mt-1 text-base font-semibold text-white">
+        {pathway.learnerStage ? plain(pathway.learnerStage) : "Subjects that support this career"}
+      </h4>
+      <p className="mt-1 text-xs leading-5 text-slate-300">
+        This is subject and programme guidance, not a list of Senior High Schools.
+      </p>
+      {(coreSubjects.length > 0 || recommendedElectives.length > 0) && (
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {coreSubjects.length > 0 && (
+            <div className="rounded-xl border border-white/10 bg-slate-950/45 p-3">
+              <h5 className="mb-2 text-xs font-semibold text-slate-100">Relevant core subjects</h5>
+              <ul className="space-y-1.5">
+                {coreSubjects.map((item, index) => (
+                  <li key={index} className="text-sm leading-6 text-slate-300">{plain(item)}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {recommendedElectives.length > 0 && (
+            <div className="rounded-xl border border-white/10 bg-slate-950/45 p-3">
+              <h5 className="mb-2 text-xs font-semibold text-slate-100">Recommended SHS electives</h5>
+              <ul className="space-y-1.5">
+                {recommendedElectives.map((item, index) => (
+                  <li key={index} className="text-sm leading-6 text-slate-300">{plain(item)}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+      {pathway.suggestedCombination && (
+        <div className="mt-4">
+          <h5 className="text-xs font-semibold text-sky-100">Suggested subject combination</h5>
+          <p className="mt-1 text-sm leading-6 text-slate-200">{plain(pathway.suggestedCombination)}</p>
+        </div>
+      )}
+      {whyItFits.length > 0 && (
+        <div className="mt-3">
+          <h5 className="text-xs font-semibold text-sky-100">Why these subjects fit</h5>
+          <NarrativeItems items={whyItFits} />
+        </div>
+      )}
+      {pathway.curriculumNote && (
+        <p className="mt-3 rounded-lg border border-amber-300/15 bg-amber-300/[0.06] p-3 text-xs leading-6 text-amber-100/90">
+          Curriculum note: {plain(pathway.curriculumNote)}
+        </p>
+      )}
+      {pathway.nextStep && (
+        <div className="mt-3 rounded-lg border border-emerald-300/15 bg-emerald-300/[0.06] p-3">
+          <h5 className="text-xs font-semibold text-emerald-100">A useful next step</h5>
+          <p className="mt-1 text-sm leading-6 text-slate-200">{plain(pathway.nextStep)}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function CareerSection({
   index,
   eyebrow,
@@ -502,12 +604,38 @@ function plainMetadata(value: unknown): string | undefined {
   return value.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 }
 
+export function commonsCareerSearchQuery(term: string, title: string): string {
+  const career = `${term} ${title}`.toLowerCase();
+  if (/\\b(journalist|journalism|reporter|reporting|photojournalist)\\b/.test(career)) {
+    return "journalist field reporting interview investigative journalism newsroom photojournalist";
+  }
+  if (/\\b(physician|doctor|medicine|surgeon|clinician)\\b/.test(career)) {
+    return "doctor physician patient consultation clinical examination hospital clinic";
+  }
+  if (/\\b(banker|banking|credit officer|loan officer|financial adviser|financial advisor)\\b/.test(career)) {
+    return "banker customer financial advice bank branch credit officer loan assessment";
+  }
+  if (/\\b(stock trader|financial trader|forex trader|currency trader|securities trader)\\b/.test(career)) {
+    return "financial trader stock market trading floor market analysis screens";
+  }
+  if (/\\b(trader|trading|merchant|market seller|wholesaler|retailer|shopkeeper)\\b/.test(career)) {
+    return "market trader merchant shopkeeper selling goods customer supplier market stall";
+  }
+  if (/\\b(entrepreneur|businessperson|businessman|businesswoman|business owner|founder)\\b/.test(career)) {
+    return "African entrepreneur small business owner team customer shop workshop";
+  }
+  if (/\\b(accountant|accounting|auditor|bookkeeper)\\b/.test(career)) {
+    return "accountant auditing financial records spreadsheet invoices office";
+  }
+  return `${(title || term).trim().slice(0, 80)} professional workplace tools working task`;
+}
+
 async function fetchCommonsCareerVisuals(term: string, title: string): Promise<CareerVisual[]> {
   const careerName = (title || term).trim().slice(0, 100);
   const params = new URLSearchParams({
     action: "query",
     generator: "search",
-    gsrsearch: `${careerName} professional at work`,
+    gsrsearch: commonsCareerSearchQuery(term, careerName),
     gsrnamespace: "6",
     gsrlimit: "12",
     prop: "imageinfo",
@@ -766,13 +894,17 @@ function CareerReader({
         <NarrativeItems items={career.pioneers} />
       </CareerSection>
 
-      <CareerSection index="03" eyebrow="Career pathway" title="Roles and ways to progress">
+      <CareerSection index="03" eyebrow="Inside the profession" title="What the work actually involves">
         <NarrativeItems items={career.roles} />
+        <CareerDetailGroup title="A typical day at work" items={career.dayToDayWork} />
+        <CareerDetailGroup title="Tools, equipment and working environments" items={career.toolsAndWorkSettings} />
+        <CareerDetailGroup title="How this role differs from related jobs" items={career.roleDifferences} />
       </CareerSection>
 
-      <CareerSection index="04" eyebrow="Education and preparation" title="Your learning pathway">
+      <CareerSection index="04" eyebrow="Education and preparation" title="Your learning and subject pathway">
         <NarrativeItems items={career.education} />
-        <OpportunityGroup title="Institutions and programmes" items={career.institutions} />
+        <SecondarySchoolPathwayCard pathway={career.secondarySchoolPathway} />
+        <OpportunityGroup title="Tertiary institutions and programmes" items={career.institutions} />
       </CareerSection>
 
       <CareerSection index="05" eyebrow="Hands-on experience" title="Practical learning and building experience">
