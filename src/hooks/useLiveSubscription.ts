@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useApp } from "@/lib/store";
 
@@ -23,6 +23,46 @@ export function useLiveSubscription() {
   const userId = useApp((state) => state.currentUserId);
   const [subscription, setSubscription] = useState<LiveSubscription | null>(null);
   const [loading, setLoading] = useState(true);
+  const [testModeLoading, setTestModeLoading] = useState(true);
+  const hasVerifiedTestMode = useRef(false);
+
+  // The paywall's Test Mode flag is mirrored into the primary project because
+  // that same database owns subscription entitlements. Poll every four seconds
+  // so all open learner sessions converge promptly even if Realtime is delayed.
+  const syncTestMode = useCallback(async () => {
+    try {
+      const { data, error } = await supabase
+        .from("platform_settings")
+        .select("test_mode")
+        .eq("id", true)
+        .maybeSingle();
+
+      if (error) throw error;
+      if (typeof data?.test_mode !== "boolean") {
+        throw new Error("The primary platform Test Mode setting could not be verified.");
+      }
+
+      hasVerifiedTestMode.current = true;
+      useApp.setState((state) =>
+        state.settings.testMode === data.test_mode
+          ? state
+          : { settings: { ...state.settings, testMode: data.test_mode } },
+      );
+    } catch (error) {
+      // Fail closed only until the first authoritative read. Once verified,
+      // transient polling failures must not flap a successfully saved setting.
+      if (!hasVerifiedTestMode.current) {
+        useApp.setState((state) =>
+          state.settings.testMode === false
+            ? state
+            : { settings: { ...state.settings, testMode: false } },
+        );
+      }
+      console.error("Primary Test Mode verification failed:", error);
+    } finally {
+      setTestModeLoading(false);
+    }
+  }, []);
 
   const load = useCallback(async () => {
     if (!userId) {
@@ -60,6 +100,8 @@ export function useLiveSubscription() {
 
   useEffect(() => {
     void load();
+    void syncTestMode();
+    const testModePoll = window.setInterval(() => void syncTestMode(), 4000);
 
     const handlePlanChange = () => void load();
     const handleVisibility = () => {
@@ -85,11 +127,12 @@ export function useLiveSubscription() {
       : null;
 
     return () => {
+      window.clearInterval(testModePoll);
       window.removeEventListener("adesua_plan_changed", handlePlanChange);
       document.removeEventListener("visibilitychange", handleVisibility);
       if (channel) void supabase.removeChannel(channel);
     };
-  }, [load, userId]);
+  }, [load, syncTestMode, userId]);
 
   const periodEndMs = subscription?.period_end ? Date.parse(subscription.period_end) : Number.NaN;
   const active =
@@ -103,7 +146,7 @@ export function useLiveSubscription() {
     subscription,
     activePlan: active ? subscription!.plan : "none" as const,
     renewsAt: active ? subscription!.period_end : null,
-    loading,
+    loading: loading || testModeLoading,
     reload: load,
   };
 }
