@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { legacySupabase } from "@/integrations/supabase/legacyClient";
 import { useApp } from "@/lib/store";
 
 // Each mounted consumer needs its own Realtime topic. Supabase returns the
@@ -31,7 +32,7 @@ export function useLiveSubscription() {
   // so all open learner sessions converge promptly even if Realtime is delayed.
   const syncTestMode = useCallback(async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await legacySupabase
         .from("platform_settings")
         .select("test_mode")
         .eq("id", true)
@@ -49,16 +50,9 @@ export function useLiveSubscription() {
           : { settings: { ...state.settings, testMode: data.test_mode } },
       );
     } catch (error) {
-      // Fail closed only until the first authoritative read. Once verified,
-      // transient polling failures must not flap a successfully saved setting.
-      if (!hasVerifiedTestMode.current) {
-        useApp.setState((state) =>
-          state.settings.testMode === false
-            ? state
-            : { settings: { ...state.settings, testMode: false } },
-        );
-      }
-      console.error("Primary Test Mode verification failed:", error);
+      // A read failure does not prove Test Mode is off. Preserve the last
+      // confirmed value and retry on the next short polling interval.
+      console.error("Legacy Test Mode verification failed:", error);
     } finally {
       setTestModeLoading(false);
     }
@@ -102,6 +96,8 @@ export function useLiveSubscription() {
     void load();
     void syncTestMode();
     const testModePoll = window.setInterval(() => void syncTestMode(), 4000);
+    const handleSettingsChange = () => void syncTestMode();
+    window.addEventListener("adesua_platform_settings_changed", handleSettingsChange);
 
     const handlePlanChange = () => void load();
     const handleVisibility = () => {
@@ -125,26 +121,12 @@ export function useLiveSubscription() {
           )
           .subscribe()
       : null;
-    const settingsChannel = supabase
-      .channel(`platform-settings-test-mode-${++subscriptionChannelSequence}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "platform_settings",
-          filter: "id=eq.true",
-        },
-        () => void syncTestMode(),
-      )
-      .subscribe();
-
     return () => {
       window.clearInterval(testModePoll);
+      window.removeEventListener("adesua_platform_settings_changed", handleSettingsChange);
       window.removeEventListener("adesua_plan_changed", handlePlanChange);
       document.removeEventListener("visibilitychange", handleVisibility);
       if (channel) void supabase.removeChannel(channel);
-      void supabase.removeChannel(settingsChannel);
     };
   }, [load, syncTestMode, userId]);
 
