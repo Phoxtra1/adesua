@@ -6,6 +6,7 @@ import {
   buildCareerResearchEvidence,
   generateCareerResponse,
   generateCloudflareCareerResponse,
+  generateGeminiCareerResponse,
   generateCloudflareCareerVisual,
   searchCareerSources,
 } from "./providers.ts";
@@ -478,204 +479,116 @@ Deno.serve(async (req) => {
     try {
       tavilySources = await searchCareerSources(query, locationHint, tavilyApiKey);
     } catch (error) {
-      console.warn("career-search: Tavily unavailable; Gemini grounded search will be used.", error);
+      console.warn("career-search: Tavily unavailable; continuing with available model knowledge.", error);
     }
     const prompt = buildCareerResearchEvidence(basePrompt, tavilySources);
-    const modelQueue = providerKey ? buildModelQueue(model) : [];
+    const sources: { uri: string; title?: string }[] = tavilySources.map(({ uri, title }) => ({ uri, title }));
     const startedAt = Date.now();
-    const remainingMs = () => TOTAL_TIME_BUDGET_MS - (Date.now() - startedAt);
+
+    // All configured text providers work on the same evidence pack concurrently.
+    // They are contributors to one Dipa answer, not separate user-facing assistants.
+    type Draft = { provider: string; result: Record<string, unknown>; raw: string };
+    const tasks: Promise<Draft>[] = [];
+
+    if (providerKey) {
+      tasks.push((async () => {
+        const generated = await generateGeminiCareerResponse(prompt, providerKey, model, false);
+        const parsed = parseCareerJson(generated.text);
+        if (!parsed || typeof parsed.title !== "string" || !parsed.title.trim()) {
+          throw new Error("Gemini returned an invalid career structure.");
+        }
+        for (const source of generated.sources) sources.push({ uri: source.uri, title: source.title });
+        return { provider: "Gemini", result: parsed, raw: generated.text };
+      })());
+    }
+    if (groqApiKey) {
+      tasks.push((async () => {
+        const raw = await generateCareerResponse(prompt, groqApiKey, groqModel);
+        const parsed = parseCareerJson(raw);
+        if (!parsed || typeof parsed.title !== "string" || !parsed.title.trim()) {
+          throw new Error("Groq returned an invalid career structure.");
+        }
+        return { provider: "Groq", result: parsed, raw };
+      })());
+    }
+    if (cloudflareAccountId && cloudflareApiToken) {
+      tasks.push((async () => {
+        const raw = await generateCloudflareCareerResponse(prompt, cloudflareAccountId, cloudflareApiToken, cloudflareTextModel);
+        const parsed = parseCareerJson(raw);
+        if (!parsed || typeof parsed.title !== "string" || !parsed.title.trim()) {
+          throw new Error("Cloudflare returned an invalid career structure.");
+        }
+        return { provider: "Cloudflare", result: parsed, raw };
+      })());
+    }
+
+    const settled = await Promise.allSettled(tasks);
+    const drafts: Draft[] = [];
+    for (let i = 0; i < settled.length; i++) {
+      const item = settled[i];
+      if (item.status === "fulfilled") {
+        drafts.push(item.value);
+      } else {
+        console.warn("career-search: a parallel provider did not contribute:", item.reason);
+      }
+    }
 
     let parsedResult: Record<string, unknown> | null = null;
-    let sources: { uri: string; title?: string }[] = tavilySources.map(({ uri, title }) => ({ uri, title }));
-    let grounded = sources.length > 0;
     let lastStatus = 0;
+    const grounded = sources.length > 0;
 
-    // 1. Grounded research across the model queue (skips overloaded/unavailable models quickly).
-    const groundedModels = modelQueue.slice(0, 3);
-    for (let i = 0; i < groundedModels.length && !parsedResult; i++) {
-      const activeModel = groundedModels[i];
-      const budget = remainingMs();
-      if (budget < 6000) break;
-      const maxAttempts = i === 0 ? 2 : 1;
+    if (drafts.length === 1) {
+      parsedResult = drafts[0].result;
+    } else if (drafts.length > 1) {
+      // Reconcile all successful drafts into one consistent, detailed answer.
+      // The synthesis model is selected from the available providers; it does
+      // not expose provider names or conflicting drafts to the learner.
+      const synthesisPrompt = `${basePrompt}
 
-      for (let attempt = 0; attempt < maxAttempts && !parsedResult; attempt++) {
-        const timeoutMs = Math.min(22000, Math.max(5000, remainingMs() - 2000));
+UNIFIED EVIDENCE AND SYNTHESIS TASK:
+You are producing one final Dipa Career Center answer from multiple independent research drafts. Reconcile them into a single accurate, coherent and detailed result. Preserve useful, non-conflicting details; resolve contradictions by preferring the supplied current source evidence and official sources; remove duplication, unsupported claims and stale opportunities. Never average conflicting facts. If evidence is insufficient, qualify the point or leave the relevant opportunity list empty. Maintain every required field and its exact JSON type from the original instructions. Do not mention providers, models, drafts, or this synthesis process.
+
+CURRENT RESEARCH SOURCES:
+${JSON.stringify(sources).slice(0, 10000)}
+
+INDEPENDENT CAREER RESEARCH DRAFTS:
+${drafts.map((draft, i) => `DRAFT ${i + 1}:
+${JSON.stringify(draft.result).slice(0, 18000)}`).join("\n\n")}
+
+Return only the final structured JSON object.`;
+
+      const synthesisOrder = [
+        ...(providerKey ? ["gemini"] : []),
+        ...(groqApiKey ? ["groq"] : []),
+        ...(cloudflareAccountId && cloudflareApiToken ? ["cloudflare"] : []),
+      ];
+      for (const provider of synthesisOrder) {
         try {
-          const res = await fetch(modelEndpoint(activeModel), {
-            method: "POST",
-            headers: requestHeaders,
-            signal: AbortSignal.timeout(timeoutMs),
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: DIPA_SYSTEM_INSTRUCTION }] },
-              contents: [{ role: "user", parts: [{ text: prompt }] }],
-              tools: [{ google_search: {} }],
-              generationConfig: { temperature: 0.2 },
-            }),
-          });
-
-          if (isRetryableStatus(res.status)) {
-            lastStatus = res.status;
-            const upstreamMsg = extractUpstreamErrorMessage(await res.text());
-            console.warn(
-              `career-search: grounded [${activeModel}] attempt ${attempt + 1} returned ${res.status}: ${upstreamMsg}`
-            );
-            if (attempt + 1 < maxAttempts && remainingMs() > 8000) {
-              await delay(1000);
-              continue;
-            }
-            break;
+          let raw = "";
+          if (provider === "gemini") {
+            const generated = await generateGeminiCareerResponse(synthesisPrompt, providerKey, model, false);
+            raw = generated.text;
+          } else if (provider === "groq") {
+            raw = await generateCareerResponse(synthesisPrompt, groqApiKey, groqModel);
+          } else {
+            raw = await generateCloudflareCareerResponse(synthesisPrompt, cloudflareAccountId, cloudflareApiToken, cloudflareTextModel);
           }
-
-          if (!res.ok) {
-            lastStatus = res.status;
-            const upstreamMsg = extractUpstreamErrorMessage(await res.text());
-            console.error(`career-search: grounded [${activeModel}] error ${res.status}: ${upstreamMsg}`);
-            if (res.status === 401 || res.status === 403 || /api key/i.test(upstreamMsg)) {
-              console.warn("career-search: Gemini credential rejected; continuing to the next configured provider.");
-            }
-            // 400 (e.g. tool unsupported on a model) or 404 (model missing): try next fallback model.
-            break;
-          }
-
-          const data = (await res.json()) as Record<string, unknown>;
-          const raw = extractResponseText(data);
           const parsed = parseCareerJson(raw);
           if (parsed && typeof parsed.title === "string" && parsed.title.trim()) {
             parsedResult = parsed;
-            const groundedSources = extractGroundedSources(data);
-            const seenSources = new Set(sources.map((source) => source.uri));
-            for (const source of groundedSources) {
-              if (!seenSources.has(source.uri)) {
-                sources.push(source);
-                seenSources.add(source.uri);
-              }
-            }
-            grounded = sources.length > 0;
-          } else {
-            console.warn(
-              `career-search: grounded [${activeModel}] returned non-JSON; trying next model or structured fallback.`
-            );
             break;
           }
-        } catch (err) {
-          const isTimeout = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
-          console.warn(
-            `career-search: grounded [${activeModel}] attempt ${attempt + 1} ${isTimeout ? "timed out" : "failed"}:`,
-            err
-          );
-          lastStatus = isTimeout ? 504 : 503;
-          break;
+        } catch (error) {
+          console.warn(`career-search: ${provider} synthesis failed; trying another available synthesizer.`, error);
         }
       }
+      // A synthesis outage must not discard valid work already completed by
+      // the contributing providers.
+      if (!parsedResult) parsedResult = drafts[0].result;
     }
 
-    // 2. Fallback: structured JSON generation across the model queue without search tool.
-    if (!parsedResult) {
-      for (const activeModel of modelQueue) {
-        if (parsedResult) break;
-        const budget = remainingMs();
-        if (budget < 5000) break;
-        const timeoutMs = Math.min(18000, Math.max(4000, budget - 1000));
-
-        try {
-          const res = await fetch(modelEndpoint(activeModel), {
-            method: "POST",
-            headers: requestHeaders,
-            signal: AbortSignal.timeout(timeoutMs),
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: DIPA_SYSTEM_INSTRUCTION }] },
-              contents: [{ role: "user", parts: [{ text: prompt }] }],
-              generationConfig: {
-                temperature: 0.2,
-                responseMimeType: "application/json",
-              },
-            }),
-          });
-
-          if (isRetryableStatus(res.status)) {
-            lastStatus = res.status;
-            const upstreamMsg = extractUpstreamErrorMessage(await res.text());
-            console.warn(
-              `career-search: fallback [${activeModel}] returned ${res.status}: ${upstreamMsg}`
-            );
-            continue;
-          }
-
-          if (res.ok) {
-            const data = (await res.json()) as Record<string, unknown>;
-            const parsed = parseCareerJson(extractResponseText(data));
-            if (parsed && typeof parsed.title === "string" && parsed.title.trim()) {
-              parsedResult = parsed;
-              grounded = sources.length > 0;
-            }
-          } else {
-            lastStatus = res.status;
-            const upstreamMsg = extractUpstreamErrorMessage(await res.text());
-            console.error(`career-search: fallback [${activeModel}] error ${res.status}: ${upstreamMsg}`);
-            if (res.status === 401 || res.status === 403 || /api key/i.test(upstreamMsg)) {
-              console.warn("career-search: Gemini credential rejected in structured fallback; switching to Groq/Cloudflare.");
-              break;
-            }
-          }
-        } catch (err) {
-          const isTimeout = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
-          console.warn(
-            `career-search: fallback [${activeModel}] ${isTimeout ? "timed out" : "failed"}:`,
-            err
-          );
-          lastStatus = isTimeout ? 504 : 503;
-        }
-      }
-    }
-
-    // Groq provides an independent second text-generation path.
-    if (!parsedResult && groqApiKey) {
-      try {
-        const raw = await generateCareerResponse(prompt, groqApiKey, groqModel);
-        const parsed = parseCareerJson(raw);
-        if (parsed && typeof parsed.title === "string" && parsed.title.trim()) {
-          parsedResult = parsed;
-        }
-      } catch (error) {
-        console.warn("career-search: Groq text fallback failed.", error);
-      }
-    }
-
-    // Cloudflare Workers AI is the independent third text-generation path.
-    if (!parsedResult && cloudflareAccountId && cloudflareApiToken) {
-      try {
-        const raw = await generateCloudflareCareerResponse(
-          prompt,
-          cloudflareAccountId,
-          cloudflareApiToken,
-          cloudflareTextModel,
-        );
-        const parsed = parseCareerJson(raw);
-        if (parsed && typeof parsed.title === "string" && parsed.title.trim()) {
-          parsedResult = parsed;
-        }
-      } catch (error) {
-        console.warn("career-search: Cloudflare text fallback failed.", error);
-      }
-    }
-
-    if (!parsedResult) {
-      if (lastStatus === 429) {
-        return json(
-          { error: "Dipa is handling a lot of requests right now. Please wait a moment and try again." },
-          429
-        );
-      }
-      if (lastStatus === 503 || lastStatus === 502 || lastStatus === 504) {
-        return json(
-          { error: "Dipa is momentarily busy. Please try your search again in a few seconds." },
-          503
-        );
-      }
-      return json(
-        { error: "Dipa could not finish researching this career right now. Please try again." },
-        502
-      );
+    if (Date.now() - startedAt > TOTAL_TIME_BUDGET_MS) {
+      console.warn("career-search: collaborative generation exceeded the target time budget.");
     }
 
     return json({
