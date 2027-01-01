@@ -188,7 +188,7 @@ async function generateCareerVisual(
       const res = await fetch(modelEndpoint(activeModel), {
         method: "POST",
         headers,
-        signal: AbortSignal.timeout(22000),
+        signal: AbortSignal.timeout(10000),
         body: JSON.stringify({
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           generationConfig: {
@@ -197,8 +197,8 @@ async function generateCareerVisual(
         }),
       });
       if (!res.ok) {
-        if (res.status === 429) {
-          console.warn("career-search: visual [" + activeModel + "] was rate-limited; stop this batch and use Commons fallback.");
+        if (res.status === 429 || res.status === 401 || res.status === 403) {
+          console.warn("career-search: Gemini image credentials/quota unavailable; use Cloudflare fallback.");
           return { visual: null, rateLimited: true };
         }
         console.warn("career-search: visual [" + activeModel + "] returned " + res.status);
@@ -436,10 +436,7 @@ Deno.serve(async (req) => {
             const upstreamMsg = extractUpstreamErrorMessage(await res.text());
             console.error(`career-search: grounded [${activeModel}] error ${res.status}: ${upstreamMsg}`);
             if (res.status === 401 || res.status === 403 || /api key/i.test(upstreamMsg)) {
-              return json(
-                { error: "Dipa Career Intelligence could not connect right now. Please try again shortly." },
-                502
-              );
+              console.warn("career-search: Gemini credential rejected; continuing to the next configured provider.");
             }
             // 400 (e.g. tool unsupported on a model) or 404 (model missing): try next fallback model.
             break;
