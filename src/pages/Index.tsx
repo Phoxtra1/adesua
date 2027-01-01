@@ -23,8 +23,8 @@ export default function Index() {
           backface-visibility:hidden;
           will-change:transform,opacity;
         }
-        .adesua-cloud { transform:translate3d(0,0,0); animation:adesua-cloud-drift 165s linear 0s infinite both; }
-        .adesua-cloud-slow { transform:translate3d(0,0,0); animation:adesua-cloud-drift-slow 220s linear 0s infinite both; }
+        .adesua-cloud { transform:translate3d(0,0,0); }
+        .adesua-cloud-slow { transform:translate3d(0,0,0); }
         .adesua-water { animation:adesua-water 9s ease-in-out 0s infinite alternate both; }
         .adesua-reflection { animation:adesua-reflection 7s ease-in-out 0s infinite alternate both; }
         .adesua-horizon { animation:adesua-horizon 12s ease-in-out 0s infinite alternate both; }
