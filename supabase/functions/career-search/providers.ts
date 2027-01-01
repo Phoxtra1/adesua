@@ -111,6 +111,75 @@ export async function searchCareerSources(
   return extractTavilySources(await response.json());
 }
 
+export const CAREER_RESPONSE_SCHEMA = {
+  type: "object",
+  properties: {
+    title: { type: "string" },
+    overview: { type: "string" },
+    historicalBackground: { type: "array", items: { type: "string" } },
+    pioneers: { type: "array", items: { type: "string" } },
+    roles: { type: "array", items: { type: "string" } },
+    dayToDayWork: { type: "array", items: { type: "string" } },
+    toolsAndWorkSettings: { type: "array", items: { type: "string" } },
+    roleDifferences: { type: "array", items: { type: "string" } },
+    education: { type: "array", items: { type: "string" } },
+    secondarySchoolPathway: {
+      type: "object",
+      properties: {
+        learnerStage: { type: "string" },
+        coreSubjects: { type: "array", items: { type: "string" } },
+        recommendedElectives: { type: "array", items: { type: "string" } },
+        suggestedCombination: { type: "string" },
+        whyItFits: { type: "array", items: { type: "string" } },
+        nextStep: { type: "string" },
+        curriculumNote: { type: "string" },
+      },
+      required: [
+        "learnerStage", "coreSubjects", "recommendedElectives",
+        "suggestedCombination", "whyItFits", "nextStep", "curriculumNote",
+      ],
+      additionalProperties: false,
+    },
+    practicalLearning: { type: "array", items: { type: "string" } },
+    institutions: { type: "array", items: { $ref: "#/$defs/opportunity" } },
+    scholarships: { type: "array", items: { $ref: "#/$defs/opportunity" } },
+    training: { type: "array", items: { $ref: "#/$defs/opportunity" } },
+    freeTraining: { type: "array", items: { $ref: "#/$defs/opportunity" } },
+    funding: { type: "array", items: { $ref: "#/$defs/opportunity" } },
+    apprenticeships: { type: "array", items: { $ref: "#/$defs/opportunity" } },
+    internationalOpportunities: { type: "array", items: { $ref: "#/$defs/opportunity" } },
+    duration: { type: "string" },
+    income: { type: "string" },
+    benefits: { type: "array", items: { type: "string" } },
+    jurisdiction: { type: "array", items: { type: "string" } },
+    risks: { type: "array", items: { type: "string" } },
+    ethics: { type: "array", items: { type: "string" } },
+  },
+  required: [
+    "title", "overview", "historicalBackground", "pioneers", "roles",
+    "dayToDayWork", "toolsAndWorkSettings", "roleDifferences", "education",
+    "secondarySchoolPathway", "practicalLearning", "institutions", "scholarships",
+    "training", "freeTraining", "funding", "apprenticeships",
+    "internationalOpportunities", "duration", "income", "benefits",
+    "jurisdiction", "risks", "ethics",
+  ],
+  additionalProperties: false,
+  $defs: {
+    opportunity: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        programme: { type: "string" },
+        details: { type: "string" },
+        deadline: { type: "string" },
+        url: { type: "string" },
+      },
+      required: ["name", "programme", "details", "deadline", "url"],
+      additionalProperties: false,
+    },
+  },
+} as const;
+
 export async function generateCareerResponse(
   prompt: string,
   apiKey: string,
@@ -133,8 +202,15 @@ export async function generateCareerResponse(
         { role: "user", content: prompt },
       ],
       temperature: 0.2,
-      max_completion_tokens: 6000,
-      response_format: { type: "json_object" },
+      max_completion_tokens: 8000,
+      response_format: {
+        type: "json_schema",
+        json_schema: {
+          name: "adesua_career_research",
+          strict: true,
+          schema: CAREER_RESPONSE_SCHEMA,
+        },
+      },
     }),
   });
 
