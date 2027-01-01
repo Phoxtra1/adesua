@@ -188,10 +188,10 @@ async function generateCareerVisual(
       });
       if (!res.ok) {
         if (res.status === 429) {
-          // All image-model attempts use the same API key. A quota/rate-limit
-          // response is therefore not helped by immediately retrying every model.
-          console.warn(`career-search: visual [${activeModel}] was rate-limited; using the image-library fallback.`);
-          return null;
+          // Image model quotas are model-specific. Try each configured model
+          // once, but never retry the same rate-limited model in this request.
+          console.warn(`career-search: visual [${activeModel}] was rate-limited; trying the next configured image model.`);
+          continue;
         }
         console.warn(`career-search: visual [${activeModel}] returned ${res.status}`);
         continue;
