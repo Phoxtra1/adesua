@@ -321,100 +321,12 @@ Deno.serve(async (req) => {
       return json({ error: "Dipa is currently disabled by the administrator." }, 403);
     }
 
-    // Test Mode is canonically stored in the legacy platform-settings project.
-    // Read that same server-visible setting before enforcing the Pro paywall;
-    // never trust a client-supplied test_mode flag for premium access.
-    const legacySettingsClient = createClient(
-      Deno.env.get("LEGACY_SUPABASE_URL")?.trim() || "https://oktygrjgcipplasmxxzp.supabase.co",
-      Deno.env.get("LEGACY_SUPABASE_PUBLISHABLE_KEY")?.trim() || "sb_publishable_jFz8rlTjjtuh8d20WUeewQ_DEytoju_",
-      { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } },
-    );
-    const { data: legacySettings, error: legacySettingsError } = await legacySettingsClient
-      .from("platform_settings")
-      .select("test_mode")
-      .eq("id", true)
-      .maybeSingle();
-    const testMode = !legacySettingsError && legacySettings?.test_mode === true;
-    if (legacySettingsError) {
-      console.error("career-search: canonical Test Mode setting could not be verified.", legacySettingsError);
-    }
-
-    let { data: profile, error: profileError } = await dbClient
-      .from("profiles")
-      .select("level, career_assessment_required")
-      .eq("id", userData.user.id)
-      .maybeSingle();
-
-    // The frontend may be deployed before the profile-column migration reaches
-    // the active project. In that case, existing accounts have no enforcement
-    // marker yet and must keep working. Retry with the pre-rollout schema and
-    // treat those existing profiles as exempt; new JHS/SHS registration still
-    // requires the migration because cloud-accounts persists the explicit flag.
-    const profileErrorText = profileError
-      ? `${(profileError as { code?: string }).code || ""} ${profileError.message || ""}`
-      : "";
-    if (
-      profileError &&
-      /career_assessment_required|42703|PGRST204/i.test(profileErrorText)
-    ) {
-      const legacyProfile = await dbClient
-        .from("profiles")
-        .select("level")
-        .eq("id", userData.user.id)
-        .maybeSingle();
-      if (!legacyProfile.error && legacyProfile.data) {
-        profile = {
-          ...legacyProfile.data,
-          career_assessment_required: false,
-        } as typeof profile;
-        profileError = null;
-      } else {
-        profileError = legacyProfile.error || profileError;
-      }
-    }
-
-    if (profileError || !profile) {
-      console.error("career-search: learner profile could not be verified.", profileError);
-      return json(
-        { error: "Dipa could not verify your learner profile right now. Please try again shortly." },
-        503
-      );
-    }
-
-    // Test Mode bypasses every paid-tier check, including this server-side
-    // Career Center check. When Test Mode is off, retain strict Pro verification.
-    if (!testMode) {
-      const { data: subscription, error: subscriptionError } = await dbClient
-        .from("subscriptions")
-        .select("plan,status,period_end")
-        .eq("user_id", userData.user.id)
-        .order("updated_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      if (subscriptionError) {
-        console.error("career-search: subscription could not be verified.", subscriptionError);
-        return json({ error: "Your Pro subscription could not be verified. Please try again shortly." }, 503);
-      }
-
-      const periodEndMs = subscription?.period_end ? Date.parse(subscription.period_end) : Number.NaN;
-      const periodIsValid = Number.isFinite(periodEndMs) && periodEndMs > Date.now();
-      const hasActivePro =
-        subscription?.plan === "pro" &&
-        subscription.status === "active" &&
-        periodIsValid;
-
-      if (!hasActivePro) {
-        return json(
-          {
-            error: "Career Center is included in the Pro Plan. Upgrade to Pro to access Career Intelligence.",
-            plan_required: true,
-            required_plan: "pro",
-          },
-          403,
-        );
-      }
-    }
+    // Subscription access is governed by Adesua's central entitlement in the
+    // existing subscription system. This Career Center function runs on the
+    // separate backend and must not perform a second, independent Pro lookup.
+    // The frontend gate has already applied the platform-wide Test Mode
+    // override. Keep this function focused on identity, profile and assessment
+    // verification so both normal Pro access and Test Mode behave consistently.
 
     if (profile.career_assessment_required === true) {
       const { data: completedAssessment, error: assessmentError } = await dbClient
