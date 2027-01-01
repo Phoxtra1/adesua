@@ -518,10 +518,8 @@ Deno.serve(async (req) => {
             const upstreamMsg = extractUpstreamErrorMessage(await res.text());
             console.error(`career-search: fallback [${activeModel}] error ${res.status}: ${upstreamMsg}`);
             if (res.status === 401 || res.status === 403 || /api key/i.test(upstreamMsg)) {
-              return json(
-                { error: "Dipa Career Intelligence could not connect right now. Please try again shortly." },
-                502
-              );
+              console.warn("career-search: Gemini credential rejected in structured fallback; switching to Groq/Cloudflare.");
+              break;
             }
           }
         } catch (err) {
