@@ -141,8 +141,8 @@ export const CAREER_RESPONSE_SCHEMA = {
       additionalProperties: false,
     },
     practicalLearning: { type: "array", items: { type: "string" } },
-    institutions: { type: "array", items: { $ref: "#/$defs/opportunity" } },
-    scholarships: { type: "array", items: { $ref: "#/$defs/opportunity" } },
+    institutions: { type: "array", items: { $ref: "#/$defs/institution" } },
+    scholarships: { type: "array", items: { $ref: "#/$defs/careerOpportunity" } },
     training: { type: "array", items: { $ref: "#/$defs/opportunity" } },
     freeTraining: { type: "array", items: { $ref: "#/$defs/opportunity" } },
     funding: { type: "array", items: { $ref: "#/$defs/opportunity" } },
@@ -165,7 +165,7 @@ export const CAREER_RESPONSE_SCHEMA = {
   ],
   additionalProperties: false,
   $defs: {
-    opportunity: {
+    careerOpportunity: {
       type: "object",
       properties: {
         name: { type: "string" },
@@ -175,6 +175,17 @@ export const CAREER_RESPONSE_SCHEMA = {
         url: { type: "string" },
       },
       required: ["name", "programme", "details", "deadline", "url"],
+      additionalProperties: false,
+    },
+    institution: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        programme: { type: "string" },
+        details: { type: "string" },
+        url: { type: "string" },
+      },
+      required: ["name", "programme", "details", "url"],
       additionalProperties: false,
     },
   },
@@ -202,7 +213,7 @@ export async function generateCareerResponse(
         { role: "user", content: prompt },
       ],
       temperature: 0.2,
-      max_completion_tokens: 8000,
+      max_completion_tokens: 12000,
       response_format: {
         type: "json_schema",
         json_schema: {
