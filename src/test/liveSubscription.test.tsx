@@ -9,6 +9,15 @@ const mocks = vi.hoisted(() => {
   query.limit = vi.fn(() => query);
   query.maybeSingle = vi.fn();
 
+  const legacySettingsQuery: any = {};
+  legacySettingsQuery.select = vi.fn(() => legacySettingsQuery);
+  legacySettingsQuery.eq = vi.fn(() => legacySettingsQuery);
+  legacySettingsQuery.maybeSingle = vi.fn().mockResolvedValue({
+    data: { test_mode: false },
+    error: null,
+  });
+  const legacySupabase = { from: vi.fn(() => legacySettingsQuery) };
+
   const channels: any[] = [];
   const supabase = {
     from: vi.fn(() => query),
@@ -22,10 +31,11 @@ const mocks = vi.hoisted(() => {
     removeChannel: vi.fn(),
   };
 
-  return { query, channels, supabase };
+  return { query, legacySettingsQuery, legacySupabase, channels, supabase };
 });
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: mocks.supabase }));
+vi.mock("@/integrations/supabase/legacyClient", () => ({ legacySupabase: mocks.legacySupabase }));
 vi.mock("@/lib/store", () => ({
   useApp: Object.assign(
     (selector: (state: { currentUserId: string }) => unknown) =>
@@ -40,6 +50,7 @@ describe("live subscription entitlement source", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.channels.length = 0;
+    mocks.legacySettingsQuery.maybeSingle.mockResolvedValue({ data: { test_mode: false }, error: null });
     localStorage.clear();
   });
 
@@ -59,6 +70,8 @@ describe("live subscription entitlement source", () => {
 
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(mocks.supabase.from).toHaveBeenCalledWith("subscriptions");
+    expect(mocks.legacySupabase.from).toHaveBeenCalledWith("platform_settings");
+    expect(mocks.legacySettingsQuery.select).toHaveBeenCalledWith("test_mode");
     expect(result.current.activePlan).toBe("pro");
     expect(result.current.subscription?.provider).toBe("paystack");
   });
@@ -128,10 +141,9 @@ describe("live subscription entitlement source", () => {
 
     await waitFor(() => expect(result.current.every((item) => !item.loading)).toBe(true));
 
-    expect(mocks.supabase.channel).toHaveBeenCalledTimes(4);
-    expect(new Set(mocks.channels.map((channel) => channel.name)).size).toBe(4);
+    expect(mocks.supabase.channel).toHaveBeenCalledTimes(2);
+    expect(new Set(mocks.channels.map((channel) => channel.name)).size).toBe(2);
     expect(mocks.channels.filter((channel) => channel.name.startsWith("subscriptions-"))).toHaveLength(2);
-    expect(mocks.channels.filter((channel) => channel.name.startsWith("platform-settings-test-mode-"))).toHaveLength(2);
     for (const channel of mocks.channels) {
       expect(channel.on).toHaveBeenCalledTimes(1);
       expect(channel.subscribe).toHaveBeenCalledTimes(1);
