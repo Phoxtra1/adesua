@@ -34,14 +34,26 @@ Deno.serve(async (req) => {
 
     const admin = createClient(url, service);
 
-    const { data: settings } = await admin
+    // Platform settings, including Test Mode, are maintained in the legacy
+    // settings project. Read the canonical record rather than the unrelated
+    // primary-project table so test-plan activation follows the admin switch.
+    const legacySettingsClient = createClient(
+      Deno.env.get("LEGACY_SUPABASE_URL")?.trim() || "https://oktygrjgcipplasmxxzp.supabase.co",
+      Deno.env.get("LEGACY_SUPABASE_PUBLISHABLE_KEY")?.trim() || "sb_publishable_jFz8rlTjjtuh8d20WUeewQ_DEytoju_",
+      { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } },
+    );
+    const { data: settings, error: settingsError } = await legacySettingsClient
       .from("platform_settings")
       .select("test_mode, payments_enabled")
       .eq("id", true)
       .maybeSingle();
+    if (settingsError) {
+      console.error("subscription-manage: canonical platform settings could not be verified.", settingsError);
+      return json({ error: "Platform Test Mode could not be verified. Please try again shortly." }, 503);
+    }
 
     // Payments are prepared but not activated: a plan change is only granted
-    // directly while Test Mode is on, or downgrades to "none".
+    // directly while the canonical Test Mode setting is on, or downgrades to "none".
     const allowed = plan === "none" || settings?.test_mode === true;
     if (!allowed) {
       return json(
