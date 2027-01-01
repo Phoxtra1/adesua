@@ -321,6 +321,24 @@ Deno.serve(async (req) => {
       return json({ error: "Dipa is currently disabled by the administrator." }, 403);
     }
 
+    // Test Mode is canonically stored in the legacy platform-settings project.
+    // Read that same server-visible setting before enforcing the Pro paywall;
+    // never trust a client-supplied test_mode flag for premium access.
+    const legacySettingsClient = createClient(
+      Deno.env.get("LEGACY_SUPABASE_URL")?.trim() || "https://oktygrjgcipplasmxxzp.supabase.co",
+      Deno.env.get("LEGACY_SUPABASE_PUBLISHABLE_KEY")?.trim() || "sb_publishable_jFz8rlTjjtuh8d20WUeewQ_DEytoju_",
+      { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } },
+    );
+    const { data: legacySettings, error: legacySettingsError } = await legacySettingsClient
+      .from("platform_settings")
+      .select("test_mode")
+      .eq("id", true)
+      .maybeSingle();
+    const testMode = !legacySettingsError && legacySettings?.test_mode === true;
+    if (legacySettingsError) {
+      console.error("career-search: canonical Test Mode setting could not be verified.", legacySettingsError);
+    }
+
     let { data: profile, error: profileError } = await dbClient
       .from("profiles")
       .select("level, career_assessment_required")
@@ -363,38 +381,39 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Career Center access is based only on the learner's verified subscription.
-    // Test Mode can enable test-plan activation through subscription-manage, but
-    // it must never bypass this feature's subscription check directly.
-    const { data: subscription, error: subscriptionError } = await dbClient
-      .from("subscriptions")
-      .select("plan,status,period_end")
-      .eq("user_id", userData.user.id)
-      .order("updated_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    // Test Mode bypasses every paid-tier check, including this server-side
+    // Career Center check. When Test Mode is off, retain strict Pro verification.
+    if (!testMode) {
+      const { data: subscription, error: subscriptionError } = await dbClient
+        .from("subscriptions")
+        .select("plan,status,period_end")
+        .eq("user_id", userData.user.id)
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
-    if (subscriptionError) {
-      console.error("career-search: subscription could not be verified.", subscriptionError);
-      return json({ error: "Your Pro subscription could not be verified. Please try again shortly." }, 503);
-    }
+      if (subscriptionError) {
+        console.error("career-search: subscription could not be verified.", subscriptionError);
+        return json({ error: "Your Pro subscription could not be verified. Please try again shortly." }, 503);
+      }
 
-    const periodEndMs = subscription?.period_end ? Date.parse(subscription.period_end) : Number.NaN;
-    const periodIsValid = Number.isFinite(periodEndMs) && periodEndMs > Date.now();
-    const hasActivePro =
-      subscription?.plan === "pro" &&
-      subscription.status === "active" &&
-      periodIsValid;
+      const periodEndMs = subscription?.period_end ? Date.parse(subscription.period_end) : Number.NaN;
+      const periodIsValid = Number.isFinite(periodEndMs) && periodEndMs > Date.now();
+      const hasActivePro =
+        subscription?.plan === "pro" &&
+        subscription.status === "active" &&
+        periodIsValid;
 
-    if (!hasActivePro) {
-      return json(
-        {
-          error: "Career Center is included in the Pro Plan. Upgrade to Pro to access Career Intelligence.",
-          plan_required: true,
-          required_plan: "pro",
-        },
-        403,
-      );
+      if (!hasActivePro) {
+        return json(
+          {
+            error: "Career Center is included in the Pro Plan. Upgrade to Pro to access Career Intelligence.",
+            plan_required: true,
+            required_plan: "pro",
+          },
+          403,
+        );
+      }
     }
 
     if (profile.career_assessment_required === true) {
