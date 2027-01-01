@@ -258,7 +258,7 @@ describe("Published Content Stability & Test Mode Tests", () => {
     expect(useApp.getState().books.some((b) => b.id === "book-to-delete-101")).toBe(false);
   });
 
-  it("fails closed when the legacy platform settings request fails", async () => {
+  it("preserves enabled Test Mode when the established settings request fails", async () => {
     vi.spyOn(legacySupabase, "from").mockReturnValue({
       select: vi.fn().mockReturnValue({
         maybeSingle: vi.fn().mockResolvedValue({ data: null, error: new Error("offline") }),
@@ -268,7 +268,51 @@ describe("Published Content Stability & Test Mode Tests", () => {
     useApp.setState({ settings: { ...useApp.getState().settings, testMode: true } });
     await useApp.getState().refresh();
 
+    expect(useApp.getState().settings.testMode).toBe(true);
+  });
+
+  it.each([null, { id: true }, { id: true, test_mode: "false" }])(
+    "preserves Test Mode when the settings response is incomplete or invalid: %j",
+    async (data) => {
+      vi.spyOn(legacySupabase, "from").mockReturnValue({
+        select: vi.fn().mockReturnValue({
+          maybeSingle: vi.fn().mockResolvedValue({ data, error: null }),
+        }),
+      } as any);
+      useApp.setState({ settings: { ...useApp.getState().settings, testMode: true } });
+
+      await useApp.getState().refresh();
+
+      expect(useApp.getState().settings.testMode).toBe(true);
+    },
+  );
+
+  it("keeps Test Mode disabled when a settings refresh fails", async () => {
+    vi.spyOn(legacySupabase, "from").mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        maybeSingle: vi.fn().mockRejectedValue(new Error("offline")),
+      }),
+    } as any);
+
+    await useApp.getState().refresh();
+
     expect(useApp.getState().settings.testMode).toBe(false);
+  });
+
+  it("honours a confirmed remote disable instead of preserving an old enabled value", async () => {
+    useApp.setState({ settings: { ...useApp.getState().settings, testMode: true } });
+
+    await useApp.getState().refresh();
+
+    expect(useApp.getState().settings.testMode).toBe(false);
+  });
+
+  it("does not change Test Mode when unrelated preferences are saved", async () => {
+    useApp.setState({ settings: { ...useApp.getState().settings, testMode: true } });
+
+    await useApp.getState().setSettings({ platformName: "Adesua" });
+
+    expect(useApp.getState().settings.testMode).toBe(true);
   });
 
   it("verifies hasAccess grants full access when testMode is true", () => {

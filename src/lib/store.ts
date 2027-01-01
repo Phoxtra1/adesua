@@ -1418,14 +1418,14 @@ export const useApp = create<State>()((set, get) => ({
         const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement).filter((item) => item?.id && !deletedIds.has(item.id));
 
         const allowRemoteSettings = refreshSettingsRevision === settingsRevision && Boolean(s);
-        // When this refresh owns the settings snapshot, a missing/failed remote
-        // settings row must fail closed. If a save happened while the refresh was
-        // in flight, preserve that newer local value instead of overwriting it.
+        // A failed or incomplete read is not an administrator turning Test Mode
+        // off. Keep the current value until the established settings source
+        // returns a boolean, and never overwrite a newer explicit save.
         const resolvedTestMode = refreshSettingsRevision !== settingsRevision
           ? get().settings.testMode
-          : allowRemoteSettings && s?.test_mode != null
-            ? !!s.test_mode
-            : false;
+          : allowRemoteSettings && !legacySettingsRes.error && typeof s?.test_mode === "boolean"
+            ? s.test_mode
+            : get().settings.testMode;
 
         set({
           settings: stable({

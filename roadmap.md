@@ -6,7 +6,7 @@
 - [ ] Restore all 23 published materials in the learner Library when device storage is full; verify category counts and independent loading
 - [ ] Owner opens the private admin link once on each of their devices (list, approval and public denial verified live)
 - [ ] Move learner sign-in/accounts, promotions and approval messages to Lovable Cloud with device caches
-- [ ] Make Test Mode an explicit, durable admin action and verify refresh stability
+- [x] Prevent failed or incomplete settings refreshes from switching Test Mode off; 37 related tests passed and preview checks verified refresh stability and reopening with simulated saves (live owner-device saving remains unverified)
 - [ ] Verify migrated flows; identify accounts/data unavailable while Appwrite is off
 - [ ] Restore practical construction playback and accurate task-specific narration
 - [ ] Refine formula stages, live graph construction, and synchronized narration
