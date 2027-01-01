@@ -194,3 +194,34 @@ export function buildCareerVisualPrompts(query: string, title: string): CareerVi
     },
   ];
 }
+
+
+/**
+ * Search terms for real-world reference photographs when generated images
+ * are unavailable. Terms describe observable tasks, not generic job titles.
+ */
+export function buildCareerImageSearchQuery(term: string, title: string): string {
+  const career = \`\${term} \${title}\`.toLowerCase();
+  if (/\\b(journalist|journalism|reporter|reporting|photojournalist)\\b/.test(career)) {
+    return "journalist field reporting interview investigative journalism newsroom photojournalist";
+  }
+  if (/\\b(physician|doctor|medicine|surgeon|clinician)\\b/.test(career)) {
+    return "doctor physician patient consultation clinical examination hospital clinic";
+  }
+  if (/\\b(banker|banking|credit officer|loan officer|financial adviser|financial advisor)\\b/.test(career)) {
+    return "banker customer financial advice bank branch credit officer loan assessment";
+  }
+  if (/\\b(stock trader|financial trader|forex trader|currency trader|securities trader)\\b/.test(career)) {
+    return "financial trader stock market trading floor market analysis screens";
+  }
+  if (/\\b(trader|trading|merchant|market seller|wholesaler|retailer|shopkeeper)\\b/.test(career)) {
+    return "market trader merchant shopkeeper selling goods customer supplier market stall";
+  }
+  if (/\\b(entrepreneur|businessperson|businessman|businesswoman|business owner|founder)\\b/.test(career)) {
+    return "African entrepreneur small business owner team customer shop workshop";
+  }
+  if (/\\b(accountant|accounting|auditor|bookkeeper)\\b/.test(career)) {
+    return "accountant auditing financial records spreadsheet invoices office";
+  }
+  return \`\${(title || term).trim().slice(0, 80)} professional workplace tools working task\`;
+}
