@@ -17,11 +17,17 @@ export default function Index() {
         .adesua-sun { animation:none; }
         .adesua-sun-glow { animation:none; opacity:.72; }
         .adesua-rays { animation:none; }
-        .adesua-cloud { animation:adesua-cloud-drift 165s linear infinite; }
-        .adesua-cloud-slow { animation:adesua-cloud-drift-slow 220s linear infinite; }
-        .adesua-water { animation:adesua-water 9s ease-in-out infinite alternate; }
-        .adesua-reflection { animation:adesua-reflection 7s ease-in-out infinite alternate; }
-        .adesua-horizon { animation:adesua-horizon 12s ease-in-out infinite alternate; }
+        .adesua-cloud,.adesua-cloud-slow,.adesua-water,.adesua-reflection,.adesua-horizon {
+          transform-box:fill-box;
+          transform-origin:center;
+          backface-visibility:hidden;
+          will-change:transform,opacity;
+        }
+        .adesua-cloud { transform:translate3d(0,0,0); animation:adesua-cloud-drift 165s linear 0s infinite both; }
+        .adesua-cloud-slow { transform:translate3d(0,0,0); animation:adesua-cloud-drift-slow 220s linear 0s infinite both; }
+        .adesua-water { animation:adesua-water 9s ease-in-out 0s infinite alternate both; }
+        .adesua-reflection { animation:adesua-reflection 7s ease-in-out 0s infinite alternate both; }
+        .adesua-horizon { animation:adesua-horizon 12s ease-in-out 0s infinite alternate both; }
         .adesua-home .dawn-copy { text-shadow:0 1px 24px rgba(235,239,255,.22); }
         @keyframes adesua-sunrise { from { transform:translateY(24px) scale(.96); } to { transform:translateY(-18px) scale(1.04); } }
         @keyframes adesua-sun-glow { from { opacity:.52; transform:scale(.94); } to { opacity:.9; transform:scale(1.08); } }
