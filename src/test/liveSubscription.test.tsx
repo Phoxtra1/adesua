@@ -27,8 +27,11 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: mocks.supabase }));
 vi.mock("@/lib/store", () => ({
-  useApp: (selector: (state: { currentUserId: string }) => unknown) =>
-    selector({ currentUserId: "user-1" }),
+  useApp: Object.assign(
+    (selector: (state: { currentUserId: string }) => unknown) =>
+      selector({ currentUserId: "user-1" }),
+    { setState: vi.fn() },
+  ),
 }));
 
 import { useLiveSubscription } from "@/hooks/useLiveSubscription";
@@ -125,9 +128,10 @@ describe("live subscription entitlement source", () => {
 
     await waitFor(() => expect(result.current.every((item) => !item.loading)).toBe(true));
 
-    expect(mocks.supabase.channel).toHaveBeenCalledTimes(2);
-    expect(mocks.channels[0]).not.toBe(mocks.channels[1]);
-    expect(mocks.channels[0].name).not.toBe(mocks.channels[1].name);
+    expect(mocks.supabase.channel).toHaveBeenCalledTimes(4);
+    expect(new Set(mocks.channels.map((channel) => channel.name)).size).toBe(4);
+    expect(mocks.channels.filter((channel) => channel.name.startsWith("subscriptions-"))).toHaveLength(2);
+    expect(mocks.channels.filter((channel) => channel.name.startsWith("platform-settings-test-mode-"))).toHaveLength(2);
     for (const channel of mocks.channels) {
       expect(channel.on).toHaveBeenCalledTimes(1);
       expect(channel.subscribe).toHaveBeenCalledTimes(1);
