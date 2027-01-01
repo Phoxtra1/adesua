@@ -109,7 +109,7 @@ export function DipaChat({ bookId, initialPrompt }: DipaChatProps) {
         {loading && (
           <div className="flex items-center gap-2 text-xs text-muted-foreground italic">
             <RefreshCw className="h-3.5 w-3.5 animate-spin text-[#5B3E96]" />
-            <span>Thinking...</span>
+            <span>Dipa reasoning...</span>
           </div>
         )}
       </div>
