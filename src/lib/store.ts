@@ -2600,20 +2600,10 @@ export const useApp = create<State>()((set, get) => ({
     if (patch.demoVideoTitle !== undefined) remote.demo_video_title = patch.demoVideoTitle;
 
     if (Object.keys(remote).length && import.meta.env.MODE !== "test") {
-      let primaryTestModeSaved = false;
       try {
-        // Test Mode also controls subscription rows and paywall entitlements in
-        // the primary project. Commit that authoritative access-control value
-        // first; only report success after the legacy platform-settings copy
-        // has also been saved.
-        if (patch.testMode !== undefined) {
-          await callAdminFn("admin-publish", {
-            entity: "settings",
-            payload: { test_mode: patch.testMode },
-          });
-          primaryTestModeSaved = true;
-        }
-
+        // Keep platform settings, including Test Mode, on their established
+        // legacy Supabase project. Do not mirror or route this setting through
+        // the primary project or its admin-publish service.
         const { data: settingsRow, error: lookupError } = await legacySupabase
           .from("platform_settings")
           .select("id")
@@ -2622,19 +2612,6 @@ export const useApp = create<State>()((set, get) => ({
         if (!settingsRow) throw new Error("Platform settings record not found in the legacy Supabase backend.");
         await cloudWrite("platform_settings", String(settingsRow.id), remote);
       } catch (err) {
-        // The two Supabase projects cannot share a transaction. If the legacy
-        // copy fails after the primary update, compensate by restoring the
-        // previous primary value before surfacing the failed save.
-        if (primaryTestModeSaved && patch.testMode !== undefined) {
-          try {
-            await callAdminFn("admin-publish", {
-              entity: "settings",
-              payload: { test_mode: prevSettings.testMode },
-            });
-          } catch (rollbackError) {
-            console.error("Could not roll back the primary Test Mode setting after the legacy save failed:", rollbackError);
-          }
-        }
         // Restore only the explicitly attempted fields; never let a refresh race it.
         settingsRevision += 1;
         const rollback: Partial<PlatformSettings> = {};
