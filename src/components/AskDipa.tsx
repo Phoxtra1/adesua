@@ -100,7 +100,7 @@ export function AskDipa({ book, lesson, topic, label = "Talk to Dipa", className
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent
           side="right"
-          className="flex h-dvh w-full flex-col gap-0 overflow-hidden border-l border-white/10 bg-[#081A36] p-0 text-white sm:max-w-[540px] lg:max-w-[600px] [&>button:last-child]:text-white [&>button:last-child]:ring-offset-[#081A36] [&>button:last-child]:hover:bg-white/10"
+          className="flex h-dvh w-full flex-col gap-0 overflow-hidden border-l border-white/10 bg-[#081A36] p-0 text-white sm:max-w-[480px] lg:max-w-[520px] [&>button:last-child]:text-white [&>button:last-child]:ring-offset-[#081A36] [&>button:last-child]:hover:bg-white/10"
         >
           <SheetHeader className="shrink-0 border-b border-white/10 bg-[#0B2145] px-6 py-5 pr-14 text-left text-white">
             <SheetTitle className="flex items-center gap-3 text-lg font-semibold text-white">
@@ -129,7 +129,7 @@ export function AskDipa({ book, lesson, topic, label = "Talk to Dipa", className
               <div className="flex max-w-[88%] items-center gap-3 rounded-2xl rounded-bl-md border border-white/10 bg-[#102747] px-4 py-3 text-white shadow-sm">
                 <img src={dipaIcon} alt="" aria-hidden="true" className="h-9 w-9 shrink-0 rounded-full border border-white/20 object-cover animate-pulse" />
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold tracking-wide text-white">Deeper Dipa</p>
+                  <p className="text-sm font-semibold tracking-wide text-white">Dipa reasoning</p>
                   <p className="mt-0.5 text-xs text-blue-100/75">Thinking carefully through your question…</p>
                 </div>
                 <Loader2 className="ml-auto h-4 w-4 shrink-0 animate-spin text-blue-100/80" />
