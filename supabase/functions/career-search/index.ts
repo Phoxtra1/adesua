@@ -5,11 +5,18 @@ import { buildCareerPrompt } from "./careerPrompt.ts";
 import {
   buildCareerResearchEvidence,
   generateCareerResponse,
+  generateGeminiCareerResponse,
+  generateGeminiCareerVisual,
   generateCloudflareCareerVisual,
   searchCareerSources,
-  ProviderHttpError,
 } from "./providers.ts";
 
+const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
+const GEMINI_IMAGE_MODELS = [
+  "gemini-3.1-flash-image",
+  "gemini-3.1-flash-lite-image",
+  "gemini-2.5-flash-image",
+];
 const DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b";
 const DEFAULT_CLOUDFLARE_IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
 const DIPA_SYSTEM_INSTRUCTION = [
@@ -103,7 +110,9 @@ Deno.serve(async (req) => {
     const supabaseAnonKey =
       Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    const groqApiKey = Deno.env.get("GROQ_API_KEY")?.trim();
+    const geminiApiKey = Deno.env.get("GEMINI_API_KEY")?.trim() || "";
+    const geminiModel = Deno.env.get("GEMINI_MODEL")?.trim() || DEFAULT_GEMINI_MODEL;
+    const groqApiKey = Deno.env.get("GROQ_API_KEY")?.trim() || "";
     const groqModel = Deno.env.get("GROQ_MODEL")?.trim() || DEFAULT_GROQ_MODEL;
     const tavilyApiKey = Deno.env.get("TAVILY_API_KEY")?.trim() || "";
     const cloudflareAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID")?.trim() || "";
@@ -286,80 +295,124 @@ Deno.serve(async (req) => {
       const careerTitle = scrubBrandMentions(
         stripAsterisks(typeof body.title === "string" && body.title.trim() ? body.title.trim() : query)
       ).slice(0, 120);
-
-      // Image generation is optional: when credentials or daily free capacity are
-      // unavailable, the front end continues with its existing Wikimedia Commons fallback.
-      if (!cloudflareAccountId || !cloudflareApiToken) {
-        console.warn("career-search: Cloudflare image credentials are not configured; Commons fallback will be used.");
-        return json({ visuals: [] });
-      }
-
       const prompts = buildCareerVisualPrompts(query, careerTitle);
-      const settled = await Promise.all(
-        prompts.map((item) =>
-          generateCloudflareCareerVisual(
+      const imageModels = [
+        geminiModel,
+        ...GEMINI_IMAGE_MODELS.filter((model) => model !== geminiModel),
+      ];
+
+      const visuals: { dataUrl: string; caption: string }[] = [];
+      for (const item of prompts) {
+        let visual: { dataUrl: string; caption: string } | null = null;
+
+        // Gemini is the primary image provider; image quotas are handled separately
+        // from text quotas. Each configured Gemini image model is tried once.
+        if (geminiApiKey) {
+          const generated = await generateGeminiCareerVisual(
+            item.prompt,
+            item.caption,
+            geminiApiKey,
+            imageModels,
+          );
+          visual = generated.visual;
+        }
+
+        // Cloudflare does not depend on Gemini credentials and keeps image generation
+        // available when Gemini expires, is rate-limited or an image model is down.
+        if (!visual && cloudflareAccountId && cloudflareApiToken) {
+          visual = await generateCloudflareCareerVisual(
             item.prompt,
             item.caption,
             cloudflareAccountId,
             cloudflareApiToken,
             cloudflareImageModel,
-          )
-        )
-      );
-      const visuals = settled.filter(
-        (visual): visual is { dataUrl: string; caption: string } => visual !== null
-      );
-      return json({ visuals });
-    }
+          );
+        }
 
-    if (!groqApiKey) {
-      console.error("career-search: GROQ_API_KEY secret is not configured.");
-      return json(
-        { error: "Dipa Career Intelligence is temporarily unavailable. Please try again shortly." },
-        503
-      );
+        if (visual) visuals.push(visual);
+      }
+
+      // If both generators are unavailable, the frontend automatically uses Commons.
+      return json({ visuals });
     }
 
     const prompt = buildCareerPrompt(query, level, locationHint);
 
+    // Tavily is the dedicated web-research provider. It is independent from both
+    // text models, so a Tavily credential or service outage does not stop Gemini/Groq.
     let sources: { uri: string; title?: string; snippet?: string }[] = [];
     try {
       sources = await searchCareerSources(query, locationHint, tavilyApiKey);
     } catch (error) {
-      // A search outage must not turn into fabricated current opportunities.
-      // Groq can still provide general guidance using the no-evidence instructions.
-      console.warn("career-search: Tavily research is temporarily unavailable.", error);
+      console.warn("career-search: Tavily search failed; Gemini grounding will be attempted.", error);
     }
 
-    const grounded = sources.length > 0;
-    const researchPrompt = buildCareerResearchEvidence(prompt, sources);
-
+    let grounded = sources.length > 0;
     let parsedResult: Record<string, unknown> | null = null;
-    try {
-      const raw = await generateCareerResponse(researchPrompt, groqApiKey, groqModel);
-      const parsed = parseCareerJson(raw);
-      if (parsed && typeof parsed.title === "string" && parsed.title.trim()) {
-        parsedResult = parsed;
+    let geminiFailure: unknown = null;
+
+    // Gemini remains first for career intelligence. If Tavily cannot provide
+    // evidence, request Gemini Search grounding as a separate research fallback.
+    if (geminiApiKey) {
+      const geminiModels = [geminiModel, "gemini-3.6-flash", "gemini-flash-latest", "gemini-3.5-flash-lite"]
+        .filter((model, index, all) => model && all.indexOf(model) === index);
+      for (const activeModel of geminiModels) {
+        try {
+          const researchPrompt = buildCareerResearchEvidence(prompt, sources);
+          const gemini = await generateGeminiCareerResponse(
+            researchPrompt,
+            geminiApiKey,
+            activeModel,
+            sources.length === 0,
+          );
+          const parsed = parseCareerJson(gemini.text);
+          if (parsed && typeof parsed.title === "string" && parsed.title.trim()) {
+            parsedResult = parsed;
+          }
+
+          if (gemini.sources.length) {
+            const seen = new Set(sources.map((source) => source.uri));
+            for (const source of gemini.sources) {
+              if (!seen.has(source.uri)) {
+                sources.push(source);
+                seen.add(source.uri);
+              }
+            }
+          }
+          grounded = sources.length > 0;
+          if (parsedResult) break;
+        } catch (error) {
+          geminiFailure = error;
+          console.warn(`career-search: Gemini text model [${activeModel}] failed; trying the next provider.`, error);
+        }
       }
-    } catch (error) {
-      if (error instanceof ProviderHttpError && error.status === 429) {
-        console.warn("career-search: Groq free-tier rate limit reached.");
-        return json(
-          { error: "Dipa is handling a lot of requests right now. Please try again shortly." },
-          429
-        );
+    }
+
+    // Groq is the independent text-provider fallback. It can still respond when
+    // Gemini is expired/rate-limited. Without research evidence it is instructed
+    // to avoid fabricated current institutions, deadlines, fees and URLs.
+    if (!parsedResult && groqApiKey) {
+      try {
+        const researchPrompt = buildCareerResearchEvidence(prompt, sources);
+        const raw = await generateCareerResponse(researchPrompt, groqApiKey, groqModel);
+        const parsed = parseCareerJson(raw);
+        if (parsed && typeof parsed.title === "string" && parsed.title.trim()) {
+          parsedResult = parsed;
+        }
+      } catch (error) {
+        console.error("career-search: Groq fallback failed.", error);
       }
-      console.error("career-search: Groq research failed.", error);
-      return json(
-        { error: "Dipa could not complete this career research right now. Please try again shortly." },
-        503
-      );
     }
 
     if (!parsedResult) {
+      if (!geminiApiKey && !groqApiKey) {
+        console.error("career-search: neither GEMINI_API_KEY nor GROQ_API_KEY is configured.");
+      } else if (geminiFailure) {
+        console.error("career-search: both configured text-provider paths failed.");
+      }
       return json(
-        { error: "Dipa could not prepare a complete career guide from the available research. Please try again." },
-        502
+        { error: "Dipa could not complete this career research right now. Please try again shortly." },
+        503
       );
     }
 
