@@ -226,7 +226,7 @@ export async function generateGeminiCareerResponse(
       "Content-Type": "application/json",
       "x-goog-api-key": apiKey,
     },
-    signal: AbortSignal.timeout(22000),
+    signal: AbortSignal.timeout(18000),
     body: JSON.stringify({
       systemInstruction: {
         parts: [{
@@ -286,7 +286,7 @@ export async function generateCareerResponse(
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
     },
-    signal: AbortSignal.timeout(35000)
+    signal: AbortSignal.timeout(28000),
     body: JSON.stringify({
       model,
       messages: [
@@ -405,7 +405,7 @@ export async function generateCloudflareCareerResponse(
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiToken}`,
       },
-      signal: AbortSignal.timeout(42000),
+      signal: AbortSignal.timeout(28000),
       body: JSON.stringify({
         messages: [
           {
@@ -415,7 +415,7 @@ export async function generateCloudflareCareerResponse(
           { role: "user", content: prompt },
         ],
         response_format: { type: "json_schema", json_schema: CAREER_RESPONSE_SCHEMA },
-        max_tokens: 12000,
+        max_tokens: 6000,
         temperature: 0.2,
       }),
     },
