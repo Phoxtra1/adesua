@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { legacySupabase } from "@/integrations/supabase/legacyClient";
 import { useApp } from "@/lib/store";
 
 // Each mounted consumer needs its own Realtime topic. Supabase returns the
@@ -21,17 +22,15 @@ export interface LiveSubscription {
  */
 export function useLiveSubscription() {
   const userId = useApp((state) => state.currentUserId);
+  const testMode = useApp((state) => state.settings.testMode);
   const [subscription, setSubscription] = useState<LiveSubscription | null>(null);
   const [loading, setLoading] = useState(true);
   const [testModeLoading, setTestModeLoading] = useState(true);
-  const hasVerifiedTestMode = useRef(false);
-
-  // The paywall's Test Mode flag is mirrored into the primary project because
-  // that same database owns subscription entitlements. Poll every four seconds
-  // so all open learner sessions converge promptly even if Realtime is delayed.
+  // Test Mode remains stored in the existing legacy Supabase project. Poll
+  // that same source every four seconds so open learner sessions converge.
   const syncTestMode = useCallback(async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await legacySupabase
         .from("platform_settings")
         .select("test_mode")
         .eq("id", true)
@@ -39,26 +38,18 @@ export function useLiveSubscription() {
 
       if (error) throw error;
       if (typeof data?.test_mode !== "boolean") {
-        throw new Error("The primary platform Test Mode setting could not be verified.");
+        throw new Error("The legacy platform Test Mode setting could not be verified.");
       }
 
-      hasVerifiedTestMode.current = true;
       useApp.setState((state) =>
         state.settings.testMode === data.test_mode
           ? state
           : { settings: { ...state.settings, testMode: data.test_mode } },
       );
     } catch (error) {
-      // Fail closed only until the first authoritative read. Once verified,
-      // transient polling failures must not flap a successfully saved setting.
-      if (!hasVerifiedTestMode.current) {
-        useApp.setState((state) =>
-          state.settings.testMode === false
-            ? state
-            : { settings: { ...state.settings, testMode: false } },
-        );
-      }
-      console.error("Primary Test Mode verification failed:", error);
+      // A read failure does not prove Test Mode is off. Preserve the last
+      // confirmed value and retry on the next short polling interval.
+      console.error("Legacy Test Mode verification failed:", error);
     } finally {
       setTestModeLoading(false);
     }
@@ -102,6 +93,8 @@ export function useLiveSubscription() {
     void load();
     void syncTestMode();
     const testModePoll = window.setInterval(() => void syncTestMode(), 4000);
+    const handleSettingsChange = () => void syncTestMode();
+    window.addEventListener("adesua_platform_settings_changed", handleSettingsChange);
 
     const handlePlanChange = () => void load();
     const handleVisibility = () => {
@@ -125,26 +118,12 @@ export function useLiveSubscription() {
           )
           .subscribe()
       : null;
-    const settingsChannel = supabase
-      .channel(`platform-settings-test-mode-${++subscriptionChannelSequence}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "platform_settings",
-          filter: "id=eq.true",
-        },
-        () => void syncTestMode(),
-      )
-      .subscribe();
-
     return () => {
       window.clearInterval(testModePoll);
+      window.removeEventListener("adesua_platform_settings_changed", handleSettingsChange);
       window.removeEventListener("adesua_plan_changed", handlePlanChange);
       document.removeEventListener("visibilitychange", handleVisibility);
       if (channel) void supabase.removeChannel(channel);
-      void supabase.removeChannel(settingsChannel);
     };
   }, [load, syncTestMode, userId]);
 
@@ -158,7 +137,12 @@ export function useLiveSubscription() {
 
   return {
     subscription,
-    activePlan: active ? subscription!.plan : "none" as const,
+    // A test subscription is never a permanent paid entitlement. If the global
+    // Test Mode switch is off, hide that temporary plan immediately even when
+    // its cached database row has not yet expired or synced.
+    activePlan: active && (subscription!.provider !== "test_mode" || testMode)
+      ? subscription!.plan
+      : "none" as const,
     renewsAt: active ? subscription!.period_end : null,
     loading: loading || testModeLoading,
     reload: load,
