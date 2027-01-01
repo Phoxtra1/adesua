@@ -108,7 +108,7 @@ export function AskDipa({ book, lesson, topic, label = "Talk to Dipa", className
               <span>Talk to Dipa</span>
             </SheetTitle>
             <SheetDescription className="text-sm text-blue-100/85">
-              Amineva Intelligence — {scope}
+              Amineva Intelligence
             </SheetDescription>
           </SheetHeader>
 
