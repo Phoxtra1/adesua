@@ -1418,10 +1418,14 @@ export const useApp = create<State>()((set, get) => ({
         const apAnns = (appwriteAnnsRes?.documents ?? []).map(toAnnouncement).filter((item) => item?.id && !deletedIds.has(item.id));
 
         const allowRemoteSettings = refreshSettingsRevision === settingsRevision && Boolean(s);
-        // Test Mode is fail-closed and comes only from the legacy Supabase row.
-        const resolvedTestMode = allowRemoteSettings && s?.test_mode != null
-          ? !!s.test_mode
-          : prev.settings.testMode ?? false;
+        // When this refresh owns the settings snapshot, a missing/failed remote
+        // settings row must fail closed. If a save happened while the refresh was
+        // in flight, preserve that newer local value instead of overwriting it.
+        const resolvedTestMode = refreshSettingsRevision !== settingsRevision
+          ? get().settings.testMode
+          : allowRemoteSettings && s?.test_mode != null
+            ? !!s.test_mode
+            : false;
 
         set({
           settings: stable({
@@ -2596,9 +2600,20 @@ export const useApp = create<State>()((set, get) => ({
     if (patch.demoVideoTitle !== undefined) remote.demo_video_title = patch.demoVideoTitle;
 
     if (Object.keys(remote).length && import.meta.env.MODE !== "test") {
+      let primaryTestModeSaved = false;
       try {
-        // Preserve the original platform-settings persistence path. Test Mode
-        // must not depend on a second database write to save the admin setting.
+        // Test Mode also controls subscription rows and paywall entitlements in
+        // the primary project. Commit that authoritative access-control value
+        // first; only report success after the legacy platform-settings copy
+        // has also been saved.
+        if (patch.testMode !== undefined) {
+          await callAdminFn("admin-publish", {
+            entity: "settings",
+            payload: { test_mode: patch.testMode },
+          });
+          primaryTestModeSaved = true;
+        }
+
         const { data: settingsRow, error: lookupError } = await legacySupabase
           .from("platform_settings")
           .select("id")
@@ -2607,6 +2622,19 @@ export const useApp = create<State>()((set, get) => ({
         if (!settingsRow) throw new Error("Platform settings record not found in the legacy Supabase backend.");
         await cloudWrite("platform_settings", String(settingsRow.id), remote);
       } catch (err) {
+        // The two Supabase projects cannot share a transaction. If the legacy
+        // copy fails after the primary update, compensate by restoring the
+        // previous primary value before surfacing the failed save.
+        if (primaryTestModeSaved && patch.testMode !== undefined) {
+          try {
+            await callAdminFn("admin-publish", {
+              entity: "settings",
+              payload: { test_mode: prevSettings.testMode },
+            });
+          } catch (rollbackError) {
+            console.error("Could not roll back the primary Test Mode setting after the legacy save failed:", rollbackError);
+          }
+        }
         // Restore only the explicitly attempted fields; never let a refresh race it.
         settingsRevision += 1;
         const rollback: Partial<PlatformSettings> = {};
