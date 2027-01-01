@@ -202,7 +202,7 @@ export function buildCareerVisualPrompts(query: string, title: string): CareerVi
  * are unavailable. Terms describe observable tasks, not generic job titles.
  */
 export function buildCareerImageSearchQuery(term: string, title: string): string {
-  const career = term + " " + title.toLowerCase();
+  const career = (term + " " + title).toLowerCase();
   if (/\b(journalist|journalism|reporter|reporting|photojournalist)\b/.test(career)) {
     return "journalist field reporting interview investigative journalism newsroom photojournalist";
   }
