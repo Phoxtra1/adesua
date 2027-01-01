@@ -97,6 +97,50 @@ describe("live subscription entitlement source", () => {
     expect(mocks.supabase.from).not.toHaveBeenCalledWith("platform_settings");
   });
 
+  it("does not treat a stale test subscription as paid access when legacy Test Mode is off", async () => {
+    mocks.query.maybeSingle.mockResolvedValue({
+      data: {
+        plan: "pro",
+        status: "active",
+        provider: "test_mode",
+        period_start: new Date().toISOString(),
+        period_end: new Date(Date.now() + 86400000 * 20).toISOString(),
+      },
+      error: null,
+    });
+    mocks.legacySettingsQuery.maybeSingle.mockResolvedValue({
+      data: { test_mode: false },
+      error: null,
+    });
+
+    const { result } = renderHook(() => useLiveSubscription());
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.activePlan).toBe("none");
+  });
+
+  it("allows temporary test subscriptions while legacy Test Mode is on", async () => {
+    mocks.query.maybeSingle.mockResolvedValue({
+      data: {
+        plan: "pro",
+        status: "active",
+        provider: "test_mode",
+        period_start: new Date().toISOString(),
+        period_end: new Date(Date.now() + 86400000 * 20).toISOString(),
+      },
+      error: null,
+    });
+    mocks.legacySettingsQuery.maybeSingle.mockResolvedValue({
+      data: { test_mode: true },
+      error: null,
+    });
+
+    const { result } = renderHook(() => useLiveSubscription());
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.activePlan).toBe("pro");
+  });
+
   it("does not unlock Pro from a legacy browser-simulated value", async () => {
     localStorage.setItem("adesua_simulated_plan", "pro");
     mocks.query.maybeSingle.mockResolvedValue({ data: null, error: null });
