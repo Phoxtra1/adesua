@@ -814,6 +814,7 @@ function CareerReader({
     career.freeTraining,
     career.apprenticeships,
     career.training,
+    career.internationalOpportunities,
   ].some((group) => opportunityItems(group).length > 0);
 
   return (
