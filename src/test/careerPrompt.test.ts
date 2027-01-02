@@ -32,7 +32,7 @@ describe("Career Center research prompt", () => {
   it("uses learner location for relevant opportunities without making it the global career limit", () => {
     const prompt = buildCareerPrompt("medicine", "SHS", "Reykjavik, Iceland");
     expect(prompt).toContain("The learner's location is context");
-    expect(prompt).toContain("scholarships, funding, apprenticeships");
+    expect(prompt).toContain("eligibility for scholarships and funding, apprenticeships");
     expect(prompt).toContain("If the strongest route is outside the learner's home country");
     expect(prompt).not.toContain("GEOGRAPHIC PRIORITY");
   });
