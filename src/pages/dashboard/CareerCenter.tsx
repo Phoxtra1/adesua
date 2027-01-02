@@ -63,6 +63,9 @@ type CareerResult = {
   benefits: string[];
   jurisdiction: string[];
   risks: string[];
+  drawbacks?: string[];
+  riskMitigation?: string[];
+  alternativePathways?: { routeName: string; whoItHelps?: string; steps?: string[]; timeAndCost?: string; progression?: string; limitations?: string }[];
   ethics: string[];
 };
 
@@ -504,6 +507,11 @@ function SecondarySchoolPathwayCard({ pathway }: { pathway?: SecondarySchoolPath
   );
 }
 
+function AlternativePathways({ items }: { items: CareerResult["alternativePathways"] }) {
+  const routes = Array.isArray(items) ? items.filter((item) => item && typeof item.routeName === "string" && item.routeName.trim()) : [];
+  if (!routes.length) return <p className="text-sm leading-7 text-slate-400">No safe alternative route could be confirmed. Ask a recognised training provider or regulator about approved entry and progression routes before paying for training.</p>;
+  return <div className="grid gap-4 lg:grid-cols-2">{routes.map((route, index) => <article key={route.routeName + index} className="rounded-xl border border-cyan-300/20 bg-slate-900/65 p-4 sm:p-5"><h4 className="font-semibold text-cyan-100">{plain(route.routeName)}</h4>{route.whoItHelps && <p className="mt-2 text-sm leading-6 text-slate-300">{plain(route.whoItHelps)}</p>}{stringItems(route.steps).length > 0 && <div className="mt-4"><h5 className="text-xs font-semibold uppercase tracking-wide text-sky-200">Practical steps</h5><NarrativeItems items={route.steps} /></div>}{route.timeAndCost && <p className="mt-3 text-sm leading-6 text-slate-300"><b>Time and cost: </b>{plain(route.timeAndCost)}</p>}{route.progression && <p className="mt-3 text-sm leading-6 text-slate-300"><b>How to progress: </b>{plain(route.progression)}</p>}{route.limitations && <p className="mt-3 rounded-lg border border-amber-300/15 bg-amber-300/[0.06] p-3 text-sm leading-6 text-amber-100/90"><b>Important limitations: </b>{plain(route.limitations)}</p>}</article>)}</div>;
+}
 function CareerSection({
   index,
   eyebrow,
@@ -901,11 +909,16 @@ function CareerReader({
         )}
       </CareerSection>
 
-      <CareerSection index="06" eyebrow="Rules and recognition" title="Jurisdiction, licensing and professional recognition">
+      <CareerSection index="06" eyebrow="Another route to your goal" title="Plan B: alternative ways to build this career">
+        <p className="mb-4 text-sm leading-7 text-slate-300">If university or the traditional route is not possible right now, these alternatives explain practical ways to keep moving. Where a profession is regulated, an alternative route never removes the required qualification, supervised practice or licence.</p>
+        <AlternativePathways items={career.alternativePathways} />
+      </CareerSection>
+
+      <CareerSection index="07" eyebrow="Rules and recognition" title="Jurisdiction, licensing and professional recognition">
         <NarrativeItems items={career.jurisdiction} />
       </CareerSection>
 
-      <CareerSection index="07" eyebrow="Make an informed choice" title="Benefits and challenges">
+      <CareerSection index="08" eyebrow="Make an informed choice" title="Benefits, drawbacks and risks">
         <div className="grid gap-5 lg:grid-cols-2">
           <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] p-4 backdrop-blur-md sm:p-5">
             <h4 className="mb-4 flex items-center gap-2 font-semibold text-emerald-200">
@@ -915,48 +928,20 @@ function CareerReader({
           </div>
           <div className="rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-4 backdrop-blur-md sm:p-5">
             <h4 className="mb-4 flex items-center gap-2 font-semibold text-amber-100">
-              <ShieldAlert className="h-4 w-4" /> Risks and challenges
+              <ShieldAlert className="h-4 w-4" /> Drawbacks and trade-offs
             </h4>
+            <NarrativeItems items={career.drawbacks} />
+            <h4 className="mb-4 mt-5 flex items-center gap-2 font-semibold text-amber-100">Occupational and professional risks</h4>
             <NarrativeItems items={career.risks} />
+            <CareerDetailGroup title="How to reduce or manage these risks" items={career.riskMitigation} />
           </div>
         </div>
       </CareerSection>
 
-      <CareerSection index="08" eyebrow="Professional responsibility" title="Ethics and safe practice">
+      <CareerSection index="09" eyebrow="Professional responsibility" title="Ethics and safe practice">
         <NarrativeItems items={career.ethics} />
       </CareerSection>
 
-      <section className="career-float-in pt-7">
-        <div className="mb-4 flex items-center gap-3">
-          <div>
-            <p className="text-[11px] font-semibold tracking-[0.12em] text-sky-300/80">Research trail</p>
-            <h3 className="mt-1 text-lg font-semibold text-white">Sources and further reading</h3>
-          </div>
-        </div>
-        {sources.length ? (
-          <div className="grid gap-2 sm:grid-cols-2">
-            {sources.map((source, index) => (
-              <a
-                key={source.href + index}
-                href={source.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ animationDelay: `${Math.min(index * 45, 320)}ms` }}
-                className="career-float-in group flex min-w-0 items-center gap-3 rounded-xl border border-slate-700 bg-slate-900/60 p-3 text-sm text-slate-200 backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-sky-300/45 hover:bg-slate-900/90"
-              >
-                <MapPin className="h-4 w-4 shrink-0 text-sky-300" />
-                <span className="min-w-0 flex-1 truncate">{plain(source.title || "Research source")}</span>
-                <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-sky-200" />
-              </a>
-            ))}
-          </div>
-        ) : (
-          <p className="text-sm text-slate-400">No source links were included in this response.</p>
-        )}
-        <p className="mt-4 text-xs leading-6 text-slate-400">
-          Use this guide to explore your options. Confirm admissions rules, professional licensing, income estimates and application deadlines directly with the relevant institution or regulator.
-        </p>
-      </section>
     </article>
   );
 }
