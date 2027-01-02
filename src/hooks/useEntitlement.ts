@@ -32,7 +32,7 @@ export function useEntitlement() {
 
   return {
     ready,
-    loading: subscriptionLoading,
+    loading: !ready,
     plan: activePlan,
     renewsAt,
     hasAccess,

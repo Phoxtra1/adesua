@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 
 const mocks = vi.hoisted(() => {
   const query: any = {};
@@ -55,6 +55,8 @@ describe("live subscription entitlement source", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.channels.length = 0;
+    mocks.storeState.currentUserId = "user-1";
+    mocks.storeState.settings = { testMode: false };
     mocks.legacySettingsQuery.maybeSingle.mockResolvedValue({ data: { test_mode: false }, error: null });
     localStorage.clear();
   });
@@ -119,7 +121,8 @@ describe("live subscription entitlement source", () => {
     expect(result.current.activePlan).toBe("none");
   });
 
-  it("allows temporary test subscriptions while legacy Test Mode is on", async () => {
+  it("grants test access without loading a temporary paid subscription", async () => {
+    mocks.storeState.settings.testMode = true;
     mocks.query.maybeSingle.mockResolvedValue({
       data: {
         plan: "pro",
@@ -138,7 +141,55 @@ describe("live subscription entitlement source", () => {
     const { result } = renderHook(() => useLiveSubscription());
 
     await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.activePlan).toBe("pro");
+    expect(result.current.activePlan).toBe("none");
+    expect(mocks.supabase.from).not.toHaveBeenCalled();
+    expect(mocks.supabase.channel).not.toHaveBeenCalled();
+  });
+
+  it.each(["loading", "null", "error"])("does not require paid verification in Test Mode with a %s response", async (state) => {
+    mocks.storeState.settings.testMode = true;
+    mocks.legacySettingsQuery.maybeSingle.mockResolvedValue({ data: null, error: new Error("settings unavailable") });
+    mocks.query.maybeSingle.mockImplementation(() => state === "loading"
+      ? new Promise(() => {})
+      : Promise.resolve({ data: null, error: state === "error" ? new Error("Your Pro subscription could not be verified. Please try again shortly.") : null }));
+    const { result } = renderHook(() => useLiveSubscription());
+    expect(result.current.loading).toBe(false);
+    await waitFor(() => expect(mocks.legacySettingsQuery.maybeSingle).toHaveBeenCalled());
+    expect(mocks.storeState.settings.testMode).toBe(true);
+    expect(mocks.supabase.from).not.toHaveBeenCalled();
+  });
+
+  it("resumes real subscription verification when Test Mode is turned off", async () => {
+    mocks.storeState.settings.testMode = true;
+    mocks.legacySettingsQuery.maybeSingle.mockResolvedValue({ data: { test_mode: true }, error: null });
+    mocks.query.maybeSingle.mockResolvedValue({ data: null, error: new Error("subscription unavailable") });
+    const { result, rerender } = renderHook(() => useLiveSubscription());
+    expect(result.current.loading).toBe(false);
+    expect(mocks.supabase.from).not.toHaveBeenCalled();
+    mocks.storeState.settings.testMode = false;
+    rerender();
+    await waitFor(() => expect(mocks.supabase.from).toHaveBeenCalledWith("subscriptions"));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.activePlan).toBe("none");
+  });
+
+  it("ignores a paid lookup failure already in flight when Test Mode becomes ON", async () => {
+    let finish!: (value: any) => void;
+    mocks.query.maybeSingle.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    const { result, rerender } = renderHook(() => useLiveSubscription());
+    await waitFor(() => expect(mocks.query.maybeSingle).toHaveBeenCalled());
+    mocks.storeState.settings.testMode = true;
+    rerender();
+    expect(result.current.loading).toBe(false);
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await act(async () => finish({ data: null, error: new Error("Your Pro subscription could not be verified. Please try again shortly.") }));
+      expect(result.current.loading).toBe(false);
+      expect(result.current.subscription).toBeNull();
+      expect(consoleError).not.toHaveBeenCalled();
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 
   it("does not unlock Pro from a legacy browser-simulated value", async () => {

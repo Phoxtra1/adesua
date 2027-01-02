@@ -5,6 +5,11 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 const mocks = vi.hoisted(() => ({
   activePlan: "none" as "none" | "basic" | "growth" | "pro",
   loading: false,
+  testMode: false,
+}));
+
+vi.mock("@/lib/store", () => ({
+  useApp: (selector: (state: any) => unknown) => selector({ settings: { testMode: mocks.testMode } }),
 }));
 
 vi.mock("@/hooks/useLiveSubscription", () => ({
@@ -45,6 +50,16 @@ describe("Career Center subscription-only access", () => {
   beforeEach(() => {
     mocks.activePlan = "none";
     mocks.loading = false;
+    mocks.testMode = false;
+  });
+
+  it.each([true, false])("bypasses the Career Center paid gate in Test Mode when subscription loading is %s", (loading) => {
+    mocks.testMode = true;
+    mocks.loading = loading;
+    renderGate();
+    expect(screen.getByText("Career Center unlocked")).toBeInTheDocument();
+    expect(screen.queryByText("Verifying your subscription…")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "View Subscription Plans" })).not.toBeInTheDocument();
   });
 
   it("shows the Pro paywall when there is no active subscription", () => {

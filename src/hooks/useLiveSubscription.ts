@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { legacySupabase } from "@/integrations/supabase/legacyClient";
 import { useApp } from "@/lib/store";
@@ -26,6 +26,7 @@ export function useLiveSubscription() {
   const [subscription, setSubscription] = useState<LiveSubscription | null>(null);
   const [loading, setLoading] = useState(true);
   const [testModeLoading, setTestModeLoading] = useState(true);
+  const subscriptionRequest = useRef(0);
   // Test Mode remains stored in the existing legacy Supabase project. Poll
   // that same source every four seconds so open learner sessions converge.
   const syncTestMode = useCallback(async () => {
@@ -56,7 +57,10 @@ export function useLiveSubscription() {
   }, []);
 
   const load = useCallback(async () => {
-    if (!userId) {
+    const request = ++subscriptionRequest.current;
+    // Test access is a platform override, not a synthetic paid subscription.
+    // Do not require or contact the paid verification service while it is on.
+    if (testMode || !userId) {
       setSubscription(null);
       setLoading(false);
       return;
@@ -73,6 +77,7 @@ export function useLiveSubscription() {
         .maybeSingle();
 
       if (error) throw error;
+      if (request !== subscriptionRequest.current) return;
       setSubscription(data ? {
         plan: data.plan || "none",
         status: data.status || "inactive",
@@ -81,20 +86,29 @@ export function useLiveSubscription() {
         period_end: data.period_end || null,
       } : null);
     } catch (error) {
+      if (request !== subscriptionRequest.current) return;
       // Fail closed: a network or permission error must never imply a paid plan.
       console.error("Subscription verification failed:", error);
       setSubscription(null);
     } finally {
-      setLoading(false);
+      if (request === subscriptionRequest.current) setLoading(false);
     }
-  }, [userId]);
+  }, [userId, testMode]);
 
   useEffect(() => {
-    void load();
     void syncTestMode();
     const testModePoll = window.setInterval(() => void syncTestMode(), 4000);
     const handleSettingsChange = () => void syncTestMode();
     window.addEventListener("adesua_platform_settings_changed", handleSettingsChange);
+
+    return () => {
+      window.clearInterval(testModePoll);
+      window.removeEventListener("adesua_platform_settings_changed", handleSettingsChange);
+    };
+  }, [syncTestMode]);
+
+  useEffect(() => {
+    void load();
 
     const handlePlanChange = () => void load();
     const handleVisibility = () => {
@@ -103,7 +117,7 @@ export function useLiveSubscription() {
     window.addEventListener("adesua_plan_changed", handlePlanChange);
     document.addEventListener("visibilitychange", handleVisibility);
 
-    const channel = userId
+    const channel = userId && !testMode
       ? supabase
           .channel(`subscriptions-${userId}-${++subscriptionChannelSequence}`)
           .on(
@@ -119,13 +133,12 @@ export function useLiveSubscription() {
           .subscribe()
       : null;
     return () => {
-      window.clearInterval(testModePoll);
-      window.removeEventListener("adesua_platform_settings_changed", handleSettingsChange);
+      subscriptionRequest.current += 1;
       window.removeEventListener("adesua_plan_changed", handlePlanChange);
       document.removeEventListener("visibilitychange", handleVisibility);
       if (channel) void supabase.removeChannel(channel);
     };
-  }, [load, syncTestMode, userId]);
+  }, [load, testMode, userId]);
 
   const periodEndMs = subscription?.period_end ? Date.parse(subscription.period_end) : Number.NaN;
   const active =
@@ -144,7 +157,7 @@ export function useLiveSubscription() {
       ? subscription!.plan
       : "none" as const,
     renewsAt: active ? subscription!.period_end : null,
-    loading: loading || testModeLoading,
+    loading: !testMode && (loading || testModeLoading),
     reload: load,
   };
 }

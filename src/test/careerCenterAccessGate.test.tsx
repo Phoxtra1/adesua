@@ -73,7 +73,7 @@ describe("Career Center assessment access gate", () => {
     expect(mocks.from).not.toHaveBeenCalled();
   });
 
-  it("still redirects a newly enforced JHS account that has not completed the assessment", async () => {
+  it.each(["JHS", "SHS"])("still redirects a newly enforced %s account in Test Mode until assessment completion", async (level) => {
     const maybeSingle = vi.fn().mockResolvedValue({ data: null, error: null });
     const limit = vi.fn(() => ({ maybeSingle }));
     const eqSection = vi.fn(() => ({ limit }));
@@ -84,9 +84,10 @@ describe("Career Center assessment access gate", () => {
     mocks.useApp.mockImplementation((selector: (state: any) => unknown) =>
       selector({
         currentUserId: "user-1",
+        settings: { testMode: true },
         currentUser: () => ({
           id: "user-1",
-          level: "JHS",
+          level,
           careerAssessmentRequired: true,
           createdAt: new Date().toISOString(),
         }),
@@ -97,5 +98,20 @@ describe("Career Center assessment access gate", () => {
 
     expect(await screen.findByText("Assessment required route")).toBeInTheDocument();
     expect(mocks.from).toHaveBeenCalledWith("assessments");
+  });
+
+  it.each(["JHS", "SHS"])("releases a new %s learner after compulsory assessment completion in Test Mode", async (level) => {
+    const query: any = {};
+    for (const method of ["select", "eq", "limit"]) query[method] = vi.fn(() => query);
+    query.maybeSingle = vi.fn().mockResolvedValue({ data: { id: "completed-assessment" }, error: null });
+    mocks.from.mockReturnValue(query);
+    mocks.useApp.mockImplementation((selector: (state: any) => unknown) => selector({
+      currentUserId: "user-1",
+      settings: { testMode: true },
+      currentUser: () => ({ id: "user-1", level, careerAssessmentRequired: true }),
+    }));
+    renderGate();
+    expect(await screen.findByText("Career Center unlocked")).toBeInTheDocument();
+    expect(query.eq).toHaveBeenCalledWith("section", "Multi-Stage Profile");
   });
 });

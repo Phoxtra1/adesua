@@ -1,4 +1,5 @@
 ## Active work
+- [x] Verify shared Test Mode bypass without subscription verification; focused tests and simulated learner browser flow cover paid-gate bypass, OFF enforcement and compulsory assessments (independent service deployment unchanged)
 - [x] Correct the obsolete Career Center connection fallback; 12 tests passed and a temporary learner received live apprenticeship guidance in the preview
 - [x] Verify learner-led Career Center guidance for detailed ambitions, education, apprenticeships and business possibilities without preset careers (three guidance tests passed)
 - [x] Connect Career Center to its dedicated Lovable Cloud AI function without redesigning it or calling deactivated connections (six reader/connection tests and deployed unsigned-request protection passed; owner's signed-in search not exercised)
