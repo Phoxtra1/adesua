@@ -200,7 +200,7 @@ describe("CareerCenter component", () => {
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Renewable Energy Engineering" })).toBeInTheDocument();
     });
-    expect(screen.getByText("No source links were included in this response.")).toBeInTheDocument();
+    expect(screen.queryByText(/source links|research trail|sources and further reading/i)).not.toBeInTheDocument();
   });
 
   it("does not spend AI credits when the learner session is absent", async () => {
