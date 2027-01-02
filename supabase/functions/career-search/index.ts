@@ -321,44 +321,15 @@ Deno.serve(async (req) => {
       return json({ error: "Dipa is currently disabled by the administrator." }, 403);
     }
 
-    // Subscription access is governed by Adesua's central entitlement in the
-    // existing subscription system. This Career Center function runs on the
-    // separate backend and must not perform a second, independent Pro lookup.
-    // The frontend gate has already applied the platform-wide Test Mode
-    // override. Keep this function focused on identity, profile and assessment
-    // verification so both normal Pro access and Test Mode behave consistently.
-
-    if (profile.career_assessment_required === true) {
-      const { data: completedAssessment, error: assessmentError } = await dbClient
-        .from("assessments")
-        .select("id")
-        .eq("user_id", userData.user.id)
-        .eq("section", "Multi-Stage Profile")
-        .limit(1)
-        .maybeSingle();
-
-      if (assessmentError) {
-        console.error("career-search: compulsory assessment status could not be verified.", assessmentError);
-        return json(
-          { error: "Dipa could not verify your assessment status right now. Please try again shortly." },
-          503
-        );
-      }
-      if (!completedAssessment) {
-        return json(
-          {
-            error: "Complete your required Career Readiness Assessment before using Career Center.",
-            assessment_required: true,
-          },
-          403
-        );
-      }
-    }
+    // Subscription and compulsory-assessment access are enforced by Adesua's
+    // central frontend access gates. This function runs on the separate Career
+    // Center backend, which intentionally does not contain the central profiles
+    // or assessments tables. Do not duplicate those checks against this backend.
 
     const level =
       typeof body.user_level === "string" && body.user_level.trim()
         ? body.user_level.trim().slice(0, 40)
-        : String(profile.level || "").trim().slice(0, 40);
+        : "";
 
     const locationHint =
       typeof body.location === "string" && body.location.trim()
