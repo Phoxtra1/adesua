@@ -192,6 +192,24 @@ export const CAREER_RESPONSE_SCHEMA = {
     benefits: { type: "array", items: { type: "string" } },
     jurisdiction: { type: "array", items: { type: "string" } },
     risks: { type: "array", items: { type: "string" } },
+    drawbacks: { type: "array", items: { type: "string" } },
+    riskMitigation: { type: "array", items: { type: "string" } },
+    alternativePathways: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          routeName: { type: "string" },
+          whoItHelps: { type: "string" },
+          steps: { type: "array", items: { type: "string" } },
+          timeAndCost: { type: "string" },
+          progression: { type: "string" },
+          limitations: { type: "string" },
+        },
+        required: ["routeName", "whoItHelps", "steps", "timeAndCost", "progression", "limitations"],
+        additionalProperties: false,
+      },
+    },
     ethics: { type: "array", items: { type: "string" } },
   },
   required: [
@@ -200,7 +218,7 @@ export const CAREER_RESPONSE_SCHEMA = {
     "secondarySchoolPathway", "practicalLearning", "institutions", "scholarships",
     "training", "freeTraining", "funding", "apprenticeships",
     "internationalOpportunities", "duration", "income", "benefits",
-    "jurisdiction", "risks", "ethics",
+    "jurisdiction", "risks", "drawbacks", "riskMitigation", "alternativePathways", "ethics",
   ],
   additionalProperties: false,
 } as const;
