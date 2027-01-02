@@ -81,9 +81,8 @@ export async function searchCareerSources(
 ): Promise<CareerResearchSource[]> {
   const query = [
     career,
-    "career daily work responsibilities skills education qualifications training",
-    location,
-    "official institutions programmes scholarships professional requirements",
+    "career-specific leading countries industry hubs recognised training qualifications best universities institutions official programmes professional requirements",
+    location ? `scholarships funding apprenticeships and training opportunities open to learners from ${location}` : "scholarships funding apprenticeships and training opportunities for international learners",
   ].filter(Boolean).join(" ").slice(0, 480);
 
   const request = async (useKey: boolean): Promise<Response> => {
